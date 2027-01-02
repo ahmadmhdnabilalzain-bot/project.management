@@ -9,6 +9,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { hintSubject, type HintSubject } from '../../document-control/submittals/hint-subject.js';
 import { HintNotFoundError } from '../hints.errors.js';
 import type { HintAccess } from '../hints.resources.js';
+import { killedChecks } from '../monitoring/check-states.js';
 import { aiHintClauseRefs, aiHintFeedback, aiHints } from '../hints.schema.js';
 import { type HintGateDependencies, hintsAreOn } from './hint-gates.js';
 
@@ -115,7 +116,9 @@ export class HintReader {
       .select({ hintId: aiHintFeedback.hintId, verdict: aiHintFeedback.verdict })
       .from(aiHintFeedback)
       .where(and(inArray(aiHintFeedback.hintId, ids), eq(aiHintFeedback.userId, caller.userId)));
+    const killed = await killedChecks(tx);
     return rows.flatMap((row) => {
+      if (killed.has(row.checkId)) return [];
       const clauses = refs
         .filter((ref) => ref.hintId === row.id)
         .flatMap((ref) => {

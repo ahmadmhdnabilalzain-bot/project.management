@@ -23,6 +23,7 @@ import { AssistantSettingsRepository } from '../assistant/settings/settings.repo
 import { AssistantSettingsService } from '../assistant/settings/settings.service.js';
 import { type Catalogue, loadCatalogue } from './catalogue/catalogue.js';
 import { HINTS } from './hints.feature.js';
+import { HintCheckSettingsService } from './monitoring/check-settings.service.js';
 import { HINT_SETTINGS, HintSettingsController } from './settings/hint-settings.controller.js';
 
 /** The check catalogue, read once: a catalogue that is not well formed stops the start. */
@@ -56,6 +57,7 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
           comments,
           idempotency,
           audit,
+          outbox: new Outbox(),
         }),
     },
     {
@@ -85,6 +87,15 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
       },
     },
     { provide: HINT_CATALOGUE, useFactory: () => loadCatalogue() },
+    {
+      provide: HintCheckSettingsService,
+      inject: [Database, AuditWriter, HINT_CATALOGUE],
+      useFactory: (
+        database: Database,
+        audit: AuditWriter,
+        catalogue: Catalogue,
+      ): HintCheckSettingsService => new HintCheckSettingsService({ database, audit, catalogue }),
+    },
     {
       provide: HINT_SETTINGS,
       inject: [Database, AuditWriter, PinoLogger, APP_CONFIG],

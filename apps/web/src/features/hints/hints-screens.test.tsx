@@ -3,6 +3,8 @@ import {
   adoptHintRoute,
   getHintProjectSettingsRoute,
   getHintSettingsRoute,
+  listHintChecksRoute,
+  putHintCheckRoute,
   giveHintFeedbackRoute,
   listHintsRoute,
   listRegisteredProjectsRoute,
@@ -232,7 +234,10 @@ describe('the hints beside a submittal', () => {
 
 const PROJECT_ID = TEST_PROJECT.projectId;
 
-async function openSettings(permissions = ['hint_settings:view', 'hint_settings:edit']) {
+async function openSettings(
+  permissions = ['hint_settings:view', 'hint_settings:edit'],
+  language: 'en' | 'ar' = 'en',
+) {
   const call = vi.fn((route: RouteContract): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     switch (route.operationId) {
@@ -248,6 +253,28 @@ async function openSettings(permissions = ['hint_settings:view', 'hint_settings:
           processingLocation: 'outside the UAE',
           governmentLocked: false,
           rowVersion: 2,
+        });
+      case listHintChecksRoute.operationId:
+      case putHintCheckRoute.operationId:
+        return ok({
+          data: [
+            {
+              checkId: 'R1-01',
+              title: 'Exit width',
+              titleAr: 'عرض المخرج',
+              state: 'suppressed',
+              reason: 'auto_feedback',
+              changedAt: '2027-01-02T08:00:00.000Z',
+            },
+            {
+              checkId: 'R1-02',
+              title: 'Stair width',
+              titleAr: 'عرض الدرج',
+              state: 'killed',
+              reason: 'manual',
+              changedAt: '2027-01-02T09:00:00.000Z',
+            },
+          ],
         });
       case getHintProjectSettingsRoute.operationId:
       case putHintProjectSettingsRoute.operationId:
@@ -270,14 +297,49 @@ async function openSettings(permissions = ['hint_settings:view', 'hint_settings:
     path: '/ai-hints',
     user: testUser({ companyPermissions: permissions }),
     apiClient: { call, file: vi.fn() } as unknown as ApiClient,
+    language,
   });
-  await screen.findByRole('heading', { level: 1, name: 'AI hints' });
+  await screen.findByRole('heading', { level: 1 });
   const sent = (route: RouteContract) =>
     (call.mock.calls as unknown as [RouteContract, CallOptions][])
       .filter(([called]) => called.operationId === route.operationId)
       .map(([, options]) => options);
   return { sent };
 }
+
+describe('the checks', () => {
+  it('says_why_a_check_is_off_and_switches_it_back_on', async () => {
+    const user = userEvent.setup();
+    const { sent } = await openSettings();
+    expect(await screen.findByText('Switched off by the answers it got.')).toBeInTheDocument();
+    expect(screen.getByText('Stopped: its hints are hidden.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hide its hints: Stair width/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Stop and hide its hints: Exit width' }));
+    await waitFor(() => {
+      expect(sent(putHintCheckRoute)[0]).toMatchObject({ body: { state: 'killed' } });
+    });
+    await user.click(screen.getByRole('button', { name: 'Turn on: Exit width' }));
+    await waitFor(() => {
+      expect(sent(putHintCheckRoute)[1]).toMatchObject({
+        params: { checkId: 'R1-01' },
+        body: { state: 'on' },
+      });
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('names_the_checks_in_arabic_on_an_arabic_page', async () => {
+    await openSettings(['hint_settings:view'], 'ar');
+    expect(await screen.findByText('عرض المخرج')).toBeInTheDocument();
+    expect(screen.queryByText('Exit width')).not.toBeInTheDocument();
+  });
+
+  it('offers_no_switch_to_one_who_may_only_look', async () => {
+    await openSettings(['hint_settings:view']);
+    expect(await screen.findByText('Exit width')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Exit width/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('switching the hints on', () => {
   it('asks_for_a_budget_before_hints_go_on_and_sends_the_accepted_statement', async () => {

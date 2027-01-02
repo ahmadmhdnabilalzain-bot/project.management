@@ -77,5 +77,12 @@
     "turnOn": "Turn on",
     "turnOff": "Turn off",
     "noProjects": "No projects yet"
+  },
+  "checks": {
+    "title": "Checks",
+    "rule": "A check switches itself off when at least 20 answers in 30 days are mostly “wrong” or set aside. You can switch any check off or back on.",
+    "auto": "Switched off by the answers it got.",
+    "kill": "Stop and hide its hints",
+    "killed": "Stopped: its hints are hidden."
   }
 }

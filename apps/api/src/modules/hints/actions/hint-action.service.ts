@@ -21,6 +21,8 @@ import {
 import type { MarkupService } from '../../document-control/markup/markup.service.js';
 import type { SubmittalAccess } from '../../document-control/submittals/submittal.model.js';
 import { HintNotActionableError } from '../hints.errors.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
+import { tallyVerdict } from '../monitoring/check-states.js';
 import { aiHintFeedback, aiHints, HINT_RECORD_TYPE } from '../hints.schema.js';
 import { type HintCaller, type HintReader, scopeOf } from '../runs/hint-reading.js';
 
@@ -29,6 +31,7 @@ export interface HintActionDependencies {
   readonly comments: Pick<MarkupService, 'createDraftFromHint'>;
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
 }
 
 /** A hint is set aside or dealt with only while it is still waiting. */
@@ -46,7 +49,7 @@ export class HintActionService {
     return this.deps.reader.scoped(caller, projectId, async (tx) => {
       const { view } = await this.deps.reader.open(tx, caller, projectId, hintId, 'ai_hint:view');
       await this.settle(tx, view, version, 'dismissed');
-      await this.keepVerdict(tx, caller, projectId, hintId, { verdict: 'dismissed' });
+      await this.keepVerdict(tx, caller, projectId, view, { verdict: 'dismissed' });
       await this.record(tx, caller, 'ai_review_hints.hint_dismissed', view);
       return this.read(tx, caller, projectId, hintId);
     });
@@ -75,8 +78,14 @@ export class HintActionService {
     answer: HintFeedbackRequest,
   ): Promise<Hint> {
     return this.deps.reader.scoped(caller, projectId, async (tx) => {
-      await this.deps.reader.open(tx, caller, projectId, hintId, 'ai_hint:feedback');
-      await this.keepVerdict(tx, caller, projectId, hintId, answer);
+      const { view } = await this.deps.reader.open(
+        tx,
+        caller,
+        projectId,
+        hintId,
+        'ai_hint:feedback',
+      );
+      await this.keepVerdict(tx, caller, projectId, view, answer);
       return this.read(tx, caller, projectId, hintId);
     });
   }
@@ -178,7 +187,7 @@ export class HintActionService {
     tx: TenantTransaction,
     caller: HintCaller,
     projectId: string,
-    hintId: string,
+    hint: Hint,
     answer: Pick<typeof aiHintFeedback.$inferInsert, 'verdict' | 'reasonCode'>,
   ): Promise<void> {
     const kept = { verdict: answer.verdict, reasonCode: answer.reasonCode ?? null };
@@ -188,7 +197,7 @@ export class HintActionService {
         id: randomUUID(),
         tenantId: caller.tenantId,
         projectId,
-        hintId,
+        hintId: hint.id,
         userId: caller.userId,
         organisationId: caller.orgId,
         ...kept,
@@ -197,6 +206,13 @@ export class HintActionService {
         target: [aiHintFeedback.tenantId, aiHintFeedback.hintId, aiHintFeedback.userId],
         set: { ...kept, createdAt: new Date() },
       });
+    await tallyVerdict(tx, this.deps, {
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      hintId: hint.id,
+      checkId: hint.checkId,
+      verdict: kept.verdict,
+    });
   }
 
   /** Ids and the check only: never the words of the hint or of the comment. */

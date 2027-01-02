@@ -19,6 +19,11 @@ import {
   companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import {
+  describeHintChecks,
+  HINT_CHECK_RECORD_TYPE,
+  hintCheckSuppressedNotification,
+} from './hints/monitoring/check.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
@@ -79,6 +84,7 @@ export function notificationSources(
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      hintCheckSuppressedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
@@ -89,6 +95,7 @@ export function notificationSources(
         ...new Set([
           'blocker',
           'chat_conversation',
+          HINT_CHECK_RECORD_TYPE,
           'meeting',
           'meeting_series',
           'organisation',
@@ -102,6 +109,7 @@ export function notificationSources(
         ['authority_requirement', describeAuthorityRequirements(database, logger)],
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
+        [HINT_CHECK_RECORD_TYPE, describeHintChecks(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],

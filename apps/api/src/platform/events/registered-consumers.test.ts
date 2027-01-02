@@ -1,5 +1,6 @@
 import {
   authorityRequirementRemovedFromGateV1,
+  aiHintCheckSuppressedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -49,6 +50,7 @@ describe('registeredConsumers', () => {
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
+      aiHintCheckSuppressedV1.type,
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,

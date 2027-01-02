@@ -187,6 +187,14 @@ describe('the hint switches, through a real session', () => {
         expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
       }
     }
+    const checks = '/api/v1/ai-settings/hints/checks';
+    for (const response of [
+      await get('administrator', checks, without),
+      await put('administrator', `${checks}/R1-01`, undefined, { state: 'killed' }, without),
+    ]) {
+      expect(response.statusCode, response.body).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
+    }
   });
 
   const projectVersion = async () =>

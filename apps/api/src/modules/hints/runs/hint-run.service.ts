@@ -16,6 +16,7 @@ import { AssistantBudgetExhaustedError } from '../../assistant/assistant.errors.
 import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
 import type { HintSubjectFile } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
+import { checksOff } from '../monitoring/check-states.js';
 import {
   HintBudgetExhaustedError,
   HintNoFileError,
@@ -107,7 +108,7 @@ export class HintRunService {
           file.sizeBytes <= MAX_HINT_FILE_BYTES &&
           file.sha256 !== null,
       );
-      const checks = runnableChecks(this.deps.catalogue, this.deps.corpus);
+      const checks = runnableChecks(this.deps.catalogue, this.deps.corpus, await checksOff(tx));
       if (files.length === 0 || checks.length === 0) throw new HintNoFileError();
       const active = await tx
         .select()

@@ -35,7 +35,7 @@ export let database: Database;
 let app: StartedAuthApp;
 const people = new Map<string, Person>();
 export const storage = new InMemoryObjectStorage();
-const keys = new InMemoryEventKeys();
+export const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
 
 export const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);

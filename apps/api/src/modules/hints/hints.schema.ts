@@ -5,6 +5,8 @@
 import {
   HINT_AUDIENCES,
   HINT_CATEGORIES,
+  HINT_CHECK_STATE_REASONS,
+  HINT_CHECK_STATES,
   HINT_CONFIDENCES,
   HINT_RUN_MODES,
   HINT_RUN_STATUSES,
@@ -184,6 +186,49 @@ export const aiHintRateWindows = pgTable(
       name: 'ai_hint_rate_windows_pk',
       columns: [table.tenantId, table.userId, table.windowStart],
     }),
+    tenantPolicy(table),
+  ],
+).enableRLS();
+
+/**
+ * What the installation's verdicts add up to, per check. A verdict itself is seen only by the
+ * company that gave it, so this holds the check and the verdict and no words and no company.
+ */
+export const aiHintCheckVerdicts = pgTable(
+  'ai_hint_check_verdicts',
+  {
+    tenantId: tenantIdColumn(),
+    hintId: uuid('hint_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    checkId: text('check_id').notNull(),
+    verdict: text('verdict', { enum: HINT_FEEDBACK_VERDICTS }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'ai_hint_check_verdicts_pk',
+      columns: [table.tenantId, table.hintId, table.userId],
+    }),
+    index('ai_hint_check_verdicts_window_idx').on(table.tenantId, table.checkId, table.createdAt),
+    check('ai_hint_check_verdicts_verdict_valid', inList(table.verdict, HINT_FEEDBACK_VERDICTS)),
+    tenantPolicy(table),
+  ],
+).enableRLS();
+
+/** Checks switched off or back on in this installation. A check with no row is on. */
+export const aiHintCheckStates = pgTable(
+  'ai_hint_check_states',
+  {
+    tenantId: tenantIdColumn(),
+    checkId: text('check_id').notNull(),
+    state: text('state', { enum: HINT_CHECK_STATES }).notNull(),
+    reason: text('reason', { enum: HINT_CHECK_STATE_REASONS }).notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'ai_hint_check_states_pk', columns: [table.tenantId, table.checkId] }),
+    check('ai_hint_check_states_state_valid', inList(table.state, HINT_CHECK_STATES)),
+    check('ai_hint_check_states_reason_valid', inList(table.reason, HINT_CHECK_STATE_REASONS)),
     tenantPolicy(table),
   ],
 ).enableRLS();

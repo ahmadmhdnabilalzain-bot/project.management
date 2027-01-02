@@ -218,7 +218,7 @@ All tables are in the registry that the schema code and the fitness test read, o
 | `ai_tenant_settings` | TEN | `review_hints_enabled`, `max_class` (default S1), `region_profile`, `region_statement_version`, `region_accepted_by`, `region_accepted_at`, `government_locked`, `government_unlock_attachment_id`, `classes_disabled` text[], `monthly_budget_micros`. A new commercial tenant starts on; a government tenant starts off and locked |
 | `ai_tenant_check_state` | TEN | `check_id`, `state` (`on`, `suppressed`), `reason` (`auto_feedback`, `manual`), `changed_at`. Section 9.3 |
 | `ai_budget_months`, `ai_budget_reservations`, `ai_usage_ledger` | TEN | The tenant's usage budget (section 6.3). Cost in micro-dollars lives only here (AH-9). These are platform usage, not project money, and the money-column fitness rule is checked against the TEN class with an allow-list reason |
-| `ai_project_settings` | WSH | `review_hints_enabled`, `guest_terms_confirmed`. On by default for a new project of a commercial tenant; off and locked for a government tenant (RULINGS §8) |
+| `ai_project_settings` | WSH | `review_hints_enabled`, `guest_terms_confirmed`. Off until the host's administrator confirms the guest terms; off and locked for a government tenant (RULINGS §8) |
 | `project_code_basis` | WSH | Section 3.3 |
 | `ai_document_exclusions` | WSH | `attachment_version_id`, `excluded_by_org_id`, `excluded_at`. A flag with no content, **project-visible on purpose**: an exclusion by the uploader must bind a later run by the reviewer's organisation, which could not see a private row |
 | `ai_hint_runs` | GRT | One row per run: `subject_kind`, `subject_id`, `attachment_version_id`, `mode`, `audience`, `requested_by`, `status`, `unavailable_reason`, `check_ids` text[], `check_classes` text[], `catalogue_hash`, `prompt_version`, `prompt_hash`, `model_id`, `effort`, `provider`, `declared_region`, `reported_region`, `corpus_version`, `input_tokens`, `output_tokens`, `cached_tokens`, `reservation_id` (plain id into the TEN ledger), `started_at`, `finished_at`, `cache_key_hash`. Hashes, counts and ids only |
@@ -300,9 +300,9 @@ The gates 5 to 8 apply to the **file bytes about to be sent**, so they run on ea
 
 ### 5.2 Settings and the opt-in
 
-- **Commercial tenants and projects default on; government off and locked.** Each switch change is audited.
+- **The installation and every project start off; government tenants are locked off.** A project cannot be on without the guest terms confirmation below, so a new project of a commercial tenant starts off (decided with M20-1a). Each switch change is audited.
 - **The opt-in screen** shows, before the switch can be turned on, the processing location of the configured profile. With the Claude API today it reads: "Documents sent for AI hints are processed outside the UAE, in the United States or elsewhere, and the provider retains them for up to 30 days. No tenant data is used to train models." The admin ticks it. The acceptance is stored with the admin's id, the time and the statement version. If the profile changes the processing location, the switch turns itself off until the admin accepts the new statement (ADR-0008 D2). The retention and the `inference_geo` values are **cited** from ADR-0008 A1.2 and D3.
-- **Government tenants** (L-030) stay off and the switch is **locked** (`government_locked`). A platform administrator unlocks it only after a written approval from the tenant is stored as an attachment, and only once the tenant's classification label (GOV-04 follow-up) exists. Until then the lock cannot be released. Turning on a locked switch is `422 AI_SETTING_LOCKED`.
+- **Government tenants** (L-030) stay off and the switch is **locked** (`government_locked`). A platform administrator unlocks it only after a written approval from the tenant is stored as an attachment, and only once the tenant's classification label (GOV-04 follow-up) exists. Until then the lock cannot be released. Turning on a locked switch is `422 AI_GOVERNMENT_APPROVAL_REQUIRED`, the assistant's code; `AI_SETTING_LOCKED` is not built.
 - **Guest uploaders** (L-043). The host tenant opts in, and guests upload. Both are required: the project's guest terms or contract clause say that submitted documents may be sent for AI hints under the host's opt-in (`guest_terms_confirmed`), and the upload screen shows a per-uploader notice that names the processing location and links the exclude control. Without the confirmation the project switch cannot be turned on: `422 AI_GUEST_TERMS_MISSING`. A guest can exclude its own document. A guest's own tenant never has a switch on a host's project.
 
 ### 5.3 Owner question k
@@ -439,7 +439,7 @@ All project routes sit under `/v1/projects/{projectId}` (R5). JSON is camelCase 
 | `POST /ai-hints/{hintId}/feedback` | `ai_hint:feedback` | Body `verdict`, optional `reasonCode`. No free text |
 | `POST /attachment-versions/{versionId}:exclude-from-ai`, `:include-in-ai` | `ai_document:exclude` | Audited. Re-including does not re-run |
 | `GET /project-code-basis`, `PUT /project-code-basis` | `code_basis:view`, `code_basis:edit` | `If-Match` on `PUT` |
-| `GET /ai-project-settings`, `PATCH /ai-project-settings` | `ai_settings:view`, `ai_settings:edit` | `422 AI_SETTING_LOCKED`, `422 AI_GUEST_TERMS_MISSING`, `422 AI_REGION_NOT_APPROVED` |
+| `GET /ai-project-settings`, `PATCH /ai-project-settings` | `ai_settings:view`, `ai_settings:edit` | `422 AI_GOVERNMENT_APPROVAL_REQUIRED`, `422 AI_GUEST_TERMS_MISSING`, `422 AI_REGION_NOT_APPROVED` |
 | `GET /v1/tenant/ai-settings`, `PATCH /v1/tenant/ai-settings` | `ai_settings:view`, `ai_settings:edit` | A tenant-level route outside `/v1/projects` (the tenant onboarding design owns that namespace, question T-3). `PATCH` carries the region acceptance, `maxClass`, the budget, `classesDisabled` |
 
 ### 8.3 Problem codes added to `packages/contracts`
@@ -449,7 +449,7 @@ Each is added in the same change as the module, with a status, an English and an
 | Code | Status | Rule | `params` |
 | --- | --- | --- | --- |
 | `AI_REGION_NOT_APPROVED` | 422 | The profile forbids the adapter, or the statement version is not accepted | `reason` (`profile`, `statement_not_accepted`) |
-| `AI_SETTING_LOCKED` | 422 | A government tenant's switch is locked | none |
+| `AI_GOVERNMENT_APPROVAL_REQUIRED` | 422 | A government tenant's switch is locked | none |
 | `AI_GUEST_TERMS_MISSING` | 422 | The project switch needs the guest terms confirmation | none |
 | `AI_HINT_SUBJECT_STATE_INVALID` | 422 | The revision's state does not allow this mode (not a draft for `pre_submission`, no open review step for `review`) | `mode` |
 | `AI_HINT_FILE_PRICE_BEARING` | 422 | A price-bearing, unclassified-on-a-priced-submittal or `boq_priced` file | none. It does not say which of the three holds |
@@ -511,6 +511,18 @@ A user's `useful`, `wrong` or `dismissed` verdict is stored without content (H5)
 2. **Automatic suppression, per tenant.** The tenant's own verdicts decide. When, over a rolling 30 days, a check has at least 20 verdicts in the tenant and `(wrong + dismissed) / total` is at least 0.60, the check is set to `suppressed` for that tenant in `ai_tenant_check_state`, the tenant admin is notified, and the check stays off until an admin or the next gate record re-enables it. The 60 percent figure follows ADR-0008 D9 ("a category whose dismiss rate stays above 60 percent for a month is switched off"), and the 20-verdict floor is this design's addition so that a small sample cannot suppress a check. The rule reads only the tenant's own rows, so it is no cross-tenant read.
 3. **The authoring queue.** A monthly report of check ids and counts goes to the engineers who write evaluation sets. They write a **synthetic** reproduction of a failure. **Real tenant documents never enter the evaluation set**, and no tenant data trains or evaluates any model (D12). There is no contribution path in R1.
 
+**As built in M20-4a.** A verdict is seen only by the company that gave it, so the count is kept in
+`ai_hint_check_verdicts` (TEN): check, verdict, hint and person ids, no words and no company. A
+suppressed check is not run again; hints it already gave stay. The host administrators get a
+notice, and one of them switches it back on in the settings. The kill switches are rows of the
+database, read at every use, so they take effect at once and without a restart: the installation
+switch of M20-1a for all hints, and the state `killed` for one check, which hides what that check
+already said and stops its queued runs before the model is asked. A run already with the model
+finishes; its hints of a killed check are never shown. Nothing is deleted. There are no class
+switches (one class exists), no switch across installations (each client has its own) and no
+automatic triggers. The gate is scored by `modules/hints/evaluation/score.ts`; evaluation
+drawings, real-model runs and the signed gate record wait for a model.
+
 ### 9.4 Kill switches
 
 | Switch | Scope | Where it lives | Effect |
@@ -549,9 +561,9 @@ Each criterion is a test in the slice that ships it (section 12.2). IDs are `AC-
 | AC-AH-6 | Given a seeded priced BOQ, then no AI row, event, audit event, notification, cache entry or log line exists for it, as consultant, PMC, cost consultant not on the contract and client | `ai/gates/con-never-reaches-ai.int.spec.ts` |
 | AC-AH-7 | Given a file of class S2 and `ai.max_class` S1, or a file of class S3 or S4 at any setting, then `422 AI_HINT_CLASSIFICATION_EXCEEDED`, and S3 and S4 cannot be allowed by configuration | `ai/gates/classification.spec.ts` |
 | AC-AH-8 | Given the uploader excludes a file version, when the reviewer's organisation requests a run, then `422 AI_HINT_DOCUMENT_EXCLUDED`. A guest can exclude its own document | `ai/gates/exclusion-binds-reviewer.int.spec.ts` |
-| AC-AH-9 | Given a tenant flagged `government`, then hints are off and cannot be switched on, and `GET /ai-hints` and `POST ...ai-hint-runs` return `404 NOT_FOUND`. A commercial tenant's project starts on (L-055 k) | `ai/gates/off-by-default.int.spec.ts` |
+| AC-AH-9 | Given a tenant flagged `government`, then hints are off and cannot be switched on, and `GET /ai-hints` and `POST ...ai-hint-runs` return `404 NOT_FOUND`. A commercial tenant's project starts off until the guest terms are confirmed | `ai/gates/off-by-default.int.spec.ts` |
 | AC-AH-10 | Given the tenant switch on and the project switch off, or the reverse, then `404`. Both on, then the run is created | `ai/gates/two-switches.int.spec.ts` |
-| AC-AH-11 | Given a government tenant, then the switch is locked (`422 AI_SETTING_LOCKED`) until a platform administrator unlocks it with a stored written approval and a set classification label | `ai/gates/government-lock.int.spec.ts` |
+| AC-AH-11 | Given a government tenant, then the switch is locked (`422 AI_GOVERNMENT_APPROVAL_REQUIRED`) until a platform administrator unlocks it with a stored written approval and a set classification label | `ai/gates/government-lock.int.spec.ts` |
 | AC-AH-12 | A government tenant cannot switch hints on; no run is created | `ai/gates/government-lock.int.spec.ts` |
 | AC-AH-13 | Withdrawn by L-055 k: there is no region acceptance | none |
 | AC-AH-14 | Given a project whose guest terms are not confirmed, then the project switch cannot be turned on (`422 AI_GUEST_TERMS_MISSING`) | `ai/gates/guest-terms.int.spec.ts` |
@@ -677,7 +689,7 @@ A slice is a vertical increment with its own migration (forward-only, expand the
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| O-1 | **Question k.** Closed (L-055 k): no region approval. | Commercial tenants default on, government tenants stay off |
+| O-1 | **Question k.** Closed (L-055 k): no region approval. | Government tenants stay off. Hints are off until switched on (leader's ruling of 1 January 2027, M20-1a) |
 | O-2 | Who co-signs the class (b) gate record with the leader? | Closed (L-057): there is no co-signer. Class (b) ships once its gate passes |
 
 **For the leader (technical).**

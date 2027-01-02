@@ -20,6 +20,7 @@ import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
 import { costOf } from '../../assistant/model/model.port.js';
 import { hintSubject } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
+import { checksOff } from '../monitoring/check-states.js';
 import {
   aiHintClauseRefs,
   aiHintRuns,
@@ -106,13 +107,15 @@ async function prepare(
   const file = subject?.files.find((candidate) => candidate.attachmentId === run.attachmentId);
   if (!stillAsks || file?.sha256 == null)
     return { kind: 'stop', tenantId, runId, reason: 'policy' };
-  const checks = runnableChecks(deps.catalogue, deps.corpus)
+  const checks = runnableChecks(deps.catalogue, deps.corpus, await checksOff(tx))
     .filter((check) => run.checkIds.includes(check.checkId))
     .map((check) => ({
       id: check.checkId,
       title: check.title,
       clauses: check.clauseIds.flatMap((id) => deps.corpus.find(id) ?? []),
     }));
+  // Every check of this run was switched off while it waited: nothing is sent to the model.
+  if (checks.length === 0) return { kind: 'stop', tenantId, runId, reason: 'disabled' };
   await tx.update(aiHintRuns).set({ status: 'running' }).where(eq(aiHintRuns.id, runId));
   return {
     kind: 'review',

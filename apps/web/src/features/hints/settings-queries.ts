@@ -1,6 +1,10 @@
 import {
   getHintProjectSettingsRoute,
   getHintSettingsRoute,
+  listHintChecksRoute,
+  putHintCheckRoute,
+  type HintCheckResponse,
+  type HintCheckState,
   putHintProjectSettingsRoute,
   putHintSettingsRoute,
   type AssistantSettingsResponse,
@@ -84,5 +88,37 @@ export function useSaveProjectHintSettings(scope: ProjectScope, projectId: strin
       });
     },
     onSettled: () => queries.invalidateQueries({ queryKey: [...settingsKey(scope), projectId] }),
+  });
+}
+
+const checksKey = (scope: ProjectScope) => [...settingsKey(scope), 'checks'] as const;
+
+export function useHintChecks(scope: ProjectScope) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: checksKey(scope),
+    queryFn: async ({ signal }): Promise<HintCheckResponse[]> => {
+      const { data, status } = await client.call(listHintChecksRoute, { signal });
+      if (!('data' in data)) throw unexpectedAnswer(listHintChecksRoute.operationId, status);
+      return data.data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useSetHintCheck(scope: ProjectScope) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      checkId,
+      state,
+    }: {
+      readonly checkId: string;
+      readonly state: HintCheckState;
+    }) => {
+      await client.call(putHintCheckRoute, { params: { checkId }, body: { state } });
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: checksKey(scope) }),
   });
 }

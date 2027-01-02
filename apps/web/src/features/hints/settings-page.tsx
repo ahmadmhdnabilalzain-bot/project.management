@@ -4,6 +4,7 @@ import { useCompanyCan } from '../../shell/company-permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useSignedInUser } from '../auth/session-context';
 import { useRegisteredProjects } from '../setup/queries';
+import { ChecksCard } from './checks-card';
 import { InstallationSettings } from './installation-settings';
 import { ProjectSwitch } from './project-switch';
 import { useHintSettings } from './settings-queries';
@@ -36,6 +37,7 @@ export function HintSettingsPage() {
             settings={settings.data}
             mayEdit={mayEdit}
           />
+          <ChecksCard mayEdit={mayEdit} />
           <Card title={t('settings.projects')}>
             <p className="mb-2 text-sm text-text-muted">{t('settings.projectsNext')}</p>
             {projects.error && projects.data === undefined && (

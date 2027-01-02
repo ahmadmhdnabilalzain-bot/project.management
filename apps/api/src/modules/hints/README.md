@@ -50,6 +50,18 @@ reference to the hint, which no other company can open.
 corpus exists, for tests and the fake model. A real text loads only with a recorded written
 permission (ADR-0008 H1). A check whose clause the corpus does not hold does not run.
 
+## Switching checks off
+
+- The administrator switches a check off or on in the settings (`ai_hint_check_states`).
+- The installation's own verdicts switch one off: 20 in 30 days, 60% of them "wrong" or set aside
+  (`monitoring/`). The count is `ai_hint_check_verdicts`, which holds no words and no company.
+- `killed` is the kill switch of one check: it also hides what the check already said. The kill
+  switch of all hints is the installation switch. Both are rows, read at every use, so neither
+  needs a restart and nothing stored is deleted.
+- When the verdicts switch a check off, the host administrators get a notice
+  (`monitoring/check.notifications.ts`, event `ai_hint_check.suppressed.v1`).
+- `evaluation/score.ts` scores labelled results against the accuracy gate.
+
 ## When something is wrong
 
 | Symptom                           | Where to look                                                        |

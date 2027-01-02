@@ -101,6 +101,7 @@ beforeAll(async () => {
     }),
     idempotency,
     audit,
+    outbox: new Outbox(),
   });
 });
 
