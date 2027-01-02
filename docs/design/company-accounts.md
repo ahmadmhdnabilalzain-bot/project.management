@@ -78,7 +78,7 @@ source, and a person posts it.
 
 | Source | Gives | State of the source |
 | --- | --- | --- |
-| Payment claim (the contractor's own amount) | Contractor's books: receivable, income, output tax, retention held by the customer | On `main` (M-payment-claims); the draft is made once the claim is certified or paid |
+| Payment claim (the contractor's own amount) | Contractor's books: receivable, income, output tax, retention held by the customer | On `main` (payment claims); the draft is made once the claim is certified or paid |
 | Supplier invoice of purchasing | Payable, cost by project and cost code, input tax | Branch `claude/p5-purchasing-orders`, not merged. Purchasing keeps the invoice and the match; the books take the approved invoice over and do not record a second one |
 | Pay run of payroll | Wage cost and wages payable, as totals per project and cost code. **No person is named in the books** | Branches `claude/p5-payroll-*`, not merged; `docs/design/payroll.md` leaves posting to this release |
 | Budget and cost codes, bill of quantities | The codes a line may name | Branches `claude/p5-commercial-budget`, `claude/p5-boq-structure` |
