@@ -35,6 +35,11 @@ export function tenantBusinessCalendar(calendar: WorkingCalendar): BusinessCalen
         ? calendar.addWorkingMs(start, ms)
         : new Date(start.getTime() + ms);
     },
+    dueAfterBusinessMs(start, ms, unit) {
+      return unit === 'working_days'
+        ? calendar.addWorkingMsToDeadline(start, ms)
+        : new Date(start.getTime() + ms);
+    },
     addBusinessTime(start, { unit, amount }) {
       switch (unit) {
         case 'working_days':

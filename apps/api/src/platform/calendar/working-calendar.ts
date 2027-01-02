@@ -198,12 +198,20 @@ export class WorkingCalendar {
         cursor = end;
       }
     }
-    // Time that runs out at midnight before days off is due when work starts again, as a deadline
-    // is set: otherwise a question asked and answered at once would bring the deadline forward.
-    while (ms > 0 && !this.isWorkingDay(dubaiDateOf(new Date(cursor)))) {
-      cursor = dubaiStartOf(addDays(dubaiDateOf(new Date(cursor)), 1));
-    }
     return new Date(cursor);
+  }
+
+  /**
+   * `addWorkingMs` for a deadline: time that runs out at midnight before days off is due when work
+   * starts again, as a deadline is set. Otherwise a question asked and answered at once would bring
+   * the deadline forward. A reminder keeps the moment the plain sum gives it.
+   */
+  addWorkingMsToDeadline(from: Date, ms: number): Date {
+    let due = this.addWorkingMs(from, ms);
+    while (ms > 0 && !this.isWorkingDay(dubaiDateOf(due))) {
+      due = new Date(dubaiStartOf(addDays(dubaiDateOf(due), 1)));
+    }
+    return due;
   }
 
   /** The day a clock that starts on `date` runs from: `date`, or the next working day. */

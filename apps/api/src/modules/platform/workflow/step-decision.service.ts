@@ -150,7 +150,8 @@ export class StepDecisionService {
         actor,
         outcome as WorkflowDecisionOutcome,
       );
-      if (lent !== null) return true;
+      // The engine applies maker-checker to the person acted for too.
+      if (lent !== null && !(await engine.isBarred(tx, state, step.key, lent))) return true;
     }
     return false;
   }

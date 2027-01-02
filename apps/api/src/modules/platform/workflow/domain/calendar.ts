@@ -21,4 +21,6 @@ export interface BusinessCalendar {
   businessTimeBetween(from: Date, to: Date, unit: Duration['unit']): number;
   /** The inverse: the moment `ms` of business time after `start`. A clock that stopped goes on. */
   addBusinessMs(start: Date, ms: number, unit: Duration['unit']): Date;
+  /** `addBusinessMs` for a due date, which never falls on the start of a day without work. */
+  dueAfterBusinessMs(start: Date, ms: number, unit: Duration['unit']): Date;
 }

@@ -23,6 +23,19 @@ describe('the business calendar the engine reads', () => {
     );
   });
 
+  it('sets a due date past the days off, and leaves a reminder at the midnight they begin', () => {
+    // 36 working hours after Thursday noon in Dubai is the midnight that starts the weekend.
+    const noon = new Date('2026-12-10T08:00:00Z');
+    const left = 36 * 3_600_000;
+
+    expect(SUNDAY_AND_SATURDAY_OFF.addBusinessMs(noon, left, 'working_days')).toEqual(
+      new Date('2026-12-11T20:00:00Z'),
+    );
+    expect(SUNDAY_AND_SATURDAY_OFF.dueAfterBusinessMs(noon, left, 'working_days')).toEqual(
+      new Date('2026-12-13T20:00:00Z'),
+    );
+  });
+
   it('counts no working day on a holiday', () => {
     const calendar = tenantBusinessCalendar(
       new WorkingCalendar({ weekendDays: [6, 7], holidays: ['2027-06-07'] }),

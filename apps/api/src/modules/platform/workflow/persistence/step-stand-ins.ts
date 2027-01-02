@@ -36,8 +36,14 @@ export class StepStandIns {
       if (links.length === 0) continue;
       const eligible = new Set(await step.eligibleNow(organisationId));
       for (const candidate of step.candidates) {
-        if (candidate.organisationId === organisationId && eligible.has(candidate.userId)) {
-          found.push(...delegatesOf(links, candidate.userId, isBarred));
+        const { userId } = candidate;
+        // Who may not decide in their own name lends nothing either.
+        if (
+          candidate.organisationId === organisationId &&
+          eligible.has(userId) &&
+          !isBarred(userId)
+        ) {
+          found.push(...delegatesOf(links, userId, isBarred));
         }
       }
     }

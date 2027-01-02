@@ -105,6 +105,7 @@ describe('publishing a project template', () => {
   });
 
   it('is not held to a tenant version published after the project took its own', async () => {
+    await publish(holder('tenant_admin'), chain);
     await publishTemplate(
       harness,
       KEY,

@@ -94,7 +94,11 @@ export function resumeDueMoment(
   if (step.remainingBusinessMs === null) {
     return null;
   }
-  const counted = deps.calendar.addBusinessMs(deps.now, step.remainingBusinessMs, sla.due.unit);
+  const counted = deps.calendar.dueAfterBusinessMs(
+    deps.now,
+    step.remainingBusinessMs,
+    sla.due.unit,
+  );
   const due = sla.dueOnWorkingDay === true ? deps.calendar.endOfWorkingDayFrom(counted) : counted;
   step.dueAt = due;
   step.remainingBusinessMs = null;
