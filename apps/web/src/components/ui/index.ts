@@ -40,6 +40,7 @@ export {
   MoreIcon,
   PersonIcon,
   ResponsibilityIcon,
+  ProgressIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

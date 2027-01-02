@@ -31,6 +31,7 @@
     "rfis": "Requests for information",
     "orgChart": "Organisation",
     "responsibility": "Responsibilities",
+    "progress": "Progress",
     "setUp": "Set-up"
   },
   "projects": {
@@ -67,7 +68,8 @@
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "orgChart": "Companies, seats and who holds them.",
-    "responsibility": "Who answers for each trade and work package."
+    "responsibility": "Who answers for each trade and work package.",
+    "progress": "Planned against real progress."
   },
   "partyType": {
     "developer": "Developer",

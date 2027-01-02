@@ -174,6 +174,7 @@ const WITH_SCOPE_CALLERS = [
   // the check that the caller's company sees the project. No party, so nothing owned is read.
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
+  'modules/progress/progress-widgets.ts',
   'modules/progress/progress.scope-loader.ts',
   // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
   // system context without a party; all their tables are project scoped.
