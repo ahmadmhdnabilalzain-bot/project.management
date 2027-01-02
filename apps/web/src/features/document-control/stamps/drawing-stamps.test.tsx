@@ -28,8 +28,6 @@ beforeEach(() => {
       destroy: () => undefined,
     }),
   );
-  URL.createObjectURL = vi.fn(() => 'blob:stamp');
-  URL.revokeObjectURL = vi.fn();
 });
 
 afterEach(() => {
@@ -124,10 +122,12 @@ describe('company stamps on a drawing', () => {
     expect(within(await card()).getByText('Alpha Contracting')).toBeInTheDocument();
     expect(within(await card()).queryByText('Placed by')).not.toBeInTheDocument();
     const picture = await screen.findByRole('img', { name: 'Stamp of Alpha Contracting' });
+    expect(picture).toHaveStyle({ insetInlineStart: '25%', insetBlockStart: '50%' });
+    // A `data:` address: the content security policy of the page refuses `blob:` pictures.
     await waitFor(() => {
-      expect(
-        picture.closest('img') ?? screen.getByAltText('Stamp of Alpha Contracting'),
-      ).toHaveStyle({ insetInlineStart: '25%', insetBlockStart: '50%' });
+      expect(screen.getByAltText('Stamp of Alpha Contracting').getAttribute('src')).toMatch(
+        /^data:.*;base64,/,
+      );
     });
     expect(file).toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /^Place:/ })).not.toBeInTheDocument();

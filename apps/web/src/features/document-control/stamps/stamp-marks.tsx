@@ -1,6 +1,6 @@
 /** The stamps of one page laid over the sheet, and the box of the one being placed. */
 import { DRAWING_STAMP_BOX, type DrawingStamp } from '@pm/contracts';
-import { useEffect, useRef, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { placeUnder } from '../pins/pin-place';
 import { useTap } from '../pins/use-tap';
@@ -77,23 +77,12 @@ export function StampMarks({
 
 function Placed({ stamps, stamp }: { readonly stamps: StampsView; readonly stamp: DrawingStamp }) {
   const { t } = useTranslation('document-control');
-  const picture = useStampPicture(stamps.sheet, stamp.id);
-  const image = useRef<HTMLImageElement>(null);
-  const { data } = picture;
-  // The address of the picture lives exactly as long as the element that shows it.
-  useEffect(() => {
-    if (!data || !image.current) return undefined;
-    const url = URL.createObjectURL(data);
-    image.current.src = url;
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [data]);
+  const { data } = useStampPicture(stamps.sheet, stamp.id);
   const name = t('stamps.markName', { company: stamp.companyName });
   const style = boxStyle(stamp.x, stamp.y, stamp.width, stamp.height);
   // Until the picture is here, or if it cannot be, the place is still shown.
   return data ? (
-    <img ref={image} alt={name} style={style} className="absolute object-contain" />
+    <img src={data} alt={name} style={style} className="absolute object-contain" />
   ) : (
     <span
       role="img"

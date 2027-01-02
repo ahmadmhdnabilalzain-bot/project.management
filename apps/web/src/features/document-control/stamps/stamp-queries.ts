@@ -71,6 +71,19 @@ export function usePlaceStamp(sheet: StampedRevision) {
   });
 }
 
+/** The page's content security policy takes pictures from `data:` addresses, never `blob:`. */
+const asDataAddress = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(reader.result as string);
+    };
+    reader.onerror = () => {
+      reject(reader.error ?? new Error('The picture could not be read.'));
+    };
+    reader.readAsDataURL(blob);
+  });
+
 /** The picture of a placed stamp. It never changes, so it is read once. */
 export function useStampPicture(sheet: StampedRevision, stampPlacementId: string) {
   const client = useApiClient();
@@ -78,12 +91,12 @@ export function useStampPicture(sheet: StampedRevision, stampPlacementId: string
   return useQuery({
     queryKey: [...stampsKey(sheet), stampPlacementId, 'picture'],
     staleTime: Infinity,
-    queryFn: async ({ signal }): Promise<Blob> => {
+    queryFn: async ({ signal }): Promise<string> => {
       const { blob } = await client.file(drawingStampImageRoute, {
         signal,
         params: { projectId, drawingId, revisionId: revisionId ?? '', stampPlacementId },
       });
-      return blob;
+      return asDataAddress(blob);
     },
   });
 }
