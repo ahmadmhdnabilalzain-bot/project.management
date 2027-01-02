@@ -80,6 +80,31 @@ describe('a file of quantities', () => {
     expect(await boq.itemsOf(boq.who.commercial, id)).toEqual([]);
   });
 
+  it('keeps the price of a hand-added item that the file spells its unit otherwise', async () => {
+    const { id } = await boq.newBill(boq.who.commercial, 'Substructure');
+    await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/items`, {
+      body: {
+        itemNo: '1',
+        descriptionEn: 'Wall',
+        descriptionAr: '',
+        unit: 'm3',
+        quantity: '10',
+        kind: 'measured',
+        sectionId: null,
+      },
+    });
+    await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/prices/import`, {
+      body: file(HEAD, '1,x,m3,10,25,'),
+    });
+
+    await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/import`, {
+      body: file(HEAD, '1,Wall,m3,12,,'),
+    });
+
+    const prices = await boq.ok(boq.who.commercial, 'GET', `${BILLS}/${id}/prices`);
+    expect(prices.json<{ totalMinor: string }>().totalMinor).toBe('30000');
+  });
+
   it('keeps the price of an item whose number and unit stay, and drops the others', async () => {
     const { id } = await boq.newBill(boq.who.commercial, 'Again');
     const load = (...items: string[]) =>
