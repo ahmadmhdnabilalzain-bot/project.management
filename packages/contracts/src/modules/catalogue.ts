@@ -186,7 +186,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     resources: [],
-    recordTypes: ['programme'],
+    recordTypes: ['programme', 'programme_import'],
   },
   progress: {
     kind: 'switchable',

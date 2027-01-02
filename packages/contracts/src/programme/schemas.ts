@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/index.js';
+import { typedTitle } from '../typed-text.js';
 import { CONSTRAINT_TYPES } from './constraints.js';
 
 export const ACTIVITY_KINDS = ['task', 'start_milestone', 'finish_milestone'] as const;
@@ -21,7 +22,7 @@ export const PROGRAMME_CHANGE_LIMITS = {
 
 const civilDate = z.iso.date();
 const days = z.int().min(0).max(20_000);
-const name = (max: number) => moneyFreeText(z.string().trim().min(1).max(max));
+const name = (max: number) => moneyFreeText(typedTitle(max));
 
 const calendarShape = {
   id: z.uuid(),

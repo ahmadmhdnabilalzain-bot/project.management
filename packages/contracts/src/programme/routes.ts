@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
 import { programmeReceiptSchema, programmeSchema } from './schemas.js';
@@ -61,6 +62,39 @@ export const changeProgrammeRoute = defineRoute({
   },
 });
 
+const fileRoute = <const P extends string>(
+  operationId: string,
+  path: P,
+  summary: string,
+  contentType: string,
+) =>
+  defineRoute({
+    operationId,
+    method: 'get',
+    path,
+    summary,
+    tags: ['programme'],
+    responses: {
+      200: { description: 'The file, built from the programme.', schema: z.string(), contentType },
+      422: problem('The format cannot hold the programme; see `code`.'),
+      ...readProblems,
+    },
+  });
+
+export const exportProgrammeXerRoute = fileRoute(
+  'exportProgrammeXer',
+  '/v1/projects/{projectId}/programme/export.xer',
+  'The programme as a Primavera XER file',
+  'application/octet-stream',
+);
+
+export const exportProgrammeMspRoute = fileRoute(
+  'exportProgrammeMsp',
+  '/v1/projects/{projectId}/programme/export.xml',
+  'The programme as a Microsoft Project XML file',
+  'application/xml',
+);
+
 const ownerChange = {
   method: 'post',
   tags: ['programme'],
@@ -90,6 +124,8 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 });
 
 export const PROGRAMME_ROUTES = [
+  exportProgrammeXerRoute,
+  exportProgrammeMspRoute,
   changeProgrammeOwnerRoute,
   changeProgrammeOwnerAsHostRoute,
   getProgrammeRoute,
