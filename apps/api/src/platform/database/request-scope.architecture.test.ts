@@ -324,6 +324,9 @@ const WITH_SCOPE_CALLERS = [
   // viewer's authenticated principal, reads only. The route gives the request's principal.
   'modules/client-decisions/decision.reads.ts',
   'modules/client-decisions/decision.service.ts',
+  // A company that joined is granted the sent decisions: each is passed on in the scope of the
+  // company that raised it, both companies read from the participant rows, nothing from a request.
+  'modules/client-decisions/readers-on-activation.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -507,6 +510,9 @@ const PARTY_BINDING_FILES = [
   // Reads only, with the organisation of the viewer's authenticated principal.
   'modules/client-decisions/decision.reads.ts',
   'modules/client-decisions/decision.service.ts',
+  // A company that joined is granted the sent decisions: each is passed on in the scope of the
+  // company that raised it, both companies read from the participant rows, nothing from a request.
+  'modules/client-decisions/readers-on-activation.consumer.ts',
 ];
 
 /**

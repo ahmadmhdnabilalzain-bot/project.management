@@ -25,7 +25,15 @@ their options, links and files, and their way to an answer through the approval 
   installation refuses every approval with `SIGNATURE_REQUIRED`; a return for other options goes
   through. Nothing reaches `decided` until the general way of signing fills that port.
 - Who reads a sent decision is `decision.readers.ts` (design §2.9). A company without a sign-in
-  gets no grant, and a developer or consultant that joins later is not yet backfilled.
+  gets no grant. A company that becomes a reader later gets the sent decisions when it becomes
+  active (`readers-on-activation.consumer.ts`, consumer
+  `client-decisions.share-decisions-on-activation`).
+- While a decision is returned, or withdrawn after a return, the other companies read the version
+  last sent (`decision.sent-version.ts`, column `sent_content`), on the record, the register, the
+  history and in notifications. Their right to read is decided on that version too, discipline and
+  location included: ask `asSentTo` first, then `mayView`. A file that has gone out cannot be taken
+  off.
+- Withdrawing a replacement that was sent lifts the mark on the decision it replaced.
 - The engine's own decision route cannot name an option, so an approval through it
   is refused with `DECISION_ANSWER_REQUIRED`.
 - "Overdue" is not a state and not a stored mark: it is read from the due date.
@@ -33,14 +41,16 @@ their options, links and files, and their way to an answer through the approval 
 - The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
   the job that will raise the blocker, and nothing writes it yet.
 
-| Symptom                                  | Where to look                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
-| `422 SIGNATURE_REQUIRED` on an answer    | Expected until a decision can be signed.                                                                       |
-| `422 DECISION_NOT_OPEN`                  | The decision is not in a state that allows this step.                                                          |
-| `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
-| `409` on a step                          | The row version is old: read the decision again.                                                               |
-| `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+| Symptom                                     | Where to look                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `404` for a colleague of another company    | Expected: they hold no grant on it.                                                                                      |
+| `422 SIGNATURE_REQUIRED` on an answer       | Expected until a decision can be signed.                                                                                 |
+| `422 DECISION_NOT_OPEN`                     | The decision is not in a state that allows this step.                                                                    |
+| `422 DECISION_NO_ANSWERER`                  | Nobody of the company asked signs in with a role that decides.                                                           |
+| `409` on a step                             | The row version is old: read the decision again.                                                                         |
+| `422 REFERENCE_INVALID` on a link           | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet.           |
+| A company that joined sees no sent decision | Its participant must be `active` with a login. Then the failed jobs of `client-decisions.share-decisions-on-activation`. |
+| Others do not see a change to a decision    | Expected while it is returned: send it again.                                                                            |
 
 ## Figures and reads for other screens
 
@@ -57,4 +67,3 @@ Not built: the dashboard widget (waits for M09-3a), search (waits for P-SEARCH) 
 what the caller's company holds and may read. It is wired in `modules/widget-sources.ts`, which
 builds the reads itself: importing this Nest module there would bring its routes back on an
 installation that has switched it off. Checked by `decision-widget.session.integration.test.ts`.
-

@@ -14,10 +14,19 @@ import {
   run,
   startStoryWith,
   stopStory,
+  userOf,
 } from '../document-control/submittal-story.fixture.js';
+import { decisionReadersOnActivationConsumer } from '../../src/modules/client-decisions/readers-on-activation.consumer.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { systemClock } from '../../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
+import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { appoint } from '../support/appoint.js';
+import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import {
+  createdDecision,
   DECISIONS,
   decisionStep,
   readDecision,
@@ -132,5 +141,60 @@ describe('a decision that affects a subcontractor', () => {
     const { id } = await sentDecision('resident', { affectedOrganisationId: other });
 
     expect(await statusOf('manager', id)).toBe(404);
+  });
+});
+
+const keys = new InMemoryEventKeys();
+keys.rotateTo('k1');
+
+/** Delivers "this company became active" to the consumer that shares the decisions. */
+async function activated(organisationId: string): Promise<void> {
+  const logger = recordingLogger();
+  const consumer = decisionReadersOnActivationConsumer({
+    database: fixture.database,
+    grants: new RecordGrantService(new AuditWriter()),
+    logger,
+  });
+  const participantId = randomUUID();
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventType: 'participant.activated.v1',
+    aggregateType: 'participant',
+    aggregateId: participantId,
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    actor: { type: 'user', id: userOf('manager') },
+    payload: { participant_id: participantId, organisation_id: organisationId },
+  });
+  await runConsumerDelivery(
+    { database: fixture.database, keys: keys.verifyOnly(), clock: systemClock, logger },
+    consumer,
+    envelope,
+  );
+}
+
+async function roleOf(id: string, orgId: string): Promise<string | undefined> {
+  const { rows } = await run(
+    `select grant_role from record_party_grant where record_id = $1 and org_id = $2`,
+    [id, orgId],
+  );
+  return (rows[0] as { grant_role: string } | undefined)?.grant_role;
+}
+
+describe('a company that joins later', () => {
+  it.each([
+    ['developer', 'copy'],
+    ['lead_consultant', 'copy'],
+    ['cost_consultant', undefined],
+    ['enabling_contractor', undefined],
+  ])('%s gets what was sent, and no draft', async (partyType, role) => {
+    const { id: open } = await sentDecision('manager');
+    const { id: unsent } = await createdDecision('manager');
+    const orgId = await company(partyType);
+
+    await activated(orgId);
+    await activated(orgId);
+
+    expect(await roleOf(open, orgId)).toBe(role);
+    expect(await roleOf(unsent, orgId)).toBeUndefined();
   });
 });

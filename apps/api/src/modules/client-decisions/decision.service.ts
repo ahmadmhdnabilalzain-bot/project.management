@@ -44,6 +44,12 @@ import {
 import type { DecisionPosition, DecisionRepository } from './decision.repository.js';
 import { OWNER_SIDE } from './decision.submit-rules.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
+import {
+  asSentTo,
+  type SentFile,
+  type SentLink,
+  type SentOption,
+} from './decision.sent-version.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
 
@@ -59,9 +65,10 @@ export type DecisionScope = Omit<DecisionTarget, 'id'>;
 
 export interface DecisionWithParts {
   readonly decision: Decision;
-  readonly options: Awaited<ReturnType<DecisionRepository['options']>>;
-  readonly links: Awaited<ReturnType<DecisionRepository['links']>>;
-  readonly files: Awaited<ReturnType<DecisionRepository['files']>>;
+  readonly options: readonly SentOption[];
+  readonly links: readonly SentLink[];
+  /** The reader of the sent version gets no time of writing: every file of it has gone out. */
+  readonly files: readonly (SentFile & { readonly createdAt?: Date })[];
   /** When it last went out, if it ever did. */
   readonly sentAt: Date | null;
   /** What lateness is counted with. */
@@ -203,8 +210,15 @@ export class DecisionService {
 
   async history({ caller, projectId, access, id }: DecisionTarget) {
     return this.inScope(caller, projectId, async (tx) => {
-      await this.visible(tx, projectId, access, id);
-      return this.dependencies.repository.updates(tx, id);
+      const decision = await this.visible(tx, projectId, access, id);
+      const { repository } = this.dependencies;
+      const updates = await repository.updates(tx, id);
+      if (!decision.readsSentVersion) return updates;
+      // A date moved since the last send is one of the changes that have not gone out.
+      const sentAt = await repository.lastSentAt(tx, id);
+      return updates.filter(
+        (update) => update.kind !== 'redated' || (sentAt !== null && update.at <= sentAt),
+      );
     });
   }
 
@@ -221,7 +235,7 @@ export class DecisionService {
     const { repository } = this.dependencies;
     const { limit, ...filters } = query;
     return this.inScope(caller, projectId, async (tx) => {
-      const facts = await repository.readingFacts(tx, projectId);
+      const facts = await repository.readingFacts(tx, projectId, caller.orgId);
       const readable = facts.filter((fact) => access.mayView(fact));
       const calendar = await this.dependencies.calendar(tx);
       const today = dubaiDateOf(this.dependencies.clock.now());
@@ -237,8 +251,12 @@ export class DecisionService {
       );
       const shown = found.slice(0, limit);
       // Asked again of each row: one written between the two reads is not shown unasked.
-      const items = shown.filter((row) => access.mayView(row));
-      const last = shown.at(-1);
+      const items = shown
+        .map((row) => asSentTo(row, caller.orgId))
+        .filter((row) => access.mayView(row));
+      // The cursor is the position the database sorted by, which is what the caller is shown.
+      const end = shown.at(-1);
+      const last = end && asSentTo(end, caller.orgId);
       return {
         items,
         next: found.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
@@ -359,10 +377,11 @@ export class DecisionService {
 
   async withParts(tx: TenantTransaction, decision: Decision): Promise<DecisionWithParts> {
     const { repository } = this.dependencies;
+    const sent = decision.readsSentVersion ? decision.sentContent : null;
     // In turn: a transaction has one connection.
-    const options = await repository.options(tx, decision.id);
-    const links = await repository.links(tx, decision.id);
-    const files = await repository.files(tx, decision.id);
+    const options = sent?.options ?? (await repository.options(tx, decision.id));
+    const links = sent?.links ?? (await repository.links(tx, decision.id));
+    const files = sent?.files ?? (await repository.files(tx, decision.id));
     const sentAt = await repository.lastSentAt(tx, decision.id);
     const calendar = await this.dependencies.calendar(tx);
     return { decision, options, links, files, sentAt, calendar };
@@ -375,8 +394,10 @@ export class DecisionService {
     id: string,
   ): Promise<Decision> {
     const decision = await this.dependencies.repository.find(tx, projectId, id);
-    if (decision === null || !access.mayView(decision)) throw notFound();
-    return decision;
+    if (decision === null) throw notFound();
+    const shown = asSentTo(decision, access.organisationId);
+    if (!access.mayView(shown)) throw notFound();
+    return shown;
   }
 
   private async write(
