@@ -27,6 +27,7 @@ export {
   BuildingIcon,
   CalendarIcon,
   CheckIcon,
+  ClaimIcon,
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,

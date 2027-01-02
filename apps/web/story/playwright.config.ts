@@ -8,6 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: [
+    'payment-claims-story.spec.ts',
     'portals-story.spec.ts',
     'submittal-story.spec.ts',
     'attendance-presence.spec.ts',

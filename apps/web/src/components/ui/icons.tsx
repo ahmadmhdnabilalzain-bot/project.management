@@ -91,6 +91,16 @@ export function ContractIcon({ className = small }: IconProps) {
   );
 }
 
+/** A bill with its lines: a payment claim. */
+export function ClaimIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" />
+      <path d="M9 8h6M9 12h6" />
+    </Svg>
+  );
+}
+
 export function RfiIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
