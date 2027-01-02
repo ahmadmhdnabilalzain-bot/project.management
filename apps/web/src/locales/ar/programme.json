@@ -194,7 +194,12 @@
       "ARABIC_NAME_LOST": "سيُفقد الاسم العربي:",
       "RESPONSIBLE_COMPANY_LOST": "ستُفقد الشركة المسؤولة:"
     },
-    "lines": "الأخطاء والتنبيهات"
+    "lines": "الأخطاء والتنبيهات",
+    "done": {
+      "ACTIVITY_REMOVED": "النشاط غير موجود في الملف وقد حُذف:",
+      "ARABIC_NAME_LOST": "لم يُحتفظ بالاسم العربي:",
+      "RESPONSIBLE_COMPANY_LOST": "لم يُحتفظ بالشركة المسؤولة:"
+    }
   },
   "saveFailedBody": "راجع البرنامج الزمني بحالته الآن ثم حاول مرة أخرى.",
   "noAccess": {
