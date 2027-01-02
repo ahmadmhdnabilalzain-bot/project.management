@@ -195,6 +195,18 @@ describe('the cost effect', () => {
     expect(logLines.join('\n')).not.toContain(String(AMOUNT));
   });
 
+  it('is not taken once the deviation has ended', async () => {
+    const { id, rowVersion } = await raise();
+    const ended = await call(who.manager, 'POST', `${DEVIATIONS}/${id}/withdraw`, {
+      body: { reason: 'Raised in error.' },
+      version: rowVersion,
+    });
+    expect(ended.statusCode, ended.body).toBe(200);
+    const late = await call(who.manager, 'PUT', costUrl(id), { body: costBody });
+    expect(late.statusCode, late.body).toBe(422);
+    expect(late.json()).toMatchObject({ code: 'DEVIATION_ALREADY_DECIDED' });
+  });
+
   it('answers 404 under another contract and for a record that does not exist', async () => {
     const { id } = await raise();
     const elsewhere = costUrl(id).replace(contractId, randomUUID());
