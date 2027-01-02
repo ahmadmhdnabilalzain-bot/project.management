@@ -25,7 +25,7 @@ import {
   dubaiDate,
   insertGuarded,
   newRow,
-  raiseFingerprint,
+  isSameRaise,
   sourceLock,
 } from './blocker.rules.js';
 import { may, mayAnywhere, type Standing } from './blocker.visibility.js';
@@ -218,7 +218,7 @@ export class BlockerService extends Blockers {
     const own = { projectId, orgId: principal.orgId, userId: principal.userId, clientId };
     const found = await repository.findOwnRaise(tx, own);
     if (found === null) return null;
-    if (found.fingerprint !== raiseFingerprint(input)) throw clientIdReused();
+    if (!isSameRaise(found.fingerprint, input)) throw clientIdReused();
     return { blockerId: found.id, ref: found.ref, created: false };
   }
 

@@ -9,7 +9,9 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { CancelDialog } from './cancel-dialog';
 import { ChecklistCard } from './checklist-card';
+import { ChoicesError } from './choices-error';
 import { CommandError } from './command-error';
+import { InspectionFiles } from './inspection-files';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import {
@@ -68,6 +70,7 @@ function Record({
   const choices = useInspectionChoices(user, projectId);
   const [asking, setAsking] = useState<Asking>();
   const [hasUnsavedAnswers, setUnsaved] = useState(false);
+  const [isSendHeld, setSendHeld] = useState(false);
   const noteUnsaved = useCallback((is: boolean) => {
     setUnsaved(is);
   }, []);
@@ -86,13 +89,19 @@ function Record({
       <CommandError error={command.error} />
     ) : null;
   };
-  const run = (next: Command) => {
+  // A request is sent with the answers the server holds, not with what is still on the screen.
+  const send = () => {
+    setSendHeld(hasUnsavedAnswers);
+    if (!hasUnsavedAnswers) ask('submit');
+  };
+  const run = (next: Command, onDone?: () => void) => {
     result.reset();
     command.mutate(
       { command: next, rowVersion: record.rowVersion },
       {
         onSuccess: () => {
           setAsking(undefined);
+          onDone?.();
         },
       },
     );
@@ -132,15 +141,7 @@ function Record({
                 {t('inspection.cancel')}
               </Button>
             )}
-            {can('submit') && (
-              <Button
-                onClick={() => {
-                  ask('submit');
-                }}
-              >
-                {t('inspection.send')}
-              </Button>
-            )}
+            {can('submit') && <Button onClick={send}>{t('inspection.send')}</Button>}
             {can('newAttempt') && (
               <Button
                 disabled={command.isPending}
@@ -155,6 +156,12 @@ function Record({
         }
       />
       {refused('attempt')}
+      {isSendHeld && hasUnsavedAnswers && (
+        <p role="alert" className="mb-4 font-medium text-attention">
+          {t('inspection.saveAnswersFirst')}
+        </p>
+      )}
+      {can('edit') && <ChoicesError choices={choices} />}
 
       <dl className="mb-6 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label={t('inspection.place')}>
@@ -176,6 +183,9 @@ function Record({
         <Fact label={t('inspection.agreedTime')}>
           {record.scheduledFor ? slotTime(record.scheduledFor) : t('inspection.noTime')}
         </Fact>
+        {record.result && (
+          <Fact label={t('inspection.result')}>{t(`inspection.outcome.${record.result}`)}</Fact>
+        )}
         {record.noItpReason && (
           <Fact label={t('inspection.reason')}>
             <bdi>{record.noItpReason}</bdi>
@@ -192,12 +202,12 @@ function Record({
       {readsDetail && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <ChecklistCard
-            key={`${record.attemptNo}-${record.rowVersion}`}
+            key={record.attemptNo}
             record={record}
             isInspector={isInspector}
             isBusy={command.isPending}
-            onSave={(items) => {
-              run({ kind: 'checklist', body: { items } });
+            onSave={(items, onSaved) => {
+              run({ kind: 'checklist', body: { items } }, onSaved);
             }}
             onUnsavedChange={noteUnsaved}
           >
@@ -218,6 +228,8 @@ function Record({
               </ResultForm>
             )}
             <ResultWords record={record} />
+            {/* Keyed: a photo left open or a failed upload belongs to one attempt. */}
+            <InspectionFiles key={record.attemptId} projectId={projectId} record={record} />
             <FollowUps record={record} isBusy={command.isPending} onRun={run}>
               {refused('done', 'accept')}
             </FollowUps>
@@ -259,6 +271,9 @@ function Record({
           submitLabel={t(`inspection.slotSubmit.${asking}`)}
           isBusy={command.isPending}
           error={command.error}
+          hold={
+            asking === 'submit' && hasUnsavedAnswers ? t('inspection.saveAnswersFirst') : undefined
+          }
           onClose={() => {
             setAsking(undefined);
           }}

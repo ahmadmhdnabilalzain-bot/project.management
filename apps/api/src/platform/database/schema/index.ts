@@ -222,6 +222,7 @@ export {
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
 export {
+  inspectionAttemptFiles,
   inspectionAttempts,
   inspectionChecklistItems,
   inspectionRequests,

@@ -36,6 +36,8 @@ export const INSPECTION_ACTIONS = [
   /** The place and the work package of a draft may still change. */
   'move',
   'answer',
+  /** Photos and files may be added to the attempt shown. */
+  'attach',
   'submit',
   'accept',
   'propose',
@@ -143,7 +145,12 @@ export const inspectionChoicesSchema = z.object({
   disciplines: z.array(z.string()),
   /** The caller has no discipline limit, so may raise one that `disciplines` does not name. */
   anyDiscipline: z.boolean(),
-  locations: z.array(inspectionNodeSchema),
+  locations: z.array(
+    inspectionNodeSchema.extend({
+      /** The only codes a request at this place may carry; absent where any may. */
+      only: z.array(z.string()).optional(),
+    }),
+  ),
   workPackages: z.array(inspectionNodeSchema),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
@@ -182,6 +189,8 @@ export const listInspectionsQuerySchema = z.strictObject({
 export type ListInspectionsQuery = z.infer<typeof listInspectionsQuerySchema>;
 
 export const inspectionDetailSchema = inspectionSummarySchema.extend({
+  /** The attempt shown: its files are those of the record type `wir` with this id. */
+  attemptId: z.uuid(),
   /** `null` for a caller shown the status and result only: the requester's own words. */
   noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
@@ -193,6 +202,7 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
    */
   decisions: z.array(
     z.object({
+      attemptId: z.uuid(),
       attemptNo: z.number().int(),
       outcome: z.enum(['approved', 'approved_with_comments', 'rejected', 'returned']),
       comment: z.string().nullable(),

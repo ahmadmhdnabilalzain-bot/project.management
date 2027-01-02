@@ -21,6 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { grtPolicies } from '../../grants/grt-table.js';
 import { actorForeignKeys } from './actor-keys.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentProjectId } from './current-scope.js';
@@ -323,5 +324,31 @@ export const wirCommentActions = pgTable(
       sql`${table.acceptedBy} is null or ${table.acceptedBy} <> ${table.doneBy}`,
     ),
     tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/**
+ * What the files of one attempt hang on (class GRT, record type `wir`; `id` is the attempt's).
+ * A company reads and adds them only while it holds a grant: the contractor from the start, the
+ * consultants from the send.
+ */
+export const inspectionAttemptFiles = pgTable(
+  'inspection_attempt_files',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'inspection_attempt_files_attempt_fk',
+      columns: [table.tenantId, table.projectId, table.id],
+      foreignColumns: [
+        inspectionAttempts.tenantId,
+        inspectionAttempts.projectId,
+        inspectionAttempts.id,
+      ],
+    }).onDelete('restrict'),
+    ...grtPolicies(table, 'wir'),
   ],
 ).enableRLS();

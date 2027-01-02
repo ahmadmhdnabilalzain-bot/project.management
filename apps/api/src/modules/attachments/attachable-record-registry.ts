@@ -73,8 +73,9 @@ interface AttachableRecordBase {
    * The write or decision permission on the parent record that a caller must also hold to attach a
    * file, for example `rfi:edit` (spec 01 section 3.3.1: `attachment:add` applies only to records on
    * which the role has another action that writes or decides; `requiresParentWriteAction`).
+   * A list means any one of them, for a record two sides work on.
    */
-  readonly parentWritePermission: Permission;
+  readonly parentWritePermission: Permission | readonly Permission[];
   /**
    * Set when whoever made a record may add files to it and read them without the two parent
    * permissions above: a role may raise a record and not hold the register it goes into. The
@@ -93,6 +94,19 @@ interface AttachableRecordBase {
    * its id; `false` answers as for a file that does not exist.
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
+  /**
+   * The same answer as `mayReadFile` for many files at once: the ids the caller may read. A list
+   * asks this where it is set, so that a page of files costs one transaction and not one each.
+   */
+  readonly readableFiles?: (
+    scope: RecordScope,
+    fileIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /**
+   * With `mayReadFile`: a file the caller may not read is left out of the record's list too, where
+   * its name alone would tell what is withheld.
+   */
+  readonly listsReadableOnly?: true;
   /**
    * Set when a record stops taking files, such as a closed one. Asked after the caller was found
    * allowed, when a slot is asked for and when the upload is confirmed; `false` answers

@@ -28,11 +28,36 @@ package are fixed once a request has been sent.
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET
 .../inspection-choices` says whether the caller may raise a request and lists the
-places and work packages to name.
+places and work packages to name. A place carries `only` where not every discipline may be raised
+there, judged as the save judges it; a code the create request would refuse is not offered.
+
+## Photos and files
+
+Each attempt has its own set, record type `wir` with the attempt's id
+(`attemptId` in the answers), behind record grants (`inspection.files.ts`).
+
+| Who                    | Adds                                     | Reads                                                  |
+| ---------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| Contractor             | While the attempt is a draft             | Its own at any time; the consultant's after the result |
+| Inspecting consultant  | From the send until the result or return | From the send                                          |
+| Other main consultants | Never                                    | From the send; the inspector's after the result        |
+| Client, others         | Never                                    | Nothing                                                |
+
+Before the result, the inspector's files are not listed to anyone else: a file's name could tell
+the finding early. A return is not a result, so on an attempt sent back they stay the inspector's,
+as the checklist answers do.
+
+A main consultant who joins or comes back after a send is given the sets already sent, and a
+contractor who comes back shares its own with those who joined meanwhile
+(`readers-on-activation.consumer.ts`).
+
+The screen lists the files of the attempt shown and of the attempts before it, and offers to add
+one only when the record's `actions` hold `attach` (`inspection.actions.ts`, the same sides and
+states as the upload admits).
 
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
-period, the drawing-revision and geotagged-photo checks, attachments, and the
+period, the drawing-revision and geotagged-photo checks, and the
 subcontractor of a package as an involved company.
 
 The checklist is a built-in list of four items (`checklist.port.ts`) until the
