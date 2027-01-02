@@ -31,6 +31,19 @@ export function originOf(input: string): string {
   return url.origin;
 }
 
+/** Longer than any address, shorter than what a code can hold. */
+const LONGEST_SCAN = 2000;
+
+/**
+ * What the camera read, as an origin. A code the person did not type is taken only when it is a whole
+ * web address; the person still confirms the host before anything is kept.
+ */
+export function addressFromScan(data: string): string {
+  const read = data.trim();
+  if (read.length > LONGEST_SCAN || !/^https?:\/\//i.test(read)) throw new ConnectError('address');
+  return originOf(read);
+}
+
 function versionBelow(version: string, minimum: string): boolean {
   const parts = (text: string) => text.split('.').map(Number);
   const [mine, theirs] = [parts(version), parts(minimum)];

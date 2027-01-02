@@ -207,7 +207,17 @@ a start without the server after the first sign-in, Arabic, dark and sign-out.
 **Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
 another person on the same phone is shown nothing; sign-out removes everything.
 
-**Not built yet:** scanning a QR code; the client's name and
+**Scanning the code** is built: the camera reads a whole `https` address and nothing more, and the
+person confirms the host as when typing. The web app shows the code in the account menu, _Connect a
+phone_, only where the installation offers phones. Scanning is not in the app's web build and **not
+proven** until it has run on a device.
+The app asks for the camera once; after a refusal it says why nothing is shown and offers a button to
+ask again.
+
+**Not verified, to settle before a government client:** whether the barcode library Android uses for
+scanning (Google's ML Kit, through `expo-camera`) sends usage data to Google.
+
+**Not built yet:** the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
 sign-out or another person signs in); restarting the app by itself when the language changes (on a
 phone the new direction shows after a restart); audit entries that name the bearer path.

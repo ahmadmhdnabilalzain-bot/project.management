@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConnectError, discover, originOf } from './installation';
+import { addressFromScan, ConnectError, discover, originOf } from './installation';
 import { fakeFetch, INSTALLATION, json } from './testing';
 
 const answer = {
@@ -30,6 +30,27 @@ describe('the address a person types', () => {
     ['', 'address'],
   ])('%j is refused as %s', (typed, problem) => {
     expect(() => originOf(typed)).toThrow(expect.objectContaining({ problem }) as Error);
+  });
+});
+
+describe('what the camera reads', () => {
+  it.each([
+    ['https://site.example.test', 'https://site.example.test'],
+    ['  https://site.example.test/app/?token=abc#x ', 'https://site.example.test'],
+  ])('%j is the address %s and nothing more', (read, origin) => {
+    expect(addressFromScan(read)).toBe(origin);
+  });
+
+  // A code is not typed by the person: only a whole web address is taken from it.
+  it.each([
+    ['site.example.test', 'address'],
+    ['WIFI:S:office;T:WPA;P:x;;', 'address'],
+    ['javascript:alert(1)', 'address'],
+    [`https://site.example.test/${'a'.repeat(2000)}`, 'address'],
+    ['http://site.example.test', 'insecure'],
+    ['https://someone:pw@site.example.test', 'address'],
+  ])('%j is refused as %s', (read, problem) => {
+    expect(() => addressFromScan(read)).toThrow(expect.objectContaining({ problem }) as Error);
   });
 });
 

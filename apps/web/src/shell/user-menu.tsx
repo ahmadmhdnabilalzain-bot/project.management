@@ -1,13 +1,19 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useId } from 'react';
+import { Suspense, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDismissible } from '../components/ui';
 import { useChooseOrganisation } from '../features/auth/use-choose-organisation';
 import { useSession } from '../features/auth/use-session';
 import { ThemeSwitch } from '../theme/theme-switch';
 import { Avatar } from './avatar';
+import { lazyPart } from './lazy-part';
 import { useShownProject } from './projects';
 import { SelectedMark } from './selected-mark';
+
+const PhoneMenuEntry = lazyPart<object>(
+  () => import('../features/phone').then((module) => module.PhoneMenuEntry),
+  () => null,
+);
 
 /** Disclosure-style account menu: a button that reveals the company and "Sign out". Escape and outside clicks close it. */
 export function UserMenu() {
@@ -95,6 +101,9 @@ export function UserMenu() {
               <ThemeSwitch />
             </div>
           </div>
+          <Suspense fallback={null}>
+            <PhoneMenuEntry />
+          </Suspense>
           <button
             type="button"
             className="min-h-11 w-full rounded-control px-3 py-2 text-start hover:bg-surface-2 md:min-h-9"
