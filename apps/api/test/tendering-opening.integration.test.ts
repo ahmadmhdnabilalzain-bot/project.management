@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import { type Bidders, bidders } from './support/tender-bidders.js';
-import { type CastKey, type Member, tendersUrl, writeHeaders } from './support/tender-world.js';
+import {
+  type CastKey,
+  draft,
+  type Member,
+  subcontract,
+  tendersUrl,
+  writeHeaders,
+} from './support/tender-world.js';
 
 let world: Bidders;
 
@@ -128,6 +135,19 @@ describe('confirming an opening', () => {
       [id],
     );
     expect(audits).toHaveLength(2);
+  });
+
+  // The one role that reads a tender and may not open it: nobody enters subcontract bids yet.
+  it('refuses a member of the tender whose role may not open bids', async () => {
+    const own = await draft(world.members.runner, subcontract(world.members.runner));
+    expect(own.statusCode, own.body).toBe(201);
+    const openings = `${tendersUrl()}/${own.json<{ id: string }>().id}/openings`;
+
+    const begun = await post(world.members.runner, openings, { envelopeKind: 'single' });
+    const confirmed = await post(world.members.runner, `${openings}/${randomUUID()}/confirmations`);
+    const read = await world.members.runner.browser.request('GET', `${openings}/${randomUUID()}`);
+
+    expect([begun.statusCode, confirmed.statusCode, read.statusCode]).toEqual([403, 403, 403]);
   });
 
   it('answers a company that is not on the tender as if there were no opening', async () => {
