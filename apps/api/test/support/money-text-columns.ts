@@ -146,6 +146,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'dsr_notes.kind': { notFreeText: 'CHECK list' },
   'dsr_notes.lang': { notFreeText: 'CHECK list' },
   'dsr_notes.text': { guardedBy: 'addDsrNoteRequestSchema.text (moneyFreeText)' },
+  'dsr_visitors.lang': { notFreeText: 'CHECK list' },
+  'dsr_visitors.party_class': { notFreeText: 'CHECK list' },
+  'dsr_visitors.purpose': { guardedBy: 'addDsrVisitorRequestSchema.purpose (moneyFreeText)' },
+  'dsr_visitors.visitor_organisation': {
+    guardedBy: 'addDsrVisitorRequestSchema.visitorOrganisation (moneyFreeText)',
+  },
   'dsr_manpower_lines.trade_code': {
     notFreeText: "a trade code the service found in the tenant's list",
   },

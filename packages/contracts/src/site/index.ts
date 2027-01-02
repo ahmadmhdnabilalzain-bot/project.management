@@ -9,6 +9,7 @@ export * from './report-amendments.js';
 export * from './report-hindrances.js';
 export * from './report-notes.js';
 export * from './report-values.js';
+export * from './report-visitors.js';
 export * from './reports.js';
 export * from './settings.js';
 export * from './weather.js';

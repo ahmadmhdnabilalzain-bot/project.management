@@ -29,6 +29,14 @@ const machine = (quantity: number) => ({
 
 const note = (text: string) => ({ kind: 'general', text });
 
+const visit = (visitorOrganisation: string) => ({
+  visitorOrganisation,
+  partyClass: 'supplier',
+  headcount: 1,
+  purpose: 'Delivery.',
+  timeIn: '2027-01-02T05:00:00.000Z',
+});
+
 const hindrance = (description: string, locationId: string | null = null) => ({
   category: 'access',
   description,
@@ -104,6 +112,7 @@ beforeAll(async () => {
   dsr(await manager('POST', `dsr-sections/${own}/equipment-lines`, machine(2)));
   dsr(await foreman('POST', `dsr-sections/${own}/hindrances`, hindrance('Foreman held up.')));
   dsr(await manager('POST', `dsr-sections/${own}/notes`, note('Manager noted.')));
+  dsr(await manager('POST', `dsr-sections/${own}/visitors`, visit("Manager's visitor")));
   dsr(await manager('POST', `dsr-sections/${own}/hindrances`, hindrance('Manager held up.')));
 }, 300_000);
 
@@ -142,6 +151,17 @@ describe('a person limited to their own records', () => {
     const path = `dsr-sections/${own}/notes/${theirs?.id ?? ''}`;
 
     const rewritten = await foreman('PUT', path, note('Mine now.'), theirs?.rowVersion);
+    const removed = await foreman('DELETE', path, undefined, theirs?.rowVersion);
+
+    expect([rewritten.statusCode, removed.statusCode]).toEqual([403, 403]);
+  });
+
+  it('changes and removes no visit another person recorded', async () => {
+    const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+    const theirs = sent.sections[0]?.visitors[0];
+    const path = `dsr-sections/${own}/visitors/${theirs?.id ?? ''}`;
+
+    const rewritten = await foreman('PUT', path, visit('Mine now'), theirs?.rowVersion);
     const removed = await foreman('DELETE', path, undefined, theirs?.rowVersion);
 
     expect([rewritten.statusCode, removed.statusCode]).toEqual([403, 403]);
@@ -252,6 +272,19 @@ describe('a person limited to their own records, once the report is locked', () 
       sectionId: own,
       reason: 'Wrong',
       notes: [{ noteId, text: 'Mine now.' }],
+    });
+
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
+  it('corrects no visit another person recorded', async () => {
+    const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+    const visitorId = sent.sections[0]?.visitors[0]?.id;
+
+    const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+      sectionId: own,
+      reason: 'Wrong',
+      visitors: [{ visitorId, headcount: 4 }],
     });
 
     expect(response.statusCode, response.body).toBe(403);

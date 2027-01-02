@@ -1,7 +1,7 @@
 import type { Dsr, DsrSummary } from '@pm/contracts';
-import type { DsrHindrance, DsrNote } from '@pm/contracts';
+import type { DsrHindrance, DsrNote, DsrVisitor } from '@pm/contracts';
 import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
-import type { HindranceRow, NoteRow } from './report.repository.js';
+import type { HindranceRow, NoteRow, VisitorRow } from './report.repository.js';
 
 const toNote = (row: NoteRow): DsrNote => ({
   id: row.id,
@@ -10,6 +10,20 @@ const toNote = (row: NoteRow): DsrNote => ({
   text: row.text,
   lang: row.lang as DsrNote['lang'],
   locationId: row.locationId,
+  rowVersion: row.rowVersion,
+});
+
+const toVisitor = (row: VisitorRow): DsrVisitor => ({
+  id: row.id,
+  clientId: row.clientId,
+  visitorOrganisation: row.visitorOrganisation,
+  visitorOrgId: row.visitorOrgId,
+  partyClass: row.partyClass as DsrVisitor['partyClass'],
+  headcount: row.headcount,
+  purpose: row.purpose,
+  timeIn: row.timeIn.toISOString(),
+  timeOut: row.timeOut?.toISOString() ?? null,
+  lang: row.lang as DsrVisitor['lang'],
   rowVersion: row.rowVersion,
 });
 
@@ -61,7 +75,8 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
  * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
  */
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
-  const { report, weather, sections, workLines, equipmentLines, hindrances, notes } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances, notes, visitors } =
+    family;
   const { evidence, manpower, amendments } = family;
   return {
     ...toSummary(report),
@@ -151,6 +166,7 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           .filter((one) => !kept && one.sectionId === section.id)
           .map(toHindrance),
         notes: notes.filter((one) => !kept && one.sectionId === section.id).map(toNote),
+        visitors: visitors.filter((one) => !kept && one.sectionId === section.id).map(toVisitor),
         evidence: evidence
           .filter((item) => !kept && item.sectionId === section.id)
           .map((item) => ({

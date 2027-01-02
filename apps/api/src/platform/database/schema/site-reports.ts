@@ -29,6 +29,8 @@ import {
   WEATHER_EVENTS,
   DSR_EQUIPMENT_STATUSES,
   DSR_NOTE_KINDS,
+  DSR_VISITOR_LIMITS,
+  PARTY_CLASSES,
   MAX_DSR_EQUIPMENT_QUANTITY,
   PLANT_CATEGORIES,
   AUTHORITY_KINDS,
@@ -584,6 +586,75 @@ export const dsrNotes = pgTable(
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
     pgPolicy('dsr_notes_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** Who visited that day, as a company and a number of people. Names are not here. */
+export const dsrVisitors = pgTable(
+  'dsr_visitors',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same visit. */
+    clientId: uuid('client_id'),
+    visitorOrganisation: text('visitor_organisation').notNull(),
+    visitorOrgId: uuid('visitor_org_id'),
+    partyClass: text('party_class').notNull(),
+    headcount: integer('headcount').notNull(),
+    purpose: text('purpose').notNull(),
+    timeIn: timestamp('time_in', { withTimezone: true }).notNull(),
+    timeOut: timestamp('time_out', { withTimezone: true }),
+    lang: text('lang').notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_visitors_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_visitors_visitor_org_fk',
+      columns: [table.tenantId, table.visitorOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_visitors'),
+    uniqueIndex('dsr_visitors_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    index('dsr_visitors_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check('dsr_visitors_party_class_valid', inList(table.partyClass, PARTY_CLASSES)),
+    check(
+      'dsr_visitors_headcount',
+      sql`${table.headcount} between 1 and ${sql.raw(String(DSR_VISITOR_LIMITS.headcount))}`,
+    ),
+    check(
+      'dsr_visitors_times',
+      sql`${table.timeOut} is null or ${table.timeOut} >= ${table.timeIn}`,
+    ),
+    check('dsr_visitors_lang_valid', inList(table.lang, ['en', 'ar'])),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_visitors_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_visitors_own_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',

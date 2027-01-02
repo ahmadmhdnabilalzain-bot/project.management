@@ -19,8 +19,10 @@ import { ReportAmendmentService } from './reports/report-amendment.service.js';
 import { ReportSectionService } from './reports/report-section.service.js';
 import { ReportHindranceService } from './reports/report-hindrance.service.js';
 import { ReportNoteService } from './reports/report-note.service.js';
+import { ReportVisitorService } from './reports/report-visitor.service.js';
 import { ReportHindranceController } from './reports/report-hindrance.controller.js';
 import { ReportNoteController } from './reports/report-note.controller.js';
+import { ReportVisitorController } from './reports/report-visitor.controller.js';
 import { ReportController } from './reports/report.controller.js';
 import { ReportRepository } from './reports/report.repository.js';
 import { ReportService } from './reports/report.service.js';
@@ -73,6 +75,7 @@ import { WeatherService } from './weather/weather.service.js';
     ReportController,
     ReportHindranceController,
     ReportNoteController,
+    ReportVisitorController,
   ],
   providers: [
     { provide: ReportRepository, useFactory: () => new ReportRepository() },
@@ -195,6 +198,16 @@ import { WeatherService } from './weather/weather.service.js';
         settings: SiteSettingsRepository,
         audit: AuditWriter,
       ): ReportNoteService => new ReportNoteService(database, reports, settings, audit),
+    },
+    {
+      provide: ReportVisitorService,
+      inject: [Database, ReportRepository, SiteSettingsRepository, AuditWriter],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+      ): ReportVisitorService => new ReportVisitorService(database, reports, settings, audit),
     },
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
