@@ -12,6 +12,7 @@ tables yet. Slices DC-1 onward add them inside this directory.
 | `document-control.table-classes.ts`                 | Table class of each table this module owns. Empty until DC-1.                                                           |
 | `document-control.numbering.ts`                     | The record types it numbers: series, default pattern and scope (design §2.2).                                           |
 | `test/support/ref-write.rule.ts` (under `apps/api`) | Static rule on the syntax tree that flags `ref` writes in this module; it cannot see raw SQL, spreads or `Reflect.set`. |
+| `text-backfill/`                                    | The job that asks for the text of files uploaded before text was read.                                                  |
 | `index.ts`                                          | The only import path for other code.                                                                                    |
 
 Problem codes and permission strings are in `packages/contracts/src/document-control/`. The web
@@ -117,3 +118,4 @@ pnpm --filter @pm/api exec vitest run document-control   # needs Docker for the 
 | `SCOPE_MISMATCH` from numbering                     | The transaction is not `withScope` for that project.                                                                                                                                                                           |
 | `PROJECT_CODE_MISSING` (422)                        | The project has no code. Set one, then retry.                                                                                                                                                                                  |
 | Registry test says the module is not registered     | Add it to `MODULES` in `modules/registry.ts`, sorted by class name.                                                                                                                                                            |
+| A file uploaded earlier is not found by its words   | The worker's `documents.text-backfill` job asks for it, 100 files every 5 minutes. Look for `TEXT_BACKFILL_FAILED` in its log; a job that failed stays as `failed` in `grt_text_jobs` with its `failure_code`.                 |
