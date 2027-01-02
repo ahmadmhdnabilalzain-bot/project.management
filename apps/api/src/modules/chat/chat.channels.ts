@@ -75,8 +75,7 @@ export class ChatChannels {
         const person = people.get(row.userId);
         if (person === undefined) return [];
         const { participantId: _seat, live, ...shown } = person;
-        const mayRemove =
-          administers && row.userId !== viewer.userId && inReach(row.participantId);
+        const mayRemove = administers && row.userId !== viewer.userId && inReach(row.participantId);
         return [{ ...shown, role: row.role, active: live, mayRemove }];
       })
       .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId));
