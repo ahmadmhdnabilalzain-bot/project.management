@@ -23,10 +23,11 @@ import {
 } from './submittal-story.fixture.js';
 
 const publishApproved = vi.fn<MaterialSamples['publishApproved']>();
+const approvalRejected = vi.fn<MaterialSamples['approvalRejected']>();
 
 beforeAll(() =>
   startStoryWith((builder) => {
-    builder.overrideProvider(MATERIAL_SAMPLES).useValue({ publishApproved });
+    builder.overrideProvider(MATERIAL_SAMPLES).useValue({ publishApproved, approvalRejected });
     // What the samples module asks of a draft is tested in `test/samples`; here it stands aside.
     builder
       .overrideProvider(MaterialSamplesRegistry)
@@ -36,6 +37,7 @@ beforeAll(() =>
 afterAll(stopStory);
 beforeEach(() => {
   publishApproved.mockReset().mockResolvedValue(undefined);
+  approvalRejected.mockReset().mockResolvedValue(undefined);
 });
 
 async function sampleWithTheConsultant(): Promise<string> {
@@ -70,6 +72,8 @@ describe('a material sample the consultant answers', () => {
     await decided('resident', id, answer(outcome));
 
     expect(publishApproved).not.toHaveBeenCalled();
+    // Only a rejection ends an earlier approval; a return leaves it standing.
+    expect(approvalRejected).toHaveBeenCalledTimes(outcome === 'rejected' ? 1 : 0);
   });
 
   it('is not handed on when its sender withdraws it instead', async () => {

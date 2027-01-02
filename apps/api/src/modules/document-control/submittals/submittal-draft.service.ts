@@ -286,6 +286,7 @@ export class SubmittalDraftService {
     const verdict = checkCommand('edit', {
       state: submittal.state,
       previousRevision: 'none',
+      wasApproved: false,
       hasDecision: false,
     });
     if (!verdict.ok) {

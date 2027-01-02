@@ -52,6 +52,18 @@ export async function insertRevision(
   });
 }
 
+/** Keeps the row, which its files and its audit entries name, and shows it to nobody. */
+export async function discardDraft(
+  tx: TenantTransaction,
+  shown: Submittal,
+  change: { readonly userId: string; readonly at: Date },
+): Promise<void> {
+  await tx
+    .update(submittalRevisions)
+    .set({ state: 'discarded', updatedBy: change.userId, updatedAt: change.at })
+    .where(eq(submittalRevisions.id, shown.revisionId));
+}
+
 /**
  * What a withdrawal writes beyond the chain: the mark that every holder of the record reads, and
  * the draft, which is thrown away when a sent revision precedes it.

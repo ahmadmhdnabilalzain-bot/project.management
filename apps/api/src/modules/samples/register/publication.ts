@@ -11,7 +11,7 @@ import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalReviewRepository } from '../../document-control/index.js';
 import { mayTakeThePlaceOf } from '../domain/sample-rules.js';
-import { lineOfEntry } from './replacement.js';
+import { lineOfEntry, takesANewVersion } from './replacement.js';
 import type { SampleRepository } from '../sample.repository.js';
 import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
 
@@ -63,7 +63,7 @@ export class SamplePublication {
       return;
     }
     const existing = await register.lockBySubmittal(tx, submittalId);
-    if (existing !== null && existing.status !== 'current') {
+    if (existing !== null && !takesANewVersion(existing)) {
       logger.warn(
         { submittalId, approvedSampleId: existing.id, status: existing.status },
         'A register entry that no longer stands takes no new version',
@@ -72,6 +72,35 @@ export class SamplePublication {
     }
     if (await register.hasVersionOf(tx, revision.revisionId)) return;
     await this.write(tx, { submittalId, revision, sample, existing });
+  }
+
+  /** A later revision was rejected: the approval of the earlier one no longer holds. */
+  async endOnRejection(
+    tx: TenantTransaction,
+    { submittalId, userId }: { readonly submittalId: string; readonly userId: string },
+  ): Promise<void> {
+    const { register, audit, clock, logger } = this.dependencies;
+    const entry = await register.lockBySubmittal(tx, submittalId);
+    // Never approved, or already replaced or withdrawn: there is no approval left to end.
+    if (entry?.status !== 'current') return;
+    const revisionId = await register.latestRejectedRevision(tx, submittalId);
+    if (revisionId === null) throw new Error(`No rejected revision of the sample ${submittalId}.`);
+    const at = clock.now();
+    await register.change(
+      tx,
+      entry.id,
+      { status: 'withdrawn', endedByRevisionId: revisionId, withdrawnAt: at, withdrawnBy: userId },
+      at,
+    );
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: userId,
+      action: 'approved_sample.ended_by_rejection',
+      recordType: 'approved_sample',
+      recordId: entry.id,
+      after: { submittalId, revisionId },
+    });
+    logger.info({ submittalId, approvedSampleId: entry.id }, 'Approval ended by a rejection');
   }
 
   private async write(
@@ -139,11 +168,29 @@ export class SamplePublication {
       createdAt: at,
     });
     if (existing === null) {
-      // Later changes of the places are the register's own, so a re-approval keeps them.
       const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
       await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
     } else {
-      await register.change(tx, entryId, { currentVersionId: versionId }, at);
+      // A newer approval speaks for itself, and revives an entry that a rejection had ended.
+      await register.change(
+        tx,
+        entryId,
+        {
+          currentVersionId: versionId,
+          categoryCode: sample.categoryCode,
+          systemCode: sample.systemCode,
+          disciplineCode: revision.disciplineCode,
+          responsibleOrgId: sample.responsibleOrganisationId,
+          appliesProjectWide: sample.appliesProjectWide,
+          status: 'current',
+          endedByRevisionId: null,
+          withdrawnAt: null,
+          withdrawnBy: null,
+        },
+        at,
+      );
+      const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
+      await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
     }
     await audit.record(tx, {
       actorType: 'user',

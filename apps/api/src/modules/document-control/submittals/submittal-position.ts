@@ -1,4 +1,5 @@
-import type { PreviousRevision } from './domain/submittal-state.js';
+import { type PreviousRevision, workMayProceed } from './domain/submittal-state.js';
+import { SAMPLE_KIND } from './material-samples.port.js';
 import type { Submittal } from './submittal.model.js';
 
 /** How the round before the revision shown ended. */
@@ -22,6 +23,8 @@ export function positionOf(submittal: Submittal) {
   return {
     state: submittal.state,
     previousRevision: previousRevisionOf(submittal),
+    wasApproved: submittal.revisions.some((revision) => workMayProceed(revision.state)),
+    revisableWhenApproved: submittal.kind === SAMPLE_KIND,
     hasDecision: steps.some((step) => step.decidedAt !== null),
     submitterId: steps[0]?.submitterId ?? null,
     sharedOutside: submittal.sharedOutside,

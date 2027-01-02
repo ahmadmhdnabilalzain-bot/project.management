@@ -2,6 +2,7 @@ import {
   createSubmittalRoute,
   type CreateSubmittalRequest,
   recallSubmittalRoute,
+  discardSubmittalRevisionRoute,
   startSubmittalRevisionRoute,
   submitSubmittalRoute,
   type SubmittalDetail,
@@ -56,7 +57,7 @@ export class SubmittalCommands {
     private readonly sending: Pick<SubmittalSubmitService, 'submitIn' | 'assertMaySubmit'>,
     private readonly lifecycle: Pick<
       SubmittalLifecycleService,
-      'assertMay' | 'recallIn' | 'withdrawIn' | 'startRevisionIn'
+      'assertMay' | 'recallIn' | 'withdrawIn' | 'startRevisionIn' | 'discardRevisionIn'
     >,
     private readonly copies: CopyRequests,
   ) {}
@@ -96,6 +97,11 @@ export class SubmittalCommands {
   startRevision(request: CommandRequest): Promise<CreatedSubmittal> {
     const route = startSubmittalRevisionRoute.path;
     return this.lifecycleCommand(request, 'startRevision', route, 201);
+  }
+
+  discardRevision(request: CommandRequest): Promise<CreatedSubmittal> {
+    const route = discardSubmittalRevisionRoute.path;
+    return this.lifecycleCommand(request, 'discardRevision', route, 200);
   }
 
   private lifecycleCommand(

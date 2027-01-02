@@ -66,6 +66,8 @@ export const approvedSamples = pgTable(
     withdrawnReason: text('withdrawn_reason'),
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
     withdrawnBy: uuid('withdrawn_by'),
+    /** The rejected revision that ended the approval; a later approval revives such an entry. */
+    endedByRevisionId: uuid('ended_by_revision_id'),
     rowVersion: integer('row_version').notNull().default(1),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

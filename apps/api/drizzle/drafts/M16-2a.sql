@@ -69,6 +69,7 @@ CREATE TABLE "approved_samples" (
 	"withdrawn_reason" text,
 	"withdrawn_at" timestamp with time zone,
 	"withdrawn_by" uuid,
+	"ended_by_revision_id" uuid,
 	"row_version" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "approved_samples_key_uq" UNIQUE("tenant_id","project_id","id"),
@@ -157,8 +158,10 @@ FOR EACH ROW EXECUTE FUNCTION "approved_version_follows_its_revision"();
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "approved_samples" TO "pm_app";
 --> statement-breakpoint
--- What an entry says about the sample is written once; only its standing and its places move.
-GRANT UPDATE ("status", "current_version_id", "replaces_sample_id", "superseded_by_sample_id",
+-- The reference and the companies that sent it are written once. The rest follows the latest
+-- approval, whose facts are in its version.
+GRANT UPDATE ("category_code", "system_code", "discipline_code", "responsible_org_id",
+	"ended_by_revision_id", "status", "current_version_id", "replaces_sample_id", "superseded_by_sample_id",
 	"withdrawn_reason", "withdrawn_at", "withdrawn_by", "applies_project_wide", "row_version",
 	"updated_at") ON "approved_samples" TO "pm_app";
 --> statement-breakpoint
