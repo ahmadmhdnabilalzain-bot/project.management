@@ -21,7 +21,7 @@ beforeAll(async () => {
 afterAll(() => server.stop());
 
 describe('the direct messages written before channels', () => {
-  it('give each company that is there the whole of them, and no other company', async () => {
+  it('keep for each company what it read, also for one whose seat had ended', async () => {
     const earlier = migrationUnit('M21-2a');
     const channels = migrationUnit('M21-3a');
     const { owner, superuser } = await server.database('chat_backfill', channels.stopBefore);
@@ -47,8 +47,9 @@ describe('the direct messages written before channels', () => {
       await client.query(`set session_replication_role = replica`);
       await client.query(
         `insert into chat_conversation
-           (id, tenant_id, project_id, kind, dm_key, created_by, created_by_participant_id)
-         values ($1, $2, $3, 'dm', $4, $5, $6)`,
+           (id, tenant_id, project_id, kind, dm_key, created_by, created_by_participant_id,
+            next_seq, next_chain_no)
+         values ($1, $2, $3, 'dm', $4, $5, $6, 5, 7)`,
         [conversation, TENANT, PROJECT, pair, here.userId, here.participantId],
       );
       for (const one of [here, gone]) {
@@ -67,11 +68,30 @@ describe('the direct messages written before channels', () => {
 
     await applyUnit(owner, channels);
 
-    const { rows } = await run(
-      `select participant_id, from_seq::int, from_chain_no::int, to_seq from chat_company_window`,
+    const windows = async (participantId: string): Promise<unknown[]> =>
+      (
+        await run(
+          `select from_seq::int, from_chain_no::int, to_seq::int, to_chain_no::int
+             from chat_company_window where participant_id = $1 order by from_at`,
+          [participantId],
+        )
+      ).rows;
+    const whole = { from_seq: 1, from_chain_no: 1 };
+    const closed = { ...whole, to_seq: 5, to_chain_no: 7 };
+    expect(await windows(here.participantId)).toEqual([
+      { ...whole, to_seq: null, to_chain_no: null },
+    ]);
+    expect(await windows(gone.participantId)).toEqual([closed]);
+
+    // Seated again through the same appointment: what it had is still there, and it reads on.
+    await run(
+      `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
+       values ($1, $2, $3, $4, $5)`,
+      [randomUUID(), TENANT, PROJECT, gone.userId, gone.participantId],
     );
-    expect(rows).toEqual([
-      { participant_id: here.participantId, from_seq: 1, from_chain_no: 1, to_seq: null },
+    expect(await windows(gone.participantId)).toEqual([
+      closed,
+      { from_seq: 5, from_chain_no: 7, to_seq: null, to_chain_no: null },
     ]);
     const forced = await run(
       `select relname from pg_class
