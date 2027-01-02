@@ -109,7 +109,7 @@ beforeAll(async () => {
 afterAll(stopWorld);
 
 describe('a removal while the receiver is busy with the records', () => {
-  it('leaves it to decide the review it has and to answer what it was asked', async () => {
+  it('leaves it the reviews it decided and what it was asked', async () => {
     const submittal = await sent();
     const returned = await sent();
     await decide('checker', submittal, { outcome: 'approved' });
@@ -123,6 +123,14 @@ describe('a removal while the receiver is busy with the records', () => {
       [IDS.contractor, IDS.projectA1],
     );
 
+    // It receives nothing it is still reviewing, so those reviews are decided first.
+    await decide('resident', submittal, { outcome: 'approved' });
+    await decide('resident', onSite.submittal, { outcome: 'approved' });
+    await decide('resident', returned, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Send the test report.',
+    });
+    await deliver();
     const removed = await call('lead', 'POST', `${BASE}/participants/${rows[0]?.id}/removal`, {
       body: { reason: 'Left the project.', handOverTo: IDS.consultant },
     });
@@ -158,13 +166,9 @@ describe('a removal while the receiver is busy with the records', () => {
     expect(answered.statusCode, answered.body).toBe(200);
     const seen = await rfi(asked);
     expect(seen.state).toBe('answered');
-    await decide('resident', submittal, { outcome: 'approved' });
-    await deliver();
     expect((await read('resident', submittal)).state).toBe('approved');
 
-    // A shop drawing that was under the receiver's review: it decides, and reads the sheet.
-    await decide('resident', onSite.submittal, { outcome: 'approved' });
-    await deliver();
+    // A shop drawing the receiver reviewed: it still reads it and the sheet.
     expect((await read('resident', onSite.submittal)).state).toBe('approved');
     const sheet = await call('resident', 'GET', `${BASE}/drawings/${onSite.drawing}`);
     expect(sheet.statusCode, sheet.body).toBe(200);
@@ -185,19 +189,6 @@ describe('a removal while the receiver is busy with the records', () => {
     });
     expect((await read('resident', submittal)).stampedFiles).toMatchObject([{ state: 'ready' }]);
 
-    // Returned to an author who is gone: the answer still goes through, and the receiver reads it.
-    await decide('resident', returned, {
-      outcome: 'revise_and_resubmit',
-      comment: 'Send the test report.',
-    });
-    await deliver();
     expect((await read('resident', returned)).state).toBe('returned');
-    // The receiver is told, though as a consultant none of its people may send it again.
-    const { rows: told } = await run<{ id: string }>(
-      `select recipient_user_id as id from notification
-        where type_key = 'submittal.returned_to_holder' and record_id = $1`,
-      [returned],
-    );
-    expect(told.map((row) => row.id)).toContain(userOf('resident'));
   });
 });

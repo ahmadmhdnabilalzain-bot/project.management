@@ -11,6 +11,8 @@ export interface ActionPosition {
   readonly previousRevision: PreviousRevision;
   /** Whether any step of the current round has a decision. */
   readonly hasDecision: boolean;
+  /** The company that sent this round has left, and the caller’s company may hold the record. */
+  readonly senderLeft: boolean;
   /** Who sent the round under review; null when nothing is under review. */
   readonly submitterId: string | null;
   /** Whether another company was given the revision. */
@@ -42,7 +44,9 @@ export function actionsFor(position: ActionPosition, viewer: ActionViewer): Subm
     ['submit', viewer.maySubmit],
     [
       'recall',
-      viewer.maySubmit && !position.sharedOutside && position.submitterId === viewer.userId,
+      viewer.maySubmit &&
+        (position.senderLeft ||
+          (!position.sharedOutside && position.submitterId === viewer.userId)),
     ],
     ['withdraw', viewer.mayClose],
     ['startRevision', viewer.mayCreate && mayBeRevised(position)],

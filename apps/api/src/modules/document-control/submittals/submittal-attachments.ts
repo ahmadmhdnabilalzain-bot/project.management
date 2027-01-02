@@ -78,9 +78,12 @@ async function isCadKeptFrom(tx: TenantTransaction, fileId: string, orgId: strin
     .select({ revisionId: submittalFiles.submittalRevisionId })
     .from(grtAttachments)
     .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
+    .innerJoin(submittalRevisions, eq(submittalRevisions.id, submittalFiles.submittalRevisionId))
     .where(
       and(
         eq(grtAttachments.id, fileId),
+        // A hand-over moves the revision, never who uploaded its files.
+        ne(submittalRevisions.ownerOrgId, orgId),
         eq(grtAttachments.declaredContentType, DXF_CONTENT_TYPE),
         eq(submittalFiles.role, 'primary'),
         ne(grtAttachments.uploadedOrgId, orgId),

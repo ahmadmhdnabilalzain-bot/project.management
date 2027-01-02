@@ -20,6 +20,17 @@ Not built:
 - A route to suspend a company at once, and asking for the password again before a removal.
 - A list of what was handed over: the audit log keeps hashes, not the records.
 
+## No company approves what it owns
+
+- A company with a review open on a submittal of the leaving company cannot receive its records.
+  The preview marks it `REVIEWING` and the removal answers `OPEN_STEPS`: the review is decided
+  first, or another company is chosen. Moving an open review to another company is not built.
+- The holder recalls a review that the company that left had started, even after that company's own
+  check. Others were given that revision, so it ends as withdrawn and a new draft opens.
+- A consultant company cannot be given the right to create, send or close a submittal (the party
+  ceiling), so a consultant host that receives submittals neither recalls nor sends them again.
+- The holder reads the CAD files of its submittals, whoever uploaded them.
+
 ## The owner moves with the records
 
 The receiver is made the originator of each record, and `owner_org_id` of the drawings, submittals
@@ -96,7 +107,8 @@ from the receiver:
   holds `originator` on it;
 - the files of an answer go to whoever holds `originator` on the request, not to `owner_org_id`,
   which may name a company that has left;
-- a review step belongs to the workflow instance and is not touched by the hand-over.
+- a review step belongs to the workflow instance and is not touched by the hand-over; the receiver
+  holds none on what it receives (above).
 
 `test/participant-removal-goes-on.http.integration.test.ts` walks both. Not proven: a drawing under
 review by the receiver, and the stamped file of a submittal decided after its author has left.

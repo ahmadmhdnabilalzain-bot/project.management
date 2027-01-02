@@ -40,8 +40,11 @@ export const removalPreviewSchema = z.object({
       organisationId: z.uuid(),
       nameEn: z.string(),
       nameAr: z.string().nullable(),
-      /** `NAMED_PEOPLE`: the client side and consultants take no records about other people. */
-      blockedBy: z.enum(['NAMED_PEOPLE']).nullable(),
+      /**
+       * `NAMED_PEOPLE`: the client side and consultants take no records about other people.
+       * `REVIEWING`: it has a review open on a record it would own.
+       */
+      blockedBy: z.enum(['NAMED_PEOPLE', 'REVIEWING']).nullable(),
       /** Payment claims it would not be given, because it is no party of their contract. */
       claimsThatStay: z.number().int(),
     }),

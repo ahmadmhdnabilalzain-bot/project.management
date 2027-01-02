@@ -36,6 +36,8 @@ export interface DepartureTakeBack {
   /** After `lock`: does nothing when the record no longer qualifies. */
   /** False where the record had moved on by itself, so nothing was changed. */
   takeBack(transaction: TenantTransaction, command: TakeBack): Promise<boolean>;
+  /** The other companies that have a review open on a record of the leaving one. */
+  reviewers(transaction: TenantTransaction, orgId: string): Promise<readonly string[]>;
 }
 
 /** Something of the leaving company that a removal leaves in place: how many, for the host. */
@@ -73,6 +75,18 @@ export class DepartureTakeBacks {
 
   register(handler: DepartureTakeBack): void {
     this.handlers.set(handler.recordType, handler);
+  }
+
+  /** Read in the leaving company's scope. Who receives its records must be none of these. */
+  async reviewersOf(tx: TenantTransaction, leaving: PartyBinding): Promise<ReadonlySet<string>> {
+    if (this.handlers.size === 0) return new Set();
+    return asParty(tx, leaving, async (scoped) => {
+      const found = new Set<string>();
+      for (const handler of this.handlers.values()) {
+        for (const id of await handler.reviewers(scoped, leaving.partyOrgId)) found.add(id);
+      }
+      return found;
+    });
   }
 
   async list(tx: TenantTransaction, leaving: PartyBinding): Promise<TakeBackRecord[]> {

@@ -1,3 +1,4 @@
+import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import type { PreviousRevision } from './domain/submittal-state.js';
 import type { Submittal } from './submittal.model.js';
 
@@ -23,6 +24,11 @@ export function positionOf(submittal: Submittal) {
     state: submittal.state,
     previousRevision: previousRevisionOf(submittal),
     hasDecision: steps.some((step) => step.decidedAt !== null),
+    // The contractor's own check names who sent it; only a hand-over makes the owner another.
+    senderLeft: steps.some(
+      (step) =>
+        INTERNAL_STEP_KEYS.has(step.stepKey) && step.organisationId !== submittal.ownerOrgId,
+    ),
     submitterId: steps[0]?.submitterId ?? null,
     sharedOutside: submittal.sharedOutside,
     wasSent: submittal.ref !== null,

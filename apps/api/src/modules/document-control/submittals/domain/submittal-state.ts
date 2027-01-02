@@ -27,6 +27,8 @@ export interface SubmittalPosition {
   readonly previousRevision: PreviousRevision;
   /** Whether any step of the current round has a decision. */
   readonly hasDecision: boolean;
+  /** The company that sent this round has left the project, and another holds the record. */
+  readonly senderLeft: boolean;
 }
 
 export type CommandRefusal =
@@ -55,7 +57,8 @@ export function checkCommand(command: SubmittalCommand, at: SubmittalPosition): 
       command === 'submit' && IN_REVIEW.includes(at.state) ? 'revision_in_review' : 'wrong_state',
     );
   }
-  if (command === 'recall' && at.hasDecision) return refused('decision_recorded');
+  // The check of a company that left is no reason to keep its holder from taking the record back.
+  if (command === 'recall' && at.hasDecision && !at.senderLeft) return refused('decision_recorded');
   // A draft opened after an approval has no open chain to withdraw: the approval stands.
   if (command === 'withdraw' && at.state === 'draft' && at.previousRevision === 'approved') {
     return refused('draft_after_approval');

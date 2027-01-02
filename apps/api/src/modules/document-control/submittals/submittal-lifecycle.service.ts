@@ -84,7 +84,16 @@ export class SubmittalLifecycleService {
   /** Takes it back from review, before any decision, as a draft of the same revision. */
   recallIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'recall', request, async (before) => {
-      const verdict = checkCommand('recall', positionOf(before));
+      const position = positionOf(before);
+      const verdict = checkCommand('recall', position);
+      if (position.senderLeft) {
+        if (!verdict.ok) throw wrongState('Nothing is under review.');
+        // Others have been given this revision, so it is closed as it is and the next one is
+        // the holder's private draft.
+        await this.closeChain(tx, request);
+        await this.openNextDraft(tx, before, request);
+        return;
+      }
       if (before.sharedOutside && (verdict.ok || verdict.refusal === 'decision_recorded')) {
         throw new WorkflowRuleError(
           WORKFLOW_RULES.recallNotAllowed,
@@ -127,25 +136,33 @@ export class SubmittalLifecycleService {
       if (!mayBeRevised(positionOf(before))) {
         throw wrongState('Only a submittal that was sent back or withdrawn can be revised.');
       }
-      const { caller } = request;
-      const id = randomUUID();
-      await insertRevision(tx, before, {
-        id,
-        tenantId: caller.tenantId,
-        userId: caller.userId,
-        at: this.dependencies.clock.now(),
-      });
-      await this.dependencies.grants.grant(
-        tx,
-        { userId: caller.userId },
-        {
-          recordType: SUBMITTAL_REVISION_RECORD_TYPE,
-          recordId: id,
-          orgId: before.ownerOrgId,
-          grantRole: 'originator',
-        },
-      );
+      await this.openNextDraft(tx, before, request);
     });
+  }
+
+  /** The draft of the next revision, granted to the company that holds the record. */
+  private async openNextDraft(
+    tx: TenantTransaction,
+    before: Submittal,
+    { caller }: LifecycleRequest,
+  ): Promise<void> {
+    const id = randomUUID();
+    await insertRevision(tx, before, {
+      id,
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      at: this.dependencies.clock.now(),
+    });
+    await this.dependencies.grants.grant(
+      tx,
+      { userId: caller.userId },
+      {
+        recordType: SUBMITTAL_REVISION_RECORD_TYPE,
+        recordId: id,
+        orgId: before.ownerOrgId,
+        grantRole: 'originator',
+      },
+    );
   }
 
   /** The record lock, the version the caller saw, the change and its audit entry. */

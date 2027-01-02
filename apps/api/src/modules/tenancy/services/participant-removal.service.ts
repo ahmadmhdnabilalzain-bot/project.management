@@ -102,7 +102,12 @@ export class ParticipantRemovalService {
         tx,
         appointment.organisationId,
         records,
-        receiversOf(all, appointment.organisationId, records),
+        receiversOf(
+          all,
+          appointment.organisationId,
+          records,
+          leaves ? await this.takeBacks.reviewersOf(tx, bindingOf(appointment)) : new Set(),
+        ),
       ),
       notices: noticesFor(
         records.map((held) => held.recordType),
@@ -175,6 +180,16 @@ export class ParticipantRemovalService {
         TENANCY_RULES.illegalTransition,
         'The appointments of this company changed while it was being removed. Try again.',
       );
+    }
+    // Under the project's grant lock, which a step that opens for another company also takes.
+    if (leaves && request.handOverTo !== undefined) {
+      const reviewing = await this.takeBacks.reviewersOf(tx, leaving);
+      if (reviewing.has(request.handOverTo)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.openSteps,
+          'This company is reviewing submittals it would receive, and no company approves what it owns. Have those reviews decided first, or choose another company.',
+        );
+      }
     }
     // While the company is still as the host found it, before it is suspended for the hand-over.
     const takenBack = await this.takeBacks.takeBack(tx, leaving, takeBack, {
@@ -296,6 +311,7 @@ function receiversOf(
   all: readonly Appointment[],
   leaving: string,
   records: readonly HeldRecords[],
+  reviewing: ReadonlySet<string>,
 ): Omit<RemovalPreview['receivers'][number], 'claimsThatStay'>[] {
   const named = records.some((held) => NAMED_PEOPLE_TYPES.includes(held.recordType));
   const eligible = all.filter(
@@ -314,7 +330,12 @@ function receiversOf(
       organisationId,
       nameEn,
       nameAr,
-      blockedBy: named && outside ? ('NAMED_PEOPLE' as const) : null,
+      blockedBy:
+        named && outside
+          ? ('NAMED_PEOPLE' as const)
+          : reviewing.has(organisationId)
+            ? ('REVIEWING' as const)
+            : null,
     };
   });
 }

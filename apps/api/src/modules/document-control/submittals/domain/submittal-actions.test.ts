@@ -18,6 +18,7 @@ const at = (
   hasDecision: false,
   submitterId: null,
   sharedOutside: false,
+  senderLeft: false,
   wasSent: true,
   ...over,
 });

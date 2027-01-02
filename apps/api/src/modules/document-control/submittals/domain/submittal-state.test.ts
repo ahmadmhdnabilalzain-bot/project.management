@@ -15,6 +15,7 @@ const at = (state: SubmittalState, more: Partial<SubmittalPosition> = {}): Submi
   state,
   previousRevision: 'none',
   hasDecision: false,
+  senderLeft: false,
   ...more,
 });
 

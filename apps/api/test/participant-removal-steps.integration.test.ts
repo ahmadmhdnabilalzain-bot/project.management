@@ -45,9 +45,7 @@ describe('what the host is told before it removes', () => {
 
     const preview = await asHost((tx) => removals.preview(tx, caller, participantId));
 
-    expect(preview.notices.map((each) => each.code)).toEqual([
-      'EVERYTHING_MOVES',
-    ]);
+    expect(preview.notices.map((each) => each.code)).toEqual(['EVERYTHING_MOVES']);
   });
 });
 
