@@ -26,7 +26,7 @@ export interface DeviationAssessmentDependencies {
   readonly register: Pick<DeviationService, 'lock' | 'detail'>;
   readonly records: VariationRecords;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
-  readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly numbering: Pick<NumberingService, 'allocateContractNumber'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'systemWithdraw'>;
 }
 
@@ -51,8 +51,9 @@ export class DeviationAssessmentService {
     const specSectionRef = row.specSectionRef ?? body.specSectionRef;
     if (specSectionRef === undefined) throw deviationBaselineRequired();
     // Numbered before the audit entry, as the allocator asks.
-    const { formatted: ref } = await this.deps.numbering.allocateNumber(tx, {
+    const { formatted: ref } = await this.deps.numbering.allocateContractNumber(tx, {
       projectId: caller.projectId,
+      contractId: row.contractId,
       series: SERIES,
     });
     const started = await repository.updateDeviation(tx, id, {

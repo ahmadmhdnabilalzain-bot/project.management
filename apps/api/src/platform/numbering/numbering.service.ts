@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
+import { PARTY_CONTRACT_SERIES } from '../database/schema/contract-number-counter.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { NUMBERING_ERROR_REASONS, NumberingError } from './numbering.errors.js';
 import { registerNumber } from './number-register.js';
@@ -94,12 +95,13 @@ export class NumberingService {
   }
 
   /**
-   * The next number of one contract's own series, for a record only its money side reads. The
-   * counter is class CON, so this number says nothing to anyone else, and it stays out of the
-   * project's register of references, which everyone on the project reads: the record's own
-   * unique index on (contract, reference) refuses a duplicate. Same rules as `allocateNumber`
-   * otherwise: the caller's transaction, no gap, and the project's pattern. A caller who is not a
-   * contracting party is told the contract is not there, whether or not a number was ever taken.
+   * The next number of one contract's own series. The counter is class CON, so this number says
+   * nothing to anyone else, and it stays out of the project's register of references, which
+   * everyone on the project reads: the record's own unique index on (contract, reference) refuses a
+   * duplicate. Same rules as `allocateNumber` otherwise: the caller's transaction, no gap, and the
+   * project's pattern. The series of `PARTY_CONTRACT_SERIES` are for every party of the contract,
+   * every other one for its contracting two. Anyone else is told the contract is not there, whether
+   * or not a number was ever taken.
    *
    * One counter per contract and series: the series' `sequenceScope` is ignored here, so a pattern
    * scoped by year or by a token does not restart the count.
@@ -115,8 +117,9 @@ export class NumberingService {
     const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
     format(plan.parts, { ...formatValues, sequence: 1 });
 
-    // The contract is selected only for a contracting party: for anyone else nothing is inserted,
-    // so the answer is the same with a counter and without one.
+    // The contract is selected only for a party that may take this series: for anyone else nothing
+    // is inserted, so the answer is the same with a counter and without one.
+    const everyParty = (PARTY_CONTRACT_SERIES as readonly string[]).includes(series);
     const result = await tx.execute<AllocationRow>(sql`
       insert into contract_number_counter (tenant_id, project_id, contract_id, series, next_value)
       select c.tenant_id, c.project_id, c.id, ${series}, 2 from contract c
@@ -124,7 +127,7 @@ export class NumberingService {
         select 1 from contract_party p
         where p.tenant_id = c.tenant_id and p.contract_id = c.id
           and p.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
-          and p.role in ('employer', 'contractor'))
+          and (${everyParty} or p.role in ('employer', 'contractor')))
       on conflict (tenant_id, contract_id, series) do update
         set next_value = contract_number_counter.next_value + 1,
             row_version = contract_number_counter.row_version + 1,

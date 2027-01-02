@@ -47,7 +47,7 @@ import { toClaimDetail } from './eot.views.js';
 export interface EotServiceDependencies {
   readonly decisions: Pick<VariationDecisions, 'require' | 'may'>;
   readonly records: Pick<EotRecords, 'changed'>;
-  readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly numbering: Pick<NumberingService, 'allocateContractNumber'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly rounds: Pick<EotRounds, 'start' | 'openStep'>;
   readonly clock: Clock;
@@ -191,8 +191,9 @@ export class EotService {
     const ref =
       row.ref ??
       (
-        await this.deps.numbering.allocateNumber(tx, {
+        await this.deps.numbering.allocateContractNumber(tx, {
           projectId: caller.projectId,
+          contractId: row.contractId,
           series: SERIES,
         })
       ).formatted;
