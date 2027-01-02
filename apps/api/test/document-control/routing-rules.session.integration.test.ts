@@ -1,6 +1,7 @@
 /** Which consultant reviews a discipline (design 02 §2.13.3), in real sessions. */
 import type { ProblemDetails, RoutingRules } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
 import { IDS } from '../grants/grants-fixture.js';
 import {
   addRequiredFiles,
@@ -9,6 +10,7 @@ import {
   commanded,
   create,
   decided,
+  fixture,
   join,
   openStep,
   type Person,
@@ -80,6 +82,45 @@ describe('who may set where a discipline goes', () => {
     expect(answer.statusCode, answer.body).toBe(422);
     expect(answer.json<ProblemDetails>().code).toBe('REFERENCE_INVALID');
   });
+});
+
+describe('the database, under the routes', () => {
+  const suspend = (status: 'active' | 'suspended') =>
+    run(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
+      status,
+      IDS.projectA1,
+      IDS.consultant,
+    ]);
+
+  const write = (statement: 'insert' | 'update') =>
+    fixture.asParty(IDS.consultant, (tx) =>
+      tx.execute(
+        statement === 'insert'
+          ? sql`insert into review_routing_rules
+                  (tenant_id, project_id, discipline_code, consultant_participant_id, active,
+                   created_by, updated_by)
+                select tenant_id, project_id, 'LAN', consultant_participant_id, true,
+                       created_by, updated_by
+                  from review_routing_rules where discipline_code = 'STR'`
+          : sql`update review_routing_rules set active = false where discipline_code = 'STR'`,
+      ),
+    );
+
+  it.each(['insert', 'update'] as const)(
+    'refuses the %s of a rule by a suspended company',
+    async (statement) => {
+      expect((await save('librarian', 'STR', MEP)).statusCode).toBe(200);
+      await suspend('suspended');
+      try {
+        await expect(write(statement)).rejects.toMatchObject({
+          cause: { message: expect.stringMatching(/row-level security/) as string },
+        });
+      } finally {
+        await suspend('active');
+      }
+      await expect(write(statement)).resolves.toBeDefined();
+    },
+  );
 });
 
 describe('a submittal of a discipline with a rule', () => {
@@ -164,7 +205,7 @@ describe('a routed discipline with a safety review', () => {
     // Each paper still speaks for its own reviewer's company, whoever's decision released the pair.
     const reviewers = record.reviewSteps.filter((step) => step.stepKey !== 'contractorCheck');
     expect(new Set(reviewers.map((step) => step.organisationId)).size).toBe(2);
-    const { rows } = await run(
+    const { rows: found } = await run(
       `select j.cause_step_id as step, j.requested_org_id as asked,
               s.content -> 'data' -> 'review' ->> 'organisation' as printed
          from grt_document_render_jobs j
@@ -173,12 +214,13 @@ describe('a routed discipline with a safety review', () => {
         where r.submittal_id = $1 and j.template = 'review-sheet'`,
       [id],
     );
-    expect(rows.map((row) => [row['step'], row['printed']]).sort()).toEqual(
+    const rows = found as { step: string; asked: string; printed: string }[];
+    expect(rows.map((row) => [row.step, row.printed]).sort()).toEqual(
       reviewers.map((step) => [step.stepId, step.organisationName]).sort(),
     );
-    const releasing = reviewers.find((step) => step.organisationId === rows[0]?.['asked']);
+    const releasing = reviewers.find((step) => step.organisationId === rows[0]?.asked);
     expect(releasing, 'both are asked for by one of the two').toBeDefined();
-    expect(new Set(rows.map((row) => row['asked'])).size).toBe(1);
+    expect(new Set(rows.map((row) => row.asked)).size).toBe(1);
     expect(record.reviewSheets).toHaveLength(2);
     await save('librarian', 'ARC', null);
   });

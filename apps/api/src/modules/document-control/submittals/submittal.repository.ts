@@ -31,6 +31,7 @@ import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewSheetRecord } from './domain/review-view.js';
 import { dateStillAhead, proposedResubmission } from './domain/resubmission-due.js';
+import { consultantReviewersOf } from './submittal-cad-readers.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
@@ -112,9 +113,8 @@ const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL =>
   ${waitingOnCompany(revisionId, organisationId)}
   or ${sentBackTo(organisationId)})`;
 
-/** The company's own submittal whose last sent revision came back and was not withdrawn since. */
-export const sentBackTo = (organisationId: string): SQL => sql`(
-  ${submittals.ownerOrgId} = ${organisationId} and exists (
+/** The last sent revision came back and the submittal was not withdrawn since. */
+export const isSentBack: SQL = sql`exists (
     select 1 from (
       select r.state, r.created_at from submittal_revisions r
        where r.submittal_id = ${submittals.id} and r.state not in ('draft', 'discarded')
@@ -122,7 +122,11 @@ export const sentBackTo = (organisationId: string): SQL => sql`(
     ) sent
     where sent.state in ('returned', 'rejected')
       and (${submittals.withdrawnAt} is null or ${submittals.withdrawnAt} < sent.created_at)
-  ))`;
+  )`;
+
+/** The company's own submittal that is sent back. */
+export const sentBackTo = (organisationId: string): SQL =>
+  sql`(${submittals.ownerOrgId} = ${organisationId} and ${isSentBack})`;
 
 export interface RegisterPage {
   readonly items: readonly RegisterRow[];
@@ -486,6 +490,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const cadReaders = await consultantReviewersOf(
+      tx,
+      rows.map((row) => row.revision.id),
+    );
     // A register page lists no sheets, so it reads none.
     const sheets =
       only === undefined
@@ -525,6 +533,7 @@ export class SubmittalRepository {
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],
+        cadReaderOrgIds: cadReaders.get(revisionId) ?? [],
         reviewSheets: (revisions.get(record.id) ?? []).flatMap(({ id }) => sheets.get(id) ?? []),
         id: record.id,
         projectId: record.projectId,
