@@ -277,8 +277,10 @@ The worker makes it (consumer `documents.model-conversion`,
 - Set `MODEL_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
   `application/x-step` uploads; the worker converts a drawing revision's model after it passes the
   virus scan. The image always holds the converter.
-- The converter stays within the worker's default memory on its own. Give the worker 2 GiB (Helm:
-  `worker.resources.limits.memory: 2Gi`) where DXF drawings are converted too.
+- Give the worker 2 GiB (Helm: `worker.resources.limits.memory: 2Gi`). The converter may use
+  1,280 MiB, which is the worker's whole default limit.
+- Switching it off again: a file uploaded but not yet scanned and converted gets no model and stays
+  "being prepared". Upload it as a new revision once the switch is on.
 - One file at a time per worker, in a confined process of its own: ten minutes, 120,000 elements,
   1,500,000 triangles, 1,280 MiB of memory. Beyond that the job fails as `TOO_LARGE` or
   `TIME_LIMIT` ([measured figures](../../apps/api/model-converter/README.md)).

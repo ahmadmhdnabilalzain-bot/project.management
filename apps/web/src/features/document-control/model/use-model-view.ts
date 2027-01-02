@@ -67,6 +67,8 @@ export function useModelView(
     state,
     loaded,
     total: partsWithin(manifest).length,
+    /** A new canvas for each attempt: a context that was dropped cannot be had again. */
+    attempt,
     retry: () => {
       setAttempt((count) => count + 1);
     },

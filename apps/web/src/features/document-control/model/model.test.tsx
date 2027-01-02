@@ -13,6 +13,8 @@ const view = vi.hoisted(() => ({
   show: vi.fn(),
   look: vi.fn(),
   pick: vi.fn(),
+  zoom: vi.fn(),
+  elements: vi.fn((): unknown[] => []),
   resize: vi.fn(),
   dispose: vi.fn(),
 }));
@@ -62,9 +64,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function open(model: FakeDrawings['model'], path = page) {
+async function open(
+  model: FakeDrawings['model'],
+  path = page,
+  permissions = ['drawing:view', 'drawing:create'],
+) {
   const drawings = fakeDrawings({ detail: detail(), ...(model ? { model } : {}) });
-  await renderApp({ path, apiClient: drawings.client, permissions: ['drawing:view'] });
+  await renderApp({ path, apiClient: drawings.client, permissions });
   return drawings;
 }
 const storey = (name: string) => screen.findByRole('checkbox', { name }, { timeout: 5000 });
@@ -121,6 +127,40 @@ describe('the page of a model', () => {
     expect(screen.queryByText('Tag')).not.toBeInTheDocument();
   });
 
+  it('zooms with buttons, and finds an element by name without the picture', async () => {
+    view.elements.mockReturnValue([
+      { globalId: 'a', ifcClass: 'IfcWall', name: 'Wall 7', tag: null },
+      { globalId: 'b', ifcClass: 'IfcDoor', name: 'Door 2', tag: 'D-2' },
+    ]);
+    await open(ready());
+    await waitFor(() => {
+      expect(view.add).toHaveBeenCalledTimes(2);
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(view.zoom).toHaveBeenLastCalledWith(1.25);
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(view.zoom).toHaveBeenLastCalledWith(0.8);
+    await userEvent.click(screen.getByText('List of elements'));
+    await userEvent.type(screen.getByLabelText('Search by name, tag or class'), 'd-2');
+    await userEvent.click(screen.getByRole('button', { name: /Door 2/ }));
+
+    expect(screen.queryByRole('button', { name: /Wall 7/ })).not.toBeInTheDocument();
+    expect(screen.getByText('D-2')).toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('does not offer to prepare again to a person who may not add drawings', async () => {
+    await open(
+      { status: 'failed', failureCode: 'TIME_LIMIT', manifest: null, mayPrepareAgain: true },
+      page,
+      ['drawing:view'],
+    );
+
+    expect(await screen.findByText(/could not be prepared/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Prepare again' })).not.toBeInTheDocument();
+  });
+
   it('says so where the browser cannot draw in three dimensions', async () => {
     createModelView.mockImplementation(() => {
       throw new Error('no WebGL');
@@ -133,19 +173,20 @@ describe('the page of a model', () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
-  it('offers to try again when a part does not load', async () => {
+  it('tries again on a new canvas when a part does not load', async () => {
     fetched.mockResolvedValueOnce(new Response(null, { status: 403 }));
     await open(ready());
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 }),
-    );
+    const again = await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 });
+    const first = screen.getByLabelText(/^3D model\./);
+    await userEvent.click(again);
 
     await waitFor(() => {
       expect(view.add).toHaveBeenCalledTimes(2);
     });
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(view.dispose).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText(/^3D model\./)).not.toBe(first);
   });
 
   it('says that the upper part of a very large model is left out', async () => {

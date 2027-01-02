@@ -29,6 +29,16 @@ describe('the files chosen for new drawings', () => {
     ]);
   });
 
+  it('gives a model and the sheets of its name groups of their own', () => {
+    const { groups } = groupFiles([file('T-1.ifc'), file('T-1.pdf'), file('T-1.ifc.pdf')], {
+      acceptsDxf: false,
+      acceptsIfc: true,
+    });
+
+    expect(groups.map((g) => names(g.files))).toEqual([['T-1.ifc'], ['T-1.pdf'], ['T-1.ifc.pdf']]);
+    expect(new Set(groups.map((g) => g.id)).size).toBe(3);
+  });
+
   it('makes an IFC model a drawing of its own, and refuses it where none are shown', () => {
     const chosen = [file('T-1.pdf'), file('T-1.IFC')];
 

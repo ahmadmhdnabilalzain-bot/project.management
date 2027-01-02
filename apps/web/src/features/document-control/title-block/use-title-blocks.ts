@@ -24,7 +24,7 @@ function createQueue(width: number) {
   };
 }
 
-/** The title block of each chosen drawing, by the name of its group; each set of files read once. */
+/** The title block of each chosen drawing, by the id of its group; each set of files read once. */
 export function useTitleBlocks(groups: readonly FileGroup[]) {
   const [blocks, setBlocks] = useState<Readonly<Record<string, TitleBlock | null>>>({});
   const readFiles = useRef(new Map<string, readonly File[]>());
@@ -32,7 +32,7 @@ export function useTitleBlocks(groups: readonly FileGroup[]) {
 
   useEffect(() => {
     for (const group of groups) {
-      const id = group.stem.toLowerCase();
+      const { id } = group;
       const last = readFiles.current.get(id);
       const isSame =
         last?.length === group.files.length && group.files.every((file, i) => last[i] === file);

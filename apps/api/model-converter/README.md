@@ -16,6 +16,7 @@ Any other end is a defect of ours (`FAILED`), a limit (signal) or a stop from ou
 To run one by hand, with a file that holds no client data:
 
 ```sh
+mkdir -p out-folder
 node model-converter/convert_ifc.mjs in.ifc out-folder 120000 1500000 250000
 ```
 
@@ -42,5 +43,5 @@ Measured on one cloud machine with generated box columns (peak memory of the con
 
 Without the limits the last file reached 2,995 MB. The worker itself held 255 MiB at rest, and an
 upload it reads is at most 100 MiB by default: together with the converter, about 1,055 MiB. That
-leaves no room for a second large job at the same moment; set 2 GiB where models and DXF drawings
-are both converted. Real models are not measured.
+is under the limit for these files, but the converter may take all 1,280 MiB before it is
+refused, and the pod would end first: set 2 GiB wherever models are converted. Real models are not measured.

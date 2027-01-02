@@ -14,6 +14,7 @@ import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
 import { ModelLink } from './model/model-link';
+import { ModelLookupFailed } from './model/model-lookup-failed';
 import { useModel } from './model/use-model';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
@@ -77,9 +78,10 @@ function Drawing({
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
   const modelOf = { projectId, drawingId: drawing.id, revisionId: revision?.id ?? '' };
-  const { model, isPending: isModelUnknown } = useModel(user, modelOf);
+  const lookup = useModel(user, modelOf);
+  const { model, isPending: isModelUnknown, isError: isModelLookupFailed } = lookup;
   // A model is not a sheet: it is not drawn, printed or pinned on here.
-  const isModel = model !== undefined && model !== null;
+  const isModel = Boolean(model);
   const pins = usePins({
     scope: user,
     projectId,
@@ -188,6 +190,8 @@ function Drawing({
           ) : revision && isModelUnknown ? (
             // Until it is known, a model must not be asked for as a sheet.
             <Skeleton />
+          ) : revision && !isUnmade && !lacksFile && isModelLookupFailed ? (
+            <ModelLookupFailed onRetry={() => void lookup.refetch()} />
           ) : revision && !isUnmade && !lacksFile ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.

@@ -1,8 +1,9 @@
 import type { ModelManifest } from '@pm/contracts';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
+import { ElementList } from './element-list';
 import { storeysOf, type PickedElement, type Storey } from './model-parts';
 import type { Viewpoint } from './model-view';
 import { useModelPart, type RevisionOfDrawing } from './use-model';
@@ -11,6 +12,8 @@ import { useModelView } from './use-model-view';
 const VIEWPOINTS: readonly Viewpoint[] = ['corner', 'top', 'front'];
 /** A press that moves further than this is turning the model, not picking from it. */
 const PICK_SLACK_PX = 6;
+/** What one press of a zoom button is worth. */
+const ZOOM_STEP = 1.25;
 
 const storeyKey = (storey: Storey) => JSON.stringify([storey.name, storey.level]);
 
@@ -27,7 +30,10 @@ export function ModelViewer({
 }) {
   const { t } = useTranslation('document-control');
   const format = useFormatters();
-  const { canvas, view, state, loaded, total, retry } = useModelView(manifest, useModelPart(of));
+  const { canvas, view, state, loaded, total, attempt, retry } = useModelView(
+    manifest,
+    useModelPart(of),
+  );
   const storeys = useMemo(() => storeysOf(manifest), [manifest]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<PickedElement>();
@@ -37,6 +43,8 @@ export function ModelViewer({
     const shown = storeys.filter((storey) => !hidden.has(storeyKey(storey)));
     view?.show(new Set(shown.flatMap((storey) => storey.parts)));
   }, [view, storeys, hidden, loaded]);
+
+  const onScreen = useCallback(() => view?.elements() ?? [], [view]);
 
   if (state === 'unsupported') return <p role="alert">{t('model.unsupported')}</p>;
 
@@ -57,8 +65,15 @@ export function ModelViewer({
               {t(`model.view.${from}`)}
             </Button>
           ))}
+          <Button variant="secondary" size="sm" onClick={() => view?.zoom(ZOOM_STEP)}>
+            {t('model.zoomIn')}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => view?.zoom(1 / ZOOM_STEP)}>
+            {t('model.zoomOut')}
+          </Button>
         </div>
         <canvas
+          key={attempt}
           ref={canvas}
           aria-label={t('model.canvas')}
           // The page does not scroll under a finger that turns the model.
@@ -118,6 +133,11 @@ export function ModelViewer({
             );
           })}
         </fieldset>
+        <ElementList
+          elements={onScreen}
+          version={`${String(loaded)}:${[...hidden].join()}`}
+          onPick={setPicked}
+        />
       </div>
     </div>
   );

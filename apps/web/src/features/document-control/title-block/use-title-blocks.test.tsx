@@ -21,7 +21,11 @@ beforeEach(() => {
   );
 });
 
-const group = (stem: string): FileGroup => ({ stem, files: [new File(['x'], `${stem}.pdf`)] });
+const group = (stem: string): FileGroup => ({
+  id: stem.toLowerCase(),
+  stem,
+  files: [new File(['x'], `${stem}.pdf`)],
+});
 const open = (groups: readonly FileGroup[]) =>
   renderHook((now: readonly FileGroup[]) => useTitleBlocks(now), { initialProps: groups });
 const answer = (index: number, title: string) =>

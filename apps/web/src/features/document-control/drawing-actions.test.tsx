@@ -67,6 +67,8 @@ function fakeServer(
     calls.push([route.operationId, options]);
     const ok = (data: unknown, status = 200) => Promise.resolve({ status, data });
     switch (route.operationId) {
+      case 'getDrawingModel':
+        return Promise.resolve({ status: 200, data: { model: null } });
       case getDrawingRoute.operationId:
         return ok(shown);
       case listAttachmentsRoute.operationId:

@@ -50,7 +50,8 @@ Nothing new is decided here. A model follows the drawing register
   hidden or foreign id is `404`.
 - A part is read through a signed link that lives at most 60 seconds (ADR-0007).
 - The original IFC is linked only for the company that uploaded it: its property sets can hold
-  rates and people's names. Others see the converted parts, which hold neither.
+  rates and people's names. Others see the converted parts, which hold no property sets. They do keep element names, tags and
+  storey names as the author typed them, so whoever uploads must not put rates or people there.
 - A suspended company reads what it was given before; a removed company reads nothing.
 
 ### What the converted model leaves out
@@ -123,7 +124,7 @@ One conversion runs at a time.
 2. Parts load one at a time, lowest storey first, and appear as they arrive.
 3. Above 2 000 000 triangles the viewer loads no more by itself: the person chooses storeys. The
    limit of section 5 keeps a model below this; it matters once that limit is raised.
-4. Hiding a storey frees its memory.
+4. Hiding a storey frees its graphics memory; the part stays loaded, so showing it is instant.
 5. The picture is drawn only when something changes, to save the battery.
 
 The triangle budget is an estimate. It has **not** been measured on a tablet.

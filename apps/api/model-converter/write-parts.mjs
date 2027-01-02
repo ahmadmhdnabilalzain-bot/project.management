@@ -14,7 +14,11 @@ export function intoParts(elements, partTriangles) {
   const storeys = new Map();
   for (const element of elements) {
     const key = element.storey?.id ?? null;
-    const level = Math.min(...element.shapes.map((shape) => lowest(shape.positions)));
+    // A loop, not a spread: an element may have more shapes than a call takes arguments.
+    const level = element.shapes.reduce(
+      (min, shape) => Math.min(min, lowest(shape.positions)),
+      Infinity,
+    );
     const storey = storeys.get(key) ?? { name: element.storey?.name ?? null, level, elements: [] };
     storey.level = Math.min(storey.level, level);
     storey.elements.push(element);

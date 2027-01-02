@@ -59,3 +59,27 @@ export function elementAt(elements: unknown, index: number): PickedElement | und
     ? undefined
     : { globalId: id, ifcClass: type, name: text(name), tag: text(tag) };
 }
+
+/** How far the camera stands so that a ball of this radius fits a picture of this shape. */
+export function fitDistance(radius: number, verticalDegrees: number, aspect: number): number {
+  const vertical = (verticalDegrees * Math.PI) / 360;
+  const horizontal = Math.atan(Math.tan(vertical) * aspect);
+  // An upright phone is narrower than it is tall: the narrower side decides.
+  return radius / Math.sin(Math.min(vertical, horizontal));
+}
+
+const MATCHES_LISTED = 50;
+
+/** The elements whose class, name or tag holds what was typed; a long list is cut. */
+export function matching(
+  elements: readonly PickedElement[],
+  typed: string,
+): { readonly listed: readonly PickedElement[]; readonly total: number } {
+  const wanted = typed.trim().toLocaleLowerCase();
+  const found = elements.filter((element) =>
+    [element.name, element.tag, element.ifcClass].some((value) =>
+      value?.toLocaleLowerCase().includes(wanted),
+    ),
+  );
+  return { listed: found.slice(0, MATCHES_LISTED), total: found.length };
+}

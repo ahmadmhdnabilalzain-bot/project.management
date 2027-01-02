@@ -45,7 +45,7 @@ export function UploadForm({
   const read = useMemo(
     () =>
       submittal.kind === 'shop_drawing' && file && /\.(pdf|dxf)$/i.test(file.name)
-        ? [{ stem: file.name, files: [file] }]
+        ? [{ id: file.name.toLowerCase(), stem: file.name, files: [file] }]
         : [],
     [submittal.kind, file],
   );

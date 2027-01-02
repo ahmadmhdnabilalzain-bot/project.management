@@ -1,5 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useCan } from '../../../shell/permissions';
 import { ApiError } from '../../../api/errors';
 import { Button, buttonStyles, ErrorState, PageHeader, Skeleton } from '../../../components/ui';
 import { NotFoundPage } from '../../../routes/not-found-page';
@@ -19,6 +20,7 @@ export function ModelPage() {
   const { model, error, refetch } = useModel(user, of);
   const again = usePrepareAgain(user, of);
   const { t } = useTranslation('document-control');
+  const can = useCan();
   useDocumentTitle(t('model.title'));
 
   // Hidden and missing look the same: the server does not say which.
@@ -26,18 +28,20 @@ export function ModelPage() {
     return <NotFoundPage />;
   }
 
-  const prepareAgain = model?.mayPrepareAgain ? (
-    <Button
-      variant="secondary"
-      size="sm"
-      disabled={again.isPending}
-      onClick={() => {
-        again.mutate();
-      }}
-    >
-      {t('model.prepareAgain')}
-    </Button>
-  ) : null;
+  // The server says whose file it is; whether this person may add drawings is their own role.
+  const prepareAgain =
+    model?.mayPrepareAgain && can('drawing:create') ? (
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={again.isPending}
+        onClick={() => {
+          again.mutate();
+        }}
+      >
+        {t('model.prepareAgain')}
+      </Button>
+    ) : null;
 
   return (
     <>

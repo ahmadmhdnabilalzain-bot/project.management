@@ -1,6 +1,6 @@
 import type { ModelManifest } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { elementAt, partsWithin, storeysOf } from './model-parts';
+import { elementAt, partsWithin, storeysOf, fitDistance, matching } from './model-parts';
 
 const part = (storey: string | null, level: number, triangles: number) => ({
   storey,
@@ -47,5 +47,32 @@ describe('the parts of a model', () => {
       tag: null,
     });
     for (const index of [1, 2, 3]) expect(elementAt(rows, index)).toBeUndefined();
+  });
+});
+
+describe('how far the camera stands', () => {
+  it('steps back where the picture is narrower than it is tall', () => {
+    const wide = fitDistance(10, 45, 2);
+
+    expect(wide).toBeCloseTo(10 / Math.sin(Math.PI / 8));
+    expect(fitDistance(10, 45, 0.5)).toBeGreaterThan(wide * 1.5);
+  });
+});
+
+describe('the list of elements', () => {
+  const wall = (index: number) => ({
+    globalId: String(index),
+    ifcClass: 'IfcWall',
+    name: `Wall ${String(index)}`,
+    tag: null,
+  });
+
+  it('is cut where it is long, and says how many there are', () => {
+    const { listed, total } = matching(
+      Array.from({ length: 60 }, (_, i) => wall(i)),
+      ' WALL ',
+    );
+
+    expect([listed.length, total]).toEqual([50, 60]);
   });
 });

@@ -19,14 +19,20 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { elementAt, type PickedElement } from './model-parts';
+import { elementAt, fitDistance, type PickedElement } from './model-parts';
 
 export type Viewpoint = 'corner' | 'top' | 'front';
 
 export interface ModelView {
   add(part: number, bytes: ArrayBuffer): Promise<void>;
+  /** Shows these parts alone; what is hidden gives its graphics memory back. */
   show(parts: ReadonlySet<number>): void;
+  /** A view somebody chose: parts that arrive later do not move it. */
   look(from: Viewpoint): void;
+  /** Steps closer (above 1) or further away (below 1). */
+  zoom(factor: number): void;
+  /** The elements of the parts on the screen. */
+  elements(): readonly PickedElement[];
   /** The element under a point of the canvas, in its own pixels. */
   pick(x: number, y: number): PickedElement | undefined;
   resize(width: number, height: number): void;
@@ -78,7 +84,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     if (everything.isEmpty()) return;
     const centre = everything.getCenter(new Vector3());
     const radius = everything.getSize(new Vector3()).length() / 2 || 1;
-    const distance = radius / Math.sin((FIELD_OF_VIEW * Math.PI) / 360);
+    const distance = fitDistance(radius, FIELD_OF_VIEW, camera.aspect);
     camera.position.copy(
       new Vector3(...DIRECTIONS[from]).normalize().multiplyScalar(distance).add(centre),
     );
@@ -98,6 +104,15 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     return ids && owner ? elementAt(elements.get(owner), ids.getX(face.a)) : undefined;
   };
 
+  const release = (root: Object3D) => {
+    root.traverse((object) => {
+      if (!isMesh(object)) return;
+      // Frees the graphics memory only: three uploads it again when the part is next drawn.
+      object.geometry.dispose();
+      for (const material of [object.material].flat()) material.dispose();
+    });
+  };
+
   return {
     async add(part, bytes) {
       const gltf = await loader.parseAsync(bytes, '');
@@ -110,10 +125,32 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
       draw();
     },
     show(shown) {
-      for (const [part, object] of parts) object.visible = shown.has(part);
+      for (const [part, object] of parts) {
+        const isShown = shown.has(part);
+        if (object.visible && !isShown) release(object);
+        object.visible = isShown;
+      }
       draw();
     },
-    look,
+    look(from) {
+      isTurned = true;
+      look(from);
+    },
+    zoom(factor) {
+      isTurned = true;
+      camera.position.sub(controls.target).divideScalar(factor).add(controls.target);
+      controls.update();
+      draw();
+    },
+    elements() {
+      return [...parts.values()]
+        .filter((part) => part.visible)
+        .flatMap((part) => {
+          const rows = elements.get(part);
+          return Array.isArray(rows) ? rows.map((_, index) => elementAt(rows, index)) : [];
+        })
+        .filter((element) => element !== undefined);
+    },
     pick(x, y) {
       const size = new Vector2(canvas.clientWidth, canvas.clientHeight);
       // A view asked for a moment ago may not have been drawn yet.
@@ -135,11 +172,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
       isDisposed = true;
       cancelAnimationFrame(frame);
       controls.dispose();
-      scene.traverse((object) => {
-        if (!isMesh(object)) return;
-        object.geometry.dispose();
-        for (const material of [object.material].flat()) material.dispose();
-      });
+      release(scene);
       renderer.dispose();
       // Frees the graphics context now: a browser keeps only a few.
       renderer.forceContextLoss();

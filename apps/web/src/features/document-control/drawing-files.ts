@@ -3,6 +3,8 @@
  * drawing of its own.
  */
 export interface FileGroup {
+  /** Tells two groups of one name apart: a model and a sheet. */
+  readonly id: string;
   /** The name without its ending, which is also the title offered. */
   readonly stem: string;
   /** The DXF first: the newest file is the one the revision goes out with, and the PDF wins. */
@@ -35,7 +37,7 @@ function refusalOf(file: File, ending: string | undefined, accepts: Accepts): Re
 
 export function groupFiles(files: readonly File[], accepts: Accepts): Grouped {
   const refused: { file: File; why: Refusal }[] = [];
-  const groups = new Map<string, { stem: string; files: File[] }>();
+  const groups = new Map<string, { id: string; stem: string; files: File[] }>();
   for (const file of files) {
     const ending = ENDING.exec(file.name)?.[1]?.toLowerCase();
     const why = refusalOf(file, ending, accepts);
@@ -45,8 +47,9 @@ export function groupFiles(files: readonly File[], accepts: Accepts): Grouped {
       continue;
     }
     const stem = file.name.replace(ENDING, '');
-    const key = ending === 'ifc' ? file.name.toLowerCase() : stem.toLowerCase();
-    const group = groups.get(key) ?? { stem, files: [] };
+    const key =
+      ending === 'ifc' ? `model:${file.name.toLowerCase()}` : `sheet:${stem.toLowerCase()}`;
+    const group = groups.get(key) ?? { id: key, stem, files: [] };
     if (ending === 'dxf') group.files.unshift(file);
     else group.files.push(file);
     groups.set(key, group);
