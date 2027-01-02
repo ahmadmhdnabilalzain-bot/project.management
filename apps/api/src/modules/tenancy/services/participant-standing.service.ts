@@ -78,7 +78,7 @@ export class ParticipantStandingService {
 
   private async requireMayLeaveWork(tx: TenantTransaction, change: Change): Promise<void> {
     const { appointments, found } = await this.requireAppointment(tx, change);
-    if (found.isHost || (await this.members.isHostCompany(tx, found.organisationId))) {
+    if (await this.members.isHostCompany(tx, found.organisationId)) {
       throw new TenancyRuleError(
         TENANCY_RULES.hostCompanyStays,
         'The host company cannot be suspended.',
