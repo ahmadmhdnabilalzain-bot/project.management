@@ -105,6 +105,10 @@ function equipmentChanges(
   return changes;
 }
 
+/** A time as the record writes it, so that the same instant written another way is no change. */
+const asRead = (time: string | undefined) =>
+  time === undefined ? undefined : new Date(time).toISOString();
+
 function hindranceChanges(
   family: ReportFamily,
   row: HindranceRow,
@@ -116,7 +120,12 @@ function hindranceChanges(
     startAt: row.startAt.toISOString(),
     endAt: row.endAt?.toISOString() ?? null,
   };
-  const changes = differing(family, 'hindrance', record, given);
+  const changes = differing(family, 'hindrance', record, {
+    ...given,
+    startAt: asRead(given.startAt),
+    // `null` takes the end away.
+    endAt: given.endAt === null ? null : asRead(given.endAt),
+  });
   const now = standing(family, 'hindrance', record, changes);
   const fault = hindranceFault({
     category: String(now('category')),

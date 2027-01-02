@@ -243,6 +243,17 @@ describe('a hindrance in a locked report', () => {
     expect([hash, await storedHash()]).toEqual([corrected.lockedHash, corrected.lockedHash]);
   });
 
+  it('records no change for the same time written another way', async () => {
+    const response = await amend({
+      startAt: '2027-01-01T06:00:00Z',
+      endAt: '2027-01-01T10:00:00Z',
+      crewIdleCount: 13,
+    });
+
+    const [, second] = read(response).amendments;
+    expect(second?.changes.map((one) => one.field)).toEqual(['crewIdleCount']);
+  });
+
   it.each([
     ['ends before it starts', { endAt: '2027-01-01T01:00:00Z' }],
     ['loses the weather cause', { causeClass: 'owner' }],
