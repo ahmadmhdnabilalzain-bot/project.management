@@ -37,6 +37,11 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Presence counts by company: tenant and project of the route and no party. It calls one definer
+  // function, which returns company ids and numbers under the small-count rule.
+  'modules/attendance-presence/presence.counts.ts',
+  // Presence, muster, late, absent and manpower: the principal's organisation on the route's project.
+  'modules/attendance-presence/presence.read.ts',
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',
@@ -59,6 +64,12 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
+  // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
+  'modules/chat/chat.controller.ts',
+  // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
+  'modules/chat/chat.describe.ts',
+  // Who is told of a message is read as its sender: user and seat from the signed event.
+  'modules/chat/chat.notifications.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
@@ -114,6 +125,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/closeout/closeout.service.ts',
   // Markup and comments: the scope of the route and the organisation of the principal.
   'modules/document-control/markup/markup.service.ts',
+  'modules/document-control/notes/drawing-notes.service.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
@@ -143,6 +155,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
+  // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
+  'modules/tendering/invitations/invitation.controller.ts',
+  'modules/tendering/package/package.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -167,8 +182,15 @@ const WITH_SCOPE_CALLERS = [
   // binds the same for each project where that organisation has a live seat.
   // A notification reader's inspections, in the scope the seat factory built for that reader.
   'modules/quality/inspections/inspection.describe.ts',
+  // A notification reader's non-conformance reports, in the scope built for that reader.
+  'modules/quality/ncr/ncr.describe.ts',
+  // Non-conformance reports: the scope of the request, as the guard built it from the seat.
+  'modules/quality/ncr/ncr.controller.ts',
+  'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
+  // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
+  'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
@@ -232,6 +254,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.recipients.ts',
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
+  // Variations: each route binds the scope the seat factory built for the caller.
+  'modules/variations/variation.controller.ts',
+  'modules/variations/variation-money.controller.ts',
+  'modules/variations/deviation/deviation.controller.ts',
+  'modules/variations/deviation/deviation-cost.controller.ts',
+  'modules/variations/variation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that
   // `principalFor` builds from the requester's seat, read again when the job runs.
@@ -283,6 +311,8 @@ const PARTY_BINDING_FILES = [
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Presence reads bind the organisation of the principal, never one from the request.
+  'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
