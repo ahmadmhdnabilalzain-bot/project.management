@@ -4,6 +4,7 @@ import type { OverlayErrorCode } from './errors.js';
 import type { Canonical } from './flatten.js';
 import type { Size } from './placement.js';
 import type { PrintCopy, PrintJob } from './print-copy.js';
+import type { RawSheet } from './sheet-words.js';
 
 export type OverlayWork =
   /** The file that qpdf wrote; the process may read it and nothing else. */
@@ -15,7 +16,8 @@ export type OverlayWork =
     }
   | { readonly kind: 'frames'; readonly source: Uint8Array }
   | { readonly kind: 'compose'; readonly job: ComposeJob }
-  | { readonly kind: 'print'; readonly job: PrintJob };
+  | { readonly kind: 'print'; readonly job: PrintJob }
+  | { readonly kind: 'words'; readonly source: Uint8Array; readonly maxPages: number };
 
 export type OverlayRequest = OverlayWork & {
   readonly maxMemoryBytes: number;
@@ -23,7 +25,7 @@ export type OverlayRequest = OverlayWork & {
   readonly timeoutMs: number;
 };
 
-export type OverlayValue = Size[] | Uint8Array | Canonical | PrintCopy;
+export type OverlayValue = Size[] | Uint8Array | Canonical | PrintCopy | RawSheet[];
 
 export type OverlayResponse =
   | { readonly ok: true; readonly value: OverlayValue }

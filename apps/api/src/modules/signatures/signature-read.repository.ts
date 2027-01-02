@@ -1,56 +1,47 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import {
-  grtSignatureEvent,
-  grtSignatureSupersession,
-  grtSignedSubject,
-} from './signature-evidence.schema.js';
+import { type EvidenceTables, findInEither, fromBoth } from './evidence-tables.js';
 
 /**
  * What a reader of a signature gets: who signed, for which company, when and what. The device,
  * address, session and login columns are evidence for an audit and are not in this list; a new
  * column stays private until it is added here.
  */
-const readColumns = {
-  signatureId: grtSignatureEvent.id,
-  kind: grtSignatureEvent.kind,
-  level: grtSignatureEvent.level,
-  recordType: grtSignatureEvent.recordType,
-  recordId: grtSignatureEvent.recordId,
-  signerUserId: grtSignatureEvent.signerUserId,
-  signerOrganisationId: grtSignatureEvent.signerOrganisationId,
-  roleKey: grtSignatureEvent.roleKey,
-  actingForUserId: grtSignatureEvent.actingForUserId,
-  intentCode: grtSignatureEvent.intentCode,
-  intentVersion: grtSignatureEvent.intentVersion,
-  signedAt: grtSignatureEvent.signedAt,
-  statementSha256: grtSignatureEvent.statementSha256,
-  evidenceSha256: grtSignatureEvent.evidenceSha256,
-  supersededById: grtSignatureSupersession.supersededByEventId,
-};
+const readColumns = ({ event, supersession }: EvidenceTables) => ({
+  signatureId: event.id,
+  kind: event.kind,
+  level: event.level,
+  recordType: event.recordType,
+  recordId: event.recordId,
+  signerUserId: event.signerUserId,
+  signerOrganisationId: event.signerOrganisationId,
+  roleKey: event.roleKey,
+  actingForUserId: event.actingForUserId,
+  intentCode: event.intentCode,
+  intentVersion: event.intentVersion,
+  signedAt: event.signedAt,
+  statementSha256: event.statementSha256,
+  evidenceSha256: event.evidenceSha256,
+  supersededById: supersession.supersededByEventId,
+});
 
 /** The signatures of one record the caller's company holds, oldest first. */
 export async function listSignatures(
   tx: TenantTransaction,
   record: { readonly recordType: string; readonly recordId: string },
 ) {
-  return tx
-    .select(readColumns)
-    .from(grtSignatureEvent)
-    .leftJoin(
-      grtSignatureSupersession,
-      and(
-        eq(grtSignatureSupersession.tenantId, grtSignatureEvent.tenantId),
-        eq(grtSignatureSupersession.signatureEventId, grtSignatureEvent.id),
-      ),
-    )
-    .where(
-      and(
-        eq(grtSignatureEvent.recordType, record.recordType),
-        eq(grtSignatureEvent.recordId, record.recordId),
-      ),
-    )
-    .orderBy(asc(grtSignatureEvent.signedAt), asc(grtSignatureEvent.id));
+  return fromBoth((tables) => {
+    const { event, supersession } = tables;
+    return tx
+      .select(readColumns(tables))
+      .from(event)
+      .leftJoin(
+        supersession,
+        and(eq(supersession.tenantId, event.tenantId), eq(supersession.signatureEventId, event.id)),
+      )
+      .where(and(eq(event.recordType, record.recordType), eq(event.recordId, record.recordId)))
+      .orderBy(asc(event.signedAt), asc(event.id));
+  });
 }
 
 /**
@@ -58,43 +49,57 @@ export async function listSignatures(
  * Undefined for a row that is not there, is not a signature, or the caller's company cannot read.
  */
 export async function findDecisionSignature(tx: TenantTransaction, signatureId: string) {
-  const [found] = await tx
-    .select({
-      signerUserId: grtSignatureEvent.signerUserId,
-      roleKey: grtSignatureEvent.roleKey,
-      signedAt: grtSignatureEvent.signedAt,
-      evidenceSha256: grtSignatureEvent.evidenceSha256,
-    })
-    .from(grtSignatureEvent)
-    .where(and(eq(grtSignatureEvent.id, signatureId), eq(grtSignatureEvent.kind, 'signature')));
-  return found;
+  const found = await findInEither(async ({ event }) => {
+    const [row] = await tx
+      .select({
+        signerUserId: event.signerUserId,
+        roleKey: event.roleKey,
+        signedAt: event.signedAt,
+        evidenceSha256: event.evidenceSha256,
+      })
+      .from(event)
+      .where(and(eq(event.id, signatureId), eq(event.kind, 'signature')));
+    return row;
+  });
+  return found?.row;
 }
 
 /** A signature as it is found from a file: where it belongs and the step it was made on. */
-const foundColumns = {
-  signatureId: grtSignatureEvent.id,
-  recordType: grtSignatureEvent.recordType,
-  recordId: grtSignatureEvent.recordId,
-  statement: grtSignatureEvent.statement,
-  signedAt: grtSignatureEvent.signedAt,
-};
+const foundColumns = ({ event }: EvidenceTables) => ({
+  signatureId: event.id,
+  recordType: event.recordType,
+  recordId: event.recordId,
+  statement: event.statement,
+  signedAt: event.signedAt,
+});
+
+interface Found {
+  readonly signedAt: Date;
+  readonly signatureId: string;
+}
+
+const newestFirst = (a: Found, b: Found) =>
+  b.signedAt.getTime() - a.signedAt.getTime() || b.signatureId.localeCompare(a.signatureId);
 
 /** The signatures of this project that cover a file of these bytes, newest first. */
 export async function signaturesCovering(
   tx: TenantTransaction,
   { projectId, sha256 }: { readonly projectId: string; readonly sha256: string },
 ) {
-  return tx
-    .select(foundColumns)
-    .from(grtSignatureEvent)
-    .innerJoin(grtSignedSubject, eq(grtSignedSubject.id, grtSignatureEvent.subjectId))
-    .where(
-      and(
-        eq(grtSignatureEvent.projectId, projectId),
-        sql`${grtSignedSubject.attachmentManifest} @> ${JSON.stringify([{ sha256 }])}::jsonb`,
-      ),
-    )
-    .orderBy(desc(grtSignatureEvent.signedAt), desc(grtSignatureEvent.id));
+  const found = await fromBoth((tables) => {
+    const { event, signedSubject } = tables;
+    return tx
+      .select(foundColumns(tables))
+      .from(event)
+      .innerJoin(signedSubject, eq(signedSubject.id, event.subjectId))
+      .where(
+        and(
+          eq(event.projectId, projectId),
+          sql`${signedSubject.attachmentManifest} @> ${JSON.stringify([{ sha256 }])}::jsonb`,
+        ),
+      );
+  });
+  return found.sort(newestFirst);
 }
 
 /** The signatures of one record, as `signaturesCovering` gives them. */
@@ -102,15 +107,18 @@ export async function signaturesOnRecord(
   tx: TenantTransaction,
   record: { readonly projectId: string; readonly recordType: string; readonly recordId: string },
 ) {
-  return tx
-    .select(foundColumns)
-    .from(grtSignatureEvent)
-    .where(
-      and(
-        eq(grtSignatureEvent.projectId, record.projectId),
-        eq(grtSignatureEvent.recordType, record.recordType),
-        eq(grtSignatureEvent.recordId, record.recordId),
-      ),
-    )
-    .orderBy(desc(grtSignatureEvent.signedAt), desc(grtSignatureEvent.id));
+  const found = await fromBoth((tables) => {
+    const { event } = tables;
+    return tx
+      .select(foundColumns(tables))
+      .from(event)
+      .where(
+        and(
+          eq(event.projectId, record.projectId),
+          eq(event.recordType, record.recordType),
+          eq(event.recordId, record.recordId),
+        ),
+      );
+  });
+  return found.sort(newestFirst);
 }
