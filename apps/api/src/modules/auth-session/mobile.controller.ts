@@ -4,10 +4,11 @@ import {
   type MobileMe,
   mobileMeRoute,
 } from '@pm/contracts';
-import { Controller, Inject, Req } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import { Controller, Inject, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../platform/authz/public.decorator.js';
 import { Route } from '../../platform/http/route.decorator.js';
+import { noStore } from './auth-request-checks.js';
 import { MobileAccountService } from './services/mobile-account.service.js';
 
 /**
@@ -26,7 +27,11 @@ export class MobileController {
 
   @Public()
   @Route(mobileMeRoute)
-  me(@Req() request: FastifyRequest): Promise<MobileMe> {
+  me(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<MobileMe> {
+    noStore(reply);
     return this.account.me(request.headers, request.id);
   }
 }

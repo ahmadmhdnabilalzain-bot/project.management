@@ -1,8 +1,12 @@
 import { drawingDetailSchema, drawingFileSchema } from '@pm/contracts';
 import { z } from 'zod';
 import { type Api, ApiError } from './api';
+import { ConnectError } from './installation';
+import { OWNER_KEY } from './owner';
 import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
-import { OfflineError } from './session';
+import { isSafeUrl } from './safe-url';
+import { serial } from './serial';
+import { OfflineError, SignedOutError } from './session';
 
 /** A sheet nobody has opened for this long is removed. */
 const UNOPENED_MS = 30 * DAY_MS;
@@ -24,9 +28,21 @@ const keptSchema = z.object({
 export type KeptDrawing = z.infer<typeof keptSchema>;
 
 const metaKey = (drawingId: string) => `drawing:${drawingId}`;
-const fileKey = (drawingId: string) => `sheet:${drawingId}`;
+/** One key per revision: new bytes never lie under the label of the old ones. */
+const sheetsOf = (drawingId: string) => `sheet:${drawingId}:`;
+const sheetKey = (kept: KeptDrawing) => `${sheetsOf(kept.drawingId)}${kept.revisionId}`;
+
+export interface Sheet {
+  readonly kept: KeptDrawing;
+  readonly base64: string;
+}
 
 export class Drawings {
+  /** Changes to what is kept take turns: none works on a label another is rewriting. */
+  private readonly turn = serial();
+  private readonly listeners = new Set<() => void>();
+  private refreshing: Promise<boolean> | null = null;
+
   constructor(
     private readonly deps: {
       readonly store: Store;
@@ -36,23 +52,36 @@ export class Drawings {
     },
   ) {}
 
+  /** Calls back when a kept sheet changes, other than by being opened. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   async list(): Promise<KeptDrawing[]> {
-    const { store } = this.deps;
-    const keys = await store.keys('drawing:');
-    const kept = await Promise.all(
-      keys.map((key) => readJson(store, key, (raw) => keptSchema.parse(raw))),
-    );
+    const keys = await this.deps.store.keys('drawing:');
+    const kept = await Promise.all(keys.map((key) => this.read(key.slice(metaKey('').length))));
     return kept
       .filter((one): one is KeptDrawing => one !== null)
       .sort((a, b) => a.ref.localeCompare(b.ref));
   }
 
-  async open(drawingId: string): Promise<{ kept: KeptDrawing; base64: string } | null> {
-    const kept = (await this.list()).find((one) => one.drawingId === drawingId);
-    const base64 = await this.deps.store.read(fileKey(drawingId));
-    if (kept === undefined || base64 === null) return null;
-    await this.save({ ...kept, openedAt: this.deps.now() });
-    return { kept, base64 };
+  open(drawingId: string): Promise<Sheet | null> {
+    return this.turn(async () => {
+      const kept = await this.read(drawingId);
+      if (kept === null) return null;
+      const base64 = await this.deps.store.read(sheetKey(kept));
+      if (base64 === null) return null;
+      await this.write({ ...kept, openedAt: this.deps.now() });
+      return { kept, base64 };
+    });
+  }
+
+  /** With a signal, whoever may view a sheet sees it; nothing of it stays on the phone. */
+  view(api: Api, projectId: string, drawingId: string): Promise<Sheet> {
+    return this.fetchSheet(api, projectId, drawingId, 'inline');
   }
 
   /**
@@ -60,14 +89,100 @@ export class Drawings {
    * download and the server refuses a person who may only view (403).
    */
   async keep(api: Api, projectId: string, drawingId: string): Promise<KeptDrawing> {
+    const { sheet, owner } = await this.copy(api, projectId, drawingId);
+    return this.turn(() => this.commit(sheet, owner));
+  }
+
+  private async copy(api: Api, projectId: string, drawingId: string) {
+    const owner = await this.deps.store.read(OWNER_KEY);
+    const sheet = await this.fetchSheet(api, projectId, drawingId, 'attachment');
+    return { sheet, owner };
+  }
+
+  remove(drawingId: string): Promise<void> {
+    return this.turn(() => this.erase(drawingId));
+  }
+
+  /**
+   * On each reconnection: newer sheets replace old ones, and lost access removes them. Answers
+   * whether every sheet could be checked; a second call joins the first.
+   */
+  refresh(api: Api): Promise<boolean> {
+    this.refreshing ??= this.checkAll(api).finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async checkAll(api: Api): Promise<boolean> {
+    // Expiry needs no signal, so it is not left to the checks that stop without one.
+    for (const kept of await this.list()) {
+      if (this.deps.now() - kept.openedAt > UNOPENED_MS) await this.remove(kept.drawingId);
+    }
+    let complete = true;
+    for (const kept of await this.list()) {
+      try {
+        await this.check(api, kept);
+      } catch (error) {
+        if (error instanceof OfflineError) return false;
+        if (!(error instanceof ApiError)) throw error;
+        if (error.status === 404 || error.status === 403) await this.remove(kept.drawingId);
+        else if (error.passes) complete = false;
+        else throw error;
+      }
+    }
+    return complete;
+  }
+
+  private async check(api: Api, kept: KeptDrawing): Promise<void> {
+    const drawing = await api.call(
+      `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}`,
+      drawingDetailSchema,
+    );
+    // A newer published revision that this company was not given. It reads as no current one,
+    // so it is looked at before a withdrawal.
+    if (drawing.publishedRevisionWithheld) {
+      await this.change(kept.drawingId, { superseded: true });
+      return;
+    }
+    // Withdrawn: there is no current sheet to hold.
+    if (drawing.currentRevision === null) {
+      await this.remove(kept.drawingId);
+      return;
+    }
+    if (drawing.currentRevision.id === kept.revisionId) {
+      // The right to hold a copy can be taken away while the sheet stays the same.
+      await api.call(
+        `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}/revisions/${kept.revisionId}/file?disposition=attachment`,
+        drawingFileSchema,
+      );
+      await this.change(kept.drawingId, { checkedAt: this.deps.now(), superseded: false });
+      return;
+    }
+    // Marked first: if the new sheet does not arrive, the old one never looks current.
+    await this.change(kept.drawingId, { superseded: true });
+    const { sheet, owner } = await this.copy(api, kept.projectId, kept.drawingId);
+    await this.turn(async () => {
+      // The person may have removed it while the new sheet was on its way.
+      if ((await this.read(kept.drawingId)) !== null) await this.commit(sheet, owner);
+    });
+  }
+
+  private async fetchSheet(
+    api: Api,
+    projectId: string,
+    drawingId: string,
+    disposition: 'inline' | 'attachment',
+  ): Promise<Sheet> {
     const base = `/v1/projects/${projectId}/drawings/${drawingId}`;
     const drawing = await api.call(base, drawingDetailSchema);
     const revision = drawing.currentRevision;
     if (revision === null) throw new ApiError(404, 'NOT_FOUND');
     const file = await api.call(
-      `${base}/revisions/${revision.id}/file?disposition=attachment`,
+      `${base}/revisions/${revision.id}/file?disposition=${disposition}`,
       drawingFileSchema,
     );
+    if (!isSafeUrl(new URL(file.url))) throw new ConnectError('insecure');
     let bytes: ArrayBuffer;
     try {
       const response = await this.deps.fetch(file.url);
@@ -77,77 +192,69 @@ export class Drawings {
       throw new OfflineError({ cause });
     }
     const now = this.deps.now();
-    const kept: KeptDrawing = {
-      projectId,
-      drawingId,
-      revisionId: revision.id,
-      ref: drawing.ref,
-      title: drawing.titleEn ?? drawing.titleAr ?? '',
-      code: revision.code,
-      contentType: file.contentType,
-      checkedAt: now,
-      openedAt: now,
-      superseded: false,
+    return {
+      kept: {
+        projectId,
+        drawingId,
+        revisionId: revision.id,
+        ref: drawing.ref,
+        title: drawing.titleEn ?? drawing.titleAr ?? '',
+        code: revision.code,
+        contentType: file.contentType,
+        checkedAt: now,
+        openedAt: now,
+        superseded: false,
+      },
+      base64: this.deps.base64(bytes),
     };
-    await this.deps.store.write(fileKey(drawingId), this.deps.base64(bytes));
-    await this.save(kept);
-    return kept;
   }
 
-  async remove(drawingId: string): Promise<void> {
-    await this.deps.store.remove(metaKey(drawingId));
-    await this.deps.store.remove(fileKey(drawingId));
+  /** The bytes first, then the label that names them, then the bytes nothing names any more. */
+  private async commit({ kept, base64 }: Sheet, owner: string | null): Promise<KeptDrawing> {
+    const { store } = this.deps;
+    // The phone changed hands while the sheet was on its way.
+    if ((await store.read(OWNER_KEY)) !== owner) throw new SignedOutError();
+    const earlier = await this.read(kept.drawingId);
+    const next = { ...kept, openedAt: earlier?.openedAt ?? kept.openedAt };
+    await store.write(sheetKey(next), base64);
+    if ((await store.read(OWNER_KEY)) !== owner) {
+      await store.remove(sheetKey(next));
+      throw new SignedOutError();
+    }
+    await this.write(next);
+    for (const key of await store.keys(sheetsOf(next.drawingId))) {
+      if (key !== sheetKey(next)) await store.remove(key);
+    }
+    this.changed();
+    return next;
   }
 
-  /** On each reconnection: newer sheets replace old ones, and lost access removes them. */
-  async refresh(api: Api): Promise<void> {
-    for (const kept of await this.list()) {
-      if (this.deps.now() - kept.openedAt > UNOPENED_MS) {
-        await this.remove(kept.drawingId);
-        continue;
-      }
-      try {
-        await this.check(api, kept);
-      } catch (error) {
-        if (error instanceof OfflineError) return;
-        if (!(error instanceof ApiError)) throw error;
-        if (error.status === 404 || error.status === 403) await this.remove(kept.drawingId);
-        else if (!error.passes) throw error;
-      }
-    }
+  private change(drawingId: string, change: Partial<KeptDrawing>): Promise<void> {
+    return this.turn(async () => {
+      const kept = await this.read(drawingId);
+      // Removed in the meantime: it stays removed.
+      if (kept === null) return;
+      await this.write({ ...kept, ...change });
+      this.changed();
+    });
   }
 
-  private async check(api: Api, kept: KeptDrawing): Promise<void> {
-    const drawing = await api.call(
-      `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}`,
-      drawingDetailSchema,
-    );
-    // Withdrawn: there is no current sheet to hold.
-    if (drawing.currentRevision === null) {
-      await this.remove(kept.drawingId);
-      return;
-    }
-    // A newer published revision that this company was not given.
-    if (drawing.publishedRevisionWithheld) {
-      await this.save({ ...kept, superseded: true });
-      return;
-    }
-    if (drawing.currentRevision.id === kept.revisionId) {
-      // The right to hold a copy can be taken away while the sheet stays the same.
-      await api.call(
-        `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}/revisions/${kept.revisionId}/file?disposition=attachment`,
-        drawingFileSchema,
-      );
-      await this.save({ ...kept, checkedAt: this.deps.now(), superseded: false });
-      return;
-    }
-    // Marked first: if the new sheet does not arrive, the old one never looks current.
-    await this.save({ ...kept, superseded: true });
-    const fresh = await this.keep(api, kept.projectId, kept.drawingId);
-    await this.save({ ...fresh, openedAt: kept.openedAt });
+  private async erase(drawingId: string): Promise<void> {
+    const { store } = this.deps;
+    await store.remove(metaKey(drawingId));
+    for (const key of await store.keys(sheetsOf(drawingId))) await store.remove(key);
+    this.changed();
   }
 
-  private async save(kept: KeptDrawing): Promise<void> {
+  private read(drawingId: string): Promise<KeptDrawing | null> {
+    return readJson(this.deps.store, metaKey(drawingId), (raw) => keptSchema.parse(raw));
+  }
+
+  private async write(kept: KeptDrawing): Promise<void> {
     await this.deps.store.write(metaKey(kept.drawingId), JSON.stringify(kept));
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
   }
 }

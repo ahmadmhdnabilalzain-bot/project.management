@@ -39,7 +39,16 @@ export default function Connect() {
           kind="note"
           tone="textMuted"
         >{`${t('signInAt')} ${new URL(found.issuer).host}`}</Words>
-        <Button label={t('confirm')} onPress={() => void confirm(found)} />
+        <Button
+          label={t('confirm')}
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            void confirm(found).finally(() => {
+              setBusy(false);
+            });
+          }}
+        />
         <Button
           quiet
           label={t('back')}

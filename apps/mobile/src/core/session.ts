@@ -44,6 +44,8 @@ export class Session {
   private refreshing: Promise<string> | null = null;
   /** Raised by `end`, so that an answer still on its way cannot sign the person in again. */
   private ended = 0;
+  /** A new refresh token the keystore refused: the old one is spent, so this one is used. */
+  private unsaved: string | null = null;
 
   constructor(
     private readonly deps: {
@@ -53,11 +55,12 @@ export class Session {
       readonly now: Clock;
       /** Called whenever the sign-in ends, so that nothing signed in stays on screen. */
       readonly ended?: () => void;
+      readonly report?: (message: string, error: unknown) => void;
     },
   ) {}
 
   async isSignedIn(): Promise<boolean> {
-    return (await this.deps.secrets.read(REFRESH_KEY)) !== null;
+    return (await this.refreshToken()) !== null;
   }
 
   /** Trades the code the sign-in page returned for the first tokens. */
@@ -80,15 +83,20 @@ export class Session {
     return this.refreshing;
   }
 
-  private async refresh(): Promise<string> {
-    const refreshToken = await this.deps.secrets.read(REFRESH_KEY);
-    if (refreshToken === null) throw new SignedOutError();
-    return this.ask({ grant_type: 'refresh_token', refresh_token: refreshToken });
+  private async refreshToken(): Promise<string | null> {
+    return this.unsaved ?? (await this.deps.secrets.read(REFRESH_KEY));
   }
 
-  private async ask(form: Record<string, string>): Promise<string> {
-    const { installation, fetch, secrets, now } = this.deps;
+  private async refresh(): Promise<string> {
+    // Before the first wait: a sign-out while the keystore answers must count.
     const asOf = this.ended;
+    const refreshToken = await this.refreshToken();
+    if (refreshToken === null || this.endedSince(asOf)) throw new SignedOutError();
+    return this.ask({ grant_type: 'refresh_token', refresh_token: refreshToken }, asOf);
+  }
+
+  private async ask(form: Record<string, string>, asOf = this.ended): Promise<string> {
+    const { installation, fetch, now } = this.deps;
     let response: Response;
     try {
       response = await fetch(`${installation.issuer}/protocol/openid-connect/token`, {
@@ -117,10 +125,11 @@ export class Session {
       await this.end();
       throw new WrongAddressError();
     }
-    await secrets.write(REFRESH_KEY, parsed.data.refresh_token);
+    await this.keepRefreshToken(parsed.data.refresh_token);
     // Signed out while the keystore was writing.
     if (this.endedSince(asOf)) {
-      await secrets.remove(REFRESH_KEY);
+      this.unsaved = null;
+      await this.deps.secrets.remove(REFRESH_KEY);
       throw new SignedOutError();
     }
     this.access = {
@@ -128,6 +137,16 @@ export class Session {
       until: now() + parsed.data.expires_in * 1000,
     };
     return parsed.data.access_token;
+  }
+
+  private async keepRefreshToken(token: string): Promise<void> {
+    try {
+      await this.deps.secrets.write(REFRESH_KEY, token);
+      this.unsaved = null;
+    } catch (error) {
+      this.unsaved = token;
+      this.deps.report?.('The sign-in could not be stored', error);
+    }
   }
 
   /** A method, so that the compiler does not assume nothing changed across an await. */
@@ -139,6 +158,7 @@ export class Session {
   async end(): Promise<void> {
     this.ended += 1;
     this.access = null;
+    this.unsaved = null;
     await this.deps.secrets.remove(REFRESH_KEY);
     this.deps.ended?.();
   }

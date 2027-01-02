@@ -31,7 +31,7 @@ export class BearerCallers {
   ) {}
 
   async resolve(headers: Headers, requestId: string): Promise<CallerRecord> {
-    const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(String(headers['authorization']))?.[1];
+    const token = /^Bearer +([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(String(headers['authorization']))?.[1];
     if (token === undefined) throw new NotSignedInError();
     const { iss, sub } = await this.verify(token, requestId);
     const identityId = await this.deps.identities.findIdentityId(iss, sub);

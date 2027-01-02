@@ -10,7 +10,18 @@ import type { Store } from '../core/ports';
 const DATABASE_KEY = 'database-key';
 const ONLY_THIS_DEVICE = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
-async function databaseKey(): Promise<string> {
+let keyReady: Promise<string> | null = null;
+
+/** Callers at the same moment share one key: two would leave a database nobody can open. */
+function databaseKey(): Promise<string> {
+  keyReady ??= loadOrCreateKey().catch((error: unknown) => {
+    keyReady = null;
+    throw error;
+  });
+  return keyReady;
+}
+
+async function loadOrCreateKey(): Promise<string> {
   const kept = await SecureStore.getItemAsync(DATABASE_KEY, ONLY_THIS_DEVICE);
   if (kept !== null) return kept;
   const bytes = await Crypto.getRandomBytesAsync(32);

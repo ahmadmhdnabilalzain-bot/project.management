@@ -33,6 +33,15 @@ describe('who a phone token is', () => {
     });
   });
 
+  it.each(['bearer a.b.c', 'BEARER  a.b.c'])(
+    'reads the scheme in any case, as HTTP has it (%j)',
+    async (authorization) => {
+      const { resolve } = callers();
+
+      await expect(resolve({ authorization })).resolves.toMatchObject({ identityId: 'i1' });
+    },
+  );
+
   it('carries the company the request names, as a choice only', async () => {
     const caller = await callers().resolve({
       authorization: 'Bearer a.b.c',
@@ -42,7 +51,7 @@ describe('who a phone token is', () => {
     expect(caller.activeOrganisationId).toBe('company-2');
   });
 
-  it.each(['Basic abc', 'Bearer ', 'Bearer a.b', 'Bearer a.b.c d', 'bearer a.b.c'])(
+  it.each(['Basic abc', 'Bearer ', 'Bearer a.b', 'Bearer a.b.c d', 'Bearera.b.c'])(
     'asks no provider about the header %j',
     async (authorization) => {
       const { resolve, verify } = callers();

@@ -68,8 +68,8 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 | What | Kept until | Why |
 | --- | --- | --- |
 | Refresh token, database key | Sign-out, removal | Keystore, this device only, never backed up |
-| Lists (Home, My Work, bell, projects, register) | 7 days without a refresh | So the app opens usefully |
-| Unsent work and its photos | Sent, or removed by its writer | Nothing is lost |
+| Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully |
+| Unsent work and its photos | Sent, or discarded by its writer (two presses) | Nothing is lost |
 | Another person's unsent work | 14 days, unreadable to anybody else | As on the web (offline drafts §2) |
 | Kept drawings | Removed by the person; 30 days unopened; access lost | Space, and stale sheets are dangerous |
 
@@ -111,12 +111,13 @@ for no location permission.
 ## 8. Drawings without a signal
 
 Keeping a drawing is **taking a copy**: it needs `drawing:download`, like saving on the web. Who may
-only view opens it with a signal.
+only view opens it with a signal (**View without keeping**, which stores nothing).
 
 - The app keeps the file the server gives. For a superseded revision that is the watermarked copy only.
 - The sheet says when it was last checked. Each reconnection checks: a newer revision is fetched and
   the old one removed once the new one has arrived; until then the old one is marked **Superseded**
-  across the screen. A drawing the person may no longer see is removed.
+  across the screen. A newer revision that is withheld from the company marks it the same way. A
+  drawing the person may no longer see is removed. A check cut short is taken up again within minutes.
 
 ## 9. Arabic and English
 
@@ -163,7 +164,8 @@ emulator is **not possible on the build machine** (no virtualisation) and stays 
 
 **Built and walked** in the Expo web build against the story stack: connect, sign in, Home, My Work,
 the bell, projects, one drawing kept and opened without a signal, one blocker with a photo written
-without a signal and sent later, the photo without metadata, Arabic and dark.
+without a signal and sent later, the photo without metadata, a drawing looked at without being kept,
+a start without the server after the first sign-in, Arabic, dark and sign-out.
 
 **Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
 another person on the same phone is shown nothing; sign-out removes everything.

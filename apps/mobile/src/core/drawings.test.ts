@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { Api } from './api';
 import { Drawings } from './drawings';
+import { ConnectError } from './installation';
 import { MemoryStore } from './memory-store';
 import { DAY_MS } from './ports';
-import { Session } from './session';
+import { Session, SignedOutError } from './session';
 import { accessTokenFor, type Call, fakeFetch, INSTALLATION, json } from './testing';
 
 const PROJECT = randomUUID();
@@ -165,5 +166,166 @@ describe('a drawing kept on the phone', () => {
     await drawings.refresh(api);
 
     expect(await store.keys('')).toEqual([]);
+  });
+});
+
+describe('a kept sheet and the phone around it', () => {
+  it('stays, marked superseded, when the server shows no current revision because it is withheld', async () => {
+    const { server, drawings, api, sheet } = await setUp();
+    server.drawing = json({
+      ...detail(OLD, 'C01'),
+      currentRevision: null,
+      publishedRevisionWithheld: true,
+    });
+
+    await drawings.refresh(api);
+
+    expect(await drawings.list()).toMatchObject([{ code: 'C01', superseded: true }]);
+    expect(await sheet()).toBe('sheet C01');
+  });
+
+  it('expires without a signal even when a sheet before it was opened lately', async () => {
+    const { server, drawings, api, clock, store } = await setUp();
+    const older = JSON.parse((await store.read(`drawing:${DRAWING}`)) ?? '') as object;
+    const stale = randomUUID();
+    await store.write(
+      `drawing:${stale}`,
+      JSON.stringify({ ...older, drawingId: stale, ref: 'Z-999', openedAt: clock.now }),
+    );
+    await store.write(`drawing:${DRAWING}`, JSON.stringify({ ...older, openedAt: 0 }));
+    await store.write(
+      `drawing:${stale}`,
+      JSON.stringify({ ...older, drawingId: stale, ref: '0-000', openedAt: clock.now }),
+    );
+    server.drawing = null;
+
+    await drawings.refresh(api);
+
+    expect((await drawings.list()).map((one) => one.drawingId)).toEqual([stale]);
+  });
+
+  it('is not unmarked by being opened while a newer revision is found', async () => {
+    const { server, drawings, api, sheet } = await setUp();
+    server.current = [NEW, 'C02'];
+    server.file = null;
+
+    await Promise.all([sheet(), drawings.refresh(api)]);
+
+    expect(await drawings.list()).toMatchObject([{ superseded: true }]);
+  });
+
+  it('never carries the label of another revision when the label cannot be written', async () => {
+    const { server, drawings, api, store, sheet } = await setUp();
+    server.current = [NEW, 'C02'];
+    const write = store.write.bind(store);
+    store.write = (key, value) =>
+      key.startsWith('drawing:') && value.includes('C02')
+        ? Promise.reject(new Error('disk full'))
+        : write(key, value);
+
+    await expect(drawings.refresh(api)).rejects.toThrow('disk full');
+
+    expect(await drawings.list()).toMatchObject([{ code: 'C01', superseded: true }]);
+    expect(await sheet()).toBe('sheet C01');
+  });
+
+  it('leaves one sheet behind when replaced', async () => {
+    const { server, drawings, api, store } = await setUp();
+    server.current = [NEW, 'C02'];
+
+    await drawings.refresh(api);
+
+    expect(await store.keys('sheet:')).toHaveLength(1);
+  });
+
+  it('is not brought back by a refresh that was on its way when the person removed it', async () => {
+    const { server, drawings, api, store } = await setUp();
+    server.current = [NEW, 'C02'];
+    const stop = drawings.subscribe(() => {
+      stop();
+      void drawings.remove(DRAWING);
+    });
+
+    await drawings.refresh(api);
+
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('is not written for the person who follows on the same phone', async () => {
+    const { drawings, api, store } = await setUp();
+    await store.write('owner', 'first:company');
+    await drawings.remove(DRAWING);
+    const write = store.write.bind(store);
+    store.write = async (key, value) => {
+      await write(key, value);
+      if (key.startsWith('sheet:')) await write('owner', 'second:company');
+    };
+
+    await expect(drawings.keep(api, PROJECT, DRAWING)).rejects.toBeInstanceOf(SignedOutError);
+
+    expect(await store.keys('drawing:')).toEqual([]);
+    expect(await store.keys('sheet:')).toEqual([]);
+  });
+
+  it('is never fetched over an unencrypted address', async () => {
+    const { server, drawings, api, calls } = await setUp();
+    server.link = json({
+      url: 'http://files.example.test/C01',
+      expiresAt: '2027-01-02T00:05:00.000Z',
+      filename: 'A-101.pdf',
+      contentType: 'application/pdf',
+    });
+
+    await expect(drawings.keep(api, PROJECT, DRAWING)).rejects.toBeInstanceOf(ConnectError);
+
+    expect(calls.filter((call) => call.url.startsWith('http://'))).toEqual([]);
+  });
+
+  it('can be looked at with a signal without a copy being taken', async () => {
+    const { drawings, api, calls, store } = await setUp();
+    await drawings.remove(DRAWING);
+    calls.length = 0;
+
+    const shown = await drawings.view(api, PROJECT, DRAWING);
+
+    expect(Buffer.from(shown.base64, 'base64').toString()).toBe('sheet C01');
+    expect(calls.some((call) => call.url.endsWith('/file?disposition=inline'))).toBe(true);
+    expect(calls.some((call) => call.url.includes('attachment'))).toBe(false);
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('tells the screens that show it when a refresh changes it', async () => {
+    const { server, drawings, api, sheet } = await setUp();
+    let changes = 0;
+    const stop = drawings.subscribe(() => {
+      changes += 1;
+    });
+    await sheet();
+    expect(changes).toBe(0);
+    server.current = [NEW, 'C02'];
+
+    await drawings.refresh(api);
+    expect(changes).toBeGreaterThan(0);
+
+    stop();
+    const seen = changes;
+    await drawings.remove(DRAWING);
+    expect(changes).toBe(seen);
+  });
+
+  it('says whether every sheet could be checked, and checks once when asked twice', async () => {
+    const { server, drawings, api, calls } = await setUp();
+    calls.length = 0;
+
+    await expect(Promise.all([drawings.refresh(api), drawings.refresh(api)])).resolves.toEqual([
+      true,
+      true,
+    ]);
+    expect(calls.filter((call) => call.url.endsWith(DRAWING))).toHaveLength(1);
+
+    server.drawing = null;
+    await expect(drawings.refresh(api)).resolves.toBe(false);
+    server.drawing = json({ code: 'X' }, 429);
+    await expect(drawings.refresh(api)).resolves.toBe(false);
   });
 });

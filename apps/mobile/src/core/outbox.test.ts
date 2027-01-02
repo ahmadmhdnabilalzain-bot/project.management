@@ -219,3 +219,95 @@ describe('unsent work', () => {
     await expect(add()).rejects.toMatchObject({ limit: 'entries' });
   });
 });
+
+describe('unsent work when something goes wrong half way', () => {
+  it('leaves no photo behind when the entry cannot be written', async () => {
+    const { add, store } = await setUp();
+    const write = store.write.bind(store);
+    store.write = (key, value) =>
+      key.startsWith('outbox:') ? Promise.reject(new Error('disk full')) : write(key, value);
+
+    await expect(add(2)).rejects.toThrow('disk full');
+
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('remembers what had arrived when a later photo is refused', async () => {
+    let slots = 0;
+    const { outbox, api, add } = await setUp(
+      server((call) => {
+        if (!call.url.endsWith('/attachments')) return undefined;
+        slots += 1;
+        return slots === 1 ? undefined : json({ code: 'FILE_TOO_LARGE' }, 422);
+      }),
+    );
+    await add(2);
+
+    await outbox.send(api, ME);
+
+    const [entry] = await outbox.list(ME);
+    expect(entry?.refused).toBe('FILE_TOO_LARGE');
+    expect(entry?.blockerId).not.toBeNull();
+    expect(entry?.photos.map((photo) => photo.sent)).toEqual([true, false]);
+  });
+
+  it('asks for a new address when storage refuses the one it was given', async () => {
+    const { outbox, api, add, net, calls } = await setUp(
+      server((call) => (call.url.endsWith('/put') ? json({}, 403) : undefined)),
+    );
+    const waiting = server((call) =>
+      call.method === 'GET' && /\/attachments\/[^/]+$/.test(call.url)
+        ? json(attachment(randomUUID()))
+        : undefined,
+    );
+    net.answer = (call) => (call.url.endsWith('/put') ? json({}, 403) : waiting(call));
+    await add(1);
+    await outbox.send(api, ME);
+    net.answer = waiting;
+
+    await outbox.send(api, ME);
+
+    const keys = calls
+      .filter((call) => call.url.endsWith('/attachments'))
+      .map((call) => call.headers['idempotency-key']);
+    expect(new Set(keys).size).toBe(2);
+    for (const key of keys) expect(key).toMatch(/^"[A-Za-z0-9._~-]{8,64}"$/);
+    expect(await outbox.list(ME)).toEqual([]);
+  });
+
+  it('does not send a photo twice whose arrival it did not hear of', async () => {
+    const { outbox, api, add, calls } = await setUp(
+      server((call) => {
+        if (call.url.endsWith('/put')) return json({}, 403);
+        return call.method === 'GET' && /\/attachments\/[^/]+$/.test(call.url)
+          ? json({ ...attachment(randomUUID()), status: 'clean' })
+          : undefined;
+      }),
+    );
+    await add(1);
+
+    await outbox.send(api, ME);
+
+    expect(calls.filter((call) => call.url.endsWith('/attachments'))).toHaveLength(1);
+    expect(await outbox.list(ME)).toEqual([]);
+  });
+
+  it('can be discarded while it waits, and stays discarded while a send is on its way', async () => {
+    const { outbox, api, add, store } = await setUp(
+      server((call) => (call.url.endsWith('/put') ? null : undefined)),
+    );
+    const id = await add(1);
+
+    await Promise.all([outbox.send(api, ME), outbox.discard(ME, id)]);
+
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('counts everything kept, whoever wrote it', async () => {
+    const { outbox, add } = await setUp();
+    await add();
+    await add(0, OTHER);
+
+    await expect(outbox.waiting()).resolves.toBe(2);
+  });
+});

@@ -1,13 +1,15 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../../src/core/api';
 import { OfflineError } from '../../src/core/session';
-import type { KeptDrawing } from '../../src/core/drawings';
+import type { Sheet } from '../../src/core/drawings';
+import { latest } from '../../src/core/latest';
 import { useSignedIn } from '../../src/state/app';
 import { useWords } from '../../src/state/language';
+import type { Services } from '../../src/state/services';
 import { Button, Notice, Screen, Words } from '../../src/ui/kit';
-import Sheet from '../../src/ui/sheet';
+import SheetView from '../../src/ui/sheet';
 import { time } from '../../src/ui/stale';
 
 type Problem = 'mayNotKeep' | 'noSignal' | 'notKept' | null;
@@ -24,47 +26,63 @@ export default function Drawing() {
   }>();
   const services = useSignedIn()?.services;
   const { t, language } = useWords();
-  const [sheet, setSheet] = useState<{ kept: KeptDrawing; base64: string } | null>(null);
+  const [kept, setKept] = useState<Sheet | null>(null);
+  /** Looked at with a signal, and not kept. */
+  const [viewed, setViewed] = useState<Sheet | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [busy, setBusy] = useState(false);
+  const reads = useRef(latest()).current;
 
-  const show = useCallback(
-    () =>
-      (services?.drawings.open(drawingId) ?? Promise.resolve(null)).then((found) => {
-        setSheet(found);
-      }),
-    [services, drawingId],
-  );
+  const show = useCallback(async () => {
+    const wanted = reads.begin();
+    const found = (await services?.drawings.open(drawingId)) ?? null;
+    if (wanted()) setKept(found);
+  }, [services, drawingId, reads]);
   useEffect(() => {
     void show();
-  }, [show]);
+    // A refresh may replace or remove the sheet while it is on screen.
+    return services?.drawings.subscribe(() => void show());
+  }, [services, show]);
 
-  const keep = async () => {
+  const attempt = async (work: (current: Services) => Promise<void>) => {
     if (services === undefined) return;
     setBusy(true);
     setProblem(null);
     try {
-      await services.drawings.keep(services.api, projectId, drawingId);
-      await show();
+      await work(services);
     } catch (error) {
       setProblem(problemOf(error));
     } finally {
       setBusy(false);
     }
   };
+  const keep = () =>
+    attempt(async ({ api, drawings }) => {
+      await drawings.keep(api, projectId, drawingId);
+      await show();
+    });
+  const view = () =>
+    attempt(async ({ api, drawings }) => {
+      setViewed(await drawings.view(api, projectId, drawingId));
+    });
 
   const remove = async () => {
     await services?.drawings.remove(drawingId);
-    setSheet(null);
+    setViewed(null);
   };
+  const sheet = kept ?? viewed;
 
   return (
     <Screen>
       <Stack.Screen options={{ title: sheet?.kept.ref ?? '' }} />
       {problem === null ? null : <Notice tone="critical">{t(problem)}</Notice>}
-      {sheet === null ? (
-        <Button label={t('keep')} disabled={busy} onPress={() => void keep()} />
-      ) : (
+      {kept === null ? (
+        <>
+          <Button label={t('keep')} disabled={busy} onPress={() => void keep()} />
+          <Button quiet label={t('view')} disabled={busy} onPress={() => void view()} />
+        </>
+      ) : null}
+      {sheet === null ? null : (
         <>
           {sheet.kept.superseded ? <Notice tone="critical">{t('superseded')}</Notice> : null}
           <View>
@@ -73,12 +91,14 @@ export default function Drawing() {
               {`${t('revision')} ${sheet.kept.code} · ${t('checked')} ${time(sheet.kept.checkedAt, language)}`}
             </Words>
           </View>
-          <Sheet
+          <SheetView
             base64={sheet.base64}
             contentType={sheet.kept.contentType}
             dom={{ style: { height: 520 }, scrollEnabled: true }}
           />
-          <Button quiet label={t('removeKept')} onPress={() => void remove()} />
+          {kept === null ? null : (
+            <Button quiet label={t('removeKept')} onPress={() => void remove()} />
+          )}
         </>
       )}
     </Screen>

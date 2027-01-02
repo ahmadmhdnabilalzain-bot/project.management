@@ -178,6 +178,8 @@ describe('what the phone asks first', () => {
     const response = await call(tokenOf(person.subject), '/api/v1/mobile/me');
 
     expect(response.statusCode, response.body).toBe(200);
+    // Nothing on the way may keep a person's name and projects (conventions, caching).
+    expect(response.headers['cache-control']).toBe('no-store');
     expect(response.json()).toMatchObject({
       userId: person.userId,
       organisationId: person.organisationId,

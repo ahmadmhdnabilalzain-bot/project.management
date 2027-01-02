@@ -2,7 +2,7 @@ import { workItemListSchema } from '@pm/contracts';
 import { router, Stack } from 'expo-router';
 import { useApp, useSignedIn } from '../src/state/app';
 import { useWords } from '../src/state/language';
-import { useRead } from '../src/state/use-read';
+import { useList } from '../src/state/use-read';
 import { useUnsent } from '../src/state/use-sync';
 import { Button, Row, Screen, Section, Words } from '../src/ui/kit';
 import { Freshness } from '../src/ui/stale';
@@ -13,9 +13,9 @@ const SHOWN = 3;
 export default function Home() {
   const signedIn = useSignedIn();
   const { chooseCompany } = useApp();
-  const { t } = useWords();
+  const { t, language } = useWords();
   const { entries } = useUnsent();
-  const work = useRead('/v1/me/work-items?limit=20', workItemListSchema);
+  const work = useList(`/v1/me/work-items?limit=20&language=${language}`, workItemListSchema);
   if (signedIn === null) return null;
   const { me } = signedIn;
 
@@ -32,6 +32,14 @@ export default function Home() {
             />
           ))}
         </Section>
+        {/* The way out, for a person with no company left or on somebody else's phone. */}
+        <Button
+          quiet
+          label={t('settings')}
+          onPress={() => {
+            router.push('/settings');
+          }}
+        />
       </Screen>
     );
   }
@@ -48,7 +56,7 @@ export default function Home() {
         {waiting.slice(0, SHOWN).map((item) => (
           <WorkRow key={item.id} item={item} />
         ))}
-        {work.state === 'ready' && waiting.length === 0 ? (
+        {work.state === 'ready' && waiting.length === 0 && work.more === undefined ? (
           <Words tone="textMuted">{t('nothingWaits')}</Words>
         ) : null}
         <Row

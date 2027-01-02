@@ -144,3 +144,32 @@ describe('the sign-in of an installation', () => {
     expect(await secrets.read('refresh-token')).toBe('r0');
   });
 });
+
+describe('a sign-in that changes while the phone is busy', () => {
+  it('is not restored by a refresh that had started before the person signed out', async () => {
+    const { session, secrets } = setUp(tokens);
+    await secrets.write('refresh-token', 'r0');
+
+    const pending = session.accessToken().catch((error: unknown) => error);
+    await session.end();
+
+    await expect(pending).resolves.toBeInstanceOf(SignedOutError);
+    expect(await secrets.keys('')).toEqual([]);
+  });
+
+  it('holds a new refresh token the keystore refused, and writes it next time', async () => {
+    const { session, secrets, calls, clock } = setUp(tokens);
+    await secrets.write('refresh-token', 'spent');
+    const write = secrets.write.bind(secrets);
+    secrets.write = () => Promise.reject(new Error('keystore locked'));
+    await session.accessToken();
+    const held = `r${String(issued)}`;
+    secrets.write = write;
+    clock.now += 3_600_000;
+
+    await session.accessToken();
+
+    expect(new URLSearchParams(calls.at(-1)?.body).get('refresh_token')).toBe(held);
+    expect(await secrets.read('refresh-token')).toBe(`r${String(issued)}`);
+  });
+});

@@ -7,11 +7,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { type Installation } from '../core/installation';
 import { readThrough } from '../core/cache';
-import { claim } from '../core/owner';
+import { latest } from '../core/latest';
+import { ACCOUNT_KEY, claim } from '../core/owner';
 import { secrets } from '../platform/store';
 import { discardLeftovers } from '../platform/temporary';
 import { askForCode } from '../platform/sign-in';
@@ -55,6 +57,8 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('starting');
   const [services, setServices] = useState<Services | null>(null);
   const [me, setMe] = useState<MobileMe | null>(null);
+  /** An account still being loaded when the person signs out must not bring them back. */
+  const loads = useRef(latest()).current;
 
   // Nobody's name or projects stay on screen once the sign-in has ended.
   const signedOut = useCallback(() => {
@@ -62,11 +66,13 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     setPhase('sign-in');
   }, []);
 
+  /** Whether the person is now shown as signed in. */
   const load = useCallback(
-    async (current: Services) => {
+    async (current: Services): Promise<boolean> => {
+      const wanted = loads.begin();
       if (!(await current.session.isSignedIn())) {
         signedOut();
-        return;
+        return false;
       }
       current.api.company = await current.store.read(COMPANY_KEY);
       try {
@@ -76,17 +82,21 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           mobileMeSchema,
           () => current.api.call('/v1/mobile/me', mobileMeSchema),
         );
+        if (!wanted()) return false;
         const { userId, organisationId } = read.value;
         await claim(current.store, `${userId}:${organisationId ?? 'none'}`);
+        if (!wanted()) return false;
         setMe(read.value);
         setPhase('ready');
+        return true;
       } catch (error) {
         // No signal and nothing kept, the sign-in ended, or the server refused this person.
         warn('The person could not be loaded', error);
-        signedOut();
+        if (wanted()) signedOut();
+        return false;
       }
     },
-    [signedOut],
+    [loads, signedOut],
   );
 
   const start = useCallback(
@@ -121,12 +131,11 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         if (services === null) return false;
         const code = await askForCode(services.installation);
         if (code === null) return false;
-        await services.session.redeem(code);
-        // Whoever was here before is not shown to whoever is here now, even without a signal.
-        await services.store.remove('cache:me');
+        // Whoever was here before is not shown to whoever comes now, even without a signal.
+        await services.store.remove(ACCOUNT_KEY);
         setMe(null);
-        await load(services);
-        return true;
+        await services.session.redeem(code);
+        return load(services);
       },
       async chooseCompany(organisationId) {
         if (services === null) return;
@@ -138,8 +147,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       },
       async signOut() {
         if (services === null) return;
+        loads.cancel();
         await services.session.end();
-        await services.store.clear();
+        await services.destroy();
         discardLeftovers();
         await secrets.remove(INSTALLATION_KEY);
         setServices(null);
@@ -147,7 +157,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         setPhase('connect');
       },
     }),
-    [phase, services, me, start, load],
+    [phase, services, me, start, load, loads],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

@@ -1,23 +1,13 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
 import { useApp } from '../src/state/app';
 import { useWords } from '../src/state/language';
-import { useUnsent } from '../src/state/use-sync';
+import { useLeave } from '../src/state/use-leave';
 import { Button, Notice, Row, Screen, Section } from '../src/ui/kit';
 
 export default function Settings() {
-  const { services, signOut } = useApp();
+  const { services } = useApp();
   const { t, toggle } = useWords();
-  const { entries } = useUnsent();
-  const [warned, setWarned] = useState(false);
-
-  const leave = () => {
-    if (entries.length > 0 && !warned) {
-      setWarned(true);
-      return;
-    }
-    void signOut();
-  };
+  const { warned, leave } = useLeave();
 
   return (
     <Screen>

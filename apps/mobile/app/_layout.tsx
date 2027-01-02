@@ -23,12 +23,11 @@ function Screens() {
   const { language } = useWords();
   useSync();
 
-  if (path !== '/callback') {
-    if ((phase === 'connect' || phase === 'sign-in') && path !== HOME_OF[phase]) {
-      return <Redirect href={HOME_OF[phase]} />;
-    }
-    if (phase === 'ready' && OUTSIDE.has(path)) return <Redirect href="/home" />;
+  // `/callback` too: Android opens it as a screen, and nothing else would leave it.
+  if ((phase === 'connect' || phase === 'sign-in') && path !== HOME_OF[phase]) {
+    return <Redirect href={HOME_OF[phase]} />;
   }
+  if (phase === 'ready' && OUTSIDE.has(path)) return <Redirect href="/home" />;
   return (
     <Stack
       screenOptions={{

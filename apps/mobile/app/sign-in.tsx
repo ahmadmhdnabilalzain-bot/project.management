@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { WrongAddressError } from '../src/core/session';
 import { useApp } from '../src/state/app';
 import { useWords } from '../src/state/language';
+import { useLeave } from '../src/state/use-leave';
 import { Button, Notice, Screen, Words } from '../src/ui/kit';
 
 export default function SignIn() {
-  const { services, signIn, signOut } = useApp();
+  const { services, signIn } = useApp();
+  // Unsent work can be waiting here for the person whose sign-in ran out.
+  const { warned, leave } = useLeave();
   const { t } = useWords();
   const [failed, setFailed] = useState<'signInFailed' | 'signInWrongAddress' | null>(null);
 
@@ -29,7 +32,8 @@ export default function SignIn() {
       <Words tone="textMuted">{t('signInHint')}</Words>
       {failed === null ? null : <Notice tone="critical">{t(failed)}</Notice>}
       <Button label={t('signIn')} onPress={() => void start()} />
-      <Button quiet label={t('back')} onPress={() => void signOut()} />
+      {warned ? <Notice tone="critical">{t('signOutUnsent')}</Notice> : null}
+      <Button quiet label={t(warned ? 'signOutAnyway' : 'back')} onPress={leave} />
     </Screen>
   );
 }

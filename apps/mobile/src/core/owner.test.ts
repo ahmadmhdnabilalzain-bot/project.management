@@ -31,3 +31,14 @@ describe('a phone that passes hands', () => {
     },
   );
 });
+
+describe('the account of whoever is signed in', () => {
+  it('is kept when the writer changes, so the app can start without a signal', async () => {
+    const store = new MemoryStore();
+    await store.write('cache:me', 'the person who just signed in');
+
+    await claim(store, 'first:company');
+
+    expect(await store.read('cache:me')).toBe('the person who just signed in');
+  });
+});

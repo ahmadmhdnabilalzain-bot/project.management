@@ -38,3 +38,25 @@ describe('a list kept for a site without a signal', () => {
     expect(await store.keys('cache:')).toEqual([]);
   });
 });
+
+describe('a list kept while the server is unwell', () => {
+  it.each([429, 500, 503])('is shown when the server answers %i', async (status) => {
+    const { read } = setUp();
+    await read(() => Promise.resolve(['a']));
+
+    await expect(read(() => Promise.reject(new ApiError(status, 'X')))).resolves.toMatchObject({
+      value: ['a'],
+      stale: true,
+    });
+  });
+
+  it('is removed when the sign-in is refused', async () => {
+    const { store, read } = setUp();
+    await read(() => Promise.resolve(['a']));
+
+    await expect(read(() => Promise.reject(new ApiError(401, 'X')))).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(await store.keys('cache:')).toEqual([]);
+  });
+});

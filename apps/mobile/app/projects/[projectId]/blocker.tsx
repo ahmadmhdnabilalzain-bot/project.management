@@ -7,7 +7,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { type BlockerForm, EMPTY_FORM, toRequest } from '../../../src/core/blocker-form';
-import { OutboxFullError, type Photo } from '../../../src/core/outbox';
+import { LIMITS, OutboxFullError, type Photo } from '../../../src/core/outbox';
 import { takePhoto } from '../../../src/platform/photo';
 import { newId, useSignedIn } from '../../../src/state/app';
 import { useWords } from '../../../src/state/language';
@@ -31,7 +31,7 @@ export default function NewBlocker() {
 
   const addPhoto = async (from: 'camera' | 'library') => {
     const photo = await takePhoto(from);
-    if (photo !== null) setPhotos((current) => [...current, photo]);
+    if (photo !== null) setPhotos((current) => [...current, photo].slice(0, LIMITS.photos));
   };
 
   const save = async () => {
@@ -142,8 +142,18 @@ export default function NewBlocker() {
               ))}
             </View>
           </Section>
-          <Button quiet label={t('addPhoto')} onPress={() => void addPhoto('camera')} />
-          <Button quiet label={t('pickPhoto')} onPress={() => void addPhoto('library')} />
+          <Button
+            quiet
+            label={t('addPhoto')}
+            disabled={photos.length >= LIMITS.photos}
+            onPress={() => void addPhoto('camera')}
+          />
+          <Button
+            quiet
+            label={t('pickPhoto')}
+            disabled={photos.length >= LIMITS.photos}
+            onPress={() => void addPhoto('library')}
+          />
           {problem === null ? null : <Notice tone="critical">{t(problem)}</Notice>}
           <Button label={t('send')} disabled={saving} onPress={() => void save()} />
         </>

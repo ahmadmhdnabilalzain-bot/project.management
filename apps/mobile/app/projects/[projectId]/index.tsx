@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import type { KeptDrawing } from '../../../src/core/drawings';
 import { useSignedIn } from '../../../src/state/app';
 import { useWords } from '../../../src/state/language';
-import { useRead } from '../../../src/state/use-read';
+import { useList, useRead } from '../../../src/state/use-read';
 import { Button, Row, Screen, Section, Words } from '../../../src/ui/kit';
 import { Freshness } from '../../../src/ui/stale';
 
@@ -12,7 +12,7 @@ export default function Project() {
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
   const signedIn = useSignedIn();
   const { t, language } = useWords();
-  const register = useRead(`/v1/projects/${projectId}/drawings?limit=100`, drawingPageSchema);
+  const register = useList(`/v1/projects/${projectId}/drawings?limit=100`, drawingPageSchema);
   // Read now so that a blocker can be written later without a signal.
   useRead(`/v1/projects/${projectId}/blocker-choices`, blockerDirectorySchema);
   const [kept, setKept] = useState<KeptDrawing[]>([]);
@@ -62,7 +62,7 @@ export default function Project() {
       )}
       <Section title={t('drawings')}>
         <Freshness loaded={register} />
-        {register.state === 'ready' && sheets.length === 0 ? (
+        {register.state === 'ready' && sheets.length === 0 && register.more === undefined ? (
           <Words tone="textMuted">{t('noDrawings')}</Words>
         ) : null}
         {sheets.map((one) => (
@@ -77,6 +77,9 @@ export default function Project() {
             }}
           />
         ))}
+        {register.more === undefined ? null : (
+          <Button quiet label={t('more')} onPress={register.more} />
+        )}
       </Section>
     </Screen>
   );

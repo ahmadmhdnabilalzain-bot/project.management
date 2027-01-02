@@ -5,9 +5,11 @@ import { Drawings } from '../core/drawings';
 import type { Installation } from '../core/installation';
 import { namespaced } from '../core/namespaced';
 import { Outbox } from '../core/outbox';
+import { sealable } from '../core/sealable';
 import type { Fetch, Store } from '../core/ports';
 import { Session } from '../core/session';
 import { codec, toBase64 } from '../platform/codec';
+import { warn } from '../platform/log';
 import { openStore, secrets } from '../platform/store';
 
 export const appVersion = (): string => Constants.expoConfig?.version ?? '0.0.0';
@@ -21,6 +23,8 @@ export interface Services {
   readonly api: Api;
   readonly outbox: Outbox;
   readonly drawings: Drawings;
+  /** Empties the store for good, whatever is still on its way (sign-out). */
+  readonly destroy: () => Promise<void>;
 }
 
 export async function createServices(
@@ -33,7 +37,7 @@ export async function createServices(
     installation.origin,
   );
   const site = `site-${digest.slice(0, 16)}`;
-  const store = await openStore(site);
+  const { store, destroy } = sealable(await openStore(site));
   const now = Date.now;
   const session = new Session({
     installation,
@@ -41,6 +45,7 @@ export async function createServices(
     fetch: appFetch,
     now,
     ended,
+    report: warn,
   });
   return {
     installation,
@@ -49,5 +54,6 @@ export async function createServices(
     api: new Api({ installation, session, fetch: appFetch }),
     outbox: new Outbox({ store, now, fetch: appFetch, codec }),
     drawings: new Drawings({ store, now, fetch: appFetch, base64: toBase64 }),
+    destroy,
   };
 }

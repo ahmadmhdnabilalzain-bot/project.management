@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 import { type Api, ApiError } from './api';
 import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
+import { serial } from './serial';
 import { OfflineError, SignedOutError } from './session';
 
 /** The limits of the web's offline drafts, so that one rule is learnt once. */
@@ -20,7 +21,14 @@ export const LIMITS = {
 /** Another person's unsent work is removed after this. */
 const OTHERS_KEPT_MS = 14 * DAY_MS;
 
-const photoSchema = z.object({ id: z.uuid(), bytes: z.number(), sent: z.boolean() });
+const photoSchema = z.object({
+  id: z.uuid(),
+  bytes: z.number(),
+  sent: z.boolean(),
+  /** Raised when storage refuses the address given: the same key would give it again. */
+  attempt: z.int().default(0),
+});
+type KeptPhoto = z.infer<typeof photoSchema>;
 const entrySchema = z.object({
   /** The record's `clientId`: sending twice creates one blocker. */
   id: z.uuid(),
@@ -61,6 +69,8 @@ const sizeOf = (base64: string) => Math.floor((base64.replaceAll('=', '').length
 
 export class Outbox {
   private running: Promise<void> | null = null;
+  /** Sending and discarding take turns, so that a send cannot write a discarded entry back. */
+  private readonly turn = serial();
 
   constructor(
     private readonly deps: {
@@ -103,27 +113,41 @@ export class Outbox {
     if (sizes.reduce((sum, size) => sum + size, held) > LIMITS.totalBytes) {
       throw new OutboxFullError('totalBytes');
     }
-    // Photos first: an entry never points at a photo that was not written.
-    for (const photo of photos) await this.deps.store.write(photoKey(photo.id), photo.base64);
-    await this.save({
-      id: request.clientId,
-      projectId,
-      writer,
-      writtenAt: this.deps.now(),
-      request,
-      photos: photos.map((photo, index) => ({
-        id: photo.id,
-        bytes: sizes[index] ?? 0,
-        sent: false,
-      })),
-      blockerId: null,
-      refused: null,
-    });
+    try {
+      // Photos first: an entry never points at a photo that was not written.
+      for (const photo of photos) await this.deps.store.write(photoKey(photo.id), photo.base64);
+      await this.save({
+        id: request.clientId,
+        projectId,
+        writer,
+        writtenAt: this.deps.now(),
+        request,
+        photos: photos.map((photo, index) => ({
+          id: photo.id,
+          bytes: sizes[index] ?? 0,
+          sent: false,
+          attempt: 0,
+        })),
+        blockerId: null,
+        refused: null,
+      });
+    } catch (error) {
+      // Nothing would list or count these: they go with the entry that was not written.
+      for (const photo of photos) await this.deps.store.remove(photoKey(photo.id));
+      throw error;
+    }
   }
 
-  async discard(writer: string, id: string): Promise<void> {
-    const entry = (await this.list(writer)).find((own) => own.id === id);
-    if (entry !== undefined) await this.remove(entry);
+  /** How many entries are kept, whoever wrote them: signing out removes every one. */
+  async waiting(): Promise<number> {
+    return (await this.all()).length;
+  }
+
+  discard(writer: string, id: string): Promise<void> {
+    return this.turn(async () => {
+      const entry = (await this.list(writer)).find((own) => own.id === id);
+      if (entry !== undefined) await this.remove(entry);
+    });
   }
 
   async purgeOthers(writer: string): Promise<void> {
@@ -136,7 +160,7 @@ export class Outbox {
 
   /** Sends what waits, one at a time in the order written. A second call joins the first. */
   send(api: Api, writer: string): Promise<void> {
-    this.running ??= this.run(api, writer).finally(() => {
+    this.running ??= this.turn(() => this.run(api, writer)).finally(() => {
       this.running = null;
     });
     return this.running;
@@ -152,7 +176,9 @@ export class Outbox {
         if (error instanceof OfflineError || error instanceof SignedOutError) return;
         if (!(error instanceof ApiError)) throw error;
         if (error.passes || error.code === PROBLEM_CODES.actingAsChanged) return;
-        await this.save({ ...entry, refused: error.code });
+        // On the latest copy: what already arrived stays recorded.
+        const latest = (await this.list(writer)).find((own) => own.id === entry.id);
+        if (latest !== undefined) await this.save({ ...latest, refused: error.code });
       }
     }
   }
@@ -170,29 +196,26 @@ export class Outbox {
       await this.save(current);
     }
     for (const photo of current.photos.filter((one) => !one.sent)) {
-      await this.upload(api, current, photo.id);
-      current = {
-        ...current,
-        photos: current.photos.map((one) => (one.id === photo.id ? { ...one, sent: true } : one)),
-      };
-      await this.save(current);
+      current = await this.upload(api, current, photo);
     }
     await this.remove(current);
   }
 
-  private async upload(api: Api, entry: Entry, photoId: string): Promise<void> {
-    const base64 = await this.deps.store.read(photoKey(photoId));
-    if (base64 === null) return;
+  /** Returns the entry as it now is. Throws when the photo has to wait. */
+  private async upload(api: Api, entry: Entry, photo: KeptPhoto): Promise<Entry> {
+    const base64 = await this.deps.store.read(photoKey(photo.id));
+    if (base64 === null) return entry;
+    const attachments = `/v1/projects/${entry.projectId}/attachments`;
     const bytes = this.deps.codec.bytes(base64);
-    const slot = await api.call(`/v1/projects/${entry.projectId}/attachments`, uploadSlotSchema, {
+    const slot = await api.call(attachments, uploadSlotSchema, {
       method: 'POST',
       actingAs: entry.writer,
       // The server answers the same key with the same slot, so a retry adds no second file.
-      idempotencyKey: photoId,
+      idempotencyKey: photo.attempt === 0 ? photo.id : `${photo.id}-${String(photo.attempt)}`,
       body: {
         recordType: 'blocker',
         recordId: entry.blockerId,
-        filename: `${photoId}.jpg`,
+        filename: `${photo.id}.jpg`,
         contentType: 'image/jpeg',
         sizeBytes: bytes.length,
       },
@@ -207,17 +230,47 @@ export class Outbox {
     } catch (cause) {
       throw new OfflineError({ cause });
     }
-    // An expired address passes: the next run asks for a new one.
-    if (!stored.ok) throw new OfflineError();
-    await api.call(
-      `/v1/projects/${entry.projectId}/attachments/${slot.attachment.id}/complete`,
+    if (!stored.ok) return this.refusedByStorage(api, entry, photo, slot.attachment.id);
+    await api.call(`${attachments}/${slot.attachment.id}/complete`, attachmentSchema, {
+      method: 'POST',
+      actingAs: entry.writer,
+      body: { sha256: await this.deps.codec.sha256(bytes) },
+    });
+    return this.saveSent(entry, photo.id);
+  }
+
+  /**
+   * An address lives a few minutes. Either the server already has this photo (the answer to the
+   * last step was lost), or the next run asks for a new address; the unused one is swept.
+   */
+  private async refusedByStorage(
+    api: Api,
+    entry: Entry,
+    photo: KeptPhoto,
+    attachmentId: string,
+  ): Promise<Entry> {
+    const known = await api.call(
+      `/v1/projects/${entry.projectId}/attachments/${attachmentId}`,
       attachmentSchema,
-      {
-        method: 'POST',
-        actingAs: entry.writer,
-        body: { sha256: await this.deps.codec.sha256(bytes) },
-      },
     );
+    if (known.status !== 'pending_upload') return this.saveSent(entry, photo.id);
+    await this.saveWith(entry, photo.id, { attempt: photo.attempt + 1 });
+    throw new OfflineError();
+  }
+
+  private saveSent(entry: Entry, photoId: string): Promise<Entry> {
+    return this.saveWith(entry, photoId, { sent: true });
+  }
+
+  private async saveWith(
+    entry: Entry,
+    photoId: string,
+    change: Partial<KeptPhoto>,
+  ): Promise<Entry> {
+    const photos = entry.photos.map((one) => (one.id === photoId ? { ...one, ...change } : one));
+    const next = { ...entry, photos };
+    await this.save(next);
+    return next;
   }
 
   private async save(entry: Entry): Promise<void> {

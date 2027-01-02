@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApiError } from './api';
 import { type Clock, DAY_MS, readJson, type Store } from './ports';
 import { OfflineError } from './session';
 
@@ -14,6 +15,11 @@ export interface Read<T> {
 }
 
 const entrySchema = z.object({ at: z.number(), value: z.unknown() });
+
+/** No signal, or a server too busy or unwell to answer: the copy still stands. */
+const noAnswer = (error: unknown): boolean =>
+  error instanceof OfflineError ||
+  (error instanceof ApiError && (error.status === 429 || error.status >= 500));
 
 /**
  * Asks the server, and falls back to the last copy only when there is no answer. A refusal is never
@@ -33,7 +39,7 @@ export async function readThrough<T>(
     await store.write(storeKey, JSON.stringify({ at, value }));
     return { value, at, stale: false };
   } catch (error) {
-    if (!(error instanceof OfflineError)) {
+    if (!noAnswer(error)) {
       await store.remove(storeKey);
       throw error;
     }

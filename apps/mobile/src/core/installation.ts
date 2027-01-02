@@ -1,5 +1,6 @@
 import { mobileInstallationSchema, type MobileInstallation } from '@pm/contracts';
 import type { Fetch } from './ports';
+import { isSafeUrl } from './safe-url';
 
 /** An installation the person has confirmed. Everything kept on the phone belongs to one. */
 export interface Installation extends MobileInstallation {
@@ -16,12 +17,6 @@ export class ConnectError extends Error {
   }
 }
 
-/** Plain HTTP is accepted only for a server on the machine itself, which is what tests run. */
-const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
-
-const isSafe = (url: URL): boolean =>
-  url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK.has(url.hostname));
-
 /** What a person types or scans, as an origin. */
 export function originOf(input: string): string {
   const typed = input.trim();
@@ -32,7 +27,7 @@ export function originOf(input: string): string {
     throw new ConnectError('address');
   }
   if (url.username !== '' || url.password !== '') throw new ConnectError('address');
-  if (!isSafe(url)) throw new ConnectError('insecure');
+  if (!isSafeUrl(url)) throw new ConnectError('insecure');
   return url.origin;
 }
 
@@ -62,7 +57,7 @@ export async function discover(
   if (response.status === 404) throw new ConnectError('no-phones');
   const parsed = mobileInstallationSchema.safeParse(await response.json().catch(() => null));
   if (!response.ok || !parsed.success) throw new ConnectError('unreachable');
-  if (!isSafe(new URL(parsed.data.issuer))) throw new ConnectError('insecure');
+  if (!isSafeUrl(new URL(parsed.data.issuer))) throw new ConnectError('insecure');
   if (versionBelow(appVersion, parsed.data.minimumAppVersion)) throw new ConnectError('outdated');
   return { origin, ...parsed.data };
 }
