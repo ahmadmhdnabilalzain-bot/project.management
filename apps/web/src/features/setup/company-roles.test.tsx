@@ -118,6 +118,28 @@ describe('the company roles of a colleague', () => {
     });
   });
 
+  it('may be given in advance to a person who has not signed in yet', async () => {
+    const server = await open({ members: [{ ...colleague, companyRoles: [], signedIn: false }] });
+    const dialog = await ask();
+    await userEvent.click(await box(dialog, 'HR officer'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await expect.poll(() => screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(server.sent('appointCompanyRole')).toHaveLength(1);
+  });
+
+  it('sends two roles given at once under two keys', async () => {
+    const server = await open({ members: [{ ...colleague, companyRoles: [] }] });
+    const dialog = await ask();
+    await userEvent.click(await box(dialog, 'HR officer'));
+    await userEvent.click(await box(dialog, 'Timekeeper'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await expect.poll(() => screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const keys = server.sent('appointCompanyRole').map((sent) => sent.idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it('asks for nothing when a box is put back', async () => {
     const server = await open();
     const dialog = await ask();
@@ -141,11 +163,8 @@ describe('the company roles of a colleague', () => {
     await expect.poll(reads).toBeGreaterThan(before);
   });
 
-  it.each([
-    ['a person who has not joined', { members: [{ ...colleague, status: 'invited' as const }] }],
-    ['a person who is suspended', { members: [{ ...colleague, status: 'suspended' as const }] }],
-  ])('is not offered for %s', async (_case, server) => {
-    await open(server);
+  it('is not offered for a person who is no longer active', async () => {
+    await open({ members: [{ ...colleague, status: 'inactive' }] });
 
     expect(screen.queryByRole('button', { name: /Company roles of/ })).not.toBeInTheDocument();
   });
