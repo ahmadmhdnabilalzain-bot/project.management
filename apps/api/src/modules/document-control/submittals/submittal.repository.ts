@@ -44,6 +44,18 @@ import { inDisciplines } from '../../../platform/database/discipline-key.sql.js'
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
 
+/**
+ * The places of the parties that can do work on the project now: the one rule for who may be named
+ * on a record, and so also for who may be offered.
+ */
+export const workingPartiesOf = (projectId: string) =>
+  and(
+    eq(participants.projectId, projectId),
+    eq(participants.status, 'active'),
+    isNull(participants.deletedAt),
+    inArray(participants.partyClass, [...WORKING_CLASSES]),
+  );
+
 /** The editable fields of a revision; a new revision starts from the one before. */
 export interface RevisionFields {
   readonly titleEn?: string | null;
@@ -581,15 +593,7 @@ export class SubmittalRepository {
     const rows = await tx
       .select({ id: participants.id })
       .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.organisationId, orgId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-          inArray(participants.partyClass, [...WORKING_CLASSES]),
-        ),
-      );
+      .where(and(workingPartiesOf(projectId), eq(participants.organisationId, orgId)));
     return rows.length > 0;
   }
 }

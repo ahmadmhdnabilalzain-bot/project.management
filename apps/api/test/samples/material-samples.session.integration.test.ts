@@ -4,7 +4,11 @@
  * identity provider, the uploaded bytes and the copy job are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
-import { MAX_SAMPLE_LOG_ENTRIES, type MaterialSample } from '@pm/contracts';
+import {
+  MAX_SAMPLE_LOG_ENTRIES,
+  type MaterialSample,
+  type MaterialSampleChoices,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addFile,
@@ -127,6 +131,55 @@ describe('a draft sample', () => {
   });
 });
 
+describe('what every reader is told', () => {
+  it('names the company and the places, and what the caller may do', async () => {
+    const { submittalId } = await started({ responsibleOrganisationId: IDS.subcontractor });
+    const mine = await sampleOf('engineer', submittalId);
+    expect(mine.actions).toEqual(['edit', 'log']);
+    expect(mine.names.responsibleOrganisation.nameEn).toBe('Subcontractor');
+    expect(mine.names.usageLocations).toEqual([
+      { id: location, code: 'TA', nameEn: 'Tower A', nameAr: null },
+    ]);
+
+    await complete(submittalId);
+    await commanded('engineer', submittalId, 'submit');
+    expect((await sampleOf('engineer', submittalId)).actions).toEqual(['log']);
+    await decided('checker', submittalId, { outcome: 'approved' });
+    const theirs = await sampleOf('resident', submittalId);
+    expect(theirs.actions).toEqual([]);
+    expect(theirs.names).toEqual(mine.names);
+  });
+
+  it('offers a sender its own company and the record-only ones, and the places', async () => {
+    // Neither can be saved, so neither may be offered: an authority does no work on the project,
+    // and a deleted place is gone from its tree.
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, $4, 'authority', 'active', 'record_only')`,
+      [randomUUID(), IDS.tenantA, IDS.projectA1, IDS.client],
+    );
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by,
+          deleted_at)
+       values ($1, $2, $3, 'plot', 'TB', 'Tower B', '/TB', 0, $4, $4, now())`,
+      [randomUUID(), IDS.tenantA, IDS.projectA1, userOf('engineer')],
+    );
+    const offered = await call('engineer', 'GET', '/material-sample-choices');
+
+    expect(offered.statusCode, offered.body).toBe(200);
+    const choices = offered.json<MaterialSampleChoices>();
+    expect(choices.organisations.map((company) => company.id).sort()).toEqual(
+      [IDS.contractor, IDS.subcontractor].sort(),
+    );
+    expect(choices.locations.map((place) => place.code)).toEqual(['TA']);
+    expect(choices.truncated).toBe(false);
+    for (const who of ['resident', 'developer'] as const) {
+      expect((await call(who, 'GET', '/material-sample-choices')).statusCode, who).toBe(403);
+    }
+  });
+});
+
 describe('sending a sample', () => {
   it('names everything that is missing', async () => {
     const { submittalId } = await started({
@@ -240,6 +293,8 @@ describe('a sample that was sent', () => {
     expect((await get('stranger', submittalId)).statusCode).toBe(404);
 
     await decided('resident', submittalId, { outcome: 'approved' });
+    // Once the review is over its company is offered nothing more, the log included.
+    expect((await sampleOf('engineer', submittalId)).actions).toEqual([]);
     expect((await sampleOf('developer', submittalId)).sample.manufacturer).toBe('Gulf Ceramics');
     const late = await log('engineer', submittalId);
     expect(codeOf(late), late.body).toBe('RECORD_STATE_INVALID');

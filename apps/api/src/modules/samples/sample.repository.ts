@@ -1,8 +1,15 @@
-import type { MaterialSample, MaterialSampleFields, SampleLogEntry } from '@pm/contracts';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import type {
+  MaterialSample,
+  MaterialSampleChoices,
+  MaterialSampleFields,
+  SampleLogEntry,
+} from '@pm/contracts';
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { organisations } from '../../platform/database/schema/organisations.js';
+import { locationNodes } from '../../platform/database/schema/index.js';
 import { participants } from '../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { submittals } from '../document-control/index.js';
+import { submittals, workingPartiesOf } from '../document-control/index.js';
 import { sampleLogEntries, sampleRevisionDetails, sampleUsageLocations } from './sample.schema.js';
 
 /** Which revision a row belongs to, and who writes it. */
@@ -12,6 +19,21 @@ export interface PartKey {
   readonly submittalRevisionId: string;
   readonly createdBy: string;
 }
+
+/** The most places one form lists. */
+const MAX_LISTED_LOCATIONS = 500;
+
+const companyColumns = {
+  id: organisations.id,
+  nameEn: organisations.legalNameEn,
+  nameAr: organisations.legalNameAr,
+};
+const placeColumns = {
+  id: locationNodes.id,
+  code: locationNodes.code,
+  nameEn: locationNodes.nameEn,
+  nameAr: locationNodes.nameAr,
+};
 
 const detailsOf = (fields: MaterialSampleFields) => ({
   categoryCode: fields.categoryCode,
@@ -137,6 +159,61 @@ export class SampleRepository {
     },
   ): Promise<void> {
     await tx.insert(sampleLogEntries).values(entry);
+  }
+
+  /** The names of what the details point at, whether or not it is still offered. */
+  async names(
+    tx: TenantTransaction,
+    sample: MaterialSample['sample'],
+  ): Promise<MaterialSample['names']> {
+    const [company] = await tx
+      .select(companyColumns)
+      .from(organisations)
+      .where(eq(organisations.id, sample.responsibleOrganisationId));
+    if (company === undefined) throw new Error('The responsible company of a sample is not read.');
+    const ids = sample.usageLocationNodeIds;
+    const usageLocations =
+      ids.length === 0
+        ? []
+        : await tx
+            .select(placeColumns)
+            .from(locationNodes)
+            .where(inArray(locationNodes.id, ids))
+            .orderBy(asc(locationNodes.path), asc(locationNodes.id));
+    const { nameEn, nameAr } = company;
+    return { responsibleOrganisation: { nameEn, nameAr }, usageLocations };
+  }
+
+  async choices(
+    tx: TenantTransaction,
+    projectId: string,
+    ownOrganisationId: string,
+  ): Promise<MaterialSampleChoices> {
+    const companies = await tx
+      .selectDistinct(companyColumns)
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          workingPartiesOf(projectId),
+          or(
+            eq(participants.accessMode, 'record_only'),
+            eq(participants.organisationId, ownOrganisationId),
+          ),
+        ),
+      )
+      .orderBy(asc(organisations.legalNameEn), asc(organisations.id));
+    const places = await tx
+      .select({ ...placeColumns, depth: locationNodes.depth })
+      .from(locationNodes)
+      .where(and(eq(locationNodes.projectId, projectId), isNull(locationNodes.deletedAt)))
+      .orderBy(asc(locationNodes.path), asc(locationNodes.id))
+      .limit(MAX_LISTED_LOCATIONS + 1);
+    return {
+      organisations: companies,
+      locations: places.slice(0, MAX_LISTED_LOCATIONS),
+      truncated: places.length > MAX_LISTED_LOCATIONS,
+    };
   }
 
   /** Whether the company is on the project only as a record, so another company enters for it. */

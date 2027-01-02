@@ -350,7 +350,10 @@
       "files": "Files",
       "wbsNodeId": "Work package",
       "title": "Title",
-      "activityNodeId": "Activity"
+      "activityNodeId": "Activity",
+      "sample": "Sample details",
+      "photosPriceFreeConfirmed": "Confirmation that no file shows a price",
+      "usageLocationNodeIds": "Where it is used"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -973,6 +976,91 @@
     "first": "Everyone on the project will see it.",
     "confirm": "Publish",
     "failed": "The revision was not published"
+  },
+  "sample": {
+    "title": "Sample",
+    "add": "Add sample details",
+    "edit": "Edit sample details",
+    "none": "No sample details yet. They are needed before this can be sent.",
+    "errorTitle": "The sample could not be loaded",
+    "choose": "Choose",
+    "material": "Material",
+    "placeGone": "{{place}} (no longer available)",
+    "listSeparator": ", ",
+    "locationsTruncated": "The project holds more places than are listed here.",
+    "formError": {
+      "required": "Enter this.",
+      "invalid": "This is not valid.",
+      "money": "Leave out prices and amounts."
+    },
+    "field": {
+      "categoryCode": "Category",
+      "systemCode": "System",
+      "sampleKind": "Type of sample",
+      "responsibleOrganisationId": "Company responsible",
+      "materialNameEn": "Material name in English",
+      "materialNameAr": "Material name in Arabic",
+      "manufacturer": "Manufacturer",
+      "model": "Model",
+      "colourFinish": "Colour and finish",
+      "supplierName": "Supplier",
+      "countryOfOrigin": "Country of origin (two letters)",
+      "boqItemRef": "Bill of quantities item",
+      "usage": "Where it is used",
+      "appliesProjectWide": "The whole project",
+      "testCertificateExpected": "A test certificate will follow",
+      "photosPriceFreeConfirmed": "No photo or file shows a price"
+    },
+    "category": {
+      "tiles": "Tiles",
+      "stone": "Stone",
+      "paint": "Paint",
+      "timber": "Timber",
+      "metalwork": "Metalwork",
+      "glass": "Glass",
+      "sanitaryware": "Sanitary ware",
+      "lighting": "Lighting",
+      "doors_hardware": "Doors and hardware",
+      "ceiling": "Ceilings",
+      "waterproofing": "Waterproofing",
+      "other": "Other"
+    },
+    "system": {
+      "architectural_finishes": "Architectural finishes",
+      "facade": "Facade",
+      "plumbing_sanitary": "Plumbing and sanitary",
+      "electrical_lighting": "Electrical and lighting",
+      "hvac": "Air conditioning and ventilation",
+      "fire_and_life_safety": "Fire and life safety",
+      "external_works": "External works",
+      "other": "Other"
+    },
+    "kind": {
+      "physical_sample": "Physical sample",
+      "mock_up": "Mock-up",
+      "finish_board": "Finish board"
+    },
+    "log": {
+      "title": "Physical sample",
+      "add": "Record a hand-in",
+      "none": "Nothing handed in yet.",
+      "description": "What was handed in",
+      "location": "Where it is",
+      "receivedOn": "Date"
+    },
+    "nameHint": "In English or in Arabic. One is enough.",
+    "term": {
+      "certificate": "Test certificate",
+      "prices": "Files"
+    },
+    "certificate": {
+      "follows": "Will follow",
+      "none": "Not expected"
+    },
+    "prices": {
+      "confirmed": "Confirmed free of prices",
+      "open": "Not yet confirmed"
+    }
   },
   "pins": {
     "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
