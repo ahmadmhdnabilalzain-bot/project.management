@@ -17,6 +17,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   text,
@@ -31,6 +32,7 @@ import { organisations } from '../../platform/database/schema/organisations.js';
 import { locationNodes, wbsNodes } from '../../platform/database/schema/project-structure.js';
 import { projects } from '../../platform/database/schema/projects.js';
 import { grtCopyReadsOnlyPolicies, grtPolicies } from '../../platform/grants/grt-table.js';
+import type { SentContent } from './decision.sent-version.js';
 
 /**
  * The client decisions and selections log (design §2), class GRT: only the companies holding a
@@ -102,6 +104,8 @@ export const clientDecisions = pgTable(
     supersededByDecisionId: uuid('superseded_by_decision_id'),
     workflowInstanceId: uuid('workflow_instance_id'),
     workflowCycle: integer('workflow_cycle'),
+    /** What last went out: other companies read this while the decision is returned. */
+    sentContent: jsonb('sent_content').$type<SentContent>(),
   },
   (table) => [
     foreignKey({

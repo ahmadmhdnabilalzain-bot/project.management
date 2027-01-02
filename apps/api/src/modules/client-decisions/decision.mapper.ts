@@ -117,7 +117,9 @@ export function toDecisionDetail(
     // Another company sees the entry of a file once the file has gone out, as with the file itself.
     files: (decision.ownerOrgId === viewer.access.organisationId
       ? files
-      : files.filter((file) => sentAt !== null && file.createdAt <= sentAt)
+      : files.filter(
+          ({ createdAt }) => createdAt === undefined || (sentAt !== null && createdAt <= sentAt),
+        )
     ).map((file) => ({
       id: file.id,
       attachmentId: file.attachmentId,

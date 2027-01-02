@@ -1,4 +1,4 @@
-import { and, eq, exists, gte, inArray, or } from 'drizzle-orm';
+import { and, eq, exists, gte, inArray, or, sql } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import {
   clientDecisionFiles,
@@ -13,6 +13,8 @@ import type {
   RecordScope,
 } from '../attachments/attachable-record-registry.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+import { onSentPlace, sentPlace } from './decision.sent-place.js';
+import { asSentTo, UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -27,14 +29,27 @@ async function fileParent(
       status: clientDecisions.status,
       disciplineCode: clientDecisions.disciplineCode,
       locationPath: locationNodes.path,
+      sentLocationPath: sentPlace.path,
       createdBy: clientDecisions.createdBy,
+      sentContent: clientDecisions.sentContent,
     })
     .from(clientDecisions)
     .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+    .leftJoin(sentPlace, onSentPlace)
     .where(and(eq(clientDecisions.projectId, projectId), eq(clientDecisions.id, id)));
   const [row] = lock ? await query.for('update', { of: clientDecisions }) : await query;
   return row;
 }
+
+/**
+ * A role taken away after the decision came back does not take the file from those who read the
+ * version that was sent.
+ */
+const inSentVersion = (fileId: string) =>
+  and(
+    inArray(clientDecisions.status, [...UNSENT_CHANGE_STATES]),
+    sql`${clientDecisions.sentContent}->'files' @> ${JSON.stringify([{ attachmentId: fileId }])}::jsonb`,
+  );
 
 /**
  * The company that asks reads every file of its decision. Another company reads the ones that went
@@ -60,7 +75,10 @@ async function hasGoneTo(tx: TenantTransaction, orgId: string, fileId: string) {
     .from(grtAttachments)
     .innerJoin(clientDecisions, eq(clientDecisions.id, grtAttachments.recordId))
     .where(
-      and(eq(grtAttachments.id, fileId), or(eq(clientDecisions.ownerOrgId, orgId), exists(placed))),
+      and(
+        eq(grtAttachments.id, fileId),
+        or(eq(clientDecisions.ownerOrgId, orgId), exists(placed), inSentVersion(fileId)),
+      ),
     );
   return row !== undefined;
 }
@@ -78,8 +96,9 @@ export function decisionFiles(database: Database): AttachableRecordType {
     resolve: async ({ tenantId, projectId, partyOrgId }: RecordScope, id) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        const row = await fileParent(tx, projectId, id, { lock: false });
-        if (row === undefined) return undefined;
+        const held = await fileParent(tx, projectId, id, { lock: false });
+        if (held === undefined) return undefined;
+        const row = asSentTo(held, partyOrgId);
         return {
           tenantId,
           projectId,

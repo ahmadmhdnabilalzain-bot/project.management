@@ -6,6 +6,7 @@ import {
 } from '../../modules/document-control/sends/send.consumer.js';
 import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
 import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
+import { decisionConsumers } from '../../modules/client-decisions/decision-consumers.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { formConsumers } from '../../modules/forms/register-consumers.js';
 import { exportDatasets } from '../../modules/export-datasets.js';
@@ -60,6 +61,7 @@ export function registeredConsumers(
     ...pinConsumers(logger, switches, documents, compositor),
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),
+    ...decisionConsumers(logger, switches, database),
     ...formConsumers(logger, switches, database),
     ...progressConsumers(switches),
     ...secondFactorResetConsumers(switches, factors, database),

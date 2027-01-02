@@ -113,6 +113,19 @@ describe('registeredConsumers', () => {
     expect(sharer('quality', 'client-decisions', 'tendering', 'document-control')).toBeUndefined();
   });
 
+  it('shares decisions with a company that joins, unless the module is off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'client-decisions.share-decisions-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('client-decisions')).toBeUndefined();
+  });
+
   it('shares submitted forms with a company that joins, unless the forms are off', () => {
     const sharer = (...off: Parameters<typeof switchesWithOff>) =>
       registeredConsumers(
