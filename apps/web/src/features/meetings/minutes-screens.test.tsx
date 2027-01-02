@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Language } from '../../i18n/resources';
 import { seriousViolations } from '../../test/axe';
 import { ApiError } from '../../api/errors';
@@ -228,6 +228,41 @@ describe('the approval of issued minutes', () => {
     expect(await screen.findByText('Rami Haddad')).toBeVisible();
     expect(screen.getByText(/6 Jan 2027/)).toBeVisible();
     expect(screen.queryByText('Not approved yet.')).toBeNull();
+  });
+});
+
+describe('the file of issued minutes', () => {
+  it('is_asked_for_in_the_language_of_the_screen_and_saved_when_ready', async () => {
+    const user = userEvent.setup();
+    const saved = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const { sent } = await open(ONE_ISSUED);
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+
+    await waitFor(() => {
+      expect(saved).toHaveBeenCalledOnce();
+    });
+    expect(sent('createExport')[0]).toMatchObject({
+      body: {
+        dataset: 'meeting-minutes',
+        format: 'pdf',
+        locale: 'en',
+        filters: { minutesId: issuedMinutes().id },
+      },
+    });
+    saved.mockRestore();
+  });
+
+  it('says_so_when_the_file_could_not_be_made', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(ONE_ISSUED, { fileJob: 'failed' });
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+
+    expect(await screen.findByText('The file could not be made. Try again.')).toBeVisible();
+    expect(sent('downloadExport')).toHaveLength(0);
   });
 });
 

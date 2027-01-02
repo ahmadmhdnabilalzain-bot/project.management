@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
 
-export const EXPORT_DATASETS = ['rfis', 'payment-claims'] as const;
+export const EXPORT_DATASETS = ['rfis', 'payment-claims', 'meeting-minutes'] as const;
 export type ExportDatasetId = (typeof EXPORT_DATASETS)[number];
 
 export const EXPORT_FORMATS = ['xlsx', 'pdf'] as const;

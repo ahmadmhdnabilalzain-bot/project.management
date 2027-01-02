@@ -20,3 +20,4 @@ export const mayApproveMinutes = (principal: Principal, projectId: string): bool
       workflow: { openStep: { assigneeUserIds: [principal.userId], assigneeRoleIds: [] } },
     },
   }).effect === 'allow';
+export const mayViewMinutes = allows('minutes:view');

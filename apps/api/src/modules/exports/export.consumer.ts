@@ -120,7 +120,7 @@ async function make(
   const dataset = deps.datasets[job.dataset];
   const { filters, locale, format } = job;
   await dataset.authorise(seat).catch(refused);
-  const { table, truncated } = await dataset
+  const { table, truncated, page } = await dataset
     .read(seat, { filters, locale, limit: MAX_EXPORT_ROWS[format] })
     .catch(refused);
   if (truncated || table.rows.length > MAX_EXPORT_ROWS[format]) throw tooLarge();
@@ -135,6 +135,7 @@ async function make(
     createdAt: job.createdAt,
     correlationId: job.id,
     signal,
+    page,
   });
   if (body.length > (deps.maxBytes ?? MAX_EXPORT_BYTES)) throw tooLarge();
   const objectKey = exportKeyFor(job);

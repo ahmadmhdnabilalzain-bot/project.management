@@ -4,6 +4,7 @@ import { Button, Card } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
+import { MinutesFileError, useMinutesFile } from './minutes-file';
 import { useApproveMinutes } from './minutes-queries';
 
 /** Who approved the minutes, or that they wait; the button for whoever may decide now. */
@@ -17,6 +18,7 @@ export function MinutesApproval({
   const { t } = useTranslation('meetings');
   const format = useFormatters();
   const approve = useApproveMinutes(useSignedInUser(), projectId);
+  const file = useMinutesFile(projectId);
   const { approval, openStep } = minutes;
 
   return (
@@ -30,17 +32,35 @@ export function MinutesApproval({
           {format.dateTime(new Date(approval.approvedAt))}
         </p>
       )}
-      {openStep && (
+      <div className="mt-3 flex flex-wrap gap-3">
+        {openStep && (
+          <Button
+            isLoading={approve.isPending}
+            onClick={() => {
+              approve.mutate(openStep);
+            }}
+          >
+            {t('minutes.approval.approve')}
+          </Button>
+        )}
         <Button
-          className="mt-3"
-          isLoading={approve.isPending}
+          variant="secondary"
+          isLoading={file.isPending}
           onClick={() => {
-            approve.mutate(openStep);
+            file.mutate(minutes);
           }}
         >
-          {t('minutes.approval.approve')}
+          {t('minutes.file.download')}
         </Button>
-      )}
+      </div>
+      {file.error &&
+        (file.error instanceof MinutesFileError ? (
+          <p role="alert" className="mt-2 text-critical">
+            {t('minutes.file.failed')}
+          </p>
+        ) : (
+          <CommandError error={file.error} />
+        ))}
       {approve.error && <CommandError error={approve.error} />}
     </Card>
   );

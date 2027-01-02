@@ -49,3 +49,9 @@ export {
   type TableExportData,
 } from './templates/table-export/v1/schema.js';
 export { tableExportV1 } from './templates/table-export/v1/template.js';
+export {
+  MAX_MINUTES_ATTENDEES,
+  MAX_MINUTES_ITEMS,
+  type MeetingMinutesData,
+} from './templates/meeting-minutes/v1/schema.js';
+export { meetingMinutesV1 } from './templates/meeting-minutes/v1/template.js';

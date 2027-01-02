@@ -1,4 +1,5 @@
 import {
+  exportJobSchema,
   issuedMinutesSchema,
   meetingMinutesSchema,
   type IssuedMinutesResponse,
@@ -15,11 +16,15 @@ import {
   issue,
   meeting,
   note,
+  outsider,
   read,
   setStanding,
   write,
   type Party,
+  workerDatabase,
 } from './support/minutes-world.js';
+import { exportWorker } from './support/export-worker.js';
+import { EventError } from '../src/platform/events/errors.js';
 
 /** The approval of issued minutes: the chair company approves, never the person who issued. */
 
@@ -138,5 +143,40 @@ describe('the approval of issued minutes', () => {
         `update meeting_minutes set workflow_instance_id = null where id = '${id}' returning id`,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('the file of the minutes', () => {
+  const FILE = { dataset: 'meeting-minutes', format: 'pdf', locale: 'ar' };
+  const exportOf = async (who: Party, minutesId: string) => {
+    const asked = await write(who, 'POST', `${BASE}/exports`, {
+      ...FILE,
+      filters: { minutesId },
+    });
+    expect(asked.statusCode, asked.body).toBe(202);
+    const { id } = exportJobSchema.parse(asked.json());
+    const worker = exportWorker(fixtureRun);
+    // A final refusal is thrown to the worker and kept on the job.
+    await worker.run(workerDatabase(), id).catch((error: unknown) => {
+      if (!(error instanceof EventError)) throw error;
+    });
+    const done = exportJobSchema.parse((await read(who, `${BASE}/exports/${id}`)).json());
+    return done;
+  };
+
+  it('is_made_for_a_company_that_was_given_the_minutes', async () => {
+    const id = await issuedBy(consultant, 'FILE');
+    await decide(approver, await openStepOf(id));
+    for (const who of [consultant, contractor]) {
+      expect(await exportOf(who, id)).toMatchObject({ status: 'succeeded' });
+    }
+  });
+
+  it('is_not_made_for_a_company_that_was_not_given_them', async () => {
+    const id = await issuedBy(consultant, 'NOFI');
+    expect(await exportOf(outsider, id)).toMatchObject({
+      status: 'failed',
+      failureCode: 'EXPORT_ACCESS_LOST',
+    });
   });
 });

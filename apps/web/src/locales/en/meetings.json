@@ -213,6 +213,10 @@
       "waiting": "Not approved yet.",
       "by": "Approved by",
       "approve": "Approve the minutes"
+    },
+    "file": {
+      "download": "Download PDF",
+      "failed": "The file could not be made. Try again."
     }
   },
   "actions": {

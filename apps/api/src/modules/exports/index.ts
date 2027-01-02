@@ -2,6 +2,8 @@ export type {
   ExportDataset,
   ExportDatasets,
   ExportFilters,
+  ExportHeading,
+  ExportPage,
   ExportRead,
   ExportRows,
   ExportSeat,
