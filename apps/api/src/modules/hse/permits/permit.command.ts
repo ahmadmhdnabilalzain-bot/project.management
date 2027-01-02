@@ -9,7 +9,8 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import { may } from './permit.access.js';
 import { pastValidity, permitForbidden } from './permit.errors.js';
-import { type PermitReads, statusOf } from './permit.read.js';
+import type { PermitReads } from './permit.read.js';
+import { statusOf } from './permit.status.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
 
@@ -38,6 +39,9 @@ export interface HeldPermit {
  * closed: the stop is lifted first, by whoever may lift it.
  */
 export const WORKING: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due']);
+
+/** Issued and not yet taken over can be stopped too: the stop keeps it from going to work. */
+export const STOPPABLE: ReadonlySet<PtwStatus> = new Set([...WORKING, 'issued', 'authorised']);
 
 /** A stop, an approval and closing all answer or void what was asked for. */
 export const NO_RENEWAL_REQUEST = {

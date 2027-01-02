@@ -14,7 +14,6 @@ import {
   notInArray,
   or,
   sql,
-  type SQLWrapper,
 } from 'drizzle-orm';
 import {
   locationNodes,
@@ -48,15 +47,6 @@ const OCCUPYING: readonly PtwStatus[] = [
   'active',
   'suspended',
 ];
-/**
- * Whether the company is of the client side or a consultant, by any appointment it has held: its
- * stop is not got round by a company's own approvals (`ptw_permit_stop_holds`).
- */
-const overseersStop = (organisationId: SQLWrapper | string, projectId: string) =>
-  sql`exists (select 1 from ${participants} where ${participants.projectId} = ${projectId}
-    and ${participants.organisationId} = ${organisationId}
-    and ${participants.partyClass} in ('developer', 'consultant'))`;
-
 const OVER: readonly PtwStatus[] = ['expired', 'closed'];
 const HOUR = 3_600_000;
 
@@ -69,10 +59,14 @@ export interface PermitReach {
 
 /** The stored rows that read as `status` at `now` (see `effectiveStatus`). */
 function shownAs(status: PtwStatus, now: Date) {
-  const { status: stored, validTo } = ptwPermits;
+  const { status: stored, validTo, stopStands } = ptwPermits;
   if (status === 'closed') return eq(stored, 'closed');
-  const ended = and(notInArray(stored, [...OVER]), lte(validTo, now));
+  const ended = and(notInArray(stored, [...OVER]), lte(validTo, now), eq(stopStands, false));
   if (status === 'expired') return or(eq(stored, 'expired'), ended);
+  // A standing stop reads as suspended however long ago the permit ended.
+  if (status === 'suspended') {
+    return and(eq(stored, status), or(eq(stopStands, true), gt(validTo, now)));
+  }
   const renewFrom = new Date(now.getTime() + PTW_RENEWAL_WINDOW_HOURS * HOUR);
   if (status === 'renewal_due') {
     return and(eq(stored, 'active'), gt(validTo, now), lte(validTo, renewFrom));
@@ -166,32 +160,14 @@ export class PermitRepository extends PermitLedger {
     return rows.map((row) => ({ ...row.permit, locationPath: row.locationPath }));
   }
 
-  /** Whether a stop in this company's name is one of the client side or a consultant. */
-  async isOverseersStop(
-    tx: TenantTransaction,
-    projectId: string,
-    organisationId: string,
-  ): Promise<boolean> {
-    const { rows } = await tx.execute(
-      sql`select ${overseersStop(organisationId, projectId)} as stands`,
-    );
-    return (rows[0] as { stands: boolean }).stands;
-  }
-
-  /** The other permits of the type that the client side or a consultant has stopped. */
-  async stoppedByOverseers(
-    tx: TenantTransaction,
-    permit: StoredPermit,
-    now: Date,
-  ): Promise<StoredPermit[]> {
+  /** The other permits of the type on which a consultant's or the client side's stop stands. */
+  async standingStops(tx: TenantTransaction, permit: StoredPermit): Promise<StoredPermit[]> {
     const rows = await this.permits(tx).where(
       and(
         eq(ptwPermits.projectId, permit.projectId),
         ne(ptwPermits.id, permit.id),
         eq(ptwPermits.typeKey, permit.typeKey),
-        eq(ptwPermits.status, 'suspended'),
-        gt(ptwPermits.validTo, now),
-        overseersStop(ptwPermits.suspendedOrgId, permit.projectId),
+        eq(ptwPermits.stopStands, true),
       ),
     );
     return rows.map((row) => ({ ...row.permit, locationPath: row.locationPath }));

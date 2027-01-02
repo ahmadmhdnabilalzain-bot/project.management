@@ -12,6 +12,14 @@ const at = (iso: string) => new Date(iso);
 const window = { validFrom: at('2099-03-01T04:00:00Z'), validTo: at('2099-03-01T16:00:00Z') };
 
 describe('the clock of a permit', () => {
+  it('keeps_a_standing_stop_suspended_past_the_end_and_never_usable', () => {
+    const validTo = at('2099-03-01T13:00:00Z');
+    const stopped = { status: 'suspended' as const, validFrom: validTo, validTo, stopStands: true };
+    const later = at('2099-04-01T00:00:00Z');
+    expect(effectiveStatus(stopped, later)).toBe('suspended');
+    expect(usableNow(stopped, later)).toBe(false);
+  });
+
   it('reads every unfinished status as expired from the instant it ends, sweep or not', () => {
     for (const status of [
       'requested',
@@ -22,25 +30,45 @@ describe('the clock of a permit', () => {
       'active',
       'suspended',
     ] as const) {
-      expect(effectiveStatus(status, window.validTo, window.validTo)).toBe('expired');
+      expect(
+        effectiveStatus({ status, validTo: window.validTo, stopStands: false }, window.validTo),
+      ).toBe('expired');
     }
-    expect(effectiveStatus('closed', window.validTo, at('2099-04-01T00:00:00Z'))).toBe('closed');
+    expect(
+      effectiveStatus(
+        { status: 'closed', validTo: window.validTo, stopStands: false },
+        at('2099-04-01T00:00:00Z'),
+      ),
+    ).toBe('closed');
   });
 
   it('reads an active permit as due for renewal in its last twelve hours', () => {
     const validTo = at('2099-03-02T00:00:00Z');
-    expect(effectiveStatus('active', validTo, at('2099-03-01T11:59:59Z'))).toBe('active');
-    expect(effectiveStatus('active', validTo, at('2099-03-01T12:00:00Z'))).toBe('renewal_due');
-    expect(effectiveStatus('suspended', validTo, at('2099-03-01T12:00:00Z'))).toBe('suspended');
+    expect(
+      effectiveStatus({ status: 'active', validTo, stopStands: false }, at('2099-03-01T11:59:59Z')),
+    ).toBe('active');
+    expect(
+      effectiveStatus({ status: 'active', validTo, stopStands: false }, at('2099-03-01T12:00:00Z')),
+    ).toBe('renewal_due');
+    expect(
+      effectiveStatus(
+        { status: 'suspended', validTo, stopStands: false },
+        at('2099-03-01T12:00:00Z'),
+      ),
+    ).toBe('suspended');
   });
 
   it('allows work only while started, not ended and not stopped', () => {
     const now = at('2099-03-01T08:00:00Z');
-    expect(usableNow('active', window, now)).toBe(true);
-    expect(usableNow('active', window, at('2099-03-01T03:59:59Z'))).toBe(false);
-    expect(usableNow('active', window, window.validTo)).toBe(false);
+    expect(usableNow({ ...window, status: 'active', stopStands: false }, now)).toBe(true);
+    expect(
+      usableNow({ ...window, status: 'active', stopStands: false }, at('2099-03-01T03:59:59Z')),
+    ).toBe(false);
+    expect(usableNow({ ...window, status: 'active', stopStands: false }, window.validTo)).toBe(
+      false,
+    );
     for (const status of ['issued', 'authorised', 'suspended', 'closed'] as const) {
-      expect(usableNow(status, window, now)).toBe(false);
+      expect(usableNow({ ...window, status, stopStands: false }, now)).toBe(false);
     }
   });
 

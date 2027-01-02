@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type Cursor, type EndedPermit, expiryRun } from './permit-expiry.job.js';
 
 const ended = (number: number): EndedPermit => ({
@@ -55,5 +55,33 @@ describe('a sweep that is cut off', () => {
     expect(await sweep(kept, 2)).toEqual(['permit-1', 'permit-2']);
     expect(await sweep(kept, 10)).toEqual(['permit-3']);
     expect(kept.value).toBeUndefined();
+  });
+});
+
+describe('a permit a consultant stopped after it was listed', () => {
+  it('is left as it is', async () => {
+    const move = vi.fn();
+    const run = expiryRun({
+      database: { withScope: (_scope: unknown, work: (tx: unknown) => unknown) => work({}) },
+      listEnded: () => Promise.resolve([ended(1)]),
+      repository: {
+        find: () =>
+          Promise.resolve({
+            status: 'suspended',
+            stopStands: true,
+            validTo: new Date('2026-01-01T00:00:00Z'),
+            workflowInstanceId: null,
+          }),
+      },
+      transitions: { move },
+      clock: { now: () => new Date('2026-02-01T00:00:00Z') },
+      logger: { error: vi.fn() },
+    } as never);
+    const counts = await run({
+      signal: new AbortController().signal,
+      state: { read: () => Promise.resolve(undefined), write: () => Promise.resolve() },
+    });
+    expect(counts).toEqual({ examined: 1, expired: 0, failed: 0 });
+    expect(move).not.toHaveBeenCalled();
   });
 });

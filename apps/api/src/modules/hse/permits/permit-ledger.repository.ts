@@ -2,7 +2,8 @@
  * What hangs on a permit: its team, files, readings, check results, renewals, accepted overlaps and
  * history. All but the team is appended and never changed.
  */
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import type { PtwStatus } from '@pm/contracts';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import {
   attachments,
   ptwChecks,
@@ -166,6 +167,27 @@ export class PermitLedger {
       .from(ptwStatusHistory)
       .where(eq(ptwStatusHistory.permitId, permitId))
       .orderBy(asc(ptwStatusHistory.seq));
+  }
+
+  /**
+   * What the permit was when it was first stopped, which a lift gives back: a stop that took over
+   * another one is not a state of its own.
+   */
+  async statusBeforeStop(tx: TenantTransaction, permitId: string): Promise<PtwStatus> {
+    const [line] = await tx
+      .select({ from: ptwStatusHistory.fromStatus })
+      .from(ptwStatusHistory)
+      .where(
+        and(
+          eq(ptwStatusHistory.permitId, permitId),
+          eq(ptwStatusHistory.toStatus, 'suspended'),
+          ne(ptwStatusHistory.fromStatus, 'suspended'),
+        ),
+      )
+      .orderBy(desc(ptwStatusHistory.seq))
+      .limit(1);
+    if (!line?.from) throw new Error(`Permit ${permitId} is suspended with no line of its stop.`);
+    return line.from as PtwStatus;
   }
 
   async addHistory(
