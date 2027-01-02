@@ -1,4 +1,5 @@
 import { type DashboardWidget, labourWidgetSchema, type LabourWidget } from '@pm/contracts';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -35,6 +36,27 @@ function Figures({ counts }: { readonly counts: Counts }) {
   );
 }
 
+/** One company's trades. Each is isolated, so that names in another script keep the page's order. */
+function Trades({ trades }: { readonly trades: LabourWidget['companies'][number]['trades'] }) {
+  const { t } = useTranslation('dashboard');
+  const format = useFormatters();
+  const words = useEitherLanguage();
+  return (
+    <p className="mt-1 text-sm text-text-muted">
+      {trades.map(({ nameEn, nameAr, deployed }, index) => {
+        const name = words(nameEn, nameAr) || t('labourCard.otherTrades');
+        return (
+          // Two codes the list does not know carry the same words, so the place keeps keys apart.
+          <Fragment key={`${String(index)}-${name}`}>
+            {index > 0 && ' · '}
+            <bdi>{`${name} ${format.number(deployed)}`}</bdi>
+          </Fragment>
+        );
+      })}
+    </p>
+  );
+}
+
 /** Labour by company and trade. Counts only: no person is on this card (L-061). */
 export function LabourWidgetCard({ widget, projectId }: LabourWidgetCardProps) {
   const { t } = useTranslation('dashboard');
@@ -48,13 +70,6 @@ export function LabourWidgetCard({ widget, projectId }: LabourWidgetCardProps) {
     return <WidgetFrame title={title} status="empty" emptyTitle={t('labourCard.empty')} />;
   }
 
-  const trades = (company: LabourWidget['companies'][number]): string =>
-    company.trades
-      .map(({ nameEn, nameAr, deployed }) => {
-        const name = words(nameEn, nameAr) || t('labourCard.otherTrades');
-        return `${name} ${format.number(deployed)}`;
-      })
-      .join(' · ');
   const isHeldBack = data.incomplete || data.presenceIncomplete;
 
   return (
@@ -67,7 +82,7 @@ export function LabourWidgetCard({ widget, projectId }: LabourWidgetCardProps) {
               <bdi>{words(company.nameEn, company.nameAr)}</bdi>
             </p>
             <Figures counts={company} />
-            <p className="mt-1 text-sm text-text-muted">{trades(company)}</p>
+            <Trades trades={company.trades} />
           </li>
         ))}
         {data.others !== null && (

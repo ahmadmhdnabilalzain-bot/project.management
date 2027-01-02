@@ -56,7 +56,10 @@ describe('the labour card', () => {
     const company = row(scope, 'Ironbark');
     expect(company.getByText('Deployed').parentElement).toHaveTextContent('40');
     expect(company.getByText('Present today').parentElement).toHaveTextContent('38');
-    expect(company.getByText('Carpenter 35 · Other trades 5')).toBeVisible();
+    const first = company.getByText('Carpenter 35');
+    expect(first.closest('p')).toHaveTextContent('Carpenter 35 · Other trades 5');
+    // Each trade is isolated, or English names read backwards on an Arabic page.
+    expect(first.tagName).toBe('BDI');
   });
 
   it('says a hidden number is hidden and never shows it as zero', async () => {

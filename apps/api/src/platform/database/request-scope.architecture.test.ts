@@ -37,6 +37,9 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // The labour card: tenant and project of the widget's project and no party. It reads the names of
+  // the counted companies and the trade list, never a worker.
+  'modules/attendance-headcount/headcount.widget.ts',
   // Presence counts by company: tenant and project of the route and no party. It calls one definer
   // function, which returns company ids and numbers under the small-count rule.
   'modules/attendance-presence/presence.counts.ts',

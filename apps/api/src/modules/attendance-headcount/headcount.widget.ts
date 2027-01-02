@@ -34,7 +34,8 @@ async function names(
   });
 }
 
-function toWidget(
+/** The counts as the card shows them: the largest company first, and no more than it has room for. */
+export function toLabourWidget(
   counts: PublishedHeadcount,
   known: Awaited<ReturnType<typeof names>>,
 ): LabourWidget {
@@ -81,7 +82,7 @@ export function labourWidget(database: ScopedDatabase, policy: DecideOptions = {
       const { tenantId } = principal;
       const counts = await readPublishedHeadcount(database, tenantId, projectId);
       const ids = counts.companies.map((company) => company.organisationId);
-      return toWidget(counts, await names(database, tenantId, projectId, ids));
+      return toLabourWidget(counts, await names(database, tenantId, projectId, ids));
     },
   };
 }
