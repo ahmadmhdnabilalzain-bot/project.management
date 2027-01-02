@@ -5,11 +5,11 @@ export {
   appointRoleRoute,
   listGivableCompanyRolesRoute,
   removeRoleRoute,
-  staffRoleSchema,
+  companyStaffRoleSchema,
   type AppointCompanyRole,
   type CompanyMember,
   type GivableCompanyRoles,
-  type StaffRole,
+  type CompanyStaffRole,
 } from '@pm/contracts';
 
 export const organisationIdParamSchema = z.uuid();

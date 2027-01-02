@@ -7,7 +7,11 @@ import { assertRowVersionMatches } from '../../../platform/concurrency/index.js'
 import { Database } from '../../../platform/database/database.js';
 import { RECORD_ONLY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { CompanyMember, GivableCompanyRoles, StaffRole } from '../company-role.contract.js';
+import type {
+  CompanyMember,
+  GivableCompanyRoles,
+  CompanyStaffRole,
+} from '../company-role.contract.js';
 import {
   ownRoleRefused,
   TENANCY_RULES,
@@ -42,7 +46,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     membershipId: string,
     expectedRowVersion: number,
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     const member = await this.lockAt(tx, actor, membershipId, expectedRowVersion);
     if (member.userId === actor.userId) throw ownRoleRefused();
@@ -75,7 +79,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     membershipId: string,
     expectedRowVersion: number,
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       const member = await this.lockAt(tx, actor, membershipId, expectedRowVersion);
@@ -114,7 +118,7 @@ export class CompanyRoleService {
     const signingIn = PARTY_TYPES.filter(
       (type) => stored.includes(type) && !recordOnly.includes(type),
     ).map((id) => ({ id, class: partyClassOf(id) }));
-    return (role: StaffRole) => companyRoleFitsParty(role, signingIn);
+    return (role: CompanyStaffRole) => companyRoleFitsParty(role, signingIn);
   }
 
   private async record(
@@ -122,7 +126,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     member: MemberRow,
     action: 'company_role.appointed' | 'company_role.removed',
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     await this.repository.bumpVersion(tx, member.membershipId, actor.userId);
     const [changed] = await this.withRoles(tx, [{ ...member, rowVersion: member.rowVersion + 1 }]);

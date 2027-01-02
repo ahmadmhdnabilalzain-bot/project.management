@@ -24,8 +24,8 @@ import {
   membershipIdParamSchema,
   organisationIdParamSchema,
   removeRoleRoute,
-  type StaffRole,
-  staffRoleSchema,
+  type CompanyStaffRole,
+  companyStaffRoleSchema,
 } from './company-role.contract.js';
 import { companyMembersResource } from './company-role.resource.js';
 import { type CompanyActor, CompanyRoleService } from './services/company-role.service.js';
@@ -120,7 +120,7 @@ export class CompanyRoleController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('organisationId', organisationPipe) _organisationId: string,
     @Param('membershipId', membershipPipe) membershipId: string,
-    @Param('roleKey', new ZodValidationPipe(staffRoleSchema)) roleKey: StaffRole,
+    @Param('roleKey', new ZodValidationPipe(companyStaffRoleSchema)) roleKey: CompanyStaffRole,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<CompanyMember> {
     const member = await this.service.remove(

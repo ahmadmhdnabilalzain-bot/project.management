@@ -5,10 +5,10 @@ import { defineRoute } from '../route-contract.js';
 import { COMPANY_ROLE_KEYS, COMPANY_STAFF_ROLE_KEYS } from './register-values.js';
 
 /** Only the staff roles: an administrator or an auditor is never appointed or removed here. */
-export const staffRoleSchema = z.enum(COMPANY_STAFF_ROLE_KEYS);
-export type StaffRole = z.infer<typeof staffRoleSchema>;
+export const companyStaffRoleSchema = z.enum(COMPANY_STAFF_ROLE_KEYS);
+export type CompanyStaffRole = z.infer<typeof companyStaffRoleSchema>;
 
-export const appointCompanyRoleSchema = z.strictObject({ roleKey: staffRoleSchema });
+export const appointCompanyRoleSchema = z.strictObject({ roleKey: companyStaffRoleSchema });
 export type AppointCompanyRole = z.infer<typeof appointCompanyRoleSchema>;
 
 export const staffedMemberSchema = z.object({
@@ -23,7 +23,7 @@ export const staffedMemberSchema = z.object({
 });
 export type CompanyMember = z.infer<typeof staffedMemberSchema>;
 
-export const givableCompanyRolesSchema = z.object({ data: z.array(staffRoleSchema) });
+export const givableCompanyRolesSchema = z.object({ data: z.array(companyStaffRoleSchema) });
 export type GivableCompanyRoles = z.infer<typeof givableCompanyRolesSchema>;
 
 const problem = (description: string) => ({
