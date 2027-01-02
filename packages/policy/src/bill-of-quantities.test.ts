@@ -4,9 +4,9 @@ import { PARTY_CEILINGS } from './generated/catalogue.js';
 import { isMoneyRole } from './money-roles.js';
 import { PARTY_TYPE_CLASSES, PARTY_TYPE_EXCLUSIONS } from './party-narrowing.js';
 
-const REVIEW = ['boq:submit', 'boq:review', 'boq:approve'] as const;
 const RATES = ['boq:view_price', 'boq:edit_price'] as const;
-const holding = (permission: (typeof RATES | typeof REVIEW)[number]) =>
+type ReviewPermission = 'boq:submit' | 'boq:review' | 'boq:approve';
+const holding = (permission: (typeof RATES)[number] | ReviewPermission) =>
   (Object.keys(ROLE_GRANTS) as RoleId[]).filter((role) =>
     (ROLE_GRANTS[role].permissions as readonly string[]).includes(permission),
   );
