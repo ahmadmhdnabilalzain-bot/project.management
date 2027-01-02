@@ -9,6 +9,7 @@ import {
 } from '../../platform/workflow/index.js';
 import {
   DEFAULT_SUBMITTAL_CHAIN,
+  type ReviewChain,
   SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
   SUBMITTAL_TEMPLATE_KEY,
 } from './domain/review-chain.js';
@@ -21,12 +22,11 @@ const templates = new TemplateRepository();
  * release that is rolled back cannot put an older chain back. A chain the tenant published itself
  * has its publisher's id, and is left alone.
  */
-async function isDue(tx: TenantTransaction): Promise<boolean> {
+async function isDue(tx: TenantTransaction, chain: ReviewChain): Promise<boolean> {
   try {
-    const latest = await templates.load(tx, SUBMITTAL_TEMPLATE_KEY);
+    const latest = await templates.load(tx, chain.templateKey);
     return (
-      latest.publishedBy === null &&
-      (latest.definition.revision ?? 0) < DEFAULT_SUBMITTAL_CHAIN.revision
+      latest.publishedBy === null && (latest.definition.revision ?? 0) < chain.definition.revision
     );
   } catch (error) {
     if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;
@@ -40,17 +40,21 @@ async function isDue(tx: TenantTransaction): Promise<boolean> {
  * and a review that is open stays on the version it started with. Project set-up should call this
  * once it exists.
  */
-export async function ensureReviewChain(tx: TenantTransaction, tenantId: string): Promise<void> {
-  if (!(await isDue(tx))) return;
+export async function ensureReviewChain(
+  tx: TenantTransaction,
+  tenantId: string,
+  chain: ReviewChain,
+): Promise<void> {
+  if (!(await isDue(tx, chain))) return;
   // The same lock `publish` takes: two submits must not publish two versions.
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${SUBMITTAL_TEMPLATE_KEY}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${chain.templateKey}`}, 0))`,
   );
-  if (!(await isDue(tx))) return;
+  if (!(await isDue(tx, chain))) return;
   await templates.publish(tx, {
     tenantId,
-    templateKey: SUBMITTAL_TEMPLATE_KEY,
-    definition: DEFAULT_SUBMITTAL_CHAIN,
+    templateKey: chain.templateKey,
+    definition: chain.definition,
     publishedBy: null,
   });
 }

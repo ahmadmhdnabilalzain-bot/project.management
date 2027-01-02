@@ -490,6 +490,8 @@ A **stamp** is a controlled image of an organisation plus the list of people all
 
 Only the organisation's own admins manage its stamp. A host-tenant admin of another organisation cannot see or change it (PRV-style isolation). The platform never copies a stamp between organisations.
 
+**The register as built (M03-5a).** The three tables are class PRV without a project, read only by the owning company. A stamp is revoked as a whole when a second administrator asks too; the first request already stops new versions, signatories and activation. A company with one administrator revokes the current version instead. A company has at most one stamp of a purpose that is not revoked. Images are PNG of at most 500 KB and 2,000 pixels a side, kept in the row. Not built: placement defaults and validity dates of a stamp (nothing reads them yet), the `stamp.revoked` event, and applying a registered stamp: the review and submission stamps on files do not yet read this register, so nothing yet refuses a person who is no signatory.
+
 ### 9.4 Applying a stamp
 
 The flow is the signature flow of section 3 with `kind = stamp_application`.

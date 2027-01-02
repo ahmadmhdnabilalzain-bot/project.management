@@ -70,5 +70,5 @@ A request's `requestId`, shown with the error on screen, is on every log line of
 
 ## A machine behind its own proxy
 
-Name a compose override in `STORY_COMPOSE_EXTRA` that adds what the image builds need (a
+Name a compose override (several are separated as paths are) in `STORY_COMPOSE_EXTRA` that adds what the image builds need (a
 certificate authority, a registry mirror). Keep it outside the repository.

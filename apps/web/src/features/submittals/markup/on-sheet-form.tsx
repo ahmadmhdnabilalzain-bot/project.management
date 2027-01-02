@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextArea } from '../../../components/ui';
 import { CommandError } from '../command-error';
-import { useMarkup } from './provider';
+import { useMarkHost } from './host';
 
 export function OnSheetForm({
   label,
@@ -16,7 +16,7 @@ export function OnSheetForm({
   readonly at: readonly [number, number];
   readonly page: boolean;
 }) {
-  const markup = useMarkup();
+  const markup = useMarkHost();
   const { t, i18n } = useTranslation('document-control');
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function OnSheetForm({
   const { commands } = markup;
   const { writing, write, finish, discard: close, isSending } = markup.note;
   const isComment = writing.kind === 'comment';
-  const error = commands.add.error ?? commands.change.error;
+  const error = commands?.add.error ?? commands?.change.error;
   const percent = (value: number) => `${String((value / MARKUP_UNIT) * 100)}%`;
   // Near the right or bottom edge the form opens to the other side, so that it stays on the sheet.
   const shift = `translate(${at[0] > MARKUP_UNIT * 0.6 ? '-100%' : '0'}, ${

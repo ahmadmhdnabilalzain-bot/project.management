@@ -50,6 +50,26 @@ class PinningManager:
         self.sent.append((path, body))
 
 
+class NotingConsultant:
+    """Answers what note_sheet asks, and keeps what it sends."""
+
+    def __init__(self, layers: list[dict]) -> None:
+        self.layers, self.sent = layers, []
+
+    def pages(self, _path: str) -> list[dict]:
+        return PUBLISHED
+
+    def api(self, path: str) -> str:
+        return path
+
+    def get(self, _path: str) -> dict:
+        return {"data": self.layers}
+
+    def call(self, method: str, path: str, body: dict | None = None, version: int | None = None):
+        self.sent.append((method, path, version))
+        return {"layerId": "layer", "rowVersion": 7}
+
+
 class DemoProgressTest(unittest.TestCase):
     def test_seed_sql_holds_the_planned_progress_as_the_program_writes_it(self) -> None:
         held = SEED.split("-- progress: begin", 1)[1].split("\n", 1)[1].split("-- progress: end")[0]
@@ -99,6 +119,7 @@ class DemoProgressTest(unittest.TestCase):
             mock.patch.object(progress, "raise_blocker", lambda _, row, __: done.append(f"blocker {row['day']}")),
             mock.patch.object(progress, "hold_due_meetings", lambda *_: 0),
             mock.patch.object(progress, "pin_blockers", lambda _: 0),
+            mock.patch.object(progress, "note_sheet", lambda _: 0),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(progress.run({}, day), [])
@@ -117,6 +138,22 @@ class DemoProgressTest(unittest.TestCase):
         self.assertEqual(added, 3)
         self.assertEqual({path for path, _ in manager.sent}, {"/drawings/architectural/pins"})
         self.assertNotIn("b-blk-002", [body["recordId"] for _, body in manager.sent])
+
+    def test_the_sheet_with_the_pins_gets_one_shared_note(self) -> None:
+        consultant = NotingConsultant(layers=[])
+
+        added = progress.note_sheet({"manager": PinningManager(pinned=set()), "consultant": consultant})
+
+        notes = f"/drawings/architectural/revisions/r2/notes"
+        self.assertEqual(added, 1)
+        self.assertEqual(consultant.sent, [("PUT", f"{notes}/me", None), ("POST", f"{notes}/layer/share", 7)])
+
+    def test_a_sheet_that_has_a_note_is_left_alone(self) -> None:
+        consultant = NotingConsultant(layers=[{"layerId": "there"}])
+
+        added = progress.note_sheet({"manager": PinningManager(pinned=set()), "consultant": consultant})
+
+        self.assertEqual((added, consultant.sent), (0, []))
 
     def test_pinning_says_when_no_drawing_is_published(self) -> None:
         manager = PinningManager(pinned=set(), drawings=[{"id": "x", "ref": "A", "disciplineCode": "ARC"}])
