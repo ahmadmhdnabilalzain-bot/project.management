@@ -28,11 +28,28 @@ export function draftBackend(): DraftBackend {
 }
 
 let current: Promise<Outbox<BlockerDraft>> | undefined;
+
+/** A draft that reached the server while this page was open, and the blocker it became. */
+export interface SentDraft {
+  readonly projectId: string;
+  readonly blockerId: string;
+  readonly title: string;
+}
+
+/** In memory only, like the key: a draft leaves the device when it is sent, and this says so. */
+let sentSoFar: readonly SentDraft[] = [];
+export const sentDrafts = (): readonly SentDraft[] => sentSoFar;
+/** The person is looking at this one: there is nothing left to tell them. */
+export const seenSent = (blockerId: string): void => {
+  sentSoFar = sentSoFar.filter((one) => one.blockerId !== blockerId);
+  draftsChanged();
+};
 holdUnsent({
   send: () => Promise.resolve(),
   // Another person, another company or a sign-out: the key goes with them.
   drop: () => {
     current = undefined;
+    sentSoFar = [];
   },
 });
 
@@ -129,6 +146,8 @@ export async function sendDrafts(client: ApiClient): Promise<ReadonlyMap<string,
       const at = { projectId, blockerId: answer.data.blockerId, actingAs };
       await uploadPhotos(client, at, photos, photoSent).catch(afterRaise);
       made.set(clientId, answer.data.blockerId);
+      const title = content.titleEn || content.titleAr;
+      sentSoFar = [...sentSoFar, { projectId, blockerId: answer.data.blockerId, title }];
     } catch (error) {
       writer.hasChanged ||= isWriterChanged(error);
       throw error;

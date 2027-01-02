@@ -43,7 +43,7 @@ import { useOperationKey } from '../../api/use-operation-key';
 const PAGE = '100';
 
 /** Under the person and their company, like every cached answer of theirs. */
-const setupKey = ({ identityId, organisationId }: ProjectScope) =>
+export const setupKey = ({ identityId, organisationId }: ProjectScope) =>
   ['set-up', identityId, organisationId] as const;
 
 interface Page<T> {
