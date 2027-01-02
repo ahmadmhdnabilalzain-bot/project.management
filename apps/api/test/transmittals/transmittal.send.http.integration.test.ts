@@ -245,6 +245,19 @@ describe('a transmittal sent by hand', () => {
       expect(response.statusCode, response.body).toBe(403);
     },
   );
+
+  it('is corrected by its sender alone, not by a company that received it', async () => {
+    const sent = (await send('manager', manual())).json<TransmittalDetail>();
+    // The consultant received it and may send the same file back.
+    const back = manual(IDS.contractor);
+
+    const refused = await send('resident', { ...back, correctsTransmittalId: sent.id });
+    const allowed = await send('resident', back);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+    expect(allowed.statusCode, allowed.body).toBe(201);
+  });
 });
 
 describe('a transmittal sent from a list', () => {
