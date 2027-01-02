@@ -2,6 +2,7 @@ import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import {
   ApprovedMaterialRegistry,
@@ -82,6 +83,7 @@ import { StockService } from './stock.service.js';
           moneyGuard,
           audit,
           clock: systemClock,
+          outbox: new Outbox(),
         }),
     },
     {

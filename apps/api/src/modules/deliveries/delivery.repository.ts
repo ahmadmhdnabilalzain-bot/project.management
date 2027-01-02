@@ -5,6 +5,7 @@ import {
   deliveries,
   deliveryLines,
   participants,
+  projects,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
@@ -219,5 +220,13 @@ export class DeliveryRepository {
       )
       .limit(1);
     return rows.length > 0;
+  }
+
+  async projectName(tx: TenantTransaction, projectId: string): Promise<string> {
+    const [row] = await tx
+      .select({ name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return row?.name ?? '';
   }
 }

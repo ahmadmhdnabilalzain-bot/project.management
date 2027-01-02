@@ -13,6 +13,7 @@ export function meetingNoticeDelivery(
   database: Database,
   tenantId: string,
   projectId: string,
+  eventPrefix = 'meeting',
 ) {
   const keys = new InMemoryEventKeys();
   keys.rotateTo('k1');
@@ -33,7 +34,8 @@ export function meetingNoticeDelivery(
     }>(
       `select id, event_type, aggregate_type, aggregate_id, payload,
           jsonb_build_object('type', actor_type, 'id', actor_id) as actor
-         from outbox_event where event_type like 'meeting%' order by seq`,
+         from outbox_event where event_type like $1 order by seq`,
+      [`${eventPrefix}%`],
     );
     for (const event of rows) {
       const envelope = await signedEnvelopeFor(consumer.name, keys, {

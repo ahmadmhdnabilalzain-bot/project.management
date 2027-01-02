@@ -1,4 +1,5 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
+import { deliveryLineQuarantinedV1 } from './deliveries/line-quarantined.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
@@ -77,6 +78,7 @@ export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-remind
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
+export { deliveryLineQuarantinedV1 } from './deliveries/line-quarantined.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -111,6 +113,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressNodeCertifiedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
+  deliveryLineQuarantinedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,

@@ -25,6 +25,8 @@ import { chatNotifications } from './chat/chat.notifications.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
+import { describeDeliveries } from './deliveries/delivery.describe.js';
+import { goodsQuarantinedNotification } from './deliveries/delivery.notifications.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
@@ -68,6 +70,7 @@ export function notificationSources(
       workflowRecordClosed,
       workflowRecordWithdrawn,
       blockerRaisedNotification(logger),
+      goodsQuarantinedNotification(),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
       companyAdministratorInvitedNotification,
@@ -82,6 +85,7 @@ export function notificationSources(
         ...new Set([
           'blocker',
           'chat_conversation',
+          'delivery',
           'meeting',
           'meeting_series',
           'organisation',
@@ -93,6 +97,7 @@ export function notificationSources(
       [
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
+        ['delivery', describeDeliveries(database, logger)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['mir', describeInspections(database, logger)],

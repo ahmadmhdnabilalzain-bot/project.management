@@ -2,15 +2,17 @@
  * A received line and its material inspection (design §3.1): the storekeeper links the inspection,
  * and its result takes the goods into stock or quarantines them.
  */
-import type {
-  DeliveryLineState,
-  DisposeLineRequest,
-  InspectionChoiceList,
-  LinkInspectionRequest,
+import {
+  deliveryLineQuarantinedV1,
+  type DeliveryLineState,
+  type DisposeLineRequest,
+  type InspectionChoiceList,
+  type LinkInspectionRequest,
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
+import type { Outbox } from '../../platform/events/outbox.js';
 import type {
   MaterialDecision,
   MaterialInspectionFact,
@@ -41,6 +43,7 @@ export interface LineInspectionDependencies {
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
+  readonly outbox: Pick<Outbox, 'emit'>;
 }
 
 interface LineChange extends DeliveryChange {
@@ -213,6 +216,23 @@ export class LineInspectionService {
     }
     const action = approved ? 'delivery.line_accepted' : 'delivery.line_quarantined';
     await this.audit(tx, actor, row.id, action, { lineId: line.id });
+    if (!approved) await this.tellQuarantined(tx, row, line.id, actor);
+  }
+
+  private async tellQuarantined(
+    tx: TenantTransaction,
+    row: DeliveryRow,
+    lineId: string,
+    actor: Actor,
+  ): Promise<void> {
+    await this.deps.outbox.emit(tx, deliveryLineQuarantinedV1, {
+      aggregateId: row.id,
+      // The version the delivery gets when this change is written.
+      aggregateVersion: row.rowVersion + 1,
+      projectId: row.projectId,
+      actor: { type: 'user', id: actor.userId },
+      payload: { delivery_id: row.id, line_id: lineId, owner_org_id: row.ownerOrgId },
+    });
   }
 
   private async line(

@@ -189,8 +189,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   // Deliveries: the scope of the request, as the guard built it from the seat.
+  'modules/deliveries/delivery-line.controller.ts',
   'modules/deliveries/delivery.attachments.ts',
   'modules/deliveries/delivery.controller.ts',
+  'modules/deliveries/delivery.describe.ts',
+  'modules/deliveries/delivery.http.ts',
   'modules/deliveries/stock.controller.ts',
   'modules/quality/external-records/external-record.attachments.ts',
   'modules/quality/external-records/external-record.controller.ts',

@@ -13,10 +13,12 @@ import {
   stockBalanceListSchema,
   stockBalanceSchema,
   stockLedgerSchema,
+  notificationListSchema,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
+import { meetingNoticeDelivery } from './support/meeting-notices.js';
 import {
   Browser,
   closeAuthApps,
@@ -546,6 +548,83 @@ describe('a received line', () => {
     expect((await send(client, 'PUT', url, body, rowVersion)).statusCode).toBe(403);
     expect((await send(rival, 'PUT', url, body, rowVersion)).statusCode).toBe(404);
     expect((await send(storekeeper, 'PUT', url, body, rowVersion - 1)).statusCode).toBe(409);
+  });
+});
+
+describe('goods that fail inspection', () => {
+  const TITLE = 'Goods failed inspection';
+  const told = async (person: Person) => {
+    const response = await (await as(person)).request('GET', '/api/v1/me/notifications');
+    const { data } = notificationListSchema.parse(response.json());
+    return data.filter((item) => item.title === TITLE);
+  };
+
+  it('are told to the person who recorded the delivery, with a link to it', async () => {
+    const deliver = meetingNoticeDelivery(fixture, database, TENANT, PROJECT, 'delivery');
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await inspectionOf(materialId);
+    await ok(link(delivery, mir));
+    await decide(mir, 'rejected');
+    await deliver();
+
+    const notices = await told(storekeeper);
+    expect(notices.map((notice) => notice.record)).toContainEqual(
+      expect.objectContaining({
+        reference: delivery.ref,
+        deepLink: `/projects/${PROJECT}/deliveries/${delivery.id}`,
+      }),
+    );
+    for (const other of [consultant, client, rival]) expect(await told(other)).toEqual([]);
+  });
+
+  /** A delivery whose inspection is rejected; `before` runs between receipt and decision. */
+  async function rejected(
+    before: (delivery: Delivery) => Promise<unknown>,
+    linker: Person = storekeeper,
+  ) {
+    const deliver = meetingNoticeDelivery(fixture, database, TENANT, PROJECT, 'delivery');
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await inspectionOf(materialId);
+    await before(delivery);
+    await ok(link(delivery, mir, linker));
+    await decide(mir, 'rejected');
+    await deliver();
+    const { rows } = await run('select recipient_user_id from notification where record_id = $1', [
+      delivery.id,
+    ]);
+    return rows.map((row: { recipient_user_id: string }) => row.recipient_user_id);
+  }
+  const recordedBy = (delivery: Delivery, person: Person) =>
+    run('update deliveries set created_by = $2 where id = $1', [delivery.id, person.userId]);
+
+  it('tell nobody when the recorder linked the rejected inspection', async () => {
+    const deliver = meetingNoticeDelivery(fixture, database, TENANT, PROJECT, 'delivery');
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await inspectionOf(materialId);
+    await decide(mir, 'rejected');
+    await ok(link(delivery, mir));
+    await deliver();
+    const { rows } = await run('select id from notification where record_id = $1', [delivery.id]);
+    expect(rows).toEqual([]);
+  });
+
+  it('tell nobody of another company, whatever the record says of its recorder', async () => {
+    expect(await rejected((delivery) => recordedBy(delivery, client))).toEqual([]);
+  });
+
+  it('tell nobody who no longer reads deliveries', async () => {
+    try {
+      const told = await rejected(
+        () => unlimited(storekeeper, 'quantity_surveyor'),
+        manager, // The recorder may no longer link, so a colleague does.
+      );
+      expect(told).toEqual([]);
+    } finally {
+      await unlimited(storekeeper, 'storekeeper');
+    }
   });
 });
 

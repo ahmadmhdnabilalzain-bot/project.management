@@ -17,6 +17,8 @@ recording company, holder and approved material.
 | `delivery.input.ts`           | What may be named on a delivery, and the check of it     |
 | `delivery.views.ts`           | The shapes a screen reads and the rows a request becomes |
 | `delivery.repository.ts`      | Storage, narrowed by the reader's scope                  |
+| `delivery.notifications.ts`   | Who is told that goods failed inspection                 |
+| `delivery.describe.ts`        | What a notice shows of a delivery                        |
 | `delivery.controller.ts`      | The routes, idempotency and versions                     |
 | `delivery-line.controller.ts` | The routes of one received line                          |
 | `delivery.http.ts`            | What the two controllers share                           |
