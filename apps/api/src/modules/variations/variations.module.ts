@@ -31,6 +31,8 @@ import { DeviationService } from './deviation/deviation.service.js';
 import { deviationRegistration } from './deviation/deviation.registration.js';
 import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
 import { DeviationWorkflow } from './deviation/deviation.workflow.js';
+import { SubcontractVariationController } from './subcontract/subcontract.controller.js';
+import { SubcontractVariationService } from './subcontract/subcontract.service.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -54,6 +56,7 @@ import { VariationService } from './variation.service.js';
     DeviationController,
     DeviationCostController,
     EotController,
+    SubcontractVariationController,
   ],
   providers: [
     VariationPriceStore,
@@ -236,6 +239,12 @@ import { VariationService } from './variation.service.js';
         records: VariationRecords,
         assessment: DeviationAssessmentService,
       ) => new DeviationCostService({ decisions, records, assessment }),
+    },
+    {
+      provide: SubcontractVariationService,
+      inject: [VariationDecisions, VariationRecords],
+      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
+        new SubcontractVariationService({ decisions, records }),
     },
     {
       provide: VariationReads,

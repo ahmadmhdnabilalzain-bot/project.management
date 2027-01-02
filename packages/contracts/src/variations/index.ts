@@ -6,4 +6,6 @@ export * from './deviation-schemas.js';
 export * from './problem-codes.js';
 export * from './routes.js';
 export * from './schemas.js';
+export * from './subcontract-routes.js';
+export * from './subcontract-schemas.js';
 export * from './values.js';

@@ -29,10 +29,14 @@ export type VariationAuditAction =
   | 'deviation.chain_restarted'
   | 'deviation.cost_set'
   | 'deviation.cost_read'
-  | 'deviation.cost_refused';
+  | 'deviation.cost_refused'
+  | 'subcontract_variation.created'
+  | 'subcontract_variation.updated'
+  | 'subcontract_variation.withdrawn';
 
 const recordTypeOf = (action: VariationAuditAction) => {
   if (action.startsWith('approval_policy')) return 'contract';
+  if (action.startsWith('subcontract_variation')) return 'subcontract_variation';
   return action.startsWith('deviation.') ? 'deviation' : 'variation';
 };
 
