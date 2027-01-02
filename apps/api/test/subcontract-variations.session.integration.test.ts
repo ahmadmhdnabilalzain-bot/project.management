@@ -10,6 +10,7 @@ import {
   call,
   contractId,
   database,
+  fixture,
   nameOf,
   PROJECT,
   run,
@@ -18,6 +19,7 @@ import {
   who,
   type Who,
 } from './support/variation-session.js';
+import { waitForLockWait } from './support/lock-wait.js';
 import { addParty, insertHeader } from './support/contract-fixtures.js';
 
 useVariationWorld();
@@ -37,6 +39,7 @@ const OUTSIDERS: readonly Who[] = [
 const SENTINEL = 'Ashlar cladding 7654321';
 
 let subcontractId: string;
+let subcontractor: string;
 const url = (contract = subcontractId) => `${BASE}/contracts/${contract}/subcontract-variations`;
 const body = {
   titleEn: SENTINEL,
@@ -58,6 +61,7 @@ beforeAll(async () => {
      values ($1, $2, $3, $4, 'domestic_subcontractor', 'record_only', 'active')`,
     [participantId, TENANT, PROJECT, organisationId],
   );
+  subcontractor = participantId;
   // Made as production makes one: by the employer, in its own scope, header before parties.
   subcontractId = randomUUID();
   const scope = { tenantId: TENANT, projectId: PROJECT, participantId: who.surveyor.participantId };
@@ -123,6 +127,96 @@ describe('the main contractor', () => {
 
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'VARIATION_CONTRACT_KIND_NOT_SUPPORTED' });
+  });
+});
+
+describe('what a person types', () => {
+  it('refuses_a_control_character_in_the_description', async () => {
+    const response = await call(who.surveyor, 'POST', url(), {
+      body: { ...body, description: 'a\u0000b' },
+    });
+
+    expect(response.statusCode, response.body).toBe(400);
+    const lines = await call(who.surveyor, 'POST', url(), {
+      body: { ...body, description: 'one\r\ntwo' },
+    });
+    expect(lines.json<SubcontractVariation>().description).toBe('one\ntwo');
+  });
+
+  it('takes_an_amount_in_a_title_only_the_two_parties_read', async () => {
+    const response = await call(who.surveyor, 'POST', url(), {
+      body: { ...body, titleEn: 'Extra blockwork AED 500' },
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+  });
+});
+
+describe('a record of one subcontract', () => {
+  it('is_not_found_or_listed_under_another', async () => {
+    const other = randomUUID();
+    const scope = {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: who.surveyor.participantId,
+    };
+    await database.withScope(scope, async (tx) => {
+      await insertHeader(tx, other, { kind: 'subcontract', parent: contractId });
+      await addParty(tx, other, who.surveyor.participantId, 'employer');
+      await addParty(tx, other, subcontractor, 'contractor');
+    });
+    const made = await draft();
+
+    const read = await call(who.surveyor, 'GET', `${url(other)}/${made.id}`);
+    const listed = await call(who.surveyor, 'GET', url(other));
+
+    expect(read.statusCode, read.body).toBe(404);
+    expect(listed.json<SubcontractVariationList>().items).toEqual([]);
+    expect(listed.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('the answer a key keeps', () => {
+  it('holds_no_words_of_the_record_and_is_still_replayed', async () => {
+    const key = randomUUID();
+
+    const first = await call(who.surveyor, 'POST', url(), { body, key });
+    const again = await call(who.surveyor, 'POST', url(), { body, key });
+    expect(first.statusCode, first.body).toBe(201);
+
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(again.json()).toEqual(first.json());
+    const kept = await run(
+      `select count(*)::int as n from idempotency_key k where to_jsonb(k)::text like $1`,
+      [`%${SENTINEL}%`],
+    );
+    expect(kept.rows).toEqual([{ n: 0 }]);
+  });
+});
+
+describe('two changes at once', () => {
+  it('keeps_one_and_calls_the_other_stale', async () => {
+    const { id } = await draft();
+    const change = (days: number) =>
+      call(who.surveyor, 'PATCH', `${url()}/${id}`, {
+        body: { timeEffectDaysClaimed: days },
+        version: 1,
+      });
+    // The row is held until both requests have read it or queued for it, so that they overlap.
+    const holder = await fixture.adminPool.connect();
+    let answers;
+    try {
+      await holder.query('begin');
+      await holder.query('select 1 from subcontract_variations where id = $1 for update', [id]);
+      const sent = Promise.all([change(1), change(2)]);
+      await waitForLockWait(fixture.adminPool, sent, { sessions: 2 });
+      await holder.query('commit');
+      answers = await sent;
+    } finally {
+      holder.release();
+    }
+
+    expect(answers.map((one) => one.statusCode).sort()).toEqual([200, 409]);
   });
 });
 

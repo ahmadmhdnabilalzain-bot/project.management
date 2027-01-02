@@ -19,15 +19,21 @@ import { z } from 'zod';
 import { AuthorisedInService } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { VariationCommands } from '../variation.commands.js';
+import {
+  VariationCommands,
+  type VariationCommand,
+  type VariationRoute,
+} from '../variation.commands.js';
 import { send, variationRequest } from '../variation.http.js';
 import { SubcontractVariationService } from './subcontract.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
+const idOnly = z.object({ id: z.uuid() });
 const CURSOR = instantList('subcontract-variations', 'createdAt asc,id asc');
 /** The record holds the price of a change between two companies: nothing between them keeps it. */
 const NO_STORE = 'no-store';
@@ -101,11 +107,12 @@ export class SubcontractVariationController {
       status: 201,
       permission: 'variation:create',
     } as const;
-    return send(
+    return this.command(
       reply,
-      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
-        this.records.create(tx, caller, contractId, body),
-      ),
+      { caller, scope, headers: request.headers },
+      route,
+      contractId,
+      (tx) => this.records.create(tx, caller, contractId, body),
     );
   }
 
@@ -143,9 +150,12 @@ export class SubcontractVariationController {
       status: 200,
       permission: 'variation:edit',
     } as const;
-    return send(
+    return this.command(
       reply,
-      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
+      { caller, scope, headers: request.headers },
+      route,
+      contractId,
+      (tx) =>
         this.records.withdraw(
           tx,
           caller,
@@ -153,8 +163,30 @@ export class SubcontractVariationController {
           id,
           parseIfMatch(request.headers['if-match']),
         ),
-      ),
     );
+  }
+
+  /**
+   * The record is private to two companies, so the answer a key keeps names it and holds none of
+   * its words. The first answer and a replay both read it again, by who may read it now.
+   */
+  private async command(
+    reply: FastifyReply,
+    command: VariationCommand,
+    route: VariationRoute,
+    contractId: string,
+    work: (tx: TenantTransaction) => Promise<SubcontractVariation>,
+  ): Promise<unknown> {
+    const { response, replayed } = await this.commands.run(command, route, async (tx) => {
+      const { id, rowVersion } = await work(tx);
+      return { id, rowVersion };
+    });
+    const { id } = idOnly.parse(response.body);
+    const record = await this.database.withScope(command.scope, (tx) =>
+      this.records.get(tx, command.caller, contractId, id),
+    );
+    reply.header('cache-control', NO_STORE);
+    return send(reply, { response: { ...response, body: record }, replayed });
   }
 }
 
