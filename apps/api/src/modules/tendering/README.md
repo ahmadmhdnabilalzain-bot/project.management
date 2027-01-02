@@ -37,6 +37,15 @@ company from the session, never from the request.
   answer (a colleague gets `403` and nothing changes), and the audit event is written. A write route names its
   permission in `@BidderRoute`; without one the guard opens reads only.
 
+## Closing at the deadline
+
+`closing/closing.job.ts` runs every minute: as `pm_timer` it lists the issued tenders that are due,
+then calls `close_due_tender()` in each one's project. The function does nothing before the
+deadline by the database clock, so calling it early or twice is harmless. It moves the tender to
+`closed`, lapses the invitations nobody answered (not for a subcontract tender) and the job audits
+`tender.closed`. A tender that stays `issued` after its deadline: look for `tendering.closing` in
+the worker's log; it needs `WORKFLOW_TIMERS=on`. No bid is accepted late whatever the job does.
+
 ## The sealed bid
 
 `PUT .../bid/draft`, `POST .../bid/submit`, `POST .../bid/withdraw` and `GET .../bid` are the

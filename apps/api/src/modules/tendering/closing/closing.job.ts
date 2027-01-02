@@ -32,7 +32,8 @@ export type ListDueTenders = (limit: number) => Promise<readonly DueTender[]>;
 /** The listing as `pm_timer` runs it. */
 export const listDueTendersAs =
   (pool: Pick<Pool, 'query'>): ListDueTenders =>
-  async (limit) => (await pool.query<DueTender>(DUE_TENDERS_SQL, [limit])).rows;
+  async (limit) =>
+    (await pool.query<DueTender>(DUE_TENDERS_SQL, [limit])).rows;
 
 export interface ClosingDependencies {
   readonly database: Pick<Database, 'withScope'>;
