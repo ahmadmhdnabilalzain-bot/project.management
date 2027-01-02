@@ -91,6 +91,16 @@ export function ContractIcon({ className = small }: IconProps) {
   );
 }
 
+/** Lines of a bill: numbers, words and a total under a rule. */
+export function BillIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4h16v16H4z" />
+      <path d="M8 8h.01M11 8h5M8 12h.01M11 12h5M11 16h5" />
+    </Svg>
+  );
+}
+
 /** A bill with its lines: a payment claim. */
 export function ClaimIcon({ className = small }: IconProps) {
   return (

@@ -80,6 +80,9 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
+  // The bill of quantities, in the scope of the caller.
+  'modules/boq/boq.commands.ts',
+  'modules/boq/boq.controller.ts',
   // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
   'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
@@ -91,6 +94,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/contracts/contract.controller.ts',
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
+  'modules/boq/demo-seed.ts',
   'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
@@ -419,6 +423,7 @@ const PARTY_BINDING_FILES = [
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
   // The demo contracts: the employer of each contract, derived from its participant rows.
+  'modules/boq/demo-seed.ts',
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',

@@ -15,6 +15,15 @@ export type TextColumnDeclaration =
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
   'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'boq_bill.title': { guardedBy: 'createBoqBillSchema: typedLine' },
+  'boq_item.description_ar': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
+  'boq_item.description_en': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
+  'boq_item.item_no': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
+  'boq_item.kind': { notFreeText: 'CHECK list' },
+  'boq_item.unit': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
+  'boq_revision.status': { notFreeText: 'CHECK list' },
+  'boq_section.code': { guardedBy: 'boq.import textFaults' },
+  'boq_section.title': { guardedBy: 'boq.import textFaults' },
   'closeout_item.category': { notFreeText: 'CHECK list' },
   'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
   'closeout_item.not_applicable_reason': {

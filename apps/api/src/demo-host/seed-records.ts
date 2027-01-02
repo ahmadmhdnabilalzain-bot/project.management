@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date, payment claims and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date, payment claims, responsibility matrix and bill of quantities of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -13,6 +13,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Principal } from '@pm/policy';
 import { and, eq, max } from 'drizzle-orm';
 import { AppModule } from '../app.module.js';
+import { seedDemoBoq } from '../modules/boq/demo-seed.js';
 import { loadConfig } from '../config/index.js';
 import {
   ContractDates,
@@ -105,8 +106,16 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
+    await seedDemoBoq(
+      {
+        database,
+        grants: app.get(RecordGrantService, { strict: false }),
+        audit: app.get(AuditWriter, { strict: false }),
+      },
+      { tenantId, projectId, actorId, organisationId: mainContractorOrgId },
+    );
     process.stdout.write(
-      'Demo calendar, contracts, dates, claims and responsibilities are there.\n',
+      'Demo calendar, contracts, dates, claims, responsibilities and bill of quantities are there.\n',
     );
   } finally {
     await app.close();
