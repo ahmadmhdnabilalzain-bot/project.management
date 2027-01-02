@@ -99,6 +99,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // A company's own books: each binds the organisation of the company route the guard allowed.
+  'modules/company-accounts/account.service.ts',
+  'modules/company-accounts/books.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
   // Reads across one company's papers, in that company's scope from the company guard.
@@ -407,6 +410,7 @@ const PARTY_BINDING_FILES = [
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
+  'modules/company-accounts/books-actor.ts',
   'modules/staff-documents/company-actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',

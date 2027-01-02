@@ -38,7 +38,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   emergency_plan
   envlog
   eot_claim
-  erp
   evidence
   evm
   facility_asset
@@ -56,7 +55,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   incident_action
   incident_cost
   insurance_policy
-  journal
   jv_venture
   labtest
   landed_cost
@@ -76,7 +74,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   payment
   payroll
   pdc
-  period
   periodic_report
   plant
   plant_certificate

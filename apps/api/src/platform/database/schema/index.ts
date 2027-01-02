@@ -260,3 +260,4 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export { companyBooks, ledgerAccounts } from '../../../modules/company-accounts/books.schema.js';

@@ -78,6 +78,12 @@ export const PRODUCT_MODULES = {
     resources: ['chat_channel', 'chat_dm', 'chat_hold', 'chat_message'],
     recordTypes: ['chat_conversation', 'chat_message'],
   },
+  'company-accounts': {
+    kind: 'switchable',
+    requires: [],
+    resources: ['erp', 'journal', 'period'],
+    recordTypes: ['company_books', 'ledger_account'],
+  },
   contracts: {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],
