@@ -1,4 +1,4 @@
-import { absentDimensions, type AbsentDimensions, NOTHING_ABSENT } from './dimensionless.js';
+import { NOTHING_WAIVED, waivedDimensions, type WaivedDimensions } from './dimensionless.js';
 import { disciplineKey } from './discipline.js';
 import { SEPARATION_OF_DUTIES_PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
@@ -63,8 +63,8 @@ const holdsDiscipline = (limits: readonly string[], discipline: string): boolean
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
  * confidentiality (A8). Shared by every caller, so clearances and workflow
- * assignees are judged exactly like any other action. `absent` names what a declared
- * record type lacks by nature, which skips A3, A4 or both, and nothing else.
+ * assignees are judged exactly like any other action. `waived` is set only for a
+ * declared record type without one or both dimensions, and touches A3 and A4 alone.
  */
 function applicabilityFailure(
   principal: Principal,
@@ -72,7 +72,7 @@ function applicabilityFailure(
   role: RoleDefinition,
   resource: ResourceContext,
   provisionalParty: boolean,
-  absent: AbsentDimensions,
+  waived: WaivedDimensions,
 ): Failure | null {
   if (!scopeApplies(assignment, resource)) return ReasonCode.OutOfScope;
   if (!partyOk(role, principal)) return ReasonCode.PartyRoleMismatch;
@@ -84,7 +84,7 @@ function applicabilityFailure(
   const disciplines = assignment.disciplines ?? [];
   if (
     disciplines !== 'all' &&
-    !absent.discipline &&
+    !waived.discipline &&
     (disciplines.length > 0 || role.abac.includes('A3'))
   ) {
     if (resource.discipline === undefined || !holdsDiscipline(disciplines, resource.discipline)) {
@@ -92,7 +92,7 @@ function applicabilityFailure(
     }
   }
   const prefixes = assignment.locationPrefixes ?? [];
-  if (prefixes !== 'all' && !absent.location && (prefixes.length > 0 || role.abac.includes('A4'))) {
+  if (prefixes !== 'all' && !waived.location && (prefixes.length > 0 || role.abac.includes('A4'))) {
     if (!locationOk(prefixes, resource.locationPath)) return ReasonCode.LocationOutOfScope;
   }
   if (
@@ -116,7 +116,7 @@ function holdsRoleHere(
     return (
       role !== undefined &&
       a.roleId === roleId &&
-      applicabilityFailure(principal, a, role, resource, provisionalParty, NOTHING_ABSENT) === null
+      applicabilityFailure(principal, a, role, resource, provisionalParty, NOTHING_WAIVED) === null
     );
   });
 }
@@ -146,7 +146,7 @@ function evaluate(
     role,
     resource,
     provisionalParty,
-    absentDimensions(resource, permission),
+    waivedDimensions(resource, permission),
   );
   if (inapplicable !== null) return inapplicable;
   if (OWNER_ONLY_RESOURCES.has(split(permission).resource)) {

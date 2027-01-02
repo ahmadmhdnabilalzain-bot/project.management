@@ -7,6 +7,7 @@ import {
   VARIATION_PROBLEM_CODES,
   type VariationProblemCode,
 } from '@pm/contracts';
+import { sqlStateOf } from '../../platform/database/pg-errors.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 
 type Code = ProblemCode | ContractProblemCode | VariationProblemCode;
@@ -90,8 +91,5 @@ export const policyNotEntered = () =>
  * its parameters, and an error is logged.
  */
 export const redactedMoneyError = (error: unknown): Error => {
-  const code = (error as { cause?: { code?: unknown }; code?: unknown }).cause?.code;
-  return new Error(
-    `A variation figure could not be stored (${typeof code === 'string' ? code : 'unknown'}).`,
-  );
+  return new Error(`A variation figure could not be stored (${sqlStateOf(error) ?? 'unknown'}).`);
 };

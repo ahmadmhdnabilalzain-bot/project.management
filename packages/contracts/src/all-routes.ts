@@ -18,6 +18,7 @@ import {
 } from './routes.js';
 import { SIGNATURE_CHECKING_ROUTES } from './signatures/checking.js';
 import { SIGNATURE_ROUTES } from './signatures/signing.js';
+import { STAMP_ROUTES } from './signatures/stamps.js';
 import { WORKFLOW_ROUTES } from './workflow/decision.js';
 
 /**
@@ -33,6 +34,7 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...AUTH_ROUTES,
   ...SIGNATURE_ROUTES,
   ...SIGNATURE_CHECKING_ROUTES,
+  ...STAMP_ROUTES,
   ...WORKFLOW_ROUTES,
   ...ASSISTANT_ROUTES,
   ...ASSISTANT_CHAT_ROUTES,
