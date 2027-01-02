@@ -28,3 +28,10 @@ export const placeTaken = (): DomainError =>
 
 export const alreadyPlaced = (): DomainError =>
   new DomainError(PROBLEM_CODES.stampAlreadyPlaced, 409, 'This stamp already stands on this page.');
+
+export const noMoreStamps = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.stampPlaceTaken,
+    422,
+    'This revision holds as many stamps as a drawing takes.',
+  );

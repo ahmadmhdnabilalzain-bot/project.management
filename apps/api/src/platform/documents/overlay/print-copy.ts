@@ -19,7 +19,7 @@ import fontkit from '@pdf-lib/fontkit';
 import qrcode from 'qrcode-generator';
 import { getDocumentProxy } from 'unpdf';
 import { drawnBoxes } from './drawn-boxes.js';
-import { drawStamp, type SheetStamp, stampsOfPage } from './draw-stamps.js';
+import { drawStamp, type SheetStamp, stampEmbedder } from './draw-stamps.js';
 import { emptyBand } from './empty-band.js';
 import { OverlayError } from './errors.js';
 import { frameOf, load } from './load.js';
@@ -220,13 +220,14 @@ export async function printCopy(job: PrintJob): Promise<PrintCopy> {
   );
   const block = { width: QR_SIDE + GUTTER + text, height: BLOCK_HEIGHT };
   let stripPages = 0;
+  const stampsOfPage = stampEmbedder(document, stamps);
   const [first] = pages;
   if (first === undefined) throw new OverlayError('NOT_CANONICAL');
   // Read before any page grows.
   const sheet = frameOf(first).shown;
   for (const [index, page] of pages.entries()) {
     const { shown } = frameOf(page);
-    const placed = await stampsOfPage(document, stamps, index + 1, shown);
+    const placed = await stampsOfPage(index + 1, shown);
     const taken = drawn[index]?.concat(placed.map((stamp) => stamp.place));
     let place = taken === undefined ? undefined : emptyBand(shown, block, taken);
     const strip = place === undefined;

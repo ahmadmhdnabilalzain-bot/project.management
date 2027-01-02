@@ -38,12 +38,16 @@ import { DRAWING_REVISION_RECORD_TYPE } from '../register/drawings.schema.js';
 import {
   alreadyPlaced,
   mayNotStamp,
+  noMoreStamps,
   onlyCurrentRevision,
   placeTaken,
   stampNotYours,
 } from './drawing-stamps.errors.js';
 import * as repository from './drawing-stamps.repository.js';
 import { covers, type PlacedBox, placedBox } from './stamp-box.js';
+
+/** Every print copy draws them all, so their number is bounded. */
+export const MAX_STAMPS_PER_REVISION = 40;
 
 export interface DrawingStampDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -146,9 +150,9 @@ export class DrawingStampService {
     const { revision, stamp } = await this.allowed(tx, caller, principal, target, request.stampId);
     const file = await canonicalFileOf(tx, this.deps.outbox, caller, revision);
     if (file?.sha256 !== place.sourceSha256) throw onlyCurrentRevision();
-    const onPage = (await repository.listStamps(tx, revision.id)).filter(
-      (row) => row.pageNo === request.page,
-    );
+    const placedAlready = await repository.listStamps(tx, revision.id);
+    if (placedAlready.length >= MAX_STAMPS_PER_REVISION) throw noMoreStamps();
+    const onPage = placedAlready.filter((row) => row.pageNo === request.page);
     if (onPage.some((row) => row.stampId === stamp.stampId)) throw alreadyPlaced();
     if (onPage.some((row) => covers(row, place.box))) throw placeTaken();
     const id = await repository.insertStamp(tx, {

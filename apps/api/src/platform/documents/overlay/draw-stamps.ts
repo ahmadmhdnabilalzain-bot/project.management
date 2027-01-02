@@ -15,6 +15,8 @@ export interface SheetStamp {
   readonly width: number;
   readonly height: number;
   readonly image: Uint8Array;
+  /** Names the picture: stamps with the same one share it in the file. */
+  readonly imageKey: string;
   readonly lines: readonly string[];
 }
 
@@ -33,27 +35,30 @@ const TEXT_SIZE = 7;
 const LINE_HEIGHT = 8.5;
 const PADDING = 2;
 
-/** The stamps of one page in the sheet's coordinates, from its bottom left corner. */
-export async function stampsOfPage(
-  document: PDFDocument,
-  stamps: readonly SheetStamp[],
-  page: number,
-  shown: Size,
-): Promise<ReadyStamp[]> {
-  return Promise.all(
-    stamps
-      .filter((stamp) => stamp.page === page)
-      .map(async (stamp) => ({
-        lines: stamp.lines,
-        image: await document.embedPng(stamp.image),
-        place: {
-          x: stamp.x * shown.width,
-          y: (1 - stamp.y - stamp.height) * shown.height,
-          width: stamp.width * shown.width,
-          height: stamp.height * shown.height,
-        },
-      })),
-  );
+/** Each picture goes into the file once, however many pages and places show it. */
+export function stampEmbedder(document: PDFDocument, stamps: readonly SheetStamp[]) {
+  const pictures = new Map<string, Promise<PDFImage>>();
+  const picture = ({ imageKey, image }: SheetStamp): Promise<PDFImage> => {
+    const known = pictures.get(imageKey) ?? document.embedPng(image);
+    pictures.set(imageKey, known);
+    return known;
+  };
+  /** The stamps of one page in the sheet's coordinates, from its bottom left corner. */
+  return (page: number, shown: Size): Promise<ReadyStamp[]> =>
+    Promise.all(
+      stamps
+        .filter((stamp) => stamp.page === page)
+        .map(async (stamp) => ({
+          lines: stamp.lines,
+          image: await picture(stamp),
+          place: {
+            x: stamp.x * shown.width,
+            y: (1 - stamp.y - stamp.height) * shown.height,
+            width: stamp.width * shown.width,
+            height: stamp.height * shown.height,
+          },
+        })),
+    );
 }
 
 /** One line, centred, made smaller until it fits the width. */

@@ -17,6 +17,7 @@ export async function sheetStamps(
     width: row.width,
     height: row.height,
     image: row.image,
+    imageKey: row.imageSha256,
     lines: [row.textEn, row.textAr, dubaiDateOf(row.appliedAt)],
   }));
 }

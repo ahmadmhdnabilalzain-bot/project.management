@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { createCanvas } from '@napi-rs/canvas';
 import type { DrawingStampList } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { printBusy } from '../../src/modules/document-control/register/drawing.errors.js';
 import { PRINT_COMPOSITOR } from '../../src/modules/document-control/register/print-compositor.js';
 import { PRINT_SLOTS } from '../../src/modules/document-control/register/print-slots.js';
+import { MAX_STAMPS_PER_REVISION } from '../../src/modules/document-control/stamps/drawing-stamps.service.js';
 import { INK_PROBE } from '../../src/modules/document-control/stamps/ink-probe.token.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { createInkProbe } from '../../src/platform/documents/ocr/index.js';
 import { createOverlayCompositor } from '../../src/platform/documents/overlay/sandbox.js';
 import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
+import { companyStamps, picture, type Stamped } from '../support/company-stamps.js';
 import {
   closeAuthApps,
   startAuthApp,
@@ -37,7 +38,9 @@ let people: ReturnType<typeof seatsOn>;
 /** Whether the line for reading and drawing files is full. */
 let busy = false;
 
-const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+const run = <T extends object = Record<string, unknown>>(text: string, values: unknown[] = []) =>
+  fixture.adminPool.query<T>(text, values);
+const { stampOf, behind } = companyStamps(TENANT, () => fixture);
 
 const { signedIn, post, issued } = issuedDrawings({
   tenantId: TENANT,
@@ -54,66 +57,6 @@ const fresh = (role?: string) =>
 const EMPTY = { page: 1, x: 0.3, y: 0.3 };
 const ELSEWHERE = { page: 1, x: 0.6, y: 0.5 };
 const ON_THE_FRAME = { page: 1, x: 0.05, y: 0.3 };
-
-function picture(): Buffer {
-  const canvas = createCanvas(100, 80);
-  const pen = canvas.getContext('2d');
-  pen.strokeStyle = '#123a7a';
-  pen.lineWidth = 6;
-  pen.strokeRect(3, 3, 94, 74);
-  return canvas.toBuffer('image/png');
-}
-
-interface Stamped {
-  readonly stampId: string;
-}
-
-/** A stamp of the person's company, in use, that the person may apply unless told otherwise. */
-async function stampOf(
-  { person }: SignedIn,
-  options: {
-    status?: string;
-    signatory?: boolean;
-    textEn?: string;
-    revoked?: 'asked' | 'version';
-  } = {},
-): Promise<Stamped> {
-  const stampId = randomUUID();
-  const owner = [TENANT, person.organisationId];
-  await run(
-    `insert into org_stamp (id, tenant_id, owner_org_id, purpose, name, status, created_by)
-     values ($1, $2, $3, 'submission', 'Submission stamp', $4, $5)`,
-    [stampId, ...owner, options.status ?? 'active', person.userId],
-  );
-  await run(
-    `insert into org_stamp_version (tenant_id, owner_org_id, stamp_id, version_no, image,
-       image_sha256, text_en, text_ar, created_by)
-     values ($1, $2, $3, 1, $4, encode(sha256($4), 'hex'), $5, 'ختم', $6)`,
-    [...owner, stampId, picture(), options.textEn ?? 'Alpha Contracting LLC', person.userId],
-  );
-  if (options.signatory !== false) {
-    await run(
-      `insert into org_stamp_signatory (tenant_id, owner_org_id, stamp_id, user_id, role_label,
-         authorised_by)
-       values ($1, $2, $3, $4, 'Document controller', $5)`,
-      [...owner, stampId, person.userId, randomUUID()],
-    );
-  }
-  if (options.revoked === 'asked') {
-    await run(`update org_stamp set revoke_requested_by = $2 where id = $1`, [
-      stampId,
-      randomUUID(),
-    ]);
-  }
-  if (options.revoked === 'version') {
-    await run(
-      `update org_stamp_version set status = 'revoked', revoke_reason = 'compromised',
-         revoke_effective_from = now() where stamp_id = $1`,
-      [stampId],
-    );
-  }
-  return { stampId };
-}
 
 const stampsAt = (at: string) => `${at}/stamps`;
 
@@ -139,7 +82,8 @@ async function published() {
 }
 
 const rows = async (revisionId: string) =>
-  (await run(`select * from drawing_stamps where revision_id = $1`, [revisionId])).rows;
+  (await run<{ id: string }>(`select * from drawing_stamps where revision_id = $1`, [revisionId]))
+    .rows;
 
 const audited = async (revisionId: string) =>
   (
@@ -205,7 +149,11 @@ describe('placing a company stamp by hand', () => {
 
     expect(answer.statusCode, answer.body).toBe(201);
     const [own] = (await list(author, drawing)).items;
-    expect(own).toMatchObject({ page: 1, purpose: 'submission', appliedBy: expect.any(String) });
+    expect(own).toMatchObject({
+      page: 1,
+      purpose: 'submission',
+      appliedBy: expect.any(String) as string,
+    });
     expect(own?.x).toBeCloseTo(EMPTY.x);
     expect(own?.width).toBeCloseTo(128 / 842);
     expect(own?.height).toBeCloseTo(102 / 595);
@@ -334,34 +282,6 @@ describe('placing a company stamp by hand', () => {
     expect((await place(outsider, drawing, stamp)).statusCode).toBe(404);
   });
 
-  /** Somebody else changes a thing and has not committed when the stamp is being placed. */
-  async function behind(
-    change: (query: (text: string) => Promise<unknown>) => Promise<void>,
-    act: () => ReturnType<typeof place>,
-  ) {
-    const other = await fixture.adminPool.connect();
-    try {
-      await other.query('begin');
-      await change((text) => other.query(text));
-      const placing = act();
-      await vi.waitFor(
-        async () => {
-          const waiting = await run(
-            `select 1 from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`,
-          );
-          expect(waiting.rowCount).toBeGreaterThan(0);
-        },
-        { timeout: 15_000, interval: 50 },
-      );
-      await other.query('commit');
-      return await placing;
-    } finally {
-      await other.query('rollback');
-      other.release();
-    }
-  }
-
   it('sees a signatory taken off while the stamp was being placed', async () => {
     const { author, drawing } = await published();
     const { stampId } = await stampOf(author);
@@ -394,6 +314,27 @@ describe('placing a company stamp by hand', () => {
 
     refused(answer, 422, 'REVISION_STATE_INVALID');
     expect(await rows(drawing.revisionId)).toEqual([]);
+  });
+
+  it('takes no more than its number of stamps', async () => {
+    const { author, drawing } = await published();
+    const first = await stampOf(author);
+    expect((await place(author, drawing, first)).statusCode).toBe(201);
+    // The others stand on further pages, which the sheet does not have: only their number counts.
+    await run(
+      `insert into drawing_stamps (tenant_id, project_id, revision_id, org_id, stamp_id,
+         stamp_version_id, purpose, image, image_sha256, text_en, text_ar, source_sha256, page_no,
+         x, y, width, height, applied_by)
+       select tenant_id, project_id, revision_id, org_id, stamp_id, stamp_version_id, purpose,
+         image, image_sha256, text_en, text_ar, source_sha256, page, x, y, width, height,
+         applied_by
+       from drawing_stamps, generate_series(2, $2::int) page where revision_id = $1`,
+      [drawing.revisionId, MAX_STAMPS_PER_REVISION],
+    );
+    const other = await stampOf(author, { purpose: 'review' });
+
+    refused(await place(author, drawing, other, ELSEWHERE), 422, 'STAMP_PLACE_TAKEN');
+    expect(await rows(drawing.revisionId)).toHaveLength(MAX_STAMPS_PER_REVISION);
   });
 
   it('refuses at once when too many files are already being drawn', async () => {
@@ -431,7 +372,7 @@ describe('placing a company stamp by hand', () => {
         page_no, x, y, width, height, applied_by)
       select tenant_id, project_id, revision_id, org_id, stamp_id, stamp_version_id, purpose,
         image, image_sha256, text_en, text_ar, source_sha256, 2, x, y, width, height, applied_by
-      from drawing_stamps where id = '${String(row?.['id'])}'`;
+      from drawing_stamps where id = '${row?.id ?? ''}'`;
     // Another company that holds the drawing reads the row and may not write one in its name.
     await expect(as(reviewer.person.organisationId, forged)).rejects.toMatchObject({
       cause: { code: '42501' },
