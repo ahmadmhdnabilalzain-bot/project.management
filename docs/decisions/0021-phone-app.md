@@ -44,8 +44,10 @@ PKCE in the system browser; our own small queue for unsent work, not a database 
 - **Positive:** one app to release; the server's rules apply unchanged; nothing new to run.
 - **Negative:** a second way into the API to secure and test; a token on the phone that lives up to 30
   days; no sending while the app is closed.
-- **Follow-ups:** realm change and its check on the pinned Keycloak (whether refresh rotation can be set
-  without affecting the web client is **unverified**); an administrator's "end this person's phone
-  sessions"; the threat model's row for the phone; push and store publishing as separate decisions.
+- **Follow-ups:** the realm change and its check on the pinned Keycloak. Refresh rotation is a setting
+  of the whole realm and is already on (`pm-dev-realm.json`), so it applies to the phone too: a lost
+  refresh reply costs the sign-in, never unsent work. `offline_access` withheld explicitly from every
+  other client; a test that ending a person's phone sessions ends the offline tokens; the threat
+  model's row for the phone; push and store publishing as separate decisions.
 - **Revisit when:** edits on the phone become common enough that conflicts are routine, or a client
   needs two installations in one app.
