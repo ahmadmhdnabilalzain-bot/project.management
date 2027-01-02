@@ -9,9 +9,17 @@ const tableOf = (onPrice: boolean) => (onPrice ? boqReviewPriceComment : boqRevi
 export type StoredComment = typeof boqReviewComment.$inferSelect & { readonly onPrice: boolean };
 export type NewComment = typeof boqReviewComment.$inferInsert;
 
-export async function commentsOf(tx: TenantTransaction, billId: string): Promise<StoredComment[]> {
+/**
+ * Row security lets the companies of the contract read a comment on a price; which of their people
+ * may is the caller's role, so the caller says whether it `readsPrices`.
+ */
+export async function commentsOf(
+  tx: TenantTransaction,
+  billId: string,
+  readsPrices: boolean,
+): Promise<StoredComment[]> {
   const found: StoredComment[] = [];
-  for (const onPrice of [false, true]) {
+  for (const onPrice of readsPrices ? [false, true] : [false]) {
     const table = tableOf(onPrice);
     const rows = await tx.select().from(table).where(eq(table.billId, billId));
     found.push(...rows.map((row) => ({ ...row, onPrice })));
@@ -23,8 +31,9 @@ export async function findComment(
   tx: TenantTransaction,
   billId: string,
   commentId: string,
+  readsPrices: boolean,
 ): Promise<StoredComment | undefined> {
-  return (await commentsOf(tx, billId)).find((comment) => comment.id === commentId);
+  return (await commentsOf(tx, billId, readsPrices)).find((comment) => comment.id === commentId);
 }
 
 export async function insertComment(

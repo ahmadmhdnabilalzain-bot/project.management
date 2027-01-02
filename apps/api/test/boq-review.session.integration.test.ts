@@ -2,7 +2,7 @@
  * A bill is sent, reviewed by the consultant, approved or returned by the employer, and revised
  * (slice BOQ-2), through real sessions: one person of each party, the refused ones too.
  */
-import type { BoqBillDetail, BoqCommentList, BoqPriceList } from '@pm/contracts';
+import type { BoqBillDetail, BoqComment, BoqCommentList, BoqPriceList } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BILLS, type BoqApp, errorsOf, ITEM_INPUT, startBoqApp } from './support/boq-app.js';
 import type { Person } from './support/seats.js';
@@ -188,6 +188,44 @@ describe('the comments of a review', () => {
     expect(await commentsFor(who.finance, bill)).toHaveLength(2);
     expect((await boq.call(who.rival, 'GET', `${bill}/comments`)).statusCode).toBe(404);
     expect(boq.logLines.join('')).not.toContain(ON_PRICE.body);
+  });
+
+  it('on a price are for a role that reads prices, in either company of the contract', async () => {
+    const { id, bill } = await draftBill();
+    const { who } = boq;
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+    const raised = await raise(who.finance, bill, { ...ON_PRICE, itemId: null });
+    const url = `${bill}/comments/${raised.json<BoqComment>().id}`;
+
+    // The project manager answers for the bill and the representative reads it; neither sees money.
+    for (const person of [who.manager, who.representative]) {
+      expect(await commentsFor(person, bill)).toEqual([]);
+    }
+    const blind = await boq.call(who.manager, 'PUT', `${url}/answer`, {
+      version: 1,
+      body: { answer: 'No.' },
+    });
+    expect(blind.statusCode).toBe(404);
+    expect(await commentsFor(who.surveyor, bill)).toHaveLength(1);
+    // A company that holds a grant but owns no part of the bill answers nothing.
+    await boq.run(
+      `insert into record_party_grant
+         (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+       select tenant_id, project_id, record_type, record_id, $2, 'reviewer', org_id
+         from record_party_grant where record_id = $1 and grant_role = 'originator'`,
+      [id, who.rival.organisationId],
+    );
+    await raise(who.consultant, bill, { ...ON_QUANTITY, itemId: null });
+    const [, open] = await commentsFor(who.commercial, bill);
+    const other = await boq.call(who.rival, 'PUT', `${bill}/comments/${open?.id ?? ''}/answer`, {
+      version: 1,
+      body: { answer: 'No.' },
+    });
+    expect(other.statusCode).toBe(403);
+
+    await decide(who.consultant, id, 'revise_and_resubmit');
+    const late = await raise(who.consultant, bill, { ...ON_QUANTITY, itemId: null });
+    expect(errorsOf(late).code).toBe('BOQ_REVISION_NOT_SUBMITTED');
   });
 
   it('hold the next revision until each is answered, and the raiser decides', async () => {

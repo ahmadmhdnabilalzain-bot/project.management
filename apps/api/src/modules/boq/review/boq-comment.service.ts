@@ -42,7 +42,7 @@ export class BoqCommentService {
 
   async list(tx: TenantTransaction, caller: BoqCaller, billId: string): Promise<BoqCommentList> {
     const found = await this.deps.bills.read(tx, caller, billId, 'boq:view');
-    const comments = await repository.commentsOf(tx, billId);
+    const comments = await repository.commentsOf(tx, billId, this.readsPrices(caller));
     return { comments: await this.views(tx, caller, found, comments) };
   }
 
@@ -56,7 +56,7 @@ export class BoqCommentService {
     const { bill, revision } = found;
     if (bill.ownerOrgId === caller.principal.orgId || !this.reviews(caller)) throw boqForbidden();
     // The consultant sees no price, so it says nothing about one.
-    if (input.onPrice && !this.deps.access.may(caller, 'boq:view_price')) throw boqForbidden();
+    if (input.onPrice && !this.readsPrices(caller)) throw boqForbidden();
     if (revision.status !== 'submitted') throw boqRevisionNotSubmitted();
     let lineageId: string | null = null;
     if (input.itemId !== null) {
@@ -128,6 +128,10 @@ export class BoqCommentService {
     return this.view(tx, caller, found, commentId);
   }
 
+  private readsPrices(caller: BoqCaller): boolean {
+    return this.deps.access.may(caller, 'boq:view_price');
+  }
+
   private reviews(caller: BoqCaller): boolean {
     const { access } = this.deps;
     return access.may(caller, 'boq:review') || access.may(caller, 'boq:approve');
@@ -141,7 +145,7 @@ export class BoqCommentService {
     commentId: string,
   ) {
     const found = await this.deps.bills.read(tx, caller, billId, 'boq:view', { lock: true });
-    const comment = await repository.findComment(tx, billId, commentId);
+    const comment = await repository.findComment(tx, billId, commentId, this.readsPrices(caller));
     if (comment === undefined) throw boqCommentNotFound();
     return { found, comment };
   }
@@ -163,7 +167,12 @@ export class BoqCommentService {
     found: Found,
     commentId: string,
   ): Promise<BoqComment> {
-    const comment = await repository.findComment(tx, found.bill.id, commentId);
+    const comment = await repository.findComment(
+      tx,
+      found.bill.id,
+      commentId,
+      this.readsPrices(caller),
+    );
     const [view] = comment === undefined ? [] : await this.views(tx, caller, found, [comment]);
     if (view === undefined) throw new Error(`Comment ${commentId} cannot be read back.`);
     return view;
