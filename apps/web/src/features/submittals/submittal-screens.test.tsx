@@ -1,3 +1,4 @@
+import { readPrecheckRoute } from '@pm/contracts';
 import {
   createSubmittalRoute,
   decideWorkflowStepRoute,
@@ -247,6 +248,26 @@ describe('the date a review is due', () => {
 });
 
 describe('one submittal', () => {
+  it('says_that_the_checks_could_not_be_read_also_to_who_cannot_run_them', async () => {
+    const operation = readPrecheckRoute.operationId;
+    await open(RECORD, { failOnce: { [operation]: [refusal(403, 'FORBIDDEN', operation)] } });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('reads_the_checks_again_after_a_run_rather_than_keeping_its_answer', async () => {
+    const { sent } = await open(RECORD, { records: [DRAFT] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Check files' }));
+
+    await waitFor(() => {
+      expect(sent(readPrecheckRoute)).toHaveLength(2);
+    });
+  });
+
   it('offers_only_what_the_server_lists', async () => {
     await open(RECORD);
     await screen.findByRole('heading', { level: 1, name: 'Porcelain floor tile' });
@@ -290,6 +311,7 @@ describe('one submittal', () => {
         errors: [
           { path: 'title', message: 'required' },
           { path: 'wbsNodeId', message: 'required' },
+          { path: 'activityNodeId', message: 'required' },
           { path: 'files.primary', message: 'required' },
           { path: 'files.0190c7a1-0000-7000-8000-00000000a009', message: 'required' },
         ],
@@ -303,6 +325,7 @@ describe('one submittal', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       'Title',
       'Work package',
+      'Activity',
       'File: Drawing',
       'A file that has no role yet',
     ]);
@@ -390,6 +413,27 @@ describe('one submittal', () => {
     });
     await userEvent.click(await screen.findByRole('radio', { name: 'C · Revise and resubmit' }));
     expect(screen.getByLabelText(/^Send again by/)).toHaveValue('2027-01-04');
+  });
+
+  it('keeps_the_date_the_other_review_named_although_it_has_passed', async () => {
+    const { sent } = await open(RECORD, {
+      records: [{ ...DECIDABLE, proposedResubmissionOn: '2026-01-05' }],
+    });
+    await userEvent.click(await screen.findByRole('radio', { name: 'C · Revise and resubmit' }));
+    expect(screen.getByLabelText(/^Send again by/)).toHaveAttribute('min', '2026-01-05');
+    await userEvent.type(screen.getByRole('textbox'), 'Grout colour is missing.');
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Record decision' })).getByRole('button', {
+        name: 'Record decision',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({
+        resubmissionDueOn: '2026-01-05',
+      });
+    });
   });
 
   it('refuses_a_date_more_than_180_days_ahead_before_it_is_sent', async () => {

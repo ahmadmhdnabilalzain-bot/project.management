@@ -1,3 +1,4 @@
+import type { ProblemFieldError } from '@pm/contracts';
 import {
   DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
@@ -51,9 +52,10 @@ export class SubmittalError extends DomainError {
   constructor(
     readonly reason: SubmittalErrorReason,
     message: string,
+    options?: { readonly fieldErrors: readonly ProblemFieldError[] },
   ) {
     const { code, status } = PROBLEMS[reason];
-    super(code, status, message);
+    super(code, status, message, options);
   }
 }
 
@@ -91,11 +93,15 @@ export const routeUnresolved = (disciplineCode: string) =>
     `The consultant set for discipline ${disciplineCode} can no longer review on this project. Ask the consultant's side or the client to set it again.`,
   );
 
-export const badReference = (what: string) =>
-  new SubmittalError(
+/** `path` is the field of the form that named it, so that the screen can point at it. */
+export const badReference = (what: string, path?: string) => {
+  const message = `The ${what} does not exist in this project.`;
+  return new SubmittalError(
     SUBMITTAL_ERROR_REASONS.referenceInvalid,
-    `The ${what} does not exist in this project.`,
+    message,
+    path === undefined ? undefined : { fieldErrors: [{ path, message }] },
   );
+};
 
 /** A shop drawing is one sheet, so the approval of it names one file. */
 export const oneDrawingFile = () =>

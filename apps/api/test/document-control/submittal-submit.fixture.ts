@@ -67,6 +67,7 @@ export const everything: SubmittalAccess = {
   maySubmit: () => true,
   mayClose: () => true,
   mayDecide: () => true,
+  takesStep: () => true,
 };
 
 export let fixture: GrantsFixture;

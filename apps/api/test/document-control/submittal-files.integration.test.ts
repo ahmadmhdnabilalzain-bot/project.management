@@ -193,6 +193,7 @@ describe('what each file of a revision is', () => {
       maySubmit: () => true,
       mayClose: () => true,
       mayDecide: () => true,
+      takesStep: () => true,
     };
     const target = { id: rows[0]?.submittal_id ?? '', attachmentId: file, version: 1 };
     const name = (version: number, role: SubmittalFileRole) =>

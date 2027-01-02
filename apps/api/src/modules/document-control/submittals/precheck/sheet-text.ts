@@ -53,6 +53,8 @@ export async function sheetsOf(
 ): Promise<ReadSheets> {
   try {
     const raw = await reader.sheetWords(pdf, MAX_CHECKED_PAGES, signal);
+    // A title block cut off would be reported missing: the file is not checkable instead.
+    if (raw.some((sheet) => sheet.truncated)) return { sheets: [], fault: 'TOO_MUCH_TEXT' };
     return { sheets: raw.map(sheetOf), fault: null };
   } catch (error) {
     return { sheets: [], fault: readerFault(error), error };

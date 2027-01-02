@@ -335,10 +335,10 @@ export class SubmittalDraftService {
   ): Promise<string | null> {
     const { wbsNodeId, activityNodeId, locationNodeId, subcontractorOrgId } = fields;
     if (wbsNodeId && !(await this.repository.wbsNodeExists(tx, projectId, wbsNodeId))) {
-      throw badReference('work package');
+      throw badReference('work package', 'wbsNodeId');
     }
     if (activityNodeId && !(await this.repository.activityExists(tx, projectId, activityNodeId))) {
-      throw badReference('activity');
+      throw badReference('activity', 'activityNodeId');
     }
     if (subcontractorOrgId) {
       if (!(await this.repository.isWorkingParty(tx, projectId, subcontractorOrgId))) {

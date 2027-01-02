@@ -65,6 +65,7 @@ const SEEDING: SubmittalAccess = {
   mayView: () => true,
   mayCreate: () => true,
   mayEdit: () => true,
+  takesStep: () => true,
   maySubmit: () => true,
   mayClose: () => true,
   mayDecide: () => true,

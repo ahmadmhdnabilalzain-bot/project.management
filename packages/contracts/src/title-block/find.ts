@@ -29,7 +29,7 @@ export type Found = Partial<Record<Field, string>>;
 export type AnyField = Field | 'date';
 
 const LABELS: Readonly<Record<AnyField, RegExp>> = {
-  date: /^(?:date|التاريخ|تاريخ\s+(?:الإصدار|الرسم))/i,
+  date: /^(?:date(?:\s+of\s+issue)?|التاريخ|تاريخ\s+(?:الإصدار|الرسم))(?=\s*(?:[:.\-/\d]|$))/i,
   number: /^(?:(?:dwg|drg|drawing|sheet)\.?\s*(?:no|number|#)\.?|رقم\s+(?:اللوحة|الرسم|المخطط))/i,
   title: /^(?:(?:drawing|sheet)\s+title|title|(?:عنوان|اسم)\s+(?:اللوحة|الرسم|المخطط))/i,
   revision: /^(?:rev(?:ision)?\.?(?:\s*no\.?)?|المراجعة|رقم\s+(?:المراجعة|الإصدار))/i,

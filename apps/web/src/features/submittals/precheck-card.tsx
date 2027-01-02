@@ -1,7 +1,7 @@
 import { TITLE_BLOCK_FIELDS, type PrecheckFinding, type SubmittalDetail } from '@pm/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Heading } from '../../components/ui';
+import { Button, Card, ErrorState, Heading } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
 import { usePrecheck } from './precheck-queries';
@@ -31,7 +31,7 @@ export function PrecheckCard({
   const { stored, run } = usePrecheck(user, projectId, submittal.id, submittal.revisionNo);
   const mayRun = submittal.state === 'draft' && submittal.actions.includes('edit');
   const report = stored.data;
-  if (!mayRun && (report?.data.length ?? 0) === 0) return null;
+  if (!mayRun && !stored.error && (report?.data.length ?? 0) === 0) return null;
   // What stops sending is listed first.
   const notPassed = (report?.data.filter((finding) => finding.result !== 'pass') ?? []).toSorted(
     (a, b) => LEVELS.indexOf(levelOf(a)) - LEVELS.indexOf(levelOf(b)),
@@ -43,7 +43,16 @@ export function PrecheckCard({
         <Heading level={2} className="text-lg" id={heading}>
           {t('submittals.precheck.title')}
         </Heading>
-        {(run.error ?? stored.error) && <CommandError error={run.error ?? stored.error} />}
+        {run.error && <CommandError error={run.error} />}
+        {stored.error && (
+          <ErrorState
+            error={stored.error}
+            headingLevel={3}
+            onRetry={() => {
+              void stored.refetch();
+            }}
+          />
+        )}
         {report && report.ranAt !== null && notPassed.length === 0 && (
           <p role="status">
             {t(

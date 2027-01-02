@@ -271,6 +271,8 @@ describe('the work packages a submittal may name', () => {
 
     const first = await controller.browser.request('GET', `${choices}?limit=1`);
     expect(first.headers.link).toContain('rel="next"');
+    // The next page is of the same kind of node as this one, which the cursor is bound to.
+    expect(first.headers.link).toContain('nodeType=package');
     const stolen = encodeURIComponent(first.json<Page>().page.nextCursor ?? '');
     for (const query of [`?q=name&cursor=${stolen}`, '?cursor=not-ours', '?limit=201', '?q=a']) {
       const response = await controller.browser.request('GET', `${choices}${query}`);

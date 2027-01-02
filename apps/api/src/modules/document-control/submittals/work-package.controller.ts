@@ -40,7 +40,10 @@ export class WorkPackageController {
     const { nextCursor, limit } = page.page;
     if (nextCursor !== null) {
       const path = listSubmittalWorkPackagesRoute.path.replace('{projectId}', projectId);
-      reply.header('link', nextLink(path, { limit, q: query.q, cursor: nextCursor }));
+      reply.header(
+        'link',
+        nextLink(path, { limit, q: query.q, nodeType: query.nodeType, cursor: nextCursor }),
+      );
     }
     return page;
   }

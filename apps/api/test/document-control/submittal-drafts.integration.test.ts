@@ -71,6 +71,7 @@ const everything: SubmittalAccess = {
   maySubmit: () => true,
   mayClose: () => true,
   mayDecide: () => true,
+  takesStep: () => true,
 };
 const contractor: SubmittalCaller = {
   tenantId: IDS.tenantA,

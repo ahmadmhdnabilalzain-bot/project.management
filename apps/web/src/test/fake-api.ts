@@ -31,8 +31,16 @@ export function testUser(changes: Partial<SignedInUser> = {}): SignedInUser {
   };
 }
 
-export function refusal(status: number, code: string, operation: string): ApiError {
+export function refusal(
+  status: number,
+  code: string,
+  operation: string,
+  errors?: NonNullable<ApiError['problem']>['errors'],
+): ApiError {
   return new ApiError({
+    ...(errors && {
+      problem: { type: 'about:blank', title: code, status, code, requestId: 'req-test', errors },
+    }),
     code,
     status,
     operation,

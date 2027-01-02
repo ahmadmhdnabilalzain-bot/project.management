@@ -55,6 +55,7 @@ import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import {
   assertCopiesMade,
+  assertSheetFormat,
   assertDrawingConverted,
   assertNamesItsSheets,
   assertPointsAnswered,
@@ -159,7 +160,7 @@ export class SubmittalSubmitService {
       activityNodeId &&
       !(await this.dependencies.repository.activityExists(tx, projectId, activityNodeId))
     ) {
-      throw badReference('activity');
+      throw badReference('activity', 'activityNodeId');
     }
     // Resolved again: the index may have gained or retired the section since the draft was saved.
     const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
@@ -260,7 +261,11 @@ export class SubmittalSubmitService {
   /** Every file is ready and named, and every field the kind needs is filled in. */
   private async assertComplete(tx: TenantTransaction, draft: Submittal): Promise<void> {
     const files = await tx
-      .select({ id: grtAttachments.id, status: grtAttachments.status })
+      .select({
+        id: grtAttachments.id,
+        status: grtAttachments.status,
+        contentType: grtAttachments.declaredContentType,
+      })
       .from(grtAttachments)
       .where(
         and(
@@ -288,6 +293,7 @@ export class SubmittalSubmitService {
     ];
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
+    assertSheetFormat(draft.kind, named, files);
     await assertNamesItsSheets(tx, draft);
     await assertDrawingConverted(tx, draft);
     // A file that is sent as it is waits for no PDF.

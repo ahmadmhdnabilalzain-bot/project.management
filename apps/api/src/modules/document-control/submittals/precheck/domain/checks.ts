@@ -67,8 +67,8 @@ export function titleBlockPresent(
   required: readonly TitleBlockField[],
   regions: readonly SheetRegion[],
 ): Outcome {
-  if (!readable(sheets)) return outcome('not_checkable');
   for (const [index, sheet] of sheets.entries()) {
+    if (sheet.words.length === 0) continue;
     const values = titleBlockValues(wordsInRegions(sheet, regions), required);
     const missing = required.filter((field) => (values[field]?.length ?? 0) === 0);
     if (missing.length > 0) {
@@ -78,7 +78,7 @@ export function titleBlockPresent(
       });
     }
   }
-  return outcome('pass');
+  return outcome(readable(sheets) ? 'pass' : 'not_checkable');
 }
 
 export interface RevisionContext {
@@ -96,13 +96,13 @@ export function revisionScheme(
   context: RevisionContext,
   regions: readonly SheetRegion[],
 ): Outcome {
-  if (!readable(sheets)) return outcome('not_checkable');
   const { scheme, registered, previous } = context;
   const schemeFor = (marking: string) =>
     scheme ?? REVISION_SCHEMES.find((each) => inScheme(each, marking));
   const held = registered === null ? undefined : schemeFor(registered);
   const expected = held === undefined || registered === null ? [] : nextMarkings(held, registered);
   for (const [index, sheet] of sheets.entries()) {
+    if (sheet.words.length === 0) continue;
     const values = titleBlockValues(wordsInRegions(sheet, regions), ['revision']).revision ?? [];
     const [marking, ...others] = [...new Set(values.map((value) => value.toUpperCase()))];
     // None found, or two that disagree: the presence check speaks of the first, nobody of the second.
@@ -116,6 +116,7 @@ export function revisionScheme(
       return failed('REVISION_UNEXPECTED', { ...where, expected: expected.join(' or ') || null });
     }
   }
+  if (!readable(sheets)) return outcome('not_checkable');
   const first = sheets[0];
   const marking = first
     ? titleBlockValues(wordsInRegions(first, regions), ['revision']).revision?.[0]

@@ -113,7 +113,11 @@ export class BaselineService {
         throw setRefused('Another set is in force. Start a set that says it replaces it.');
       }
       await repository.freeze(tx, scope, setId);
-      await this.record(tx, target, 'baseline_set.frozen', setId, { items: held });
+      const hashes = new Map(
+        (await repository.itemHashes(tx, setId)).map((row) => [row.id, row.fileSha256]),
+      );
+      const frozen = held.map((item) => ({ ...item, fileSha256: hashes.get(item.id) }));
+      await this.record(tx, target, 'baseline_set.frozen', setId, { items: frozen });
       return this.detail(tx, projectId, setId);
     });
   }

@@ -53,6 +53,8 @@ export interface ReviewViewer {
   readonly userId: string;
   readonly orgId: string;
   may(permission: string): boolean;
+  /** Whether the roles held today are still offered this step, as the decision will ask. */
+  takes(stepKey: ReviewStepRecord['stepKey']): boolean;
 }
 
 export interface ReviewRound {
@@ -127,6 +129,7 @@ function choicesOf(
     step.status === 'open' &&
     step.organisationId === viewer.orgId &&
     step.candidateUserIds.includes(viewer.userId) &&
+    viewer.takes(step.stepKey) &&
     !step.submitterIds.includes(viewer.userId) &&
     !round.contributorIds.includes(viewer.userId) &&
     !answeredTheOtherReview(step.stepKey, viewer.userId, answers);

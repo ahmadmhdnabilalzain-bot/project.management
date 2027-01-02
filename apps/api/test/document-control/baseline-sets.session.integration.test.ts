@@ -1,4 +1,5 @@
 /** Baseline sets (design 02 §2.13.1), in real sessions. */
+import { hashState } from '../../src/platform/audit/canonical-json.js';
 import type { BaselineSetDetail, BaselineSets, ProblemDetails } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
@@ -164,6 +165,28 @@ describe('what goes into a set', () => {
 });
 
 describe('a frozen set', () => {
+  it('records in the audit which bytes every item froze', async () => {
+    const set = await frozen('STR');
+    const ids = set.items.map((item) => item.id);
+    const { rows } = await run(
+      `select id, file_sha256 from baseline_set_items where id = any($1)`,
+      [ids],
+    );
+    const hashes = new Map(
+      (rows as { id: string; file_sha256: string }[]).map((row) => [row.id, row.file_sha256]),
+    );
+    const items = set.items.map((item) => ({ ...item, fileSha256: hashes.get(item.id) }));
+    const { rows: entries } = await run(
+      `select after_hash from audit_event where action = 'baseline_set.frozen'
+        order by seq desc limit 1`,
+      [],
+    );
+
+    expect((entries[0] as { after_hash: string }).after_hash).toEqual(
+      hashState({ setId: set.id, items }),
+    );
+  });
+
   it('takes nothing more and gives nothing up, whoever asks', async () => {
     const set = await frozen('MEC');
     const item = set.items[0]?.id ?? '';

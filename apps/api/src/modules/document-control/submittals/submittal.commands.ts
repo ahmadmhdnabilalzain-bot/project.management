@@ -1,3 +1,4 @@
+import { checkedDraft } from './precheck/checked-draft.js';
 import type { PrecheckService } from './precheck/precheck.service.js';
 import {
   createSubmittalRoute,
@@ -14,6 +15,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
+  type IdempotentRequest,
   parseIdempotencyKey,
   type IdempotencyService,
 } from '../../../platform/idempotency/index.js';
@@ -53,7 +55,7 @@ export interface CommandRequest {
 export class SubmittalCommands {
   constructor(
     private readonly drafts: Pick<SubmittalDraftService, 'createIn'>,
-    private readonly idempotency: Pick<IdempotencyService, 'execute'>,
+    private readonly idempotency: Pick<IdempotencyService, 'execute' | 'replay'>,
     private readonly sending: Pick<SubmittalSubmitService, 'submitIn' | 'assertMaySubmit'>,
     private readonly lifecycle: Pick<
       SubmittalLifecycleService,
@@ -67,7 +69,12 @@ export class SubmittalCommands {
   async submit(request: CommandRequest): Promise<CreatedSubmittal> {
     const { caller, projectId, access, submittalId } = request;
     // Before the submit's own transaction, so that what is found is kept when it is refused.
-    const checked = await this.checks.forSubmit(request);
+    // A repeated request is answered from its key: after a recall the record is a draft again, and
+    // checking it anew would speak of a submit that already happened.
+    const repeated = await this.idempotency.replay(
+      this.idempotent(request, submitSubmittalRoute.path),
+    );
+    const checked = repeated === null ? await this.checks.forSubmit(request) : checkedDraft(null);
     try {
       return await this.run(
         request,
@@ -121,6 +128,25 @@ export class SubmittalCommands {
     );
   }
 
+  /** The key of one command on a submittal, and what it was sent with. */
+  private idempotent(request: CommandRequest, routeTemplate: string): IdempotentRequest {
+    const { caller, scope, projectId, submittalId } = request;
+    const key = parseIdempotencyKey(request.keyHeader, 'required');
+    if (key === undefined) throw new Error(`A required ${IDEMPOTENCY_KEY_HEADER} is never absent.`);
+    return {
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      scope,
+      key,
+      fingerprint: fingerprintRequest({
+        method: 'POST',
+        routeTemplate,
+        pathParams: { projectId, submittalId },
+        body: {},
+      }),
+    };
+  }
+
   /** One command on a submittal: it and its idempotency key commit together. */
   private async run(
     request: CommandRequest,
@@ -133,27 +159,14 @@ export class SubmittalCommands {
     ) => Promise<Submittal>,
     assertStillAllowed: (tx: TenantTransaction) => Promise<unknown>,
   ): Promise<CreatedSubmittal> {
-    const { caller, scope, projectId, access, submittalId } = request;
-    const key = parseIdempotencyKey(request.keyHeader, 'required');
-    if (key === undefined) throw new Error(`A required ${IDEMPOTENCY_KEY_HEADER} is never absent.`);
+    const { caller, scope, access } = request;
     const { partyOrgId, participantId } = scope;
     if (partyOrgId === undefined || participantId === undefined) {
       throw new Error('The request scope names no seat on the project.');
     }
     const actor = { userId: caller.userId, organisationId: partyOrgId, participantId };
     const { response, replayed } = await this.idempotency.execute(
-      {
-        tenantId: caller.tenantId,
-        userId: caller.userId,
-        scope,
-        key,
-        fingerprint: fingerprintRequest({
-          method: 'POST',
-          routeTemplate,
-          pathParams: { projectId, submittalId },
-          body: {},
-        }),
-      },
+      this.idempotent(request, routeTemplate),
       async (tx) => {
         const changed = await work(tx, actor, parseIfMatch(request.ifMatch));
         return {

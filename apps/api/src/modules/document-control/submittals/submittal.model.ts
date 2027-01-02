@@ -1,3 +1,4 @@
+import type { ReviewStepKey } from './domain/review-chain.js';
 import type { NamedWorkPackage, SubmittalFile } from '@pm/contracts';
 import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
@@ -97,6 +98,8 @@ export interface SubmittalAccess {
   mayCreate(record: SubmittalAttributes): boolean;
   mayEdit(record: SubmittalAttributes): boolean;
   maySubmit(record: SubmittalAttributes): boolean;
+  /** Whether the caller's roles on the project are offered this step of a submittal of the kind. */
+  takesStep(kind: SubmittalKind, step: ReviewStepKey): boolean;
   /** Withdraw the record for good. */
   mayClose(record: SubmittalAttributes): boolean;
   /** Whether the caller holds the permission one outcome of a step needs. */
