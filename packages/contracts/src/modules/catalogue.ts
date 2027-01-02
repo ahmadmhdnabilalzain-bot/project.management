@@ -229,6 +229,8 @@ export const PRODUCT_MODULES = {
       'meeting_action',
       'site_project_settings',
       'site_weather_entry',
+      'daily_site_report',
+      'dsr_section',
     ],
   },
   search: core('One search over every module; it reads only what those that are on give it.'),

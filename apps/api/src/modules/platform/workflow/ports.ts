@@ -130,7 +130,9 @@ export interface ClosedResult {
  * forget that only the people on `accessList` may see, and so decide, a confidential record.
  */
 export type RecordPolicyAttributes = Required<Pick<ResourceContext, 'confidential'>> &
-  Partial<Pick<ResourceContext, 'accessList' | 'ownerOrgId' | 'discipline' | 'locationPath'>>;
+  Partial<Pick<ResourceContext, 'accessList' | 'ownerOrgId' | 'discipline' | 'locationPath'>> &
+  // A record of the whole project says that it has no trade and no area (RULINGS section 15).
+  Partial<Pick<ResourceContext, 'dimensions' | 'resourceType'>>;
 
 /**
  * What a record module (the first is document control, spec 02) gives the engine. One port per

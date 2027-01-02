@@ -348,6 +348,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the same tick read as on workflow_timer (pending and due rows only, no write), for this record class.',
   },
+  'public.daily_site_reports.dsr_due_for_lock': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Design 03 section 3.2.2, same tick read as the workflow timers: sent reports whose lock time has passed, six id and time columns, no write. The lock itself runs as pm_app.',
+  },
   'public.workflow_timer_attempt.timer_own_scope': {
     roles: ['pm_app'],
     command: 'ALL',
@@ -436,13 +442,13 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_roster_definer'],
     command: 'SELECT',
     reason:
-      'RULINGS §3: the NOLOGIN owner of attendance_presence_counts and attendance_superseded reads the swipes of the transaction project across holders. Nine columns, no name; the functions return counts, or direction and time for events the caller is granted.',
+      'RULINGS §3: the NOLOGIN owner of attendance_presence_counts and attendance_superseded reads the swipes of the transaction project across holders. Nine columns, no name; the functions return counts, or direction and time for events the caller is granted. roster_attended_headcount counts from the same swipes for the daily report (daily-report-manpower.integration.test.ts).',
   },
   'public.attendance_event_decision.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',
     reason:
-      'RULINGS §3: the same two functions read which swipes of the transaction project were confirmed or refused. Five columns, neither who decided nor why.',
+      'RULINGS §3: the same two functions read which swipes of the transaction project were confirmed or refused. Five columns, neither who decided nor why. roster_attended_headcount counts a typed entry only once it is confirmed.',
   },
   'public.record_party_grant.roster_definer_read': {
     roles: ['pm_roster_definer'],

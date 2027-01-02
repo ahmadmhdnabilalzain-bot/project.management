@@ -16,6 +16,8 @@ import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
+import { ParticipationRepository } from './auth-session/index.js';
+import { reportRegistration, ReportWorkflow } from './site/reports/report.workflow.js';
 import {
   buildInspectionWorkflow,
   inspectionRegistration,
@@ -51,6 +53,7 @@ const registrations = (
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
+  reportRegistration(new ReportWorkflow(new ParticipationRepository())),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

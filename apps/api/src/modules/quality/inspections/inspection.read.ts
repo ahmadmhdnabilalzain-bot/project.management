@@ -1,4 +1,5 @@
 /** What a caller is shown of a request (design 04 §2.2): everything, the status only, or nothing. */
+import type { OpenStepOf } from '../../platform/workflow/index.js';
 import {
   INSPECTION_LIMITS,
   type InspectionChoices,
@@ -25,14 +26,6 @@ export interface Caller {
   readonly principal: Principal;
   readonly projectId: string;
 }
-
-/** The open step of a workflow instance, for whoever may decide it. */
-export type OpenStepOf = (
-  tx: TenantTransaction,
-  instanceId: string,
-  organisationId: string,
-  userId: string,
-) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
 
 /** How a set of requests is summarised, with the names a screen shows. */
 async function naming(

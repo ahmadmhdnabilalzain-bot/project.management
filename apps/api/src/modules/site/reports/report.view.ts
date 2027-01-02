@@ -1,0 +1,116 @@
+import type { Dsr, DsrSummary } from '@pm/contracts';
+import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
+
+const iso = (value: Date | null): string | null => value?.toISOString() ?? null;
+/** `time` comes back with seconds; the contract speaks in hours and minutes. */
+const hours = (value: string | null): string | null => value?.slice(0, 5) ?? null;
+
+export const toSummary = (report: ReportRow): DsrSummary => ({
+  id: report.id,
+  ref: report.ref,
+  organisationId: report.ownerOrgId,
+  reportDate: report.reportDate,
+  locationId: report.locationId,
+  status: report.status as DsrSummary['status'],
+  siteStatus: report.siteStatus as DsrSummary['siteStatus'],
+  lateEntry: report.lateEntry,
+  submissionNo: report.submissionNo,
+  submittedAt: iso(report.submittedAt),
+  countersignedAt: iso(report.countersignedAt),
+  rowVersion: report.rowVersion,
+});
+
+export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
+  rows.map((row) => toSummary(row.report));
+
+/**
+ * The report as `viewerOrgId` reads it. `typedManpower` is the compiler's input and goes back to
+ * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
+ */
+export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
+  const { report, weather, sections, workLines, evidence, manpower } = family;
+  return {
+    ...toSummary(report),
+    stopReason: report.stopReason,
+    workingHoursStart: hours(report.workingHoursStart),
+    workingHoursEnd: hours(report.workingHoursEnd),
+    summaryText: report.summaryText,
+    lang: report.lang as Dsr['lang'],
+    lateReason: report.lateReason,
+    lockDueAt: iso(report.lockDueAt),
+    lockedAt: iso(report.lockedAt),
+    lockedHash: report.lockedHash,
+    openStep: null,
+    weather:
+      weather === null
+        ? null
+        : {
+            basis: weather.basis as 'manual',
+            minTempC: weather.minTempC,
+            maxTempC: weather.maxTempC,
+            maxHumidityPct: weather.maxHumidityPct,
+            maxWindKmh: weather.maxWindKmh,
+            rainMm: weather.rainMm,
+            events: weather.events as NonNullable<Dsr['weather']>['events'],
+            observationCount: weather.observationCount,
+            stationId: weather.stationId,
+            distanceToSiteM: weather.distanceToSiteM,
+            overrideReason: weather.overrideReason,
+            capturedAt: weather.capturedAt.toISOString(),
+          },
+    sections: sections.map((stored) => {
+      // What a company wrote and the report goes without is read by that company only.
+      const kept = stored.status === 'not_reporting' && stored.ownerOrgId !== viewerOrgId;
+      const section = kept ? { ...stored, summaryText: null, noActivity: false } : stored;
+      return {
+        id: section.id,
+        organisationId: section.ownerOrgId,
+        isCompilerSection: section.isCompilerSection,
+        status: section.status as Dsr['sections'][number]['status'],
+        noActivity: section.noActivity,
+        notReporting:
+          section.notReportingReason === null || section.notReportingBy === null
+            ? null
+            : { reason: section.notReportingReason, markedBy: section.notReportingBy },
+        summaryText: section.summaryText,
+        lang: section.lang as 'en',
+        submittedAt: iso(section.submittedAt),
+        rowVersion: section.rowVersion,
+        workLines: workLines
+          .filter((line) => !kept && line.sectionId === section.id)
+          .map((line) => ({
+            id: line.id,
+            clientId: line.clientId,
+            wbsNodeId: line.wbsNodeId,
+            workTypeText: line.workTypeText,
+            locationId: line.locationId,
+            disciplineCode: line.disciplineCode,
+            description: line.description,
+            lang: line.lang as 'en',
+            quantityDone: line.quantityDone,
+            uom: line.uom,
+            rowVersion: line.rowVersion,
+          })),
+        evidence: evidence
+          .filter((item) => !kept && item.sectionId === section.id)
+          .map((item) => ({
+            id: item.id,
+            attachmentId: item.attachmentId,
+            workLineId: item.workLineId,
+            capturedAtDevice: iso(item.capturedAtDevice),
+            queuedOffline: item.queuedOffline,
+            createdAt: item.createdAt.toISOString(),
+          })),
+      };
+    }),
+    manpower: manpower.map((line) => ({
+      organisationId: line.organisationId,
+      tradeCode: line.tradeCode,
+      headcount: line.headcount,
+    })),
+    manpowerSource: report.manpowerSource as Dsr['manpowerSource'],
+    manpowerCountedAt: iso(report.manpowerCountedAt),
+    manpowerIncomplete: report.manpowerIncomplete,
+    typedManpower: report.ownerOrgId === viewerOrgId ? report.typedManpower : [],
+  };
+}

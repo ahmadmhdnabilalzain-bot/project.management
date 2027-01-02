@@ -34,7 +34,7 @@ import {
 } from './vocabulary.js';
 
 const pmGrantDefiner = pgRole('pm_grant_definer').existing();
-/** Owns the presence counts, which add up events across holders and return numbers only. */
+/** Owns the counts over attendance events, presence and published headcounts, which return numbers only. */
 const pmRosterDefiner = pgRole('pm_roster_definer').existing();
 
 /**

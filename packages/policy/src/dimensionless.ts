@@ -72,6 +72,20 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['form_template:view'],
     reason: 'A form template is a company library document: it belongs to no trade and no area.',
   },
+  daily_site_report: {
+    permissions: [
+      'dsr:view',
+      'dsr:create',
+      'dsr:edit',
+      'dsr:submit',
+      'dsr:review',
+      'dsr:approve',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason:
+      'A report of the whole site covers every trade and area; a report of one place names it.',
+  },
   form_submission: {
     permissions: [
       'form_submission:view',

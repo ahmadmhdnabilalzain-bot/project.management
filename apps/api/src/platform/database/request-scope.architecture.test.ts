@@ -232,6 +232,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.service.ts',
   'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
+  // Daily reports: tenant and project of the route with the principal's organisation; sending
+  // adds its seat, which the engine's timers belong to. The lock job binds the compiling company
+  // of the report that is due; the describer binds the scope the seat factory built.
+  'modules/site/reports/report-lock.ts',
+  'modules/site/reports/report-submit.service.ts',
+  'modules/site/reports/report.attachments.ts',
+  'modules/site/reports/report.base.ts',
+  'modules/site/reports/report.describe.ts',
   'modules/site/site-settings.service.ts',
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather-ingest.service.ts',
@@ -405,6 +413,11 @@ const PARTY_BINDING_FILES = [
   // The nightly job binds each company of the installation in turn, from the participants table.
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting.commands.ts',
+  // The daily report's bindings, as listed above.
+  'modules/site/reports/report-lock.ts',
+  'modules/site/reports/report-submit.service.ts',
+  'modules/site/reports/report.attachments.ts',
+  'modules/site/reports/report.base.ts',
   // Meetings are readable by record grant: these bind the principal's organisation, never one
   // from the request.
   'modules/site/meetings/meeting-screen.service.ts',

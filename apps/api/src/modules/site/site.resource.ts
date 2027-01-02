@@ -44,6 +44,12 @@ const resolverOf =
     return context(principal, projectId);
   };
 
+/** The route's own question, for the whole site; each report is judged again by its place. */
+export const dailyReportResource = resolverOf((principal, projectId) => ({
+  ...wholeSiteContext(principal, projectId, 'daily_site_report'),
+  createdBy: principal.userId,
+}));
+
 export const siteSettingsResource = resolverOf((principal, projectId) =>
   wholeSiteContext(principal, projectId, 'site_settings'),
 );

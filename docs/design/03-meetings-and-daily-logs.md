@@ -138,6 +138,8 @@ CREATE UNIQUE INDEX daily_site_reports_key_uq
   WHERE deleted_at IS NULL;
 ```
 
+A report covers every trade, so a role limited to disciplines opens it and writes its own company's section whatever the setting. The limit counts for each line of work: a line names its discipline, and a person limited to disciplines writes only lines of theirs (a line that names none is refused to them). The limit by place counts for the report of a place and for every line.
+
 The spec says one report per project, day and reporting organisation (R-1). The leader brief adds the location. The index has both, so a project in `site` granularity (default) has one report per organisation per day with `location_id` NULL, and a project in `location` granularity has one report per organisation, location and day. The setting `dsr_granularity` fixes which, and the create path rejects a mismatch with `VALIDATION_FAILED`. Nested locations (a report for Tower A and another for Tower A level 3) would double-count manpower. The create transaction therefore takes `pg_advisory_xact_lock(hashtextextended(tenant || project || report_date || owner_org_id, 0))` and rejects a location that is an ancestor or a descendant of an existing report's location for that organisation and day with `DSR_DUPLICATE`. The advisory lock is per key, so unrelated days and organisations never wait on each other.
 
 Two entry points, both safe when raced:
@@ -363,6 +365,16 @@ stateDiagram-v2
 | Late counter-sign | Same as counter-sign | Status `locked` and the engine step still open | Sets `countersigned_at` only (the trigger allows exactly this column). The content does not change. Recommended behaviour, question Q-11 |
 | Amend | `dsr:edit` (A1, A2, author or contractor PM) | Status `locked` only (`DSR_NOT_LOCKED` otherwise). A reason is required | Writes `dsr_amendments`, increments `amendment_count`, notifies the consultant RE and the compiler. Attachments added after lock are links on the amendment, never on the locked rows |
 | Export | `dsr:export` (A1, A2, A4) | A subcontractor export contains only its own section | Asynchronous. The document generation service produces a bilingual PDF or an Excel file and returns a document id |
+
+**Slice M06-6a, first half (the daily report API), as built.** The report header, sections, work lines, the weather summary, files as evidence, sending for the consultant's look and the lock. Where it differs from the text above and below:
+
+- **Open a day.** `PUT P/daily-reports/by-key/{reportDate}` only; there is no `POST P/daily-reports`. The list takes `from` and `to` (at most 93 days) and is not paged.
+- **Drafts.** A report never sent is read only by its compiling company and the companies with a section on it (RULINGS section 32). The compiler opens a section for another company with `POST .../sections` and `organisationId`; a company with a login that has no section cannot open one on another company's report: it reads that report only once it was sent, and an open section of its own would keep the report from being sent again.
+- **Manpower** is that of the report's day, whenever it is sent (leader's ruling, 23 December): those the roster had on that day who also have a verified attendance event that day, or an unverified or typed one that was confirmed (AD-10 of the attendance design), under the small-count rule of RULINGS section 14 (`roster_attended_headcount`). It is stored at submit with its source and the moment of counting, and names nobody. When nobody was recorded, the company types one number for each trade (`typedManpower`), shown as typed; with neither, sending is `422 DSR_MANPOWER_MISSING`, unless the company says there was no activity.
+- **Evidence** is a file of the section (record type `dsr_section`) named by `POST .../evidence` with the line it shows and the device's time. Photo captures, position and geofence wait for the documents module and a site outline.
+- **The chain** is `03.dsr_countersign` without the signature of section 4.2, until the report is a signable record.
+- **The lock** is the job `site.daily-report-lock`: it lists what is due with the `pm_timer` login and locks each report as `pm_app` in the compiler's scope; there is no `site_lock_job` role. The hash covers what the database records of each evidence file (name, size, time): it holds no hash of the bytes of a project-wide record's file.
+- **Not in this half:** equipment, hindrances, visitors, notes, blocker links, amendments, gap alerts, work items of the module, export.
 
 #### 3.2.1 Weather capture
 

@@ -5,5 +5,7 @@ export * from './meetings.js';
 export * from './minutes-values.js';
 export * from './minutes.js';
 export * from './my-meetings.js';
+export * from './report-values.js';
+export * from './reports.js';
 export * from './settings.js';
 export * from './weather.js';

@@ -37,6 +37,7 @@ import { describeInspections } from './quality/inspections/inspection.describe.j
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
 import { describeVariations } from './variations/variation.describe.js';
+import { describeReports } from './site/reports/report.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
@@ -120,6 +121,7 @@ export function notificationSources(
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
         ['chat_conversation', describeChats(database, logger)],
+        ['daily_site_report', describeReports(database, logger)],
       ],
     ),
   };

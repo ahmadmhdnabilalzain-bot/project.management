@@ -2,7 +2,8 @@
 import type { NcrDetail, NcrList, NcrSummary } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
-import type { Caller, OpenStepOf } from '../inspections/inspection.read.js';
+import type { OpenStepOf } from '../../platform/workflow/index.js';
+import type { Caller } from '../inspections/inspection.read.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
 import { ncrReachOf, seesNcr } from './ncr.access.js';
 import { ncrNotFound } from './ncr.errors.js';

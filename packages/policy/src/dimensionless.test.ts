@@ -25,6 +25,7 @@ describe('the list of record types without dimensions', () => {
       'authority_requirement',
       'closeout_item',
       'code_basis_reference',
+      'daily_site_report',
       'dashboard',
       'drawing_options',
       'drawing_register',
@@ -55,6 +56,14 @@ describe('the list of record types without dimensions', () => {
     ],
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
+    daily_site_report: [
+      'dsr:create',
+      'dsr:edit',
+      'dsr:submit',
+      'dsr:review',
+      'dsr:approve',
+      'attachment:add',
+    ],
     // A company's own form; the place is judged wherever one is chosen.
     form_submission: [
       'form_submission:create',

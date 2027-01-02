@@ -1,0 +1,124 @@
+// Whose a thing is: a person limited to their own records changes only the lines they wrote, and a
+// company nobody asked cannot put an open section on another company's report. Real sessions.
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type Dsr, dsrSchema } from '@pm/contracts';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import {
+  type Caller,
+  LOCATION,
+  type SessionWorld,
+  startSessionWorld,
+} from './support/daily-report-session.js';
+
+const TODAY = dubaiDateOf(new Date());
+const line = (description: string) => ({
+  clientId: randomUUID(),
+  disciplineCode: 'CIV',
+  locationId: LOCATION,
+  workTypeText: 'Blockwork',
+  description,
+  lang: 'en',
+});
+
+let w: SessionWorld;
+/** Limited to their own records; opens the report of the day. */
+let foreman: Caller;
+let manager: Caller;
+let report: Dsr;
+let own: string;
+
+const dsr = (response: { statusCode: number; body: string; json: () => unknown }): Dsr => {
+  expect(response.statusCode, response.body).toBeLessThan(300);
+  return dsrSchema.parse(response.json());
+};
+
+const written = async (description: string) => {
+  const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+  const found = sent.sections[0]?.workLines.find((one) => one.description === description);
+  if (found === undefined) throw new Error(`No line ${description}.`);
+  return found;
+};
+
+const onLine = async (who: Caller, method: 'PUT' | 'DELETE', description: string) => {
+  const target = await written(description);
+  const body = method === 'PUT' ? { ...line(description), clientId: undefined } : undefined;
+  const path = `dsr-sections/${own}/work-lines/${target.id}`;
+  return (await who(method, path, body, target.rowVersion)).statusCode;
+};
+
+beforeAll(async () => {
+  w = await startSessionWorld({ bucket: 'pm-report-ownership' });
+  foreman = await w.join('manager', 'foreman');
+  manager = (...request) => w.call('manager', ...request);
+  report = dsr(await foreman('PUT', `daily-reports/by-key/${TODAY}`, {}));
+  own = report.sections[0]?.id ?? '';
+  dsr(await foreman('POST', `dsr-sections/${own}/work-lines`, line('Theirs to change.')));
+  dsr(await manager('POST', `dsr-sections/${own}/work-lines`, line('Written by another.')));
+}, 300_000);
+
+afterAll(async () => {
+  await w.stop();
+});
+
+describe('a person limited to their own records', () => {
+  it('changes and removes no line another person wrote', async () => {
+    expect(await onLine(foreman, 'PUT', 'Written by another.')).toBe(403);
+    expect(await onLine(foreman, 'DELETE', 'Written by another.')).toBe(403);
+    const slot = await manager('POST', 'attachments', {
+      recordType: 'dsr_section',
+      recordId: own,
+      filename: 'slab.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 1000,
+    });
+    expect(slot.statusCode, slot.body).toBe(201);
+    const evidence = await foreman('POST', `dsr-sections/${own}/evidence`, {
+      attachmentId: slot.json<{ attachment: { id: string } }>().attachment.id,
+      workLineId: (await written('Written by another.')).id,
+    });
+    expect(evidence.statusCode, evidence.body).toBe(403);
+  });
+
+  it('changes their own line', async () => {
+    expect(await onLine(foreman, 'PUT', 'Theirs to change.')).toBe(200);
+  });
+});
+
+describe('a company with no section on a report that was sent back', () => {
+  beforeAll(async () => {
+    const client = await w.fixture.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        `update daily_site_reports set status = 'returned', submission_no = 1, submitted_at = now()
+          where id = $1`,
+        [report.id],
+      );
+      await client.query('reset session_replication_role');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('cannot open one for itself, which would keep the report from being sent', async () => {
+    const organisationId = w.members.otherContractor.organisationId;
+    const read = await w.call('otherContractor', 'GET', `daily-reports/${report.id}`);
+    const opened = await w.call('otherContractor', 'POST', `daily-reports/${report.id}/sections`, {
+      organisationId,
+    });
+
+    expect([read.statusCode, opened.statusCode]).toEqual([200, 403]);
+    expect(dsr(await manager('GET', `daily-reports/${report.id}`)).sections).toHaveLength(1);
+  });
+
+  it('gets one when the compiling company opens it', async () => {
+    const organisationId = w.members.otherContractor.organisationId;
+    dsr(await manager('POST', `daily-reports/${report.id}/sections`, { organisationId }));
+    const again = await w.call('otherContractor', 'POST', `daily-reports/${report.id}/sections`, {
+      organisationId,
+    });
+
+    expect(again.statusCode, again.body).toBe(200);
+  });
+});
