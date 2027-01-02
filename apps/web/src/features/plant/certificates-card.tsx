@@ -1,7 +1,7 @@
-import type { PlantAssetDetail, PlantCertificate, PlantCertificateState } from '@pm/contracts';
+import type { PlantAssetDetail, PlantCertificate } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Card, TextArea, type BadgeTone } from '../../components/ui';
+import { Badge, Button, Card, TextArea } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { CertificateDialog } from './certificate-dialog';
@@ -9,15 +9,7 @@ import { CertificateFiles, useCertificateFiles } from './certificate-files';
 import { CommandError } from './command-error';
 import { FormDialog } from './form-dialog';
 import { useCertificateDecision } from './queries';
-
-const TONES: Record<PlantCertificateState, BadgeTone> = {
-  pending_verification: 'info',
-  verified: 'success',
-  expiring: 'warning',
-  expired: 'danger',
-  rejected: 'danger',
-  superseded: 'neutral',
-};
+import { CERTIFICATE_TONES } from './text';
 
 export function CertificatesCard({
   projectId,
@@ -88,7 +80,9 @@ function Certificate({
         <p className="font-medium">
           {t(`certificateType.${certificate.certificateType}`)} · <bdi>{number}</bdi>
         </p>
-        <Badge tone={TONES[certificate.state]}>{t(`certificateState.${certificate.state}`)}</Badge>
+        <Badge tone={CERTIFICATE_TONES[certificate.state]}>
+          {t(`certificateState.${certificate.state}`)}
+        </Badge>
       </div>
       <p className="text-sm text-text-muted">
         <bdi>{certificate.issuingBody}</bdi>

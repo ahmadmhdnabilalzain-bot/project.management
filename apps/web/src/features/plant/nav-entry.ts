@@ -11,6 +11,6 @@ export const navEntry: NavEntry = {
   to: REGISTER_PATH,
   scope: 'project',
   descriptionKey: 'section.plant',
-  requiredPermission: PLANT_PERMISSIONS.view,
+  requiredPermission: [PLANT_PERMISSIONS.view, PLANT_PERMISSIONS.certificates],
   order: NAV_ORDER.module,
 };

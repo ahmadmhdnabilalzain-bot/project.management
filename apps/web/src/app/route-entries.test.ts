@@ -105,6 +105,7 @@ describe('route entries', () => {
       'org-chart',
       'plant',
       'plant-asset',
+      'plant-certificates',
       'quality',
       'rfi',
       'rfis',

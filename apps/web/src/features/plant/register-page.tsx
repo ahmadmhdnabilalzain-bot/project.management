@@ -1,16 +1,25 @@
 import { PLANT_CATEGORIES, type PlantAsset } from '@pm/contracts';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import { Button, EmptyState, ErrorState, PageHeader, Select } from '../../components/ui';
+import {
+  Button,
+  buttonStyles,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Select,
+} from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { useCan } from '../../shell/permissions';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { SearchField } from '../document-control/search-field';
 import { AssetDialog } from './asset-dialog';
-import { ASSET_PATH } from './paths';
+import { ASSET_PATH, CERTIFICATES_PATH } from './paths';
+import { PLANT_PERMISSIONS } from './permissions';
 import { usePlantRegister } from './queries';
 import { RegisterTable } from './register-table';
 import {
@@ -30,6 +39,7 @@ export function RegisterPage() {
   const user = useSignedInUser();
   const view = readView(useSearch({ strict: false }));
   const navigate = useNavigate();
+  const can = useCan();
   const [isRegistering, setRegistering] = useState(false);
   const register = usePlantRegister(user, projectId);
   const assets = register.data?.items ?? [];
@@ -71,15 +81,26 @@ export function RegisterPage() {
       <PageHeader
         title={t('title')}
         actions={
-          register.data?.mayCreate === true && (
-            <Button
-              onClick={() => {
-                setRegistering(true);
-              }}
-            >
-              {t('new')}
-            </Button>
-          )
+          <>
+            {can(PLANT_PERMISSIONS.certificates) && (
+              <Link
+                to={CERTIFICATES_PATH}
+                params={{ projectId }}
+                className={buttonStyles('secondary')}
+              >
+                {t('board.title')}
+              </Link>
+            )}
+            {register.data?.mayCreate === true && (
+              <Button
+                onClick={() => {
+                  setRegistering(true);
+                }}
+              >
+                {t('new')}
+              </Button>
+            )}
+          </>
         }
       />
       {register.error ? (
