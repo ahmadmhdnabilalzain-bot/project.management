@@ -32,6 +32,24 @@ export const mayIssueForConstruction = (drawing: {
 }): boolean =>
   drawing.revisionPhase === 'preliminary' && DESIGN_TYPES.includes(drawing.drawingType);
 
+/** The suitability codes the register acts on (design 02 §2.4). */
+export const ISSUED_FOR_TENDER = 'IFT';
+const ISSUED_FOR_CONSTRUCTION = 'IFC';
+
+/**
+ * A tender is let on the design, before there is anything to build from: never on a shop or as-built
+ * drawing, and not once the current published revision is issued for construction.
+ */
+export const mayIssueForTender = (drawing: {
+  readonly drawingType: DrawingType;
+  readonly currentIsContract: boolean;
+  /** The code of the current published revision; null when there is none or it has none. */
+  readonly currentStatusCode: string | null;
+}): boolean =>
+  !needsApproval(drawing.drawingType) &&
+  !drawing.currentIsContract &&
+  drawing.currentStatusCode !== ISSUED_FOR_CONSTRUCTION;
+
 /**
  * A drawing that is for construction before any contract revision (C) of it is published: what it
  * holds is not to be built from, and every place that shows or prints it says so.

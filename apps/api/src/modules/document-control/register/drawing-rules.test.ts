@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   mayIssueForConstruction,
+  mayIssueForTender,
   mayMove,
   nextRevisionCode,
   revisionCode,
@@ -97,5 +98,24 @@ describe('the file a revision goes out with', () => {
     ],
   ])('%s', (_name, files, expected) => {
     expect(revisionFile(files)).toEqual(expected);
+  });
+});
+
+describe('mayIssueForTender', () => {
+  const design = {
+    drawingType: 'detailed_design',
+    currentIsContract: false,
+    currentStatusCode: null,
+  } as const;
+
+  it.each([
+    ['a design drawing with nothing published', design, true],
+    ['one whose published revision is for tender', { ...design, currentStatusCode: 'IFT' }, true],
+    ['a shop drawing', { ...design, drawingType: 'shop_drawing' }, false],
+    ['an as-built drawing', { ...design, drawingType: 'as_built' }, false],
+    ['a published contract revision', { ...design, currentIsContract: true }, false],
+    ['a published code for construction', { ...design, currentStatusCode: 'IFC' }, false],
+  ] as const)('%s', (_name, drawing, may) => {
+    expect(mayIssueForTender(drawing)).toBe(may);
   });
 });

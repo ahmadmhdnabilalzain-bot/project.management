@@ -33,7 +33,9 @@ import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
 import {
   isContractRevisionPending,
+  ISSUED_FOR_TENDER,
   mayIssueForConstruction,
+  mayIssueForTender,
   mayMove,
   needsApproval,
   nextRevisionCode,
@@ -49,6 +51,7 @@ import {
   designByConsultantOnly,
   locationUnknown,
   notForConstruction,
+  notForTender,
   notFound,
   recipientNotActive,
   referenceInvalid,
@@ -408,6 +411,11 @@ export class DrawingService {
           (await repository.isDrawingSubmittal(scoped, caller, source));
         if (!fits) throw submittalUnknown();
       }
+      if (body.statusCode === ISSUED_FOR_TENDER) {
+        const current = revisions.find((row) => row.id === drawing.currentPublishedRevisionId);
+        const currentStatusCode = current?.statusCode ?? null;
+        if (!mayIssueForTender({ ...drawing, currentStatusCode })) throw notForTender();
+      }
       const id = randomUUID();
       const seq = (revisions[0]?.seq ?? 0) + 1;
       await repository.insertRevision(scoped, {
@@ -765,6 +773,11 @@ export class DrawingService {
     const actions = [
       ...(isFree ? ['add-revision'] : []),
       ...(isFree && mayIssueForConstruction(drawing) ? ['issue-for-construction'] : []),
+      // Goes with the next revision, which is sent with the suitability code `IFT`.
+      ...(isFree &&
+      mayIssueForTender({ ...drawing, currentStatusCode: row.current?.statusCode ?? null })
+        ? ['issue-for-tender']
+        : []),
     ];
     return {
       id: drawing.id,

@@ -47,6 +47,13 @@ export const notForConstruction = (): DomainError =>
     'Only a design drawing that was not issued for construction yet can be issued for it.',
   );
 
+export const notForTender = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.revisionStateInvalid,
+    422,
+    'A shop or as-built drawing, or one already issued for construction, is not issued for tender.',
+  );
+
 export const approvalRequired = (): DomainError =>
   new DomainError(
     // A module code is a `code` of the problem body like a shared one (ruling R3).
