@@ -75,7 +75,7 @@ describe('the direct messages written before channels', () => {
              from chat_company_window where participant_id = $1 order by from_at`,
           [participantId],
         )
-      ).rows;
+      ).rows as unknown[];
     const whole = { from_seq: 1, from_chain_no: 1 };
     const closed = { ...whole, to_seq: 5, to_chain_no: 7 };
     expect(await windows(here.participantId)).toEqual([
