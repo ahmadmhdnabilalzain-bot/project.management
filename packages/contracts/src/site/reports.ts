@@ -9,6 +9,7 @@ import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import { dsrAmendmentSchema } from './report-amendments.js';
 import { dsrNoteSchema } from './report-notes.js';
 import { dsrVisitorSchema } from './report-visitors.js';
+import { dsrBlockerLinkSchema } from './report-blocker-links.js';
 import { dsrHindranceSchema } from './report-hindrances.js';
 import {
   DSR_EQUIPMENT_STATUSES,
@@ -99,6 +100,7 @@ export const dsrSectionSchema = z.object({
   hindrances: z.array(dsrHindranceSchema),
   notes: z.array(dsrNoteSchema),
   visitors: z.array(dsrVisitorSchema),
+  blockerLinks: z.array(dsrBlockerLinkSchema),
   evidence: z.array(dsrEvidenceSchema),
 });
 
@@ -564,6 +566,33 @@ export const removeDsrVisitorRoute = defineRoute({
   responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
+export const addDsrBlockerLinkRoute = defineRoute({
+  operationId: 'addDailyReportBlockerLink',
+  method: 'post',
+  path: `${SECTIONS}/blocker-links`,
+  summary: "Link a blocker met that day in one's own open section; the same clientId links it once",
+  tags,
+  responses: { 200: report('It was there.'), 201: report('It is recorded.') },
+});
+
+export const updateDsrBlockerLinkRoute = defineRoute({
+  operationId: 'updateDailyReportBlockerLink',
+  method: 'put',
+  path: `${SECTIONS}/blocker-links/{linkId}`,
+  summary: 'Rewrite what a link records (If-Match of the link)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const removeDsrBlockerLinkRoute = defineRoute({
+  operationId: 'removeDailyReportBlockerLink',
+  method: 'delete',
+  path: `${SECTIONS}/blocker-links/{linkId}`,
+  summary: 'Remove a link from an open section (If-Match of the link)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
 export const addDsrEvidenceRoute = defineRoute({
   operationId: 'addDailyReportEvidence',
   method: 'post',
@@ -609,6 +638,9 @@ export const DSR_ROUTES = [
   addDsrVisitorRoute,
   updateDsrVisitorRoute,
   removeDsrVisitorRoute,
+  addDsrBlockerLinkRoute,
+  updateDsrBlockerLinkRoute,
+  removeDsrBlockerLinkRoute,
   addDsrEvidenceRoute,
   submitDsrRoute,
 ] as const;

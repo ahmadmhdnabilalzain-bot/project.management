@@ -20,6 +20,12 @@ import { ReportSectionService } from './reports/report-section.service.js';
 import { ReportHindranceService } from './reports/report-hindrance.service.js';
 import { ReportNoteService } from './reports/report-note.service.js';
 import { ReportVisitorService } from './reports/report-visitor.service.js';
+import { ReportBlockerLinkService } from './reports/report-blocker-link.service.js';
+import { ReportBlockerLinkController } from './reports/report-blocker-link.controller.js';
+import {
+  BlockerVisibility,
+  BlockerVisibilityModule,
+} from '../../platform/blocker-visibility/blocker-visibility.js';
 import { ReportHindranceController } from './reports/report-hindrance.controller.js';
 import { ReportNoteController } from './reports/report-note.controller.js';
 import { ReportVisitorController } from './reports/report-visitor.controller.js';
@@ -65,7 +71,7 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  imports: [IdempotencyModule, AttachmentsModule, WorkflowModule],
+  imports: [IdempotencyModule, AttachmentsModule, WorkflowModule, BlockerVisibilityModule],
   controllers: [
     SiteController,
     MeetingController,
@@ -76,9 +82,14 @@ import { WeatherService } from './weather/weather.service.js';
     ReportHindranceController,
     ReportNoteController,
     ReportVisitorController,
+    ReportBlockerLinkController,
   ],
   providers: [
-    { provide: ReportRepository, useFactory: () => new ReportRepository() },
+    {
+      provide: ReportRepository,
+      inject: [BlockerVisibility],
+      useFactory: (blockers: BlockerVisibility) => new ReportRepository(blockers),
+    },
     {
       provide: ReportService,
       inject: [
@@ -208,6 +219,17 @@ import { WeatherService } from './weather/weather.service.js';
         settings: SiteSettingsRepository,
         audit: AuditWriter,
       ): ReportVisitorService => new ReportVisitorService(database, reports, settings, audit),
+    },
+    {
+      provide: ReportBlockerLinkService,
+      inject: [Database, ReportRepository, SiteSettingsRepository, AuditWriter],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+      ): ReportBlockerLinkService =>
+        new ReportBlockerLinkService(database, reports, settings, audit),
     },
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },

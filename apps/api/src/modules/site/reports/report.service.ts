@@ -118,7 +118,7 @@ export class ReportService extends ReportCommandBase {
       const found = await this.readable(tx, target);
       const instanceId = found.report.workflowInstanceId;
       return {
-        family: await this.reports.family(tx, found),
+        family: await this.familyFor(tx, principal, found),
         openStep:
           instanceId === null
             ? null
@@ -150,7 +150,7 @@ export class ReportService extends ReportCommandBase {
       const same = ofDay.find((row) => row.report.locationId === locationId);
       if (same !== undefined) {
         if (!this.may(principal, 'dsr:view', projectId, same)) throw new ReportForbiddenError();
-        return { created: false, family: await this.reports.family(tx, same) };
+        return { created: false, family: await this.familyFor(tx, principal, same) };
       }
       const placement = {
         report: { ownerOrgId: orgId, createdBy: userId },

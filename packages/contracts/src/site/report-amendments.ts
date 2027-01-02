@@ -3,6 +3,7 @@ import { moneyFreeText } from '../money-guard/zod.js';
 import { hindranceValues } from './report-hindrances.js';
 import { noteValues } from './report-notes.js';
 import { visitorValues } from './report-visitors.js';
+import { blockerLinkValues } from './report-blocker-links.js';
 import {
   DSR_EQUIPMENT_STATUSES,
   DSR_SITE_STATUSES,
@@ -116,16 +117,33 @@ export const amendDsrRequestSchema = z
         error: 'Name each visit once.',
       })
       .optional(),
+    blockerLinks: z
+      .array(
+        z
+          .strictObject({
+            linkId: z.uuid(),
+            ...z.strictObject(blockerLinkValues).partial().shape,
+          })
+          .refine(({ linkId: _one, ...fields }) => some(fields), {
+            error: 'Correct something.',
+          }),
+      )
+      .max(200)
+      .refine((given) => new Set(given.map((one) => one.linkId)).size === given.length, {
+        error: 'Name each link once.',
+      })
+      .optional(),
   })
   .refine(
-    ({ header, section, workLines, equipmentLines, hindrances, notes, visitors }) =>
+    ({ header, section, workLines, equipmentLines, hindrances, notes, visitors, blockerLinks }) =>
       some(header ?? {}) ||
       section !== undefined ||
       (workLines?.length ?? 0) > 0 ||
       (equipmentLines?.length ?? 0) > 0 ||
       (hindrances?.length ?? 0) > 0 ||
       (notes?.length ?? 0) > 0 ||
-      (visitors?.length ?? 0) > 0,
+      (visitors?.length ?? 0) > 0 ||
+      (blockerLinks?.length ?? 0) > 0,
     { error: 'Correct something.' },
   );
 export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
@@ -141,6 +159,7 @@ export const dsrAmendmentChangeSchema = z.object({
     'hindrance',
     'note',
     'visitor',
+    'blocker_link',
   ]),
   id: z.uuid(),
   field: z.string(),

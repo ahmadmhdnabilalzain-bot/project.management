@@ -16,6 +16,7 @@ const machineFamily = (status: string, equipment: object): ReportFamily =>
     hindrances: [],
     notes: [],
     visitors: [],
+    blockerLinks: [],
     evidence: [],
     manpower: [],
   }) as unknown as ReportFamily;
@@ -94,6 +95,7 @@ const hash = (held: object, workLines: readonly object[] = [], summary?: string)
       hindrances: [],
       notes: [],
       visitors: [],
+      blockerLinks: [],
       evidence: [],
       manpower: [],
     } as unknown as ReportFamily,
@@ -109,7 +111,7 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
   });
 
-  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes', 'visitors'])(
+  it.each(['blockerLinks', 'evidence', 'equipmentLines', 'hindrances', 'notes', 'visitors'])(
     'does not cover its %s',
     (family) => {
       const holding = (rows: readonly object[]) =>
@@ -123,6 +125,7 @@ describe('the hash of a report that went without a company', () => {
             hindrances: [],
             notes: [],
             visitors: [],
+            blockerLinks: [],
             evidence: [],
             manpower: [],
             [family]: rows,

@@ -120,6 +120,13 @@ const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, ob
   addVisitor: ({ own }) => ['POST', `dsr-sections/${own}/visitors`, VISITOR],
   updateVisitor: ({ own, visitor }) => ['PUT', `dsr-sections/${own}/visitors/${visitor}`, VISITOR],
   removeVisitor: ({ own, visitor }) => ['DELETE', `dsr-sections/${own}/visitors/${visitor}`],
+  addBlockerLink: ({ own }) => [
+    'POST',
+    `dsr-sections/${own}/blocker-links`,
+    { blockerId: randomUUID(), role: 'encountered' },
+  ],
+  updateBlockerLink: ({ own }) => ['PUT', `dsr-sections/${own}/blocker-links/${randomUUID()}`, {}],
+  removeBlockerLink: ({ own }) => ['DELETE', `dsr-sections/${own}/blocker-links/${randomUUID()}`],
   addEvidence: ({ own }) => [
     'POST',
     `dsr-sections/${own}/evidence`,
@@ -165,6 +172,9 @@ const DRAFT: Readonly<Record<string, Expected>> = {
   addVisitor: row(403, 404, 403, 403, 404),
   updateVisitor: row(403, 404, 403, 403, 404),
   removeVisitor: row(403, 404, 403, 403, 404),
+  addBlockerLink: row(403, 404, 403, 403, 404),
+  updateBlockerLink: row(403, 404, 403, 403, 404),
+  removeBlockerLink: row(403, 404, 403, 403, 404),
   addEvidence: row(403, 404, 403, 403, 404),
 };
 
@@ -196,6 +206,9 @@ const SENT: Readonly<Record<string, Expected>> = {
   addVisitor: row(403, 403, 403, 403, 404),
   updateVisitor: row(403, 403, 403, 403, 404),
   removeVisitor: row(403, 403, 403, 403, 404),
+  addBlockerLink: row(403, 403, 403, 403, 404),
+  updateBlockerLink: row(403, 403, 403, 403, 404),
+  removeBlockerLink: row(403, 403, 403, 403, 404),
   addEvidence: row(403, 403, 403, 403, 404),
 };
 

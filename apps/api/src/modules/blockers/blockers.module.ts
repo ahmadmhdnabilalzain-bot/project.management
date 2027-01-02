@@ -16,6 +16,10 @@ import { ResponsibilityModule } from '../platform/responsibility/responsibility.
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import {
+  BlockerVisibility,
+  BlockerVisibilityModule,
+} from '../../platform/blocker-visibility/blocker-visibility.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { blockerSearchSource } from './blocker.search.js';
 import { BlockerAccess } from './blocker.access.js';
@@ -40,6 +44,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     AttachmentsModule,
     IdempotencyModule,
     PinSourcesModule,
+    BlockerVisibilityModule,
     ResponsibilityModule,
     SearchSourcesModule,
   ],
@@ -138,6 +143,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
+    @Inject(BlockerVisibility) private readonly visibility: BlockerVisibility,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(BlockerService) private readonly blockers: BlockerService,
@@ -148,6 +154,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
+    this.visibility.register((tx, reader, ids) => this.blockers.canView(tx, reader, ids));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

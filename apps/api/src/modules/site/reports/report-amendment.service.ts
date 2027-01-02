@@ -127,7 +127,7 @@ export class ReportAmendmentService extends ReportCommandBase {
   }
 
   /** A hindrance or a note may name a place of its own, which counts for who corrects it. A visit
-   * names none, so only who wrote it counts. */
+   * or a link to a blocker names none, so only who wrote it counts. */
   private async assertMayCorrectPlaced(
     tx: TenantTransaction,
     principal: Principal,
@@ -138,13 +138,14 @@ export class ReportAmendmentService extends ReportCommandBase {
     const { projectId } = found.report;
     const named = new Set(
       changes
-        .filter(
-          (one) => one.target === 'hindrance' || one.target === 'note' || one.target === 'visitor',
-        )
+        .filter((one) => ['hindrance', 'note', 'visitor', 'blocker_link'].includes(one.target))
         .map((one) => one.id),
     );
-    const visits = family.visitors.map((one) => ({ ...one, locationId: null }));
-    const own = [...family.hindrances, ...family.notes, ...visits].filter((one) =>
+    const placeless = [...family.visitors, ...family.blockerLinks].map((one) => ({
+      ...one,
+      locationId: null,
+    }));
+    const own = [...family.hindrances, ...family.notes, ...placeless].filter((one) =>
       named.has(one.id),
     );
     const places = own.flatMap((one) => (one.locationId === null ? [] : [one.locationId]));
