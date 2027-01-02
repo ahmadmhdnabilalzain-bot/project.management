@@ -58,7 +58,7 @@ export function describeRequirements(
   const within = (seat: SeatPrincipal, ids: readonly string[], locale: 'en' | 'ar') =>
     database.withScope(seat.scope, async (tx) => {
       const projectId = seat.scope.projectId ?? '';
-      if (!mayOnSomeSubmittal(seat.principal, projectId, 'submittal:view')) return [];
+      if (!mayOnSomeSubmittal(seat.principal, projectId, 'requirement:view')) return [];
       const rows = await readable(tx, projectId, ids);
       return rows.map((row) => [row.id, presentation(row, projectId, locale)] as const);
     });

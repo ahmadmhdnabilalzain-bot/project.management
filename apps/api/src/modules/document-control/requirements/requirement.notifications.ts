@@ -32,7 +32,7 @@ const recipients: RecipientResolver = async ({ tx, event }) => {
     told.push(
       ...people
         .filter((principal) => principal.userId !== actor.id)
-        .filter((principal) => mayOnSomeSubmittal(principal, projectId, 'submittal:view'))
+        .filter((principal) => mayOnSomeSubmittal(principal, projectId, 'requirement:view'))
         .map(({ userId }) => ({ userId, organisationId })),
     );
   }
