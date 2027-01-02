@@ -1,11 +1,12 @@
 import { type RevocationReason, type SignatureRevocation, signatureRevokedV1 } from '@pm/contracts';
-import { decide } from '@pm/policy';
+import { decide, type ResourceContext } from '@pm/policy';
 import { type SealKeyPort, sha256Hex } from '@pm/signature-core';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
+import type { ParticipationRepository } from '../../auth-session/index.js';
 import { revocationBytes, revocationMessage } from '../domain/revocation-evidence.js';
 import { nextRevocationStep, type RevocationStep } from '../domain/revocation-rules.js';
 import { readsStatedStep } from '../domain/stated-step.js';
@@ -15,6 +16,7 @@ import { NoActiveSealKeyError, type SignatureKeys } from '../signature-keys.js';
 import * as revocations from '../signature-revocation.repository.js';
 import { loadStoredSignature } from '../signature-verify.repository.js';
 import { SignatureRefusedError } from '../signature.errors.js';
+import { stillAllowed } from './revocation-requesters.js';
 import type { CheckCaller } from './signature-checks.js';
 import type { SignableRecords } from './signable-records.js';
 
@@ -24,6 +26,7 @@ const REVOKED = 'signature.revoked';
 export interface SignatureRevocationsDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly records: SignableRecords;
+  readonly participations: Pick<ParticipationRepository, 'loadParticipation'>;
   readonly sealKeys: Pick<SignatureKeys, 'lockActive'>;
   readonly sealer: SealKeyPort;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -34,6 +37,8 @@ export interface SignatureRevocationsDependencies {
 interface Revocable {
   readonly tables: EvidenceTables;
   readonly approvals: 1 | 2;
+  /** Whom the record is, for the decision on another person's right. */
+  readonly resource: ResourceContext;
   readonly event: {
     readonly id: string;
     readonly tenantId: string;
@@ -70,7 +75,7 @@ export class SignatureRevocations {
         caller: { userId: caller.principal.userId, organisationId: caller.principal.orgId },
         revoked: (await revocations.findRevocation(tx, tables, event)) !== undefined,
         approvals,
-        askedBy: await revocations.requestersOf(tx, tables, { signatureId, reasonCode }),
+        askedBy: await this.requesters(tx, signature, reasonCode),
       });
       const answer = { signatureId, reasonCode };
       if (step.kind === 'refused') {
@@ -110,7 +115,20 @@ export class SignatureRevocations {
     }
     const tables = await revocations.tablesOfSignature(tx, signatureId);
     if (tables === undefined) throw notFound();
-    return { tables, approvals: port.revocationApprovals, event: stored.event };
+    const { resource } = reading;
+    return { tables, approvals: port.revocationApprovals, resource, event: stored.event };
+  }
+
+  /** Those who asked for this reason and may still revoke this signature. */
+  private async requesters(
+    tx: TenantTransaction,
+    { tables, event, resource }: Revocable,
+    reasonCode: RevocationReason,
+  ): Promise<string[]> {
+    const { id: signatureId, tenantId, projectId, signerOrganisationId } = event;
+    const asked = await revocations.requestersOf(tx, tables, { signatureId, reasonCode });
+    const check = { tenantId, projectId, organisationId: signerOrganisationId, resource };
+    return stillAllowed(tx, this.dependencies.participations, check, asked);
   }
 
   private async request(

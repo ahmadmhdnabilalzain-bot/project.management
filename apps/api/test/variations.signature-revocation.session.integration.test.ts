@@ -139,6 +139,37 @@ describe('revoking the signature of an approval', () => {
     expect(await rowsOf('grt_signature_revocation', signature.id)).toEqual([]);
   });
 
+  /** The ways a person can stop being allowed to revoke after they asked. */
+  it.each([
+    [
+      'lost the role',
+      `delete from project_member_roles where project_member_id in
+        (select id from project_members where user_id = $1)`,
+    ],
+    ['left the project', `update project_members set deleted_at = now() where user_id = $1`],
+    ['been deactivated', `update memberships set status = 'inactive' where user_id = $1`],
+    ['had the account closed', `update users set deleted_at = now() where id = $1`],
+  ])('does not count a first person who has since %s', async (_how, change) => {
+    const signature = await approvedSignature();
+    const [first, second, third] = [
+      await representative(),
+      await representative(),
+      await representative(),
+    ];
+    await statusOf(revoke(first, signature.id, 'account_compromised'));
+    await run(change, [first.userId]);
+
+    expect(await statusOf(revoke(second, signature.id, 'account_compromised'))).toBe(
+      'awaiting_second_person',
+    );
+    expect(await verdict(signature.id)).toBe('valid');
+
+    expect(await statusOf(revoke(third, signature.id, 'account_compromised'))).toBe('revoked');
+    expect(await rowsOf('signature_revocation', signature.id)).toMatchObject([
+      { revoked_by: second.userId, second_approver_id: third.userId },
+    ]);
+  });
+
   it('is refused for a company that is not the signer’s, whatever right it holds', async () => {
     const signature = await approvedSignature();
 

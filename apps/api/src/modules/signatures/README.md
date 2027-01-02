@@ -146,7 +146,9 @@ back for a fault of the evidence. A decision is never changed by it: a check of 
 - **Two people** where the record's port says `revocationApprovals: 2` (a financial or contract
   record, such as a variation). The first call is recorded as a request and answers
   `awaiting_second_person`; a second person revokes by asking for the same reason. The first
-  person's right is checked when they ask, not again.
+  request counts only while its author may still revoke it (`services/revocation-requesters.ts`),
+  so a person who has lost the role, left, or whose account was closed revokes nothing. A request
+  does not expire and cannot be withdrawn.
 - **What is kept.** One sealed, append-only row per signature (`*signature_revocation`), under its
   own seal domain. A row that no longer matches its seal makes the signature `invalid`.
 - There is no free text: a record every party of a project reads must hold none.

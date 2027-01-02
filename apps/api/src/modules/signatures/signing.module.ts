@@ -107,6 +107,7 @@ const LOG_CONTEXT = 'Signatures';
         audit: AuditWriter,
       ) =>
         new SignatureRevocations({
+          participations: new ParticipationRepository(),
           database,
           records,
           sealKeys,
