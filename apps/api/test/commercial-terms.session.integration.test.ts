@@ -595,3 +595,105 @@ describe('the mobilisation checklist of a contract', () => {
     expect(seen.rows).toEqual([]);
   });
 });
+
+/** Runs both requests while another transaction holds a lock, so that they meet there. */
+async function meetAt<T>(
+  lock: { readonly text: string; readonly values?: unknown[] },
+  requests: () => readonly Promise<T>[],
+): Promise<T[]> {
+  const holder = await fixture.adminPool.connect();
+  try {
+    await holder.query('begin');
+    await holder.query(lock.text, lock.values);
+    const sent = Promise.all(requests());
+    await expect
+      .poll(async () => {
+        const waiting = await run(
+          `select 1 from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        return waiting.rowCount;
+      })
+      .toBeGreaterThanOrEqual(2);
+    await holder.query('commit');
+    return await sent;
+  } finally {
+    await holder.query('rollback');
+    holder.release();
+  }
+}
+
+describe("the developer's representative", () => {
+  it('reads the periods of the contract, and no rate or amount', async () => {
+    const seats = seatsOn(run, TENANT);
+    const representative = await seats.colleague(PROJECT, who.finance, 'project_manager');
+    await setRole(representative, 'developer_representative');
+
+    const list = await json<TermList>(representative, terms(contractId));
+    expect([list.canAdd, list.showsMoney]).toEqual([false, false]);
+    expect(await status(representative, 'GET', moneyTerms(contractId))).toBe(403);
+    const rate = { key: 'retention_rate', basisPoints: 100, effectiveFrom: daysOn(0), clause: '1' };
+    expect(await status(representative, 'POST', moneyTerms(contractId), { body: rate })).toBe(403);
+  });
+});
+
+describe('the database, asked past the service', () => {
+  const as = (participantId: string) => ({ tenantId: TENANT, projectId: PROJECT, participantId });
+
+  it('takes no rate stated in the name of another company', async () => {
+    await expect(
+      database.withScope(as(who.finance.participantId), (tx) =>
+        tx.execute(
+          sql`insert into contract_money_term
+                (id, tenant_id, project_id, contract_id, key, basis_points, effective_from, clause,
+                 entered_by_participant_id, created_by)
+              values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 'retention_rate', 1,
+                 '2027-01-01', '1', ${who.contractorFinance.participantId}, ${who.finance.userId})`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('takes no notice served on a company that is not on the contract', async () => {
+    const served = (recipient: string) =>
+      database.withScope(as(who.commercial.participantId), (tx) =>
+        tx.execute(
+          sql`insert into contract_notice
+                (id, tenant_id, project_id, contract_id, number, kind, subject, clause, served_on,
+                 served_by_participant_id, served_to_participant_ids, created_by)
+              values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 900, 'claim', 's',
+                 '1', '2027-01-01', ${who.commercial.participantId},
+                 array[${recipient}]::uuid[], ${who.commercial.userId})`,
+        ),
+      );
+    await expect(served(who.rivalFinance.participantId)).rejects.toMatchObject({
+      cause: { code: '42501' },
+    });
+  });
+});
+
+describe('two people at once', () => {
+  it('serve two notices on one contract, each with its own number', async () => {
+    const serve = () => call(who.commercial, 'POST', NOTICES, { body: noticeBody() });
+    // Reads pass and writes wait, so both would take the same number without the lock on it.
+    const answers = await meetAt({ text: 'lock table contract_notice in exclusive mode' }, () => [
+      serve(),
+      serve(),
+    ]);
+    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
+    const numbers = answers.map((answer) => answer.json<NoticeDetail>().number);
+    expect(new Set(numbers).size).toBe(2);
+  });
+
+  it('answer one notice once', async () => {
+    const served = await record<NoticeDetail>(who.commercial, NOTICES, noticeBody());
+    const answers = await meetAt(
+      { text: 'select 1 from contract_notice where id = $1 for update', values: [served.id] },
+      () => [close(who.director, served, 'replied'), close(who.certifier, served, 'replied')],
+    );
+    expect(answers.map((answer) => answer.json<{ code?: string }>().code ?? 'ok').sort()).toEqual([
+      'CONTRACT_NOTICE_CLOSED',
+      'ok',
+    ]);
+  });
+});
