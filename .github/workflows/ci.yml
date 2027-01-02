@@ -430,6 +430,10 @@ jobs:
       # runners ship Docker, which Testcontainers uses for a real Postgres.
       - name: Unit and integration tests
         run: ${{ matrix.command }}
+      # A client's copy runs these tests with its own name and switched-off modules (L-059).
+      - name: The configuration and module tests pass in a client's copy too
+        if: matrix.part == 'api 1 of 3'
+        run: scripts/ci/test_as_client_copy.sh
 
   test:
     name: test
