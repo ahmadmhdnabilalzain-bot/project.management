@@ -428,7 +428,8 @@ describe('what the database refuses', () => {
     );
     // Naming the tables that refer to a key gets past that check, to the table's own trigger.
     const withReferences =
-      'truncate signature_key, grt_signature_event, grt_signature_supersession, prv_signature_detail';
+      'truncate signature_key, grt_signature_event, grt_signature_supersession, prv_signature_detail, ' +
+      'signature_event, signature_supersession, prv_wsh_signature_detail';
     await expect(postgres.adminPool.query(withReferences)).rejects.toMatchObject({
       constraint: 'signature_key_no_delete',
     });
