@@ -97,6 +97,7 @@ not these records.
   | --- | --- | --- | --- |
   | 10 hours, 07:00 to 17:00 | 100 + 50 | 2 h × 12.50 × 1.25 = 31.25 | 181.25 |
   | 10 hours, 14:00 to midnight | 100 + 50 | 2 h × 12.50 × 1.50 = 37.50 (inside 22:00 to 04:00) | 187.50 |
+
 - The midday break (UR-13) is a safety rule and changes no pay.
 
 ## 5. Money
