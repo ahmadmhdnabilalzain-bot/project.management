@@ -18,15 +18,16 @@ export async function whileHeld<T>(
     await holder.query('begin');
     await first(holder);
     const { rows } = await holder.query<{ pid: number }>('select pg_backend_pid() as pid');
-    let settled = false;
+    // A property, not a variable: the compiler would take a variable for never changed.
+    const race = { settled: false };
     const pending = second();
     // The caller reads the outcome; this only notes that there is one.
     const done = () => {
-      settled = true;
+      race.settled = true;
     };
     pending.then(done, done);
     let waited = false;
-    while (!settled && !waited) {
+    while (!race.settled && !waited) {
       const blocked = await pool.query(
         'select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
         [rows[0]?.pid],
