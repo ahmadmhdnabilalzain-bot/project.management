@@ -27,6 +27,7 @@ import {
   reviewChainOf,
   takesStep,
 } from './domain/review-chain.js';
+import { conversionNotConfirmed } from '../register/drawing.errors.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
@@ -51,6 +52,7 @@ import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import {
   assertCopiesMade,
+  assertDrawingConverted,
   assertNamesItsSheets,
   assertPointsAnswered,
 } from './submittal-submit.checks.js';
@@ -290,7 +292,13 @@ export class SubmittalSubmitService {
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
     await assertNamesItsSheets(tx, draft);
-    await assertCopiesMade(tx, [...ready]);
+    await assertDrawingConverted(tx, draft);
+    // A file that is sent as it is waits for no PDF.
+    await assertCopiesMade(
+      tx,
+      named.filter((file) => file.copyState !== 'not_needed').map((file) => file.attachmentId),
+    );
+    if (named.some((file) => file.drawing?.confirmedAt === null)) throw conversionNotConfirmed();
     await assertPointsAnswered(tx, draft);
   }
 
