@@ -1,18 +1,21 @@
-import type {
-  CreateEmergencyEntry,
-  EmergencyEntryBody,
-  EmergencyPlanView,
-  EmergencyTarget,
-  ReorderEmergencyEntries,
-  UpdateEmergencyPlan,
+import {
+  type CreateEmergencyEntry,
+  EMERGENCY_LINES_PER_LIST,
+  type EmergencyEntryBody,
+  type EmergencyPlanView,
+  type EmergencyTarget,
+  type ReorderEmergencyEntries,
+  type UpdateEmergencyPlan,
 } from '@pm/contracts';
 import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type EmergencyViewer, type Standing, standingOf } from './emergency.access.js';
 import { record } from './emergency.audit.js';
+import { byPresence } from './emergency.departed.js';
 import {
   emergencyNotFound,
+  listFull,
   planEmpty,
   planExists,
   referenceInvalid,
@@ -24,6 +27,9 @@ import { EmergencyWrites } from './emergency.writes.js';
 
 /** A confirmed plan is looked at again after this long (product default, design section 2.2). */
 const REVIEW_DAYS = 90;
+
+/** Kept on a line that the confirmation retires because its company is gone. */
+const DEPARTED_REASON = 'The company left the project';
 
 /** What a line stores about what it calls; the fields of the other kinds are cleared. */
 function targetColumns(target: EmergencyTarget) {
@@ -106,8 +112,16 @@ export class EmergencyService extends EmergencyWrites {
   async confirm(tx: TenantTransaction, viewer: EmergencyViewer): Promise<EmergencyPlanView> {
     const { standing, plan } = await this.edit(tx, viewer);
     const { repository, audit, clock } = this.deps;
-    const entries = await repository.entries(tx, viewer.projectId);
+    const { present: entries, departed } = await this.lines(tx, viewer, standing);
     if (entries.length === 0) throw planEmpty();
+    for (const entry of departed) {
+      await repository.changeEntry(tx, entry, {
+        status: 'retired',
+        retiredReason: DEPARTED_REASON,
+        ...this.stamp(viewer),
+      });
+      await record(audit, tx, viewer, 'emergency.entry_retired', 'emergency_entry', entry.id);
+    }
     for (const entry of entries.filter(({ status }) => status === 'suggested')) {
       await repository.changeEntry(tx, entry, { status: 'active', ...this.stamp(viewer) });
     }
@@ -137,6 +151,9 @@ export class EmergencyService extends EmergencyWrites {
     const { target, ...words } = input;
     this.assertWords(words);
     await this.assertTarget(tx, viewer, standing, target);
+    const { present } = await this.lines(tx, viewer, standing);
+    const onList = present.filter((one) => one.emergencyKind === input.emergencyKind);
+    if (onList.length >= EMERGENCY_LINES_PER_LIST) throw listFull();
     const last = await repository.lastOrder(tx, viewer.projectId, input.emergencyKind);
     const [entry] = await repository.insertEntries(tx, [
       { ...this.ownership(viewer), ...words, ...targetColumns(target), callOrder: last + 1 },
@@ -217,22 +234,31 @@ export class EmergencyService extends EmergencyWrites {
   ): Promise<EmergencyPlanView> {
     const { standing, plan } = await this.edit(tx, viewer);
     const { repository, audit } = this.deps;
-    const onList = (await repository.entries(tx, viewer.projectId)).filter(
-      (entry) => entry.emergencyKind === emergencyKind,
-    );
+    const { present, departed } = await this.lines(tx, viewer, standing);
+    const ofKind = (entry: EntryRow) => entry.emergencyKind === emergencyKind;
+    const onList = present.filter(ofKind);
     const named = new Set(entryIds);
     const whole =
       named.size === entryIds.length &&
       onList.length === entryIds.length &&
       onList.every(({ id }) => named.has(id));
     if (!whole) throw reorderIncomplete();
-    await repository.reorder(tx, entryIds, this.stamp(viewer));
+    // Hidden lines go to the end, so that the new places never meet theirs.
+    const hidden = departed.filter(ofKind).map(({ id }) => id);
+    await repository.reorder(tx, [...entryIds, ...hidden], this.stamp(viewer));
     await this.markChanged(tx, viewer, plan);
     await record(audit, tx, viewer, 'emergency.reordered', 'emergency_plan', plan.id, {
       emergencyKind,
       entryIds,
     });
     return this.tree(tx, viewer, standing);
+  }
+
+  /** The lines as they are stored, split by whether their company is still here. */
+  private async lines(tx: TenantTransaction, viewer: EmergencyViewer, standing: Standing) {
+    const entries = await this.deps.repository.entries(tx, viewer.projectId);
+    const seats = await this.deps.chart.seats(tx, viewer.projectId);
+    return byPresence(entries, seats, standing.companies);
   }
 
   private async entry(
@@ -254,7 +280,11 @@ export class EmergencyService extends EmergencyWrites {
   ): Promise<void> {
     if (target.entryKind === 'position') {
       const seats = await this.deps.chart.seats(tx, viewer.projectId);
-      if (!seats.some(({ id }) => id === target.positionId)) throw referenceInvalid('positionId');
+      const here = new Set(standing.companies.map(({ participantId }) => participantId));
+      const seat = seats.find(({ id }) => id === target.positionId);
+      if (seat === undefined || !here.has(seat.participantId)) {
+        throw referenceInvalid('positionId');
+      }
       return;
     }
     if (target.entryKind === 'named_contact') {

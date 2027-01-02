@@ -152,9 +152,7 @@ function Line({
       <p className="flex flex-wrap gap-x-3">
         {entry.status === 'suggested' && <Badge tone="info">{t('flag.suggested')}</Badge>}
         {entry.vacant && <Badge tone="danger">{t('flag.vacant')}</Badge>}
-        {entry.verification === 'unverified' && (
-          <Badge tone="warning">{t('flag.unverified')}</Badge>
-        )}
+        {entry.verification !== 'verified' && <Badge tone="warning">{t('flag.unverified')}</Badge>}
         {entry.recheck && <Badge tone="warning">{t('flag.recheck')}</Badge>}
       </p>
     </>

@@ -25,6 +25,13 @@ export const planEmpty = (): DomainError =>
     'The plan has no line in any list. Add one before confirming.',
   );
 
+export const listFull = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.emergencyListFull,
+    422,
+    'This list holds as many lines as it may. Take one off first.',
+  );
+
 export const reorderIncomplete = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.emergencyReorderIncomplete,

@@ -3,15 +3,21 @@ import {
   type EmergencyEntryView,
   type EmergencyPlanView,
   getEmergencyPlanRoute,
+  confirmEmergencyPlanRoute,
+  type EmergencyExternalView,
   reorderEmergencyEntriesRoute,
   retireEmergencyEntryRoute,
   type RouteContract,
   setUpEmergencyPlanRoute,
+  updateEmergencyEntryRoute,
+  updateEmergencyExternalRoute,
+  updateEmergencyPlanRoute,
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CallOptions } from '../../api/client';
+import { ApiError } from '../../api/errors';
 import { seriousViolations } from '../../test/axe';
 import { TEST_PROJECT } from '../../test/fake-ids';
 import { renderApp } from '../../test/render-app';
@@ -216,6 +222,209 @@ describe('the emergency contacts page', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => {
       expect(sent(call, retireEmergencyEntryRoute)[0]?.body).toEqual({ reason: 'Left the site' });
+    });
+  });
+});
+
+const hospital: EmergencyExternalView = {
+  id: id(70),
+  serviceKind: 'hospital',
+  labelEn: 'Harbour hospital',
+  labelAr: 'مستشفى الميناء',
+  publicNumberCode: null,
+  phone: '+97140000999',
+  addressEn: 'Invented Street 12',
+  addressAr: 'شارع مخترع ١٢',
+  sourceUrl: 'https://example.invalid/hospital',
+  sourceCheckedOn: '2026-12-01',
+  verification: 'verified',
+  recheck: false,
+  rowVersion: 1,
+};
+
+describe('the poster', () => {
+  it('names a person only where the line says so, and always the line itself', async () => {
+    const view = tree(false);
+    const { container } = await open({
+      ...view,
+      entries: [
+        entry(1, { name: 'Hidden Person' }),
+        entry(2, { name: 'Shown Person', showNameOnKiosk: true }),
+      ],
+    });
+
+    await screen.findByRole('list', { name: 'Fire' });
+    const poster = container.querySelector('.print-sheet');
+    expect(poster).not.toHaveTextContent('Hidden Person');
+    expect(poster).toHaveTextContent('Shown Person');
+    expect(poster).toHaveTextContent('Warden 1');
+    expect(poster).toHaveTextContent('مسؤول 1');
+  });
+
+  it('prints a service in both languages with its address, and repeats its heading', async () => {
+    const view = tree(false);
+    const { container } = await open({
+      ...view,
+      externals: [hospital],
+      entries: [
+        entry(1, {
+          entryKind: 'external',
+          externalId: hospital.id,
+          labelEn: 'Nearest hospital',
+          labelAr: null,
+          name: null,
+          verification: 'verified',
+        }),
+      ],
+    });
+
+    await screen.findByRole('list', { name: 'Fire' });
+    const poster = container.querySelector('.print-sheet');
+    for (const words of [
+      'Harbour hospital',
+      'مستشفى الميناء',
+      'Invented Street 12',
+      'شارع مخترع ١٢',
+    ]) {
+      expect(poster).toHaveTextContent(words);
+    }
+    expect(poster).not.toHaveTextContent('Not checked');
+    // A browser repeats a header group on every page.
+    const header = poster?.querySelector('thead');
+    expect(header).toHaveTextContent('Emergency contacts');
+    expect(header).toHaveTextContent('DRAFT');
+    expect(header).toHaveTextContent('Plot 12');
+  });
+
+  it('marks a number somebody typed in as not checked', async () => {
+    const view = tree(false);
+    const { container } = await open({ ...view, entries: [entry(1)] });
+
+    const fire = await screen.findByRole('list', { name: 'Fire' });
+    expect(fire).toHaveTextContent('Not checked');
+    expect(container.querySelector('.print-sheet')).toHaveTextContent('Not checked');
+  });
+});
+
+describe('changing the tree', () => {
+  it('turns the name switch on for one line, and it is off until somebody does', async () => {
+    const { call } = await open(tree(true));
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit.*1/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Change a number: Fire' });
+    const box = within(dialog).getByRole('checkbox', { name: /name on the poster/ });
+    expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(call, updateEmergencyEntryRoute)[0]?.body).toMatchObject({
+        showNameOnKiosk: true,
+      });
+    });
+  });
+
+  it('takes the check and its day off a number that was changed', async () => {
+    const { call } = await open({ ...tree(true), externals: [hospital] });
+    await userEvent.click(await screen.findByRole('button', { name: /^Edit.*Harbour/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Change a service' });
+    const phone = within(dialog).getByLabelText(/Phone number/);
+
+    await userEvent.type(phone, '1');
+    expect(within(dialog).getByLabelText(/How sure/)).toHaveValue('unverified');
+    expect(within(dialog).getByLabelText(/Source read on/)).toHaveValue('');
+    await userEvent.type(phone, '{Backspace}');
+    expect(within(dialog).getByLabelText(/How sure/)).toHaveValue('verified');
+    await userEvent.type(phone, '2');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(call, updateEmergencyExternalRoute)[0]?.body).toMatchObject({
+        phone: '+971400009992',
+        verification: 'unverified',
+        sourceCheckedOn: null,
+      });
+    });
+  });
+
+  it('asks again under a new key once the tree has changed', async () => {
+    let version = 3;
+    const view = () => {
+      const now = tree(true);
+      return { ...now, plan: now.plan && { ...now.plan, rowVersion: version } };
+    };
+    const call = vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
+      const answer = { status: 200, data: view() };
+      // The first confirmation reaches the server and its answer is lost; then a colleague writes.
+      if (route.operationId !== confirmEmergencyPlanRoute.operationId) {
+        return Promise.resolve(answer);
+      }
+      if (version > 3) return Promise.resolve(answer);
+      version += 1;
+      return Promise.reject(new Error('The answer was lost.'));
+    });
+    await renderApp({
+      path,
+      permissions: ['emergency_plan:view'],
+      apiClient: { call: call as never, file: () => Promise.reject(new Error('No files.')) },
+    });
+
+    const confirm = await screen.findByRole('button', { name: 'Confirm the plan' });
+    await userEvent.click(confirm);
+    await waitFor(() => {
+      expect(sent(call, getEmergencyPlanRoute).length).toBeGreaterThan(1);
+    });
+    await waitFor(() => {
+      expect(confirm).toBeEnabled();
+    });
+    await userEvent.click(confirm);
+
+    await waitFor(() => {
+      expect(sent(call, confirmEmergencyPlanRoute)).toHaveLength(2);
+    });
+    const [first, second] = sent(call, confirmEmergencyPlanRoute);
+    expect(second?.idempotencyKey).not.toBe(first?.idempotencyKey);
+  });
+
+  it("shows a colleague's change before it can be saved over", async () => {
+    let current = tree(true);
+    const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+      if (route.operationId !== updateEmergencyPlanRoute.operationId) {
+        return Promise.resolve({ status: 200, data: current });
+      }
+      if (options.ifMatch !== current.plan?.rowVersion) {
+        return Promise.reject(
+          new ApiError({
+            message: 'Somebody else wrote first.',
+            operation: route.operationId,
+            status: 412,
+            code: 'STALE_VERSION',
+          }),
+        );
+      }
+      return Promise.resolve({ status: 200, data: current });
+    });
+    await renderApp({
+      path,
+      permissions: ['emergency_plan:view'],
+      apiClient: { call: call as never, file: () => Promise.reject(new Error('No files.')) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the site details' }));
+    current = {
+      ...current,
+      plan: current.plan && { ...current.plan, siteGateNote: 'Gate 5', rowVersion: 4 },
+    };
+
+    const dialog = () => screen.getByRole('dialog', { name: 'Change the site details' });
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(within(dialog()).getByLabelText(/Which gate/)).toHaveValue('Gate 5');
+    });
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('as it stands');
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(call, updateEmergencyPlanRoute)[1]?.ifMatch).toBe(4);
     });
   });
 });

@@ -25,6 +25,9 @@ export const EMERGENCY_SERVICE_KINDS = [
 ] as const;
 export const EMERGENCY_VERIFICATIONS = ['verified', 'unverified', 'tenant_entered'] as const;
 
+/** One call list holds at most this many lines, and a reorder names them all. */
+export const EMERGENCY_LINES_PER_LIST = 50;
+
 /** Digits with an optional leading plus (rule R-EM-1). */
 export const EMERGENCY_PHONE_PATTERN = /^\+?[0-9]{3,15}$/;
 

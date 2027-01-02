@@ -8,6 +8,7 @@ import type { CivilDate } from '../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { OrgChartRepository } from '../platform/org-chart/org-chart.repository.js';
 import type { EmergencyViewer, Standing } from './emergency.access.js';
+import { byPresence } from './emergency.departed.js';
 import type {
   EmergencyRepository,
   EntryRow,
@@ -46,13 +47,19 @@ function externalView(row: ExternalRow, today: CivilDate): EmergencyExternalView
   };
 }
 
-function planView(plan: PlanRow, today: CivilDate): NonNullable<EmergencyPlanView['plan']> {
+function planView(
+  plan: PlanRow,
+  today: CivilDate,
+  hasDepartedLines: boolean,
+): NonNullable<EmergencyPlanView['plan']> {
   return {
     status: plan.status as 'draft' | 'confirmed',
     confirmedAt: plan.confirmedAt?.toISOString() ?? null,
     nextReviewOn: plan.nextReviewOn,
     overdue: plan.nextReviewOn !== null && plan.nextReviewOn < today,
-    changedSinceConfirmation: plan.changedSinceConfirmation,
+    // A company that left changes the tree without anybody writing to the plan.
+    changedSinceConfirmation:
+      plan.changedSinceConfirmation || (plan.status === 'confirmed' && hasDepartedLines),
     siteAddressEn: plan.siteAddressEn,
     siteAddressAr: plan.siteAddressAr,
     siteGateNote: plan.siteGateNote,
@@ -79,6 +86,7 @@ export async function readTree(
     externalView(row, today),
   );
   const seats = await chart.seats(tx, projectId);
+  const { present, departed } = byPresence(rows, seats, standing.companies);
   // The chart is read as it is now: a change of holder shows on the next read.
   const held = await chart.currentHolders(tx, projectId);
   const roles = new Map((await chart.roles(tx)).map((role) => [role.id, role]));
@@ -111,20 +119,22 @@ export async function readTree(
   };
   const names = new Map(standing.companies.map((company) => [company.participantId, company]));
   return {
-    plan: plan === undefined ? null : planView(plan, today),
-    entries: rows.map(entryView),
+    plan: plan === undefined ? null : planView(plan, today, departed.length > 0),
+    entries: present.map(entryView),
     externals,
     mayEdit: standing.mayEdit,
     choices: {
       seats: standing.mayEdit
-        ? seats.map((seat) => ({
-            id: seat.id,
-            titleEn: seat.titleEn ?? roles.get(seat.staffRoleId)?.nameEn ?? null,
-            titleAr: seat.titleAr ?? roles.get(seat.staffRoleId)?.nameAr ?? null,
-            companyEn: names.get(seat.participantId)?.nameEn ?? '',
-            companyAr: names.get(seat.participantId)?.nameAr ?? null,
-            holder: holderOf(seat.id),
-          }))
+        ? seats
+            .filter((seat) => names.has(seat.participantId))
+            .map((seat) => ({
+              id: seat.id,
+              titleEn: seat.titleEn ?? roles.get(seat.staffRoleId)?.nameEn ?? null,
+              titleAr: seat.titleAr ?? roles.get(seat.staffRoleId)?.nameAr ?? null,
+              companyEn: names.get(seat.participantId)?.nameEn ?? '',
+              companyAr: names.get(seat.participantId)?.nameAr ?? null,
+              holder: holderOf(seat.id),
+            }))
         : [],
       companies: standing.mayEdit
         ? standing.companies.map(({ participantId, nameEn, nameAr }) => ({

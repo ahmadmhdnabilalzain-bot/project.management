@@ -4,6 +4,7 @@ import {
   EMERGENCY_ENTRY_KINDS,
   EMERGENCY_ENTRY_STATUSES,
   EMERGENCY_KINDS,
+  EMERGENCY_LINES_PER_LIST,
   EMERGENCY_PHONE_BASES,
   EMERGENCY_PHONE_PATTERN,
   EMERGENCY_PUBLIC_CODES,
@@ -18,7 +19,7 @@ const INSTRUCTION_MAX = 160;
 
 const optional = (max: number) => typedLine(max).nullable();
 const phone = z.string().regex(EMERGENCY_PHONE_PATTERN, 'Digits only, with an optional +.');
-const oneLabel = { message: 'A label in English or Arabic is required.', path: ['labelEn'] };
+const oneLabel = { error: 'A label in English or Arabic is required.', path: ['labelEn'] };
 const hasLabel = (value: { labelEn: string | null; labelAr: string | null }): boolean =>
   value.labelEn !== null || value.labelAr !== null;
 
@@ -57,7 +58,7 @@ export const createEmergencyEntrySchema = z
 
 export const reorderEmergencyEntriesSchema = z.strictObject({
   emergencyKind: z.enum(EMERGENCY_KINDS),
-  entryIds: z.array(z.uuid()).max(50),
+  entryIds: z.array(z.uuid()).max(EMERGENCY_LINES_PER_LIST),
 });
 
 export const retireEmergencySchema = z.strictObject({ reason: typedLine(INSTRUCTION_MAX) });
@@ -80,14 +81,14 @@ export const emergencyExternalBodySchema = z
   })
   .refine(hasLabel, oneLabel)
   .refine((value) => (value.publicNumberCode === null) !== (value.phone === null), {
-    message: 'Give a phone number, or point at a public number.',
+    error: 'Give a phone number, or point at a public number.',
     path: ['phone'],
   })
   .refine(
     (value) =>
       value.verification !== 'verified' ||
       (value.sourceUrl !== null && value.sourceCheckedOn !== null),
-    { message: 'A verified number needs its source and the day it was read.', path: ['sourceUrl'] },
+    { error: 'A verified number needs its source and the day it was read.', path: ['sourceUrl'] },
   );
 
 export const updateEmergencyPlanSchema = z.strictObject({

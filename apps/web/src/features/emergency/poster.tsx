@@ -8,17 +8,18 @@ import {
 } from '@pm/contracts';
 import { createFormatters } from '../../i18n/format';
 import { emergencyStrings } from './namespace';
-import { lineName } from './words';
 
 const { en, ar } = emergencyStrings;
 
 /** One date for both languages, in the digits everybody on site reads. */
 const dates = createFormatters({ language: 'en' });
 
+type Plan = NonNullable<EmergencyPlanView['plan']>;
+
 /** The words of the poster are in both languages whoever prints it. */
 function Both({ english, arabic }: { readonly english: string; readonly arabic: string }) {
   return (
-    <span className="flex justify-between gap-6">
+    <span className="flex justify-between gap-4">
       <span lang="en" dir="ltr">
         {english}
       </span>
@@ -29,7 +30,25 @@ function Both({ english, arabic }: { readonly english: string; readonly arabic: 
   );
 }
 
-/** Who answers, unless the line's own label already says so. */
+/**
+ * What was written in English and in Arabic, side by side and each in its own direction, so that
+ * the whole plan stays on one sheet. The same words are printed once.
+ */
+function Written({ words }: { readonly words: readonly (string | null)[] }) {
+  const distinct = [...new Set(words.filter((one) => one !== null && one !== ''))];
+  if (distinct.length === 0) return null;
+  return (
+    <span className="grid auto-cols-fr grid-flow-col gap-x-3">
+      {distinct.map((one) => (
+        <bdi key={one} className="min-w-0 break-words">
+          {one}
+        </bdi>
+      ))}
+    </span>
+  );
+}
+
+/** Who answers the line: an outside service by name and address, a person only where it says so. */
 function Who({
   entry,
   view,
@@ -44,9 +63,50 @@ function Who({
       </bdi>
     );
   }
-  const name = lineName(entry, view.externals, false);
-  if (name === null || name === entry.labelEn || name === entry.labelAr) return null;
-  return <bdi className="block">{name}</bdi>;
+  const service = view.externals.find(({ id }) => id === entry.externalId);
+  if (!service) return <Written words={[entry.showNameOnKiosk ? entry.name : null]} />;
+  const alreadySaid = (name: string | null) =>
+    name === entry.labelEn || name === entry.labelAr ? null : name;
+  return (
+    <>
+      <Written words={[alreadySaid(service.labelEn), alreadySaid(service.labelAr)]} />
+      <Written words={[service.addressEn, service.addressAr]} />
+    </>
+  );
+}
+
+function PosterLine({
+  entry,
+  order,
+  view,
+}: {
+  readonly entry: EmergencyEntryView;
+  readonly order: number;
+  readonly view: EmergencyPlanView;
+}) {
+  return (
+    <li className="flex break-inside-avoid gap-2 py-1">
+      <span className="w-4 shrink-0 font-semibold tabular-nums">{order}</span>
+      {/* A long word breaks here, so that it never pushes the number off the sheet. */}
+      <span className="min-w-0 flex-1 break-words">
+        <span className="flex items-baseline justify-between gap-2 font-semibold">
+          <span className="min-w-0 flex-1">
+            <Written words={[entry.labelEn, entry.labelAr]} />
+          </span>
+          <span dir="ltr" className="shrink-0 text-xl font-bold tabular-nums">
+            {entry.phone}
+          </span>
+        </span>
+        <Who entry={entry} view={view} />
+        <Written words={[entry.instructionEn, entry.instructionAr]} />
+        {entry.verification !== 'verified' && (
+          <span className="block text-xs font-semibold">
+            {en.flag.unverified} / {ar.flag.unverified}
+          </span>
+        )}
+      </span>
+    </li>
+  );
 }
 
 function PosterList({
@@ -58,82 +118,76 @@ function PosterList({
 }) {
   const entries = view.entries.filter((entry) => entry.emergencyKind === kind);
   return (
-    <section className="break-inside-avoid border-t-2 border-current py-2">
-      <h2 className="text-2xl font-bold">
+    <section className="mb-3 border-t-2 border-current pt-1">
+      <h2 className="break-after-avoid text-xl font-bold">
         <Both english={en.kind[kind]} arabic={ar.kind[kind]} />
       </h2>
       <ol>
         {entries.map((entry, index) => (
-          <li key={entry.id} className="flex items-baseline gap-4 py-1">
-            <span className="w-6 text-xl tabular-nums">{index + 1}</span>
-            <span className="flex-1">
-              <span className="block text-lg font-semibold">
-                <Both english={entry.labelEn ?? ''} arabic={entry.labelAr ?? ''} />
-              </span>
-              <Who entry={entry} view={view} />
-              {[entry.instructionEn, entry.instructionAr].map(
-                (words) =>
-                  words !== null && (
-                    <bdi key={words} className="block text-lg">
-                      {words}
-                    </bdi>
-                  ),
-              )}
-              {entry.verification === 'unverified' && (
-                <span className="block font-semibold">
-                  {en.flag.unverified} / {ar.flag.unverified}
-                </span>
-              )}
-            </span>
-            <span dir="ltr" className="text-3xl font-bold tabular-nums">
-              {entry.phone}
-            </span>
-          </li>
+          <PosterLine key={entry.id} entry={entry} order={index + 1} view={view} />
         ))}
       </ol>
     </section>
   );
 }
 
-/** What the browser prints from this page: the five lists on one wall sheet. */
-export function Poster({
-  view,
-  plan,
-}: {
-  readonly view: EmergencyPlanView;
-  readonly plan: NonNullable<EmergencyPlanView['plan']>;
-}) {
+/** The title, the DRAFT band, where the site is and when the plan was confirmed: on every page. */
+function PosterHeader({ plan }: { readonly plan: Plan }) {
   const isDraft = plan.status === 'draft' || plan.changedSinceConfirmation || plan.overdue;
-  const address = [plan.siteAddressEn, plan.siteAddressAr].filter((one) => one !== null);
   return (
-    <div className="print-sheet emergency-poster hidden print:block">
+    <div className="pb-2">
       <h1 className="text-3xl font-bold">
         <Both english={en.title} arabic={ar.title} />
       </h1>
       {isDraft && (
-        <p className="my-2 border-4 border-current p-2 text-center text-3xl font-bold">
+        <p className="my-1 border-4 border-current p-1 text-center text-2xl font-bold">
           {en.poster.draft} / {ar.poster.draft}
         </p>
       )}
-      {address.map((line) => (
-        <p key={line} className="text-xl">
-          <bdi>{line}</bdi>
-        </p>
-      ))}
-      {plan.siteGateNote !== null && (
-        <p className="text-xl">
-          <bdi>{plan.siteGateNote}</bdi>
-        </p>
-      )}
+      <div className="break-words text-lg">
+        <Written words={[plan.siteAddressEn, plan.siteAddressAr]} />
+        <Written words={[plan.siteGateNote]} />
+      </div>
       {plan.confirmedAt !== null && (
-        <p className="text-lg">
+        <p>
           {en.state.confirmed} / {ar.state.confirmed}:{' '}
           <bdi>{dates.date(new Date(plan.confirmedAt))}</bdi>
         </p>
       )}
-      {EMERGENCY_KINDS.map((kind) => (
-        <PosterList key={kind} kind={kind} view={view} />
-      ))}
+    </div>
+  );
+}
+
+/** What the browser prints from this page: the five lists on one wall sheet. */
+export function Poster({ view, plan }: { readonly view: EmergencyPlanView; readonly plan: Plan }) {
+  // Left to right whoever prints it: one wall sheet, the same in every hand.
+  return (
+    <div
+      dir="ltr"
+      lang="en"
+      className="print-sheet emergency-poster hidden leading-tight print:block"
+    >
+      {/* A table only for its header group, which a browser prints again on every page. */}
+      <table role="presentation" className="w-full table-fixed">
+        <thead>
+          <tr>
+            <td>
+              <PosterHeader plan={plan} />
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className="align-top">
+              <div className="columns-2 gap-6 text-sm">
+                {EMERGENCY_KINDS.map((kind) => (
+                  <PosterList key={kind} kind={kind} view={view} />
+                ))}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

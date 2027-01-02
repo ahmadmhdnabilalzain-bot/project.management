@@ -19,6 +19,7 @@ export function TreeDialog({ asked, view, isArabic, onSave, ...saving }: Props) 
     case 'line':
       return (
         <LineDialog
+          key={asked.entry?.rowVersion}
           emergencyKind={asked.emergencyKind}
           entry={asked.entry}
           view={view}
@@ -28,9 +29,18 @@ export function TreeDialog({ asked, view, isArabic, onSave, ...saving }: Props) 
         />
       );
     case 'service':
-      return <ServiceDialog service={asked.service} onSave={onSave} {...saving} />;
+      return (
+        <ServiceDialog
+          key={asked.service?.rowVersion}
+          service={asked.service}
+          onSave={onSave}
+          {...saving}
+        />
+      );
     case 'site':
-      return view.plan && <SiteDialog plan={view.plan} onSave={onSave} {...saving} />;
+      return (
+        <SiteDialog key={asked.plan.rowVersion} plan={asked.plan} onSave={onSave} {...saving} />
+      );
     case 'retireLine':
       return (
         <RetireDialog

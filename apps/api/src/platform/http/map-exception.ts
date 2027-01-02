@@ -106,6 +106,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.positionHolderConflict]: 'Position Holder Conflict',
   [PROBLEM_CODES.positionHeld]: 'Position Held',
   [PROBLEM_CODES.emergencyPlanEmpty]: 'Emergency Plan Empty',
+  [PROBLEM_CODES.emergencyListFull]: 'Emergency List Full',
   [PROBLEM_CODES.emergencyReorderIncomplete]: 'Emergency Reorder Incomplete',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',

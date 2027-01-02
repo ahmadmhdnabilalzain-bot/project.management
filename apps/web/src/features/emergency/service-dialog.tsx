@@ -36,6 +36,20 @@ export function ServiceDialog({ service, onSave, ...saving }: Props) {
       setFields((before) => ({ ...before, [name]: value }));
     },
   });
+  /** A changed number has not been checked against any source. */
+  const changePhone = (event: { target: { value: string } }) => {
+    const phone = event.target.value;
+    setFields((before) => {
+      if (!service || dialled(phone) === dialled(before.phone)) return { ...before, phone };
+      const isSame = dialled(phone) === service.phone;
+      return {
+        ...before,
+        phone,
+        verification: isSame ? service.verification : 'unverified',
+        sourceCheckedOn: isSame ? (service.sourceCheckedOn ?? '') : '',
+      };
+    });
+  };
   // A line that points at a public number keeps pointing at it: the number is the product's.
   const publicCode = service?.publicNumberCode ?? null;
   const isVerified = fields.verification === 'verified';
@@ -84,7 +98,8 @@ export function ServiceDialog({ service, onSave, ...saving }: Props) {
         required
         readOnly={publicCode !== null}
         pattern={PHONE_INPUT_PATTERN}
-        {...bind('phone')}
+        value={fields.phone}
+        onChange={changePhone}
       />
       <TextField label={t('addressEn')} dir="ltr" maxLength={200} {...bind('addressEn')} />
       <TextField

@@ -131,6 +131,23 @@ function send(client: Client, projectId: string, change: TreeChange, idempotency
 }
 
 /**
+ * Confirm and reorder say nothing about what they were looking at, so the versions on the page go
+ * into their key: after somebody else's change, asking again is a new operation, not a replay of
+ * the answer from before it.
+ */
+function operation(projectId: string, change: TreeChange, seen: EmergencyPlanView | undefined) {
+  if (change.kind !== 'confirm' && change.kind !== 'reorder') return [projectId, change];
+  const version = ({ id, rowVersion }: { id: string; rowVersion: number }) => [id, rowVersion];
+  return [
+    projectId,
+    change,
+    seen?.plan?.rowVersion,
+    seen?.entries.map(version),
+    seen?.externals.map(version),
+  ];
+}
+
+/**
  * One change. Every write answers with the whole tree, which goes straight to the page; a failure
  * reads it again, since somebody else may have changed it.
  */
@@ -141,7 +158,9 @@ export function useTreeChange(scope: ProjectScope, projectId: string) {
   const queryKey = planKey(scope, projectId);
   return useMutation({
     mutationFn: async (change: TreeChange): Promise<EmergencyPlanView> => {
-      const answer = await send(client, projectId, change, keyFor([projectId, change]));
+      const seen = queryClient.getQueryData<EmergencyPlanView>(queryKey);
+      const key = keyFor(operation(projectId, change, seen));
+      const answer = await send(client, projectId, change, key);
       if (answer.status !== 200) throw unexpectedAnswer(change.kind, answer.status);
       return answer.data;
     },

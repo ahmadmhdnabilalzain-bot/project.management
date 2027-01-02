@@ -37,6 +37,7 @@ function useLineFields(entry: EmergencyEntryView | undefined) {
     phone: entry?.entryKind === 'external' ? '' : (entry?.phone ?? ''),
     phoneBasis: entry?.phoneBasis ?? 'site_issued',
   });
+  const [showName, setShowName] = useState(entry?.showNameOnKiosk ?? false);
   /** The props of one text field or list. */
   const bind = (name: keyof typeof fields) => ({
     value: fields[name],
@@ -45,7 +46,7 @@ function useLineFields(entry: EmergencyEntryView | undefined) {
       setFields((before) => ({ ...before, [name]: value }));
     },
   });
-  return { fields, bind };
+  return { fields, bind, showName, setShowName };
 }
 
 const target = (fields: ReturnType<typeof useLineFields>['fields']): EmergencyTarget => {
@@ -64,14 +65,14 @@ const target = (fields: ReturnType<typeof useLineFields>['fields']): EmergencyTa
 /** Adds a line to one call list, or changes the one given. */
 export function LineDialog({ emergencyKind, entry, view, isArabic, onSave, ...saving }: Props) {
   const { t } = useTranslation('emergency');
-  const { fields, bind } = useLineFields(entry);
+  const { fields, bind, showName, setShowName } = useLineFields(entry);
   const submit = () => {
     const body = {
       labelEn: orNull(fields.labelEn),
       labelAr: orNull(fields.labelAr),
       instructionEn: orNull(fields.instructionEn),
       instructionAr: orNull(fields.instructionAr),
-      showNameOnKiosk: entry?.showNameOnKiosk ?? false,
+      showNameOnKiosk: fields.kind !== 'external' && showName,
       target: target(fields),
     };
     onSave(
@@ -162,6 +163,19 @@ export function LineDialog({ emergencyKind, entry, view, isArabic, onSave, ...sa
             {...bind('phoneBasis')}
           />
         </>
+      )}
+      {fields.kind !== 'external' && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-accent"
+            checked={showName}
+            onChange={(event) => {
+              setShowName(event.target.checked);
+            }}
+          />
+          <span>{t('showName')}</span>
+        </label>
       )}
       <TextField label={t('instructionEn')} dir="ltr" maxLength={160} {...bind('instructionEn')} />
       <TextField

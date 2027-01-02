@@ -138,6 +138,8 @@ export const PROBLEM_CODES = {
   moneyInText: 'MONEY_IN_TEXT',
   /** An emergency plan with no active line in any list is not confirmed. */
   emergencyPlanEmpty: 'EMERGENCY_PLAN_EMPTY',
+  /** A call list already holds as many lines as it may. */
+  emergencyListFull: 'EMERGENCY_LIST_FULL',
   /** A new call order names other lines than the ones on that list. */
   emergencyReorderIncomplete: 'EMERGENCY_REORDER_INCOMPLETE',
   /** The meeting is not in a state that allows the step. */

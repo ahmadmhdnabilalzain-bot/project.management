@@ -6,7 +6,8 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../comp
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
-import type { Asked } from './asked';
+import { ApiError } from '../../api/errors';
+import { type Asked, refreshed } from './asked';
 import { EmergencyList } from './emergency-list';
 import { PlanSummary } from './plan-summary';
 import { Poster } from './poster';
@@ -95,7 +96,7 @@ export function EmergencyPage() {
               change.mutate({ kind: 'confirm' });
             }}
             onEditSite={() => {
-              setAsked({ kind: 'site' });
+              setAsked({ kind: 'site', plan });
             }}
           />
           <div className="grid items-stretch gap-4 lg:grid-cols-2 2xl:grid-cols-3">
@@ -126,7 +127,15 @@ export function EmergencyPage() {
           error={change.error}
           onClose={close}
           onSave={(wanted) => {
-            change.mutate(wanted, { onSuccess: close });
+            change.mutate(wanted, {
+              onSuccess: close,
+              onError: (error) => {
+                if (!(error instanceof ApiError) || error.code !== 'STALE_VERSION') return;
+                void tree.refetch().then(({ data }) => {
+                  if (data) setAsked((open) => open && refreshed(open, data));
+                });
+              },
+            });
           }}
         />
       )}

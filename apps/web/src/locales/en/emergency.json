@@ -68,6 +68,7 @@
     "site_issued": "Issued by the site",
     "work": "Work number"
   },
+  "showName": "Print this person's name on the poster",
   "instructionEn": "What to do, in English",
   "instructionAr": "What to do, in Arabic",
   "serviceKind": "Kind of service",
@@ -96,7 +97,7 @@
     "draft": "DRAFT"
   },
   "problem": {
-    "STALE_VERSION": "Somebody else changed this. Close and open it again.",
+    "STALE_VERSION": "Somebody else changed this. The form now shows it as it stands: make your change again.",
     "CONFLICT": "This cannot be done now: a call list may still use it.",
     "MONEY_IN_TEXT": "Amounts of money do not belong here.",
     "REFERENCE_INVALID": "That choice is no longer on the project.",

@@ -44,7 +44,7 @@ export function Services({
                 </p>
               )}
               <p className="flex flex-wrap items-center gap-x-3 text-sm">
-                {service.verification === 'unverified' && (
+                {service.verification !== 'verified' && (
                   <Badge tone="warning">{t('flag.unverified')}</Badge>
                 )}
                 {service.recheck && <Badge tone="warning">{t('flag.recheck')}</Badge>}

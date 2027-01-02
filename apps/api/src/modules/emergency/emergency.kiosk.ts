@@ -30,7 +30,7 @@ const line = (entry: EmergencyEntryView): KioskLine => ({
   phone: entry.phone,
   instructionEn: entry.instructionEn,
   instructionAr: entry.instructionAr,
-  unverified: entry.verification === 'unverified',
+  unverified: entry.verification !== 'verified',
   name: entry.showNameOnKiosk ? entry.name : null,
 });
 

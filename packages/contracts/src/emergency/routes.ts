@@ -17,7 +17,7 @@ const writeProblems = {
   400: problem('Bad body or `Idempotency-Key`.'),
   409: problem('`STALE_VERSION`, `CONFLICT`, or the same `Idempotency-Key` is still in progress.'),
   422: problem(
-    'EMERGENCY_PLAN_EMPTY, EMERGENCY_REORDER_INCOMPLETE, REFERENCE_INVALID, MONEY_IN_TEXT or IDEMPOTENCY_KEY_REUSED.',
+    'EMERGENCY_PLAN_EMPTY, EMERGENCY_LIST_FULL, EMERGENCY_REORDER_INCOMPLETE, REFERENCE_INVALID, MONEY_IN_TEXT or IDEMPOTENCY_KEY_REUSED.',
   ),
 };
 const changeProblems = { ...writeProblems, 428: problem('`If-Match` is missing.') };
