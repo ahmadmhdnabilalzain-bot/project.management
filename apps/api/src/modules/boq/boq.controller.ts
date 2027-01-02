@@ -19,6 +19,8 @@ import {
   createBoqRevisionRoute,
   deleteBoqItemRoute,
   getBoqBillRoute,
+  getBoqComparisonRoute,
+  type BoqComparison,
   importBoqFileSchema,
   type ImportBoqFile,
   importBoqItemsRoute,
@@ -92,6 +94,16 @@ export class BoqController {
     @Param('billId', idPipe) billId: string,
   ): Promise<BoqBillDetail> {
     return this.run(request, projectId, (tx, caller) => this.bills.get(tx, caller, billId));
+  }
+
+  @Route(getBoqComparisonRoute)
+  @AuthorisedInService()
+  compare(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('billId', idPipe) billId: string,
+  ): Promise<BoqComparison> {
+    return this.run(request, projectId, (tx, caller) => this.bills.compare(tx, caller, billId));
   }
 
   @Route(submitBoqBillRoute)

@@ -149,6 +149,21 @@ export const boqItemPriceSchema = z.strictObject({
 });
 export type BoqItemPrice = z.infer<typeof boqItemPriceSchema>;
 
+export const boqComparisonSchema = z.strictObject({
+  /** Null when the caller reads one revision only: there is nothing to compare with. */
+  fromRevisionNo: z.int().min(1).nullable(),
+  toRevisionNo: z.int().min(1),
+  changes: z.array(
+    z.strictObject({
+      change: z.enum(['added', 'changed', 'removed']),
+      before: boqItemSchema.nullable(),
+      after: boqItemSchema.nullable(),
+    }),
+  ),
+});
+export type BoqComparison = z.infer<typeof boqComparisonSchema>;
+export type BoqItemChange = BoqComparison['changes'][number];
+
 export const boqPriceListSchema = z.strictObject({
   prices: z.array(boqItemPriceSchema),
   /** Of the whole revision. A string: a total of many items may pass a safe integer. */

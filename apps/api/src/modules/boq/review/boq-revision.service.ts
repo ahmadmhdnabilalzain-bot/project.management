@@ -47,7 +47,7 @@ export class BoqRevisionService {
         parentId: moved(section.parentId),
       })),
     );
-    const items = await review.itemsInOrder(tx, returned.id);
+    const items = await bills.allItems(tx, returned.id);
     const itemId = new Map(items.map((item) => [item.id, randomUUID()]));
     await bills.insertItems(
       tx,

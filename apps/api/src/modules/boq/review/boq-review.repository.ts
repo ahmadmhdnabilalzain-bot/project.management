@@ -7,7 +7,7 @@ import { contract, contractParty } from '../../contracts/persistence/schema.js';
 import { redactedPriceError } from '../boq.errors.js';
 import type { StoredBill, StoredRevision } from '../boq.repository.js';
 import { boqReviewComment, boqReviewPriceComment } from '../persistence/review-schema.js';
-import { BOQ_RECORD_TYPE, boqItem, boqItemPrice, boqRevision } from '../persistence/schema.js';
+import { BOQ_RECORD_TYPE, boqItemPrice, boqRevision } from '../persistence/schema.js';
 
 export interface BoqParties {
   readonly employers: readonly string[];
@@ -104,12 +104,4 @@ export async function copyPrices(
   } catch (error) {
     throw redactedPriceError(error);
   }
-}
-
-export function itemsInOrder(tx: TenantTransaction, revisionId: string) {
-  return tx
-    .select()
-    .from(boqItem)
-    .where(eq(boqItem.revisionId, revisionId))
-    .orderBy(asc(boqItem.sortNo));
 }

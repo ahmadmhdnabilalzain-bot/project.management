@@ -4,6 +4,7 @@ import { defineRoute } from '../route-contract.js';
 import { boqCommentListSchema, boqCommentSchema } from './comments.js';
 import {
   boqBillDetailSchema,
+  boqComparisonSchema,
   boqBillListSchema,
   boqImportResultSchema,
   boqItemListSchema,
@@ -94,6 +95,15 @@ export const createBoqRevisionRoute = defineRoute({
   summary: 'Open the next revision of a returned one, as a copy',
   tags,
   responses: { 201: { description: 'The bill.', schema: boqBillDetailSchema }, ...writeProblems },
+});
+
+export const getBoqComparisonRoute = defineRoute({
+  operationId: 'getBoqComparison',
+  method: 'get',
+  path: `${BILL}/comparison`,
+  summary: 'What changed in the items between the last two revisions the caller reads',
+  tags,
+  responses: { 200: { description: 'The changes.', schema: boqComparisonSchema }, ...readProblems },
 });
 
 export const listBoqCommentsRoute = defineRoute({

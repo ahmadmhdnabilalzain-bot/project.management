@@ -5,6 +5,7 @@ import {
   BOQ_ITEMS_MAX,
   BOQ_LIST_MAX,
   type BoqBillDetail,
+  type BoqComparison,
   type BoqBillList,
   type BoqItem,
   type BoqItemInput,
@@ -31,6 +32,7 @@ import {
 import { amountFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import { actionsOf, itemView, summaryOf } from './boq.views.js';
+import { compareItems } from './review/boq-compare.js';
 import {
   boqBill,
   boqItem,
@@ -83,6 +85,21 @@ export class BoqService {
       sections: sections.map(({ id, parentId, code, title }) => ({ id, parentId, code, title })),
       actions: actionsOf(this.deps.access, caller, found),
     };
+  }
+
+  /** The last two revisions that row security gives the caller. */
+  async compare(tx: TenantTransaction, caller: BoqCaller, billId: string): Promise<BoqComparison> {
+    const { revision } = await this.read(tx, caller, billId, 'boq:view');
+    const [previous] = (await repository.revisionsOf(tx, [billId]))
+      .filter((one) => one.revisionNo < revision.revisionNo)
+      .slice(-1);
+    const to = revision.revisionNo;
+    if (previous === undefined) return { fromRevisionNo: null, toRevisionNo: to, changes: [] };
+    const changes = compareItems(
+      await repository.allItems(tx, previous.id),
+      await repository.allItems(tx, revision.id),
+    );
+    return { fromRevisionNo: previous.revisionNo, toRevisionNo: to, changes };
   }
 
   async create(

@@ -2,7 +2,13 @@
  * A bill is sent, reviewed by the consultant, approved or returned by the employer, and revised
  * (slice BOQ-2), through real sessions: one person of each party, the refused ones too.
  */
-import type { BoqBillDetail, BoqComment, BoqCommentList, BoqPriceList } from '@pm/contracts';
+import type {
+  BoqBillDetail,
+  BoqComment,
+  BoqCommentList,
+  BoqComparison,
+  BoqPriceList,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BILLS, type BoqApp, errorsOf, ITEM_INPUT, startBoqApp } from './support/boq-app.js';
 import type { Person } from './support/seats.js';
@@ -142,6 +148,20 @@ describe('a bill that is sent', () => {
 
     expect(next).toMatchObject({ revisionNo: 2, status: 'draft', itemCount: 1 });
     expect((await boq.pricesOf(who.commercial, id)).prices).toMatchObject([{ rateMinor: RATE }]);
+    const compare = async (person: Person) =>
+      (await boq.ok(person, 'GET', `${bill}/comparison`)).json<BoqComparison>();
+    const [copy] = await boq.itemsOf(who.commercial, id);
+    await boq.ok(who.commercial, 'PUT', `${bill}/items/${copy?.id ?? ''}`, {
+      version: copy?.rowVersion ?? 0,
+      body: { ...ITEM_INPUT, quantity: '14' },
+    });
+    expect(await compare(who.commercial)).toMatchObject({
+      fromRevisionNo: 1,
+      toRevisionNo: 2,
+      changes: [{ change: 'changed', after: { quantity: '14' } }],
+    });
+    expect(await compare(who.consultant)).toMatchObject({ fromRevisionNo: null, changes: [] });
+    expect((await boq.call(who.rival, 'GET', `${bill}/comparison`)).statusCode).toBe(404);
     // The new draft is the owner's alone: the consultant still reads the revision that was sent.
     expect(await detail(who.consultant, bill)).toMatchObject({ revisionNo: 1 });
 
