@@ -1,5 +1,8 @@
-import { DEFAULT_SUBMITTAL_OUTCOME_CODES, type SubmittalOutcome } from '@pm/contracts';
-import { sendsBack } from './resubmission-due.js';
+import {
+  DEFAULT_SUBMITTAL_OUTCOME_CODES,
+  SUBMITTAL_OUTCOMES,
+  type SubmittalOutcome,
+} from '@pm/contracts';
 
 /** One answer that goes on paper: the sheet, and for the consultant's answer the stamp. */
 export interface Paper<T> {
@@ -17,8 +20,9 @@ interface Answer {
 
 const PAIR: ReadonlySet<string> = new Set(['consultantReview', 'hseReview']);
 
+/** The contract lists the outcomes from the best to the worst. */
 const worseOf = (one: SubmittalOutcome, two: SubmittalOutcome): SubmittalOutcome =>
-  one === 'approved_with_comments' ? one : two;
+  SUBMITTAL_OUTCOMES.indexOf(one) > SUBMITTAL_OUTCOMES.indexOf(two) ? one : two;
 
 /** The HSE review stamps nothing: the consultant's stamp is the one on the file (design §2.4.4a). */
 const paperOf = <T extends Answer>(decision: T, prints: SubmittalOutcome): Paper<T> => ({
@@ -54,20 +58,16 @@ export function asSigned<S>(
 
 /**
  * What is printed now that `current` is decided. A paper never changes and an ended round releases
- * every one of them, so no approval is printed while it can still be overturned: not beside an
- * answer that sends the submittal back, and, where two reviews run side by side, not until both
- * are in. Then both are printed together.
+ * every one of them, so where two reviews run side by side nothing is printed until both are in:
+ * then both are, each with the worse of the two codes, whether it approves or sends back.
  */
 export function papersOf<T extends Answer>(
   sideBySide: boolean,
   current: T,
   decided: readonly T[],
 ): readonly Paper<T>[] {
-  const others = decided.filter((each) => each.stepId !== current.stepId);
-  if (sendsBack(current.outcome)) return [paperOf(current, current.outcome)];
-  if (others.some((each) => sendsBack(each.outcome))) return [];
   if (!sideBySide || !PAIR.has(current.stepKey)) return [paperOf(current, current.outcome)];
-  const beside = others.find((each) => PAIR.has(each.stepKey));
+  const beside = decided.find((each) => each.stepId !== current.stepId && PAIR.has(each.stepKey));
   if (beside === undefined) return [];
   const prints = worseOf(current.outcome, beside.outcome);
   return [paperOf(beside, prints), paperOf(current, prints)];

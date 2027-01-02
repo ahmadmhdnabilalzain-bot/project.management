@@ -74,3 +74,13 @@ export {
   stageAllows,
 } from './stage-gate.js';
 export { isWithinPrefix } from './location.js';
+export {
+  CHAT_CLIENT_PARTY_TYPES,
+  CHAT_CONSULTANT_PARTY_TYPES,
+  CHAT_PARTY_NOT_REACHABLE,
+  canStartConversation,
+  chatSideOf,
+  type ChatParty,
+  type ChatSide,
+  type ChatStartDecision,
+} from './chat-reach.js';
