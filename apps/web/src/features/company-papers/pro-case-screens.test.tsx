@@ -163,8 +163,18 @@ describe('a case, for HR', () => {
     });
     expect(button('Start')).not.toBeInTheDocument();
     // The files are read on the person's own page.
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
     expect(button('Files of Passport')).not.toBeInTheDocument();
     expect(screen.getByText('Before the site visit')).toBeInTheDocument();
+  });
+
+  it('leads_to_the_papers_of_the_person_when_they_may_read_them', async () => {
+    await open(CASE, [...HR_CASE_PERMISSIONS, 'person_document:view']);
+
+    expect(await screen.findByRole('link', { name: 'Open their papers' })).toHaveAttribute(
+      'href',
+      `/company/people/${person().id}`,
+    );
   });
 
   it('offers_nothing_on_a_closed_case', async () => {

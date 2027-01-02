@@ -1,10 +1,12 @@
 import type { ProCaseDetailResponse, ProCaseItemResponse } from '@pm/contracts';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, DataTable, Heading } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { isLiveCase } from './case-words';
 import { companyDatedState, STATE_TONE } from './paper-state';
+import { PAPERS_PATH, PERSON_PATH } from './paths';
 import type { useCaseChanges } from './pro-case-queries';
 import { useCompany } from './queries';
 import { RenewalDialog } from './renewal-dialog';
@@ -40,9 +42,66 @@ export function CasePapers({
   const filed = found.items.find((item) => item.id === filesOf);
   const isWaiting = found.items.some((item) => item.role === 'renewal' && item.state === 'draft');
 
+  const actions = {
+    key: 'actions',
+    header: t('paper.actions'),
+    cell: (item: ProCaseItemResponse) => {
+      const type = words.typeByCode(item.typeCode);
+      return (
+        <span className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={t('scan.openNamed', { type })}
+            onClick={() => {
+              setFilesOf(item.id);
+            }}
+          >
+            {t('scan.open')}
+          </Button>
+          {isMine && item.role === 'subject' && !hasRenewal(item) && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={t('cases.uploadNamed', { type })}
+              onClick={() => {
+                changes.renew.reset();
+                setRenewing(item);
+              }}
+            >
+              {t('cases.upload')}
+            </Button>
+          )}
+        </span>
+      );
+    },
+  };
+  const owner = found.personId === null ? 'company_document:view' : 'person_document:view';
+
   return (
     <section className="flex flex-col gap-2">
       <Heading level={2}>{t('cases.papers')}</Heading>
+      {may(owner) && (
+        <p>
+          {found.personId === null ? (
+            <Link
+              to={PAPERS_PATH}
+              search={{ company: found.companyOrganisationId }}
+              className="text-sm font-medium underline"
+            >
+              {t('cases.openPapers')}
+            </Link>
+          ) : (
+            <Link
+              to={PERSON_PATH}
+              params={{ personId: found.personId }}
+              className="text-sm font-medium underline"
+            >
+              {t('cases.openPapers')}
+            </Link>
+          )}
+        </p>
+      )}
       {found.items.length === 0 ? (
         <p className="text-text-muted">{t('cases.noPapers')}</p>
       ) : (
@@ -75,42 +134,8 @@ export function CasePapers({
                 <Badge tone={STATE_TONE[stateOf(item)]}>{t(`paper.states.${stateOf(item)}`)}</Badge>
               ),
             },
-            {
-              key: 'actions',
-              header: t('paper.actions'),
-              cell: (item) => {
-                const type = words.typeByCode(item.typeCode);
-                return (
-                  <span className="flex flex-wrap gap-2">
-                    {may('pro_case:process') && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={t('scan.openNamed', { type })}
-                        onClick={() => {
-                          setFilesOf(item.id);
-                        }}
-                      >
-                        {t('scan.open')}
-                      </Button>
-                    )}
-                    {isMine && item.role === 'subject' && !hasRenewal(item) && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={t('cases.uploadNamed', { type })}
-                        onClick={() => {
-                          changes.renew.reset();
-                          setRenewing(item);
-                        }}
-                      >
-                        {t('cases.upload')}
-                      </Button>
-                    )}
-                  </span>
-                );
-              },
-            },
+            // HR reads the files on the person's or the company's own page.
+            ...(may('pro_case:process') ? [actions] : []),
           ]}
         />
       )}

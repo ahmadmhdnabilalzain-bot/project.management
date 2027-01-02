@@ -216,6 +216,7 @@
     "pool": "Any PRO",
     "assignSave": "Save",
     "papers": "Papers of the case",
+    "openPapers": "Open their papers",
     "noPapers": "The papers of a closed case are no longer shown.",
     "role": "Part",
     "subject": "To be renewed",

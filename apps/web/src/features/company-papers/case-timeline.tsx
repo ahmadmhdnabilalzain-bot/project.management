@@ -27,7 +27,12 @@ export function CaseTimeline({ found }: { readonly found: ProCaseDetailResponse 
               <span className="text-xs text-text-muted">
                 <bdi>{line.actorName}</bdi> · {format.date(new Date(line.createdAt))}
               </span>
-              {line.note !== null && <bdi className="break-words">{line.note}</bdi>}
+              {line.note !== null && (
+                // The span keeps the side of the page; the note keeps its own direction.
+                <span className="break-words">
+                  <bdi>{line.note}</bdi>
+                </span>
+              )}
             </li>
           );
         })}
