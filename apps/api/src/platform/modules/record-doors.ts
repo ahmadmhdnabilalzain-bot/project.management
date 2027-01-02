@@ -22,6 +22,6 @@ export const RECORD_DOORS: Readonly<Record<string, DoorStatus>> = {
     state: 'wired',
     test: 'test/workflow-step-decision.integration.test.ts',
   },
-  search: { state: 'open', note: 'Indexer keeps all; queries filter (ADR-0016).' },
+  search: { state: 'wired', test: 'src/modules/search/search.service.test.ts' },
   widgets: { state: 'open', note: 'Dashboard widgets of an off module are not returned.' },
 };
