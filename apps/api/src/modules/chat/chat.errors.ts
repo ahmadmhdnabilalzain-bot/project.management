@@ -8,6 +8,14 @@ export const chatNotFound = (): DomainError =>
 export const chatForbidden = (): DomainError =>
   new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not permitted to perform this action.');
 
+/** The database holds the same rule; this says which rule it was. */
+export const chatOwnCompanyOnly = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.chatOwnCompanyOnly,
+    403,
+    "With the client side in this channel, you add and remove only your own company's people.",
+  );
+
 /** A person who does not exist, is outside the project or cannot use chat: one answer for all. */
 export const chatTargetInvalid = (): DomainError =>
   new DomainError(

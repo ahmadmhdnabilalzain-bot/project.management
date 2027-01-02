@@ -154,6 +154,8 @@ export const PROBLEM_CODES = {
   chatPartyNotReachable: 'CHAT_PARTY_NOT_REACHABLE',
   /** 409: a channel keeps an administrator; name another before this one goes. */
   chatLastAdministrator: 'CHAT_LAST_ADMINISTRATOR',
+  /** A contractor in a channel with the client side changes only their own company's people. */
+  chatOwnCompanyOnly: 'CHAT_OWN_COMPANY_ONLY',
   /** 422: nothing more can be written here, whatever the cause. */
   conversationReadOnly: 'CONVERSATION_READ_ONLY',
   /** 409: the time in which a message can be changed or removed has passed. */

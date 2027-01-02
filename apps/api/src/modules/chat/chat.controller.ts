@@ -6,6 +6,7 @@ import {
   type ChatMessageListResponse,
   type ChatRecipientsResponse,
   deleteChatMessageRoute,
+  getChatConversationRoute,
   editChatMessageRoute,
   type EditMessageRequest,
   editMessageRequestSchema,
@@ -94,6 +95,18 @@ export class ChatController {
       items: page.items,
       nextCursor: page.next === null ? null : this.cursors.encode(CONVERSATIONS, scope, page.next),
     };
+  }
+
+  @Route(getChatConversationRoute)
+  @RequirePermission('chat_dm:view', chatResource)
+  one(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('conversationId', idPipe) conversationId: string,
+  ): Promise<ChatConversation> {
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.conversations.get(tx, viewer, conversationId),
+    );
   }
 
   @Route(openDirectMessageRoute)

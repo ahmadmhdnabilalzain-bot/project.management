@@ -1,3 +1,4 @@
+export { ActionMenu, type Action } from './action-menu';
 // The UI kit's single entry point (Standards §2): import from `components/ui`, never from a file inside it.
 export { Badge, type BadgeTone } from './badge';
 export {
@@ -26,6 +27,7 @@ export {
   BellIcon,
   BuildingIcon,
   CalendarIcon,
+  ChatIcon,
   CheckIcon,
   ClaimIcon,
   ChevronDownIcon,
