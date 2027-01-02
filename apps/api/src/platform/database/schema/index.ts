@@ -253,3 +253,4 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export * from './deliveries.js';

@@ -25,6 +25,7 @@ import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { TenderingModule } from './tendering/tendering.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
+import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RegulationsModule } from './regulations/regulations.module.js';
@@ -67,6 +68,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'chat', module: ChatModule },
   { id: 'contracts', module: ContractsModule },
   { id: 'dashboards', module: DashboardsModule },
+  { id: 'deliveries', module: DeliveriesModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'exports', module: ExportsModule },
   { id: 'forms', module: FormsModule },

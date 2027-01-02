@@ -128,6 +128,13 @@ export const PRODUCT_MODULES = {
     ],
   },
   exports: core('Platform: every list is exported through it.'),
+  deliveries: {
+    kind: 'switchable',
+    // Approved materials come through a platform port, so the log works without inspections.
+    requires: [],
+    resources: ['delivery', 'site_stock'],
+    recordTypes: ['delivery'],
+  },
   forms: {
     kind: 'switchable',
     requires: [],

@@ -17,6 +17,7 @@ export * from './blockers/index.js';
 export * from './chat/index.js';
 export * from './contract/index.js';
 export * from './dashboards/index.js';
+export * from './deliveries/index.js';
 export * from './document-control/index.js';
 export * from './typed-line.js';
 export * from './documents/index.js';
