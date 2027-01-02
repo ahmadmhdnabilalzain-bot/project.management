@@ -175,6 +175,33 @@ test('each party finds what it may open, and no more', async ({ browser }) => {
     expect(found.includes('rfi: Podium membrane'), who).toBe(listed);
   }, Promise.resolve());
 
+  // On the screen: the menu leads to it, a result opens its record, and a draft stays unseen.
+  await main.goto(`/projects/${PROJECT}`);
+  await main
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Search' })
+    .click();
+  await main.getByRole('searchbox', { name: 'Search this project' }).fill('membrane');
+  await main.getByRole('searchbox', { name: 'Search this project' }).press('Enter');
+  await expect(main.getByRole('status')).toHaveText('2 results');
+  await main.getByRole('link', { name: /Podium membrane/ }).click();
+  await expect(main).toHaveURL(new RegExp(`/document-control/rfis/${sent.id}$`));
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main.getByRole('main')).toContainText('Podium membrane');
+  await main.goBack();
+  await expect(main.getByRole('status')).toHaveText('2 results');
+  process.stdout.write('contracts.main screen: menu -> search -> record -> back\n');
+  const unseen = [
+    ['contracts.consultant', consultant],
+    ['contracts.second', rival],
+  ] as const;
+  await unseen.reduce(async (before, [who, page]) => {
+    await before;
+    await page.goto(`/projects/${PROJECT}/search?q=parapet`);
+    await expect(page.getByRole('heading', { name: 'Nothing found' }), who).toBeVisible();
+    process.stdout.write(`${who} screen "parapet" -> Nothing found\n`);
+  }, Promise.resolve());
+
   // A query that only leaves words out finds nothing, and a NUL is refused.
   expect(await search(main, 'contracts.main', '-zz')).toEqual([]);
   const nul = await main.request.get(`${BASE}/search?q=lo%00bby`);

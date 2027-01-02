@@ -1,0 +1,26 @@
+{
+  "title": "Search",
+  "field": "Search this project",
+  "hint": "References, titles and the words written in records you may open.",
+  "submit": "Search",
+  "tooShort": "Type at least 2 characters.",
+  "searching": "Searching",
+  "errorTitle": "The search could not run",
+  "count_one": "{{count}} result",
+  "count_other": "{{count}} results",
+  "noneTitle": "Nothing found",
+  "noneBody": "Only records you may open are searched. Check the spelling or use fewer words.",
+  "filterLabel": "Kind of record",
+  "allKinds": "All",
+  "showAll": "Show all {{count}}",
+  "firstShown": "The first {{count}} are shown. Add a word to narrow the search.",
+  "noRef": "No number yet",
+  "updated": "Changed {{when}}",
+  "kind": {
+    "drawing": "Drawings",
+    "submittal": "Submittals",
+    "rfi": "Requests for information",
+    "inspection": "Inspection requests",
+    "blocker": "Site blockers"
+  }
+}

@@ -115,6 +115,7 @@ describe('route entries', () => {
       'responsibility',
       'rfi',
       'rfis',
+      'search',
       'set-up',
       'set-up-companies',
       'set-up-company',
