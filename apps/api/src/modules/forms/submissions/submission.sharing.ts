@@ -6,7 +6,7 @@
  */
 import { PARTY_TYPE_CLASSES } from '@pm/policy';
 import type { FormDefinition } from '@pm/forms';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
@@ -41,6 +41,21 @@ export async function viewerCompanies(tx: TenantTransaction, projectId: string):
   return [...new Set(viewers.map((viewer) => viewer.orgId))];
 }
 
+/**
+ * A submission reads who is active before it commits, so a company activated in between would miss
+ * it. Each submission holds this lock, shared, until it commits; the consumer takes it alone once
+ * before it reads the forms. Whoever reads the companies afterwards sees the new one.
+ */
+const sharingLock = (projectId: string) => sql`hashtextextended(${`forms.share:${projectId}`}, 0)`;
+
+/** Returns once every submission that may not have seen a just activated company has committed. */
+export async function awaitSubmissionsInFlight(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${sharingLock(projectId)})`);
+}
+
 /** Gives each of `viewers` a read-only copy of one submitted form. Granting again is a no-op. */
 export async function grantCopies(
   tx: TenantTransaction,
@@ -68,6 +83,7 @@ export async function shareSubmitted(
   row: SubmissionListRow,
 ): Promise<void> {
   if (!SHARED_FORM_KINDS.has(row.formKind)) return;
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(${sharingLock(row.projectId)})`);
   await grantCopies(tx, grants, actor, row, await viewerCompanies(tx, row.projectId));
 }
 

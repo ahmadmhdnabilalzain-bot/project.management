@@ -31,6 +31,7 @@ import {
   plannedCurveOverride,
   tenants,
 } from '../platform/database/schema/index.js';
+import { SystemFormSeeder } from '../modules/forms/seed/system-form-seeder.js';
 import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import { DEMO_HOST, demoCompanies, demoPackages } from './demo-ids.js';
 
@@ -78,7 +79,13 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts, dates and responsibilities are there.\n');
+    // The checklists the product ships, so that a demo person has a form to fill in.
+    await app
+      .get(SystemFormSeeder, { strict: false })
+      .seed({ tenantId, hostOrgId: organisationIds.get('dev-cedar-plateau') ?? '' });
+    process.stdout.write(
+      'Demo calendar, contracts, dates, responsibilities and forms are there.\n',
+    );
   } finally {
     await app.close();
   }

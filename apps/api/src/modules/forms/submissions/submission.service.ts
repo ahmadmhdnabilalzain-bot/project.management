@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CreateFormSubmissionRequest,
+  FormPlaceList,
+  SearchFormPlacesQuery,
   FormChoiceList,
   FormSubmissionDetail,
   FormSubmissionSummary,
@@ -27,6 +29,7 @@ import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, submissionNotFound } from './submission.errors.js';
 import { toDetail, toSummary } from './submission.mapper.js';
+import { placesOf, searchPlaces } from './submission.places.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
@@ -130,7 +133,7 @@ export class SubmissionService {
     if (created === undefined) throw new Error('The form just started cannot be read back.');
     await this.record(tx, principal, 'form_submission.create', null, created);
     logger.info({ projectId, submissionId: id }, 'Form started');
-    return toDetail(created, [], principal);
+    return this.detail(tx, principal, created);
   }
 
   async get(context: SubmissionContext, id: string): Promise<FormSubmissionDetail> {
@@ -140,13 +143,35 @@ export class SubmissionService {
     });
   }
 
+  /** For the location field of an open draft, whose own company alone may fill it in. */
+  async places(
+    context: SubmissionContext,
+    id: string,
+    query: SearchFormPlacesQuery,
+  ): Promise<FormPlaceList> {
+    const { database, repository } = this.dependencies;
+    const { principal, projectId, scope } = context;
+    return database.withScope(scope, async (tx) => {
+      const row = await this.visible(tx, context, id);
+      if (!may(principal, 'form_submission:edit', projectId, row)) throw notAllowed();
+      if (row.status !== 'draft') throw locked();
+      return searchPlaces(tx, repository, principal, row, query);
+    });
+  }
+
   async detail(
     tx: TenantTransaction,
     principal: Principal,
     row: SubmissionListRow,
   ): Promise<FormSubmissionDetail> {
     const revisions = await this.dependencies.repository.revisions(tx, row.id);
-    return toDetail(row, revisions, principal);
+    const offered = await placesOf(tx, this.dependencies.repository, principal, row, revisions);
+    const signers = await this.dependencies.repository.signers(
+      tx,
+      row.ownerOrgId,
+      revisions.map((revision) => revision.submittedBy),
+    );
+    return toDetail(row, revisions, offered, principal, signers);
   }
 
   /** Rows the policy hides are skipped, so a page is short only when the log ends. */

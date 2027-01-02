@@ -18,7 +18,12 @@ import { inboxJobStore, markHandled } from '../../../platform/events/consumers/i
 import { defineOutsideEffectConsumer } from '../../../platform/events/consumers/outside-effect.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
-import { grantCopies, SHARED_FORM_KINDS, viewerCompanies } from './submission.sharing.js';
+import {
+  awaitSubmissionsInFlight,
+  grantCopies,
+  SHARED_FORM_KINDS,
+  viewerCompanies,
+} from './submission.sharing.js';
 
 export const SHARE_FORMS_ON_ACTIVATION_CONSUMER = 'forms.share-on-activation';
 
@@ -108,6 +113,10 @@ async function shareEverything(
     projectId: run.projectId,
     partyOrgId,
   });
+  // Alone in its transaction, so that submissions are held up for no longer than this.
+  await deps.database.withScope(scopeOf(run.activatedOrgId), (tx) =>
+    awaitSubmissionsInFlight(tx, run.projectId),
+  );
   const owners = await deps.database.withScope(scopeOf(run.activatedOrgId), (tx) =>
     activeCompanies(tx, run.projectId),
   );
