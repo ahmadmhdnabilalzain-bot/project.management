@@ -33,7 +33,8 @@
     "responsibility": "Responsibilities",
     "progress": "Progress",
     "paymentClaims": "Payment claims",
-    "setUp": "Set-up"
+    "setUp": "Set-up",
+    "authorities": "Authorities"
   },
   "projects": {
     "none": "No project selected",
@@ -71,7 +72,8 @@
     "orgChart": "Companies, seats and who holds them.",
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
-    "paymentClaims": "Where each payment claim stands, and how late it is."
+    "paymentClaims": "Where each payment claim stands, and how late it is.",
+    "authorities": "Approvals, inspections and fines of the authorities."
   },
   "partyType": {
     "developer": "Developer",

@@ -26,6 +26,7 @@ import { AuthorityController } from './register/authority.controller.js';
 import { DocumentEvidenceProbe } from './register/authority-evidence.probe.js';
 import { AuthorityProfileService } from './register/authority-profile.service.js';
 import { AuthorityRegisterCommands } from './register/authority-register.commands.js';
+import { AuthorityChoiceReads } from './register/authority-choices.read.js';
 import { AuthorityRegisterReads } from './register/authority-register.read.js';
 import { AuthorityRegisterRepository } from './register/authority-register.repository.js';
 import { AuthorityRegisterService } from './register/authority-register.service.js';
@@ -68,6 +69,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
   imports: [AttachmentsModule, GrantsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
   controllers: [AuthorityController, AuthorityInspectionController, AuthorityPenaltyController],
   providers: [
+    AuthorityChoiceReads,
     AuthorityRequirementRepository,
     { provide: RequirementEvidenceProbe, useClass: DocumentEvidenceProbe },
     {

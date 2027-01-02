@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { getAuthorityChoicesRoute } from './choices.js';
 import {
   authorityDocumentRequestSchema,
   authorityDocumentSchema,
@@ -185,6 +186,7 @@ export const getAuthorityGateRoute = defineRoute({
 
 /** Every route of the authority register, for the published document. */
 export const AUTHORITY_ROUTES = [
+  getAuthorityChoicesRoute,
   getAuthorityProfileRoute,
   putAuthorityProfileRoute,
   refreshAuthorityRequirementsRoute,

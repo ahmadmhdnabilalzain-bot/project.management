@@ -91,6 +91,16 @@ export function ContractIcon({ className = small }: IconProps) {
   );
 }
 
+/** An official stamp: what an authority grants. */
+export function StampIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M9.5 10a3 3 0 1 1 5 0c-.9.9-1 1.8-1 3h-3c0-1.2-.1-2.1-1-3z" />
+      <path d="M5 13h14v4H5zM5 20h14" />
+    </Svg>
+  );
+}
+
 /** A bill with its lines: a payment claim. */
 export function ClaimIcon({ className = small }: IconProps) {
   return (

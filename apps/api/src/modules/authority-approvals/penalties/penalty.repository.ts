@@ -18,6 +18,7 @@ export interface RecordedAmount {
   readonly hostOrgId: string;
   readonly issuedToOrgId: string;
 }
+
 export class AuthorityPenaltyRepository {
   async insert(tx: TenantTransaction, row: NewPenalty): Promise<void> {
     await tx.insert(authorityPenalties).values(row);
@@ -87,8 +88,8 @@ export class AuthorityPenaltyRepository {
     return row ?? null;
   }
 
-  /** Which of these penalties have an amount the caller's company is shown. */
-  async amountsSeen(
+  /** Which of these penalties have an amount the reader is shown. No amount is selected. */
+  async readableAmounts(
     tx: TenantTransaction,
     projectId: string,
     penaltyIds: readonly string[],

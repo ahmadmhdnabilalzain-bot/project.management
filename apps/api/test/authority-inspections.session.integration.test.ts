@@ -15,6 +15,7 @@ import { recordingLogger } from './events/support.js';
 import {
   type AuthorityAction,
   authorityActionSchema,
+  authorityChoicesSchema,
   authorityRequirementListSchema,
   type AuthorityVisitDetail,
   authorityVisitDetailSchema,
@@ -863,10 +864,65 @@ describe('a visit booked for a period (AC-AA-44 and 45, L-061)', () => {
   });
 });
 
+describe('the names for the screens', () => {
+  const choices = async (person: Person) =>
+    authorityChoicesSchema.strict().parse(JSON.parse(await ok(get(person, '/authority-choices'))));
+
+  it('names the companies, places and authorities to every party', async () => {
+    for (const person of [liaison, host, rival, sub]) {
+      const got = await choices(person);
+      expect(got.companies.map((one) => one.id)).toContain(liaison.organisationId);
+      expect(got.locations.map((one) => one.id)).toContain(PLACE);
+      expect(got.authorityKeys).toContain(REQUEST.authorityKey);
+    }
+  });
+
+  it('names every place, past the first five hundred', async () => {
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       select gen_random_uuid(), $1, $2, 'plot', 'Z' || n, 'Plot', '/Z' || n, 0, $3, $3
+         from generate_series(1, 600) n`,
+      [TENANT, PROJECT, liaison.userId],
+    );
+    const { locations } = await choices(liaison);
+    expect(locations.map((one) => one.code)).toContain('Z600');
+    expect(locations.length).toBeGreaterThan(600);
+    await run(`delete from location_nodes where code like 'Z%'`);
+  });
+
+  it('names one that took part and left a record, and never one that was only invited', async () => {
+    const found = async () =>
+      (await choices(liaison)).companies.find((one) => one.id === rival.organisationId);
+    const seat = (status: string) =>
+      run(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
+        status,
+        PROJECT,
+        rival.organisationId,
+      ]);
+    expect(await found()).toMatchObject({ isActive: true });
+    await seat('invited');
+    expect(await found()).toBeUndefined();
+    await seat('suspended');
+    expect(await found()).toMatchObject({ isActive: false });
+    // Withdrawn before it was answered, or gone without leaving anything behind.
+    await seat('removed');
+    expect(await found()).toBeUndefined();
+    await seat('active');
+    await ok(send(rival, '/authority-inspections', REQUEST), 201);
+    await seat('removed');
+    expect(await found()).toMatchObject({ isActive: false });
+    await seat('active');
+  });
+
+  it('answers nothing to somebody of another project', async () => {
+    expect(await code(get(stranger, '/authority-choices'))).toEqual([404, 'NOT_FOUND']);
+  });
+});
+
 /** The rules a review asked for: each starts from a project with no visit. */
 describe('a chain, its report and who accepts it', () => {
   beforeEach(async () => {
-    await run('delete from authority_visit_notices');
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
     await run('delete from authority_visit_notices');
