@@ -3,6 +3,7 @@ import type { Database } from '../../platform/database/database.js';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { inductionSessions, tbtSessions } from './training.schema.js';
+import { trainingScope } from './training.shared.js';
 
 /** The project, for the caller's own organisation: what it plans is its own. */
 export const ownProjectResource: ResourceResolver = (request) => {
@@ -29,13 +30,11 @@ const sessionResource =
     const parsed = ids.safeParse(request.params);
     if (principal === undefined || !parsed.success || database === undefined) return undefined;
     const { projectId, sessionId } = parsed.data;
-    const [session] = await database.withScope(
-      { tenantId: principal.tenantId, projectId, partyOrgId: principal.orgId },
-      (tx) =>
-        tx
-          .select({ ownerOrgId: table.ownerOrgId, presenterId: table.presenterUserId })
-          .from(table)
-          .where(and(eq(table.projectId, projectId), eq(table.id, sessionId))),
+    const [session] = await database.withScope(trainingScope(principal, projectId), (tx) =>
+      tx
+        .select({ ownerOrgId: table.ownerOrgId, presenterId: table.presenterUserId })
+        .from(table)
+        .where(and(eq(table.projectId, projectId), eq(table.id, sessionId))),
     );
     if (session === undefined) return undefined;
     return { tenantId: principal.tenantId, projectId, ...session };

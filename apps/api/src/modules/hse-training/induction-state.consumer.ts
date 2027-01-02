@@ -9,6 +9,7 @@ import { inboxJobStore, markHandled } from '../../platform/events/consumers/inbo
 import { defineOutsideEffectConsumer } from '../../platform/events/consumers/outside-effect.js';
 import type { RecordGrantService } from '../../platform/grants/index.js';
 import { inductionResults, personInductionStates } from './training.schema.js';
+import { trainingScope } from './training.shared.js';
 import { STATE_RECORD_TYPE } from './vocabulary.js';
 
 export const INDUCTION_STATE_CONSUMER = 'hse-training.induction-state';
@@ -63,9 +64,8 @@ export function inductionStateConsumer(deps: InductionStateDependencies): Consum
     },
     effect: async ({ input }) => {
       const { tenantId, projectId, holderOrgId } = input;
-      await deps.database.withScope({ tenantId, projectId, partyOrgId: holderOrgId }, (tx) =>
-        refreshState(deps, tx, input),
-      );
+      const scope = trainingScope({ tenantId, orgId: holderOrgId }, projectId);
+      await deps.database.withScope(scope, (tx) => refreshState(deps, tx, input));
       return undefined;
     },
     record: ({ tx, event }) => markHandled(tx, INDUCTION_STATE_CONSUMER, event.envelope),

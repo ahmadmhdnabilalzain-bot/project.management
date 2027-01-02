@@ -83,6 +83,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // Talks and inductions: the principal's organisation on the route's project. The consumer binds
+  // the company that holds the worker, which the signed event names.
+  'modules/hse-training/induction-state.consumer.ts',
+  'modules/hse-training/induction.service.ts',
+  'modules/hse-training/talk.service.ts',
+  'modules/hse-training/training.resource.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
   'modules/staff-documents/person-document.service.ts',
@@ -377,6 +383,9 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // Talks and inductions: the one place that builds their scope, from the principal's
+  // organisation, or for the consumer from the holder the signed event names.
+  'modules/hse-training/training.shared.ts',
   // Invitations: see the reason in the list of scoped transactions above.
   'modules/tenancy/services/user.service.ts',
   // Removing a member: see the reason in the list of scoped transactions above.

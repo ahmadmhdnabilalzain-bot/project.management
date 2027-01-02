@@ -36,4 +36,4 @@ import { setTrainingDatabase } from './training.resource.js';
     },
   ],
 })
-export class TrainingModule {}
+export class HseTrainingModule {}

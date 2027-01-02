@@ -15,7 +15,10 @@ export interface TrainingCaller {
   readonly orgId: string;
 }
 
-export const trainingScope = (caller: TrainingCaller, projectId: string): RequestScope => ({
+export const trainingScope = (
+  caller: Pick<TrainingCaller, 'tenantId' | 'orgId'>,
+  projectId: string,
+): RequestScope => ({
   tenantId: caller.tenantId,
   projectId,
   partyOrgId: caller.orgId,

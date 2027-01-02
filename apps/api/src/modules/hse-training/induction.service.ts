@@ -31,7 +31,7 @@ import {
   type TrainingCaller,
   trainingScope,
 } from './training.shared.js';
-import { RESULT_RECORD_TYPE } from './vocabulary.js';
+import { RESULT_RECORD_TYPE, TRAINING_SERIES } from './vocabulary.js';
 
 export interface InductionDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -82,7 +82,7 @@ export class InductionService {
     const presenterUserId = await presenterOf(tx, caller, projectId, input.presenterUserId);
     const { formatted } = await this.deps.numbering.allocateNumber(tx, {
       projectId,
-      series: 'IND',
+      series: TRAINING_SERIES.induction,
     });
     const [row] = await refusedAsTrainingError(() =>
       tx

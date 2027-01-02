@@ -30,7 +30,7 @@ import {
   type TrainingCaller,
   trainingScope,
 } from './training.shared.js';
-import { TALK_RECORD_TYPE } from './vocabulary.js';
+import { TALK_RECORD_TYPE, TRAINING_SERIES } from './vocabulary.js';
 
 export interface TalkDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -121,7 +121,7 @@ export class TalkService {
     const presenterUserId = await presenterOf(tx, caller, projectId, input.presenterUserId);
     const { formatted } = await this.deps.numbering.allocateNumber(tx, {
       projectId,
-      series: 'TBT',
+      series: TRAINING_SERIES.talk,
     });
     const [row] = await refusedAsTrainingError(() =>
       tx

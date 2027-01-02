@@ -9,3 +9,6 @@ export const ASSURANCES = ['presenter_asserted'] as const;
 export const TALK_RECORD_TYPE = 'tbt_attendance';
 export const RESULT_RECORD_TYPE = 'induction_result';
 export const STATE_RECORD_TYPE = 'person_induction_state';
+
+/** The number series of the two kinds of session. */
+export const TRAINING_SERIES = { talk: 'TBT', induction: 'IND' } as const;

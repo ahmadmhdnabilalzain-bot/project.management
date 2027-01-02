@@ -13,6 +13,7 @@ import { tableClasses as documentControl } from '../../modules/document-control/
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as handover } from '../../modules/handover/handover.table-classes.js';
+import { tableClasses as training } from '../../modules/hse-training/training.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
 import { tableClasses as site } from '../../modules/site/site.table-classes.js';
@@ -23,7 +24,6 @@ import { tableClasses as quality } from '../../modules/quality/quality.table-cla
 import { tableClasses as orgChart } from '../../modules/platform/org-chart/org-chart.table-classes.js';
 import { tableClasses as responsibility } from '../../modules/platform/responsibility/responsibility.table-classes.js';
 import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
-import { tableClasses as training } from '../../modules/hse-training/training.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
@@ -90,6 +90,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'handover', tableClasses: handover },
+  { area: 'hse-training', tableClasses: training },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },
@@ -99,7 +100,6 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'quality', tableClasses: quality },
   { area: 'responsibility', tableClasses: responsibility },
   { area: 'roster', tableClasses: roster },
-  { area: 'hse-training', tableClasses: training },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
