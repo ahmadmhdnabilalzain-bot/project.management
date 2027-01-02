@@ -34,12 +34,19 @@ export const gateRefused = (refusal: GateRefusal) =>
   new DomainError(refusal.code, 422, 'The taking over is not ready.', {
     clientParams: refusal.params,
   });
-export const completionDateInvalid = (reason: 'missing' | 'future' | 'before_project_start') =>
+export const completionDateInvalid = (reason: 'missing' | 'future' | 'before_first_record') =>
   new DomainError(
     HANDOVER_PROBLEM_CODES.tocCompletionDateInvalid,
     422,
-    'The date of completion is missing or not accepted.',
+    reason === 'before_first_record'
+      ? 'No start date of the project or contract is recorded, so the date of completion must not lie before the first record of the project.'
+      : 'The date of completion is missing or not accepted.',
     { clientParams: { reason } },
+  );
+export const worksTakenOver = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutWorksTakenOver,
+    'The works are taken over. Add it as an optional item or as a snag.',
   );
 export const tocIssuerNotResolved = () =>
   rule(
@@ -56,7 +63,10 @@ export const tocScopeOverlap = () =>
 export const tocNotEditable = () =>
   rule(HANDOVER_PROBLEM_CODES.tocNotEditable, 'The certificate cannot be changed as it stands.');
 export const tocNotWithdrawable = () =>
-  rule(HANDOVER_PROBLEM_CODES.tocNotWithdrawable, 'The inspection has already begun.');
+  rule(
+    HANDOVER_PROBLEM_CODES.tocNotWithdrawable,
+    'The certificate cannot be withdrawn as it stands.',
+  );
 export const noContractor = () =>
   rule(
     HANDOVER_PROBLEM_CODES.closeoutNoContractor,

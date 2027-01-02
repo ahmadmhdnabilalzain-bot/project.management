@@ -14,6 +14,7 @@ import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { lockProjectGate } from '../../../platform/database/project-gate-lock.js';
 import type { Clock } from '../../../platform/events/clock.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { NumberingService } from '../../../platform/numbering/index.js';
@@ -36,14 +37,17 @@ import { TOC_RECORD_TYPE, toc } from '../persistence/toc-schema.js';
 import { completionDateProblem } from './domain/completion-date.js';
 import { firstRefusal } from './domain/gate.js';
 import { ensureTocChain, TOC_TEMPLATE_KEY } from './toc-chain.js';
+import { emitCompletionCorrected } from './toc.events.js';
 import { grantTocSigners } from './toc-grants.js';
 import { issuerOf, takingOverContractors } from './toc-issuer.js';
 import { gateInputs, type PopulationSources } from './toc-populations.js';
+import { firstRecordAt } from './toc.repository.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
 import {
   isEditableToc,
   isWithdrawableToc,
+  mayWithdrawFor,
   takesCompletionDate,
   tocDetail,
   tocView,
@@ -59,6 +63,7 @@ export interface TocDependencies extends PopulationSources {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly engine: Pick<WorkflowEngineService, 'get' | 'submit' | 'resubmit' | 'systemWithdraw'>;
   readonly grants: Pick<RecordGrantService, 'grant'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly clock: Clock;
 }
 
@@ -166,6 +171,9 @@ export class TocService {
       ...parties,
       status: 'requested',
       roundNo: row.roundNo + 1,
+      // The consultant dates each round anew.
+      completionDate: null,
+      completionCorrectedAt: null,
       requestedAt: this.deps.clock.now(),
     });
     await grantTocSigners(tx, this.deps.grants, caller, {
@@ -185,7 +193,9 @@ export class TocService {
   async withdraw(tx: TenantTransaction, caller: HandoverCaller, id: string): Promise<TocDetail> {
     const row = await this.locked(tx, caller, id);
     await this.deps.access.require(tx, caller, 'toc:submit');
-    if (caller.principal.orgId !== row.requesterOrgId) throw handoverForbidden();
+    const companies = await ProjectCompanies.of(tx, caller.projectId);
+    const takesOver = await takingOverContractors(tx, companies);
+    if (!mayWithdrawFor(row, caller.principal.orgId, takesOver)) throw handoverForbidden();
     if (!isWithdrawableToc(row)) throw tocNotWithdrawable();
     if (row.reviewInstanceId !== null) {
       await this.deps.engine.systemWithdraw(tx, {
@@ -244,10 +254,17 @@ export class TocService {
     await this.deps.access.require(tx, caller, 'toc:review');
     if (caller.principal.orgId !== row.consultantOrgId) throw handoverForbidden();
     if (!takesCompletionDate(row)) throw tocNotEditable();
-    const today = dubaiDateOf(this.deps.clock.now()).toString();
-    const problem = completionDateProblem(date, { today, projectStart: null });
+    const now = this.deps.clock.now();
+    const problem = completionDateProblem(date, {
+      today: dubaiDateOf(now).toString(),
+      firstRecordOn: dubaiDateOf(await firstRecordAt(tx, caller.projectId)).toString(),
+    });
     if (problem !== null) throw completionDateInvalid(problem);
-    return { completionDate: date };
+    // After the recommendation a changed date is a correction: shown, and told to who certifies.
+    const corrects = row.status === 'recommended' && date !== row.completionDate;
+    if (!corrects) return { completionDate: date };
+    await emitCompletionCorrected(this.deps.outbox, tx, caller, row);
+    return { completionDate: date, completionCorrectedAt: now };
   }
 
   /** Locked first: of two writers, the second waits and then sees what the first did. */

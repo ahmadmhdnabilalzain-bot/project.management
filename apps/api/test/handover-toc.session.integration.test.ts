@@ -10,7 +10,9 @@ import {
   BASE,
   call,
   ITEMS,
+  list,
   ok,
+  read,
   refused,
   run,
   useHandoverProject,
@@ -206,5 +208,46 @@ describe('a taking over', () => {
     );
     await refused(422, 'TOC_SCOPE_OVERLAP', who.contractor, 'POST', TOCS, { body: {} });
     await refused(422, 'TOC_NOT_WITHDRAWABLE', who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
+  });
+});
+
+describe('the package after the certificate', () => {
+  const make = (body: object) =>
+    call(who.contractor, 'POST', ITEMS, {
+      body: { category: 'other', titleEn: 'Handed over later', ...body },
+    });
+
+  it('takes nothing new that is required, so the meter cannot fall', async () => {
+    const required = await make({});
+    const generated = await call(who.contractor, 'POST', `${BASE}/closeout-checklist`);
+    const optional = await make({ required: false });
+
+    expect(required.json()).toMatchObject({ code: 'CLOSEOUT_WORKS_TAKEN_OVER' });
+    expect(generated.json()).toMatchObject({ code: 'CLOSEOUT_WORKS_TAKEN_OVER' });
+    expect(optional.statusCode, optional.body).toBe(201);
+    const { id, rowVersion } = optional.json<{ id: string; rowVersion: number }>();
+    const raised = await call(who.director, 'PATCH', `${ITEMS}/${id}`, {
+      body: { required: true },
+      version: rowVersion,
+    });
+    expect(raised.json()).toMatchObject({ code: 'CLOSEOUT_WORKS_TAKEN_OVER' });
+    expect(await list(who.contractor)).toMatchObject({ worksTakenOver: true, mayGenerate: false });
+  });
+
+  it('does not take back an item that had been set not applicable', async () => {
+    const id = (await list(who.director)).data.find((item) => !item.required)?.id ?? '';
+    await run(
+      `update closeout_item set required = true, status = 'not_applicable',
+         not_applicable_reason = 'No lift.' where id = $1`,
+      [id],
+    );
+    const item = await read(who.director, id);
+    const restored = await call(who.director, 'PUT', `${ITEMS}/${id}/applicability`, {
+      body: { applies: true },
+      version: item.rowVersion,
+    });
+
+    expect(item.actions).not.toContain('restore');
+    expect(restored.json()).toMatchObject({ code: 'CLOSEOUT_WORKS_TAKEN_OVER' });
   });
 });

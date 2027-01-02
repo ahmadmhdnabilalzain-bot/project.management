@@ -35,6 +35,8 @@ export const tocSchema = z.strictObject({
   requestedBy: company,
   requestedAt: z.iso.datetime().nullable(),
   completionDate: z.iso.date().nullable(),
+  /** Set when the date of completion was changed after the recommendation. */
+  completionCorrectedAt: z.iso.datetime().nullable(),
   conditions: z.string().nullable(),
   certifiedAt: z.iso.datetime().nullable(),
   certifiedBy: company.nullable(),

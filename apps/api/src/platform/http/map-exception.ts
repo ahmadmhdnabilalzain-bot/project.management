@@ -43,6 +43,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',
   [HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired]: 'As-Built Drawing Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutWorksTakenOver]: 'Works Taken Over',
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotWaivable]: 'Item Cannot Be Waived',

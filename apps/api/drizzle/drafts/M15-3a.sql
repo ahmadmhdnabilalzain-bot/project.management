@@ -13,6 +13,7 @@ CREATE TABLE "toc" (
 	"requested_at" timestamp with time zone,
 	"requester_org_id" uuid NOT NULL,
 	"completion_date" date,
+	"completion_corrected_at" timestamp with time zone,
 	"conditions" text,
 	"certified_by" uuid,
 	"certified_org_id" uuid,
@@ -65,7 +66,7 @@ CREATE POLICY "grt_writer_delete" ON "toc_outstanding_item" AS RESTRICTIVE FOR D
 ALTER TABLE "toc" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "toc_outstanding_item" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT ON "toc" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("status", "issuer_kind", "issuer_org_id", "consultant_org_id", "round_no", "requested_at", "completion_date", "conditions", "certified_by", "certified_org_id", "certified_at", "signature_event_id", "review_instance_id", "review_cycle", "row_version", "updated_by", "updated_at") ON "toc" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("status", "issuer_kind", "issuer_org_id", "consultant_org_id", "round_no", "requested_at", "completion_date", "completion_corrected_at", "conditions", "certified_by", "certified_org_id", "certified_at", "signature_event_id", "review_instance_id", "review_cycle", "row_version", "updated_by", "updated_at") ON "toc" TO "pm_app";--> statement-breakpoint
 GRANT SELECT, INSERT ON "toc_outstanding_item" TO "pm_app";--> statement-breakpoint
 -- A certificate that was signed or withdrawn is history.
 CREATE FUNCTION "toc_keep_final"() RETURNS trigger LANGUAGE plpgsql

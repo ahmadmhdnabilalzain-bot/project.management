@@ -25,6 +25,7 @@ import { itemContext } from './closeout-item.context.js';
 import {
   assertCompanies,
   assertNotItsOwnJudge,
+  assertStillCounts,
   mayCreateSomewhere,
   mayGenerate,
   isRepair,
@@ -93,6 +94,7 @@ export class CloseoutItemService {
             : this.deps.cursors.encode(CLOSEOUT_ITEM_CURSOR, bound, { ref: last.ref }),
       },
       mayCreate: mayCreateSomewhere(this.deps.access, caller),
+      worksTakenOver: context.viewer.worksTakenOver,
       mayGenerate: mayGenerate(
         this.deps.access,
         caller,
@@ -121,11 +123,21 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:create', {
       disciplineCode: input.disciplineCode,
     });
+    // Before the context: a certification under way has finished, or waits for this write.
+    await holdCertification(tx, caller);
     const context = await this.context(tx, caller);
     const providerOrgId = input.providerOrgId ?? (await this.defaultProvider(tx, caller));
     assertCompanies(context.companies, { ...input, providerOrgId });
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
-    await holdCertification(tx, caller);
+    const required = input.required ?? true;
+    assertStillCounts(context.viewer, required);
+    // Whether an item counts before the taking over is the employer side's to say.
+    if (!required && !context.viewer.worksTakenOver) {
+      await this.deps.access.require(tx, caller, 'closeout:approve', {
+        ownerOrgId: providerOrgId,
+        disciplineCode: input.disciplineCode ?? null,
+      });
+    }
     assertNotItsOwnJudge(
       context.viewer,
       { reviewerOrgId: input.reviewerOrgId ?? undefined, dueOn: input.dueOn ?? undefined },
@@ -146,6 +158,7 @@ export class CloseoutItemService {
       namedOrgId: input.namedOrgId ?? null,
       reviewerOrgId: input.reviewerOrgId ?? context.companies.defaultReviewer(),
       dueOn: input.dueOn ?? null,
+      required,
     });
     await this.note(tx, caller, 'closeout_item.created', id);
     return this.reread(tx, id, context);
@@ -157,10 +170,11 @@ export class CloseoutItemService {
     caller: HandoverCaller,
   ): Promise<GenerateCloseoutItemsResult> {
     await this.deps.access.require(tx, caller, 'closeout:create');
+    await holdCertification(tx, caller);
     const context = await this.context(tx, caller);
+    assertStillCounts(context.viewer, true);
     const providerOrgId = await this.defaultProvider(tx, caller);
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
-    await holdCertification(tx, caller);
     await repository.lockChecklist(tx, caller.projectId);
     const existing = await repository.existingStandardKeys(tx);
     const missing = STANDARD_ITEMS.filter((item) => !existing.has(item.key));
@@ -213,6 +227,7 @@ export class CloseoutItemService {
     assertNotItsOwnJudge(context.viewer, fields, item);
     // Whether an item counts towards handover is the employer side's to say.
     if (counts) {
+      assertStillCounts(context.viewer, required);
       await this.deps.access.require(tx, caller, 'closeout:approve', item);
     }
     if (moves) {
@@ -265,6 +280,10 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:approve', item);
     const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);
     if (!allowed) throw itemNotEditable();
+    if (input.applies) {
+      const { viewer } = await this.context(tx, caller);
+      assertStillCounts(viewer, item.required);
+    }
     if (!input.applies) {
       this.deps.moneyGuard.checkAll({ reason: input.reason });
       const now = this.deps.clock.now();

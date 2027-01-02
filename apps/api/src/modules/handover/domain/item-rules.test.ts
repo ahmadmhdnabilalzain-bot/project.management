@@ -8,6 +8,7 @@ const viewer = (orgId: string, contractorSide: boolean): ItemViewer => ({
   userId: 'user',
   orgId,
   contractorSide,
+  worksTakenOver: false,
   may: () => true,
 });
 
@@ -51,6 +52,7 @@ describe('what may be done to an item', () => {
       userId: 'user',
       orgId: PROVIDER,
       contractorSide: true,
+      worksTakenOver: false,
       may: () => false,
     };
 
@@ -116,5 +118,19 @@ describe('the standard list', () => {
       CLOSEOUT_CATEGORIES.filter((category) => category !== 'other'),
     );
     expect(STANDARD_ITEMS.every((item) => item.titleEn !== '' && item.titleAr !== '')).toBe(true);
+  });
+});
+
+describe('after the taking over', () => {
+  it('offers no return of a required item that was set not applicable', () => {
+    const after = { ...viewer('employer', false), worksTakenOver: true };
+    const set = {
+      ownerOrgId: 'contractor',
+      disciplineCode: null,
+      status: 'not_applicable' as const,
+    };
+
+    expect(actionsFor(after, { ...set, required: true })).not.toContain('restore');
+    expect(actionsFor(after, { ...set, required: false })).toContain('restore');
   });
 });

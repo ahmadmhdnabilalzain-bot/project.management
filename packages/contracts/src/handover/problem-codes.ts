@@ -49,6 +49,7 @@ export const HANDOVER_PROBLEM_CODES = {
   tocNotWithdrawable: 'TOC_NOT_WITHDRAWABLE',
   /** A completion date in the future or before the project start. */
   tocCompletionDateInvalid: 'TOC_COMPLETION_DATE_INVALID',
+  closeoutWorksTakenOver: 'CLOSEOUT_WORKS_TAKEN_OVER',
   /** An attestation of this kind already stands. */
   handoverAttestationExists: 'HANDOVER_ATTESTATION_EXISTS',
 } as const;

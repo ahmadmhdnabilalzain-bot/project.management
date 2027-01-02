@@ -17,6 +17,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
   'modules/handover/toc/toc.controller.ts',
+  'modules/handover/toc/toc.notifications.ts',
   'modules/handover/toc/toc.notify-describe.ts',
   'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
@@ -244,6 +245,8 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // Binds the company the certificate names to certify, to find who of it may.
+  'modules/handover/toc/toc.notifications.ts',
   // Compares the acting company with the item's provider; binds no party itself.
   'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.
