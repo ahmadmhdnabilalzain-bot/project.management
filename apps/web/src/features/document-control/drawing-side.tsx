@@ -62,6 +62,9 @@ export function Revisions({
                 <span>
                   <bdi>{revision.reasonForIssue || revision.statusCode}</bdi>
                 </span>
+                {revision.statusCode === 'IFT' && (
+                  <span className="text-sm text-text-muted">{t('drawing.forTender')}</span>
+                )}
                 {(revision.sheetNumber ?? revision.sheetRevision) !== null && (
                   <span className="text-sm text-text-muted">
                     {t('register.onSheet')}{' '}

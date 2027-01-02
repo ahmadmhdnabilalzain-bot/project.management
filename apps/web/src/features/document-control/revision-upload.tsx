@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { Checkbox } from '../meetings/checkbox';
 import { addFiles, groupFiles } from './drawing-files';
 import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
@@ -11,6 +12,8 @@ import { NO_SHEET_FIELDS, SheetFieldInputs } from './sheet-fields';
 import { useUploadDrawings, type UploadJob } from './use-upload-drawings';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
+/** The suitability code of a revision issued for tender. */
+const ISSUED_FOR_TENDER = 'IFT';
 
 /**
  * The files of one revision of a drawing that exists: a new revision, or the one that has not been
@@ -37,6 +40,7 @@ export function RevisionUpload({
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState<readonly File[]>([]);
   const [isTried, setTried] = useState(false);
+  const [isForTender, setForTender] = useState(false);
   const [sheet, setSheet] = useState(NO_SHEET_FIELDS);
   const { groups, refused } = groupFiles(files, acceptsDxf);
   // Every accepted file is of this drawing, whatever it is called: the DXF goes first.
@@ -63,7 +67,10 @@ export function RevisionUpload({
   const send = () => {
     setTried(true);
     if (ordered.length === 0 || isReasonMissing || isRunning) return;
-    void upload([job], { reasonForIssue: reason.trim() });
+    void upload([job], {
+      reasonForIssue: reason.trim(),
+      ...(isForTender ? { statusCode: ISSUED_FOR_TENDER } : {}),
+    });
   };
 
   return (
@@ -93,6 +100,14 @@ export function RevisionUpload({
               }}
             />
             <SheetFieldInputs value={sheet} isDisabled={isRunning} onChange={setSheet} />
+            {/* The server says where a tender issue is possible. */}
+            {drawing.actions.includes('issue-for-tender') && (
+              <Checkbox
+                label={t('revise.forTender')}
+                isChecked={isForTender}
+                onChange={setForTender}
+              />
+            )}
           </>
         )}
         <FilePicker

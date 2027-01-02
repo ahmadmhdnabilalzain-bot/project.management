@@ -178,6 +178,35 @@ describe('what the originator does with a drawing', () => {
     expect(server.of(createRevisionRoute)).toHaveLength(0);
   });
 
+  it('sends the code for tender only when the person ticks it', async () => {
+    const server = fakeServer(own({ actions: ['add-revision', 'issue-for-tender'] }));
+    await open(server);
+    await userEvent.click(await button('New revision'));
+    await userEvent.type(screen.getByLabelText('Reason for issue'), 'Out to tender');
+    const tick = screen.getByRole('checkbox', { name: 'Issued for tender' });
+    expect(tick).not.toBeChecked();
+    await userEvent.click(tick);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    await userEvent.upload(input as HTMLInputElement, new File(['%PDF'], 'plan.pdf'));
+
+    await userEvent.click(await button('Upload'));
+
+    await waitFor(() => {
+      expect(server.of(createRevisionRoute)[0]?.body).toEqual({
+        reasonForIssue: 'Out to tender',
+        statusCode: 'IFT',
+      });
+    });
+  });
+
+  it('has no tick where the server does not offer a tender issue', async () => {
+    await open(fakeServer(own({ actions: ['add-revision'] })));
+
+    await userEvent.click(await button('New revision'));
+
+    expect(screen.queryByRole('checkbox', { name: 'Issued for tender' })).toBeNull();
+  });
+
   it('offers nothing to a company that did not originate it', async () => {
     await open(fakeServer(detail({ originatorOrgId: OTHER_ORGANISATION_ID, revisions: [wip] })));
 
