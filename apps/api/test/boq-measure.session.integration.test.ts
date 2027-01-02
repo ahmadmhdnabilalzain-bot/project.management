@@ -5,9 +5,9 @@
 import {
   BOQ_MEASUREMENTS_MAX,
   type BoqMeasured,
-  BoqMeasurement,
-  BoqScale,
-  BoqSheetMeasures,
+  type BoqMeasurement,
+  type BoqScale,
+  type BoqSheetMeasures,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BILLS, type BoqApp, errorsOf, ITEM_INPUT, startBoqApp } from './support/boq-app.js';
