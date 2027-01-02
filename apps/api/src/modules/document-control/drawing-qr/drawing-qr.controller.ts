@@ -7,6 +7,7 @@ import {
 } from '@pm/contracts';
 import { CurrentPrincipal } from '../../../platform/authz/current-principal.decorator.js';
 import type { RequestPrincipal } from '../../../platform/authz/request-principal.js';
+import { ReadByPost } from '../../../platform/authz/read-by-post.decorator.js';
 import { RequireOwnData } from '../../../platform/authz/require-own-data.decorator.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
@@ -24,6 +25,7 @@ export class DrawingScanController {
   @Route(scanDrawingCodeRoute)
   @HttpCode(200)
   @RequireOwnData('qr_code:scan')
+  @ReadByPost()
   scan(
     @CurrentPrincipal() principal: RequestPrincipal,
     @Body(new ZodValidationPipe(drawingScanRequestSchema)) body: DrawingScanRequest,

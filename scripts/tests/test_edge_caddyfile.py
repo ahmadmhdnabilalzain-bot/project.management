@@ -63,6 +63,7 @@ def connect_sources(policy: str) -> list[str]:
 
 class WebEdge(unittest.TestCase):
     base_url: str
+    container: str
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -86,6 +87,7 @@ class WebEdge(unittest.TestCase):
             "caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile",
         ).stdout.strip()  # fmt: skip
         cls.addClassCleanup(docker, "rm", "--force", container, check=False)
+        cls.container = container
         address = docker("port", container, "10000/tcp").stdout.splitlines()[0]
         cls.base_url = f"http://{address}"
 
@@ -100,10 +102,12 @@ class WebEdge(unittest.TestCase):
                     raise AssertionError(f"Caddy did not start:\n{logs.stderr}") from None
                 time.sleep(0.2)
 
-    def get(self, path: str) -> tuple[int, str, str]:
+    def get(self, path: str, headers: dict[str, str] | None = None) -> tuple[int, str, str]:
         """(status, Cache-Control, body) of a GET."""
         try:
-            with OPENER.open(f"{self.base_url}{path}", timeout=5) as response:
+            with OPENER.open(
+                urllib.request.Request(f"{self.base_url}{path}", headers=headers or {}), timeout=5
+            ) as response:
                 return response.status, response.headers.get("Cache-Control", ""), response.read().decode()
         except urllib.error.HTTPError as error:
             with error:
@@ -140,6 +144,19 @@ class WebEdge(unittest.TestCase):
                     # page calls its own origin only.
                     self.assertEqual(connect_sources(policy), ["'self'"])
                     self.assertIn("form-action 'self';", policy)
+
+    def test_the_code_of_a_scanned_print_is_not_logged(self) -> None:
+        token = "SyntheticScanToken0000"
+        self.assertEqual(self.get(f"/q/{token}")[0], 200)
+        # Signing in takes the address along. With no API to reach, the edge logs an error.
+        referer = {"Referer": f"{self.base_url}/q/{token}"}
+        status = self.get(f"/api/auth/login?return_to=%2Fq%2F{token}", referer)[0]
+        self.assertEqual(status, 502)
+        time.sleep(1)
+        logs = docker("logs", self.container)
+        written = logs.stdout + logs.stderr
+        self.assertIn("/api/auth/login", written)
+        self.assertNotIn(token, written)
 
 
 if __name__ == "__main__":

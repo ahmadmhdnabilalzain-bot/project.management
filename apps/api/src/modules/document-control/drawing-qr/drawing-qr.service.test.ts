@@ -10,7 +10,7 @@ vi.mock('./drawing-qr.repository.js', () => ({
 
 const caller = { tenantId: 'tenant', userId: 'user', orgId: 'acting-company' };
 
-function service(seatCompany: string) {
+function service(seatCompany: string, drawingsOn = true) {
   const warn = vi.fn();
   const withScope = vi.fn();
   const deps: DrawingScanDependencies = {
@@ -19,6 +19,7 @@ function service(seatCompany: string) {
     audit: new AuditWriter(),
     policy: {},
     logger: { warn },
+    switches: { isResourceEnabled: () => drawingsOn },
   };
   return { scans: new DrawingScanService(deps), warn, withScope };
 }
@@ -36,5 +37,13 @@ describe('a scan', () => {
       expect.any(String),
     );
     expect(JSON.stringify(warn.mock.calls)).not.toContain(token);
+  });
+
+  it('opens nothing while drawings are switched off', async () => {
+    const { scans, withScope } = service('acting-company', false);
+
+    await expect(scans.scan(caller, newScanToken())).rejects.toMatchObject({ status: 404 });
+
+    expect(withScope).not.toHaveBeenCalled();
   });
 });

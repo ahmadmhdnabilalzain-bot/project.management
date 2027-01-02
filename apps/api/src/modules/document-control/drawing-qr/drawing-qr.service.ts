@@ -1,10 +1,11 @@
 /**
- * What a scanned drawing QR code leads to (spec 02 R-34). It answers only a signed-in person whose
- * role and scope let them view that revision now, by the same grant the register reads. Everyone
- * else, and every unknown code, gets one and the same answer.
+ * What a scanned drawing QR code leads to (spec 02 R-34). It is decided exactly as the register
+ * decides a read: the same question to the policy, the same database scope and the grant on the
+ * revision. A print whose drawing a person can open in the register can be checked by that person.
+ * Everyone else, and every unknown code, gets one and the same answer.
  */
-import type { DrawingScan } from '@pm/contracts';
-import { decide, type DecideOptions, type Permission } from '@pm/policy';
+import type { DrawingScan, ModuleSwitches } from '@pm/contracts';
+import { decide, type DecideOptions } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import { securityEvent } from '../../../platform/logging/security-event.js';
@@ -12,7 +13,7 @@ import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { SeatReader } from '../../platform/notifications/seat-reader.js';
 import { notFound } from '../register/drawing.errors.js';
 import * as drawings from '../register/drawing.repository.js';
-import { revisionContext } from '../register/drawing.resource.js';
+import { registerContext } from '../register/drawing.resource.js';
 import { DRAWING_REVISION_RECORD_TYPE } from '../register/drawings.schema.js';
 import { findScanTarget, type ScanTarget } from './drawing-qr.repository.js';
 import { isScanToken, scanTokenHash } from './scan-token.js';
@@ -28,11 +29,10 @@ export interface DrawingScanDependencies {
   readonly seatOf: SeatReader;
   readonly audit: AuditWriter;
   readonly policy: DecideOptions;
+  /** The scan's own route belongs to no module, so the drawings' switch is asked here. */
+  readonly switches: Pick<ModuleSwitches, 'isResourceEnabled'>;
   readonly logger: { warn(object: Record<string, unknown>, message: string): void };
 }
-
-/** Both are needed: one to use a QR code, one to see the drawing it names. */
-const NEEDED: readonly Permission[] = ['qr_code:scan', 'drawing:view'];
 
 export class DrawingScanService {
   constructor(private readonly deps: DrawingScanDependencies) {}
@@ -66,23 +66,17 @@ export class DrawingScanService {
     caller: DrawingScanCaller,
     { target, seat }: { target: ScanTarget; seat: SeatPrincipal | undefined },
   ): Promise<DrawingScan | undefined> {
-    if (seat === undefined) return undefined;
     const { projectId, revisionId } = target;
-    return this.deps.database.withScope(seat.scope, async (tx) => {
+    // A seat is held only on a company that still takes part, which the register asks too.
+    if (seat === undefined || !this.mayReadRegister(seat, projectId)) return undefined;
+    const { tenantId, userId, orgId } = caller;
+    return this.deps.database.withScope({ tenantId, projectId, partyOrgId: orgId }, async (tx) => {
       // Row security shows the revision only to a company that holds a grant on it.
       const [row] = await drawings.selectRevisionWithDrawing(tx, revisionId).limit(1);
-      const context = await revisionContext(tx, { projectId }, revisionId);
-      if (row === undefined || context === undefined) return undefined;
-      const resource = { ...context, assignedOrgId: caller.orgId };
-      const may = NEEDED.every(
-        (permission) =>
-          decide({ principal: seat.principal, permission, resource, options: this.deps.policy })
-            .effect === 'allow',
-      );
-      if (!may) return undefined;
+      if (row === undefined) return undefined;
       await this.deps.audit.record(tx, {
         actorType: 'user',
-        actorId: caller.userId,
+        actorId: userId,
         action: 'qr.scanned',
         recordType: DRAWING_REVISION_RECORD_TYPE,
         recordId: revisionId,
@@ -90,5 +84,13 @@ export class DrawingScanService {
       });
       return { projectId, drawingId: row.drawing.id, revisionId };
     });
+  }
+
+  /** The register's routes ask this, of the register as a whole: no trade and no area. */
+  private mayReadRegister({ principal }: SeatPrincipal, projectId: string): boolean {
+    if (!this.deps.switches.isResourceEnabled('drawing')) return false;
+    const resource = registerContext(principal, projectId);
+    const { policy: options } = this.deps;
+    return decide({ principal, permission: 'drawing:view', resource, options }).effect === 'allow';
   }
 }

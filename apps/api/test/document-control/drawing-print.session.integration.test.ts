@@ -544,28 +544,89 @@ describe('the code on a printed copy', () => {
     expect(await scanned(revisionId)).toEqual([]);
   });
 
-  it('opens nothing for a person whose trade or role does not reach the drawing', async () => {
+  /** Whether the register itself shows this person the revision: the scan must say the same. */
+  async function listedFor(who: SignedIn, drawingId: string, revisionId: string) {
+    const answer = await who.browser.request('GET', `${base}/${drawingId}`);
+    return (
+      answer.statusCode === 200 &&
+      answer.json<{ revisions: { id: string }[] }>().revisions.some(({ id }) => id === revisionId)
+    );
+  }
+
+  const limitTo = (who: SignedIn, conditions: string) =>
+    run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where participant_id = $1)`,
+      [who.person.participantId, conditions],
+    );
+
+  it.each([
+    ['a role with no limit', () => Promise.resolve(), true],
+    [
+      'a role limited to another trade than the drawing',
+      (who: SignedIn) => limitTo(who, '{"disciplines": ["MEP"], "locations": "all"}'),
+      true,
+    ],
+    [
+      'a role limited to an area',
+      async (who: SignedIn) => {
+        const area = randomUUID();
+        await run(
+          `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path,
+             depth, created_by, updated_by)
+           values ($1, $2, $3, 'plot', 'TA', 'Tower A', '/TA', 0, $4, $4)`,
+          [area, TENANT, PROJECT, who.person.userId],
+        );
+        await limitTo(who, JSON.stringify({ disciplines: 'all', locations: [area] }));
+      },
+      true,
+    ],
+    [
+      'a suspended company',
+      (who: SignedIn) =>
+        run(`update participants set status = 'suspended' where id = $1`, [
+          who.person.participantId,
+        ]),
+      true,
+    ],
+    [
+      'a company removed from the project',
+      (who: SignedIn) =>
+        run(`update participants set status = 'removed' where id = $1`, [who.person.participantId]),
+      false,
+    ],
+    [
+      'a person left with no role',
+      (who: SignedIn) =>
+        run(
+          `delete from project_member_roles where project_member_id in
+             (select id from project_members where participant_id = $1)`,
+          [who.person.participantId],
+        ),
+      false,
+    ],
+  ])('gives the answer of the register to %s', async (_name, change, opens) => {
     const author = await signedIn();
     const reviewer = await signedIn();
-    const { at, revisionId } = await issued(author, reviewer);
+    const { at, drawingId, revisionId } = await issued(author, reviewer);
     const token = await codeOnPrint(reviewer, at);
-    const roleOfReviewer = (conditions: string) =>
-      run(
-        `update project_member_roles set abac_conditions = $2 where project_member_id in
-           (select id from project_members where participant_id = $1)`,
-        [reviewer.person.participantId, conditions],
-      );
+    await change(reviewer);
 
-    await roleOfReviewer('{"disciplines": ["MEP"], "locations": "all"}');
-    expect((await scan(reviewer, token)).statusCode).toBe(404);
+    expect(await listedFor(reviewer, drawingId, revisionId)).toBe(opens);
+    const answer = await scan(reviewer, token);
+    expect(answer.statusCode === 200, answer.body).toBe(opens);
+    expect(await scanned(revisionId)).toHaveLength(opens ? 1 : 0);
+  });
 
-    await run(
-      `delete from project_member_roles where project_member_id in
-         (select id from project_members where participant_id = $1)`,
-      [reviewer.person.participantId],
-    );
-    expect([403, 404]).toContain((await scan(reviewer, token)).statusCode);
-    expect(await scanned(revisionId)).toEqual([]);
+  it('gives the answer of the register to a company that was not given the revision', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, drawingId, revisionId } = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, at);
+    const later = await signedIn();
+
+    expect(await listedFor(later, drawingId, revisionId)).toBe(false);
+    expect((await scan(later, token)).statusCode).toBe(404);
   });
 
   it('opens nothing for a role that may scan codes and may not see drawings', async () => {

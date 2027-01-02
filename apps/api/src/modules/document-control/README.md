@@ -108,14 +108,18 @@ print has its own token; only its SHA-256 is kept, in `drawing_scan_tokens`, wri
 audit entry. The web page at that address posts the token to `POST /v1/me/drawing-scans` and opens
 the drawing on the printed revision, whose page says whether it is current.
 
-Only a signed-in person whose role holds `qr_code:scan` and `drawing:view`, acting for a company that
-holds a grant on the revision, is answered (ledger L-033). An unknown code and one that is not the
-reader's get the same 404. A permitted scan is a `qr.scanned` audit entry; any other is a
-`qr.verification_failed` security event, which never carries the token.
+A scan is decided exactly as the register decides a read: `drawing:view` on the register as a whole
+(no trade and no area), in the register's database scope, with the grant on the revision. So whoever
+can open the print's drawing can check the print, a suspended company included; the route is marked
+`@ReadByPost()` for that. It also needs a signed-in person (ledger L-033) and the drawings switched
+on. An unknown code and one that is not the reader's get the same 404. A permitted scan is a `qr.scanned` audit entry; any other is a
+`qr.verification_failed` security event, which never carries the token. The web edge masks the token
+in what it logs (`infra/edge/Caddyfile`): an error about a request logs its address, and signing in
+takes `/q/<token>` along as `return_to`.
 
 | Symptom                               | Cause and fix                                                                            |
 | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A scan answers 404 for a known person | Find `qr.verification_failed` by user. `unknown`: not our code. `denied`: role or grant. |
+| A scan answers 404 for a known person | Find `qr.verification_failed`: `unknown` is not our code, `denied` is no access.         |
 | A code printed before this slice      | It holds the drawing's full address and still opens it after sign-in.                    |
 
 ## Run and test
