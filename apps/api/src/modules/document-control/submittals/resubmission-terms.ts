@@ -5,7 +5,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { DecisionTerms } from '../../platform/workflow/ports.js';
 import {
   assertSameDate,
-  dateStillAhead,
+  dateKept,
   proposedResubmission,
   resubmissionDue,
   sendsBack,
@@ -33,7 +33,7 @@ export async function proposedTerms(
     .where(eq(submittalRevisions.workflowInstanceId, instanceId))
     .orderBy(desc(submittalRevisions.revisionNo))
     .limit(1);
-  const kept = dateStillAhead(latest?.kept ?? null, days.now());
+  const kept = dateKept(latest?.kept);
   if (kept !== undefined) return kept;
   return proposedResubmission(await days.calendar(tx), days.now());
 }
@@ -52,7 +52,7 @@ export async function keepTerms(
     .select({ kept: submittalRevisions.resubmissionDueOn })
     .from(submittalRevisions)
     .where(onThisRound);
-  const kept = dateStillAhead(revision?.kept ?? null, days.now());
+  const kept = dateKept(revision?.kept);
   if (kept !== undefined && isConsultantStep(terms.stepKey) && sendsBack(terms.outcome)) {
     assertSameDate(kept, terms.resubmissionDueOn);
     return;

@@ -5,11 +5,13 @@ import { RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
 /** The day by which what is sent back has to come again: a working day from tomorrow on. */
 export function ResubmissionField({
   value,
+  earliest,
   problem,
   isDisabled,
   onChange,
 }: {
   readonly value: string;
+  readonly earliest: string;
   readonly problem: 'sendAgainTooSoon' | 'sendAgainTooFar' | undefined;
   readonly isDisabled: boolean;
   readonly onChange: (value: string) => void;
@@ -21,7 +23,7 @@ export function ResubmissionField({
       type="date"
       label={t('submittals.decision.sendAgainBy')}
       required
-      min={uaeDateIn(1)}
+      min={earliest}
       max={uaeDateIn(RESUBMISSION_LIMIT_DAYS)}
       value={value}
       disabled={isDisabled}

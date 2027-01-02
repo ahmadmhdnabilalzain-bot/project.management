@@ -6,7 +6,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
-import { resubmissionDue } from './domain/resubmission-due.js';
+import { assertSameDate, dateKept, resubmissionDue, sendsBack } from './domain/resubmission-due.js';
 import { isReviewedAsPdf } from './domain/review-files.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { copiesRefusal } from './submittal-submit.checks.js';
@@ -113,7 +113,13 @@ async function assertDateSigned(
   days: SubmittalDays,
   step: { readonly stepKey: string; readonly outcome: string },
   given: string | undefined,
+  kept: string | null,
 ): Promise<void> {
+  const fixed = dateKept(kept);
+  if (fixed !== undefined && given !== undefined && sendsBack(step.outcome)) {
+    assertSameDate(fixed, given);
+    return;
+  }
   const counted = { calendar: await days.calendar(tx), now: days.now() };
   if (resubmissionDue(step, given, counted) !== null && given === undefined) {
     throw new RequestValidationError([{ path: 'resubmissionDueOn', message: 'REQUIRED_TO_SIGN' }]);
@@ -131,7 +137,13 @@ export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort =
     if (ref === undefined || revision === undefined) return undefined;
     // What is signed names the date it fixes; a signature never covers a date filled in later.
     if (outcome !== null) {
-      await assertDateSigned(tx, days, { stepKey: revision.stepKey, outcome }, resubmissionDueOn);
+      await assertDateSigned(
+        tx,
+        days,
+        { stepKey: revision.stepKey, outcome },
+        resubmissionDueOn,
+        revision.resubmissionDueOn,
+      );
     }
     const { attachments, fileNames, ready, unready } = await filesOf(tx, revision.id);
     const signed = {

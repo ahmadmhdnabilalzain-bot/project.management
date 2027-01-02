@@ -21,16 +21,16 @@ export const sendsBack = (outcome: string | null): boolean =>
   outcome === 'revise_and_resubmit' || outcome === 'rejected';
 
 /**
- * Two reviews side by side answer one revision once. The date the first named stands while it is
- * still ahead: the other reviewer may not sign a different one.
+ * Two reviews side by side answer one revision once. The date the first named stands for the round,
+ * also when it has passed: the record never changes it, and the other reviewer may not sign another.
  */
 export function assertSameDate(kept: CivilDate, given: string | undefined): void {
   if (given !== undefined && given !== kept) throw refused(`ALREADY_SET:${kept}`);
 }
 
-/** The date already fixed on a revision, while it can still be met. */
-export const dateStillAhead = (kept: string | null, now: Date): CivilDate | undefined =>
-  kept !== null && civilDate(kept) > dubaiDateOf(now) ? civilDate(kept) : undefined;
+/** The date already fixed on a revision. */
+export const dateKept = (kept: string | null | undefined): CivilDate | undefined =>
+  kept ? civilDate(kept) : undefined;
 
 const refused = (message: string) =>
   new RequestValidationError([{ path: 'resubmissionDueOn', message }]);
