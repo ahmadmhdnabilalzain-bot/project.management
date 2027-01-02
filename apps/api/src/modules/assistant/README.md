@@ -12,7 +12,8 @@ Unset, the profile is `uae_only` and nothing leaves. The sector and the switches
 
 Contact details, identity numbers, amounts of money and people's names are replaced before a request
 leaves and put back in the reply (`model/without-personal-data.ts`): shapes in
-`model/text-shapes.ts`, names in `model/name-index.ts`. The names are those of every account, and of
+`model/text-shapes.ts`, names in `model/name-index.ts`, put together by
+`model/find-personal-data.ts`. The names are those of every account, and of
 attendees and assignees without one in the minutes the asker may read. **Not found: any other
 person without an account, and an amount written only in words.** A failed call is logged as status,
 error type and request id (`Assistant model unavailable`), never with what was sent. A call the

@@ -168,6 +168,21 @@ describe('withoutPersonalData', () => {
     for (const part of left) expect(sentText(sent)).not.toContain(part);
   });
 
+  it.each([
+    ['+44 7911 123 456 £500', ['7911', '123', '456', '500']],
+    ['+971 501 234 567 AED 500', ['971', '501', '234', '567', '500']],
+    ['12\u200b0501234567', ['0501234567']],
+    ['ask\u200bSara\u200b0501234567', ['Sara', '0501234567']],
+  ])('leaves nothing of any value in %j', async (text, left) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'user' ? message.text.replace(/⟨[a-z-]+-\d+⟩/g, '') : '';
+    for (const part of left) expect(got).not.toContain(part);
+  });
+
   it('answers at once with the names of five thousand people', async () => {
     const names = Array.from({ length: 5_000 }, (_, at) => {
       const tag = at.toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)] ?? 'q');

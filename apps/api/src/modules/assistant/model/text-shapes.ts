@@ -55,16 +55,8 @@ const PASSPORT_LABEL =
   `(?:[ \\p{Pd}\\p{Cf}]{0,3}(?:no\\.?|num\\.?|number|#|${arabic('رقم')}))?` +
   `(?:[\\s\\p{Cf}]{0,3}(?:is|${arabic('هو')}))?[ :#=\\p{Pd}\\p{Cf}]{0,4}`;
 
-/** Thousands written in threes, with nothing of a longer number after them. */
-const GROUPED = `${DIGIT}{1,3}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]${DIGIT}{3}(?!${DIGIT}))+(?!${NEXT})`;
-const GROUPED_AMOUNTS: readonly string[] = [
-  `(?<!\\p{Script=Latin})${CURRENCY}${SPACE}${GROUPED}(?:${SPACE}${ANY_SIZE})?`,
-  `${NUMBER_START}${GROUPED}${SPACE}(?:${ANY_SIZE}${SPACE})?${CURRENCY}(?!\\p{Script=Latin})`,
-];
-
-type Shape = readonly [kind: string, pattern: string];
-
-const IDENTIFIERS: readonly Shape[] = [
+/** Each is searched for on its own (see `find-personal-data.ts`), so their order decides nothing. */
+export const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
   ['email', '[\\p{L}\\p{M}\\p{N}._%+\\-]+@[\\p{L}\\p{M}\\p{N}.\\-]+\\.\\p{L}{2,}'],
   ['iban', `AE${GAP}${DIGIT}{2}${digits(19)}`],
   ['phone', `(?:\\+|(?<!${DIGIT})00)${PHONE_REST}`],
@@ -73,15 +65,5 @@ const IDENTIFIERS: readonly Shape[] = [
   // A mobile written without its leading zero: nine digits or more from a mobile prefix.
   ['phone', `${NUMBER_START}[5٥۵]${GAP}[024568٠٢٤٥٦٨۰۲۴۵۶۸]${PHONE_REST}`],
   ['passport', `(?<=${PASSPORT_LABEL})(?:[A-Z]{1,2} ?)?${DIGIT}{6,9}`],
-];
-
-/**
- * One pass each, in this order. Money grouped in threes comes first: its last groups look like a
- * phone number, which would leave the first ones in the clear. Identifiers come before the other
- * amounts: a figure of money read before them could take the first digits of a number after it.
- */
-export const SHAPE_PASSES: readonly (readonly Shape[])[] = [
-  [['amount', GROUPED_AMOUNTS.join('|')]],
-  IDENTIFIERS,
-  [['amount', AMOUNTS.join('|')]],
+  ...AMOUNTS.map((pattern) => ['amount', pattern] as const),
 ];

@@ -5,67 +5,29 @@
  * It finds contact details, identity numbers and amounts of money by their shape, and people by
  * the names the installation holds. A person it holds no account for, named in free text, is not found.
  */
+import { findPersonalData } from './find-personal-data.js';
 import type { AssistantModelPort, ModelMessage, ModelReply, ModelRequest } from './model.port.js';
 import { type NameIndex, nameIndex } from './name-index.js';
-import { SHAPE_PASSES, UUID } from './text-shapes.js';
-
-/** What is already out, and record ids: no name is looked for inside them. */
-const KEPT = new RegExp(`(⟨[a-z-]+-\\d+⟩|${UUID})`, 'iu');
-
-/**
- * Direction and joining characters are invisible and would cut a number or an address in two, so
- * they leave the words that hold one. Elsewhere they stay, where they may part two words.
- */
-const joinedUp = (text: string): string =>
-  text
-    .split(/(\s+)/)
-    .map((word) => (/[@\p{Nd}]/u.test(word) ? word.replace(/\p{Cf}/gu, '') : word))
-    .join('');
 
 class Vault {
   private readonly placeholders = new Map<string, string>();
   private readonly originals = new Map<string, string>();
-  private readonly passes: readonly { readonly kinds: string[]; readonly pattern: RegExp }[];
   private readonly names: NameIndex;
 
   constructor(personNames: readonly string[]) {
-    this.passes = SHAPE_PASSES.map((shapes) => ({
-      kinds: shapes.map(([kind]) => kind),
-      pattern: new RegExp(
-        `(⟨[a-z-]+-\\d+⟩|${UUID})|${shapes.map(([, pattern]) => `(${pattern})`).join('|')}`,
-        'giu',
-      ),
-    }));
     this.names = nameIndex(personNames);
   }
 
   hide(text: string): string {
     // Decomposed to be matched (see the name index), composed again to be sent.
-    const shaped = this.passes.reduce(
-      (rest, { kinds, pattern }) =>
-        rest.replace(pattern, (found: string, ...groups: unknown[]) => {
-          if (groups[0] !== undefined) return found;
-          const at = kinds.findIndex((_kind, index) => groups[index + 1] !== undefined);
-          return this.placeholderOf(found, kinds[at] ?? 'data');
-        }),
-      joinedUp(text.normalize('NFD')),
-    );
-    // The parts at odd places are the kept ones.
-    return shaped
-      .split(new RegExp(KEPT, 'giu'))
-      .map((part, at) => (at % 2 === 1 ? part : this.hideNames(part)))
-      .join('')
-      .normalize('NFC');
-  }
-
-  private hideNames(text: string): string {
+    const read = text.normalize('NFD');
     let done = '';
     let from = 0;
-    for (const { start, end } of this.names.find(text)) {
-      done += text.slice(from, start) + this.placeholderOf(text.slice(start, end), 'person');
+    for (const { start, end, kind } of findPersonalData(read, this.names)) {
+      done += read.slice(from, start) + this.placeholderOf(read.slice(start, end), kind);
       from = end;
     }
-    return done + text.slice(from);
+    return (done + read.slice(from)).normalize('NFC');
   }
 
   /**
