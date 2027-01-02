@@ -67,6 +67,15 @@ describe('meeting minutes v1', () => {
     expect(html({ approval: null })).toContain('Not approved yet.');
   });
 
+  it('keeps_who_decided_as_one_phrase_in_each_language', () => {
+    const [item] = data.items;
+    const page = html({
+      items: [{ ...item, kind: 'decision', decidedBy: 'consultant', action: null }],
+    });
+    expect(page).toContain('Decision by the consultant');
+    expect(page).toContain('قرار من الاستشاري');
+  });
+
   it('cleans_a_stray_character_of_a_minute_instead_of_failing', () => {
     const [item] = data.items;
     const page = html({ items: [{ ...item, textEn: 'A‮1\tB', textAr: '' }] });

@@ -33,6 +33,22 @@ function Both({ locale, of }: { locale: DocumentLocale; of: MinutesMessageKey })
   );
 }
 
+/** "Decision by the consultant" stays one phrase in each language. */
+function DecisionBy({ locale, party }: { locale: DocumentLocale; party: MinutesMessageKey }) {
+  const other = otherOf(locale);
+  const phrase = (of: DocumentLocale) =>
+    `${MINUTES_MESSAGES[of].decisionBy} ${MINUTES_MESSAGES[of][party]}`;
+  return (
+    <>
+      {phrase(locale)}
+      {' · '}
+      <bdi lang={other} dir={direction[other]} className="other">
+        {phrase(other)}
+      </bdi>
+    </>
+  );
+}
+
 /** A name in every language it is held in, the page's own first. */
 function Name({
   locale,
@@ -73,9 +89,7 @@ function Item({
       <p className="tag">
         {format.integer(item.seq)} ·{' '}
         {item.kind === 'decision' && item.decidedBy !== null ? (
-          <>
-            <Both locale={locale} of="decisionBy" /> <Both locale={locale} of={item.decidedBy} />
-          </>
+          <DecisionBy locale={locale} party={item.decidedBy} />
         ) : (
           <Both locale={locale} of={item.kind} />
         )}
