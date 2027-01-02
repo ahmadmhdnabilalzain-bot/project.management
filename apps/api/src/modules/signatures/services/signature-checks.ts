@@ -1,3 +1,4 @@
+import type { AcrLevel } from '../../../platform/authz/step-up.js';
 import type {
   SignatureEvidenceBundle,
   SignatureFileCheck,
@@ -68,6 +69,10 @@ const mayVerify = ({ principal }: CheckCaller, reading: SignatureReading) =>
  * Whether the caller reads the step a signature says it was made on. A damaged statement names
  * none: whoever reads a result of the record may then learn that it is damaged.
  */
+/** A step that is read is listed with its level; one the statement does not name asks the most. */
+export const levelRequired = (reading: SignatureReading, stepId: string | undefined): AcrLevel =>
+  (stepId === undefined ? undefined : reading.steps.get(stepId)) ?? 'pm-mfa';
+
 function readsStep(reading: SignatureReading, statement: Buffer): boolean {
   const at = statedStepOf(statement);
   return at === undefined ? reading.steps.size > 0 : reading.steps.has(at.stepId);
@@ -136,8 +141,7 @@ export class SignatureChecks {
       const { stored, reading, stepId } = await this.open(tx, caller, signatureId);
       const result = await verifyRecorded(tx, this.dependencies, stored, {
         organisationId: caller.principal.orgId,
-        // A step that is read is listed with its level.
-        minimumAcr: (stepId === undefined ? undefined : reading.steps.get(stepId)) ?? 'pm-mfa',
+        minimumAcr: levelRequired(reading, stepId),
       });
       const { recordType, recordId } = stored.event;
       const after = { signatureId, verdict: result.verdict };

@@ -8,11 +8,17 @@ import { drawingRegisterConsumers } from '../../modules/document-control/registe
 import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
 import { decisionConsumers } from '../../modules/client-decisions/decision-consumers.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
+import { formConsumers } from '../../modules/forms/register-consumers.js';
 import { exportDatasets } from '../../modules/export-datasets.js';
 import { exportConsumers } from '../../modules/exports/register-consumers.js';
 import { progressConsumers } from '../../modules/progress/progress.consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
+import { secondFactorResetConsumers } from '../../modules/tenancy/second-factor/second-factor-reset-consumers.js';
+import {
+  type DeferredFactorAdmin,
+  deferredFactorAdmin,
+} from '../../modules/tenancy/second-factor/factor-admin.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
 import { createTextReader } from '../documents/text/index.js';
@@ -35,6 +41,7 @@ export function registeredConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
   mail: DeferredMail = deferredMail(),
+  factors: DeferredFactorAdmin = deferredFactorAdmin(),
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
   const turns = createTurns();
@@ -55,6 +62,8 @@ export function registeredConsumers(
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),
     ...decisionConsumers(logger, switches, database),
+    ...formConsumers(logger, switches, database),
     ...progressConsumers(switches),
+    ...secondFactorResetConsumers(switches, factors, database),
   ];
 }

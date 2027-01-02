@@ -181,7 +181,7 @@ export class Browser {
     returnTo = '/',
     authTime?: number | 'omit',
     /** Like a redirect from another site: the `SameSite=Strict` session cookie stays behind. */
-    options: { crossSiteReturn?: boolean } = {},
+    options: { crossSiteReturn?: boolean; acr?: string } = {},
   ): Promise<Awaited<ReturnType<Browser['request']>>> {
     const login = await this.request(
       'GET',
@@ -193,6 +193,7 @@ export class Browser {
       nonce: target.searchParams.get('nonce') ?? '',
       challenge: target.searchParams.get('code_challenge') ?? '',
       ...(authTime === undefined ? {} : { authTime }),
+      ...(options.acr === undefined ? {} : { acr: options.acr }),
     });
     if (options.crossSiteReturn === true) {
       this.jar.delete(SESSION_COOKIE);
