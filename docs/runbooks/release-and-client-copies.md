@@ -178,6 +178,9 @@ A copy's required `governance` job runs this on every pull request:
 python3 scripts/release/run.py drift
 ```
 
+In the master, which has no `client/manifest.yaml` and never had one, the command says so and
+passes. In a copy whose manifest was removed it fails.
+
 A copy could edit its own check away, so also run it from the operations side against the master's
 tags: `run.py drift --repo <clone of the copy> --master <address of the master>`.
 

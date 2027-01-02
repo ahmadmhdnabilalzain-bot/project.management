@@ -2,7 +2,6 @@
  * What the API, the relay and the worker share when they read the client folder, and the one
  * place that decides which modules are off.
  */
-import { fileURLToPath } from 'node:url';
 import { ClientConfigError, loadClientSettings } from '@pm/client-config';
 import {
   createModuleSwitches,
@@ -13,14 +12,11 @@ import {
 import { ConfigValidationError } from './config-error.js';
 import { type InstallationIdentity, toInstallation } from './installation-config.js';
 import { environmentModuleSource, MODULES_DISABLED_VARIABLE } from './module-switch-config.js';
+import { fromRepository } from './repository-paths.js';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
 const CLIENT_MODULE_LIST = 'CLIENT_DIR/modules.json';
-
-/** The repository's folders, from `src/config` and `dist/config` alike. The image sets both. */
-export const fromRepository = (path: string): string =>
-  fileURLToPath(new URL(`../../../../${path}`, import.meta.url));
 
 /** Blank means unset, as for every other optional variable. */
 export const setOr = (value: string | undefined, fallback: string): string => {
@@ -50,6 +46,7 @@ export function readingClientFolder<T>(environment: Environment, read: (dir: str
 export function moduleSwitchesFor(
   environmentValue: string,
   clientList: readonly string[],
+  enabledValue = '',
 ): ModuleSwitches {
   if (clientList.length > 0 && parseModuleList(environmentValue).length > 0) {
     throw new ConfigValidationError([
@@ -61,8 +58,12 @@ export function moduleSwitchesFor(
   }
   const source =
     clientList.length > 0
-      ? { name: CLIENT_MODULE_LIST, disabledModules: () => clientList }
-      : environmentModuleSource(environmentValue);
+      ? {
+          name: CLIENT_MODULE_LIST,
+          disabledModules: () => clientList,
+          enabledModules: () => parseModuleList(enabledValue),
+        }
+      : environmentModuleSource(environmentValue, enabledValue);
   const problems = findSwitchProblems(source.disabledModules());
   if (problems.length > 0) {
     throw new ConfigValidationError(
@@ -76,9 +77,10 @@ export function moduleSwitchesFor(
 export function processModuleSwitches(
   environment: Environment,
   environmentValue: string,
+  enabledValue = '',
 ): ModuleSwitches {
   const { disabledModules } = readingClientFolder(environment, loadClientSettings);
-  return moduleSwitchesFor(environmentValue, disabledModules);
+  return moduleSwitchesFor(environmentValue, disabledModules, enabledValue);
 }
 
 /**
