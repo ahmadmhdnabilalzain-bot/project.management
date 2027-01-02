@@ -92,7 +92,7 @@
   "devDependencies": {
     "@nestjs/testing": "12.7.2",
     "@pm/config": "workspace:*",
-    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@types/pngjs": "6.0.5",
@@ -102,7 +102,7 @@
     "fast-check": "4.11.0",
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
-    "testcontainers": "12.2.2",
+    "testcontainers": "12.2.3",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
