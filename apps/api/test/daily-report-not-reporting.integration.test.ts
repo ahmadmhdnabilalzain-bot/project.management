@@ -275,6 +275,30 @@ describe('the database holds who may mark', () => {
     await expect(update).rejects.toMatchObject(refusal('only the compiler'));
   });
 
+  it('the compiler marks neither its own section nor one that was handed in', async () => {
+    const compiler = w.members.manager;
+    const markRow = (id: string) =>
+      write(
+        compiler.organisationId,
+        sql`update dsr_sections set status = 'not_reporting', not_reporting_reason = 'x',
+              not_reporting_by = ${compiler.userId}
+            where id = ${id}`,
+      );
+    const sent = await withWords(await draft(9));
+    const path = `dsr-sections/${sectionOf(sent).id}/submit`;
+    const handed = dsr(
+      await w.call('sectionWriter', 'POST', path, undefined, sectionOf(sent).rowVersion),
+    );
+
+    await expect(markRow(sectionOf(handed).id)).rejects.toMatchObject(
+      refusal('only marks a section'),
+    );
+    await expect(markRow(sectionOf(handed, compiler.organisationId).id)).rejects.toMatchObject(
+      // Its own section is its own to write, so the rule for a company's own section answers.
+      refusal('only the compiler'),
+    );
+  });
+
   it('the compiler changes nothing else while marking', async () => {
     const update = write(
       w.members.manager.organisationId,
