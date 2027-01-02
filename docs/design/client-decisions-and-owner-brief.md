@@ -25,7 +25,7 @@ Owners delay projects by deciding late. Finish selections, design choices and an
 | Capability | Release | Notes |
 | --- | --- | --- |
 | Decision request raised by the consultant, PMC or main contractor, addressed to the owner side, with a programme-derived due date, options, effect of a late decision, links and attachments | **R1** | Sections 2 and 3 |
-| Selection of an option (or a text answer) by the owner side through the engine, with an optional signature | **R1** | Section 3 |
+| Selection of an option (or a text answer) by the owner side through the engine, always signed | **R1** | Section 3 |
 | Finish options linked to rows of the WSH approved-samples register, selectable only while the register row is current | **R1** | Section 2.8, depends on PR #94 |
 | Overdue decision raises a blocker with cause `owner`, and resolves it when decided | **R1** | Section 4 |
 | Decisions widget (id requested from PR #76, written `Wdec` below), My Work items, notifications, assistant reads | **R1** | Section 5 |
@@ -181,7 +181,6 @@ due_on     = need_date − lead_time_working_days           # calendar service, 
 | --- | --- | --- |
 | `default_lead_time_working_days` | 10 | Proposed when a requester has not entered one (product default, UNVERIFIED) |
 | `min_response_working_days` | 2 | The shortest time the owner side gets after a submission or resubmission before the engine step is due (section 3.3) |
-| `signature_required` | false | When true, the owner's selection needs a signature event (PR #72). Default off because a selection is a coordination record, not a contract instruction |
 | `reminder_offsets_working_days` | `{5, 2, 0}` | Reminder offsets before the due date, passed to the engine template |
 
 ### 2.6 `client_decision_options` and `client_decision_links`
@@ -316,8 +315,8 @@ Registered at boot (ADR-0014 D1). Facts are ids, enums and flags only: `category
 | --- | --- | --- | --- | --- |
 | `decide` | `role_in_participant`: the users of the addressed organisation holding `client_decision:approve` (A1, A2) | `client_decision:approve` | `approved`, `revise_and_resubmit` (comment required), `request_clarification` | **Due at the end of the last working day on or before `facts.dueOn`**, but not earlier than `min_response_working_days` after the step opens (ER-CD1, section 12). Reminders at the offsets of `client_decision_settings`. `escalation`: the addressed organisation's lead, then the developer project director, then the lead consultant. `pause_on: [request_clarification]`. Escalation never approves and never reassigns |
 
-- **Why the engine is used.** The engine already gives assignees, delegation and out-of-office, reminders, escalation, the work-item projection, the notification decisions and an optional signature. A second clock would duplicate a legal-evidence mechanism.
-- **Signature.** When `signature_required` is true, the `decide` step declares `signatureRequired` (PR #72) and the engine route takes a `signatureEventId`. The default is off.
+- **Why the engine is used.** The engine already gives assignees, delegation and out-of-office, reminders, escalation, the work-item projection, the notification decisions and the signature. A second clock would duplicate a legal-evidence mechanism.
+- **Signature.** An approval always needs a signature, by the one general way of signing a decision on a record of the approval engine (leader ruling, January 2027). It is not a project setting. Until that way of signing is built, an approving answer is refused (`422 SIGNATURE_REQUIRED`) and nothing is recorded. A return for other options and a question need no signature.
 - **State handler.** The module registers a `RecordStateHandler`, called inside the engine transaction. `onUnassignable` (ADR-0014 ER-6) routes to the **holders of the named permission** `client_decision:approve` in the addressed organisation's tenant administration (never to a hard-coded role), appends an `unassignable` update and notifies the requester (type `02.decision.unassignable`, class `deadline`) and the engine routes the ball to the addressed organisation's tenant admin, so the step never stalls unseen. It raises no blocker by itself, because the breach path of section 4 still applies at the due time. `onStepOpened` clears `overdue_since`. `onStepDecided` writes the selection, the note and `decided_late_working_days`. `onReturned` sets `returned`. `onClosed` sets `decided`. It never calls the engine write API and never calls another module's write API. It publishes events through the outbox.
 - **Resubmission and the clock.** A resubmission starts a new cycle, and the engine step is due at `max(due_on, step open time + min_response_working_days)`. The decision **record** keeps `due_on`, so a decision resubmitted after the need date shows as late (its blocker `needed_by` is in the past) while the owner side still gets a fair minimum to answer before the engine marks the step overdue.
 - **The decision itself** goes through the engine route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` (body `outcome`, `comment`, `formData`, `signatureEventId`, headers `Idempotency-Key` and `If-Match`). This module adds no duplicate endpoint. `formData` carries `selectedOptionNo` for a `choice` (the template's Zod `formSchema` requires it for `approved`). A selected option whose register row is not `current` is `422 DECISION_SAMPLE_NOT_CURRENT`, raised by the template's guard hook.
@@ -714,7 +713,7 @@ Logs are structured with `requestId` and `tenant_id`, and never contain titles, 
 | --- | --- |
 | **S**poofing: a party raises a decision as another | The requester comes from the session, never from the body. Grants are written through the `SECURITY DEFINER` functions |
 | **T**ampering: hiding lateness by moving the date, editing a decided decision | A later re-date needs a reason and is shown to the addressee. A decided decision is immutable and changes only by supersession. `client_decision_updates` is append-only |
-| **R**epudiation: "I never chose that" | Audit with the selected option number, an optional signature event, the `decision_record` file |
+| **R**epudiation: "I never chose that" | Audit with the selected option number, the signature event of the approval, the `decision_record` file |
 | **I**nformation disclosure: a price in text or a file, a CON id in a link, a brief leaking beyond the recipient's scope, an email revealing figures | Section 1.3. Structural no-money rule, guard rails, `none` template with the belt, per-recipient scope key, S0-only email, link not attachment, hostile-fixture tests |
 | **D**enial of service: mass decisions, mass briefs | At most 10 options and 20 attachments per decision, a cap on open decisions per project (product default 500), the PR #76 bounds on schedules and renders, a render page and size budget |
 | **E**levation: a schedule widens the audience, a system actor raises more than it should | Owner and recipients re-checked at run time. The system actor of BL-CD2 can only raise a blocker on behalf of the stored requester's participant, for a decision source, and is covered by mutation tests |
@@ -814,7 +813,7 @@ For the leader's pass. This design edits none of them.
 | Q-CD9 | Is the fixed `Asia/Dubai` time zone of PR #76 enough for "project local time"? | Yes for the UAE-only R1. A per-project zone is a later change to that design |
 | Q-CD10 | Is the commercial appendix R1 or R2? | R2 unless ADR-0005 Amendment 4 and the ADR-0017 contract templates are on `main` when B5 starts |
 | Q-CD11 | Is the `answer` response kind (a text answer, no options) needed in R1, or should those requests stay RFIs? | Keep it. An owner-side answer is not an RFI to the consultant. It is small |
-| Q-CD12 | Should the owner's selection require a signature by default? | No. It is a coordination record, and a project setting turns it on |
+| Q-CD12 | Should the owner's selection require a signature by default? | Answered by the leader: an approval always needs one, and there is no setting |
 | Q-CD13 | Should the log set the affected organisation's visible cause as "owner" to the contractor side, naming the owner as the cause of a delay? | Yes, because that is the purpose of L-041 blockers. This is also a business question (BQ-CD1) |
 
 **Business question for the owner (BQ-CD1).** The log makes it visible to the contractor side that a decision the owner side has not made is holding work. Is the owner comfortable with the contractor and consultants seeing "waiting for the owner" with the owner's name? Proposal: yes, because it is the owner's own request in L-041 to see who blocks whom, and it protects the owner's own record.

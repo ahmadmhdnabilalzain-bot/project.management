@@ -217,9 +217,6 @@ export const clientDecisionSettings = pgTable(
     minResponseWorkingDays: integer('min_response_working_days')
       .notNull()
       .default(DECISION_SETTING_DEFAULTS.minResponseWorkingDays),
-    signatureRequired: boolean('signature_required')
-      .notNull()
-      .default(DECISION_SETTING_DEFAULTS.signatureRequired),
     reminderOffsetsWorkingDays: integer('reminder_offsets_working_days')
       .array()
       .notNull()
