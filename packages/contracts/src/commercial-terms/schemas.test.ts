@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createMoneyTermSchema, createNoticeSchema, createTermSchema } from './schemas.js';
+import {
+  createContractEventSchema,
+  createMoneyTermSchema,
+  createNoticeSchema,
+  createTermSchema,
+} from './schemas.js';
 import { MONEY_TERM_KEYS, TERM_KEYS } from './values.js';
 
 const term = { effectiveFrom: '2027-01-01', clause: '20.1' };
@@ -19,6 +24,33 @@ describe('contract terms', () => {
   it('refuses an amount in any wording every party reads', () => {
     const body = { ...term, key: 'governing_law', text: 'retention of AED 5,000' };
     expect(createTermSchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each([
+    'retention 10% of each certificate',
+    'retention 10 ％',
+    'five per cent retention',
+    'a percentage of the value',
+    'damages of 50 basis points',
+    'margin 25bps',
+    'استقطاع ١٠٪',
+    'خمسة بالمئة',
+    'عشرة في المائة',
+  ])('refuses the rate in %j wherever every party reads', (text) => {
+    expect(createTermSchema.safeParse({ ...term, key: 'governing_law', text }).success).toBe(false);
+    expect(
+      createTermSchema.safeParse({ ...term, key: 'payment_period_days', days: 5, clause: text })
+        .success,
+    ).toBe(false);
+    expect(
+      createContractEventSchema.safeParse({ kind: 'commencement', on: '2027-01-04', note: text })
+        .success,
+    ).toBe(false);
+  });
+
+  it('takes a clause number and a plain wording', () => {
+    const body = { ...term, key: 'dispute_forum', text: 'DIAC, Dubai', clause: '20.1 (b)' };
+    expect(createTermSchema.safeParse(body).success).toBe(true);
   });
 
   it('takes a rate or an amount with its currency, as the key says', () => {

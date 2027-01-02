@@ -4,7 +4,11 @@
  * here says that a claim is barred: dates are recorded as facts (R-47).
  */
 import { z } from 'zod';
-import { moneyFreeText } from '../money-guard/zod.js';
+import {
+  MONEY_GUARD_ISSUE_MARKER,
+  MONEY_IN_TEXT_MESSAGE,
+  moneyFreeText,
+} from '../money-guard/zod.js';
 import { typedTitle } from '../typed-text.js';
 import {
   CONTRACT_EVENT_KINDS,
@@ -29,8 +33,27 @@ const FULL_RATE_BASIS_POINTS = 10_000;
 /** Whole fils, well inside an exact integer. */
 const AMOUNT_MAX = 9_000_000_000_000_000;
 
-/** Text every party reads: no amount in it. */
-const shared = (max: number) => moneyFreeText(typedTitle(max));
+/**
+ * A percentage said as a sign or a word, in English or Arabic. Matches "10%", "5 per cent",
+ * "250 bps" and "٥٪"; rejects "clause 20.1" and "bp station".
+ */
+const RATE_IN_TEXT =
+  /[%٪]|\bper[\s-]?cent(?:age)?\b|\bbasis points?\b|\bbps\b|\d\s*bps?\b|(?:بال|في ال)(?:مئة|مائة|ماية|مية)/iu;
+
+/**
+ * Text every party reads: no amount in it and, unlike other free text, no rate either, because a
+ * rate of the contract value is money here (spec 05 section 3.3).
+ */
+const shared = (max: number) =>
+  moneyFreeText(typedTitle(max)).superRefine((value, context) => {
+    if (RATE_IN_TEXT.test(value.normalize('NFKC'))) {
+      context.addIssue({
+        code: 'custom',
+        message: MONEY_IN_TEXT_MESSAGE,
+        params: { [MONEY_GUARD_ISSUE_MARKER]: 'contract_rate' },
+      });
+    }
+  });
 const clause = shared(TERM_CLAUSE_MAX);
 
 export const createTermSchema = z
