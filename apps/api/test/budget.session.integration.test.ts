@@ -374,6 +374,23 @@ describe('the walls', () => {
   });
 });
 
+describe('a developer’s commitments', () => {
+  it('commits a developer’s main contract, not only subcontracts', async () => {
+    const code = await addCode(who.developer, 'D-01');
+    const commit = await call(who.developer, 'PUT', `${CODES}/${code}/commitments`, {
+      body: { allocations: [{ contractId: mainContractId, amountMinor: 700 }] },
+      version: 1,
+    });
+    expect(commit.statusCode, commit.body).toBe(204);
+    const budget = await read(who.developer);
+    expect(budget.totals.committedMinor).toBe(700);
+    expect(budget.items.find((row) => row.code === 'D-01')?.allocations).toEqual([
+      expect.objectContaining({ reference: 'MAIN-1', amountMinor: 700 }),
+    ]);
+    expect(JSON.stringify(await read(who.controller))).not.toContain('MAIN-1');
+  });
+});
+
 describe('the amounts', () => {
   it('reach no log line, no audit entry, no event and no stored replay', async () => {
     const { rows } = await run(
