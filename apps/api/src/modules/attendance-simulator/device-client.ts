@@ -1,4 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { PROBLEM_CODES } from '@pm/contracts';
+import { z } from 'zod';
 import { formatDeviceKeyId } from '../attendance-devices/device-credential.js';
 import {
   DEVICE_HEADERS,
@@ -20,7 +22,15 @@ export interface DeviceKey {
   readonly secret: Uint8Array;
 }
 
+/** The two routes of a device. Only a revoked one may use the quarantine route (design 06, 3.3). */
+export const INGEST_PATHS = {
+  ingest: '/api/v1/attendance-ingest',
+  quarantine: '/api/v1/attendance-quarantine-ingest',
+} as const;
+export type IngestRoute = keyof typeof INGEST_PATHS;
+
 export interface IngestRequest {
+  readonly path: string;
   readonly headers: Record<string, string>;
   readonly body: string;
 }
@@ -28,7 +38,23 @@ export interface IngestRequest {
 /** Posts to the real ingest route: `fetch` in the process, `app.inject` in a test. */
 export type IngestTransport = (request: IngestRequest) => Promise<{ status: number; body: string }>;
 
+/** The `code` of a problem answer, or undefined when the body is no such answer. */
+function problemCode(body: string): string | undefined {
+  try {
+    const parsed = problemSchema.safeParse(JSON.parse(body));
+    return parsed.success ? parsed.data.code : undefined;
+  } catch {
+    // Not JSON, for example a proxy's error page: the error keeps the body as it came.
+    return undefined;
+  }
+}
+
+const problemSchema = z.object({ code: z.string() });
+
 export class SimulatorIngestError extends Error {
+  /** True when the API refused the device because it was revoked. */
+  readonly deviceRevoked: boolean;
+
   constructor(
     readonly status: number,
     readonly step: ScriptedBatch['step'],
@@ -36,6 +62,7 @@ export class SimulatorIngestError extends Error {
   ) {
     super(`The ingest route answered ${String(status)} to the ${step} batch: ${responseBody}`);
     this.name = 'SimulatorIngestError';
+    this.deviceRevoked = problemCode(responseBody) === PROBLEM_CODES.deviceRevoked;
   }
 }
 
@@ -45,6 +72,7 @@ export function buildIngestRequest(
   batch: ScriptedBatch,
   workerRefs: readonly string[],
   now: Date,
+  route: IngestRoute = 'ingest',
 ): IngestRequest {
   const { verificationMethod } = SIMULATED_DEVICES[batch.device];
   const body = JSON.stringify({
@@ -67,6 +95,7 @@ export function buildIngestRequest(
   const digest = createHash('sha256').update(body).digest('hex');
   const signature = computeSignature(key.secret, signingStringForDigest(parts, digest));
   return {
+    path: INGEST_PATHS[route],
     headers: {
       'content-type': 'application/json',
       [DEVICE_HEADERS.keyId]: parts.keyId,

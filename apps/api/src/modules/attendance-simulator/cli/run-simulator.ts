@@ -24,8 +24,8 @@ const POOL_SIZE = 2;
 
 const httpTransport =
   (apiUrl: string): IngestTransport =>
-  async ({ headers, body }) => {
-    const response = await fetch(new URL('/api/v1/attendance-ingest', apiUrl), {
+  async ({ path, headers, body }) => {
+    const response = await fetch(new URL(path, apiUrl), {
       method: 'POST',
       headers,
       body,
@@ -92,8 +92,8 @@ async function run(): Promise<number> {
       logger,
     };
     if (process.argv.includes('--once')) {
-      await runLoop(simulator, lastFullLoop(systemClock.now()));
-      return 0;
+      const failed = await runLoop(simulator, lastFullLoop(systemClock.now()));
+      return failed === 0 ? 0 : 1;
     }
     return await runForever(simulator);
   } finally {

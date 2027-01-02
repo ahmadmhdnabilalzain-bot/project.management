@@ -17,21 +17,23 @@ node dist/modules/attendance-simulator/cli/run-simulator.js --once   # the last 
 
 ## Where to look
 
-| File | Does |
-| --- | --- |
-| `scenario.ts` | What each gate sends in a loop of twenty minutes. Pure and repeatable |
-| `device-client.ts` | Signs a batch as a device does and posts it to the ingest route |
-| `provision.ts` | The 40 demo workers and two approved gates, through the product's own services |
-| `simulator.ts` | Sends each batch at its time |
+| File               | Does                                                                           |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `scenario.ts`      | What each gate sends in a loop of twenty minutes. Pure and repeatable          |
+| `device-client.ts` | Signs a batch as a device does and posts it to the ingest route                |
+| `provision.ts`     | The 40 demo workers and two approved gates, through the product's own services |
+| `simulator.ts`     | Sends each batch at its time                                                   |
 
 ## Troubleshooting
 
-| Log or answer | Meaning |
-| --- | --- |
-| `SIMULATOR_NOT_ALLOWED` | Not the demo profile, or no `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` |
-| `simulated gate batch sent` with `duplicate` | The same loop was sent before, for example after a restart |
-| `The ingest route answered ...` | The process stops; the message holds the step and the API's answer |
-| A gate sends nothing | A visitor revoked it. That is kept |
+| Log or answer                                                                        | Meaning                                                                                                                             |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A restart after a long stop                                                          | It goes on with the loop of the moment; missed loops are not sent                                                                   |
+| `SIMULATOR_NOT_ALLOWED`                                                              | Not the demo profile, or no `ATTENDANCE_DEVICE_SECRET_SEALING_KEY`                                                                  |
+| `simulated gate batch sent` with `duplicate`                                         | The same loop was sent before, for example after a restart                                                                          |
+| `simulated gate batch failed`                                                        | That batch is lost; the next one is sent. `err` holds the API's answer or the network fault. With `--once` the command then exits 1 |
+| `simulated gate batch sent` with `route: quarantine`                                 | A visitor revoked the gate. That is kept: its scans are stored as quarantined, never trusted                                        |
+| Failed batches of one gate only, after it was revoked as lost, stolen or compromised | Those reasons retire its key, so nothing it sends is taken. After a restart the simulator leaves the gate out                       |
 
 ## Not built
 

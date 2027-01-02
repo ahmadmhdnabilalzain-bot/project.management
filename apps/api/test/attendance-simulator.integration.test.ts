@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { pino } from 'pino';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { assertSingleTenantInstallation } from '../src/platform/installation/installation-guard.js';
 import { DEMO_IDS } from '../src/modules/attendance-simulator/demo-ids.js';
 import { DrizzleAttendanceDeviceRepository } from '../src/modules/attendance-devices/attendance-device.repository.js';
 import { AttendanceDeviceService } from '../src/modules/attendance-devices/attendance-device.service.js';
@@ -70,10 +72,10 @@ beforeAll(async () => {
     clock: systemClock,
     sleep: () => Promise.reject(new Error('a finished loop has nothing to wait for')),
     logger,
-    transport: async ({ headers, body }) => {
+    transport: async ({ path, headers, body }) => {
       const response = await app.app.inject({
         method: 'POST',
-        url: '/api/v1/attendance-ingest',
+        url: path,
         headers,
         payload: body,
       });
@@ -146,6 +148,23 @@ describe('the demo’s simulated gates', () => {
     ).toEqual([{ reads_names: false }]);
   });
 
+  it('guards for the demo’s role, and for simulated gates only', async () => {
+    const client = await fixture.adminPool.connect();
+    const guard = () => assertSingleTenantInstallation(client as unknown as pg.Pool);
+    try {
+      await client.query('begin');
+      await client.query('update installation set multiple_tenants_allowed = false');
+      await client.query('update attendance_devices set is_simulated = false');
+      await expect(guard()).resolves.toBeUndefined();
+
+      await client.query('create role pm_attendance_demo');
+      await expect(guard()).rejects.toMatchObject({ code: 'INSTALLATION_HOLDS_DEMO_DATA' });
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
   it('enrols nothing new and adds nobody when it is started again', async () => {
     const database = fixture.createAppDatabase(2);
     const repository = new DrizzleAttendanceDeviceRepository();
@@ -167,5 +186,52 @@ describe('the demo’s simulated gates', () => {
     expect(again.keys).toEqual(simulator.provisioned.keys);
     expect(await count('select count(*)::int as n from attendance_devices')).toEqual([{ n: 2 }]);
     expect(await count('select count(*)::int as n from worker')).toEqual([{ n: 40 }]);
+  });
+
+  it('goes on after a visitor revokes the kiosk: its scans are quarantined', async () => {
+    const database = fixture.createAppDatabase(2);
+    const repository = new DrizzleAttendanceDeviceRepository();
+    const logger = pino({ level: 'silent' });
+    const devices = new AttendanceDeviceService(
+      database,
+      repository,
+      new AuditWriter(),
+      sealer,
+      systemClock,
+      logger,
+    );
+    const [kiosk] = await count(
+      `select id, row_version from attendance_devices where kind = 'kiosk'`,
+    );
+    await devices.revoke(
+      {
+        tenantId: DEMO_IDS.tenantId,
+        userId: DEMO_IDS.approverUserId,
+        orgId: DEMO_IDS.mainContractorOrgId,
+      },
+      DEMO_IDS.projectId,
+      String(kiosk?.['id']),
+      Number(kiosk?.['row_version']),
+      'decommissioned',
+    );
+    // A restart after the revocation, then the loop before the one already sent.
+    const provisioned = await provisionDemoAttendance(
+      { database, repository, sealer, logger, devices },
+      '2020-01-01',
+    );
+
+    const failed = await runLoop({ ...simulator, provisioned }, lastFullLoop(NOW) - 1);
+
+    expect(failed).toBe(0);
+    expect(
+      await count(
+        `select d.kind, i.quarantined, count(*)::int as n from attendance_ingest i
+           join attendance_devices d on d.id = i.device_id group by 1, 2 order by 1, 2`,
+      ),
+    ).toEqual([
+      { kind: 'kiosk', quarantined: false, n: 14 },
+      { kind: 'kiosk', quarantined: true, n: 14 },
+      { kind: 'turnstile', quarantined: false, n: 176 },
+    ]);
   });
 });
