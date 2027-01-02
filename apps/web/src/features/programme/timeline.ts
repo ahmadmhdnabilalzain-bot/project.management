@@ -46,8 +46,13 @@ export interface Tick {
 }
 
 const MAX_TICKS = 8;
+/** A month's name takes about this much of the axis, in percent. */
+const NAME_WIDTH = 12;
 
-/** The first day of months, thinned so that the labels do not run into each other. */
+/**
+ * The first day of months, thinned so that the labels do not run into each other, and the first
+ * day of the axis for the month it opens in, where there is room for that name.
+ */
 export function monthTicks(span: Span): readonly Tick[] {
   const ticks: Tick[] = [];
   for (let day = span.first; day < span.first + span.days; day += 1) {
@@ -55,7 +60,11 @@ export function monthTicks(span: Span): readonly Tick[] {
     if (date.endsWith('-01')) ticks.push({ date, at: ((day - span.first) / span.days) * 100 });
   }
   const every = Math.ceil(ticks.length / MAX_TICKS);
-  return ticks.filter((_, index) => index % every === 0);
+  const months = ticks.filter((_, index) => index % every === 0);
+  const [next] = months;
+  return next === undefined || next.at >= NAME_WIDTH
+    ? [{ date: dateOf(span.first), at: 0 }, ...months]
+    : months;
 }
 
 export interface LinkLine {
