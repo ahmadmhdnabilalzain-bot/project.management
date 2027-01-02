@@ -3,6 +3,7 @@ import type { DecideOptions } from '@pm/policy';
 import { type AppConfig, APP_CONFIG } from '../config/index.js';
 import { Database } from '../platform/database/database.js';
 import { systemClock } from '../platform/events/clock.js';
+import { labourWidget } from './attendance-headcount/headcount.widget.js';
 import { blockersWidget } from './blockers/index.js';
 import { AUTHZ_OPTIONS } from '../platform/authz/index.js';
 import { WIDGET_PROVIDERS, type WidgetProvider } from './dashboards/widget-provider.js';
@@ -45,6 +46,7 @@ import { meetingsWidget } from './site/meetings/meeting.stats.js';
         claimStatusWidget(database, systemClock, policy),
         blockersWidget(database, systemClock),
         inspectionsWidget(database, policy),
+        labourWidget(database, policy),
       ],
     },
   ],

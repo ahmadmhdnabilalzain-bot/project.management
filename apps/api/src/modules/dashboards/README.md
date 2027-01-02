@@ -89,3 +89,12 @@ the one place that binds the request scope for widgets.
 Counted with the inspection register's own filter and shown status, so the client reads a redrafted
 request as it was last sent. Material inspections are not built, and a seat that holds only
 `mir:view` is not offered the widget.
+
+## Labour by company and trade (W19)
+
+The source is the attendance module's `headcount.widget.ts`: the numbers of `GET
+attendance/headcount` with company and trade names on them, and without the caller's own live
+counts. It needs `attendance_headcount:view` only. The database folds a company-and-trade cell of
+fewer than five people and leaves a small presence number out (`roster_deployed_headcount`,
+`attendance_presence_counts`). A figure that looks wrong is wrong in the headcount route too:
+start there.

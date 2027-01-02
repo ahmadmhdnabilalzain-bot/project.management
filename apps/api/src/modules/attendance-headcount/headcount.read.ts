@@ -15,17 +15,18 @@ const sumOfPublished = (values: readonly (number | null)[]): number | null => {
   return shown.length === 0 ? null : shown.reduce((sum, value) => sum + value, 0);
 };
 
-/** Deployment from the roster, presence from the events, and the caller's own live counts. */
-export async function readHeadcount(
-  database: Database,
-  presence: PresenceReads,
-  reader: PresenceReader,
+/** What every party may see: nothing in it depends on who asks. */
+export type PublishedHeadcount = Omit<Headcount, 'own'>;
+
+/** Deployment from the roster and presence from the events, small numbers left out. */
+export async function readPublishedHeadcount(
+  database: Pick<Database, 'withScope'>,
+  tenantId: string,
   projectId: string,
-): Promise<Headcount> {
-  const [deployed, published, own] = await Promise.all([
-    readDeployedHeadcount(database, reader.tenantId, projectId),
-    readPublishedPresence(database, reader.tenantId, projectId),
-    presence.ownCounts(reader, projectId),
+): Promise<PublishedHeadcount> {
+  const [deployed, published] = await Promise.all([
+    readDeployedHeadcount(database, tenantId, projectId),
+    readPublishedPresence(database, tenantId, projectId),
   ]);
   const companies = deployed.companies.map((company) => ({
     ...company,
@@ -47,6 +48,19 @@ export async function readHeadcount(
     presenceIncomplete:
       deployed.incomplete ||
       lines.some((line) => line.onSiteNow === null || line.presentToday === null),
-    own,
   };
+}
+
+/** The published counts, and the caller's own live ones. */
+export async function readHeadcount(
+  database: Database,
+  presence: PresenceReads,
+  reader: PresenceReader,
+  projectId: string,
+): Promise<Headcount> {
+  const [published, own] = await Promise.all([
+    readPublishedHeadcount(database, reader.tenantId, projectId),
+    presence.ownCounts(reader, projectId),
+  ]);
+  return { ...published, own };
 }

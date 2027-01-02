@@ -82,3 +82,16 @@ export async function expectedWorkers(
     )
     .orderBy(workers.id, desc(projectPeople.fromDate));
 }
+
+export interface TradeName {
+  readonly nameEn: string;
+  readonly nameAr: string;
+}
+
+/** The trades of the installation by code, to put names on counts. */
+export async function tradeNames(tx: TenantTransaction): Promise<ReadonlyMap<string, TradeName>> {
+  const rows = await tx
+    .select({ code: trades.code, nameEn: trades.nameEn, nameAr: trades.nameAr })
+    .from(trades);
+  return new Map(rows.map(({ code, ...name }) => [code, name]));
+}

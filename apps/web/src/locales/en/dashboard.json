@@ -127,5 +127,16 @@
       "returned": "Returned",
       "paid": "Paid"
     }
+  },
+  "labourCard": {
+    "onSiteNow": "On site now",
+    "presentToday": "Present today",
+    "deployed": "Deployed",
+    "notShown": "Not shown",
+    "otherTrades": "Other trades",
+    "others": "Other companies together",
+    "smallHidden": "Numbers under five are not shown.",
+    "empty": "Nobody is deployed today",
+    "asOf": "Attendance as of {{at}}"
   }
 }

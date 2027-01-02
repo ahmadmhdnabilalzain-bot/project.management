@@ -1,5 +1,6 @@
 export * from './catalogue.js';
 export * from './commercial-audience.js';
+export * from './labour-widget.js';
 export * from './lint.js';
 export * from './parties.js';
 export * from './registry.js';
