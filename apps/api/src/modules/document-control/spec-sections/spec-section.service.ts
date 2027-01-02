@@ -31,13 +31,10 @@ const SECTION_CURSOR: CursorList<{ after: string }> = {
   position: z.strictObject({ after: z.string() }),
 };
 
-/** Submittals read at a time while the sections of one page are counted. */
-const COUNT_BATCH = 200;
-
 const RECORD_TYPE = 'spec_section';
 
 export interface SpecSectionDependencies {
-  readonly submittals: Pick<SubmittalRepository, 'page'>;
+  readonly submittals: Pick<SubmittalRepository, 'page' | 'sectionTallies'>;
   readonly closeout: CloseoutRepository;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly cursors: CursorSigner;
@@ -77,16 +74,18 @@ export class SpecSectionService {
         : this.deps.cursors.decode(SECTION_CURSOR, scope, cursor).after;
     const rows = await repository.page(tx, projectId, { after, search, limit: limit + 1 });
     const items = rows.slice(0, limit);
-    const counts = sectionCounts(
-      await this.submittalsOf(
-        tx,
-        projectId,
-        access,
-        items.map((row) => row.id),
-      ),
+    const tallies = await this.deps.submittals.sectionTallies(
+      tx,
+      projectId,
+      items.map((row) => row.id),
     );
+    const counts = sectionCounts(tallies.filter((tally) => access.mayView(tally)));
+    const latest = await this.latestOf(tx, projectId, counts);
     const data: SpecSectionRow[] = [];
-    for (const row of items) data.push(await this.row(tx, row, counts.get(row.id)));
+    for (const row of items) {
+      const own = counts.get(row.id);
+      data.push(await this.row(tx, row, own, latest.get(own?.latest?.id ?? '')));
+    }
     const last = items.at(-1);
     return {
       data,
@@ -188,34 +187,24 @@ export class SpecSectionService {
     return result;
   }
 
-  private async submittalsOf(
+  /** The newest specification submittal of each section, by its id. */
+  private async latestOf(
     tx: TenantTransaction,
     projectId: string,
-    access: SubmittalAccess,
-    sectionIds: readonly string[],
-  ): Promise<Submittal[]> {
-    const found: Submittal[] = [];
-    if (sectionIds.length === 0) return found;
-    let after: { at: string; id: string } | undefined;
-    for (;;) {
-      const page = await this.deps.submittals.page(tx, projectId, {
-        specSectionIds: sectionIds,
-        limit: COUNT_BATCH,
-        ...(after === undefined ? {} : { after }),
-      });
-      found.push(...page.items.filter((row) => access.mayView(row)));
-      const last = page.items.at(-1);
-      if (!page.more || last === undefined) return found;
-      after = { at: last.cursorAt, id: last.id };
-    }
+    counts: ReadonlyMap<string, SectionCounts>,
+  ): Promise<Map<string, Submittal>> {
+    const ids = [...counts.values()].flatMap((each) => each.latest?.id ?? []);
+    if (ids.length === 0) return new Map();
+    const page = await this.deps.submittals.page(tx, projectId, { ids, limit: ids.length });
+    return new Map(page.items.map((row) => [row.id, row]));
   }
 
   private async row(
     tx: TenantTransaction,
     section: StoredSection,
     counts: SectionCounts | undefined,
+    latest: Submittal | undefined,
   ): Promise<SpecSectionRow> {
-    const latest = counts?.latest;
     return {
       ...toSection(section),
       submittalCount: counts?.submittalCount ?? 0,
