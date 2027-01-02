@@ -112,7 +112,7 @@ export const attestationExists = () =>
 export const attestationFinal = () =>
   rule(
     HANDOVER_PROBLEM_CODES.handoverAttestationFinal,
-    'The works are taken over, so the attestation stands. Add an outstanding item for an error found.',
+    'The works are taken over, so nothing more is attested or taken back. Add an outstanding item.',
   );
 export const notAParticipant = (field: string) =>
   new DomainError(

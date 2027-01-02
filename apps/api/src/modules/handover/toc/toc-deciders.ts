@@ -1,5 +1,5 @@
 /** Who may take a step of a certificate beyond what the permission alone says. */
-import type { Permission, RoleId } from '@pm/policy';
+import type { Permission, Principal, RoleId } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ProjectCompanies } from '../handover.parties.js';
 import type { CloseoutDeciders } from '../review/closeout-deciders.js';
@@ -13,6 +13,20 @@ export function inspectorRoles(companies: ProjectCompanies): readonly RoleId[] {
   return companies.supervisionAppointed()
     ? ['resident_engineer']
     : ['resident_engineer', 'lead_consultant_design_manager'];
+}
+
+/** Whether the caller is one who dates the completion: an inspector of the consultant named. */
+export function mayDate(
+  principal: Principal,
+  companies: ProjectCompanies,
+  row: StoredToc,
+): boolean {
+  const roles = inspectorRoles(companies);
+  return (
+    principal.orgId === row.consultantOrgId &&
+    !companies.isContractorSide(principal.orgId) &&
+    principal.assignments.some((one) => roles.includes(one.roleId))
+  );
 }
 
 /**

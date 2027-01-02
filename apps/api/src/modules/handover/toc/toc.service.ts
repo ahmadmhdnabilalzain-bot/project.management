@@ -40,6 +40,7 @@ import { firstRefusal } from './domain/gate.js';
 import { ensureTocChain, TOC_TEMPLATE_KEY } from './toc-chain.js';
 import { emitCompletionCorrected } from './toc.events.js';
 import { grantTocSigners } from './toc-grants.js';
+import { mayDate } from './toc-deciders.js';
 import { issuerOf, takingOverContractors } from './toc-issuer.js';
 import { gateInputs, type PopulationSources } from './toc-populations.js';
 import { firstRecordAt } from './toc.repository.js';
@@ -254,7 +255,8 @@ export class TocService {
     date: string,
   ): Promise<TocChange> {
     await this.deps.access.require(tx, caller, 'toc:review');
-    if (caller.principal.orgId !== row.consultantOrgId) throw handoverForbidden();
+    const companies = await ProjectCompanies.of(tx, caller.projectId);
+    if (!mayDate(caller.principal, companies, row)) throw handoverForbidden();
     if (!takesCompletionDate(row)) throw tocNotEditable();
     const now = this.deps.clock.now();
     const problem = completionDateProblem(date, {

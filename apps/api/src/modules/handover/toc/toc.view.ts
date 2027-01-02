@@ -6,7 +6,7 @@ import type { HandoverAccess, HandoverCaller } from '../handover.access.js';
 import type { ProjectCompanies } from '../handover.parties.js';
 import type { CloseoutDeciders } from '../review/closeout-deciders.js';
 import { isConsultantStep, TOC_STEPS } from './toc-chain.js';
-import { certifierRemains, stillInspects } from './toc-deciders.js';
+import { certifierRemains, mayDate, stillInspects } from './toc-deciders.js';
 import { outstandingItems } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -69,7 +69,9 @@ function actions(row: StoredToc, context: TocViewContext): TocAction[] {
     ],
     [
       'record_completion',
-      org === row.consultantOrgId && takesCompletionDate(row) && access.may(caller, 'toc:review'),
+      mayDate(caller.principal, companies, row) &&
+        takesCompletionDate(row) &&
+        access.may(caller, 'toc:review'),
     ],
   ];
   return offered.filter(([, allowed]) => allowed).map(([action]) => action);
