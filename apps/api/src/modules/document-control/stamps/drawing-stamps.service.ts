@@ -30,6 +30,7 @@ import {
 } from '../register/canonical-file.js';
 import { notFound, printNotReady, printUnavailable } from '../register/drawing.errors.js';
 import * as drawings from '../register/drawing.repository.js';
+import type { PrintSlots } from '../register/print-slots.js';
 import type { RevisionRow } from '../register/drawing.repository.js';
 import { revisionContext } from '../register/drawing.resource.js';
 import type { DrawingCaller } from '../register/drawing.service.js';
@@ -48,6 +49,7 @@ export interface DrawingStampDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly storage: Pick<ObjectStorage, 'readBytes'>;
   readonly inkProbe: InkProbe;
+  readonly slots: PrintSlots;
   readonly audit: AuditWriter;
   readonly outbox: Outbox;
 }
@@ -123,7 +125,9 @@ export class DrawingStampService {
       return canonicalFileOf(tx, this.deps.outbox, caller, revision);
     });
     if (file === undefined) throw printNotReady();
-    return { sourceSha256: file.sha256, box: await this.clearBox(file, request) };
+    // Reading and drawing the file costs what a print copy costs: it waits in the same line.
+    const box = await this.deps.slots(() => this.clearBox(file, request));
+    return { sourceSha256: file.sha256, box };
   }
 
   /** In the transaction the caller owns, which also keeps the idempotency key. */
@@ -136,6 +140,9 @@ export class DrawingStampService {
     place: ClearPlace,
   ): Promise<DrawingStamp> {
     await repository.lockPlacing(tx, target.revisionId);
+    // The drawing, then the revision, as a move takes them: neither changes until this commits.
+    await drawings.holdDrawing(tx, target.drawingId);
+    await drawings.holdRevision(tx, target.revisionId);
     const { revision, stamp } = await this.allowed(tx, caller, principal, target, request.stampId);
     const file = await canonicalFileOf(tx, this.deps.outbox, caller, revision);
     if (file?.sha256 !== place.sourceSha256) throw onlyCurrentRevision();

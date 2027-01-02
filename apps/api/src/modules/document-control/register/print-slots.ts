@@ -6,6 +6,9 @@ import { printBusy } from './drawing.errors.js';
 
 export type PrintSlots = <T>(work: () => Promise<T>) => Promise<T>;
 
+/** One line per process for everything that reads and draws a whole drawing. */
+export const PRINT_SLOTS = Symbol('PRINT_SLOTS');
+
 export function printSlots(mayWait: number): PrintSlots {
   let last: Promise<unknown> = Promise.resolve();
   let held = 0;

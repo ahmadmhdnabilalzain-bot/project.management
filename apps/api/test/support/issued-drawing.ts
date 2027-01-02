@@ -61,7 +61,10 @@ export function issuedDrawings(world: DrawingWorld) {
   const run = (text: string, values: unknown[]) =>
     world.started().fixture.adminPool.query(text, values);
   /** A new company on the project, its person holding `role` beside the seat, signed in. */
-  async function signedIn(role = 'contractor_document_controller'): Promise<SignedIn> {
+  async function signedIn(
+    role = 'contractor_document_controller',
+    signIn: { readonly authTime?: number; readonly acr?: string } = {},
+  ): Promise<SignedIn> {
     const person = await world.started().people.seat(PROJECT);
     await run(
       `delete from project_member_roles where project_member_id in
@@ -74,7 +77,8 @@ export function issuedDrawings(world: DrawingWorld) {
       [person.participantId, role],
     );
     const browser = new Browser(world.started().app);
-    await browser.signIn(person.subject);
+    const { authTime, acr } = signIn;
+    await browser.signIn(person.subject, '/', authTime, acr === undefined ? {} : { acr });
     return { person, browser };
   }
 

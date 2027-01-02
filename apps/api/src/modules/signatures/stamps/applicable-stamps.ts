@@ -26,15 +26,24 @@ export interface ApplicableStamp {
 
 /**
  * Active, with nobody asking to revoke it, its current version standing, and the person on its
- * list of signatories. `lock` holds the stamp until the transaction ends, so that it cannot be
- * revoked between the check and the placing.
+ * list of signatories. `lock` holds the named stamp until the transaction ends. Every change to a
+ * stamp, its versions or its signatories writes the stamp's own row, so holding that row first
+ * and reading afterwards sees the change of anybody who was ahead, and keeps out anybody behind.
  */
 export async function applicableStamps(
   tx: TenantTransaction,
   { orgId, userId }: StampBearer,
   options: { readonly stampId?: string; readonly lock?: boolean } = {},
 ): Promise<ApplicableStamp[]> {
-  const query = tx
+  if (options.lock === true && options.stampId !== undefined) {
+    // A statement of its own: the read below then starts after the wait, and sees what was done.
+    await tx
+      .select({ id: orgStamps.id })
+      .from(orgStamps)
+      .where(eq(orgStamps.id, options.stampId))
+      .for('share');
+  }
+  const rows = await tx
     .select({
       stampId: orgStamps.id,
       name: orgStamps.name,
@@ -72,6 +81,5 @@ export async function applicableStamps(
       ),
     )
     .orderBy(asc(orgStamps.purpose), asc(orgStamps.id));
-  const rows = await (options.lock === true ? query.for('share', { of: orgStamps }) : query);
   return rows.map((row) => ({ ...row, purpose: row.purpose as StampPurpose }));
 }

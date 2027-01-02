@@ -25,7 +25,9 @@ import { revisionContext } from './drawing.resource.js';
 import * as repository from './drawing.repository.js';
 import type { RevisionRow } from './drawing.repository.js';
 import type { DrawingCaller } from './drawing.service.js';
+import { sheetStamps } from '../stamps/sheet-stamps.js';
 import { printMark } from './print-mark.js';
+import type { SheetStamp } from '../../../platform/documents/overlay/draw-stamps.js';
 import type { PrintSlots } from './print-slots.js';
 import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
 
@@ -58,6 +60,7 @@ interface Source {
   readonly supersededByCode: string | null;
   readonly personName: string;
   readonly companyName: string;
+  readonly stamps: readonly SheetStamp[];
   readonly storageKey: string;
   readonly sha256: string;
 }
@@ -123,6 +126,7 @@ export class DrawingPrintService {
         voided: drawing.status === 'void',
         supersededByCode: newer?.code ?? null,
         ...(await this.names(tx, caller)),
+        stamps: await sheetStamps(tx, revision.id, file.sha256),
         ...file,
       };
     });
@@ -163,6 +167,7 @@ export class DrawingPrintService {
         canonical,
         mark,
         fonts: await this.deps.fonts(),
+        stamps: source.stamps,
       });
     } catch (error) {
       if (!(error instanceof OverlayError)) throw error;

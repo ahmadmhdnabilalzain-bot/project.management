@@ -72,7 +72,7 @@ import { DrawingStampController } from './stamps/drawing-stamps.controller.js';
 import { DrawingStampService } from './stamps/drawing-stamps.service.js';
 import { INK_PROBE } from './stamps/ink-probe.token.js';
 import { printFonts } from './register/print-fonts.js';
-import { printSlots } from './register/print-slots.js';
+import { PRINT_SLOTS, type PrintSlots, printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -262,20 +262,31 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         }),
     },
     { provide: INK_PROBE, useFactory: () => createInkProbe() },
+    { provide: PRINT_SLOTS, useFactory: () => printSlots(3) },
     {
       provide: DrawingStampService,
-      inject: [Database, ObjectStorage, INK_PROBE, AuditWriter, Outbox],
+      inject: [Database, ObjectStorage, INK_PROBE, PRINT_SLOTS, AuditWriter, Outbox],
       useFactory: (
         database: Database,
         storage: ObjectStorage,
         inkProbe: InkProbe,
+        slots: PrintSlots,
         audit: AuditWriter,
         outbox: Outbox,
-      ) => new DrawingStampService({ database, storage, inkProbe, audit, outbox }),
+      ) => new DrawingStampService({ database, storage, inkProbe, slots, audit, outbox }),
     },
     {
       provide: DrawingPrintService,
-      inject: [Database, ObjectStorage, PRINT_COMPOSITOR, AuditWriter, Outbox, CLOCK, APP_CONFIG],
+      inject: [
+        Database,
+        ObjectStorage,
+        PRINT_COMPOSITOR,
+        AuditWriter,
+        Outbox,
+        CLOCK,
+        APP_CONFIG,
+        PRINT_SLOTS,
+      ],
       useFactory: (
         database: Database,
         storage: ObjectStorage,
@@ -284,6 +295,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         outbox: Outbox,
         clock: Clock,
         config: AppConfig,
+        slots: PrintSlots,
       ) =>
         new DrawingPrintService({
           database,
@@ -292,7 +304,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           fonts: printFonts(),
           audit,
           outbox,
-          slots: printSlots(3),
+          slots,
           clock,
           webOrigin: config.auth?.publicOrigin,
         }),
