@@ -113,7 +113,7 @@ describe('the database, under the routes', () => {
       await suspend('suspended');
       try {
         await expect(write(statement)).rejects.toMatchObject({
-          cause: { message: expect.stringMatching(/row-level security/) },
+          cause: { message: expect.stringMatching(/row-level security/) as string },
         });
       } finally {
         await suspend('active');
@@ -205,7 +205,7 @@ describe('a routed discipline with a safety review', () => {
     // Each paper still speaks for its own reviewer's company, whoever's decision released the pair.
     const reviewers = record.reviewSteps.filter((step) => step.stepKey !== 'contractorCheck');
     expect(new Set(reviewers.map((step) => step.organisationId)).size).toBe(2);
-    const { rows } = await run(
+    const { rows: found } = await run(
       `select j.cause_step_id as step, j.requested_org_id as asked,
               s.content -> 'data' -> 'review' ->> 'organisation' as printed
          from grt_document_render_jobs j
@@ -214,12 +214,13 @@ describe('a routed discipline with a safety review', () => {
         where r.submittal_id = $1 and j.template = 'review-sheet'`,
       [id],
     );
-    expect(rows.map((row) => [row['step'], row['printed']]).sort()).toEqual(
+    const rows = found as { step: string; asked: string; printed: string }[];
+    expect(rows.map((row) => [row.step, row.printed]).sort()).toEqual(
       reviewers.map((step) => [step.stepId, step.organisationName]).sort(),
     );
-    const releasing = reviewers.find((step) => step.organisationId === rows[0]?.['asked']);
+    const releasing = reviewers.find((step) => step.organisationId === rows[0]?.asked);
     expect(releasing, 'both are asked for by one of the two').toBeDefined();
-    expect(new Set(rows.map((row) => row['asked'])).size).toBe(1);
+    expect(new Set(rows.map((row) => row.asked)).size).toBe(1);
     expect(record.reviewSheets).toHaveLength(2);
     await save('librarian', 'ARC', null);
   });
