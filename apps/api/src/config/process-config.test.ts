@@ -411,6 +411,20 @@ describe('the abandoned-upload sweeper', () => {
   });
 });
 
+describe('the reading of scans by the worker', () => {
+  const program = (env: Record<string, string>) =>
+    loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }).tesseractPath;
+
+  it('is on only where the installation asks for it', () => {
+    expect(program({})).toBeNull();
+    expect(program({ DOCUMENT_OCR_ENABLED: 'true' })).toBe('/usr/bin/tesseract');
+  });
+
+  it('refuses a program that is not named by its full path', () => {
+    expect(() => program({ DOCUMENT_OCR_ENABLED: 'true', TESSERACT_PATH: 'tesseract' })).toThrow();
+  });
+});
+
 describe('the drawing converter of the worker', () => {
   const python = (env: Record<string, string>) =>
     loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }).drawingConverterPython;

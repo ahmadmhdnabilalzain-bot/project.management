@@ -116,7 +116,11 @@ const put = async (
 const current = async (url: string) =>
   (await get('administrator', url)).json<{ rowVersion: number; enabled: boolean }>();
 
-const ENABLE = { enabled: true, acceptStatementVersion: ASSISTANT_STATEMENT_VERSION };
+const ENABLE = {
+  enabled: true,
+  acceptStatementVersion: ASSISTANT_STATEMENT_VERSION,
+  monthlyBudgetMicroUsd: 150_000_000,
+};
 
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
@@ -168,13 +172,22 @@ describe('the AI switches, through a real session', () => {
   });
 
   it.each([
-    ['without the statement', { enabled: true }, 'AI_STATEMENT_NOT_ACCEPTED'],
+    [
+      'without the statement',
+      { enabled: true, monthlyBudgetMicroUsd: 150_000_000 },
+      'AI_STATEMENT_NOT_ACCEPTED',
+    ],
     [
       'with an old statement',
       { ...ENABLE, acceptStatementVersion: '2026-01' },
       'AI_STATEMENT_NOT_ACCEPTED',
     ],
     ['without a budget', { ...ENABLE, monthlyBudgetMicroUsd: 0 }, 'AI_BUDGET_REQUIRED'],
+    [
+      'before any amount was named, since none is set for a new installation',
+      { enabled: true, acceptStatementVersion: ASSISTANT_STATEMENT_VERSION },
+      'AI_BUDGET_REQUIRED',
+    ],
     ['with personal data of class S3', { maxClass: 'S3' }, 'AI_CLASS_NOT_ALLOWED'],
   ])('refuse to be turned on %s', async (_name, body, code) => {
     const response = await put('administrator', TENANT_URL, 1, body);
@@ -265,14 +278,21 @@ describe('the AI switches, through a real session', () => {
 
   it('leave in the audit log the state before and after a change', async () => {
     const { rowVersion } = await current(TENANT_URL);
-    await put('administrator', TENANT_URL, rowVersion, { retentionDays: 14 });
+    const changes = async () =>
+      (
+        await fixture.adminPool.query<{ before: string; after: string }>(
+          `select before_hash as before, after_hash as after from audit_event
+            where tenant_id = $1 and action = 'ai.setting.changed' order by seq`,
+          [TENANT],
+        )
+      ).rows;
+    const earlier = await changes();
 
-    const { rows } = await fixture.adminPool.query<{ before: string; after: string }>(
-      `select before_hash as before, after_hash as after from audit_event
-        where tenant_id = $1 and action = 'ai.setting.changed' order by seq desc limit 1`,
-      [TENANT],
-    );
+    const changed = await put('administrator', TENANT_URL, rowVersion, { retentionDays: 14 });
 
+    expect(changed.statusCode, changed.body).toBe(200);
+    const rows = (await changes()).slice(earlier.length);
+    expect(rows).toHaveLength(1);
     expect(rows[0]?.before).toMatch(/^[0-9a-f]{64}$/);
     expect(rows[0]?.after).toMatch(/^[0-9a-f]{64}$/);
     expect(rows[0]?.after).not.toBe(rows[0]?.before);
