@@ -123,6 +123,22 @@
     "actions": "Open actions in these minutes",
     "empty": "No issued minutes yet"
   },
+  "variationsCard": {
+    "empty": "No variations yet",
+    "hasCost": "Has a price",
+    "affects": "Affects completion",
+    "days_one": "{{count}} day claimed",
+    "days_other": "{{count}} days claimed",
+    "status": {
+      "notified": "Early warning served",
+      "proposal_submitted": "Proposal submitted",
+      "under_assessment": "Being assessed",
+      "awaiting_owner": "Awaiting the owner",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "returned": "Returned"
+    }
+  },
   "blockersCard": {
     "neededBy": "Needed by {{date}}",
     "holdsUp": "{{blocking}} is holding up {{blocked}}",

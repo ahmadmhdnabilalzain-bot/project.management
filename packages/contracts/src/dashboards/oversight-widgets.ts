@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { PAYMENT_CLAIM_STAGES } from '../payment-claims/index.js';
 import { MINUTES_STATUSES } from '../site/minutes-values.js';
+import { VARIATION_STATUSES } from '../variations/values.js';
 import { annotate } from './sensitivity.js';
 
 /**
  * The results of W22 (meetings and actions), W35 (blocking issues), W14
- * (payment claim status) and W43 (latest minutes).
+ * (payment claim status), W43 (latest minutes) and W15 (variations).
  * Each is a short list of what the caller's own seat can read, and none carries a total. W14
  * carries no amount: its strict shape has no place for one (L-062).
  */
@@ -114,3 +115,22 @@ export const latestMinutesWidgetSchema = z.strictObject({
   hasMoreActions: flag(),
 });
 export type LatestMinutesWidget = z.infer<typeof latestMinutesWidgetSchema>;
+
+export const variationsWidgetSchema = z.strictObject({
+  items: rows(
+    z.strictObject({
+      variationId: id(),
+      reference: optionalWords(),
+      titleEn: optionalWords(),
+      titleAr: optionalWords(),
+      status: annotate(z.enum(VARIATION_STATUSES), { sensitivity: 'S1' }),
+      daysClaimed: annotate(z.number().int().nonnegative().nullable(), { sensitivity: 'S1' }),
+      affectsCompletion: flag(),
+      /** That there is a price. Never how much (L-062). */
+      hasCost: flag(),
+      link: link(),
+    }),
+  ),
+  hasMore: flag(),
+});
+export type VariationsWidget = z.infer<typeof variationsWidgetSchema>;

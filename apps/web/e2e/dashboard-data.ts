@@ -22,6 +22,7 @@ const WIDGETS = [
   card('W35', 'Blocking issues', 'المشكلات المعطِّلة', 'ready'),
   card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
   card('W43', 'Latest weekly minutes', 'أحدث محضر أسبوعي', 'ready'),
+  card('W15', 'Variations', 'أوامر التغيير', 'ready'),
   card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
 ];
 
@@ -99,6 +100,22 @@ const BRIEFS: Record<string, unknown> = {
     ],
     hasMoreMeetings: false,
     hasMoreActions: false,
+  },
+  W15: {
+    items: [
+      {
+        variationId: uuid(17),
+        reference: 'MT1-VO-0003',
+        titleEn: 'Relocate the substation',
+        titleAr: 'نقل محطة التوزيع',
+        status: 'awaiting_owner',
+        daysClaimed: 14,
+        affectsCompletion: true,
+        hasCost: true,
+        link: `${AT}/variations/${uuid(17)}`,
+      },
+    ],
+    hasMore: false,
   },
   W43: {
     minutes: {
