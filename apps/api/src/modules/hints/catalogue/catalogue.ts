@@ -19,6 +19,7 @@ const checkSchema = z.strictObject({
   checkId: z.string().regex(/^R1-\d{2}$/u),
   checkClass: z.literal('a'),
   title: z.string().min(1).max(200),
+  titleAr: z.string().min(1).max(200),
   category: z.enum(HINT_CATEGORIES),
   clauseIds: z.array(z.string().min(1)).min(1),
 });

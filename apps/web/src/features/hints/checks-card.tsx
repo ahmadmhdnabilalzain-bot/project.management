@@ -15,7 +15,9 @@ function CheckRow({
   readonly isSaving: boolean;
   readonly onSet: (state: HintCheckResponse['state']) => void;
 }) {
-  const { t } = useTranslation('hints');
+  const { t, i18n } = useTranslation('hints');
+  const isArabic = i18n.resolvedLanguage === 'ar';
+  const title = isArabic ? check.titleAr : check.title;
   const isOn = check.state === 'on';
   const actions = [
     isOn
@@ -26,10 +28,7 @@ function CheckRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-divider py-3 first:border-t-0">
       <span className="flex min-w-0 flex-col gap-1">
-        {/* The catalogue is written in English only. */}
-        <span lang="en" dir="ltr" className="text-sm">
-          {check.title}
-        </span>
+        <span className="text-sm">{title}</span>
         <span className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
           <Badge tone={isOn ? 'success' : 'neutral'}>
             {t(isOn ? 'settings.on' : 'settings.off')}
@@ -45,7 +44,7 @@ function CheckRow({
               key={state}
               size="sm"
               variant="secondary"
-              aria-label={`${label}: ${check.title}`}
+              aria-label={`${label}: ${title}`}
               isLoading={isSaving}
               onClick={() => {
                 onSet(state);

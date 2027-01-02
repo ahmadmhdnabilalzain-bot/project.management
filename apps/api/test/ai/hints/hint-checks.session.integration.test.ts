@@ -23,7 +23,10 @@ import {
 import { deliverCheckNotices } from './hint-check-notices.fixture.js';
 import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
 import { Outbox } from '../../../src/platform/events/outbox.js';
-import { tallyVerdict } from '../../../src/modules/hints/monitoring/check-states.js';
+import {
+  switchOffOnFeedback,
+  tallyVerdict,
+} from '../../../src/modules/hints/monitoring/check-states.js';
 
 beforeAll(async () => {
   await startHintWorld();
@@ -69,6 +72,15 @@ const sayWrong = async (hintId: string) =>
     undefined,
     { verdict: 'wrong' },
   );
+
+const notices = async (): Promise<number> => {
+  const { rows } = await run(
+    `select count(*)::int as n from notification
+     where tenant_id = $1 and type_key = 'hints.check_suppressed'`,
+    [TENANT],
+  );
+  return (rows[0] as { n: number }).n;
+};
 
 const setAdministrator = (on: boolean) =>
   run(
@@ -159,8 +171,58 @@ describe('switching a check off', () => {
     await others(40, 'wrong');
     await put('administrator', 'R1-01', 'suppressed');
     await put('administrator', 'R1-01', 'on');
-    await sayWrong(hint?.id ?? '');
+    expect((await sayWrong(hint?.id ?? '')).statusCode).toBe(200);
     expect(await check('R1-01')).toMatchObject({ state: 'on', reason: 'manual' });
+  });
+
+  it('switches itself off a second time, on what is said after a person switched it on', async () => {
+    const noticesBefore = await notices();
+    for (const round of [1, 2]) {
+      await put('administrator', 'R1-01', 'on');
+      const hint = await hintOnADraft();
+      await others(19, 'wrong', '0 seconds');
+      const said = await sayWrong(hint?.id ?? '');
+      expect(said.statusCode, `round ${String(round)}: ${said.body}`).toBe(200);
+      expect(await check('R1-01')).toMatchObject({ state: 'suppressed', reason: 'auto_feedback' });
+    }
+    await deliverCheckNotices();
+    expect((await notices()) - noticesBefore).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is not switched off by one person, however often they say it', async () => {
+    const hint = await hintOnADraft();
+    await run(
+      `insert into ai_hint_check_verdicts (tenant_id, hint_id, user_id, check_id, verdict, created_at)
+       select $1, gen_random_uuid(), $2, 'R1-01', 'wrong', now() from generate_series(1, 30)`,
+      [TENANT, who('contractor').userId],
+    );
+    await others(5, 'useful');
+    expect((await sayWrong(hint?.id ?? '')).statusCode).toBe(200);
+    expect(await check('R1-01')).toMatchObject({ state: 'on' });
+  });
+
+  it('records who switched a check off and on, with what it was and became', async () => {
+    const recorded = async () =>
+      (
+        await run(
+          `select actor_id, before_hash, after_hash from audit_event
+           where tenant_id = $1 and action = 'ai_review_hints.setting_changed'
+           order by occurred_at`,
+          [TENANT],
+        )
+      ).rows as { actor_id: string; before_hash: string; after_hash: string }[];
+    const earlier = (await recorded()).length;
+
+    await put('administrator', 'R1-01', 'suppressed');
+    await put('administrator', 'R1-01', 'on');
+    await put('administrator', 'R1-01', 'on');
+
+    const rows = (await recorded()).slice(earlier);
+    const administrator = who('administrator').userId;
+    expect(rows.map((row) => row.actor_id)).toEqual([administrator, administrator]);
+    const [off, on] = rows;
+    expect(off?.after_hash).not.toBe(off?.before_hash);
+    expect([on?.before_hash, on?.after_hash]).toEqual([off?.after_hash, off?.before_hash]);
   });
 });
 
@@ -207,6 +269,17 @@ describe('the kill switch of a check', () => {
       ),
     );
 
+    expect(await check('R1-01')).toMatchObject({ state: 'killed', reason: 'manual' });
+  });
+
+  it('is not overwritten by an automatic switch-off that read the state before it', async () => {
+    await put('administrator', 'R1-01', 'killed');
+
+    const switched = await database.withTenant(TENANT, (tx) =>
+      switchOffOnFeedback(tx, TENANT, 'R1-01'),
+    );
+
+    expect(switched).toBe(false);
     expect(await check('R1-01')).toMatchObject({ state: 'killed', reason: 'manual' });
   });
 

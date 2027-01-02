@@ -152,16 +152,24 @@ export class AssistantSettingsRepository {
   async updateProject(
     tx: TenantTransaction,
     projectId: string,
-    change: { readonly enabled: boolean; readonly confirmGuestTerms: boolean },
+    change: {
+      readonly enabled: boolean;
+      readonly guestTerms: 'keep' | 'confirm' | 'withdraw';
+    },
     userId: string,
   ): Promise<ProjectSwitch> {
     const [row] = await tx
       .update(aiProjectFeatureSettings)
       .set({
         enabled: change.enabled,
-        ...(change.confirmGuestTerms
-          ? { guestTermsConfirmedBy: userId, guestTermsConfirmedAt: sql`now()` }
-          : {}),
+        ...(change.guestTerms === 'confirm' && {
+          guestTermsConfirmedBy: userId,
+          guestTermsConfirmedAt: sql`now()`,
+        }),
+        ...(change.guestTerms === 'withdraw' && {
+          guestTermsConfirmedBy: null,
+          guestTermsConfirmedAt: null,
+        }),
         updatedBy: userId,
         updatedAt: sql`now()`,
         rowVersion: sql`${aiProjectFeatureSettings.rowVersion} + 1`,

@@ -24,8 +24,11 @@ export type HintProjectSettingsResponse = z.infer<typeof hintProjectSettingsSche
 
 export const updateHintProjectSettingsRequestSchema = z.strictObject({
   enabled: z.boolean(),
-  /** Confirmed once; kept when the switch is turned off and on again. */
-  guestTermsConfirmed: z.literal(true).optional(),
+  /**
+   * Left out, a confirmation is kept when the switch is turned off and on again. `false`
+   * withdraws it, which the switch allows only while it is turned off.
+   */
+  guestTermsConfirmed: z.boolean().optional(),
 });
 export type UpdateHintProjectSettingsRequest = z.infer<
   typeof updateHintProjectSettingsRequestSchema
@@ -106,6 +109,7 @@ export type HintCheckStateReason = (typeof HINT_CHECK_STATE_REASONS)[number];
 export const hintCheckSchema = z.strictObject({
   checkId: z.string(),
   title: z.string(),
+  titleAr: z.string(),
   state: z.enum(HINT_CHECK_STATES),
   /** Null for a check nobody ever changed. */
   reason: z.enum(HINT_CHECK_STATE_REASONS).nullable(),

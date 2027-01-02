@@ -7,6 +7,7 @@ const entry = {
   checkId: 'R1-01',
   checkClass: 'a',
   title: 'Title block is complete',
+  titleAr: 'جدول العنوان مكتمل',
   category: 'title_block',
   clauseIds: ['ZZ-INVENTED-1.1'],
 };
@@ -26,6 +27,10 @@ describe('the check catalogue', () => {
       loadCatalogue([{ ...entry, title: 'Other' }]).hash,
     );
     expect(loadCatalogue([entry]).hash).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('names every check in both languages', () => {
+    for (const { titleAr } of loadCatalogue().checks) expect(titleAr).toMatch(/\p{Script=Arabic}/u);
   });
 
   it.each([

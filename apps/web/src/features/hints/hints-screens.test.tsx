@@ -234,7 +234,10 @@ describe('the hints beside a submittal', () => {
 
 const PROJECT_ID = TEST_PROJECT.projectId;
 
-async function openSettings(permissions = ['hint_settings:view', 'hint_settings:edit']) {
+async function openSettings(
+  permissions = ['hint_settings:view', 'hint_settings:edit'],
+  language: 'en' | 'ar' = 'en',
+) {
   const call = vi.fn((route: RouteContract): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     switch (route.operationId) {
@@ -258,6 +261,7 @@ async function openSettings(permissions = ['hint_settings:view', 'hint_settings:
             {
               checkId: 'R1-01',
               title: 'Exit width',
+              titleAr: 'عرض المخرج',
               state: 'suppressed',
               reason: 'auto_feedback',
               changedAt: '2027-01-02T08:00:00.000Z',
@@ -265,6 +269,7 @@ async function openSettings(permissions = ['hint_settings:view', 'hint_settings:
             {
               checkId: 'R1-02',
               title: 'Stair width',
+              titleAr: 'عرض الدرج',
               state: 'killed',
               reason: 'manual',
               changedAt: '2027-01-02T09:00:00.000Z',
@@ -292,8 +297,9 @@ async function openSettings(permissions = ['hint_settings:view', 'hint_settings:
     path: '/ai-hints',
     user: testUser({ companyPermissions: permissions }),
     apiClient: { call, file: vi.fn() } as unknown as ApiClient,
+    language,
   });
-  await screen.findByRole('heading', { level: 1, name: 'AI hints' });
+  await screen.findByRole('heading', { level: 1 });
   const sent = (route: RouteContract) =>
     (call.mock.calls as unknown as [RouteContract, CallOptions][])
       .filter(([called]) => called.operationId === route.operationId)
@@ -322,8 +328,14 @@ describe('the checks', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('names_the_checks_in_arabic_on_an_arabic_page', async () => {
+    await openSettings(['hint_settings:view'], 'ar');
+    expect(await screen.findByText('عرض المخرج')).toBeInTheDocument();
+    expect(screen.queryByText('Exit width')).not.toBeInTheDocument();
+  });
+
   it('offers_no_switch_to_one_who_may_only_look', async () => {
-    await openSettings(['ai_settings:view']);
+    await openSettings(['hint_settings:view']);
     expect(await screen.findByText('Exit width')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Exit width/ })).not.toBeInTheDocument();
   });

@@ -59,11 +59,12 @@ export class HintCheckSettingsService {
 
   private async views(tx: TenantTransaction): Promise<HintCheckResponse[]> {
     const states = await checkStates(tx);
-    return this.deps.catalogue.checks.map(({ checkId, title }) => {
+    return this.deps.catalogue.checks.map(({ checkId, title, titleAr }) => {
       const row = states.get(checkId);
       return {
         checkId,
         title,
+        titleAr,
         state: row?.state ?? 'on',
         reason: row?.reason ?? null,
         changedAt: row?.changedAt.toISOString() ?? null,
