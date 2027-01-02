@@ -121,6 +121,14 @@ export {
   attendanceEventDecisions,
   attendanceEvents,
 } from '../../../modules/attendance-events/attendance-event.schema.js';
+export {
+  inductionResults,
+  inductionSessions,
+  personInductionStates,
+  tbtAttendance,
+  tbtSessions,
+  tbtTopics,
+} from '../../../modules/hse-training/training.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,

@@ -23,6 +23,7 @@ import { tableClasses as quality } from '../../modules/quality/quality.table-cla
 import { tableClasses as orgChart } from '../../modules/platform/org-chart/org-chart.table-classes.js';
 import { tableClasses as responsibility } from '../../modules/platform/responsibility/responsibility.table-classes.js';
 import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
+import { tableClasses as training } from '../../modules/hse-training/training.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
@@ -98,6 +99,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'quality', tableClasses: quality },
   { area: 'responsibility', tableClasses: responsibility },
   { area: 'roster', tableClasses: roster },
+  { area: 'hse-training', tableClasses: training },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },

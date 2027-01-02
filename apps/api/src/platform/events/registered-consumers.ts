@@ -4,6 +4,7 @@ import {
   type DeferredMail,
   deferredMail,
 } from '../../modules/document-control/sends/send.consumer.js';
+import { trainingConsumers } from '../../modules/hse-training/register-consumers.js';
 import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
 import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
@@ -46,6 +47,7 @@ export function registeredConsumers(
     ),
     ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
+    ...trainingConsumers(switches, database),
     ...pinConsumers(logger, switches, documents, compositor),
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),

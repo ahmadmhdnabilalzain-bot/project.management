@@ -43,6 +43,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
+  // About a GRT record: the consumer acts only for the company that holds the worker.
+  'induction.status_changed.v1': 'GRT',
   'ncr.issued.v1': 'WSH',
   'ncr.closed.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',

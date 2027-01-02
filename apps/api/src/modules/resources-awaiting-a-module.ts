@@ -113,7 +113,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   subcontract
   subcontract_payment
   taxinvoice
-  tbt
   tc
   tender
   timesheet
