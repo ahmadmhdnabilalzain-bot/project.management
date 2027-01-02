@@ -1,7 +1,5 @@
 import {
   AI_ALLOWED_CLASSES,
-  ASSISTANT_PROCESSING_LOCATION,
-  ASSISTANT_STATEMENT_VERSION,
   type AssistantProjectSettingsResponse,
   type AssistantSettingsResponse,
   type UpdateAssistantSettingsRequest,
@@ -15,6 +13,7 @@ import {
   AiBudgetRequiredError,
   AiClassNotAllowedError,
   AiGovernmentApprovalRequiredError,
+  AiGuestTermsMissingError,
   AiStatementNotAcceptedError,
   AssistantProjectNotFoundError,
 } from '../assistant.errors.js';
@@ -22,7 +21,8 @@ import { periodStartOf } from '../budget/budget.repository.js';
 import type { ClientSector } from '../gate.js';
 import {
   type AssistantSettingsRepository,
-  TENANT_DEFAULTS,
+  tenantDefaults,
+  type ProjectSwitch,
   type TenantSettingsValues,
 } from './settings.repository.js';
 
@@ -46,16 +46,13 @@ type Patched = TenantSettingsValues;
 function nextSettings(
   before: TenantSettingsValues,
   patch: UpdateAssistantSettingsRequest,
-  context: { sector: ClientSector; userId: string; at: Date },
+  context: { sector: ClientSector; statementVersion: string; userId: string; at: Date },
 ): Patched {
   const { acceptStatementVersion, maxClass, ...plain } = patch;
   if (maxClass !== undefined && !(AI_ALLOWED_CLASSES as readonly string[]).includes(maxClass)) {
     throw new AiClassNotAllowedError();
   }
-  if (
-    acceptStatementVersion !== undefined &&
-    acceptStatementVersion !== ASSISTANT_STATEMENT_VERSION
-  ) {
+  if (acceptStatementVersion !== undefined && acceptStatementVersion !== context.statementVersion) {
     throw new AiStatementNotAcceptedError();
   }
   const accepted =
@@ -75,7 +72,7 @@ function nextSettings(
   if (!next.enabled) return next;
   if (context.sector !== 'commercial') throw new AiGovernmentApprovalRequiredError();
   if (next.monthlyBudgetMicroUsd <= 0) throw new AiBudgetRequiredError();
-  if (next.statementVersion !== ASSISTANT_STATEMENT_VERSION) {
+  if (next.statementVersion !== context.statementVersion) {
     throw new AiStatementNotAcceptedError();
   }
   return next;
@@ -91,14 +88,30 @@ const valuesOf = (row: TenantSettingsValues): TenantSettingsValues => ({
   statementVersion: row.statementVersion,
 });
 
+/** What a change does to the confirmation of the guest terms; on is refused without one. */
+function guestTermsChange(
+  confirmedAt: Date | null,
+  change: { readonly enabled: boolean; readonly guestTermsConfirmed?: boolean | undefined },
+): 'keep' | 'confirm' | 'withdraw' {
+  const { enabled, guestTermsConfirmed: asked } = change;
+  const isConfirmed = asked ?? confirmedAt !== null;
+  if (enabled && !isConfirmed) throw new AiGuestTermsMissingError();
+  if (asked === undefined || asked === (confirmedAt !== null)) return 'keep';
+  return asked ? 'confirm' : 'withdraw';
+}
+
 export class AssistantSettingsService {
   constructor(private readonly deps: SettingsDependencies) {}
+
+  private get of() {
+    return this.deps.repository.of;
+  }
 
   async get(caller: SettingsCaller): Promise<AssistantSettingsResponse> {
     const row = await this.deps.database.withTenant(caller.tenantId, (tx) =>
       this.deps.repository.findTenant(tx),
     );
-    return this.view(row ?? TENANT_DEFAULTS);
+    return this.view(row ?? tenantDefaults(this.of));
   }
 
   async update(
@@ -111,13 +124,21 @@ export class AssistantSettingsService {
     const after = await database.withTenant(caller.tenantId, async (tx) => {
       const before = await repository.lockTenant(tx, caller.tenantId);
       assertRowVersionMatches(expectedRowVersion, before.rowVersion);
-      const next = nextSettings(valuesOf(before), patch, { sector, userId: caller.userId, at });
+      const next = nextSettings(valuesOf(before), patch, {
+        sector,
+        statementVersion: this.of.statementVersion,
+        userId: caller.userId,
+        at,
+      });
       const row = await repository.updateTenant(tx, next, caller.userId);
       await repository.applyLimit(tx, periodStartOf(at), row.monthlyBudgetMicroUsd);
       await this.recordChange(tx, caller, 'ai_feature_settings', caller.tenantId, before, row);
       return row;
     });
-    this.deps.logger.info({ changed: Object.keys(patch) }, 'Assistant settings changed');
+    this.deps.logger.info(
+      { feature: this.of.feature, changed: Object.keys(patch) },
+      'AI settings changed',
+    );
     return this.view(after);
   }
 
@@ -128,7 +149,7 @@ export class AssistantSettingsService {
     return this.deps.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
       const row = await this.deps.repository.findProject(tx, projectId);
-      return { projectId, enabled: row?.enabled ?? true, rowVersion: row?.rowVersion ?? 1 };
+      return this.projectView(projectId, row);
     });
   }
 
@@ -136,17 +157,39 @@ export class AssistantSettingsService {
     caller: SettingsCaller,
     projectId: string,
     expectedRowVersion: number,
-    enabled: boolean,
+    change: { readonly enabled: boolean; readonly guestTermsConfirmed?: boolean | undefined },
   ): Promise<AssistantProjectSettingsResponse> {
     const { database, repository } = this.deps;
+    if (change.enabled && this.deps.sector !== 'commercial') {
+      throw new AiGovernmentApprovalRequiredError();
+    }
     return database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
       const before = await repository.lockProject(tx, caller.tenantId, projectId);
       assertRowVersionMatches(expectedRowVersion, before.rowVersion);
-      const row = await repository.updateProject(tx, projectId, enabled, caller.userId);
+      const terms = this.of.needsGuestTerms
+        ? guestTermsChange(before.guestTermsConfirmedAt, change)
+        : 'keep';
+      const row = await repository.updateProject(
+        tx,
+        projectId,
+        { enabled: change.enabled, guestTerms: terms },
+        caller.userId,
+      );
       await this.recordChange(tx, caller, 'ai_project_feature_settings', projectId, before, row);
-      return { projectId, enabled: row.enabled, rowVersion: row.rowVersion };
+      return this.projectView(projectId, row);
     });
+  }
+
+  private projectView(projectId: string, row: ProjectSwitch | undefined) {
+    return {
+      projectId,
+      enabled: row?.enabled ?? this.of.projectDefaultOn,
+      rowVersion: row?.rowVersion ?? 1,
+      ...(this.of.needsGuestTerms
+        ? { guestTermsConfirmed: row !== undefined && row.guestTermsConfirmedAt !== null }
+        : {}),
+    };
   }
 
   private async assertProject(tx: TenantTransaction, projectId: string): Promise<void> {
@@ -183,8 +226,8 @@ export class AssistantSettingsService {
       retentionDays: row.retentionDays,
       monthlyBudgetMicroUsd: row.monthlyBudgetMicroUsd,
       acceptedStatementVersion: row.statementVersion,
-      statementVersion: ASSISTANT_STATEMENT_VERSION,
-      processingLocation: ASSISTANT_PROCESSING_LOCATION,
+      statementVersion: this.of.statementVersion,
+      processingLocation: this.of.processingLocation,
       governmentLocked: this.deps.sector !== 'commercial',
       rowVersion: row.rowVersion,
     };

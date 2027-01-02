@@ -149,6 +149,14 @@ export const PRODUCT_MODULES = {
     resources: ['closeout', 'toc'],
     recordTypes: ['closeout_item', 'toc'],
   },
+  hints: {
+    kind: 'switchable',
+    requires: [
+      { module: 'assistant', because: 'it uses the AI switches, the budget and the model port' },
+    ],
+    resources: ['ai_document', 'ai_hint', 'code_basis', 'hint_settings'],
+    recordTypes: [],
+  },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
     ...core('Platform: every module notifies through it.'),

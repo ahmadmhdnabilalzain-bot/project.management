@@ -7,6 +7,7 @@ import { BLOCKER_ROUTES } from './blockers/index.js';
 import { EXPORT_ROUTES } from './documents/exports.js';
 import { CHAT_ROUTES } from './chat/index.js';
 import { RESPONSIBILITY_ROUTES } from './responsibility/index.js';
+import { HINT_SETTINGS_ROUTES } from './hints/index.js';
 import type { RouteContract } from './route-contract.js';
 import { SEARCH_ROUTES } from './search/index.js';
 import {
@@ -36,6 +37,7 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...WORKFLOW_ROUTES,
   ...ASSISTANT_ROUTES,
   ...ASSISTANT_CHAT_ROUTES,
+  ...HINT_SETTINGS_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
   ...EXPORT_ROUTES,

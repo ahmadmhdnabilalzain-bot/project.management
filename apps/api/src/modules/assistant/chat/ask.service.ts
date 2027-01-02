@@ -29,7 +29,7 @@ import type { AssistantModelSource } from '../model/model-source.js';
 import type { AssistantModelPort, ModelMessage } from '../model/model.port.js';
 import {
   type AssistantSettingsRepository,
-  TENANT_DEFAULTS,
+  tenantDefaults,
   type TenantSettings,
 } from '../settings/settings.repository.js';
 import { runTurn, type TurnResult } from '../turn/turn-runner.js';
@@ -74,7 +74,7 @@ export class AssistantAskService {
 
   async status(asker: Asker): Promise<AssistantStatusResponse> {
     const { gate, tenant } = await this.switches(asker);
-    const retentionDays = tenant?.retentionDays ?? TENANT_DEFAULTS.retentionDays;
+    const retentionDays = tenant?.retentionDays ?? tenantDefaults(this.deps.settings.of).retentionDays;
     const closed = evaluateGate(gate);
     const reason =
       closed === 'statement_pending'

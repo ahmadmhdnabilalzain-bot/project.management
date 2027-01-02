@@ -2600,6 +2600,8 @@ export const ROLE_GRANTS: Grants = {
       'form_template:publish',
       'form_template:retire',
       'form_template:view',
+      'hint_settings:edit',
+      'hint_settings:view',
       'import_job:commit',
       'import_job:create',
       'import_job:view',

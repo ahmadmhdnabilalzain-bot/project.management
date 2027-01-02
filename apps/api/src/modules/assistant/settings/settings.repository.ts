@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
+import { ASSISTANT_LIMITS } from '@pm/contracts';
 import {
   aiBudgetPeriods,
   aiFeatureSettings,
@@ -7,11 +7,12 @@ import {
   projects,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type AiFeature, ASSISTANT } from './ai-feature.js';
 
 export type TenantSettings = typeof aiFeatureSettings.$inferSelect;
 export type ProjectSwitch = Pick<
   typeof aiProjectFeatureSettings.$inferSelect,
-  'projectId' | 'enabled' | 'rowVersion'
+  'projectId' | 'enabled' | 'rowVersion' | 'guestTermsConfirmedAt'
 >;
 
 export type TenantSettingsValues = Pick<
@@ -25,29 +26,37 @@ export type TenantSettingsValues = Pick<
   | 'statementVersion'
 >;
 
-/** What a tenant has before anyone changes a setting: off, with the default budget offered. */
-export const TENANT_DEFAULTS: TenantSettingsValues & { readonly rowVersion: number } = {
+/** What a tenant has before anyone changes a setting: off, with the feature's default budget. */
+export const tenantDefaults = (
+  of: AiFeature,
+): TenantSettingsValues & { readonly rowVersion: number } => ({
   enabled: false,
   maxClass: 'S1',
   retentionDays: ASSISTANT_LIMITS.defaultRetentionDays,
-  monthlyBudgetMicroUsd: ASSISTANT_LIMITS.defaultMonthlyBudgetMicroUsd,
+  monthlyBudgetMicroUsd: of.defaultMonthlyBudgetMicroUsd,
   acceptedBy: null,
   acceptedAt: null,
   statementVersion: null,
   rowVersion: 1,
-};
-
-const ofAssistant = eq(aiFeatureSettings.feature, ASSISTANT_FEATURE);
-const switchOf = (projectId: string) =>
-  and(
-    eq(aiProjectFeatureSettings.projectId, projectId),
-    eq(aiProjectFeatureSettings.feature, ASSISTANT_FEATURE),
-  );
+});
 
 /** Data access for the AI switches. Every method runs inside a scoped transaction. */
 export class AssistantSettingsRepository {
+  constructor(readonly of: AiFeature = ASSISTANT) {}
+
+  private get ofFeature() {
+    return eq(aiFeatureSettings.feature, this.of.feature);
+  }
+
+  private switchOf(projectId: string) {
+    return and(
+      eq(aiProjectFeatureSettings.projectId, projectId),
+      eq(aiProjectFeatureSettings.feature, this.of.feature),
+    );
+  }
+
   async findTenant(tx: TenantTransaction): Promise<TenantSettings | undefined> {
-    const [row] = await tx.select().from(aiFeatureSettings).where(ofAssistant);
+    const [row] = await tx.select().from(aiFeatureSettings).where(this.ofFeature);
     return row;
   }
 
@@ -57,12 +66,12 @@ export class AssistantSettingsRepository {
       .insert(aiFeatureSettings)
       .values({
         tenantId,
-        feature: ASSISTANT_FEATURE,
-        monthlyBudgetMicroUsd: TENANT_DEFAULTS.monthlyBudgetMicroUsd,
+        feature: this.of.feature,
+        monthlyBudgetMicroUsd: this.of.defaultMonthlyBudgetMicroUsd,
       })
       .onConflictDoNothing();
-    const [row] = await tx.select().from(aiFeatureSettings).where(ofAssistant).for('update');
-    if (!row) throw new Error('The assistant settings row was not visible after creating it.');
+    const [row] = await tx.select().from(aiFeatureSettings).where(this.ofFeature).for('update');
+    if (!row) throw new Error('The AI settings row was not visible after creating it.');
     return row;
   }
 
@@ -79,9 +88,9 @@ export class AssistantSettingsRepository {
         updatedAt: sql`now()`,
         rowVersion: sql`${aiFeatureSettings.rowVersion} + 1`,
       })
-      .where(ofAssistant)
+      .where(this.ofFeature)
       .returning();
-    if (!row) throw new Error('Updating the assistant settings changed no row.');
+    if (!row) throw new Error('Updating the AI settings changed no row.');
     return row;
   }
 
@@ -97,7 +106,7 @@ export class AssistantSettingsRepository {
       })
       .where(
         and(
-          eq(aiBudgetPeriods.feature, ASSISTANT_FEATURE),
+          eq(aiBudgetPeriods.feature, this.of.feature),
           eq(aiBudgetPeriods.periodStart, periodStart),
         ),
       );
@@ -112,11 +121,11 @@ export class AssistantSettingsRepository {
   }
 
   async findProject(tx: TenantTransaction, projectId: string): Promise<ProjectSwitch | undefined> {
-    const [row] = await tx.select().from(aiProjectFeatureSettings).where(switchOf(projectId));
+    const [row] = await tx.select().from(aiProjectFeatureSettings).where(this.switchOf(projectId));
     return row;
   }
 
-  /** A project without a row is on; creating the row keeps it so until it is changed. */
+  /** Creating the row keeps the feature's default for a project until it is changed. */
   async lockProject(
     tx: TenantTransaction,
     tenantId: string,
@@ -124,12 +133,17 @@ export class AssistantSettingsRepository {
   ): Promise<ProjectSwitch> {
     await tx
       .insert(aiProjectFeatureSettings)
-      .values({ tenantId, projectId, feature: ASSISTANT_FEATURE, enabled: true })
+      .values({
+        tenantId,
+        projectId,
+        feature: this.of.feature,
+        enabled: this.of.projectDefaultOn,
+      })
       .onConflictDoNothing();
     const [row] = await tx
       .select()
       .from(aiProjectFeatureSettings)
-      .where(switchOf(projectId))
+      .where(this.switchOf(projectId))
       .for('update');
     if (!row) throw new Error('The assistant project switch was not visible after creating it.');
     return row;
@@ -138,18 +152,29 @@ export class AssistantSettingsRepository {
   async updateProject(
     tx: TenantTransaction,
     projectId: string,
-    enabled: boolean,
+    change: {
+      readonly enabled: boolean;
+      readonly guestTerms: 'keep' | 'confirm' | 'withdraw';
+    },
     userId: string,
   ): Promise<ProjectSwitch> {
     const [row] = await tx
       .update(aiProjectFeatureSettings)
       .set({
-        enabled,
+        enabled: change.enabled,
+        ...(change.guestTerms === 'confirm' && {
+          guestTermsConfirmedBy: userId,
+          guestTermsConfirmedAt: sql`now()`,
+        }),
+        ...(change.guestTerms === 'withdraw' && {
+          guestTermsConfirmedBy: null,
+          guestTermsConfirmedAt: null,
+        }),
         updatedBy: userId,
         updatedAt: sql`now()`,
         rowVersion: sql`${aiProjectFeatureSettings.rowVersion} + 1`,
       })
-      .where(switchOf(projectId))
+      .where(this.switchOf(projectId))
       .returning();
     if (!row) throw new Error('Updating the assistant project switch changed no row.');
     return row;

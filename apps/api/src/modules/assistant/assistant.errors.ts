@@ -22,7 +22,7 @@ export class AiStatementNotAcceptedError extends DomainError {
     super(
       PROBLEM_CODES.aiStatementNotAccepted,
       422,
-      'Accept the current processing statement before switching the assistant on.',
+      'Accept the current processing statement before switching this on.',
     );
   }
 }
@@ -42,7 +42,7 @@ export class AiBudgetRequiredError extends DomainError {
     super(
       PROBLEM_CODES.aiBudgetRequired,
       422,
-      'Set a monthly budget above zero before switching the assistant on.',
+      'Set a monthly budget above zero before switching this on.',
     );
   }
 }
@@ -50,6 +50,16 @@ export class AiBudgetRequiredError extends DomainError {
 export class AiClassNotAllowedError extends DomainError {
   constructor() {
     super(PROBLEM_CODES.aiClassNotAllowed, 422, 'Data of class S3 or S4 never reaches a model.');
+  }
+}
+
+export class AiGuestTermsMissingError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.aiGuestTermsMissing,
+      422,
+      'Confirm that the companies invited to this project were told their documents may be sent.',
+    );
   }
 }
 

@@ -102,7 +102,7 @@ export class AssistantSettingsController {
       callerOf(request),
       projectId,
       parseIfMatch(ifMatch),
-      body.enabled,
+      { enabled: body.enabled },
     );
     return tagged(reply, updated);
   }
