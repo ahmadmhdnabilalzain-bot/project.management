@@ -377,6 +377,46 @@ describe('asking with a session', () => {
     expect(await count('assistant_turns')).toBe(0);
   });
 
+  it('does not ask or charge again for a retry when nothing was kept', async () => {
+    await run(`update ai_feature_settings set retention_days = 0`);
+    const browser = await signedIn(asker);
+    const key = randomUUID();
+    const body = { question: 'Which blockers hold the marble?' };
+
+    const first = await askRaw(browser, body, key);
+    const retried = await askRaw(browser, body, key);
+    const other = await askRaw(browser, { question: 'Requests?' }, key);
+
+    expect(first.statusCode, first.body).toBe(201);
+    expect(retried.statusCode, retried.body).toBe(422);
+    expect(retried.json()).toMatchObject({ code: 'ASSISTANT_ANSWER_NOT_KEPT' });
+    expect(other.statusCode, other.body).toBe(409);
+    expect(await count('ai_budget_reservations')).toBe(1);
+    const { rows } = await fixture.adminPool.query<{ stored: string }>(
+      `select row_to_json(k)::text as stored from idempotency_key k where key = $1`,
+      [key],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows.map((row) => row.stored).join()).not.toMatch(/marble|BLK-/);
+  });
+
+  it('answers a retry of a question that a crash left running', async () => {
+    const browser = await signedIn(asker);
+    const key = randomUUID();
+    const body = { question: 'Blockers?' };
+    await askRaw(browser, body, key);
+    await run(
+      `update assistant_turns
+          set status = 'running', answer = null, created_at = now() - interval '1 hour'`,
+    );
+
+    const retried = await askRaw(browser, body, key);
+
+    expect(retried.statusCode, retried.body).toBe(201);
+    expect(retried.json()).toMatchObject({ status: 'unavailable', unavailableReason: 'timeout' });
+    expect(await count('ai_budget_reservations')).toBe(1);
+  });
+
   it('records the turn in the audit log, which keeps no words of it', async () => {
     const turn = await ask(asker, 'Which blockers hold the marble?');
 

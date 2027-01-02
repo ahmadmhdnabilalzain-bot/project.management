@@ -5,6 +5,8 @@ import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AssistantTools } from '../../platform/assistant-tools/registry.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/idempotency.service.js';
 import { AiBudgetRepository } from './budget/budget.repository.js';
 import { AiBudgetService } from './budget/budget.service.js';
 import { AssistantChatController } from './chat/chat.controller.js';
@@ -23,6 +25,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
  * tools come from the modules that own the records, through `AssistantTools`.
  */
 @Module({
+  imports: [IdempotencyModule],
   controllers: [AssistantSettingsController, AssistantChatController],
   providers: [
     { provide: AssistantModelSource, useFactory: () => new AssistantModelSource() },
@@ -46,6 +49,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
         PinoLogger,
         APP_CONFIG,
         MODULE_SWITCHES,
+        IdempotencyService,
       ],
       useFactory: (
         database: Database,
@@ -55,6 +59,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
         logger: PinoLogger,
         config: AppConfig,
         switches: ModuleSwitches,
+        idempotency: IdempotencyService,
       ): AssistantAskService => {
         logger.setContext(AssistantAskService.name);
         const usage = new AiBudgetRepository();
@@ -67,6 +72,7 @@ import { AssistantSettingsService } from './settings/settings.service.js';
           tools,
           models,
           audit,
+          idempotency,
           logger,
           sector: config.aiClientSector,
           switches,

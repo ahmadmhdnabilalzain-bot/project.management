@@ -359,6 +359,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 | `ASSISTANT_NOT_ENABLED` | The tenant or project switch is off, or the statement is not accepted, or the region profile does not allow the adapter |
 | `ASSISTANT_BUDGET_EXHAUSTED` | The atomic reservation failed |
 | `ASSISTANT_TURN_IN_PROGRESS` | A turn of the same conversation is still running |
+| `ASSISTANT_ANSWER_NOT_KEPT` | A retry of a question that was answered while the tenant keeps nothing |
 | `AI_STATEMENT_NOT_ACCEPTED` | A tenant admin tried to enable without accepting the current statement version |
 | `AI_GOVERNMENT_APPROVAL_REQUIRED` | A government-locked tenant tried to enable without the stored written approval and the tenant classification label |
 | `AI_REGION_UNAVAILABLE` | The region profile is `uae_only` and no in-UAE adapter exists (ADR-0008 A1 D3) |

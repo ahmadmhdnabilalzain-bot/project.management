@@ -6,7 +6,7 @@ import { lazyPart } from '../../shell/lazy-part';
 import { useSignedInUser } from '../auth/session-context';
 import type { AssistantPanel, Conversation } from './assistant-panel';
 import { assistantStrings } from './namespace';
-import { useAssistantStatus } from './queries';
+import { useAsk, useAssistantStatus } from './queries';
 
 // The panel comes with its first opening; the launcher alone is on the screen until then.
 const Panel = lazyPart<ComponentProps<typeof AssistantPanel>>(
@@ -22,6 +22,8 @@ export function AssistantDock({ projectId }: { readonly projectId: string }) {
   ensureNamespace(i18n, 'assistant', assistantStrings);
   const user = useSignedInUser();
   const status = useAssistantStatus(user, projectId);
+  // Held here, so that an answer on its way outlives a closed panel.
+  const ask = useAsk(projectId);
   const launcher = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [conversation, setConversation] = useState(EMPTY);
@@ -52,7 +54,8 @@ export function AssistantDock({ projectId }: { readonly projectId: string }) {
       {isOpen && (
         <Suspense fallback={null}>
           <Panel
-            projectId={projectId}
+            ask={ask}
+            keepsConversations={status.retentionDays > 0}
             conversation={conversation}
             onChange={setConversation}
             onClose={close}

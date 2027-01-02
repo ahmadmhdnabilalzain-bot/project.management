@@ -15,7 +15,10 @@ import type { AssistantTools } from '../../../platform/assistant-tools/registry.
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { IdempotencyKeyReusedError } from '../../../platform/idempotency/idempotency.errors.js';
+import type { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
 import {
+  AssistantAnswerNotKeptError,
   AssistantKeyReusedError,
   AssistantNotEnabledError,
   AssistantRateLimitedError,
@@ -38,6 +41,7 @@ import { failureOf } from '../turn/failure.js';
 import { recordConversationEvent } from './conversation.audit.js';
 import type { ConversationRepository, TurnRow } from './conversation.repository.js';
 import { historyOf, toTurn } from './turn.mapper.js';
+import { UNKEPT_ANSWER, unkeptTurnRequest } from './unkept-turn.js';
 
 const HOUR_MS = 3_600_000;
 const STALE_AFTER_MS = ASSISTANT_LIMITS.reservationTtlSeconds * 1_000;
@@ -53,6 +57,7 @@ export interface AskDependencies {
   readonly switches: Pick<ModuleSwitches, 'isResourceEnabled'>;
   readonly models: Pick<AssistantModelSource, 'current'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly idempotency: Pick<IdempotencyService, 'execute' | 'replay'>;
   readonly logger: Pick<PinoLogger, 'info' | 'error'>;
   readonly sector: ClientSector;
   readonly now?: () => Date;
@@ -65,6 +70,8 @@ interface Switches {
 
 interface Opened {
   readonly row: TurnRow;
+  readonly requestKey: string;
+  readonly request: AskAssistantRequest;
   readonly history: readonly ModelMessage[];
   readonly startedConversation: boolean;
 }
@@ -129,25 +136,57 @@ export class AssistantAskService {
   private async replayOf(
     asker: Asker,
     requestKey: string,
-    { question, conversationId }: AskAssistantRequest,
+    request: AskAssistantRequest,
   ): Promise<AssistantTurnResponse | undefined> {
-    const row = await this.own(asker, (tx) => this.deps.conversations.turnByKey(tx, requestKey));
-    if (!row) return undefined;
+    const { question, conversationId } = request;
+    const row = await this.own(asker, async (tx) => {
+      // A turn a crash left running is closed first, or its retry would wait for it for good.
+      await this.abandonStale(tx);
+      return this.deps.conversations.turnByKey(tx, requestKey);
+    });
+    if (!row) {
+      await this.refuseIfUnkept(asker, requestKey, request);
+      return undefined;
+    }
     const sameConversation = conversationId === undefined || conversationId === row.conversationId;
     if (row.question !== question || !sameConversation) throw new AssistantKeyReusedError();
     if (row.status === 'running') throw new AssistantTurnInProgressError();
     return toTurn(row);
   }
 
+  /** Refuses a retry of a question that was answered and then not kept. */
+  private async refuseIfUnkept(
+    asker: Asker,
+    requestKey: string,
+    request: AskAssistantRequest,
+  ): Promise<void> {
+    const marker = unkeptTurnRequest(asker, requestKey, request);
+    let answered: unknown;
+    try {
+      answered = await this.deps.idempotency.replay(marker);
+    } catch (error) {
+      // The route's own refusal of a key used for another question.
+      if (error instanceof IdempotencyKeyReusedError) throw new AssistantKeyReusedError();
+      throw error;
+    }
+    if (answered) throw new AssistantAnswerNotKeptError();
+  }
+
+  private abandonStale(tx: TenantTransaction): Promise<void> {
+    const before = new Date(this.now().getTime() - STALE_AFTER_MS);
+    return this.deps.conversations.abandonStale(tx, before);
+  }
+
   private async open(
     asker: Asker,
     requestKey: string,
-    { question, conversationId }: AskAssistantRequest,
+    request: AskAssistantRequest,
   ): Promise<Opened> {
+    const { question, conversationId } = request;
     const { conversations, usage } = this.deps;
     const now = this.now();
     return this.own(asker, async (tx) => {
-      await conversations.abandonStale(tx, new Date(now.getTime() - STALE_AFTER_MS));
+      await this.abandonStale(tx);
       const since = new Date(now.getTime() - HOUR_MS);
       if (
         (await usage.askedSince(tx, asker.principal.userId, since)) >= ASSISTANT_LIMITS.turnsPerHour
@@ -184,7 +223,7 @@ export class AssistantAskService {
       });
       // The transaction rolls back, so a conversation created for this question goes with it.
       if (!row) throw new AssistantTurnInProgressError();
-      return { row, history, startedConversation: !existing };
+      return { row, requestKey, request, history, startedConversation: !existing };
     });
   }
 
@@ -242,7 +281,7 @@ export class AssistantAskService {
 
   private async close(
     asker: Asker,
-    { row }: Opened,
+    { row, requestKey, request }: Opened,
     result: TurnResult,
     tenant: TenantSettings | undefined,
   ): Promise<AssistantTurnResponse> {
@@ -256,7 +295,7 @@ export class AssistantAskService {
       outputTokens: result.usage.outputTokens,
       costMicroUsd: result.costMicroUsd,
     };
-    await this.own(asker, async (tx) => {
+    const keep = async (tx: TenantTransaction): Promise<void> => {
       await this.deps.conversations.finish(tx, row.id, end);
       await this.deps.conversations.touch(tx, row.conversationId, this.now());
       // Ids, counts and a hash: never the words of the question or of the answer.
@@ -280,7 +319,18 @@ export class AssistantAskService {
       if (tenant?.retentionDays === 0) {
         await this.deps.conversations.remove(tx, row.conversationId);
       }
-    });
+    };
+    if (tenant?.retentionDays !== 0) await this.own(asker, keep);
+    else {
+      // The mark of the key commits with the removal, so there is no moment without either.
+      await this.deps.idempotency.execute(
+        unkeptTurnRequest(asker, requestKey, request),
+        async (tx) => {
+          await keep(tx);
+          return UNKEPT_ANSWER;
+        },
+      );
+    }
     this.deps.logger.info(
       { turnId: row.id, status: result.status, tools: result.trace },
       'Assistant turn finished',

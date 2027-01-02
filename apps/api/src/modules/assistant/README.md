@@ -43,4 +43,9 @@ on that and adds no filter of its own.
 
 The job `assistant.retention-purge` calls `assistant_purge_expired`, a definer function owned by
 `pm_assistant_purge`, which removes conversations older than the tenant's retention. With a
-retention of 0 the rows exist only while the turn runs.
+retention of 0 the rows exist only while the turn runs. The
+platform's idempotency store then keeps the key and a digest of the request, never a word of it, so
+a retry is told `ASSISTANT_ANSWER_NOT_KEPT` and is not asked or charged again.
+
+A retry with the key of a turn that a crash left `running` closes it as `unavailable` once it is
+older than the reservation, and answers with that.

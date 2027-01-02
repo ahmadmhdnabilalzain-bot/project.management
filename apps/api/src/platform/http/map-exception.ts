@@ -126,6 +126,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.assistantNotEnabled]: 'Assistant not switched on',
   [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',
   [PROBLEM_CODES.assistantTurnInProgress]: 'Assistant still answering',
+  [PROBLEM_CODES.assistantAnswerNotKept]: 'Answer not kept',
   [PROBLEM_CODES.aiStatementNotAccepted]: 'Statement not accepted',
   [PROBLEM_CODES.aiGovernmentApprovalRequired]: 'AI is off for government clients',
   [PROBLEM_CODES.aiBudgetRequired]: 'A monthly budget is needed',

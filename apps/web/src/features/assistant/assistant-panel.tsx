@@ -1,37 +1,47 @@
-import { ASSISTANT_LIMITS, type AssistantTurnResponse } from '@pm/contracts';
+import { ASSISTANT_LIMITS, type AssistantTurnResponse, PROBLEM_CODES } from '@pm/contracts';
 import { useEffect, useId, useRef, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { problemTextKey } from '../../api/problem-text';
 import { Button } from '../../components/ui/button';
 import { TextArea } from '../../components/ui/text-area';
 import { PHONE_QUERY, useMediaQuery } from '../../components/ui';
 import { TurnView } from './turn-view';
-import { useAsk } from './queries';
+import type { useAsk } from './queries';
 
 export interface Conversation {
   readonly turns: readonly AssistantTurnResponse[];
   readonly draft: string;
+  /** A conversation the server no longer has, so the next question does not name it. */
+  readonly gone?: string | undefined;
 }
 
 const NEW_CONVERSATION: Conversation = { turns: [], draft: '' };
 
 interface PanelProps {
-  readonly projectId: string;
-  /** Held by the dock, so that closing the panel loses nothing. */
+  /** Both held by the dock, so that closing the panel loses nothing. */
+  readonly ask: ReturnType<typeof useAsk>;
   readonly conversation: Conversation;
+  /** False where the tenant keeps nothing: there is no conversation to continue. */
+  readonly keepsConversations: boolean;
   readonly onChange: (change: (was: Conversation) => Conversation) => void;
   readonly onClose: () => void;
 }
 
 /** Docked at the bottom and not modal: the page behind stays usable (design §8). */
-export function AssistantPanel({ projectId, conversation, onChange, onClose }: PanelProps) {
+export function AssistantPanel({
+  ask,
+  conversation,
+  keepsConversations,
+  onChange,
+  onClose,
+}: PanelProps) {
   // On a phone the panel covers the page, so following a record has to put it away.
   const onFollow = useMediaQuery(PHONE_QUERY) ? onClose : undefined;
   const { t } = useTranslation(['assistant', 'errors']);
   const titleId = useId();
   const question = useRef<HTMLTextAreaElement>(null);
-  const ask = useAsk(projectId);
-  const { turns, draft } = conversation;
+  const { turns, draft, gone } = conversation;
 
   useEffect(() => {
     question.current?.focus();
@@ -41,15 +51,22 @@ export function AssistantPanel({ projectId, conversation, onChange, onClose }: P
     event.preventDefault();
     const text = draft.trim();
     if (text === '' || ask.isPending) return;
-    const conversationId = turns.at(-1)?.conversationId;
+    const last = keepsConversations ? turns.at(-1)?.conversationId : undefined;
+    const conversationId = last === gone ? undefined : last;
     ask.mutate(
       { question: text, ...(conversationId === undefined ? {} : { conversationId }) },
       {
         onSuccess: (turn) => {
           onChange((was) => ({
+            ...was,
             turns: [...was.turns, turn],
             draft: was.draft.trim() === text ? '' : was.draft,
           }));
+        },
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === PROBLEM_CODES.referenceInvalid) {
+            onChange((was) => ({ ...was, gone: conversationId }));
+          }
         },
       },
     );

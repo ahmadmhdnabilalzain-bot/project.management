@@ -32,6 +32,22 @@ async function open(server: FakeAssistant = {}, options: Partial<RenderAppOption
 
 const launcher = () => screen.findByRole('button', { name: 'Assistant' });
 
+/** Holds the next answer back until `arrive` is called. */
+function delayed(assistant: ReturnType<typeof fakeAssistant>) {
+  const answered = assistant.call.getMockImplementation();
+  if (answered === undefined) throw new Error('The fake has no implementation.');
+  let release: () => void = () => undefined;
+  assistant.call.mockImplementationOnce(async (route, options) => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return answered(route, options);
+  });
+  return () => {
+    release();
+  };
+}
+
 async function ask(question: string) {
   await userEvent.type(screen.getByLabelText('Your question'), question);
   await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
@@ -175,6 +191,108 @@ describe('the assistant panel', () => {
     await ask('Which blockers are open?');
 
     expect(await within(panel).findByText(/took too long/)).toBeInTheDocument();
+  });
+
+  it('asks_again_under_a_new_key_once_a_question_was_answered', async () => {
+    const unavailable = turn({
+      status: 'unavailable',
+      unavailableReason: 'timeout',
+      answer: undefined,
+    });
+    const { sent } = await open({ turns: [unavailable, turn()] });
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+    await within(panel).findByText(/took too long/);
+    await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    await ask('Which blockers are open?');
+
+    await within(panel).findByRole('link', { name: /BLK-0001/ });
+    const [first, second] = sent(askAssistantRoute).map((options) => options?.idempotencyKey);
+    expect(second).not.toBe(first);
+  });
+
+  it('keeps_the_key_of_a_request_that_failed', async () => {
+    const { sent } = await open({ turns: [assistantRefusal(503, 'INTERNAL_ERROR'), turn()] });
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+    await within(panel).findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    await within(panel).findByRole('link', { name: /BLK-0001/ });
+    const [first, second] = sent(askAssistantRoute).map((options) => options?.idempotencyKey);
+    expect(second).toBe(first);
+  });
+
+  it('lets_go_of_the_key_when_the_answer_was_not_kept', async () => {
+    const { sent } = await open({
+      turns: [assistantRefusal(422, 'ASSISTANT_ANSWER_NOT_KEPT'), turn()],
+    });
+    const panel = await openPanel();
+
+    await ask('Which blockers are open?');
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/not kept/i);
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    await within(panel).findByRole('link', { name: /BLK-0001/ });
+    const [first, second] = sent(askAssistantRoute).map((options) => options?.idempotencyKey);
+    expect(second).not.toBe(first);
+  });
+
+  it('keeps_an_answer_that_arrives_while_the_panel_is_closed', async () => {
+    const assistant = fakeAssistant();
+    await renderApp({ path: HOME, permissions: MAY_ASK, apiClient: assistant.client });
+    await openPanel();
+    await waitFor(() => {
+      expect(assistant.call).toHaveBeenCalled();
+    });
+    const arrive = delayed(assistant);
+
+    await ask('Which blockers are open?');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    arrive();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const panel = await openPanel();
+
+    expect(await within(panel).findByRole('link', { name: /BLK-0001/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Your question')).toHaveValue('');
+  });
+
+  it('names_no_conversation_where_nothing_is_kept', async () => {
+    const { sent } = await open({ status: { retentionDays: 0 } });
+    await openPanel();
+
+    await ask('First');
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    await ask('Second');
+
+    await waitFor(() => {
+      expect(sent(askAssistantRoute)).toHaveLength(2);
+    });
+    expect(sent(askAssistantRoute)[1]?.body).toEqual({ question: 'Second' });
+  });
+
+  it('drops_a_conversation_the_server_no_longer_has', async () => {
+    const { sent } = await open({
+      turns: [turn(), assistantRefusal(422, 'REFERENCE_INVALID'), turn()],
+    });
+    const panel = await openPanel();
+
+    await ask('First');
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    await ask('Second');
+    await within(panel).findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+
+    await waitFor(() => {
+      expect(sent(askAssistantRoute)).toHaveLength(3);
+    });
+    expect(sent(askAssistantRoute).map((options) => options?.body)).toEqual([
+      { question: 'First' },
+      { question: 'Second', conversationId: turn().conversationId },
+      { question: 'Second' },
+    ]);
   });
 
   it('closes_with_escape_and_gives_the_focus_back', async () => {

@@ -149,7 +149,8 @@ export const askAssistantRoute = defineRoute({
     201: { description: 'The answer.', schema: assistantTurnSchema },
     409: problem('IDEMPOTENCY_KEY_REUSED: this key already asked another question.'),
     422: problem(
-      'ASSISTANT_NOT_ENABLED, ASSISTANT_BUDGET_EXHAUSTED, ASSISTANT_TURN_IN_PROGRESS or REFERENCE_INVALID.',
+      'ASSISTANT_NOT_ENABLED, ASSISTANT_BUDGET_EXHAUSTED, ASSISTANT_TURN_IN_PROGRESS, ' +
+        'ASSISTANT_ANSWER_NOT_KEPT or REFERENCE_INVALID.',
     ),
     429: problem('RATE_LIMITED: too many questions in the last hour.'),
   },

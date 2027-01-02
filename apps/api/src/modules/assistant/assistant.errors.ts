@@ -69,6 +69,17 @@ export class AssistantTurnInProgressError extends DomainError {
   }
 }
 
+/** A retry of a question that was answered while the tenant keeps nothing. */
+export class AssistantAnswerNotKeptError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.assistantAnswerNotKept,
+      422,
+      'This question was already answered, and the answer is not kept. Ask it again if needed.',
+    );
+  }
+}
+
 /** 429 with how long to wait; the controller turns `retryAfterSeconds` into the header. */
 export class AssistantRateLimitedError extends DomainError {
   readonly retryAfterSeconds = 600;
