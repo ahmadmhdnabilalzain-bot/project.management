@@ -39,7 +39,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
   },
   site_settings: {
     // `project:view` decides whether a refused change answers 403 or 404.
-    permissions: ['dsr:view', 'project:view', 'project:edit'],
+    permissions: ['dsr:view', 'project:view', 'project:edit_site_settings'],
     reason: 'One set of reporting times applies to the whole project.',
   },
   drawing_register: {
@@ -88,6 +88,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'baseline:acknowledge',
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
+  },
+  milestone: {
+    permissions: ['milestone:view', 'milestone:edit', 'milestone:certify'],
+    reason: 'A milestone is a dated point of the whole project, across every trade and area.',
   },
   closeout_item: {
     permissions: ['closeout:view', 'attachment:view'],
