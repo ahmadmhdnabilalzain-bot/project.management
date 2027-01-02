@@ -2,7 +2,7 @@ import type { RequirementClause } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
 
-/** A number or a code that keeps its written order inside right-to-left text. */
+/** A number or a code that keeps its written order inside Arabic text. */
 export const ltr = (text: string) => `\u2066${text}\u2069`;
 
 /** The Arabic of a pair on an Arabic screen, the English otherwise. */

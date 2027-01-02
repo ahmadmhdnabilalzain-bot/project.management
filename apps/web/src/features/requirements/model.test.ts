@@ -82,7 +82,7 @@ describe('the form of a draft', () => {
   });
 });
 
-describe('left-to-right runs inside Arabic text', () => {
+describe('numbers and codes inside Arabic text', () => {
   it('keeps a section number and a value with its unit in their written order', () => {
     expect(ltr('28 31 00')).toBe('\u206628 31 00\u2069');
     for (const key of ['at_least', 'at_most', 'equal'] as const) {
