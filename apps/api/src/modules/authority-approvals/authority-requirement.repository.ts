@@ -32,6 +32,8 @@ export interface InsertRequirement {
 /** The columns a rerun may change on one row. */
 export type RequirementRowUpdate = Omit<Extract<RequirementChange, { kind: 'update' }>, 'kind'>;
 
+export type RequirementRowCopy = Omit<Extract<RequirementChange, { kind: 'recopy' }>, 'kind'>;
+
 /** The columns the generator or a person can change, as audited before and after. */
 export type RequirementState = Pick<
   ExistingRequirement,
@@ -54,6 +56,11 @@ export interface RequirementStore {
     tx: TenantTransaction,
     projectId: string,
     change: RequirementRowUpdate,
+  ): Promise<readonly RowChange[]>;
+  recopy(
+    tx: TenantTransaction,
+    projectId: string,
+    copy: RequirementRowCopy,
   ): Promise<readonly RowChange[]>;
   withdraw(
     tx: TenantTransaction,
@@ -107,6 +114,10 @@ export class AuthorityRequirementRepository implements RequirementStore {
         obtainedByPartyType: authorityRequirements.obtainedByPartyType,
         obtainedByOrgId: authorityRequirements.obtainedByOrgId,
         obtainedByReason: authorityRequirements.obtainedByReason,
+        obtainedByAllowed: authorityRequirements.obtainedByAllowed,
+        sourceTitle: authorityRequirements.sourceTitle,
+        sourceUrl: authorityRequirements.sourceUrl,
+        sourceVerified: authorityRequirements.sourceVerified,
       })
       .from(authorityRequirements)
       .where(eq(authorityRequirements.projectId, projectId));
@@ -121,6 +132,11 @@ export class AuthorityRequirementRepository implements RequirementStore {
       applicabilityBy: row.applicabilityBy,
       obtainedByPartyType: oneOfList(OBTAINER_PARTY_TYPES, row.obtainedByPartyType),
       obtainedByReason: row.obtainedByReason,
+      obtainedByAllowed: row.obtainedByAllowed.map((type) => oneOfList(OBTAINER_PARTY_TYPES, type)),
+      source:
+        row.sourceTitle === null || row.sourceUrl === null
+          ? null
+          : { title: row.sourceTitle, url: row.sourceUrl, verified: row.sourceVerified },
     }));
   }
 
@@ -149,10 +165,14 @@ export class AuthorityRequirementRepository implements RequirementStore {
       appliesWhen: row.appliesWhen,
       applicability: row.applicability,
       obtainedByPartyType: row.obtainedByPartyType,
+      obtainedByAllowed: [...row.obtainedByAllowed],
       obtainedByOrgId: row.obtainedByOrgId,
       packId: row.pin.packId,
       packVersion: row.pin.packVersion,
       packContentHash: row.pin.packContentHash,
+      sourceTitle: row.source.title,
+      sourceUrl: row.source.url,
+      sourceVerified: row.source.verified,
     });
     const [created] = await inserted.returning({ id: authorityRequirements.id });
     if (created === undefined) throw new Error('The insert of a requirement returned no row.');
@@ -169,13 +189,18 @@ export class AuthorityRequirementRepository implements RequirementStore {
     change: RequirementRowUpdate,
   ): Promise<readonly RowChange[]> {
     const { applicability, obtainedByOrgId } = change;
-    const set: { applicability?: SQL; obtainedByOrgId?: SQL } = {};
+    const set: { applicability?: SQL; applicabilityReason?: SQL; obtainedByOrgId?: SQL } = {};
     const differs: (SQL | undefined)[] = [];
     if (applicability !== undefined) {
       const column = authorityRequirements.applicability;
       const free = isNull(authorityRequirements.applicabilityBy);
       set.applicability = sql`case when ${free} then ${applicability} else ${column} end`;
       differs.push(and(free, ne(column, applicability)));
+      // An item that applies again no longer carries why it left its gate.
+      if (applicability !== 'not_applicable') {
+        const reason = authorityRequirements.applicabilityReason;
+        set.applicabilityReason = sql`case when ${free} then null else ${reason} end`;
+      }
     }
     if (obtainedByOrgId !== undefined) {
       const column = authorityRequirements.obtainedByOrgId;
@@ -190,6 +215,25 @@ export class AuthorityRequirementRepository implements RequirementStore {
       [change.requirementKey],
       set,
       and(ne(authorityRequirements.decision, 'waived'), or(...differs)),
+    );
+  }
+
+  recopy(
+    tx: TenantTransaction,
+    projectId: string,
+    { requirementKey, source, obtainedByAllowed }: RequirementRowCopy,
+  ): Promise<readonly RowChange[]> {
+    return this.updateRulePackRows(
+      tx,
+      projectId,
+      [requirementKey],
+      {
+        sourceTitle: source.title,
+        sourceUrl: source.url,
+        sourceVerified: source.verified,
+        obtainedByAllowed: [...obtainedByAllowed],
+      },
+      undefined,
     );
   }
 
@@ -247,7 +291,7 @@ export class AuthorityRequirementRepository implements RequirementStore {
     tx: TenantTransaction,
     projectId: string,
     keys: readonly string[],
-    set: Record<string, SQL | string | null>,
+    set: Partial<Record<string, SQL | string | string[] | boolean | null>>,
     onlyWhere: SQL | undefined,
   ): Promise<readonly RowChange[]> {
     if (keys.length === 0) return [];
