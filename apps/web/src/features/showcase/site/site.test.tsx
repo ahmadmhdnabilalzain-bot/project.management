@@ -15,7 +15,7 @@ const PAGES = [
   ['programme', 'Programme'],
   ['programme?view=table', 'Programme'],
   ['programme/bla-009', 'Glazing and sealing, closing the enclosure'],
-  ['progress', 'Progress'],
+  ['progress', 'Progress by floor'],
   ['reports', 'Daily site reports'],
   ['reports/dsr-028', 'Daily site report DSR-LH-0377'],
   ['plant', 'Plant and equipment'],

@@ -73,6 +73,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'WorkflowDecisionController.reassign':
     "StepReassignService.assertMayReassign: approval_step:reassign on the step's company, 404 when hidden.",
+  'ExportController.create':
+    "ExportService.permitted: the module of the list is on, then the list's own right.",
+  'ExportController.get':
+    'ExportService.own: the job of the person who asked, 404 for anyone else.',
+  'ExportController.download':
+    "ExportService.download: the person's own job, then the list's right again, then an audit line.",
   'AuthorityController.saveProfile':
     'AuthorityProfileService.save: a host-company seat that may approve or accept; 403 without noc:view.',
   'AuthorityController.refresh':
@@ -81,12 +87,6 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     "AuthorityRegisterService.patch: the host's administrator sets the obtainer; the host or the obtaining company (noc:edit) answers applicability; 403 without noc:view.",
   'AuthorityController.requestWaiver':
     "AuthorityWaiverService.request: the host's administrator or the obtaining company (noc:edit); 403 without noc:view.",
-  'ExportController.create':
-    "ExportService.permitted: the module of the list is on, then the list's own right.",
-  'ExportController.get':
-    'ExportService.own: the job of the person who asked, 404 for anyone else.',
-  'ExportController.download':
-    "ExportService.download: the person's own job, then the list's right again, then an audit line.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -106,6 +106,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'DeviationService.withdraw: deviation:edit, and the company that raised it.',
   'DeviationController.supersede':
     'DeviationService.supersede: deviation:review; the database asks for a reviewer on the contract.',
+  'DeviationController.startAssessment':
+    'DeviationService.lock: deviation:review, and a consultant of the main contract.',
   'DeviationCostController.read':
     'DeviationCostService.read: the money side of the contract, deviation:view.',
   'DeviationCostController.put':

@@ -18,8 +18,8 @@ export type DomainProblemCode =
   | DocumentControlProblemCode
   | QualityProblemCode
   | PaymentClaimProblemCode
-  | AuthorityProblemCode
   | VariationProblemCode
+  | AuthorityProblemCode
   | HandoverProblemCode;
 
 /**

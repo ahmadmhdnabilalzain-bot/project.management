@@ -240,6 +240,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.assistant_conversations.purge_read': {
+    roles: ['pm_assistant_purge'],
+    command: 'SELECT',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function reaches the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
+  'public.assistant_conversations.purge_delete': {
+    roles: ['pm_assistant_purge'],
+    command: 'DELETE',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function deletes within the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',
