@@ -75,6 +75,8 @@ export interface NewSubmittal {
 
 /** What a register page is narrowed to. Each list means any of its values. */
 export interface RegisterCriteria {
+  /** Only these records. */
+  readonly ids?: readonly string[] | undefined;
   readonly kinds?: readonly SubmittalKind[] | undefined;
   readonly states?: readonly SubmittalState[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
@@ -124,6 +126,41 @@ export interface RegisterPage {
   readonly items: readonly RegisterRow[];
   /** Whether the register holds more rows after these. */
   readonly more: boolean;
+}
+
+/**
+ * Each submittal's newest revision that row security lets this company read. A discarded one does
+ * not count. `only` and `revisionId` narrow what is sorted through.
+ */
+function latestRevisions(
+  tx: TenantTransaction,
+  { only, revisionId }: { only?: string | undefined; revisionId?: string | undefined } = {},
+) {
+  return tx
+    .selectDistinctOn([submittalRevisions.submittalId])
+    .from(submittalRevisions)
+    .where(
+      and(
+        ne(submittalRevisions.state, 'discarded'),
+        only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
+        revisionId === undefined ? undefined : eq(submittalRevisions.id, revisionId),
+      ),
+    )
+    .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
+    .as('latest');
+}
+
+/** The submittals of one section that a reader's rights cannot tell apart, counted. */
+export interface SectionTally {
+  readonly specSectionId: string;
+  readonly kind: SubmittalKind;
+  readonly ownerOrgId: string;
+  readonly disciplineCode: string | null;
+  readonly locationPath: string | null;
+  readonly count: number;
+  readonly newestId: string;
+  /** To the microsecond, so that the newest of two tallies is the newest submittal. */
+  readonly newestAt: string;
 }
 
 /**
@@ -254,6 +291,52 @@ export class SubmittalRepository {
     return submittal ?? null;
   }
 
+  /**
+   * What the sections hold, counted in the database: one row for each combination of section,
+   * kind, company, discipline and place, which is all a right to read depends on.
+   */
+  async sectionTallies(
+    tx: TenantTransaction,
+    projectId: string,
+    sectionIds: readonly string[],
+  ): Promise<SectionTally[]> {
+    if (sectionIds.length === 0) return [];
+    const latest = latestRevisions(tx);
+    const newestFirst = sql`order by ${submittals.createdAt} desc, ${submittals.id} desc`;
+    const rows = await tx
+      .select({
+        specSectionId: latest.specSectionId,
+        kind: submittals.kind,
+        ownerOrgId: submittals.ownerOrgId,
+        disciplineCode: latest.disciplineCode,
+        locationPath: locationNodes.path,
+        count: sql`count(*)::int`.mapWith(Number),
+        newestId: sql<string>`(array_agg(${submittals.id} ${newestFirst}))[1]`,
+        newestAt: exactInstant(sql`max(${submittals.createdAt})`),
+      })
+      .from(submittals)
+      .innerJoin(latest, eq(latest.submittalId, submittals.id))
+      .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
+      .where(
+        and(
+          eq(submittals.projectId, projectId),
+          isNull(submittals.deletedAt),
+          inArray(latest.specSectionId, [...sectionIds]),
+        ),
+      )
+      .groupBy(
+        latest.specSectionId,
+        submittals.kind,
+        submittals.ownerOrgId,
+        latest.disciplineCode,
+        locationNodes.path,
+      );
+    // The query keeps only rows of the sections asked for, so none is without one.
+    return rows.flatMap(({ specSectionId, kind, ...row }) =>
+      specSectionId === null ? [] : [{ ...row, specSectionId, kind: kind as SubmittalKind }],
+    );
+  }
+
   /** One page of the register, newest first. */
   async page(
     tx: TenantTransaction,
@@ -296,20 +379,8 @@ export class SubmittalRepository {
       revisionId?: string;
     } = {},
   ): Promise<RegisterRow[]> {
-    const latest = tx
-      .selectDistinctOn([submittalRevisions.submittalId])
-      .from(submittalRevisions)
-      .where(
-        and(
-          ne(submittalRevisions.state, 'discarded'),
-          // For one record, only its own revisions are sorted through.
-          only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
-          revisionId === undefined ? undefined : eq(submittalRevisions.id, revisionId),
-        ),
-      )
-      .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
-      .as('latest');
-    const { kinds, states, disciplineCodes, specSectionIds, search, waitingOn, reviewLateOn } =
+    const latest = latestRevisions(tx, { only, revisionId });
+    const { ids, kinds, states, disciplineCodes, specSectionIds, search, waitingOn, reviewLateOn } =
       criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
@@ -359,6 +430,7 @@ export class SubmittalRepository {
         and(
           isNull(submittals.deletedAt),
           kinds && inArray(submittals.kind, [...kinds]),
+          ids && inArray(submittals.id, [...ids]),
           states && inArray(state, [...states]),
           disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
           specSectionIds && inArray(latest.specSectionId, [...specSectionIds]),

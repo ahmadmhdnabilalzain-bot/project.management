@@ -2,6 +2,12 @@ import { distinctDisciplines } from '@pm/policy';
 import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
+import {
+  childWords,
+  SEARCH_LIMITS,
+  type SearchMatch,
+  storedWords,
+} from '../../platform/search/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
@@ -241,6 +247,38 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), openSource(key)))
       .limit(1);
     return rows.length > 0;
+  }
+
+  /**
+   * Search's prefilter: of the blockers the caller sees, those whose text holds the words. Hidden
+   * ones are not looked at, so that they cannot be told by the time a search takes.
+   */
+  async matchingIds(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+    match: SearchMatch,
+  ): Promise<readonly string[]> {
+    const words = match(
+      blockers.ref,
+      storedWords(blockers),
+      childWords(blockerUpdates, eq(blockerUpdates.blockerId, blockers.id)),
+    );
+    const rows = await tx
+      .select({ id: blockers.id })
+      .from(blockers)
+      .where(and(visible(projectId, visibility), words))
+      .orderBy(desc(blockers.updatedAt))
+      .limit(SEARCH_LIMITS.candidatesPerKind);
+    return rows.map((row) => row.id);
+  }
+
+  /** The history notes of blockers the caller was already found to see. */
+  notes(tx: TenantTransaction, ids: readonly string[]) {
+    return tx
+      .select({ blockerId: blockerUpdates.blockerId, note: blockerUpdates.note })
+      .from(blockerUpdates)
+      .where(inArray(blockerUpdates.blockerId, [...ids]));
   }
 
   /** Serialises raises that share a key until the transaction ends. */

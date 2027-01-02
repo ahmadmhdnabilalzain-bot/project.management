@@ -41,13 +41,34 @@ describe('what a decision puts on paper', () => {
     expect(papers).toContainEqual(['hseReview', 'approved_with_comments', false]);
   });
 
-  it('prints an answer that sends the submittal back at once, and no approval after it', () => {
+  it('prints nothing for a send-back while the review beside it is open', () => {
     const back = answer('hseReview', 'revise_and_resubmit');
 
-    expect(printed(papersOf(true, back, [consultant, back]))).toEqual([
-      ['hseReview', 'revise_and_resubmit', false],
+    expect(papersOf(true, back, [back])).toEqual([]);
+  });
+
+  const revise = answer('consultantReview', 'revise_and_resubmit');
+  const rejected = answer('hseReview', 'rejected');
+
+  it.each([
+    ['both send back, the worse one first', rejected, revise, 'rejected'],
+    ['both send back, the worse one second', revise, rejected, 'rejected'],
+    ['one sends back after an approval', consultant, rejected, 'rejected'],
+    ['one approves after a send-back', rejected, consultant, 'rejected'],
+  ])('prints both with the worse code: %s', (_case, first, second, worse) => {
+    const papers = printed(papersOf(true, second, [first, second]));
+
+    expect(papers).toContainEqual(['consultantReview', worse, true]);
+    expect(papers).toContainEqual(['hseReview', worse, false]);
+    expect(papers).toHaveLength(2);
+  });
+
+  it('prints the contractor’s own send-back at once', () => {
+    const check = answer('contractorCheck', 'revise_and_resubmit');
+
+    expect(printed(papersOf(true, check, [check]))).toEqual([
+      ['contractorCheck', 'revise_and_resubmit', true],
     ]);
-    expect(papersOf(true, consultant, [back, consultant])).toEqual([]);
   });
 });
 
