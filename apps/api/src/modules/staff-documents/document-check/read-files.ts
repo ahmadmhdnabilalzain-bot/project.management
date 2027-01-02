@@ -50,12 +50,12 @@ const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 async function recognised(
   deps: FileReaderDependencies,
   bytes: Uint8Array,
-  pages: number,
+  pageNumbers: readonly number[],
   signal: AbortSignal,
 ): Promise<FileText> {
   const texts: string[] = [];
   let partial = false;
-  for (let pageNo = 1; pageNo <= pages; pageNo += 1) {
+  for (const pageNo of pageNumbers) {
     try {
       texts.push(await deps.turns(() => deps.recognise(bytes, pageNo, signal)));
     } catch (error) {
@@ -76,17 +76,23 @@ async function textOfFile(
   signal: AbortSignal,
 ): Promise<FileText> {
   const bytes = await readSource(deps, file, signal);
-  if (file.contentType.startsWith('image/')) return recognised(deps, bytes, 1, signal);
+  if (file.contentType.startsWith('image/')) return recognised(deps, bytes, [1], signal);
   const type = textSourceTypeOf(file.contentType);
   if (type === undefined) return { text: '', partial: true };
   try {
     const read = await deps.reader.read(bytes, { type, signal });
     const text = read.pages.map((page) => page.text).join('\n');
     if (type !== 'pdf') return { text, partial: read.truncated };
-    const blank = read.pages.slice(0, SCANNED_PAGES).filter((page) => !hasWords(page.text));
-    if (blank.length === 0) return { text, partial: read.truncated };
-    const scans = await recognised(deps, bytes, Math.min(read.pageCount, SCANNED_PAGES), signal);
-    return { text: `${text}\n${scans.text}`, partial: read.truncated || scans.partial };
+    // The reader lists only the pages that hold text, so a scanned page is one that is missing.
+    const typed = new Set(read.pages.filter((page) => hasWords(page.text)).map((p) => p.pageNo));
+    const scanned = Array.from({ length: read.pageCount }, (_, index) => index + 1).filter(
+      (pageNo) => !typed.has(pageNo),
+    );
+    const scans = await recognised(deps, bytes, scanned.slice(0, SCANNED_PAGES), signal);
+    return {
+      text: `${text}\n${scans.text}`,
+      partial: read.truncated || scans.partial || scanned.length > SCANNED_PAGES,
+    };
   } catch (error) {
     if (!(error instanceof TextReadError)) throw error;
     if (error.code === 'INTERRUPTED') {
