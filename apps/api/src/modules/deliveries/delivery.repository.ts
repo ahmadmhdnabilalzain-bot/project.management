@@ -1,4 +1,4 @@
-import type { DeliveryStatus } from '@pm/contracts';
+import { type DeliveryStatus, type PartyClass, partyClassOf, type PartyType } from '@pm/contracts';
 import { and, asc, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import {
   attachments,
@@ -16,6 +16,9 @@ export type NewDeliveryLine = typeof deliveryLines.$inferInsert;
 
 /** The record type a delivery's files are kept under. */
 export const DELIVERY_RECORD_TYPE = 'delivery';
+
+/** The classes of company that can hold goods; a consultant or an authority never does. */
+const HOLDS_GOODS: ReadonlySet<PartyClass> = new Set(['contractor', 'subcontractor', 'supplier']);
 
 export interface DeliveryFilter {
   readonly status?: DeliveryStatus | undefined;
@@ -157,7 +160,10 @@ export class DeliveryRepository {
     );
     if (!isMainContractor) return [];
     const onRecord = active.filter((row) => row.accessMode === 'record_only');
-    return [...new Set(onRecord.map((row) => row.organisationId))];
+    const holders = onRecord.filter((row) =>
+      HOLDS_GOODS.has(partyClassOf(row.partyType as PartyType)),
+    );
+    return [...new Set(holders.map((row) => row.organisationId))];
   }
 
   /** Whether a scanned, clean file is attached: the photo or scan of the delivery note. */
