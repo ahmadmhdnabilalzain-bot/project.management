@@ -43,6 +43,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
+import { systemClock } from '../../../platform/events/clock.js';
 import { Database } from '../../../platform/database/database.js';
 import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
@@ -101,7 +102,7 @@ export class PermitController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<PermitChoices> {
     const { caller, scope } = this.requests.callerOf(request, projectId);
-    return this.database.withScope(scope, (tx) => permitChoices(tx, caller));
+    return this.database.withScope(scope, (tx) => permitChoices(tx, caller, systemClock.now()));
   }
 
   @Route(getPermitRoute)

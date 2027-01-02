@@ -15,7 +15,10 @@ import { PermitActions, type Asking } from './permit-actions';
 import { usePermitCommand, type PermitCommand } from './permit-commands';
 import { STATUS_TONE, useCompanyName } from './permit-names';
 import { Checks, Conflicts, History, Reasons } from './permit-panels';
-import { usePermit } from './permit-queries';
+import { Documents } from './permit-documents';
+import { usePermit, usePermitChoices } from './permit-queries';
+import { Readings } from './permit-readings';
+import { Team } from './permit-team';
 
 /** One permit: what, where and until when, and what this person may do with it. */
 export function PermitPage() {
@@ -54,6 +57,8 @@ function Record({
   const companyName = useCompanyName();
   const command = usePermitCommand(user, projectId, permit);
   const [asking, setAsking] = useState<Asking>();
+  const choices = usePermitChoices(user, projectId);
+  const canEdit = permit.actions.includes('edit');
   const run = (next: PermitCommand) => {
     command.mutate(next, {
       onSuccess: () => {
@@ -107,6 +112,22 @@ function Record({
       {!permit.limited && (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
+            <Documents
+              permit={permit}
+              projectId={projectId}
+              canChange={canEdit}
+              isBusy={command.isPending}
+              onRun={run}
+            />
+            {permit.team !== null && (
+              <Team
+                permit={permit}
+                people={choices.data?.people ?? []}
+                isBusy={command.isPending}
+                onRun={run}
+              />
+            )}
+            <Readings permit={permit} canRecord={canEdit} isBusy={command.isPending} onRun={run} />
             <Checks permit={permit} />
             <Conflicts permit={permit} projectId={projectId} />
           </div>

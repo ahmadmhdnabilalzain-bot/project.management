@@ -10,6 +10,7 @@ export const PERMIT_CHOICES: PermitChoices = {
   canCreate: true,
   locations: [PLACE],
   workPackages: [PACKAGE],
+  people: [{ userId: id(4), workerId: null, name: 'Sara Welder', employerOrgId: id(3) }],
 };
 
 export function permit(over: Partial<PermitDetail> = {}): PermitDetail {

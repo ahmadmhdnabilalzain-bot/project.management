@@ -241,6 +241,15 @@ export const permitChoicesSchema = z.object({
   canCreate: z.boolean(),
   locations: z.array(inspectionNodeSchema),
   workPackages: z.array(inspectionNodeSchema),
+  /** Who can be named on a team: the caller's own people, and nobody else's. */
+  people: z.array(
+    z.object({
+      userId: z.uuid().nullable(),
+      workerId: z.uuid().nullable(),
+      name: z.string(),
+      employerOrgId: z.uuid(),
+    }),
+  ),
 });
 export type PermitChoices = z.infer<typeof permitChoicesSchema>;
 

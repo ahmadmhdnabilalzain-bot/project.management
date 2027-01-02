@@ -142,6 +142,57 @@
       "PTW_NOT_SUSPENDED": "The work is not stopped.",
       "PTW_NOT_ISSUED": "The permit is not ready to be accepted.",
       "PERSONAL_IDENTIFIER_IN_TEXT": "Leave identity numbers out of the text."
-    }
+    },
+    "documents": "Documents",
+    "usedAs": "Use {{name}} as",
+    "notUsed": "Not used",
+    "checking": "The file is being checked.",
+    "fileRefused": "This file was refused.",
+    "filesFailed": "The files could not be loaded",
+    "uploadFailed": "The file was not added",
+    "addFile": "Add a file",
+    "sendingFile": "Sending…",
+    "fileRole": {
+      "rams": "Method statement and risk assessment",
+      "rigging_plan": "Rigging plan",
+      "rescue_plan": "Rescue plan",
+      "isolation_certificate": "Isolation certificate",
+      "excavation_plan": "Excavation plan",
+      "fall_protection_plan": "Fall protection plan"
+    },
+    "team": "Team",
+    "noTeam": "Nobody is listed yet.",
+    "person": "Person",
+    "part": "Part in the work",
+    "addPerson": "Add",
+    "remove": "Remove {{name}}",
+    "teamRole": {
+      "team": "Team member",
+      "fire_watch": "Fire watch",
+      "rigger": "Rigger",
+      "signaller": "Signaller",
+      "entrant": "Entrant",
+      "standby": "Standby person",
+      "crane_operator": "Crane operator"
+    },
+    "readings": "Readings and confirmations",
+    "overLimit": "Over the limit",
+    "recordValue": "Record {{name}}",
+    "reading": {
+      "oxygen": "Oxygen",
+      "flammable": "Flammable gas",
+      "hydrogen_sulphide": "Hydrogen sulphide",
+      "carbon_monoxide": "Carbon monoxide",
+      "isolation_confirmed": "Isolation confirmed",
+      "energisation_approved": "Energisation approved",
+      "hot_work_area_cleared": "Area cleared for hot work"
+    },
+    "record": {
+      "isolation_confirmed": "Confirm the isolation",
+      "energisation_approved": "Approve energisation",
+      "hot_work_area_cleared": "Confirm the area is cleared"
+    },
+    "openFile": "Open {{name}}",
+    "noDocuments": "No documents yet."
   }
 }

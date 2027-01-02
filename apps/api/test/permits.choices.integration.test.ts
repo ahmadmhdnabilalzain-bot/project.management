@@ -8,6 +8,7 @@ import {
   activity,
   adviser,
   colleague,
+  company,
   developer,
   get,
   holder,
@@ -43,9 +44,51 @@ describe('what a new permit may name', () => {
     expect(asking.canCreate).toBe(true);
     expect(asking.locations.map((one) => one.id)).toContain(place);
     expect(asking.workPackages.map((one) => one.id)).toEqual([work]);
-    const none = { canCreate: false, locations: [], workPackages: [] };
+    const none = { canCreate: false, locations: [], workPackages: [], people: [] };
     expect(await choices(developer)).toEqual(none);
     expect(await choices(adviser)).toEqual(none);
+  });
+
+  it('names the people of the caller’s company, and nobody else’s', async () => {
+    const mate = await colleague(holder, 'hse_officer');
+    const other = await company('enabling_contractor', 'hse_officer');
+    const named = (await choices(holder)).people;
+    const users = named.map((one) => one.userId);
+    expect(users).toEqual(expect.arrayContaining([holder.userId, mate.userId]));
+    expect(users).not.toContain(other.userId);
+    expect(new Set(named.map((one) => one.employerOrgId))).toEqual(
+      new Set([holder.organisationId]),
+    );
+  });
+
+  it('names the caller’s own workers on the site, and no other company’s', async () => {
+    const other = await company('enabling_contractor', 'hse_officer');
+    await run(
+      `insert into trade (tenant_id, code, name_en, name_ar, created_by, updated_by)
+       values ($1, 'welder', 'Welder', 'لحام', $2, $2) on conflict do nothing`,
+      [TENANT, holder.userId],
+    );
+    const onSite = async (of: Person) => {
+      const holding = [TENANT, of.organisationId, of.userId];
+      const { rows } = await run(
+        `insert into worker (tenant_id, owner_org_id, employer_org_id, full_name, created_by,
+           updated_by) values ($1, $2, $2, 'Crew member', $3, $3) returning id`,
+        holding,
+      );
+      const workerId = (rows[0] as { id: string }).id;
+      const added = await run(
+        `insert into project_person (tenant_id, owner_org_id, employer_org_id, project_id,
+           worker_id, trade_id, from_date, status, created_by, updated_by)
+         select $1, $2, $2, $4, $5, id, '2026-01-01', 'active', $3, $3 from trade limit 1`,
+        [...holding, PROJECT, workerId],
+      );
+      expect(added.rowCount).toBe(1);
+      return workerId;
+    };
+    const mine = await onSite(holder);
+    await onSite(other);
+    const workers = (await choices(holder)).people.flatMap((one) => one.workerId ?? []);
+    expect(workers).toEqual([mine]);
   });
 
   it('is only the places a person limited to some may ask in', async () => {

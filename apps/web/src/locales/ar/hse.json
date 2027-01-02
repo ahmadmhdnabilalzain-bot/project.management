@@ -142,6 +142,57 @@
       "PTW_NOT_SUSPENDED": "العمل غير موقوف.",
       "PTW_NOT_ISSUED": "التصريح غير جاهز للقبول.",
       "PERSONAL_IDENTIFIER_IN_TEXT": "لا تكتب أرقام الهوية في النص."
-    }
+    },
+    "documents": "المستندات",
+    "usedAs": "استخدام {{name}} كـ",
+    "notUsed": "غير مستخدم",
+    "checking": "يجري فحص الملف.",
+    "fileRefused": "رُفض هذا الملف.",
+    "filesFailed": "تعذّر تحميل الملفات",
+    "uploadFailed": "لم يُضف الملف",
+    "addFile": "إضافة ملف",
+    "sendingFile": "جارٍ الإرسال…",
+    "fileRole": {
+      "rams": "بيان طريقة العمل وتقييم المخاطر",
+      "rigging_plan": "خطة الرفع",
+      "rescue_plan": "خطة الإنقاذ",
+      "isolation_certificate": "شهادة العزل",
+      "excavation_plan": "خطة الحفر",
+      "fall_protection_plan": "خطة الحماية من السقوط"
+    },
+    "team": "الفريق",
+    "noTeam": "لم يُدرج أحد بعد.",
+    "person": "الشخص",
+    "part": "دوره في العمل",
+    "addPerson": "إضافة",
+    "remove": "إزالة {{name}}",
+    "teamRole": {
+      "team": "عضو الفريق",
+      "fire_watch": "مراقب الحريق",
+      "rigger": "عامل ربط",
+      "signaller": "مُوجّه الرافعة",
+      "entrant": "داخل المكان المحصور",
+      "standby": "مرافق خارجي",
+      "crane_operator": "مشغّل الرافعة"
+    },
+    "readings": "القراءات والتأكيدات",
+    "overLimit": "يتجاوز الحد",
+    "recordValue": "تسجيل {{name}}",
+    "reading": {
+      "oxygen": "الأكسجين",
+      "flammable": "الغاز القابل للاشتعال",
+      "hydrogen_sulphide": "كبريتيد الهيدروجين",
+      "carbon_monoxide": "أول أكسيد الكربون",
+      "isolation_confirmed": "تأكيد العزل",
+      "energisation_approved": "اعتماد التشغيل",
+      "hot_work_area_cleared": "إخلاء منطقة الأعمال الساخنة"
+    },
+    "record": {
+      "isolation_confirmed": "تأكيد العزل",
+      "energisation_approved": "اعتماد التشغيل",
+      "hot_work_area_cleared": "تأكيد إخلاء المنطقة"
+    },
+    "openFile": "فتح {{name}}",
+    "noDocuments": "لا توجد مستندات بعد."
   }
 }

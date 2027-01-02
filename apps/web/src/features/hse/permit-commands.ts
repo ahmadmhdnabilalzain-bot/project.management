@@ -1,14 +1,20 @@
 import {
   acceptPermitRoute,
   acknowledgeConflictRoute,
+  addPermitReadingRoute,
   closePermitRoute,
   decideWorkflowStepRoute,
+  editPermitRoute,
+  putPermitTeamRoute,
   liftPermitSuspensionRoute,
   renewPermitRoute,
   requestPermitRenewalRoute,
   submitPermitRoute,
   suspendPermitRoute,
+  type AddPermitReading,
+  type EditPermit,
   type PermitDetail,
+  type PutPermitTeam,
   type StepDecisionBody,
 } from '@pm/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +31,10 @@ export type PermitCommand =
   | { readonly kind: 'suspend'; readonly reason: string }
   | { readonly kind: 'close'; readonly handbackNote: string }
   | { readonly kind: 'requestRenewal' | 'renew'; readonly validTo: string }
-  | { readonly kind: 'decide'; readonly body: StepDecisionBody };
+  | { readonly kind: 'decide'; readonly body: StepDecisionBody }
+  | { readonly kind: 'files'; readonly files: NonNullable<EditPermit['files']> }
+  | { readonly kind: 'team'; readonly members: PutPermitTeam['members'] }
+  | { readonly kind: 'reading'; readonly reading: AddPermitReading };
 
 export function usePermitCommand(scope: ProjectScope, projectId: string, permit: PermitDetail) {
   const client = useApiClient();
@@ -39,7 +48,20 @@ export function usePermitCommand(scope: ProjectScope, projectId: string, permit:
         ifMatch: permit.rowVersion,
         idempotencyKey,
       };
+      const versioned = { params: once.params, ifMatch: once.ifMatch };
       switch (command.kind) {
+        case 'files':
+          await client.call(editPermitRoute, { ...versioned, body: { files: command.files } });
+          return;
+        case 'team':
+          await client.call(putPermitTeamRoute, {
+            ...versioned,
+            body: { members: command.members },
+          });
+          return;
+        case 'reading':
+          await client.call(addPermitReadingRoute, { ...once, body: command.reading });
+          return;
         case 'accept':
           await client.call(acceptPermitRoute, { ...once, body: {} });
           return;

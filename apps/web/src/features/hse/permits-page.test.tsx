@@ -18,6 +18,7 @@ const LIST = `/projects/${TEST_PROJECT.projectId}/permits`;
 function server(record: PermitDetail, rows = [permitRow(record)], canCreate = true) {
   const call = vi.fn((route: RouteContract, _options?: unknown) => {
     const answers: Readonly<Record<string, unknown>> = {
+      listAttachments: { items: [], nextCursor: null },
       listPermits: { items: rows, nextCursor: null },
       getPermitChoices: canCreate ? PERMIT_CHOICES : { canCreate, locations: [], workPackages: [] },
     };
@@ -83,6 +84,69 @@ describe('the permits', () => {
 });
 
 describe('one permit', () => {
+  it('lists_a_person_on_the_team_of_a_draft_by_sending_the_whole_list', async () => {
+    const user = userEvent.setup();
+    const record = permit({ status: 'requested', usableNow: false, actions: ['edit', 'submit'] });
+    const { client, call } = server(record);
+    await open(record, client);
+    const person = await screen.findByLabelText('Person');
+    await waitFor(() => {
+      expect(within(person).getByRole('option', { name: 'Sara Welder' })).toBeInTheDocument();
+    });
+    await user.selectOptions(person, 'Sara Welder');
+    await user.selectOptions(screen.getByLabelText('Part in the work'), 'Fire watch');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(sent(call, 'putPermitTeam')[0]).toMatchObject({
+        ifMatch: 7,
+        body: {
+          members: [{ role: 'fire_watch', userId: PERMIT_CHOICES.people[0]?.userId }],
+        },
+      });
+    });
+  });
+
+  it('records_the_confirmation_its_kind_of_work_needs', async () => {
+    const user = userEvent.setup();
+    const record = permit({ status: 'requested', usableNow: false, actions: ['edit', 'submit'] });
+    const { client, call } = server(record);
+    await open(record, client);
+    await user.click(await screen.findByRole('button', { name: 'Confirm the area is cleared' }));
+    await waitFor(() => {
+      expect(sent(call, 'addPermitReading')[0]).toMatchObject({
+        body: { kind: 'hot_work_area_cleared' },
+      });
+    });
+  });
+
+  it('lets_the_documents_be_opened_but_not_changed_once_in_use', async () => {
+    const record = permit({ files: { rams: '0190c7a1-0000-7000-8000-00000000d050' } });
+    const { client, call } = server(record);
+    const answer = call.getMockImplementation();
+    const file = {
+      id: '0190c7a1-0000-7000-8000-00000000d050',
+      filename: 'method.pdf',
+      status: 'clean',
+    };
+    call.mockImplementation((route, options) =>
+      route.operationId === 'listAttachments'
+        ? Promise.resolve({ status: 200, data: { items: [file], nextCursor: null } })
+        : (answer?.(route, options) ?? Promise.reject(new Error('no answer'))),
+    );
+    await open(record, client);
+    const button = await screen.findByRole('button', { name: 'Open method.pdf' });
+    const row = within(button.closest('li') ?? document.body);
+    expect(row.getByText('Method statement and risk assessment')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Use method.pdf as')).not.toBeInTheDocument();
+  });
+
+  it('offers_no_change_of_a_permit_that_is_in_use', async () => {
+    await open(permit());
+    expect(await screen.findByText('Nobody is listed yet.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Person')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a file')).not.toBeInTheDocument();
+  });
+
   it('says_work_may_be_done_and_offers_only_what_the_server_lists', async () => {
     await open(permit());
     expect(await screen.findByText('Work may be done under this permit now.')).toBeInTheDocument();
