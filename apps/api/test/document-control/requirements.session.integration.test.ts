@@ -3,6 +3,7 @@ import {
   type ProblemDetails,
   type RequirementBody,
   type RequirementDraft,
+  type RequirementImport,
   type RequirementRevision,
   type RequirementSystems,
 } from '@pm/contracts';
@@ -153,6 +154,27 @@ describe('a draft', () => {
     expect(late.statusCode, late.body).toBe(409);
   });
 
+  it('stays with the discipline it was issued in, after the draft has gone', async () => {
+    await issued('LIM-1', { disciplineCode: 'MEC' });
+
+    // No draft is left to speak for the system: the latest issue does.
+    const moved = await save('electricalLead', 'LIM-1', { disciplineCode: 'ELE' });
+    expect(moved.statusCode, moved.body).toBe(403);
+    await save('designLead', 'LIM-1', { disciplineCode: 'ELE' });
+    const published = await issue('electricalLead', 'LIM-1', { reason: 'Moved to electrical' });
+    expect(published.statusCode, published.body).toBe(403);
+  });
+
+  it('never takes a version that was read before the last issue', async () => {
+    await save('librarian', 'STALE-1');
+    await issue('designLead', 'STALE-1');
+
+    const next = await save('librarian', 'STALE-1');
+    expect(next.json<RequirementDraft>().rowVersion, next.body).toBe(2);
+    const stale = await save('librarian', 'STALE-1', {}, { version: 1 });
+    expect(stale.statusCode, stale.body).toBe(409);
+  });
+
   it('names a section of this project and holds no amount', async () => {
     const section = await save('designLead', 'FA-7', {
       specSectionId: '5ec5ec00-0000-4000-8000-0000000000ff',
@@ -213,6 +235,48 @@ describe('the load of the two files', () => {
       mandatory: false,
     });
     expect(draft.body.certificates).toEqual(BODY.certificates);
+  });
+
+  it('keeps the clauses of a system that only the makers file names', async () => {
+    await save('librarian', 'KEEP-1');
+    await save('librarian', 'KEEP-2');
+
+    const load = await call('librarian', 'POST', '/requirement-drafts/import', {
+      body: {
+        clausesCsv: clauses.replaceAll('CHW-1', 'KEEP-2'),
+        makersCsv: 'system_code,maker\nKEEP-1,Harbour Pumps',
+      },
+    });
+
+    expect(load.statusCode, load.body).toBe(200);
+    expect(load.json<RequirementImport>().systems).toContainEqual({
+      systemCode: 'KEEP-1',
+      clauses: BODY.clauses.length,
+      makers: 1,
+    });
+    const draft = await call('librarian', 'GET', path('KEEP-1'));
+    expect(draft.json<RequirementDraft>().body.clauses).toEqual(BODY.clauses);
+  });
+
+  it('names the system that has a clause or a maker twice', async () => {
+    await save('librarian', 'TWICE-1');
+    const twice = clauses.replaceAll('CHW-1', 'TWICE-1').replace(',3.2,', ',3.1,');
+
+    const load = await call('librarian', 'POST', '/requirement-drafts/import', {
+      body: {
+        clausesCsv: twice,
+        makersCsv: 'system_code,maker\nTWICE-1,Harbour Pumps\nTWICE-1,harbour  pumps',
+      },
+    });
+
+    expect(load.statusCode, load.body).toBe(400);
+    expect(load.json<ProblemDetails>().errors).toEqual([
+      {
+        path: 'clausesCsv.system.TWICE-1',
+        message: 'System TWICE-1: A clause number is there twice.',
+      },
+      { path: 'makersCsv.system.TWICE-1', message: 'System TWICE-1: A maker is there twice.' },
+    ]);
   });
 
   it('writes none of several systems when one has no draft', async () => {
@@ -385,9 +449,11 @@ describe('what is issued, in the database', () => {
         tx.execute(sql`
           insert into requirement_revisions
             (tenant_id, project_id, owner_org_id, system_id, revision_no, name_en, name_ar,
-             discipline_code, spec_section_id, or_equal, basis, reason, issued_by, content_sha256)
+             discipline_code, spec_section_id, or_equal, basis, reason, issued_by, content_sha256,
+             draft_version)
           select tenant_id, project_id, ${MEP}, system_id, 2, name_en, name_ar, discipline_code,
-                 spec_section_id, or_equal, 'correction', 'x', issued_by, content_sha256
+                 spec_section_id, or_equal, 'correction', 'x', issued_by, content_sha256,
+                 draft_version
             from requirement_revisions where system_id = ${systemId}`),
       ),
     ).rejects.toMatchObject({ cause: { code: '23503' } });
