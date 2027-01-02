@@ -11,12 +11,14 @@ import {
   type SealKeyPort,
   sha256Hex,
 } from '@pm/signature-core';
+import { getTableName } from 'drizzle-orm';
 import type { ColumnEncryption } from '../../../platform/crypto/column-encryption.js';
 import type { DataKey } from '../../../platform/crypto/person-data-keys.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { truncateAddress } from '../domain/client-address.js';
 import type { Signer } from '../domain/commit-checks.js';
 import { channelFieldsOf, storedColumnBytes } from '../domain/evidence-bytes.js';
+import { EVIDENCE, type RecordClass } from '../evidence-tables.js';
 import type { Authentication, SignableRecord, SignerDescription } from '../ports.js';
 import type { SignatureRows } from '../signature-commit.repository.js';
 import { SignatureRefusedError } from '../signature.errors.js';
@@ -40,6 +42,8 @@ export interface EvidenceFacts {
   readonly signer: Signer;
   readonly signerDescription: SignerDescription;
   readonly record: SignableRecord;
+  /** Decides which set of evidence tables holds the rows. */
+  readonly recordClass: RecordClass;
   readonly intent: IntentText;
   readonly localeShown: 'en' | 'ar';
   readonly mark: { readonly kind: 'drawn' | 'typed' | 'none'; readonly sha256: string | null };
@@ -57,8 +61,6 @@ export interface EvidenceTools {
   /** The signer's current data key, for the HMACs. */
   readonly dataKey: DataKey;
 }
-
-const DETAIL_TABLE = 'prv_signature_detail';
 
 /** Builds, seals and lays out one signature as the three rows that hold it. */
 export async function buildSignatureRows(
@@ -195,6 +197,8 @@ async function privateRow(
   },
 ) {
   const { client, signer, record, authentication } = facts;
+  // The sealed values are bound to the table that holds the row, or they cannot be opened there.
+  const table = getTableName(EVIDENCE[facts.recordClass].detail);
   const { keyId, keyMaterial: key } = tools.dataKey;
   const id = randomUUID();
   const seal = async (column: string, plaintext: Uint8Array): Promise<Buffer> =>
@@ -202,7 +206,7 @@ async function privateRow(
       await tools.columns.encrypt(tx, {
         subjectId: signer.userId,
         plaintext,
-        binding: { table: DETAIL_TABLE, column, rowId: id },
+        binding: { table, column, rowId: id },
       }),
     );
   const name = canonicalBytes({ ...facts.signerDescription.name });
