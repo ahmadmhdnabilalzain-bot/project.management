@@ -70,6 +70,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.status': { notFreeText: 'CHECK list' },
   'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'drawing_notes.document': {
+    guardedBy: 'DrawingNotesService.save: MoneyGuard.checkAll; a share copies what was saved',
+  },
+  'drawing_notes.file_sha256': { notFreeText: 'A hash the server computes.' },
   'markup_annotations.geometry': { notFreeText: 'Numbers the markup schema checks.' },
   'markup_annotations.kind': { notFreeText: 'A closed list the markup schema checks.' },
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
@@ -221,6 +225,43 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'ncr_cost_deciders.path': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.capa_ref': { notFreeText: 'Allocated by the numbering service.' },
+  'ncr_responses.corrective_action': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncr_responses.decision': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.decision_comment': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
+  'ncr_responses.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.preventive_action': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncr_responses.proposed_disposition': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.root_cause_category': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncr_responses.root_cause_narrative': {
+    guardedBy: 'NcrResponseService.respond: MoneyGuard.checkAll',
+  },
+  'ncrs.category': { guardedBy: 'NcrDraftService create and edit: MoneyGuard.checkAll' },
+  'ncrs.cost_state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.description': { guardedBy: 'NcrDraftService create and edit: MoneyGuard.checkAll' },
+  'ncrs.discipline_code': { notFreeText: 'A trade code of at most 32 letters, digits, _ and -.' },
+  'ncrs.disposition': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.effectiveness_note': {
+    guardedBy: 'NcrCloseService.checkEffectiveness: MoneyGuard.checkAll',
+  },
+  'ncrs.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.no_contract_basis': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.no_contract_reason': {
+    guardedBy: 'NcrCostService.decideWithoutContract: MoneyGuard.checkAll',
+  },
+  'ncrs.rectification_note': { guardedBy: 'NcrResponseService.rectified: MoneyGuard.checkAll' },
+  'ncrs.ref': { notFreeText: 'Allocated by the numbering service.' },
+  'ncrs.severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.source_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'ncrs.void_reason': { guardedBy: 'NcrDraftService.withdraw: MoneyGuard.checkAll' },
   'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.notes': {
     guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',
@@ -541,6 +582,43 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
   'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
+  'deviations.category': { notFreeText: 'CHECK list' },
+  'deviations.conditions': {
+    notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',
+  },
+  'deviations.contract_kind': { notFreeText: 'CHECK keeps it main' },
+  'deviations.decision': { notFreeText: 'CHECK list' },
+  'deviations.description': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
+  'deviations.discipline_code': {
+    guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll',
+  },
+  'deviations.end_reason': { guardedBy: 'DeviationService.end: MoneyGuard.checkAll' },
+  'deviations.lang': { notFreeText: 'CHECK list' },
+  'deviations.no_adjustment_reason': {
+    notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',
+  },
+  'deviations.ref': { notFreeText: 'issued by NumberingService' },
+  'deviations.severity': { notFreeText: 'CHECK list' },
+  'deviations.source_kind': { notFreeText: 'CHECK list' },
+  'deviations.spec_section_ref': {
+    guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll',
+  },
+  'deviations.status': { notFreeText: 'CHECK list' },
+  'deviations.title_ar': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
+  'deviations.title_en': { guardedBy: 'DeviationService.create and edit: MoneyGuard.checkAll' },
+  'variations.cause': { notFreeText: 'CHECK list' },
+  'variations.contract_kind': { notFreeText: 'CHECK keeps it main' },
+  'variations.discipline_code': {
+    guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll',
+  },
+  'variations.description': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
+  'variations.early_warning_served_to': { notFreeText: 'CHECK list' },
+  'variations.lang': { notFreeText: 'CHECK list' },
+  'variations.origin': { notFreeText: 'CHECK list' },
+  'variations.ref': { notFreeText: 'issued by NumberingService' },
+  'variations.status': { notFreeText: 'CHECK list' },
+  'variations.title_ar': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
+  'variations.title_en': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
 };
 
 /**
