@@ -116,6 +116,27 @@ describe('a visit', () => {
     });
   });
 
+  it.each([
+    ['a company that is not on the project', { visitorOrgId: randomUUID() }, 'body.visitorOrgId'],
+    ['a leaving before the arrival', { timeOut: `${TODAY}T04:59:00.000Z` }, 'body.timeOut'],
+  ])('is not rewritten with %s', async (_what, wrong, field) => {
+    const path = `${base()}/${first().id}`;
+
+    const response = await w.call('PUT', path, { ...VISITOR, ...wrong }, first().rowVersion);
+
+    expect(response.statusCode, response.body).toBe(400);
+    expect(response.json<{ errors: { path: string }[] }>().errors[0]?.path).toBe(field);
+  });
+
+  it('is changed by its own company only, which the database holds', async () => {
+    const changed = await w.f.db.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: w.consultant.orgId },
+      (tx) => tx.execute(sql`update dsr_visitors set headcount = 9 where id = ${first().id}`),
+    );
+
+    expect(changed.rowCount).toBe(0);
+  });
+
   it('is rewritten and removed on the version read', async () => {
     report = read(await w.call('POST', base(), { ...VISITOR, visitorOrganisation: 'Lift maker' }));
     const named = (name: string) => {
