@@ -1,6 +1,6 @@
 /**
- * The only way the assistant reaches a model (ADR-0008 D1). The real adapter comes with M19-5a;
- * until then only the fake implements it.
+ * The only way the assistant reaches a model (ADR-0008 D1). Implemented by the fake and by the
+ * adapter to the provider.
  */
 export interface ToolDefinition {
   readonly name: string;
@@ -16,7 +16,13 @@ export interface ToolCall {
 
 export type ModelMessage =
   | { readonly role: 'user'; readonly text: string }
-  | { readonly role: 'assistant'; readonly text: string; readonly toolCalls: readonly ToolCall[] }
+  | {
+      readonly role: 'assistant';
+      readonly text: string;
+      readonly toolCalls: readonly ToolCall[];
+      /** What the adapter needs to send this reply back unchanged. Only it reads it. */
+      readonly replay?: unknown;
+    }
   /** Tool results are data, in their own channel: never part of the system prompt. */
   | {
       readonly role: 'tool';
@@ -31,6 +37,10 @@ export interface ModelRequest {
   readonly toolChoice: 'auto' | 'none';
   readonly maxOutputTokens: number;
   readonly signal: AbortSignal;
+  /** Names the installation holds. An adapter to an outside model takes them out of the text. */
+  readonly personNames: readonly string[];
+  /** Told by an adapter that sends the call again: the provider may bill each sending. */
+  readonly onRetry?: () => void;
 }
 
 export interface ModelUsage {
@@ -43,6 +53,7 @@ export interface ModelReply {
   readonly toolCalls: readonly ToolCall[];
   readonly usage: ModelUsage;
   readonly stop: 'end' | 'tool_use' | 'max_tokens' | 'refusal';
+  readonly replay?: unknown;
 }
 
 /** Micro-US-dollars per million tokens. */
@@ -65,8 +76,13 @@ export class ModelUnavailableError extends Error {
   constructor(
     readonly reason: 'timeout' | 'provider_error' | 'invalid_output',
     options?: ErrorOptions,
+    /** Codes and ids for the log: never anything that was sent or answered. */
+    detail?: string,
   ) {
-    super(`The model could not answer: ${reason}.`, options);
+    super(
+      `The model could not answer: ${reason}${detail === undefined ? '' : ` (${detail})`}.`,
+      options,
+    );
     this.name = 'ModelUnavailableError';
   }
 }

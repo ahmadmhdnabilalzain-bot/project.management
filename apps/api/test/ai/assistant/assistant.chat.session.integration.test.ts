@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ASSISTANT_STATEMENT_VERSION, type AssistantTurnResponse } from '@pm/contracts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeModelAdapter } from '../../../src/modules/assistant/model/fake-model.adapter.js';
 import { AssistantModelSource } from '../../../src/modules/assistant/model/model-source.js';
 import { MODULE_SWITCHES } from '../../../src/platform/modules/module-switches.token.js';
@@ -30,6 +30,7 @@ const MODEL = new FakeModelAdapter(
     { match: /request/i, calls: [{ name: 'list_rfis' }] },
     { match: /submittal/i, calls: [{ name: 'list_submittals' }] },
     { match: /inspection/i, calls: [{ name: 'list_inspections' }] },
+    { match: /progress/i, calls: [{ name: 'progress_overview' }] },
   ],
   { input: 5, output: 25 },
 );
@@ -422,6 +423,90 @@ describe('each party asks (RULINGS 15: a role limited to a trade asks too)', () 
     expect(turn.status).toBe('done');
     expect(turn.answer?.parts.length).toBeGreaterThan(0);
     expect(listed.statusCode, listed.body).toBe(200);
+  });
+});
+
+describe('progress is read only by whom the progress screen answers', () => {
+  it('says that nothing is recorded to a person of the whole project', async () => {
+    const turn = await ask(asker, 'How is progress?');
+
+    expect(turn.answer?.parts.map((part) => part.kind)).toEqual(['nothing_recorded']);
+  });
+
+  it('does not offer it to a person limited to a trade, as the screen refuses them', async () => {
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, asker, 'project_manager');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":["STR"],"locations":"all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    const refused = await (
+      await signedIn(limited)
+    ).request('GET', `/api/v1/projects/${PROJECT}/progress/overview`);
+
+    const turn = await ask(limited, 'How is progress?');
+
+    expect(refused.statusCode).not.toBe(200);
+    expect(turn.answer?.parts).toMatchObject([{ kind: 'notice', code: 'dont_know' }]);
+  });
+});
+
+/** An issued minute the asker's company may read, naming somebody who has no account. */
+async function minutesNaming(person: Person, attendee: string): Promise<void> {
+  const minutesId = randomUUID();
+  const client = await fixture.adminPool.connect();
+  try {
+    await client.query('begin');
+    // The meeting behind the minute is not this test's subject.
+    await client.query('set local session_replication_role = replica');
+    await client.query(
+      `insert into meeting_minutes (id, tenant_id, project_id, owner_org_id, meeting_id,
+         version_no, meeting_ref, held_on, issued_by)
+       values ($1, $2, $3, $4, $5, 1, 'MOM-1', '2026-12-01', $6)`,
+      [minutesId, TENANT, PROJECT, person.organisationId, randomUUID(), person.userId],
+    );
+    await client.query(
+      `insert into meeting_minute_attendees (id, tenant_id, project_id, owner_org_id, minutes_id,
+         organisation_id, person_name, attendance)
+       values ($1, $2, $3, $4, $5, $4, $6, 'present')`,
+      [randomUUID(), TENANT, PROJECT, person.organisationId, minutesId, attendee],
+    );
+    await client.query(
+      `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       values ($1, $2, 'meeting_minutes', $3, $4, 'originator', $4)`,
+      [TENANT, PROJECT, minutesId, person.organisationId],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
+describe('what an outside model would be told to remove', () => {
+  it('names the people of the minutes the asker may read, account or not', async () => {
+    await minutesNaming(asker, 'Yousef Visitor');
+    const complete = vi.spyOn(MODEL, 'complete');
+    try {
+      await ask(asker, 'What is blocked on site?');
+
+      expect(complete.mock.calls[0]?.[0].personNames).toContain('Yousef Visitor');
+    } finally {
+      complete.mockRestore();
+    }
+  });
+
+  it('names every account of the installation, other companies included', async () => {
+    const complete = vi.spyOn(MODEL, 'complete');
+    try {
+      await ask(asker, 'What is blocked on site?');
+
+      const names = complete.mock.calls[0]?.[0].personNames;
+      expect(names).toContain('Person');
+      expect(names?.length).toBeGreaterThan(2);
+    } finally {
+      complete.mockRestore();
+    }
   });
 });
 

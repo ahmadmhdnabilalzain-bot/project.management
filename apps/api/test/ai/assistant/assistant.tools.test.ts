@@ -195,6 +195,7 @@ describe('the fake model', () => {
         toolChoice: 'auto',
         maxOutputTokens: 1,
         signal: new AbortController().signal,
+        personNames: [],
       });
 
     const first = await ask();

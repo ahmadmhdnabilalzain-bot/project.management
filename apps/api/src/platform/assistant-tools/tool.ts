@@ -58,6 +58,8 @@ export interface AssistantTool<Args = unknown> {
   readonly argsSchema: z.ZodType<Args>;
   /** The permissions the screen's own route needs, all of them. */
   readonly requires: readonly Permission[];
+  /** A further rule of the screen's own route that the permissions alone do not carry. */
+  readonly allows?: (context: AskContext) => boolean;
   /** Opens its own short read-only transaction; none is held across a model call (AS-3). */
   read(context: AskContext, args: Args): Promise<ToolReading>;
 }

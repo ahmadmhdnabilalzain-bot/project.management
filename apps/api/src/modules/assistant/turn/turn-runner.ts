@@ -43,6 +43,8 @@ export interface TurnDependencies extends ExecutorDependencies {
    */
   readonly gate: () => Promise<GateInput>;
   readonly model: AssistantModelPort;
+  /** What the adapter to an outside model takes out of the text. */
+  readonly personNames: readonly string[];
   /** Earlier questions of the conversation and what was listed for them, oldest first. */
   readonly history?: readonly ModelMessage[];
   readonly budget: Pick<AiBudgetService, 'reserve' | 'settle' | 'release'>;
@@ -130,17 +132,25 @@ class Conversation {
       toolChoice: this.executor.exhausted ? 'none' : 'auto',
       maxOutputTokens: ASSISTANT_LIMITS.outputTokens,
       signal,
+      personNames: this.deps.personNames,
     };
     let reply: ModelReply | undefined;
+    // A call sent again is booked as often as it was sent.
+    let sendings = 1;
+    const onRetry = (): void => {
+      sendings += 1;
+    };
     try {
-      reply = await Promise.race([this.deps.model.complete(request), aborted]);
+      reply = await Promise.race([this.deps.model.complete({ ...request, onRetry }), aborted]);
     } finally {
       // Sent and never answered: the provider may bill it all the same.
-      if (!reply) this.spent.costMicroUsd += unreportedCostOf(this.deps.model, request);
+      if (!reply) {
+        this.spent.costMicroUsd += sendings * unreportedCostOf(this.deps.model, request);
+      }
     }
     this.spent.inputTokens += reply.usage.inputTokens;
     this.spent.outputTokens += reply.usage.outputTokens;
-    this.spent.costMicroUsd += costOf(this.deps.model.pricing, reply.usage);
+    this.spent.costMicroUsd += sendings * costOf(this.deps.model.pricing, reply.usage);
     return reply;
   }
 
@@ -170,7 +180,12 @@ class Conversation {
       results.push({ callId: call.id, content: await this.read(call) });
     }
     this.messages.push(
-      { role: 'assistant', text: reply.text, toolCalls: reply.toolCalls },
+      {
+        role: 'assistant',
+        text: reply.text,
+        toolCalls: reply.toolCalls,
+        replay: reply.replay,
+      },
       { role: 'tool', results },
     );
   }

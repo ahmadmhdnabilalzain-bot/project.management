@@ -187,6 +187,7 @@ export const PRODUCT_MODULES = {
       'milestone',
       'progress_alert',
       'progress_entry',
+      'progress_figure',
       'progress_verification',
       'progress_weight_set',
     ],
