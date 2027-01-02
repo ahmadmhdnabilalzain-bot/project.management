@@ -15,7 +15,7 @@ const run = (changes: Partial<PayRunPage> = {}): PayRunPage => ({
   returnReason: null,
   lineCount: 1,
   blockedCount: 0,
-  actions: { submit: false, approve: true, return: true },
+  actions: { calculate: false, submit: false, approve: true, return: true },
   lines: [
     {
       workerId: '0190c7a1-0000-7000-8000-0000000000a1',
@@ -117,6 +117,24 @@ describe('the pay run page', () => {
       expect(call.mock.calls.find(([route]) => route.operationId === 'returnPayRun')?.[1]).toEqual(
         expect.objectContaining({ ifMatch: 3, body: { reason: 'Check the days' } }),
       );
+    });
+  });
+
+  it('calculates a month that has no run, with the Ramadan dates typed', async () => {
+    const call = await open(404, ['payroll:view', 'payroll:prepare']);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Calculate' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Ramadan from'), '2027-02-08');
+    await userEvent.click(dialog.getByRole('button', { name: 'Calculate' }));
+    expect(dialog.getByText(/Enter both dates/)).toBeVisible();
+    await userEvent.type(dialog.getByLabelText('Ramadan to'), '2027-02-28');
+    await userEvent.click(dialog.getByRole('button', { name: 'Calculate' }));
+
+    await waitFor(() => {
+      expect(
+        call.mock.calls.find(([route]) => route.operationId === 'calculatePayRun')?.[1]?.body,
+      ).toEqual({ ramadan: [{ from: '2027-02-08', to: '2027-02-28' }], expectedRowVersion: null });
     });
   });
 

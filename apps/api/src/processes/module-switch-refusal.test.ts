@@ -6,7 +6,7 @@ import { startRelayProcess } from './relay-process.js';
 import { startWorkerProcess } from './worker-process.js';
 
 /** The refusal comes before anything connects, so only the switches and the consumers are read. */
-const moduleSwitches = switchesWithOff('attendance');
+const moduleSwitches = switchesWithOff('attendance', 'payroll');
 const consumers = [{ name: 'gate-log', module: 'attendance' }] as unknown as ConsumerDefinition[];
 const refusal = /"attendance" cannot be switched off: consumer "gate-log"/;
 

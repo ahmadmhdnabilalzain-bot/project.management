@@ -1,92 +1,28 @@
-import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PayRunStore } from '../src/modules/payroll/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
-import type { Database } from '../src/platform/database/database.js';
-import {
-  Browser,
-  closeAuthApps,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type Member, type Company, type PayWorld, startPayWorld } from './support/pay-company.js';
 import { blockedLine, calculation, linesFor, MONTH, payLine } from './support/pay-run-fixture.js';
-import { type Person, seatsOn } from './support/seats.js';
 
 /**
  * A company's pay run through real sign-ins (design payroll.md sections 1 and 9): the company's own
  * payroll people read it and take its steps, a second person approves, and no other company, the
  * host included, learns that it exists.
  */
-let fixture: MigratedPostgres;
-let database: Database;
-let app: StartedAuthApp;
-let people: ReturnType<typeof seatsOn>;
+let world: PayWorld;
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
+const run: PayWorld['run'] = (text, values) => world.run(text, values);
+const member: PayWorld['member'] = (...args) => world.member(...args);
+const company: PayWorld['company'] = (names) => world.company(names);
 
-const run = <Row extends Record<string, unknown> = Record<string, unknown>>(
-  text: string,
-  values: unknown[] = [],
-) => fixture.adminPool.query<Row>(text, values);
-
-interface Member {
-  readonly person: Person;
-  readonly browser: Browser;
-}
-
-const grant = (userId: string, role: string) =>
-  run(
-    `insert into organisation_member_roles (tenant_id, membership_id, role_key)
-     select tenant_id, id, $2 from memberships where user_id = $1`,
-    [userId, role],
-  );
-
-/** A person of a new company, or a colleague of `of`, holding `roles` in the company, signed in. */
-async function member(roles: string[], of?: Member): Promise<Member> {
-  const person =
-    of === undefined
-      ? await people.seat(PROJECT)
-      : await people.colleague(PROJECT, of.person, 'site_engineer');
-  for (const role of roles) await grant(person.userId, role);
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return { person, browser };
-}
-
-interface Company {
-  readonly org: string;
-  readonly hr: Member;
-  readonly finance: Member;
-  readonly workers: { workerId: string }[];
-}
-
-async function company(names: readonly string[]): Promise<Company> {
-  const hr = await member(['contractor_hr']);
-  const org = hr.person.organisationId;
-  const finance = await member(['finance_manager'], hr);
-  const workers: { workerId: string }[] = [];
-  for (const name of names) {
-    const { rows } = await run<{ id: string }>(
-      `insert into worker (tenant_id, owner_org_id, employer_org_id, full_name)
-       values ($1, $2, $2, $3) returning id`,
-      [TENANT, org, name],
-    );
-    workers.push({ workerId: rows[0]?.id ?? '' });
-  }
-  return { org, hr, finance, workers };
-}
-
-/** What the calculation slice will do: keep the month's figures for the company. */
+/** The month's figures as given, kept for the company without the gate records behind them. */
 async function calculated(of: Company, line = payLine(), actor = of.hr): Promise<void> {
-  const store = new PayRunStore(app.app.get(ColumnEncryption), new AuditWriter());
-  await database.withScope({ tenantId: TENANT, partyOrgId: of.org }, (tx) =>
+  const store = new PayRunStore(world.app.app.get(ColumnEncryption), new AuditWriter());
+  await world.database.withScope({ tenantId: world.tenantId, partyOrgId: of.org }, (tx) =>
     store.save(
       tx,
-      { tenantId: TENANT, ownerOrgId: of.org, actorUserId: actor.person.userId },
+      { tenantId: world.tenantId, ownerOrgId: of.org, actorUserId: actor.person.userId },
       calculation(linesFor(of.workers, line)),
     ),
   );
@@ -97,13 +33,7 @@ const url = (org: string, rest = '') => `/api/v1/organisations/${org}/pay-runs/$
 const get = (who: Member, org: string, query = '') => who.browser.request('GET', url(org, query));
 
 const step = (who: Member, org: string, verb: string, version: number, body?: object) =>
-  who.browser.request(
-    'POST',
-    url(org, `/${verb}`),
-    { 'x-pm-csrf': '1', origin: ORIGIN, 'if-match': `"${String(version)}"` },
-    undefined,
-    body,
-  );
+  world.send(who, 'POST', url(org, `/${verb}`), body, { 'if-match': `"${String(version)}"` });
 
 interface Run {
   status: string;
@@ -116,25 +46,10 @@ interface Run {
 }
 
 beforeAll(async () => {
-  fixture = await startMigratedPostgres();
-  database = fixture.createAppDatabase(4);
-  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Tower')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  people = seatsOn(run, TENANT);
-  const keys = {
-    CRYPTO_KEY_PROVIDER: 'development',
-    CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
-  };
-  app = await startAuthApp(keys, undefined, database);
+  world = await startPayWorld();
 });
 
-afterAll(async () => {
-  await closeAuthApps();
-  await fixture.stop();
-});
+afterAll(() => world.stop());
 
 describe('reading a pay run', () => {
   it('shows the company its lines by page, and records that they were read', async () => {
@@ -205,7 +120,12 @@ describe('the steps of a pay run', () => {
       'Check days',
     ]);
     expect(again.returnReason).toBeNull();
-    expect(waiting.actions).toEqual({ submit: false, approve: true, return: true });
+    expect(waiting.actions).toEqual({
+      calculate: false,
+      submit: false,
+      approve: true,
+      return: true,
+    });
     expect(approved.status).toBe('approved');
     const reasons = await run<{ found: number }>(
       `select count(*)::int as found from audit_event where audit_event::text like '%Check days%'`,

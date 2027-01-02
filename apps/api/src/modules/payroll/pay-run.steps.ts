@@ -4,7 +4,7 @@
  * of the states and the second person again.
  */
 import { PAYROLL_PROBLEM_CODES, type PayrollProblemCode } from '@pm/contracts';
-import type { PayRunStatus } from './vocabulary.js';
+import { type PayRunStatus, RECALCULABLE_STATUSES } from './vocabulary.js';
 
 export const PAY_RUN_STEPS = ['submit', 'approve', 'return'] as const;
 export type PayRunStep = (typeof PAY_RUN_STEPS)[number];
@@ -14,6 +14,10 @@ export const STEP_PERMISSIONS = {
   approve: 'payroll:approve',
   return: 'payroll:approve',
 } as const;
+
+/** Whether the figures may be worked out again; the database holds the same. */
+export const mayRecalculate = (status: PayRunStatus): boolean =>
+  (RECALCULABLE_STATUSES as readonly string[]).includes(status);
 
 const FROM: Readonly<Record<PayRunStep, PayRunStatus>> = {
   submit: 'calculated',
@@ -26,6 +30,8 @@ export interface RunForStep {
   readonly calculatedBy: string | null;
   readonly submittedBy: string | null;
   readonly blockedLines: number;
+  /** The person has entered pay terms of somebody on the run. */
+  readonly changedTerms: boolean;
 }
 
 /** Why the step is refused to this person, or nothing when it may be taken. */
@@ -38,7 +44,7 @@ export function stepRefusal(
   if (step === 'submit' && run.blockedLines > 0) {
     return PAYROLL_PROBLEM_CODES.payRunHasBlockedLines;
   }
-  const prepared = userId === run.calculatedBy || userId === run.submittedBy;
+  const prepared = userId === run.calculatedBy || userId === run.submittedBy || run.changedTerms;
   if (step === 'approve' && prepared) return PAYROLL_PROBLEM_CODES.payRunSecondPerson;
   return undefined;
 }

@@ -58,7 +58,7 @@ describe('defineConsumer', () => {
   it('refuses to start while a module that owns a consumer is switched off', () => {
     const consumer = defineConsumer(spec({ module: 'quality' }));
     const off = createModuleSwitches({ name: 'test', disabledModules: () => ['quality'] });
-    const on = createModuleSwitches({ name: 'test', disabledModules: () => ['attendance'] });
+    const on = createModuleSwitches({ name: 'test', disabledModules: () => ['chat'] });
     expect(() => {
       assertNoWorkForDisabledModules([consumer], off);
     }).toThrow(new RegExp(`"quality" cannot be switched off: consumer "${consumer.name}"`));

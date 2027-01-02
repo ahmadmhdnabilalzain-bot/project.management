@@ -46,8 +46,11 @@ describe('the client folder at startup', () => {
   });
 
   it("switches off the modules of the client's list", () => {
-    const config = loadConfig({ ...environment, CLIENT_DIR: clientDir(modules('attendance')) });
-    expect(config.moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
+    const config = loadConfig({
+      ...environment,
+      CLIENT_DIR: clientDir(modules('attendance', 'payroll')),
+    });
+    expect(config.moduleSwitches.disabled).toEqual(['attendance', 'payroll', 'regulations']);
   });
 
   it('refuses a list in both the folder and MODULES_DISABLED, rather than pick one', () => {
@@ -72,9 +75,10 @@ describe('the client folder at startup', () => {
   });
 
   it('gives the relay and the worker the same list as the API', () => {
-    const CLIENT_DIR = clientDir(modules('attendance'));
+    const CLIENT_DIR = clientDir(modules('attendance', 'payroll'));
     expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual([
       'attendance',
+      'payroll',
       'regulations',
     ]);
     expect(() => processModuleSwitches({ CLIENT_DIR }, 'quality')).toThrow(ConfigValidationError);

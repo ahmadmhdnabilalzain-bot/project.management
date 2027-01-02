@@ -1,7 +1,7 @@
 /** The routes of a company's pay run. Company routes: only roles held in the company count. */
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
-import { payRunPageSchema, payRunSchema } from './schemas.js';
+import { payPersonSchema, payProfilePageSchema, payRunPageSchema, payRunSchema } from './schemas.js';
 
 const problem = (description: string) => ({
   description,
@@ -38,6 +38,20 @@ export const payRunRoutes = {
       404: problem('No run for this month, or not your company.'),
     },
   }),
+  calculate: defineRoute({
+    operationId: 'calculatePayRun',
+    method: 'post',
+    path: `${RUN}/calculate`,
+    summary: "Work out the month from pay terms and gate records, replacing the run's lines",
+    tags,
+    responses: {
+      200: { description: 'The run.', schema: payRunSchema },
+      409: problem('STALE_VERSION.'),
+      422: problem(
+        'PAY_RUN_NOBODY_TO_PAY, PAY_RUN_TOO_MANY_RECORDS, PAY_RULES_UNVERIFIED or PAY_RUN_STEP_NOT_ALLOWED.',
+      ),
+    },
+  }),
   submit: step(
     'submit',
     'submitPayRun',
@@ -59,3 +73,30 @@ export const payRunRoutes = {
 };
 
 export const PAY_RUN_ROUTES = Object.values(payRunRoutes);
+
+const PROFILES = '/v1/organisations/{organisationId}/pay-profiles';
+
+export const payProfileRoutes = {
+  list: defineRoute({
+    operationId: 'listPayProfiles',
+    method: 'get',
+    path: PROFILES,
+    summary: "The company's own workers with their newest pay terms (keyset pagination)",
+    tags,
+    responses: { 200: { description: 'A page of workers.', schema: payProfilePageSchema } },
+  }),
+  save: defineRoute({
+    operationId: 'savePayProfile',
+    method: 'put',
+    path: `${PROFILES}/{workerId}`,
+    summary: 'Add a revision of the pay terms of a worker; earlier revisions stay',
+    tags,
+    responses: {
+      200: { description: 'The worker with the new terms.', schema: payPersonSchema },
+      409: problem('STALE_VERSION.'),
+      422: problem('PAY_PROFILE_NOT_OWN_WORKER.'),
+    },
+  }),
+};
+
+export const PAY_PROFILE_ROUTES = Object.values(payProfileRoutes);

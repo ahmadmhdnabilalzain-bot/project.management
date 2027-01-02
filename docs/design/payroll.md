@@ -187,8 +187,9 @@ stateDiagram-v2
 - **Second person:** the approver is never the preparer, and never the one who submits the file.
   A company may require three different people. The database refuses the same person, not only
   the screen.
-- **Whoever changed a pay profile or bank account** of a person on the run during its month does
-  not approve it. Slice 6 enforces this in the database, which needs who and when on both records.
+- **Whoever entered a pay profile or bank account** of a person on the run does not approve it,
+  however long before the month: terms entered early still decide what is paid. Slice 6 enforces
+  this in the database, which needs who entered both records.
 - One open run per company and month. A run freezes its inputs: pay profiles, days, leave,
   deductions and the **rule pack id, version and content hash**.
 - A line is `ready`, `blocked` (with every reason by name and a link) or `left out` (by a person,

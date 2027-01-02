@@ -1,4 +1,6 @@
 import {
+  type CalculatePayRun,
+  calculatePayRunSchema,
   type PayRun,
   type PayRunPage,
   type PayRunQuery,
@@ -25,6 +27,7 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/i
 import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { PayCalculationService } from './pay-calculation.service.js';
 import { companyPayResource, payActorOf } from './pay-run.actor.js';
 import { PayRunService } from './pay-run.service.js';
 import { type PayRunStep, STEP_PERMISSIONS } from './pay-run.steps.js';
@@ -34,7 +37,10 @@ const monthPipe = new ZodValidationPipe(payMonthParamSchema);
 /** HTTP transport for a company's pay run. Every route is a company route. */
 @Controller()
 export class PayRunController {
-  constructor(@Inject(PayRunService) private readonly runs: PayRunService) {}
+  constructor(
+    @Inject(PayRunService) private readonly runs: PayRunService,
+    @Inject(PayCalculationService) private readonly calculations: PayCalculationService,
+  ) {}
 
   @Route(payRunRoutes.get)
   @CompanyRoute()
@@ -54,6 +60,21 @@ export class PayRunController {
         .replace('{month}', month);
       reply.header('link', nextLink(path, { limit, cursor: nextCursor }));
     }
+    reply.header('etag', formatRowVersionEtag(run.rowVersion));
+    return run;
+  }
+
+  @Route(payRunRoutes.calculate)
+  @HttpCode(200)
+  @CompanyRoute()
+  @RequirePermission('payroll:prepare', companyPayResource)
+  async calculate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('month', monthPipe) month: string,
+    @Body(new ZodValidationPipe(calculatePayRunSchema)) body: CalculatePayRun,
+  ): Promise<PayRun> {
+    const run = await this.calculations.calculate(payActorOf(request), month, body);
     reply.header('etag', formatRowVersionEtag(run.rowVersion));
     return run;
   }

@@ -63,7 +63,7 @@ describe('the client folder in the relay and the worker', () => {
   const dir = mkdtempSync(join(tmpdir(), 'client-'));
   writeFileSync(
     join(dir, 'modules.json'),
-    JSON.stringify({ schemaVersion: 1, disabled: ['attendance'] }),
+    JSON.stringify({ schemaVersion: 1, disabled: ['attendance', 'payroll'] }),
   );
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -73,7 +73,7 @@ describe('the client folder in the relay and the worker', () => {
     ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
     ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
   ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
-    expect(load().moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
+    expect(load().moduleSwitches.disabled).toEqual(['attendance', 'payroll', 'regulations']);
   });
 });
 

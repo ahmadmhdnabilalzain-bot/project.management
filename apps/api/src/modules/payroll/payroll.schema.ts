@@ -162,6 +162,78 @@ export const payLines = pgTable(
 ).enableRLS();
 
 /**
+ * The pay terms of one worker, as revisions that are only ever added: who changed what and when
+ * stays on the record, and the second person of a run is checked against it. The wage is sealed
+ * under the person's data key; no amount is a column.
+ */
+export const payProfiles = pgTable(
+  'pay_profile',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: tenantIdColumn(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    employerOrgId: uuid('employer_org_id').notNull(),
+    workerId: uuid('worker_id').notNull(),
+    /** `person_record.id`: whose data key seals the wage. */
+    personId: uuid('person_id').notNull(),
+    revision: integer('revision').notNull(),
+    /** The first day of the month these terms start with. */
+    effectiveFrom: date('effective_from').notNull(),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date'),
+    dailyMinutes: integer('daily_minutes').notNull(),
+    /** ISO weekday of the weekly rest day. */
+    restDay: integer('rest_day').notNull(),
+    shiftWorker: boolean('shift_worker').notNull(),
+    unpaidBreakMinutes: integer('unpaid_break_minutes').notNull(),
+    sealed: bytea('sealed').notNull(),
+    /** Random; goes into the audit log's hash of the wage, so that no wage can be guessed. */
+    traceSalt: text('trace_salt').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    // Two people saving at once: one revision number, so one of them is told to look again.
+    unique('pay_profile_revision_unique').on(
+      table.tenantId,
+      table.ownerOrgId,
+      table.workerId,
+      table.revision,
+    ),
+    foreignKey({
+      name: 'pay_profile_person_fk',
+      columns: [
+        table.tenantId,
+        table.ownerOrgId,
+        table.employerOrgId,
+        table.workerId,
+        table.personId,
+      ],
+      foreignColumns: [
+        personRecords.tenantId,
+        personRecords.ownerOrgId,
+        personRecords.employerOrgId,
+        personRecords.workerId,
+        personRecords.id,
+      ],
+    }),
+    check('pay_profile_own_employee', sql`${table.employerOrgId} = ${table.ownerOrgId}`),
+    check('pay_profile_revision_positive', sql`${table.revision} > 0`),
+    check('pay_profile_month_first_day', sql`extract(day from ${table.effectiveFrom}) = 1`),
+    check(
+      'pay_profile_dates_ordered',
+      sql`${table.endDate} is null or ${table.endDate} >= ${table.startDate}`,
+    ),
+    check('pay_profile_daily_minutes', sql`${table.dailyMinutes} between 60 and 720`),
+    check('pay_profile_rest_day', sql`${table.restDay} between 1 and 7`),
+    check('pay_profile_break', sql`${table.unpaidBreakMinutes} between 0 and 180`),
+    check('pay_profile_sealed_size', sql`octet_length(${table.sealed}) between 30 and 2000`),
+    check('pay_profile_salt', sql`${table.traceSalt} ~ '^[0-9a-f]{64}$'`),
+    ...holderPolicies(table),
+  ],
+).enableRLS();
+
+/**
  * The lines of a run as they were when it was marked sent to the bank. A rejection lets the run be
  * worked out again, which replaces its lines; these stay. Written by a trigger, never changed.
  */

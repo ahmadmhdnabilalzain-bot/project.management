@@ -53,5 +53,17 @@
     "daily_overtime": "Daily overtime limit",
     "three_weeks": "Three-week working limit",
     "night_on_rest_day": "Night work on a rest day"
+  },
+  "calculateFailed": "Nothing was calculated",
+  "calculate": {
+    "open": "Calculate",
+    "again": "Calculate again",
+    "title": "Calculate the month",
+    "description": "The figures are worked out from your pay terms and the gate records. If part of the month is in Ramadan, enter those dates.",
+    "from": "Ramadan from",
+    "to": "Ramadan to",
+    "cancel": "Cancel",
+    "confirm": "Calculate",
+    "dates": "Enter both dates, the first not after the last."
   }
 }

@@ -12,6 +12,7 @@ import {
 } from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { CalculateButton } from './calculate-button';
 import { currentMonth } from './month';
 import { PayLines } from './pay-lines';
 import { usePayRun, usePayRunStep, type PayRunStep } from './queries';
@@ -51,7 +52,10 @@ function Month({ month }: { readonly month: string }) {
   if (run === undefined) {
     // "No run yet" and "not yours" are answered alike.
     return isRefusal(payRun.error) ? (
-      <EmptyState headingLevel={2} title={t('empty')} />
+      <>
+        <EmptyState headingLevel={2} title={t('empty')} />
+        {payRun.mayPrepare && <CalculateButton month={month} rowVersion={null} />}
+      </>
     ) : (
       <ErrorState
         title={t('loadFailed')}
@@ -91,6 +95,7 @@ function Month({ month }: { readonly month: string }) {
         <ErrorState title={t('stepFailed')} error={step.error} headingLevel={2} />
       )}
       <div className="flex flex-wrap gap-2">
+        {run.actions.calculate && <CalculateButton month={month} rowVersion={run.rowVersion} />}
         {run.actions.submit && (
           <Button
             disabled={step.isPending || payRun.isMixed}

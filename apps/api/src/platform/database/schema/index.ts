@@ -167,7 +167,12 @@ export {
 } from '../../../modules/forms/persistence/schema/form-submissions.schema.js';
 export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
-export { payLines, payLinesSent, payRuns } from '../../../modules/payroll/payroll.schema.js';
+export {
+  payLines,
+  payLinesSent,
+  payProfiles,
+  payRuns,
+} from '../../../modules/payroll/payroll.schema.js';
 export {
   complianceSettings,
   documentRequirements,
