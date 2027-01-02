@@ -6,6 +6,7 @@ import {
   bookingAllows,
   isCancellable,
   outcomeAllowed,
+  isValidSlot,
   takesNewAttempt,
   type Slot,
 } from './domain/rules.js';
@@ -19,6 +20,7 @@ export interface ActingOn {
   /** The place and the work package are fixed once a request has been sent. */
   readonly isFirstAttempt: boolean;
   readonly latestSlot: Slot | undefined;
+  readonly now: Date;
   readonly may: (permission: Permission) => boolean;
 }
 
@@ -29,6 +31,11 @@ export function actionsFor(on: ActingOn): InspectionAction[] {
   const inspects = on.isInspector && may('wir:inspect');
   const books = (action: 'accept' | 'propose' | 'confirm' | 'request'): boolean => {
     if (status !== 'submitted') return false;
+    // Agreeing takes the times as they stand, which the booking refuses once they have begun.
+    const agrees = action === 'accept' || action === 'confirm';
+    const isPast =
+      latestSlot !== undefined && !isValidSlot(latestSlot.startsAt, latestSlot.endsAt, on.now);
+    if (agrees && isPast) return false;
     const side = bookingAllows(action, latestSlot);
     return side === 'requester' ? edits : side === 'inspector' && inspects && !on.isSender;
   };
@@ -36,6 +43,10 @@ export function actionsFor(on: ActingOn): InspectionAction[] {
     edit: edits && status === 'draft',
     move: edits && status === 'draft' && on.isFirstAttempt,
     answer: (edits && status === 'draft') || (inspects && status === 'scheduled'),
+    // The same sides and states as the upload admits (`inspection.files.ts`).
+    attach:
+      (edits && status === 'draft') ||
+      (inspects && (status === 'submitted' || status === 'scheduled')),
     submit: requester && status === 'draft' && may('wir:submit'),
     accept: books('accept'),
     propose: books('propose'),

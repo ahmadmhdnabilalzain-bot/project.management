@@ -21,6 +21,14 @@ export abstract class AttachmentAccessPolicy {
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
   ): Promise<boolean>;
+  /** Of a list of files of one record type, those `mayReadFile` would allow. */
+  abstract readableFiles<F extends { readonly id: string }>(
+    caller: AttachmentCaller,
+    recordType: string,
+    files: readonly F[],
+  ): Promise<F[]>;
+  /** Whether the list of a record of this type leaves out what `mayReadFile` refuses. */
+  abstract listsReadableOnly(recordType: string): boolean;
   /**
    * For a grant-protected record only: throws unless its module lets this company add a file now.
    * Run it in the transaction that writes the row; it locks the parent.

@@ -74,3 +74,17 @@ export const actionNotOpen = (): DomainError =>
     422,
     'The action is not in a state that takes this.',
   );
+
+export const materialApprovalEnded = (): DomainError =>
+  new DomainError(
+    QUALITY_PROBLEM_CODES.mirMasNotApproved,
+    422,
+    'The named material submittal is no longer approved: reject the delivery or send it back.',
+  );
+
+export const materialMismatch = (): DomainError =>
+  new DomainError(
+    QUALITY_PROBLEM_CODES.mirMasMismatch,
+    422,
+    'The delivery is not the approved material: reject it or send it back for a new approval.',
+  );

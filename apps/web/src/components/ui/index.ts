@@ -40,6 +40,7 @@ export {
   PlusIcon,
   MenuIcon,
   MoreIcon,
+  PackageIcon,
   PersonIcon,
   ResponsibilityIcon,
   ProgressIcon,

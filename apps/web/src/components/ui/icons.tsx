@@ -62,6 +62,16 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A delivered package: material. */
+export function PackageIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m3 7 9-4 9 4v10l-9 4-9-4z" />
+      <path d="m3 7 9 4 9-4M12 11v10" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

@@ -67,6 +67,7 @@ export function inspection(changes: Partial<InspectionDetail> = {}): InspectionD
     ownerName: CONTRACTOR,
     counterpartOrgId: id(4),
     counterpartName: CONSULTANT,
+    attemptId: '0190c7a1-0000-7000-8000-00000000d001',
     attemptNo: 1,
     scheduledFor: '2027-01-05T05:00:00.000Z',
     rowVersion: 4,
@@ -122,3 +123,28 @@ export const summary = (record: InspectionDetail): InspectionSummary => ({
   scheduledFor: record.scheduledFor,
   rowVersion: record.rowVersion,
 });
+
+export const DELIVERY: NonNullable<InspectionDetail['material']> = {
+  materialSubmittalId: id(30),
+  submittal: { ref: 'MT1-MAS-ST-0004', mayOpen: true },
+  noMasReason: null,
+  brand: 'Al Noor',
+  model: null,
+  batchOrHeatNo: null,
+  quantity: 12.5,
+  uom: 'm3',
+  poRef: 'PO-7',
+  deliveryRef: null,
+  damageFound: false,
+  damageNotes: null,
+};
+
+export const MATERIAL_CHOICES: InspectionChoices = {
+  ...CHOICES,
+  materialSubmittals: [
+    { id: id(30), ref: 'MT1-MAS-ST-0004', titleEn: 'Washed sand', titleAr: null, revisionNo: 2 },
+  ],
+};
+
+export const materialInspection = (changes: Partial<InspectionDetail> = {}): InspectionDetail =>
+  inspection({ ref: 'MT1-MIR-ST-0003', material: DELIVERY, ...changes });

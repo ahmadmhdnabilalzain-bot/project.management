@@ -215,8 +215,16 @@ const WITH_SCOPE_CALLERS = [
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
   'modules/quality/ncr/ncr.controller.ts',
   'modules/quality/ncr/ncr-cost.controller.ts',
-  // Work inspections: the scope of the request, as the guard built it from the seat.
+  // Inspections and external records: the scope of the request, as the guard built it from the
+  // seat. The two inspection controllers add the principal's organisation for the file sets.
+  'modules/quality/external-records/external-record.attachments.ts',
+  'modules/quality/external-records/external-record.controller.ts',
   'modules/quality/inspections/inspection.controller.ts',
+  // Files of an attempt (class GRT): the scope the attachment policy passes, with the principal's
+  // organisation.
+  'modules/quality/inspections/inspection.files.ts',
+  'modules/quality/inspections/inspection.http.ts',
+  'modules/quality/inspections/material-inspection.controller.ts',
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
   'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',
@@ -303,6 +311,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // Shares the files of sent inspections with a consultant that became active: one scope per active
+  // company of the project the signed event names, each only for the requests that company raised.
+  'modules/quality/inspections/readers-on-activation.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -314,6 +325,10 @@ const PARTY_BINDING_FILES = [
   // The provisioning of the hosted demo, as above.
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
+  // Binds the organisation of the authenticated principal, never one from the request.
+  'modules/quality/inspections/inspection.http.ts',
+  // Passes on the company the attachment service took from the principal.
+  'modules/quality/inspections/inspection.files.ts',
   'platform/database/scope-transaction.ts',
   // The assistant: the seat scope the factory built, typed and passed on; the company a
   // conversation is stored for is read from it, never from the request.
@@ -405,6 +420,7 @@ const PARTY_BINDING_FILES = [
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/quality/external-records/external-record.attachments.ts',
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',
@@ -472,6 +488,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Acts as each company that raised an inspection: only it may pass that request's files on.
+  'modules/quality/inspections/readers-on-activation.consumer.ts',
 ];
 
 /**

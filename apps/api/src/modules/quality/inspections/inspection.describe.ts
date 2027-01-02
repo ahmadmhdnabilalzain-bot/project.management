@@ -1,3 +1,4 @@
+import { INSPECTION_PAGES } from '@pm/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import {
@@ -11,7 +12,10 @@ import type { DescribeRecords, RecordPresentation } from '../../platform/notific
 import { seatReader } from '../../platform/notifications/seat-reader.js';
 import { visibilityOf } from './inspection.access.js';
 
-const TYPE_LABELS = { en: 'Work inspection', ar: 'معاينة أعمال' } as const;
+const TYPES = {
+  work: { en: 'Work inspection', ar: 'معاينة أعمال' },
+  material: { en: 'Material inspection', ar: 'معاينة مواد' },
+} as const;
 
 /**
  * The content port of inspections for notifications: a request is shown to a reader only if their
@@ -53,13 +57,13 @@ export function describeInspections(
         )
         .map((row) => {
           const presentation: RecordPresentation = {
-            typeLabel: TYPE_LABELS[locale],
+            typeLabel: TYPES[row.request.kind][locale],
             reference: row.request.ref,
             projectName: row.projectName,
             title: (locale === 'ar' ? (row.placeAr ?? row.place) : row.place) ?? row.request.ref,
             status: row.request.status,
             dueDate: null,
-            deepLink: `/projects/${projectId}/quality/inspections/${row.request.id}`,
+            deepLink: `/projects/${projectId}/quality/${INSPECTION_PAGES[row.request.kind]}/${row.request.id}`,
           };
           return [row.request.id, presentation] as const;
         });

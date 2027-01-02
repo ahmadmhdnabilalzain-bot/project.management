@@ -12,12 +12,15 @@ import type {
 import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/workflow/index.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { InspectionStatus, WorkflowDecisionOutcome } from '@pm/contracts';
+import { isMatchItem } from './checklist.port.js';
 import { outcomeAllowed, unanswered } from './domain/rules.js';
 import {
   actionsNeeded,
   checklistIncomplete,
   inspectionForbidden,
   inspectionNotFound,
+  materialApprovalEnded,
+  materialMismatch,
   noInspector,
   notBookable,
 } from './inspection.errors.js';
@@ -119,6 +122,14 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
         })),
       );
       if (missing.length > 0) throw checklistIncomplete(missing);
+      // R-11: material that is not what was approved cannot be approved, only sent back.
+      if (request.kind === 'material' && (await this.isOtherMaterial(tx, attempt.id))) {
+        throw materialMismatch();
+      }
+      // A later rejection ends an approval, also one named before it (ruling).
+      if (request.kind === 'material' && (await this.namesEndedApproval(tx, request))) {
+        throw materialApprovalEnded();
+      }
     }
     const drafted = await this.repository.actions(tx, attempt.id);
     if (status === 'approved_with_comments') {
@@ -141,6 +152,20 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
   /** Everything a close means was written with the decision, or by the cancel that asked for it. */
   onClosed(_tx: TenantTransaction, _event: ClosedEvent): Promise<undefined> {
     return Promise.resolve(undefined);
+  }
+
+  private async isOtherMaterial(tx: TenantTransaction, attemptId: string): Promise<boolean> {
+    const items = await this.repository.items(tx, attemptId);
+    return items.some((item) => isMatchItem(item.itemKey) && item.inspectorAnswer === 'no');
+  }
+
+  private async namesEndedApproval(
+    tx: TenantTransaction,
+    request: { readonly id: string; readonly projectId: string },
+  ): Promise<boolean> {
+    const named = (await this.repository.material(tx, request.id))?.materialSubmittalId;
+    if (named == null) return false;
+    return this.repository.approvalHasEnded(tx, request.projectId, named);
   }
 
   private async current(tx: TenantTransaction, id: string) {

@@ -54,7 +54,7 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
       return {
         ids: await repository.matchingIds(tx, projectId, reach, match),
         read: async (ids) => {
-          const rows = await repository.list(tx, projectId, reach, { ids }, ids.length);
+          const rows = await repository.list(tx, projectId, reach, { kind: 'work', ids }, ids.length);
           if (rows.length === 0) return [];
           const attempts = await repository.attemptsOf(
             tx,
