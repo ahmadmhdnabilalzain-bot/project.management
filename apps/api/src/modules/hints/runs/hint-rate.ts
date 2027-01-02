@@ -8,16 +8,17 @@ export const RUNS_PER_USER_PER_HOUR = 20;
 
 const hourOf = (now: Date): Date => new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
 
-/** Gives back a place that no run was made with. `now` is the time it was taken at. */
+/** Gives back places that no run was made with. `now` is the time they were taken at. */
 export async function returnRunAllowance(
   database: Pick<Database, 'withTenant'>,
   person: { readonly tenantId: string; readonly userId: string },
   now: Date,
+  places = 1,
 ): Promise<void> {
   await database.withTenant(person.tenantId, (tx) =>
     tx
       .update(aiHintRateWindows)
-      .set({ runs: sql`${aiHintRateWindows.runs} - 1` })
+      .set({ runs: sql`${aiHintRateWindows.runs} - ${places}` })
       .where(
         and(
           eq(aiHintRateWindows.tenantId, person.tenantId),

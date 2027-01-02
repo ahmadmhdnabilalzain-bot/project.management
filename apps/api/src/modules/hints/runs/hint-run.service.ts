@@ -23,11 +23,12 @@ import {
   HintSubjectStateError,
 } from '../hints.errors.js';
 import type { HintAccess } from '../hints.resources.js';
-import { aiHintClauseRefs, aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
+import { aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
 import { type HintGateDependencies, hintsAreOn, MAX_HINT_FILE_BYTES } from './hint-gates.js';
 import { latestRun, ONE_ACTIVE_RUN } from './hint-run.queries.js';
 import { returnRunAllowance, takeRunAllowance } from './hint-rate.js';
+import { hintViews, readable, runView } from './hint-run.views.js';
 import { QUEUED_RESERVATION_SECONDS } from './hint-reservation.js';
 
 const OUTPUT_TOKENS_ASSUMED = 4_000;
@@ -50,20 +51,16 @@ export interface HintRunDependencies extends HintGateDependencies {
   readonly logger: Pick<PinoLogger, 'info'>;
 }
 
-type RunRow = typeof aiHintRuns.$inferSelect;
-type HintRow = typeof aiHints.$inferSelect;
+interface NewRun {
+  readonly id: string;
+  readonly projectId: string;
+  readonly submittalRevisionId: string;
+  readonly attachmentId: string;
+  readonly mode: HintRunMode;
+  readonly checkIds: string[];
+}
 
-const runView = (row: RunRow): HintRun => ({
-  id: row.id,
-  submittalRevisionId: row.submittalRevisionId,
-  attachmentId: row.attachmentId,
-  mode: row.mode,
-  status: row.status,
-  unavailableReason: row.unavailableReason,
-  hintCount: row.hintCount,
-  requestedAt: row.createdAt.toISOString(),
-  finishedAt: row.finishedAt?.toISOString() ?? null,
-});
+type RunRow = typeof aiHintRuns.$inferSelect;
 
 const ACTIVE = ['queued', 'running'] as const;
 
@@ -116,23 +113,30 @@ export class HintRunService {
     const takenAt = new Date();
     await takeRunAllowance(this.deps.database, caller, plan.wanted.length, takenAt);
     const made: RunRow[] = [];
-    for (const file of plan.wanted) {
+    for (const [index, file] of plan.wanted.entries()) {
       const id = randomUUID();
       const turn = { tenantId: caller.tenantId, turnId: id, userId: caller.userId };
-      await this.reserve(turn, estimateOf(this.deps.model, file.sizeBytes));
+      const run = {
+        id,
+        projectId,
+        submittalRevisionId: revisionId,
+        attachmentId: file.attachmentId,
+        mode,
+        checkIds: plan.checkIds,
+      };
       try {
-        made.push(
-          await this.scoped(caller, projectId, (tx) =>
-            this.insert(tx, caller, {
-              id,
-              projectId,
-              submittalRevisionId: revisionId,
-              attachmentId: file.attachmentId,
-              mode,
-              checkIds: plan.checkIds,
-            }),
-          ),
-        );
+        await this.reserve(turn, estimateOf(this.deps.model, file.sizeBytes));
+      } catch (error) {
+        if (!(error instanceof HintBudgetExhaustedError)) throw error;
+        const unqueued = plan.wanted.slice(index);
+        await returnRunAllowance(this.deps.database, caller, takenAt, unqueued.length);
+        if (made.length === 0) throw error;
+        // Some files are queued already: the answer names every file and what became of it.
+        made.push(...(await this.refuse(caller, run, unqueued)));
+        break;
+      }
+      try {
+        made.push(await this.scoped(caller, projectId, (tx) => this.insert(tx, caller, run)));
       } catch (error) {
         await this.deps.budget.release(turn);
         if (!isUniqueViolation(error, ONE_ACTIVE_RUN)) throw error;
@@ -170,8 +174,9 @@ export class HintRunService {
         .from(aiHints)
         .where(and(eq(aiHints.submittalRevisionId, revisionId), gt(aiHints.expiresAt, new Date())))
         .orderBy(asc(aiHints.createdAt), asc(aiHints.id));
-      return this.views(
+      return hintViews(
         tx,
+        this.deps.corpus,
         rows.filter((row) => readable(row, subject)),
       );
     });
@@ -191,7 +196,7 @@ export class HintRunService {
         row.submittalRevisionId,
         'ai_hint:view',
       );
-      const [view] = readable(row, subject) ? await this.views(tx, [row]) : [];
+      const [view] = readable(row, subject) ? await hintViews(tx, this.deps.corpus, [row]) : [];
       if (view === undefined) throw new HintNotFoundError();
       return view;
     });
@@ -220,6 +225,22 @@ export class HintRunService {
     return subject;
   }
 
+  /** The files there was no money for, each written as a run that ended before it began. */
+  private async refuse(
+    caller: HintCaller,
+    run: NewRun,
+    files: HintSubject['files'],
+  ): Promise<RunRow[]> {
+    return this.scoped(caller, run.projectId, async (tx) => {
+      const rows: RunRow[] = [];
+      for (const file of files) {
+        const refused = { ...run, id: randomUUID(), attachmentId: file.attachmentId };
+        rows.push(await this.insert(tx, caller, refused, 'budget'));
+      }
+      return rows;
+    });
+  }
+
   private async reserve(
     turn: { tenantId: string; turnId: string; userId: string },
     amount: number,
@@ -235,14 +256,8 @@ export class HintRunService {
   private async insert(
     tx: TenantTransaction,
     caller: HintCaller,
-    run: {
-      id: string;
-      projectId: string;
-      submittalRevisionId: string;
-      attachmentId: string;
-      mode: HintRunMode;
-      checkIds: string[];
-    },
+    run: NewRun,
+    refused?: 'budget',
   ): Promise<RunRow> {
     const { grants, outbox, audit, logger } = this.deps;
     const actor = { userId: caller.userId };
@@ -255,6 +270,11 @@ export class HintRunService {
       catalogueHash: this.deps.catalogue.hash,
       corpusVersion: this.deps.corpus.version,
       modelId: this.deps.model.modelId,
+      ...(refused && {
+        status: 'unavailable' as const,
+        unavailableReason: refused,
+        finishedAt: new Date(),
+      }),
     });
     await grants.grant(tx, actor, {
       recordType: HINT_RUN_RECORD_TYPE,
@@ -262,68 +282,35 @@ export class HintRunService {
       orgId: caller.orgId,
       grantRole: 'originator',
     });
-    await outbox.emit(tx, aiHintRunRequestedV1, {
-      aggregateId: run.id,
-      aggregateVersion: 1,
-      projectId: run.projectId,
-      actor: { type: 'user', id: caller.userId },
-      payload: { run_id: run.id, org_id: caller.orgId },
-    });
+    // A refused run has no work for the worker.
+    if (!refused) {
+      await outbox.emit(tx, aiHintRunRequestedV1, {
+        aggregateId: run.id,
+        aggregateVersion: 1,
+        projectId: run.projectId,
+        actor: { type: 'user', id: caller.userId },
+        payload: { run_id: run.id, org_id: caller.orgId },
+      });
+    }
     await audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
-      action: 'ai_review_hints.requested',
+      action: refused ? 'ai_review_hints.unavailable' : 'ai_review_hints.requested',
       recordType: HINT_RUN_RECORD_TYPE,
       recordId: run.id,
-      after: { mode: run.mode, attachmentId: run.attachmentId, checkIds: run.checkIds },
+      after: {
+        mode: run.mode,
+        attachmentId: run.attachmentId,
+        checkIds: run.checkIds,
+        ...(refused && { reason: refused }),
+      },
     });
-    logger.info({ projectId: run.projectId, runId: run.id, mode: run.mode }, 'Hint run queued');
+    logger.info(
+      { projectId: run.projectId, runId: run.id, mode: run.mode },
+      refused ? 'Hint run refused: no budget' : 'Hint run queued',
+    );
     const [row] = await tx.select().from(aiHintRuns).where(eq(aiHintRuns.id, run.id));
     if (row === undefined) throw new Error('The run that was just written cannot be read.');
     return row;
   }
-
-  private async views(tx: TenantTransaction, rows: readonly HintRow[]): Promise<Hint[]> {
-    if (rows.length === 0) return [];
-    const refs = await tx
-      .select()
-      .from(aiHintClauseRefs)
-      .where(
-        inArray(
-          aiHintClauseRefs.hintId,
-          rows.map((row) => row.id),
-        ),
-      )
-      .orderBy(asc(aiHintClauseRefs.clauseId));
-    return rows.flatMap((row) => {
-      const clauses = refs
-        .filter((ref) => ref.hintId === row.id)
-        .flatMap((ref) => {
-          const clause = this.deps.corpus.find(ref.clauseId);
-          // Another edition in the corpus now: the words shown would not be the words used.
-          if (clause?.edition !== ref.edition) return [];
-          return [clause];
-        });
-      // A hint whose source can no longer be shown is not shown.
-      if (clauses.length === 0) return [];
-      return [
-        {
-          id: row.id,
-          runId: row.runId,
-          attachmentId: row.attachmentId,
-          audience: row.audience,
-          checkId: row.checkId,
-          category: row.category,
-          message: row.message,
-          sheetRef: row.sheetRef,
-          confidence: row.confidence,
-          clauses,
-        },
-      ];
-    });
-  }
 }
-
-/** An uploader's hints stay while the revision is seen; a reviewer's only while the step is open. */
-const readable = (row: HintRow, subject: HintSubject): boolean =>
-  row.audience === 'uploader' || subject.awaitsCompany;

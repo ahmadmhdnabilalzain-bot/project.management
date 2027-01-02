@@ -45,3 +45,9 @@ permission (ADR-0008 H1). A check whose clause the corpus does not hold does not
 | A run stays `queued`              | the worker, its `AI_CLIENT_SECTOR`, and consumer `hints.run`         |
 | A run ends `unavailable`          | its `unavailableReason`; audit `ai_review_hints.unavailable`         |
 | A run ends `completed`, no hints  | `dropped_count` of the run: candidates without a supplied clause     |
+
+A request over several files takes money one file at a time. When it runs out part way, the
+answer is still 200 and lists every file: those queued, and those ended `unavailable` with
+reason `budget`, which cost no place of the hourly allowance. When not one fits, the request is
+refused with `AI_HINT_BUDGET_EXHAUSTED`. A model call that fails is logged by error class and
+code with the run id, never its message.
