@@ -217,6 +217,7 @@ const WITH_SCOPE_CALLERS = [
   // binds the same for each project where that organisation has a live seat.
   // A notification reader's inspections, in the scope the seat factory built for that reader.
   'modules/quality/inspections/inspection.describe.ts',
+  'modules/quality/itp/itp.describe.ts',
   // A notification reader's non-conformance reports, in the scope built for that reader.
   'modules/quality/ncr/ncr.describe.ts',
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
@@ -224,6 +225,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
+  'modules/quality/itp/itp.controller.ts',
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
   'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',

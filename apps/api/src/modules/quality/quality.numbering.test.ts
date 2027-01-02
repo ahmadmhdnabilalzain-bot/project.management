@@ -15,6 +15,7 @@ describe('quality numbering', () => {
       mir: 'MIR',
       ncr: 'NCR',
       capa: 'CAPA',
+      itp: 'ITP',
       snag: 'SNAG',
     });
     for (const series of Object.values(QUALITY_SERIES)) expect(series).toMatch(SERIES_PATTERN);
