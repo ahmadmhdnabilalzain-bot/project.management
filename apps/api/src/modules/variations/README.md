@@ -8,7 +8,7 @@ slices M13-1a, M13-2a and part of M13-3a).
 
 | Table                                            | Class | Read by                                                                                          |
 | ------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------ |
-| `variations`                                     | WSH   | every party of the project, once served or submitted; a draft only by the company that raised it |
+| `variations`                                     | WSH   | once served or submitted: the parties of its contract, the client side and the consultants; another contractor nothing. A draft: only the company that raised it |
 | `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                      |
 | `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                        |
 

@@ -50,6 +50,8 @@ export const WALLED: readonly Who[] = [
   'representative',
   'rival',
 ];
+/** The walled parties that read the register at all: another contractor does not. */
+export const WALLED_READERS = WALLED.filter((name) => name !== 'rival');
 const browsers = new Map<Person, Browser>();
 export const logLines: string[] = [];
 export let contractId: string;
