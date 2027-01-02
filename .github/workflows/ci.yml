@@ -501,6 +501,9 @@ jobs:
             AGPL-1.0-only, AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later,
             GPL-1.0-only, GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later,
             GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
+          # jszip (through exceljs, for XLSX) is offered under "MIT OR GPL-3.0-or-later" and we take it
+          # under MIT. The action refuses an OR expression as soon as one side is on the list.
+          allow-dependencies-licenses: pkg:npm/jszip
 
   # The images we ship (apps/*, infra/render/*), built once from a clean checkout and
   # then started the way a deployment starts them. Fails closed like the code jobs.
