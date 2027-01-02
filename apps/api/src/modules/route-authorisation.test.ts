@@ -132,6 +132,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'InvitationService.assertMayInvite: 404 unless on the tender, then tender_invitation:create.',
   'InvitationController.remove':
     'TenderService.requireEditable: 404 unless on the tender, then tender_invitation:edit.',
+  'ComparisonController.get':
+    'ComparisonService.get: 404 unless on the tender, then tender_price:view.',
   'OpeningController.confirm':
     'OpeningService.confirm: 404 unless on the tender, then tender_bid:open, then the fresh second factor.',
   'OpeningController.get': 'OpeningService.get: 404 unless on the tender, then tender_bid:open.',

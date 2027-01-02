@@ -17,6 +17,7 @@ export const PROBLEM_CODES = {
   stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: the tender is past draft, so its package no longer changes. */
   tenderNotDraft: 'TENDER_NOT_DRAFT',
+  bidSealed: 'BID_SEALED',
   openingTooEarly: 'OPENING_TOO_EARLY',
   openingAlreadyDone: 'OPENING_ALREADY_DONE',
   openingQuorumNotMet: 'OPENING_QUORUM_NOT_MET',

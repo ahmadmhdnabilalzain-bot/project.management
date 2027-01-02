@@ -156,6 +156,8 @@ const WITH_SCOPE_CALLERS = [
   // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
   // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
+  // Reads the price comparison in the caller's own scope.
+  'modules/tendering/comparison/comparison.controller.ts',
   'modules/tendering/invitations/invitation.controller.ts',
   // Reads one opening in the caller's own scope; the writes go through the idempotency store.
   'modules/tendering/opening/opening.controller.ts',
