@@ -25,10 +25,11 @@ const parties = sql.raw(WHOLE_PROGRAMME_PARTIES.map((party) => `'${party}'`).joi
 /** Both are asked once for the statement, not once for each row: they read nothing of the row. */
 const ownsTheProgramme = sql`exists (select 1 from programme o where o.tenant_id = ${currentTenantId} and o.project_id = ${currentProjectId} and o.owner_org_id = ${currentPartyOrgId})`;
 const isOwner = sql`(select ${ownsTheProgramme})`;
-const readsTheWhole = sql`(select ${ownsTheProgramme} or exists (select 1 from participants r where r.tenant_id = ${currentTenantId} and r.project_id = ${currentProjectId} and r.organisation_id = ${currentPartyOrgId} and r.party_type in (${parties}) and r.status in ('active', 'suspended') and r.deleted_at is null))`;
+const readsTheWhole = sql`(select case when ${ownsTheProgramme} then true else exists (select 1 from participants r where r.tenant_id = ${currentTenantId} and r.project_id = ${currentProjectId} and r.organisation_id = ${currentPartyOrgId} and r.party_type in (${parties}) and r.status in ('active', 'suspended') and r.deleted_at is null) end)`;
 
+/** A CASE, as the other either-or policies are written: a policy never uses OR (R9). */
 const admitted = (company: AnyPgColumn) =>
-  sql`${company} = ${currentPartyOrgId} or ${readsTheWhole}`;
+  sql`case when ${company} = ${currentPartyOrgId} then true else ${readsTheWhole} end`;
 
 const restrictive = { as: 'restrictive' as const, to: ['pm_app'] };
 
@@ -44,6 +45,31 @@ export const companyRowsPolicy = (company: AnyPgColumn) =>
 /** Rows a company may read of the programme another one writes. */
 export const companyReadPolicy = (company: AnyPgColumn) =>
   pgPolicy('programme_company', { ...restrictive, for: 'select', using: admitted(company) });
+
+const isActiveMainContractor = sql`exists (select 1 from participants r where r.tenant_id = ${currentTenantId} and r.project_id = ${currentProjectId} and r.organisation_id = ${currentPartyOrgId} and r.party_type = 'main_contractor' and r.access_mode = 'user' and r.status in ('active', 'suspended') and r.deleted_at is null)`;
+
+/** A programme is started by a main contractor of the project, in its own name. */
+export const ownStartPolicy = (owner: AnyPgColumn) =>
+  pgPolicy('programme_start', {
+    ...restrictive,
+    for: 'insert',
+    withCheck: sql`${owner} = ${currentPartyOrgId} and ${isActiveMainContractor}`,
+  });
+
+/** The calendars the programme writes are its content too; other kinds have their own writers. */
+export const scheduleCalendarPolicies = (kind: AnyPgColumn) => {
+  const allowed = sql`case when ${kind} = 'schedule' then ${isOwner} else true end`;
+  return [
+    pgPolicy('programme_calendar_insert', { ...restrictive, for: 'insert', withCheck: allowed }),
+    pgPolicy('programme_calendar_update', {
+      ...restrictive,
+      for: 'update',
+      using: allowed,
+      withCheck: allowed,
+    }),
+    pgPolicy('programme_calendar_delete', { ...restrictive, for: 'delete', using: allowed }),
+  ];
+};
 
 /** The content of the programme: only the company that owns it adds, changes or removes. */
 export const ownerWritesPolicies = () => [

@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { calendar } from './calendar.js';
-import { companyReadPolicy, ownerWritesPolicies } from './programme-company.js';
+import { companyReadPolicy, ownerWritesPolicies, ownStartPolicy } from './programme-company.js';
 import { organisations } from './organisations.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
@@ -67,6 +67,7 @@ export const programme = pgTable(
     }).onDelete('restrict'),
     check('programme_lag_calendar', sql`${table.lagCalendar} in ('predecessor', 'successor')`),
     projectScopePolicy(table),
+    ownStartPolicy(table.ownerOrgId),
   ],
 ).enableRLS();
 

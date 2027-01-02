@@ -15,6 +15,7 @@ import {
   text,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { scheduleCalendarPolicies } from './programme-company.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { projects } from './projects.js';
 
@@ -46,5 +47,6 @@ export const calendar = pgTable(
     ),
     check('calendar_hours', sql`${table.hoursPerDay} > 0 and ${table.hoursPerDay} <= 24`),
     projectScopePolicy(table),
+    ...scheduleCalendarPolicies(table.kind),
   ],
 ).enableRLS();

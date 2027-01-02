@@ -321,7 +321,9 @@ describe('row security of the programme, written past the application', () => {
     const other = orgOf('secondMain');
 
     expect(await attempt(orgOf('main'), `update programme set row_version = row_version`)).toBe(1);
-    expect(await attempt(orgOf('developer'), owner(other))).toBe(1);
+    expect(
+      await attempt(orgOf('developer'), `update programme set row_version = row_version`),
+    ).toBe(1);
   });
 
   it('lets_a_main_contractor_take_over_only_once_the_owner_is_none', async () => {
@@ -338,6 +340,53 @@ describe('row security of the programme, written past the application', () => {
     } finally {
       await left(null);
     }
+  });
+
+  it('lets_no_party_that_only_reads_the_whole_change_the_owner', async () => {
+    expect(await attempt(orgOf('developer'), owner(orgOf('secondMain')))).toBe(REFUSED);
+    expect(await attempt(orgOf('consultant'), owner(orgOf('secondMain')))).toBe(REFUSED);
+  });
+
+  it('lets_a_change_of_owner_change_nothing_else_and_only_by_who_may', async () => {
+    const left = (value: string | null) =>
+      run(`update participants set deleted_at = $2 where id = $1`, [
+        people.main.participantId,
+        value,
+      ]);
+    await left('2027-01-01T00:00:00Z');
+    try {
+      const other = orgOf('secondMain');
+      expect(await attempt(orgOf('developer'), owner(other))).toBe(1);
+      expect(await attempt(orgOf('consultant'), owner(other))).toBe(REFUSED);
+      expect(await attempt(orgOf('otherContractor'), owner(other))).toBe(REFUSED);
+      expect(await attempt(other, `${owner(other)}, project_start = '2027-02-01'`)).toBe(REFUSED);
+    } finally {
+      await left(null);
+    }
+  });
+
+  it('lets_only_a_main_contractor_start_a_programme_and_in_its_own_name', async () => {
+    const start = (orgId: string) =>
+      `delete from programme_commitment where false;
+       insert into programme (tenant_id, project_id, owner_org_id, project_start, created_by)
+       values ('${TENANT}', '${PROJECT}', '${orgId}', '2027-01-04', '${people.main.userId}')`;
+    const refused = async (company: string, owner_: string) =>
+      expect(await attempt(orgOf(company as 'main'), start(owner_))).toBe(REFUSED);
+
+    await refused('secondMain', orgOf('main'));
+    await refused('consultant', orgOf('consultant'));
+    await refused('otherContractor', orgOf('otherContractor'));
+  });
+
+  it('lets_only_the_owner_write_the_calendars_of_the_programme', async () => {
+    const add = copyOf('calendar', `jsonb_build_object('id', gen_random_uuid())`);
+    const change = `update calendar set name = name where kind = 'schedule'`;
+
+    expect(await attempt(orgOf('secondMain'), add)).toBe(REFUSED);
+    expect(await attempt(orgOf('secondMain'), change)).toBe(0);
+    expect(await attempt(orgOf('secondMain'), `delete from calendar`)).toBe(0);
+    expect(await attempt(orgOf('main'), add)).toBe(1);
+    expect(await attempt(orgOf('main'), change)).toBeGreaterThan(0);
   });
 
   it.each([
