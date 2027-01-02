@@ -1,4 +1,5 @@
 /** Files that state something the reader must not guess at: each is read fully or refused. */
+import { decodeXer } from './decode.js';
 import { describe, expect, it, vi } from 'vitest';
 import { FILE_LIMITS } from './limits.js';
 import { readXer } from './xer/read.js';
@@ -224,5 +225,39 @@ describe('an XER made to cost memory', () => {
     const links = Array.from({ length: FILE_LIMITS.links + 1 }, (_, n) => `${n}\t2\t1\tPR_FS\t0`);
 
     expect(refusal(() => readXer(utf8(xer({ links })))).code).toBe('FILE_TOO_LARGE');
+  });
+});
+
+describe('the code page of Arabic text with punctuation', () => {
+  const ascii = (text: string) => [...Buffer.from(text, 'latin1')];
+  /** "قطاع" in windows-1256. */
+  const SECTOR = [0xde, 0xd8, 0xc7, 0xda];
+  const decoded = (bytes: number[]) => decodeXer(Uint8Array.from(bytes));
+
+  it.each([
+    ['an_en_dash', 0x96],
+    ['a_degree_sign', 0xb0],
+    ['a_curly_quote', 0x93],
+    ['a_no_break_space', 0xa0],
+  ])('is_told_when_the_name_holds_%s', (_, mark) => {
+    const file = decoded([...SECTOR, mark, ...SECTOR, ...ascii(' 45'), mark]);
+
+    expect(file.codePage).toBe('windows-1256');
+    expect(file.text).toContain('قطاع');
+  });
+
+  it('is_not_taken_for_western_for_one_Arabic_letter_by_itself', () => {
+    // "Block أ", which windows-1252 would read as "Block Ã".
+    expect(() => decoded([...ascii('Block '), 0xc3])).toThrow(
+      expect.objectContaining({ code: 'FILE_ENCODING_UNKNOWN' }) as Error,
+    );
+  });
+
+  it('stays_western_for_accented_words_with_the_same_punctuation', () => {
+    const bytes = [...ascii('Caf'), 0xe9, 0x96, 0x93, ...ascii('45'), 0xb0, 0x94, 0xa0];
+
+    expect(decoded([...bytes, ...ascii(' '), 0xc9, ...ascii('tage')]).codePage).toBe(
+      'windows-1252',
+    );
   });
 });

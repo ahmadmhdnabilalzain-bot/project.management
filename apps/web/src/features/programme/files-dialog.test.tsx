@@ -27,11 +27,14 @@ const UNKNOWN_ENCODING: ProgrammeImport = {
   },
 };
 
-async function openFiles(server: FakeProgramme) {
+async function openFiles(
+  server: FakeProgramme,
+  permissions = ['schedule:view', 'schedule:import'],
+) {
   const fake = fakeProgramme(server);
   await renderApp({
     path: `/projects/${TEST_PROJECT.projectId}/programme`,
-    permissions: ['schedule:view', 'schedule:import'],
+    permissions,
     apiClient: fake.client,
   });
   await userEvent.click(await screen.findByRole('button', { name: 'Files' }));
@@ -106,6 +109,15 @@ describe('the files of a programme', () => {
     });
   });
 
+  it('offers_no_baseline_file_to_who_may_not_load_files', async () => {
+    const { dialog } = await openFiles({}, ['schedule:view']);
+
+    expect(dialog.getByRole('button', { name: 'Primavera (XER)' })).toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: 'Download the baseline file' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('names_the_activities_whose_second_limit_a_file_left_out', async () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -141,7 +153,9 @@ describe('the files of a programme', () => {
       new File(['x'], 'plan.xer'),
     );
     await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
-    expect(await dialog.findByText(/ARABIC_NAME_LOST A10/)).toBeInTheDocument();
+    expect(await dialog.findByRole('region', { name: 'Faults and warnings' })).toHaveTextContent(
+      'The Arabic name would be lost: A10',
+    );
     expect(dialog.getByText(/would lose/)).toBeInTheDocument();
 
     await userEvent.click(dialog.getByRole('button', { name: 'Import and drop these values' }));
@@ -151,5 +165,36 @@ describe('the files of a programme', () => {
         applied().map((body) => (body as { discardUnmatched?: boolean }).discardUnmatched),
       ).toEqual([undefined, true]);
     });
+  });
+
+  it('shows_every_loss_in_words_before_it_can_be_accepted', async () => {
+    const warnings = Array.from({ length: 40 }, (_, i) => ({
+      code: 'ARABIC_NAME_LOST',
+      ref: `A${i}`,
+    }));
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        report: {
+          activities: 0,
+          links: 0,
+          refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+          faults: [],
+          warnings,
+        },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    const list = await dialog.findByRole('region', { name: 'Faults and warnings' });
+
+    expect(within(list).getAllByRole('listitem')).toHaveLength(40);
+    expect(list).toHaveTextContent('The Arabic name would be lost: A39');
+    expect(list).toHaveAttribute('tabindex', '0');
+    expect(dialog.getByRole('button', { name: 'Import and drop these values' })).toBeVisible();
   });
 });

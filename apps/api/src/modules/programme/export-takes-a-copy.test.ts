@@ -9,6 +9,7 @@ describe('the routes that hand out a programme file', () => {
   it.each([
     ['the XER export', ProgrammeExportController.prototype, 'xer'],
     ['the Project export', ProgrammeExportController.prototype, 'msp'],
+    ['the baseline file', ProgrammeExportController.prototype, 'baseline'],
     ['the written-back import', ProgrammeImportController.prototype, 'export'],
   ])('marks %s as taking a copy', (_, controller, method) => {
     const handler = Object.getOwnPropertyDescriptor(controller, method)?.value as object;
