@@ -40,10 +40,16 @@ let place: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
-async function as(person: Person): Promise<Browser> {
+// One sign-in a person: a new one for every request runs into the limit of the sign-in route.
+const signedIn = new Map<string, Promise<Browser>>();
+
+function as(person: Person): Promise<Browser> {
+  const existing = signedIn.get(person.subject);
+  if (existing !== undefined) return existing;
   const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return browser;
+  const ready = browser.signIn(person.subject).then(() => browser);
+  signedIn.set(person.subject, ready);
+  return ready;
 }
 
 async function company(partyType: string, role: string, orgType = partyType): Promise<Person> {
