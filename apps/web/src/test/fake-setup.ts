@@ -6,6 +6,7 @@ import type {
   OpenInvitation,
   Participation,
   Project,
+  ProjectReferences,
   RouteContract,
   SessionResponse,
 } from '@pm/contracts';
@@ -28,6 +29,7 @@ export const HOST_ADMINISTRATOR: SessionUser = testUser({
     'invitation:view',
     'invitation:revoke',
     'project:create',
+    'project:edit',
     'participant:view',
     'participant:invite',
     'participant:edit',
@@ -113,7 +115,16 @@ export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
   ...changes,
 });
 
+export const REFERENCES: ProjectReferences = {
+  plotNumber: '613-123',
+  area: null,
+  permitReference: 'BP-2026-00123',
+  registrationReference: null,
+  rowVersion: 3,
+};
+
 export interface FakeSetup {
+  readonly references?: ProjectReferences;
   readonly seats?: readonly ListedSeat[];
   readonly assignable?: AssignableRoles['data'];
   readonly participations?: readonly Participation[];
@@ -144,6 +155,8 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page(server.invitations ?? []));
       case 'listRegisteredProjects':
         return ok(page([PROJECT_RECORD]));
+      case 'getProjectReferences':
+        return ok(server.references ?? REFERENCES);
       case 'listProjectSeats':
         return ok(page(server.seats ?? []));
       case 'listRegisterLocations':
@@ -178,6 +191,8 @@ export function fakeSetup(server: FakeSetup = {}) {
         });
       case 'createProject':
         return ok(PROJECT_RECORD);
+      case 'setProjectReferences':
+        return ok({ ...(options.body as object), rowVersion: 4 });
       case 'appointCompany':
       case 'activateParticipant':
         return ok(participation({ status: 'active', waitingFor: null }));

@@ -15,12 +15,28 @@ type Snapshot = ProgressReportDetail['snapshot'];
 const named = (locale: ExportLocale, nameEn: string, nameAr: string | null): string =>
   locale === 'ar' ? (nameAr ?? nameEn) : nameEn;
 
+type SealedProject = NonNullable<Snapshot['sections']['identity']>['project'];
+
+/** What is written is printed; what is not stands in the list of what the profile cannot fill. */
+function referenceNotes(project: SealedProject, text: Text): string[] {
+  const held = [
+    ['project.plot_number', project.plotNumber],
+    ['project.area', project.area],
+    ['project.permit_reference', project.permitReference],
+    ['project.registration_reference', project.registrationReference],
+  ] as const;
+  return held.flatMap(([field, value]) =>
+    value === null || value === undefined ? [] : [`${text.fields[field]}: ${value}`],
+  );
+}
+
 function identityNotes({ sections }: Snapshot, locale: ExportLocale, text: Text): string[] {
   const { identity } = sections;
   if (identity === undefined) return [text.noIdentity];
   const { name, code } = identity.project;
   return [
     `${text.project}: ${code === null ? name : `${name} (${code})`}`,
+    ...referenceNotes(identity.project, text),
     ...identity.parties.map((party) => {
       const licence = party.tradeLicenceNo ?? text.notHeld;
       const company = named(locale, party.nameEn, party.nameAr);

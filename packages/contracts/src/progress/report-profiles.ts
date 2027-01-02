@@ -41,7 +41,15 @@ export type MissingField = z.infer<typeof missingFieldSchema>;
 
 /** The project and the appointed companies as they were named when the report was sealed. */
 export const snapshotIdentitySchema = z.strictObject({
-  project: z.strictObject({ name: z.string(), code: z.string().nullable() }),
+  project: z.strictObject({
+    name: z.string(),
+    code: z.string().nullable(),
+    /** Absent from a report sealed before a project could hold them (M04-9a). */
+    plotNumber: z.string().nullable().optional(),
+    area: z.string().nullable().optional(),
+    permitReference: z.string().nullable().optional(),
+    registrationReference: z.string().nullable().optional(),
+  }),
   parties: z.array(
     z.strictObject({
       organisationId: z.uuid(),

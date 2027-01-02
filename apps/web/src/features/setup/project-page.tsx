@@ -19,6 +19,7 @@ import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
+import { ReferencesPanel } from './references-panel';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
 import { NotFoundPage } from '../../routes/not-found-page';
 
@@ -48,7 +49,10 @@ export function ProjectPage() {
     <>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
       {project ? (
-        <Participants key={project.id} projectId={project.id} />
+        <div key={project.id} className="flex flex-col gap-8">
+          <ReferencesPanel projectId={project.id} />
+          <Participants projectId={project.id} />
+        </div>
       ) : (
         <EmptyState title={t('project.notFound')} headingLevel={2} />
       )}

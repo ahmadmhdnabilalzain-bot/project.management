@@ -248,5 +248,17 @@
     "civil": "Civil",
     "landscape": "Landscape",
     "interiors": "Interiors"
+  },
+  "references": {
+    "title": "Official references",
+    "edit": "Edit references",
+    "none": "Not written yet",
+    "hint": "Printed on progress reports frozen from now on. Reports already frozen keep what they were sealed with.",
+    "plotNumber": "Plot number",
+    "area": "Area",
+    "areaHint": "The district or community the plot lies in.",
+    "permitReference": "Permit reference",
+    "registrationReference": "Registration reference",
+    "errorTitle": "The references could not be loaded"
   }
 }

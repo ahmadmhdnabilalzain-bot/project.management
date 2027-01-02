@@ -10,6 +10,7 @@ import {
 } from './index.js';
 import { PARTY_TYPES } from './party-catalogue.js';
 import { HOST_PARTY_TYPES } from './register-values.js';
+import { projectReferencesSchema } from './project-references.js';
 
 const NAME_MAX_LENGTH = 200;
 const MAX_ROLES_AT_SEATING = 10;
@@ -286,7 +287,37 @@ export const removeProjectRoleRoute = defineRoute({
   },
 });
 
+const REFERENCES = `${REGISTER}/{projectId}/references`;
+
+export const getProjectReferencesRoute = defineRoute({
+  operationId: 'getProjectReferences',
+  method: 'get',
+  path: REFERENCES,
+  summary: 'The official references of a project, for whoever sees it in the register.',
+  tags,
+  responses: {
+    200: { description: 'The references.', schema: projectReferencesSchema },
+    ...common,
+  },
+});
+
+export const setProjectReferencesRoute = defineRoute({
+  operationId: 'setProjectReferences',
+  method: 'put',
+  path: REFERENCES,
+  summary: 'Write the official references of a project (host administrator, If-Match).',
+  tags,
+  responses: {
+    200: { description: 'The references.', schema: projectReferencesSchema },
+    409: problem('Somebody else changed them since they were read.'),
+    428: problem('`If-Match` is missing.'),
+    ...common,
+  },
+});
+
 export const PROJECT_SETUP_ROUTES = [
+  getProjectReferencesRoute,
+  setProjectReferencesRoute,
   listRegisteredProjectsRoute,
   createProjectRoute,
   listParticipationsRoute,

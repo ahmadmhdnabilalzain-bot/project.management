@@ -24,7 +24,14 @@ export async function readIdentity(
   projectId: string,
 ): Promise<SnapshotIdentity> {
   const [project] = await tx
-    .select({ name: projects.name, code: projects.code })
+    .select({
+      name: projects.name,
+      code: projects.code,
+      plotNumber: projects.plotNumber,
+      area: projects.area,
+      permitReference: projects.permitReference,
+      registrationReference: projects.registrationReference,
+    })
     .from(projects)
     .where(eq(projects.id, projectId));
   if (project === undefined) throw new Error('The project of a freeze is gone.');

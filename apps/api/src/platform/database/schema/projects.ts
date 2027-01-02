@@ -1,8 +1,10 @@
 import { PROJECT_STAGES } from '@pm/policy';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   check,
   index,
+  integer,
   pgPolicy,
   pgTable,
   text,
@@ -14,6 +16,10 @@ import {
 import { inList } from './common.js';
 import { currentTenantId } from './current-tenant.js';
 import { tenants } from './tenants.js';
+
+/** Absent, or a line that says something. */
+const within = (column: AnyPgColumn) =>
+  sql`coalesce(length(btrim(${column})), 1) between 1 and 100`;
 
 /** A construction project, hosted by exactly one tenant (ADR-0005). */
 export const projects = pgTable(
@@ -37,6 +43,12 @@ export const projects = pgTable(
      * row in `project_stage_transitions`, never by an update of this column.
      */
     stage: text('stage', { enum: PROJECT_STAGES }).notNull().default('appointment'),
+    /** What an authority calls the project; null until the host writes it (M04-9a). */
+    plotNumber: text('plot_number'),
+    area: text('area'),
+    permitReference: text('permit_reference'),
+    registrationReference: text('registration_reference'),
+    referencesVersion: integer('references_version').notNull().default(1),
   },
   (table) => [
     // Target of same-tenant composite foreign keys (tenant_id, project_id): a plain FK to id
@@ -46,6 +58,10 @@ export const projects = pgTable(
     check('projects_stage_valid', inList(table.stage, PROJECT_STAGES)),
     check('projects_name_not_blank', sql`length(btrim(${table.name})) > 0`),
     check('projects_code_valid', sql`${table.code} is null or ${table.code} ~ '^[A-Z0-9]{2,16}$'`),
+    check(
+      'projects_references_length',
+      sql`${within(table.plotNumber)} and ${within(table.area)} and ${within(table.permitReference)} and ${within(table.registrationReference)}`,
+    ),
     // One code per tenant (upper-case, so `dxb1` and `DXB1` are one code). Partial: legacy rows have none.
     uniqueIndex('projects_tenant_code_uq')
       .on(table.tenantId, table.code)
