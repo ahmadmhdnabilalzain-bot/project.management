@@ -90,6 +90,17 @@ describe('who hears, guard by guard', () => {
     expect(await recipients(blockerId, blocking)).toEqual([representative]);
   });
 
+  it('tells a discipline-limited holder about a blocker that names no discipline', async () => {
+    const blocking = await f.company('lead_consultant');
+    const manager = await seatPerson(f, blocking, [
+      { roleKey: 'lead_consultant_design_manager', conditions: { disciplines: ['ARCH'] } },
+    ]);
+
+    const blockerId = await raise(blocking);
+
+    expect(await recipients(blockerId, blocking)).toEqual([manager]);
+  });
+
   it('still tells a place-limited role about a blocker on a removed location', async () => {
     const blocking = await f.company('enabling_contractor');
     const atTower = await seatPerson(f, blocking, actsWithin({ locations: [f.towerA] }));
