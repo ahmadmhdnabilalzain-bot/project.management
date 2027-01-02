@@ -119,6 +119,21 @@ describe('POST /api/v1/attendance-ingest', () => {
     expect(repository.ingest.size).toBe(1);
   });
 
+  it('takes a signed heartbeat, whose bytes reach the signature check as sent', async () => {
+    const { app: running, keyId, secret } = await start();
+    const payload = `{ "sentAtDeviceTime":"${NOW}",  "pendingEvents":0 }`;
+
+    const response = await running.inject({
+      method: 'POST',
+      url: '/api/v1/attendance-heartbeat',
+      headers: signedRequest(keyId, secret, payload),
+      payload,
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ upToDate: true });
+  });
+
   it('answers a generic 401 problem when the body was changed after signing', async () => {
     const { app: running, keyId, secret, repository } = await start();
     const headers = signedRequest(keyId, secret, PAYLOAD);

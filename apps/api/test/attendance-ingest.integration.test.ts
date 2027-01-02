@@ -232,6 +232,19 @@ describe('a gate nobody passes', () => {
     expect((await heardFrom(device.id))?.getTime()).toBeGreaterThan(before?.getTime() ?? 0);
   });
 
+  it('is not set back by a heartbeat signed before its last upload', async () => {
+    const device = await activeDevice();
+    await post(device, [event(1, new Date().toISOString())]);
+    const uploaded = await heardFrom(device.id);
+    const minutesAgo = Math.floor(Date.now() / 1_000) - 180;
+
+    // Late on a slow line, and still inside the window a heartbeat is taken in.
+    const answer = await ingest.heartbeat(signed(device, beatBody(), minutesAgo));
+
+    expect(answer.upToDate).toBe(true);
+    expect(await heardFrom(device.id)).toEqual(uploaded);
+  });
+
   it('stays unheard while it still holds swipes the server has not got', async () => {
     const device = await activeDevice();
 
