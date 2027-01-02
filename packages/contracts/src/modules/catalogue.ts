@@ -116,6 +116,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
     recordTypes: [
+      'distribution_list',
       'drawing',
       'drawing_revision',
       'instruction_ai',
@@ -147,7 +148,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['closeout', 'toc'],
-    recordTypes: ['closeout_item', 'toc'],
+    recordTypes: ['closeout_item', 'closeout_waiver', 'closeout_due_request', 'toc'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {

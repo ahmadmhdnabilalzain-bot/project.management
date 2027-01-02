@@ -161,6 +161,15 @@ export {
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
+  transmittalItems,
+  transmittalRecipients,
+  transmittals,
+} from '../../../modules/document-control/transmittals/transmittal.schema.js';
+export {
+  distributionListMembers,
+  distributionLists,
+} from '../../../modules/document-control/transmittals/distribution-list.schema.js';
+export {
   markupAnnotations,
   markupDrafts,
   markupLayers,
@@ -255,8 +264,11 @@ export {
 export {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
+  closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';

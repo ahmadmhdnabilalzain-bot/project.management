@@ -1,15 +1,22 @@
 /** Wire shapes of the handover package. Nothing here carries an amount (L-049). */
 import { z } from 'zod';
+import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { typedLine } from '../typed-line.js';
 import {
   CLOSEOUT_ACTIONS,
   CLOSEOUT_CATEGORIES,
+  HANDOVER_METER_COMPONENTS,
+  HANDOVER_METER_STATES,
+  HANDOVER_METER_WARNINGS,
   CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_DUE_REQUEST_OUTCOMES,
+  CLOSEOUT_WAIVER_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
 } from './values.js';
 
-export const CLOSEOUT_LIST_MAX = 500;
+export const CLOSEOUT_PAGE_MAX = 200;
+const CLOSEOUT_PAGE_DEFAULT = 50;
 export const CLOSEOUT_TITLE_MAX = 200;
 export const CLOSEOUT_NOTE_MAX = 500;
 export const CLOSEOUT_ROUND_FILES_MAX = 50;
@@ -68,11 +75,19 @@ export const closeoutItemSchema = z.strictObject({
 });
 export type CloseoutItem = z.infer<typeof closeoutItemSchema>;
 
+export const listCloseoutItemsQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(CLOSEOUT_PAGE_MAX).default(CLOSEOUT_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+});
+export type ListCloseoutItemsQuery = z.infer<typeof listCloseoutItemsQuerySchema>;
+
 export const closeoutItemListSchema = z.strictObject({
-  items: z.array(closeoutItemSchema),
-  truncated: z.boolean(),
-  /** Whether the caller may add an item or fill the list from the standard one. */
+  data: z.array(closeoutItemSchema),
+  page: z.strictObject({ limit: z.int(), nextCursor: z.string().nullable() }),
+  /** Whether the caller may add an item, in one of its disciplines at least. */
   mayCreate: z.boolean(),
+  /** Whether the caller may fill the list from the standard one. */
+  mayGenerate: z.boolean(),
 });
 export type CloseoutItemList = z.infer<typeof closeoutItemListSchema>;
 
@@ -83,6 +98,8 @@ export const closeoutRoundSchema = z.strictObject({
   note: z.string().nullable(),
   outcome: z.enum(CLOSEOUT_ROUND_OUTCOMES),
   decidedAt: z.iso.datetime().nullable(),
+  /** What the reviewer wrote with the decision. */
+  comment: z.string().nullable(),
   manifestSha256: z.string(),
   files: z.array(
     z.strictObject({
@@ -102,9 +119,58 @@ export const closeoutDueChangeSchema = z.strictObject({
   changedAt: z.iso.datetime(),
 });
 
+const decisionStep = z.strictObject({ stepId: z.uuid(), rowVersion: z.int().min(1) });
+
+export const closeoutWaiverSchema = z.strictObject({
+  reason: z.string(),
+  requestedBy: company,
+  requestedAt: z.iso.datetime(),
+  outcome: z.enum(CLOSEOUT_WAIVER_OUTCOMES),
+  decidedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+});
+export type CloseoutWaiver = z.infer<typeof closeoutWaiverSchema>;
+
+/** A provider's request to move its item's due date, oldest first. */
+export const closeoutDueRequestSchema = z.strictObject({
+  dueOn: z.iso.date(),
+  reason: z.string(),
+  requestedBy: company,
+  requestedAt: z.iso.datetime(),
+  outcome: z.enum(CLOSEOUT_DUE_REQUEST_OUTCOMES),
+  decidedAt: z.iso.datetime().nullable(),
+  comment: z.string().nullable(),
+});
+export type CloseoutDueRequest = z.infer<typeof closeoutDueRequestSchema>;
+
+export const requestCloseoutDueDateSchema = z.strictObject({ dueOn: z.iso.date(), reason: note });
+export type RequestCloseoutDueDate = z.infer<typeof requestCloseoutDueDateSchema>;
+
+export const closeoutReopeningSchema = z.strictObject({
+  /** The accepted round that was reopened; it stays as it was. */
+  roundNo: z.int().min(1),
+  reason: z.string(),
+  reopenedBy: company,
+  reopenedAt: z.iso.datetime(),
+});
+export type CloseoutReopening = z.infer<typeof closeoutReopeningSchema>;
+
+/** Why a waiver is asked for, or an accepted item is reopened. */
+export const closeoutReasonSchema = z.strictObject({ reason: note });
+export type CloseoutReason = z.infer<typeof closeoutReasonSchema>;
+
 export const closeoutItemDetailSchema = closeoutItemSchema.extend({
   rounds: z.array(closeoutRoundSchema),
   dueChanges: z.array(closeoutDueChangeSchema),
+  /** The review step the caller may decide now (`recordWorkflowDecision`); null for others. */
+  review: decisionStep.nullable(),
+  waivers: z.array(closeoutWaiverSchema),
+  /** The waiver step the caller may decide now; null for others. */
+  waiverDecision: decisionStep.nullable(),
+  reopenings: z.array(closeoutReopeningSchema),
+  dueRequests: z.array(closeoutDueRequestSchema),
+  /** The due date step the caller may decide now; null for others. */
+  dueDateDecision: decisionStep.nullable(),
 });
 export type CloseoutItemDetail = z.infer<typeof closeoutItemDetailSchema>;
 
@@ -185,3 +251,41 @@ export const recordHandoverAttestationSchema = z.strictObject({
   reason: note,
 });
 export type RecordHandoverAttestation = z.infer<typeof recordHandoverAttestationSchema>;
+
+const count = z.int().min(0);
+const componentReading = z.strictObject({ applicable: z.boolean(), met: count, total: count });
+
+/** One thing that still stands between the project and its handover. */
+export const handoverBlockingSchema = z.strictObject({
+  component: z.enum(HANDOVER_METER_COMPONENTS),
+  /** An item of the package, an authority requirement, or an attestation the employer owes. */
+  kind: z.enum(['closeout_item', 'requirement', 'attestation']),
+  /** The record the screen links to; none for an attestation, which is not yet made. */
+  recordId: z.uuid().nullable(),
+  attestation: z.enum(HANDOVER_ATTESTATION_KINDS).nullable(),
+  ref: z.string().nullable(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  state: z.string(),
+  /** Whose move it is. */
+  heldByRole: z.enum(['provider', 'reviewer', 'employer', 'unassigned']),
+  heldBy: company.nullable(),
+  dueOn: z.iso.date().nullable(),
+});
+export type HandoverBlocking = z.infer<typeof handoverBlockingSchema>;
+
+export const handoverMeterSchema = z.strictObject({
+  readinessBp: z.int().min(0).max(10_000),
+  blockingCount: count,
+  waivedUnits: count,
+  state: z.enum(HANDOVER_METER_STATES),
+  components: z.strictObject({
+    authority: componentReading,
+    package: componentReading,
+    quality: componentReading,
+  }),
+  warnings: z.array(z.enum(HANDOVER_METER_WARNINGS)),
+  blocking: z.array(handoverBlockingSchema),
+  truncated: z.boolean(),
+});
+export type HandoverMeter = z.infer<typeof handoverMeterSchema>;

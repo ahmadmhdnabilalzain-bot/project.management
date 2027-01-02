@@ -72,6 +72,16 @@ export function SheetIcon({ className = small }: IconProps) {
   );
 }
 
+/** An envelope: what one company passed to another. */
+export function TransmittalIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 6h18v12H3z" />
+      <path d="m3 7 9 7 9-7" />
+    </Svg>
+  );
+}
+
 /** A sheet sent off and checked: what goes to review. */
 export function SubmittalIcon({ className = small }: IconProps) {
   return (

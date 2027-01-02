@@ -98,6 +98,7 @@ describe('route entries', () => {
       'contract',
       'contracts',
       'dashboard',
+      'distribution-lists',
       'document-control',
       'document-control-add',
       'document-control-drawing',
@@ -126,6 +127,8 @@ describe('route entries', () => {
       'status',
       'submittal',
       'submittals',
+      'transmittal',
+      'transmittals',
     ]);
   });
 

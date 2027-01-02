@@ -40,6 +40,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_item_round_file.name': {
     notFreeText: 'copied from a guarded file name, or a drawing number and revision',
   },
+  'closeout_due_request.outcome': { notFreeText: 'CHECK list' },
+  'closeout_due_request.reason': {
+    guardedBy: 'CloseoutExceptionService.requestDueDate: MoneyGuard.checkAll',
+  },
+  'closeout_item_reopening.reason': {
+    guardedBy: 'CloseoutExceptionService.reopen: MoneyGuard.checkAll',
+  },
+  'closeout_waiver.outcome': { notFreeText: 'CHECK list' },
+  'closeout_waiver.reason': {
+    guardedBy: 'CloseoutExceptionService.requestWaiver: MoneyGuard.checkAll',
+  },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
@@ -399,6 +410,16 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'rfis.subject': { guardedBy: 'createRfiRequestSchema.subject' },
   'rfis.void_reason': { guardedBy: 'voidRfiRequestSchema.reason' },
   'submittal_revisions.title_en': { guardedBy: 'createSubmittalRequestSchema.titleEn' },
+  'transmittal_items.file_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'transmittal_items.record_type': { notFreeText: 'a registered record type key' },
+  'transmittal_items.revision_ref': { notFreeText: 'the revision number, written by the server' },
+  'transmittal_recipients.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'transmittals.auto_key': { notFreeText: 'built by the server from ids (`autoKeyOf`)' },
+  'transmittals.origin': { notFreeText: 'A closed list (CHECK constraint).' },
+  'transmittals.purpose': { notFreeText: 'A closed list (CHECK constraint).' },
+  'transmittals.ref': { notFreeText: 'issued by NumberingService' },
+  'transmittals.state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'transmittals.trigger': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittals.ref': { notFreeText: 'Formatted by the numbering service, then write-once.' },
   'tenders.kind': { notFreeText: 'A closed list (CHECK constraint).' },

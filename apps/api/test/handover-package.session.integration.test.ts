@@ -42,7 +42,7 @@ describe('the package', () => {
 
     expect(first).toEqual({ created: 8, existing: 0 });
     expect(again).toEqual({ created: 0, existing: 8 });
-    const { items, mayCreate } = await list(who.contractor);
+    const { data: items, mayCreate } = await list(who.contractor);
     expect(mayCreate).toBe(true);
     expect(items).toHaveLength(8);
     expect(items[0]?.ref).toMatch(/^CLO-TWR-\d{4}$/);
@@ -57,10 +57,16 @@ describe('the package', () => {
     const director = await itemOf(who.director, 'om_manual');
     const lead = await itemOf(who.lead, 'om_manual');
 
-    expect(contractor.actions).toEqual(['edit', 'attach', 'submit']);
+    expect(contractor.actions).toEqual([
+      'edit',
+      'attach',
+      'submit',
+      'request_waiver',
+      'request_due_date',
+    ]);
     expect(rival.actions).toEqual([]);
     expect(director.actions).toEqual(['set_not_applicable']);
-    expect(lead.actions).toEqual(['edit']);
+    expect(lead.actions).toEqual(['edit', 'request_waiver']);
   });
 
   it('is hidden from a role without it and from another project', async () => {

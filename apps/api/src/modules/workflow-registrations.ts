@@ -16,6 +16,7 @@ import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
+import { handoverRegistrations } from './handover/review/closeout-review.registration.js';
 import {
   buildInspectionWorkflow,
   inspectionRegistration,
@@ -49,6 +50,7 @@ const registrations = (
   inspectionRegistration(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
+  ...handoverRegistrations(),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
 ];

@@ -9,6 +9,8 @@
 import {
   CLOSEOUT_CATEGORIES,
   CLOSEOUT_ROUND_OUTCOMES,
+  CLOSEOUT_DUE_REQUEST_OUTCOMES,
+  CLOSEOUT_WAIVER_OUTCOMES,
   CLOSEOUT_STATUSES,
   HANDOVER_ATTESTATION_KINDS,
 } from '@pm/contracts';
@@ -38,6 +40,10 @@ import { projects } from '../../../platform/database/schema/projects.js';
 import { grtWritePolicies } from '../../../platform/grants/grt-table.js';
 
 export const CLOSEOUT_ITEM_RECORD_TYPE = 'closeout_item';
+/** A record of its own: the engine keeps one chain of one template per record. */
+export const CLOSEOUT_WAIVER_RECORD_TYPE = 'closeout_waiver';
+
+export const CLOSEOUT_DUE_REQUEST_RECORD_TYPE = 'closeout_due_request';
 
 const wshPolicies = (table: {
   readonly tenantId: AnyPgColumn;
@@ -153,6 +159,8 @@ export const closeoutItem = pgTable(
     dueOn: date('due_on'),
     currentRoundNo: integer('current_round_no').notNull().default(0),
     acceptedRoundNo: integer('accepted_round_no'),
+    /** The approved waiver of a waived item. */
+    waiverId: uuid('waiver_id'),
     rowVersion: integer('row_version').notNull().default(1),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -186,9 +194,19 @@ export const closeoutItem = pgTable(
       'closeout_item_accepted_round',
       sql`${table.status} <> 'accepted' or ${table.acceptedRoundNo} >= 1`,
     ),
+    check(
+      'closeout_item_waived_by_waiver',
+      sql`${table.status} <> 'waived' or ${table.waiverId} is not null`,
+    ),
     ...wshPolicies(table),
   ],
 ).enableRLS();
+
+/**
+ * The review of a round that never had one: submitted before items were reviewed, and withdrawn by
+ * the upgrade that added the review (`M15-2a`). No approval instance carries this id.
+ */
+export const NO_REVIEW_INSTANCE = '00000000-0000-0000-0000-000000000000';
 
 /** One submission. Only its outcome is ever written again (migration trigger). */
 export const closeoutItemRound = pgTable(
@@ -205,6 +223,9 @@ export const closeoutItemRound = pgTable(
     note: text('note'),
     /** SHA-256 over the round's files, so that a changed list is visible. */
     manifestSha256: text('manifest_sha256').notNull(),
+    /** The approval instance and cycle that review this round; its decision holds the comment. */
+    reviewInstanceId: uuid('review_instance_id').notNull(),
+    reviewCycle: integer('review_cycle').notNull(),
     outcome: text('outcome', { enum: CLOSEOUT_ROUND_OUTCOMES }).notNull().default('pending'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },
@@ -280,6 +301,102 @@ export const closeoutItemRoundFile = pgTable(
       'closeout_item_round_file_one_source',
       sql`(${table.attachmentId} is null) <> (${table.drawingRevisionId} is null)`,
     ),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
+/** A request to waive an item. Only its outcome is ever written again (migration trigger). */
+export const closeoutWaiver = pgTable(
+  'closeout_waiver',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    reason: text('reason').notNull(),
+    requestedBy: uuid('requested_by').notNull(),
+    requestedOrgId: uuid('requested_org_id').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    outcome: text('outcome', { enum: CLOSEOUT_WAIVER_OUTCOMES }).notNull().default('pending'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** Set in the same transaction as the request, once its approval has started. */
+    reviewInstanceId: uuid('review_instance_id'),
+  },
+  (table) => [
+    uniqueIndex('closeout_waiver_one_pending_uq')
+      .on(table.tenantId, table.itemId)
+      .where(sql`${table.outcome} = 'pending'`),
+    index('closeout_waiver_item_idx').on(table.tenantId, table.projectId, table.itemId),
+    foreignKey({
+      name: 'closeout_waiver_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    companyKey(table.tenantId, table.requestedOrgId, 'closeout_waiver_company_fk'),
+    check('closeout_waiver_outcome_valid', inList(table.outcome, CLOSEOUT_WAIVER_OUTCOMES)),
+    check('closeout_waiver_reason_present', sql`btrim(${table.reason}) <> ''`),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
+/** A provider's request for a new due date. Only its outcome is written again (trigger). */
+export const closeoutDueRequest = pgTable(
+  'closeout_due_request',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    dueOn: date('due_on').notNull(),
+    reason: text('reason').notNull(),
+    requestedBy: uuid('requested_by').notNull(),
+    requestedOrgId: uuid('requested_org_id').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+    outcome: text('outcome', { enum: CLOSEOUT_DUE_REQUEST_OUTCOMES }).notNull().default('pending'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** Set in the same transaction as the request, once its approval has started. */
+    reviewInstanceId: uuid('review_instance_id'),
+  },
+  (table) => [
+    uniqueIndex('closeout_due_request_one_pending_uq')
+      .on(table.tenantId, table.itemId)
+      .where(sql`${table.outcome} = 'pending'`),
+    index('closeout_due_request_item_idx').on(table.tenantId, table.projectId, table.itemId),
+    foreignKey({
+      name: 'closeout_due_request_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    companyKey(table.tenantId, table.requestedOrgId, 'closeout_due_request_company_fk'),
+    check(
+      'closeout_due_request_outcome_valid',
+      inList(table.outcome, CLOSEOUT_DUE_REQUEST_OUTCOMES),
+    ),
+    check('closeout_due_request_reason_present', sql`btrim(${table.reason}) <> ''`),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
+/** Every reopening of an accepted item, insert-only. */
+export const closeoutItemReopening = pgTable(
+  'closeout_item_reopening',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    roundNo: integer('round_no').notNull(),
+    reason: text('reason').notNull(),
+    reopenedBy: uuid('reopened_by').notNull(),
+    reopenedOrgId: uuid('reopened_org_id').notNull(),
+    reopenedAt: timestamp('reopened_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('closeout_item_reopening_item_idx').on(table.tenantId, table.projectId, table.itemId),
+    foreignKey({
+      name: 'closeout_item_reopening_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    companyKey(table.tenantId, table.reopenedOrgId, 'closeout_item_reopening_company_fk'),
+    check('closeout_item_reopening_reason_present', sql`btrim(${table.reason}) <> ''`),
     ...wshPolicies(table),
   ],
 ).enableRLS();

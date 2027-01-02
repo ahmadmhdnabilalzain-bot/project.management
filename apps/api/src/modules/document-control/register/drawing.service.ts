@@ -1,3 +1,4 @@
+import type { ConstructionIssue } from '../transmittals/construction-issue.js';
 import { disciplineKey, PARTY_TYPE_CLASSES, type ResourceContext } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -110,6 +111,9 @@ export class DrawingService {
       published: carryPinsBy(recordedSheets),
     },
     private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
+    private readonly construction: Pick<ConstructionIssue, 'published'> = {
+      published: () => Promise.resolve(),
+    },
   ) {}
 
   /** What the form that adds or sends a drawing offers this caller. */
@@ -462,7 +466,7 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, now);
+          await this.publish(tx, caller, drawing, revision, revisions, others, now);
           break;
         case 'withdraw':
           await repository.updateRevision(
@@ -560,14 +564,14 @@ export class DrawingService {
   private async publish(
     tx: TenantTransaction,
     caller: DrawingCaller,
-    drawingType: DrawingType,
+    drawing: { readonly drawingType: DrawingType; readonly disciplineCode: string | null },
     revision: RevisionRow,
     revisions: readonly RevisionRow[],
     others: readonly string[],
     now: Date,
   ): Promise<void> {
     await this.requireStillClean(tx, revision);
-    await this.requireMayPublish(tx, caller, drawingType, revision);
+    await this.requireMayPublish(tx, caller, drawing.drawingType, revision);
     const previous = revisions.find((row) => row.container === 'published');
     if (previous !== undefined) {
       await repository.updateRevision(
@@ -597,6 +601,16 @@ export class DrawingService {
     const { tenantId, projectId, userId } = caller;
     const { drawingId, id: revisionId } = revision;
     await this.pins.published(tx, { tenantId, projectId, drawingId, revisionId, userId });
+    await this.construction.published(tx, caller, {
+      tenantId,
+      projectId,
+      orgId: caller.orgId,
+      revisionId,
+      revisionCode: revision.code,
+      statusCode: revision.statusCode,
+      disciplineCode: drawing.disciplineCode,
+      sheet: { attachmentId: revision.attachmentId, sha256: revision.fileSha256 },
+    });
   }
 
   private async requireMayPublish(

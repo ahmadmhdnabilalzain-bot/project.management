@@ -6,33 +6,48 @@ import {
   AsBuiltDrawingsModule,
 } from '../../platform/as-built/as-built-drawings.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import {
+  AuthorityOutputs,
+  AuthorityOutputsModule,
+} from '../../platform/authority-outputs/authority-outputs.js';
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
 import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { CloseoutExceptionService } from './closeout-exception.service.js';
 import { CloseoutItemController } from './closeout-item.controller.js';
 import { CloseoutItemService } from './closeout-item.service.js';
 import { CloseoutSubmissionService } from './closeout-submission.service.js';
 import { closeoutAttachments } from './closeout.attachments.js';
 import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverMeterService } from './handover-meter.service.js';
 import { HandoverSettingsService } from './handover-settings.service.js';
 import { HandoverAccess } from './handover.access.js';
 import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
+import { handoverRegistrations } from './review/closeout-review.registration.js';
 
-/** The handover package (`docs/design/handover-and-taking-over.md`, slice M15-1a). */
+/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
 @Module({
   imports: [
     AsBuiltDrawingsModule,
     AttachmentsModule,
+    AuthorityOutputsModule,
     IdempotencyModule,
     MoneyGuardModule,
     NumberingModule,
+    WorkflowModule,
   ],
   controllers: [CloseoutItemController, HandoverController],
   providers: [
@@ -46,30 +61,75 @@ import { HandoverController } from './handover.controller.js';
     },
     {
       provide: CloseoutItemService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService],
+      inject: [
+        HandoverAccess,
+        AuditWriter,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+        CursorSigner,
+      ],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         numbering: NumberingService,
-      ) => new CloseoutItemService({ access, audit, moneyGuard, numbering, clock: systemClock }),
+        engine: WorkflowEngineService,
+        cursors: CursorSigner,
+      ) =>
+        new CloseoutItemService({
+          access,
+          audit,
+          moneyGuard,
+          numbering,
+          engine,
+          clock: systemClock,
+          cursors,
+        }),
     },
     {
       provide: CloseoutSubmissionService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, AsBuiltDrawings],
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, AsBuiltDrawings, WorkflowEngineService],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         asBuilt: AsBuiltDrawings,
+        engine: WorkflowEngineService,
       ) =>
-        new CloseoutSubmissionService({ access, audit, moneyGuard, asBuilt, clock: systemClock }),
+        new CloseoutSubmissionService({
+          access,
+          audit,
+          moneyGuard,
+          asBuilt,
+          engine,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: CloseoutExceptionService,
+      inject: [HandoverAccess, AuditWriter, MoneyGuard, WorkflowEngineService],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+        engine: WorkflowEngineService,
+      ) => new CloseoutExceptionService({ access, audit, moneyGuard, engine, clock: systemClock }),
     },
     {
       provide: HandoverSettingsService,
       inject: [HandoverAccess, AuditWriter],
       useFactory: (access: HandoverAccess, audit: AuditWriter) =>
         new HandoverSettingsService({ access, audit, clock: systemClock }),
+    },
+    {
+      provide: HandoverMeterService,
+      inject: [HandoverAccess, HandoverSettingsService, AuthorityOutputs],
+      useFactory: (
+        access: HandoverAccess,
+        settings: HandoverSettingsService,
+        authority: AuthorityOutputs,
+      ) => new HandoverMeterService({ access, settings, authority }),
     },
     {
       provide: HandoverAttestationService,
@@ -79,13 +139,33 @@ import { HandoverController } from './handover.controller.js';
     },
     {
       provide: HandoverCommands,
-      inject: [CloseoutItemService, CloseoutSubmissionService, IdempotencyService, HandoverAccess],
+      inject: [
+        CloseoutItemService,
+        CloseoutSubmissionService,
+        CloseoutExceptionService,
+        HandoverAttestationService,
+        IdempotencyService,
+        HandoverAccess,
+        Database,
+      ],
       useFactory: (
         items: CloseoutItemService,
         submissions: CloseoutSubmissionService,
+        exceptions: CloseoutExceptionService,
+        attestations: HandoverAttestationService,
         idempotency: IdempotencyService,
         access: HandoverAccess,
-      ) => new HandoverCommands(items, submissions, idempotency, access),
+        database: Database,
+      ) =>
+        new HandoverCommands({
+          items,
+          submissions,
+          exceptions,
+          attestations,
+          idempotency,
+          access,
+          database,
+        }),
     },
   ],
 })
@@ -93,9 +173,11 @@ export class HandoverModule implements OnModuleInit {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(closeoutAttachments(this.database));
+    for (const registration of handoverRegistrations()) this.workflows.register(registration);
   }
 }

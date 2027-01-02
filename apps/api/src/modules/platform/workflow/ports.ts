@@ -40,6 +40,9 @@ export interface ClosedEvent {
   readonly decisiveOutcome: WorkflowState['decisiveOutcome'];
   readonly cycle: number;
   readonly closedBy: 'user' | 'system';
+  /** The decisions of this cycle, oldest first. */
+  readonly decisions: readonly DecisionState[];
+  readonly cause: HookCause;
 }
 
 /** A parallel group, as its module sees it (ADR-0014 ER-7). */
@@ -111,6 +114,7 @@ export interface ReturnedEvent {
   readonly cycle: number;
   readonly outcome: 'revise_and_resubmit' | 'rejected';
   readonly decisions: readonly DecisionState[];
+  readonly cause: HookCause;
 }
 
 /** A second workflow a record asks for when its first one closes (ER-10, for example handover after the last sign-off). */

@@ -29,6 +29,8 @@ export {
   type TransmittalData,
 } from './templates/transmittal/v1/schema.js';
 export { transmittalV1 } from './templates/transmittal/v1/template.js';
+export { MAX_ADDRESSEES, type TransmittalDataV2 } from './templates/transmittal/v2/schema.js';
+export { transmittalV2 } from './templates/transmittal/v2/template.js';
 export { REVIEW_CODES, type ReviewCode } from './core/review-codes.js';
 export {
   MAX_COMMENTS,
