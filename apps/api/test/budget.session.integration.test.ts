@@ -248,12 +248,12 @@ describe('a company’s budget', () => {
       body: { code: '03.10', name: 'Concrete', budgetMinor: 900, forecastMinor: 1000 },
       version: 1,
     });
-    expect([set.statusCode, set.headers['etag']], set.body).toEqual([204, '"2"']);
+    expect([set.statusCode, set.headers.etag], set.body).toEqual([204, '"2"']);
     const commit = await call(who.controller, 'PUT', `${CODES}/${codeId}/commitments`, {
       body: { allocations: [{ contractId: subcontractId, amountMinor: 1200 }] },
       version: 2,
     });
-    expect([commit.statusCode, commit.headers['etag']], commit.body).toEqual([204, '"3"']);
+    expect([commit.statusCode, commit.headers.etag], commit.body).toEqual([204, '"3"']);
 
     const budget = await read(who.accountant);
     expect(budget.canEdit).toBe(false);
