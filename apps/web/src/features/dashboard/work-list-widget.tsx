@@ -6,16 +6,18 @@ import {
   type WorkListWidget,
 } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
-import { useFormatters } from '../../i18n/use-formatters';
 import { useLanguage } from '../../i18n/use-language';
 import { useNow } from '../../i18n/use-now';
+import { logger } from '../../observability/logger';
 import { useSignedInUser } from '../auth/session-context';
 import { useOpensScreen } from '../notifications/opens-screen';
 import { CourtRow } from './court-row';
 import { groupOf } from './work-groups';
 import { WorkRow } from './work-row';
+import { useWidgetFreshness } from './widget-freshness';
 import { useWidgetData } from './widget-queries';
 
 /** What differs between the two lists of work. */
@@ -52,17 +54,21 @@ export interface WorkListWidgetCardProps {
 export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProps) {
   const { t } = useTranslation('dashboard');
   const language = useLanguage();
-  const format = useFormatters();
   const now = useNow();
   const opensScreen = useOpensScreen();
   const read = useWidgetData(useSignedInUser(), projectId, widget.id, language);
+  const freshness = useWidgetFreshness(read);
   const { schema, empty, waitsForReader, allAt } = WORK_LISTS[widget.id];
   const title = widget.title[language];
   const retry = () => void read.retry();
 
   // The server held the answer against this schema; the type is all that is taken from it here.
-  const list: WorkListWidget | BallInCourtWidget | undefined =
-    read.data?.status === 'ready' ? schema.safeParse(read.data.data).data : undefined;
+  const parsed = read.data?.status === 'ready' ? schema.safeParse(read.data.data) : undefined;
+  const list: WorkListWidget | BallInCourtWidget | undefined = parsed?.data;
+  const mismatch = parsed?.success === false;
+  useEffect(() => {
+    if (mismatch) logger.error('A widget answer does not match its schema.', { widget: widget.id });
+  }, [mismatch, widget.id]);
 
   if (!list) {
     return read.isPending ? (
@@ -78,26 +84,24 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
     );
   }
   if (list.items.length === 0) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+    return (
+      <WidgetFrame
+        title={title}
+        status="empty"
+        emptyTitle={t(empty)}
+        onRetry={retry}
+        {...(read.isError && freshness ? { freshness } : {})}
+      />
+    );
   }
 
-  const computedAt = read.data?.status === 'ready' ? read.data.meta.computedAt : undefined;
   return (
     <WidgetFrame
       title={title}
       status="ready"
       isWaiting={waitsForReader}
       onRetry={retry}
-      {...(computedAt === undefined
-        ? {}
-        : {
-            freshness: {
-              staleness: read.isError ? ('failed' as const) : ('fresh' as const),
-              updatedLabel: t('board.updated', { at: format.dateTime(new Date(computedAt)) }),
-              warning: t('board.outOfDate'),
-              retryLabel: t('board.retry'),
-            },
-          })}
+      {...(freshness ? { freshness } : {})}
     >
       <div className="@container">
         <ul>

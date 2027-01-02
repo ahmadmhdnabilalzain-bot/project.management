@@ -1,5 +1,6 @@
 import type { DashboardWidget } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { useCurrentProject } from '../../app/current-project';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useLanguage } from '../../i18n/use-language';
@@ -36,6 +37,10 @@ function Widgets({
   const dashboard = useDashboard(scope, projectId);
 
   if (dashboard.isPending) return <Skeleton />;
+  // A role without the dashboard that typed the address: trying again would change nothing.
+  if (dashboard.error instanceof ApiError && dashboard.error.status === 403) {
+    return <EmptyState title={t('board.noAccessTitle')} description={t('board.noAccessBody')} />;
+  }
   if (!dashboard.data) {
     return (
       <ErrorState
