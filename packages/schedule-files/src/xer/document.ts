@@ -28,6 +28,9 @@ interface Line {
   added: Row[];
 }
 
+/** A line that opens a table, names its fields or holds a row. */
+const MARKED = /^%[TFR](?:\t|$)/;
+
 /** Fields that only repeat what the file says elsewhere. */
 const IMPLIED: ReadonlySet<string> = new Set(['proj_id', 'pred_proj_id', 'proj_node_flag']);
 
@@ -48,6 +51,8 @@ export class XerDocument {
       .map(([, line = '', end = '']) => ({ text: line, end, added: [] }));
     let table: Table | undefined;
     for (const line of this.lines) {
+      // Only these are split: any other line is kept whole, however many tabs it holds.
+      if (!MARKED.test(line.text)) continue;
       const [mark, ...values] = line.text.split('\t');
       if (mark === '%T') {
         table = { name: (values[0] ?? '').trim(), fields: [], rows: [], last: line };
