@@ -26,6 +26,10 @@ A document route is opened by `worker:view`; the service then decides on the rec
 `person_document:*`, and a health document `person_document:view_health` as well. Every answer
 carries the number's mask only. The idempotency fingerprint covers the mask, not the number.
 
+For the screens, `company-watch.*` adds `expiry-watch` and `held-companies`, and `paper-counts.ts`
+puts each person's counts on the people routes. `viewable-types.ts` narrows every list and count to
+the types the reader may open.
+
 There is no route yet to reveal a number, to attach a scan, to offboard or to delete a draft.
 
 ## People and their documents
@@ -123,8 +127,10 @@ Rules that are easy to miss:
 
 `document_type:view` and `document_requirement:view` lists use `@RequireReference`, not a resource:
 they belong to no project, so `decideReference` (`@pm/policy`) answers. Type names: every active
-member. Matrix and staff roles: whoever holds the permission through any role, a company role or a
-role on any of the person's project seats for the acting company.
+member. Matrix: whoever holds `document_requirement:view` through any role, a company role or a
+role on any of the person's project seats for the acting company. Staff roles (the jobs' names):
+whoever holds `document_type:view` through such a role (`throughRole`), so a timekeeper picks a job
+without reading the matrix, and a person with no role still reads neither.
 
 Type and requirement writes and the settings are company routes (`@CompanyRoute`): they act for the
 chosen company, where project roles count for nothing. A refused type or requirement write answers

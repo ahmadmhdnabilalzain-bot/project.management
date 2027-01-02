@@ -28,6 +28,8 @@ import { visualRuns } from './text-runs.js';
 export interface PrintMark {
   /** The first is in bold: what the copy is. The second says when and for whom it was printed. */
   readonly lines: readonly [string, string];
+  /** Warnings, in bold above the first line. */
+  readonly notices?: readonly string[] | undefined;
   /** Large and pale across the sheet, for a revision that is not to be built from. */
   readonly watermark?: string | undefined;
   readonly qrText: string;
@@ -61,6 +63,7 @@ const CHECK_LENGTH = 100 * POINTS_PER_MM;
 const QR_SIDE = 48;
 const BLOCK_HEIGHT = 52;
 const STRIP = 66;
+const NOTICE_HEIGHT = 12;
 const GUTTER = 8;
 const BLACK = rgb(0, 0, 0);
 const WHITE = rgb(1, 1, 1);
@@ -134,14 +137,20 @@ function drawBlock(page: PDFPage, mark: PrintMark, fonts: Fonts, place: Box): vo
   page.drawRectangle({ x, y, width, height, color: WHITE });
   drawQr(page, mark.qrText, x, y + (height - QR_SIDE) / 2);
   const left = x + QR_SIDE + GUTTER;
-  for (const row of [0, 1] as const) {
-    const { runs, size } = setLine(mark.lines[row], row, fonts);
+  const draw = (line: string, row: 0 | 1, up: number) => {
+    const { runs, size } = setLine(line, row, fonts);
     let across = left;
     for (const run of runs) {
-      page.drawText(run.text, { x: across, y: y + 38 - row * 14, size, font: run.font });
+      page.drawText(run.text, { x: across, y: y + up, size, font: run.font });
       across += run.width;
     }
-  }
+  };
+  draw(mark.lines[0], 0, 38);
+  draw(mark.lines[1], 1, 24);
+  const notices = mark.notices ?? [];
+  notices.forEach((notice, at) => {
+    draw(notice, 0, BLOCK_HEIGHT - 2 + (notices.length - 1 - at) * NOTICE_HEIGHT);
+  });
   if (width >= QR_SIDE + GUTTER + CHECK_LENGTH + 45) {
     drawCheck(page, left, y + 6, fonts.latin[1]);
   }
@@ -164,14 +173,14 @@ function drawWatermark(page: PDFPage, text: string, shown: Size, font: PDFFont):
 }
 
 /** Makes the sheet longer at its bottom as the reader sees it. The drawing stays where it was. */
-function addStrip(page: PDFPage): void {
+function addStrip(page: PDFPage, strip: number): void {
   const { box, rotation } = frameOf(page);
   const { x, y, width, height } = box;
   const grown = {
-    0: { x, y: y - STRIP, width, height: height + STRIP },
-    90: { x, y, width: width + STRIP, height },
-    180: { x, y, width, height: height + STRIP },
-    270: { x: x - STRIP, y, width: width + STRIP, height },
+    0: { x, y: y - strip, width, height: height + strip },
+    90: { x, y, width: width + strip, height },
+    180: { x, y, width, height: height + strip },
+    270: { x: x - strip, y, width: width + strip, height },
   }[rotation];
   page.setMediaBox(grown.x, grown.y, grown.width, grown.height);
   page.setCropBox(grown.x, grown.y, grown.width, grown.height);
@@ -210,11 +219,15 @@ export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<P
   }
   const drawn = await search(canonical);
   const embedded = await embed(document, fonts);
+  const notices = mark.notices ?? [];
   const text = Math.max(
     ...([0, 1] as const).map((row) => setLine(mark.lines[row], row, embedded).width),
+    ...notices.map((notice) => setLine(notice, 0, embedded).width),
     CHECK_LENGTH + 45,
   );
-  const block = { width: QR_SIDE + GUTTER + text, height: BLOCK_HEIGHT };
+  const extra = notices.length * NOTICE_HEIGHT;
+  const block = { width: QR_SIDE + GUTTER + text, height: BLOCK_HEIGHT + extra };
+  const stripHeight = STRIP + extra;
   let stripPages = 0;
   const [first] = pages;
   if (first === undefined) throw new OverlayError('NOT_CANONICAL');
@@ -226,18 +239,18 @@ export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<P
     let place = taken === undefined ? undefined : emptyBand(shown, block, taken);
     const strip = place === undefined;
     if (strip) {
-      addStrip(page);
+      addStrip(page, stripHeight);
       stripPages += 1;
       place = {
         x: Math.min(12, Math.max(0, shown.width - block.width)),
-        y: (STRIP - block.height) / 2,
+        y: (stripHeight - block.height) / 2,
       };
     }
     const at = { ...(place as { x: number; y: number }), ...block };
     onSheet(page, (shown) => {
       // The strip shows what the crop box hid: it is painted over before anything goes on it.
       if (strip)
-        page.drawRectangle({ x: 0, y: 0, width: shown.width, height: STRIP, color: WHITE });
+        page.drawRectangle({ x: 0, y: 0, width: shown.width, height: stripHeight, color: WHITE });
       at.width = Math.min(at.width, shown.width - at.x);
       drawBlock(page, mark, embedded, at);
       if (mark.watermark !== undefined) {

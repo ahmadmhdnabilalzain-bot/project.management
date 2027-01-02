@@ -45,6 +45,10 @@ export const PROGRESS_REFUSALS = {
     code: PROBLEM_CODES.baselineAlreadyAcknowledged,
     status: UNPROCESSABLE,
   },
+  milestoneDuplicate: { code: PROBLEM_CODES.milestoneDuplicate, status: UNPROCESSABLE },
+  reportExists: { code: PROBLEM_CODES.progressReportExists, status: UNPROCESSABLE },
+  reportNotReady: { code: PROBLEM_CODES.progressReportNotReady, status: UNPROCESSABLE },
+  milestoneCertified: { code: PROBLEM_CODES.recordStateInvalid, status: UNPROCESSABLE },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
 
 export type ProgressRefusal = keyof typeof PROGRESS_REFUSALS;

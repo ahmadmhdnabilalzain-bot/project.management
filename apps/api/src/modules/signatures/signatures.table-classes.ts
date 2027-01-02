@@ -8,4 +8,12 @@ export const tableClasses: AreaTableClasses = {
   prv_signature_detail: 'PRV',
   grt_signature_event: 'GRT',
   grt_signature_supersession: 'GRT',
+  org_stamp: 'PRV',
+  org_stamp_signatory: 'PRV',
+  org_stamp_version: 'PRV',
+  signature_challenge: 'WSH',
+  signed_subject: 'WSH',
+  prv_wsh_signature_detail: 'PRV',
+  signature_event: 'WSH',
+  signature_supersession: 'WSH',
 };

@@ -186,6 +186,30 @@ describe('issuing a published drawing to a company that joined later', () => {
     expect(await seenByLate()).toEqual([]);
     const body = { recipientOrgIds: [late.person.organisationId] };
 
+    const missing = async (who: SignedIn) =>
+      (await who.browser.request('GET', `${base}/${drawingId}`))
+        .json<{ currentRevisionMissing: { organisationId: string; name: string }[] }>()
+        .currentRevisionMissing.map((company) => company.organisationId);
+    // Only the originator is told who lacks it: not a company that holds it, not the late one.
+    const before = await missing(author);
+    expect(before).toContain(late.person.organisationId);
+    expect(before).not.toContain(reviewer.person.organisationId);
+    expect(before).not.toContain(author.person.organisationId);
+    expect(await missing(reviewer)).toEqual([]);
+    expect(await missing(late)).toEqual([]);
+    // A company that has only been invited cannot be given it yet, and so is not named.
+    await run(`update participants set status = 'invited' where id = $1`, [
+      late.person.participantId,
+    ]);
+    expect(await missing(author)).not.toContain(late.person.organisationId);
+    await run(`update participants set status = 'active' where id = $1`, [
+      late.person.participantId,
+    ]);
+    // A void drawing is given to nobody.
+    await run(`update drawings set status = 'void' where id = $1`, [drawingId]);
+    expect(await missing(author)).toEqual([]);
+    await run(`update drawings set status = 'active' where id = $1`, [drawingId]);
+
     const refused = await post(reviewer, `${at}/issue`, body);
     const empty = await post(author, `${at}/issue`, { recipientOrgIds: [] });
     const key = { 'idempotency-key': `"${randomUUID()}"` };
@@ -197,5 +221,6 @@ describe('issuing a published drawing to a company that joined later', () => {
     expect(issued.statusCode, issued.body).toBe(200);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(await seenByLate()).toMatchObject([{ code: 'P01', container: 'published' }]);
+    expect(await missing(author)).not.toContain(late.person.organisationId);
   });
 });

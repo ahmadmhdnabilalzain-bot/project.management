@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
 import type { useMoveRevision } from './add-queries';
+import { CompanyChoice } from './company-choice';
 
 /** Who is to review a revision. */
 export function ShareDialog({
@@ -43,26 +44,12 @@ export function ShareDialog({
         </>
       }
     >
-      <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">{t('share.companies')}</legend>
-        {recipients.map((company) => (
-          <label key={company.organisationId} className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-accent"
-              checked={chosen.includes(company.organisationId)}
-              onChange={(event) => {
-                setChosen((current) =>
-                  event.target.checked
-                    ? [...current, company.organisationId]
-                    : current.filter((id) => id !== company.organisationId),
-                );
-              }}
-            />
-            <bdi>{company.name}</bdi>
-          </label>
-        ))}
-      </fieldset>
+      <CompanyChoice
+        legend={t('share.companies')}
+        companies={recipients}
+        chosen={chosen}
+        onChange={setChosen}
+      />
       {recipients.length === 0 && <p>{t('share.nobody')}</p>}
       {isTried && chosen.length === 0 && (
         <p role="alert" className="text-sm text-critical">

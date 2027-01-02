@@ -242,6 +242,28 @@ describe('one drawing', () => {
     expect(screen.queryByText('The file could not be downloaded')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['en', 'Issued for construction, no contract revision published yet', 'C02 · Preliminary'],
+    ['ar', 'صدر للتنفيذ، ولم تُنشر مراجعة تعاقدية بعد', 'C02 · أولي'],
+  ] as const)(
+    'says_that_no_contract_revision_is_published_and_calls_nothing_current (%s)',
+    async (language, sentence, state) => {
+      const drawings = fakeDrawings({ detail: detail({ contractRevisionPending: true }) });
+
+      await renderApp({
+        path: base,
+        language,
+        apiClient: drawings.client,
+        permissions: ['drawing:view'],
+      });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+      expect(screen.getByText(badge(state))).toBeInTheDocument();
+      expect(screen.queryByText(/^(Current|ساري)$/)).not.toBeInTheDocument();
+      expect(screen.queryByText(badge('C02 · Current'))).not.toBeInTheDocument();
+    },
+  );
+
   it('calls_a_void_drawing_void_and_never_current', async () => {
     await open({ detail: detail({ status: 'void' }) });
     expect(await screen.findByRole('alert')).toHaveTextContent('Do not build from it');

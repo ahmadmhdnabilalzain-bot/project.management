@@ -1,0 +1,11 @@
+{
+  "play": "Play",
+  "playNamed": "Play {{name}}",
+  "close": "Close",
+  "closeNamed": "Close {{name}}",
+  "loading": "Loading the recording",
+  "failedTitle": "The recording could not be loaded",
+  "cannotPlay": "This browser cannot play this recording. Save the file to play it.",
+  "video": "Video: {{name}}",
+  "audio": "Voice note: {{name}}"
+}

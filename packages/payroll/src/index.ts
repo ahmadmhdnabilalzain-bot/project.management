@@ -9,4 +9,7 @@ export * from './money.js';
 export * from './pay-line.js';
 export * from './rules-from-pack.js';
 export * from './rules.js';
+export * from './wps/columns.js';
+export * from './wps/salary-file.js';
+export * from './zone.js';
 export * from './work-days.js';

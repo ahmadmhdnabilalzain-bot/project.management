@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { CalendarService } from '../../platform/calendar/index.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -36,17 +37,33 @@ import { ProgressService } from './progress.service.js';
 import { SeriesReadService } from './series/series-read.service.js';
 import { SeriesRepository } from './series/series.repository.js';
 
+import { AlertController } from './alerts/alert.controller.js';
+import { AlertReadService } from './alerts/alert-read.service.js';
+import { AlertRepository } from './alerts/alert.repository.js';
+import { evaluatorOf } from './alerts/evaluator.js';
+import { MilestoneController } from './milestones/milestone.controller.js';
+import { MilestoneRepository } from './milestones/milestone.repository.js';
+import { MilestoneService } from './milestones/milestone.service.js';
+
+import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import { ProgressReportController } from './reports/report.controller.js';
+import { ProgressReportRepository } from './reports/report.repository.js';
+import { ProgressReportService } from './reports/report.service.js';
+
 const CLOCK = Symbol('PROGRESS_CLOCK');
 
 /** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, ProjectStructureModule],
+  imports: [AttachmentsModule, IdempotencyModule, NumberingModule, ProjectStructureModule],
   controllers: [
     ProgressController,
     ProgressReadController,
     WeightSetController,
     BaselineImportController,
     BaselineController,
+    MilestoneController,
+    AlertController,
+    ProgressReportController,
   ],
   providers: [
     { provide: CLOCK, useValue: systemClock },
@@ -130,6 +147,68 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           audit,
           outbox: new Outbox({ clock }),
           cursors,
+        }),
+    },
+    {
+      provide: MilestoneService,
+      inject: [CalendarService, AuditWriter, CLOCK],
+      useFactory: (calendars: CalendarService, audit: AuditWriter, clock: Clock) =>
+        new MilestoneService({
+          milestones: new MilestoneRepository(),
+          evaluator: evaluatorOf(new Outbox({ clock }), () => clock.now()),
+          calendars,
+          audit,
+          clock,
+        }),
+    },
+    {
+      provide: ProgressReportService,
+      inject: [
+        Database,
+        ProgressReadRepository,
+        ProgressReadService,
+        SeriesReadService,
+        MilestoneService,
+        NumberingService,
+        AuditWriter,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        reads: ProgressReadRepository,
+        progress: ProgressReadService,
+        series: SeriesReadService,
+        milestones: MilestoneService,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new ProgressReportService({
+          database,
+          reports: new ProgressReportRepository(),
+          reads,
+          progress,
+          series,
+          milestones,
+          numbering,
+          audit,
+          clock,
+        }),
+    },
+    {
+      provide: AlertReadService,
+      inject: [Database, ProgressReadRepository, ProgressRepository],
+      useFactory: (
+        database: Database,
+        reads: ProgressReadRepository,
+        repository: ProgressRepository,
+      ) =>
+        new AlertReadService({
+          database,
+          reads,
+          mainContractors: (tx, projectId) => repository.mainContractors(tx, projectId),
+          alerts: new AlertRepository(),
+          milestones: new MilestoneRepository(),
         }),
     },
     {

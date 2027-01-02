@@ -81,8 +81,12 @@ export type PayWarning =
   | { readonly limit: 'night_on_rest_day'; readonly date: IsoDate; readonly minutes: number };
 
 export interface PayLine {
+  /** The month the line was worked out for, `YYYY-MM`. */
+  readonly month: string;
   /** Pins of the rule packs the figures came from. */
   readonly rulePacks: readonly RulePackPin[];
+  /** Shown wherever the figures are: false while any rule behind them is unchecked. */
+  readonly rulesVerified: boolean;
   readonly status: 'ready' | 'blocked';
   readonly blockers: readonly PayBlocker[];
   readonly warnings: readonly PayWarning[];
@@ -322,7 +326,9 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
   ).filter(({ date }) => inMonth.has(date));
 
   return {
+    month: input.month,
     rulePacks: rules.rulePacks,
+    rulesVerified: rules.verified,
     status: blockers.length === 0 ? 'ready' : 'blocked',
     blockers,
     warnings: [...totals.warnings, ...limits],

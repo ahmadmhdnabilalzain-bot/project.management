@@ -1,4 +1,5 @@
 import type { MinuteVisibility, PartyType } from '@pm/contracts';
+import { type Company, isReader, mayTakeCopy } from './standing.js';
 
 /**
  * Who reads issued minutes without having been invited: the client's side, the lead consultant and
@@ -55,4 +56,45 @@ export function itemAudience(
     for (const orgId of [...invited, ...readers]) give(orgId, 'copy');
   }
   return audience;
+}
+
+/** The issued records that name a company beyond having it attend. */
+export interface NamedInMinutes {
+  readonly items: readonly { readonly taggedOrgIds: readonly string[] }[];
+  readonly actions: readonly { readonly assigneeOrgId: string; readonly checkOrgId: string }[];
+}
+
+/** What issued minutes say about who was there and whom their items name. */
+export interface IssuedCompanies {
+  readonly attended: ReadonlySet<string>;
+  readonly named: ReadonlySet<string>;
+}
+
+export const issuedCompanies = (
+  attendees: readonly { readonly organisationId: string }[],
+  { items, actions }: NamedInMinutes,
+): IssuedCompanies => ({
+  attended: new Set(attendees.map((attendee) => attendee.organisationId)),
+  named: new Set([
+    ...items.flatMap((item) => item.taggedOrgIds),
+    ...actions.flatMap((action) => [action.assigneeOrgId, action.checkOrgId]),
+  ]),
+});
+
+/**
+ * Whether a held-back copy can be given now. Given once, it is never given again, so it waits
+ * while it would hold less than the company is owed: a company that did not attend waits for its
+ * suspended reading place, and one the minutes do not name waits for any reading place.
+ */
+export function mayBeGivenCopy(
+  company: Company | undefined,
+  { attended, named }: IssuedCompanies,
+): company is Company {
+  if (company === undefined || !mayTakeCopy(company)) return false;
+  const { organisationId } = company;
+  if (attended.has(organisationId) || isReader(company, READS_ISSUED_MINUTES)) return true;
+  const readingPlaceSuspended = company.suspendedPartyTypes.some((type) =>
+    (READS_ISSUED_MINUTES as readonly string[]).includes(type),
+  );
+  return !readingPlaceSuspended && named.has(organisationId);
 }

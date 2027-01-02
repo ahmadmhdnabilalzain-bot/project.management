@@ -7,8 +7,13 @@ import {
   reviewCommentDrafts,
   reviewComments,
   submittalReviewSteps,
+  submittalRevisions,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  type DeviationRegister,
+  noDeviationRegister,
+} from '../submittals/deviation-register.port.js';
 import { sealVerdicts, verdictDraftVersions } from '../closeout/closeout.sealing.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { colourOf } from './domain/colour.js';
@@ -17,6 +22,11 @@ import { actionRequiredByDefault, commentRefusal } from './domain/stamp-rules.js
 import { summariseDrafts } from './draft-summary.js';
 import { actionWithApproval, draftsChanged } from './markup.errors.js';
 
+type FlaggableComment = Pick<
+  typeof reviewCommentDrafts.$inferSelect,
+  'submittalRevisionId' | 'deviationSeverity' | 'specSectionRef'
+>;
+
 /**
  * Seals the drafts of a decided step, in the decision's transaction and the decider's scope, so row
  * security reaches the drafts of the deciding company alone. Every reviewer's draft is sealed, not
@@ -24,6 +34,8 @@ import { actionWithApproval, draftsChanged } from './markup.errors.js';
  * withdrawal, hand-over) is not touched; it stays with its company and is never sealed.
  */
 export class MarkupSealing {
+  constructor(private readonly deviations: DeviationRegister = noDeviationRegister) {}
+
   /**
    * Refuses a decision whose maker did not see exactly the drafts it would seal. Holds the step
    * first: a draft being saved at this moment commits before the count, or waits and is refused.
@@ -79,13 +91,50 @@ export class MarkupSealing {
     if (commentRefusal(outcome, comments) === 'action_comment_with_approval') {
       throw actionWithApproval();
     }
-    await tx.insert(reviewComments).values(comments);
+    await tx.insert(reviewComments).values(await this.raiseDeviations(tx, comments));
     await tx.delete(reviewCommentDrafts).where(
       inArray(
         reviewCommentDrafts.id,
         drafts.map((draft) => draft.id),
       ),
     );
+  }
+
+  /** Before the comments are written: a sealed comment never changes. One at a time, in order. */
+  private async raiseDeviations<T extends FlaggableComment>(
+    tx: TenantTransaction,
+    comments: readonly T[],
+  ): Promise<(T & { deviationRef: string | null })[]> {
+    const sealed: (T & { deviationRef: string | null })[] = [];
+    for (const comment of comments) {
+      const { deviationSeverity: severity, specSectionRef } = comment;
+      let deviationRef: string | null = null;
+      if (severity !== null) {
+        const source = await this.sourceOf(tx, comment.submittalRevisionId);
+        const answer = await this.deviations.raise(tx, {
+          sourceKind: 'submittal_review',
+          ...source,
+          ...(specSectionRef === null ? {} : { specSectionRef }),
+          severity,
+        });
+        deviationRef = answer?.deviationId ?? null;
+      }
+      sealed.push({ ...comment, deviationRef });
+    }
+    return sealed;
+  }
+
+  private async sourceOf(tx: TenantTransaction, revisionId: string) {
+    const [source] = await tx
+      .select({
+        sourceRecordId: submittalRevisions.submittalId,
+        sourceRevisionNo: submittalRevisions.revisionNo,
+      })
+      .from(submittalRevisions)
+      .where(eq(submittalRevisions.id, revisionId));
+    // The step that is being decided belongs to this revision.
+    if (source === undefined) throw new Error(`The revision of a sealed comment: ${revisionId}.`);
+    return source;
   }
 
   private async sealLayers(tx: TenantTransaction, stepId: string): Promise<void> {

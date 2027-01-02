@@ -32,7 +32,10 @@ export const who = {} as Record<
 export let subcontractor: string;
 const browsers = new Map<Person, Browser>();
 
-export const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+export const run = <Row extends object = Record<string, unknown>>(
+  text: string,
+  values: unknown[] = [],
+) => fixture.adminPool.query<Row>(text, values);
 
 async function browserOf(person: Person): Promise<Browser> {
   const known = browsers.get(person);
@@ -81,7 +84,7 @@ export const list = (person: Person) => ok<CloseoutItemList>(200, person, 'GET',
 export const read = (person: Person, id: string) =>
   ok<CloseoutItemDetail>(200, person, 'GET', `${ITEMS}/${id}`);
 export const itemOf = async (person: Person, category: string): Promise<CloseoutItemDetail> => {
-  const found = (await list(person)).items.find((item) => item.category === category);
+  const found = (await list(person)).data.find((item) => item.category === category);
   expect(found).toBeDefined();
   return read(person, found?.id ?? '');
 };

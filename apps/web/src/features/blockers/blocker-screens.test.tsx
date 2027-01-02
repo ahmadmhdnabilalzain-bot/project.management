@@ -6,6 +6,7 @@ import {
   listBlockersRoute,
   raiseBlockerRequestSchema,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
   redateBlockerRoute,
   resolveBlockerRoute,
   attachmentSchema,
@@ -14,7 +15,7 @@ import {
 import { screen, waitFor, within, act } from '@testing-library/react';
 import { draftsChanged } from './offline/session';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import arabicBlockers from '../../locales/ar/blockers.json';
 import arabicSite from '../../locales/ar/site.json';
 import {
@@ -218,6 +219,22 @@ describe('one blocker', () => {
     expect(screen.getByRole('dialog').textContent).toMatch(/stage/i);
   });
 
+  it('asks_no_clear_date_of_a_holder_who_may_not_set_one', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(RECORD, {
+      records: [blocker({ actions: ['acknowledge', 'resolve'], expectedClearDate: '2099-02-01' })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'We have seen this' }));
+
+    expect(within(screen.getByRole('dialog')).queryByLabelText(/date/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(sent(acknowledgeBlockerRoute)).toHaveLength(1);
+    });
+    expect(JSON.stringify(sent(acknowledgeBlockerRoute))).not.toContain('expectedClearDate');
+  });
+
   it('asks_for_what_a_step_needs_before_sending', async () => {
     const user = userEvent.setup();
     const { sent } = await open(RECORD);
@@ -419,6 +436,10 @@ describe('raising a blocker', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(RECORD);
     });
+    // Taken to the record, so it is not announced again.
+    await act(() => router.navigate({ to: `${REGISTER}/new` }));
+    await screen.findByLabelText('Title in English');
+    expect(screen.queryByText(/^Sent:/)).not.toBeInTheDocument();
     const [options] = sent(raiseBlockerRoute);
     const body = raiseBlockerRequestSchema.parse(options?.body);
     expect(body).toMatchObject({
@@ -429,6 +450,32 @@ describe('raising a blocker', () => {
       neededBy: '2099-01-01',
       source: { kind: 'manual' },
     });
+  });
+
+  it('says_that_a_blocker_kept_without_a_signal_has_since_been_sent', async () => {
+    const user = userEvent.setup();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { sent } = await open(`${REGISTER}/new`);
+    await user.type(await screen.findByLabelText('Title in English'), 'No power on level 6');
+    await user.selectOptions(screen.getByLabelText(/^Reason/), 'Material');
+    await user.selectOptions(screen.getByLabelText('Company holding it up'), OTHER_ORGANISATION_ID);
+    await user.selectOptions(screen.getByLabelText('Place'), 'Tower A / Level 6');
+    await user.type(screen.getByLabelText(/^Needed by/), '2099-01-01');
+    await user.click(screen.getByRole('button', { name: 'Raise the blocker' }));
+    expect(await screen.findByText('Waiting for a signal')).toBeInTheDocument();
+    expect(screen.queryByText(/^Sent:/)).not.toBeInTheDocument();
+
+    online.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    const notice = await screen.findByText(/^Sent:/);
+    expect(notice).toHaveTextContent('Sent: No power on level 6');
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', RECORD);
+    expect(sent(raiseBlockerRoute)).toHaveLength(1);
+    online.mockRestore();
   });
 
   it('lets_only_an_overseeing_company_raise_for_another', async () => {

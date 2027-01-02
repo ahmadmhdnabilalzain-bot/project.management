@@ -5,15 +5,16 @@ import { Button, Dialog, ErrorState } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingOptions, useMoveRevision } from './add-queries';
+import { ConstructionIssueDialog } from './construction-issue-dialog';
 import { useRefusedFile } from './drawing-queries';
 import { RevisionUpload } from './revision-upload';
 import { ShareDialog } from './share-dialog';
 
-type Open = 'next' | 'files' | 'share' | 'publish' | undefined;
+type Open = 'next' | 'files' | 'share' | 'publish' | 'construction' | undefined;
 
 /**
  * What the company that originates a drawing does with it: the next revision, its files, sending it
- * for review and publishing it. The server decides each again.
+ * for review, publishing it and issuing it for construction. The server decides each again.
  */
 export function DrawingActions({
   projectId,
@@ -47,7 +48,10 @@ export function DrawingActions({
     !lacksFile && isOwn && can('drawing:publish') && revision?.actions.includes('publish')
       ? revision
       : undefined;
-  if (!mayRevise && !mayFile && !mayShare && !publishable && refused === undefined) {
+  // Issuing for construction hands out no file, so a refused upload does not hold it back.
+  const mayIssue =
+    isOwn && can('drawing:publish') && drawing.actions.includes('issue-for-construction');
+  if (!mayRevise && !mayFile && !mayShare && !publishable && !mayIssue && refused === undefined) {
     return null;
   }
   const close = () => {
@@ -118,6 +122,16 @@ export function DrawingActions({
             {t('revise.next')}
           </Button>
         )}
+        {mayIssue && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setOpen('construction');
+            }}
+          >
+            {t('construction.open')}
+          </Button>
+        )}
       </div>
       {(open === 'next' || open === 'files') && options.data && (
         <RevisionUpload
@@ -136,6 +150,9 @@ export function DrawingActions({
           move={move}
           onClose={close}
         />
+      )}
+      {open === 'construction' && (
+        <ConstructionIssueDialog projectId={projectId} drawing={drawing} onClose={close} />
       )}
       {open === 'publish' && revision && (
         <Dialog

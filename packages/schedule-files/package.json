@@ -1,0 +1,35 @@
+{
+  "name": "@pm/schedule-files",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure readers of Primavera XER and MS Project XML programme files (design programme.md, slice PG-FILES). Hostile input is refused; no cell value is repeated in an error.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@pm/progress": "workspace:*",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@pm/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
