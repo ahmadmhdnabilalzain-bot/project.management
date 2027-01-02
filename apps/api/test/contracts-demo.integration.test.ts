@@ -133,6 +133,7 @@ interface SeedContract {
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
 let companyOfParticipant: ReadonlyMap<string, string>;
+let organisations: ReadonlyMap<string, string>;
 
 /** The numbers the register would have given them in this order, on the project's code. */
 const referenceOf = (seedId: string): string => {
@@ -162,6 +163,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  organisations = organisationIds;
   companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
