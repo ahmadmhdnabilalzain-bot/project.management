@@ -52,6 +52,9 @@ function conversionForm({ bundle, createdAt }: RenderRequest, fonts: LoadedFonts
   for (const file of [...fonts.files, ...bundle.assets]) add(file.name, file.bytes);
   form.set('preferCssPageSize', 'true');
   form.set('printBackground', 'true');
+  // A file the page names and the request does not carry fails the render: by default the
+  // document would come out without it.
+  form.set('failOnResourceLoadingFailed', 'true');
   // An overlay keeps the sheet under it visible: no white is painted behind the page.
   if (bundle.overlay) form.set('omitBackground', 'true');
   // Fonts load only when the layout first needs them. Printing before the network is idle
