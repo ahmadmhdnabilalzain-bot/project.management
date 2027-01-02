@@ -33,6 +33,12 @@ const notFound = (): DomainError =>
 const refused = (detail: string): DomainError =>
   new DomainError(PROBLEM_CODES.validationFailed, 400, detail);
 
+/** Who asks: the seat as the policy sees it, and its participation on the project. */
+export interface WidgetCaller {
+  readonly principal: RequestPrincipal;
+  readonly participantId: string | undefined;
+}
+
 /**
  * The one way a widget gets data (dashboards design §3.2). It decides what exists for the caller,
  * asks the owning module's source under the caller's seat, and lets nothing leave that the
@@ -74,7 +80,7 @@ export class DashboardQueryService {
   }
 
   async widget(
-    principal: RequestPrincipal,
+    { principal, participantId }: WidgetCaller,
     projectId: string,
     widgetId: string,
     query: WidgetDataQuery,
@@ -94,6 +100,7 @@ export class DashboardQueryService {
     const found = await provider.read({
       principal,
       projectId,
+      ...(participantId === undefined ? {} : { participantId }),
       permissions: viewer.permissions,
       params,
       language,

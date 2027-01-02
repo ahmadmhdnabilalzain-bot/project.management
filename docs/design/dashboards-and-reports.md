@@ -103,7 +103,7 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | W12 | NOC and permit tracker | table | L | WSH | `noc:view` | R1 |
 | W13 | Contract summary | tile | R | CON | `contract:view` | R2 |
 | W14 | Payment claim status (R1: number, period, stage, due date, days late, holder; no amount for anyone but the raising contractor, L-062) and payment certificates (R2, contractor only) | table | R | GRT for status, PRV for the amount (spec 05 section 5.0) | `ipc:view` or `subcontract_payment:view` | R1 status, R2 certificates |
-| W15 | Variations: register, status, days and owner decision. **No money in R1** (L-062: the owner is asked about variation prices when that work is planned). Never a subcontract amount (L-039) | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
+| W15 | Variations: register, status, days and owner decision. **No money in R1** (L-062: the owner is asked about variation prices when that work is planned). Never a subcontract amount (L-039). It counts only what the reader's variation register shows: the parties of the contract, the client side and the consultants; another contractor nothing, not even that a variation exists (M13-1b). A card with no amount holds no CON record | table | L (contracts module port, per contract at read time) | CON | `variation:view` | R1 (L-045), valuation into IPCs R2 |
 | W17 | Retention and bonds | table | R | CON. Retention for the raising contractor only, because it reveals the gross claim (L-062). Bonds as CON | `bond:view` | R2 |
 | W18 | Subcontract status | table | R | CON | `subcontract:view` | R2 |
 | W19 | Manpower and attendance | tile, trend | R | WSH (A2 own organisation) | `man_hours:view` (own organisation), `attendance_headcount:view` (counts by company and trade, each cell of fewer than 5 people folded) | R1 |
@@ -153,7 +153,7 @@ The template for each type starts from PARTIES.md section 2 and keeps only the w
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
 | `developer` | W01, W32, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09, W14, W19, W47 | W13, W29 | The **owner dashboard** (section 2.7). 22 widgets, inside the limit of 30. W14 shows claim status without amounts. W19 shows counts by trade and company only. |
-| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40, W14, W19, W47 | none | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
+| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40, W14, W19, W47 | none | Acts for the client within its delegation. W15 shows what its variation register shows (M13-1b): as a consultant or on the client side, every variation shared with it, whether or not it is a party of the contract. |
 | `cost_consultant` | W01, W32, W03, W15, W40, W14 | W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
 | `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35, W40, W14, W19, W47 | none | |
 | `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W46, W40, W14, W19, W47 | none | |
