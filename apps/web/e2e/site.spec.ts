@@ -52,7 +52,7 @@ async function serve(page: Page) {
   await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
   await fakeServer(page, {
     signedIn: true,
-    permissions: ['dsr:view', 'dsr:edit', 'project:edit'],
+    permissions: ['dsr:view', 'dsr:edit', 'project:edit_site_settings'],
     displayName: 'Mariam Haddad',
   });
   const base = `/api/v1/projects/${PROJECT.projectId}`;
