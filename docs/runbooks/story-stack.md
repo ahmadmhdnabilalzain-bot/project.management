@@ -37,6 +37,12 @@ administrator with the operator's command, and walks the set-up of an installati
 as the host, the consultant, the main contractor and an ordinary person who is refused. Nothing is
 seeded.
 
+A walk of the automatic check of staff papers (`apps/web/story/paper-check.spec.ts`) runs on a
+stack that is up: load `infra/story/paper-seed.sql` (an HR officer in two companies), run
+`install-lists --execute` in the `api` container as
+[first-administrator.md](first-administrator.md) says, then run Playwright with
+`story/playwright.paper.config.ts` and `STORY_USER_PASSWORD` of the run.
+
 ## What runs
 
 | Service | What it is |
