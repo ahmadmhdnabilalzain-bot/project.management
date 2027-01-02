@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Param, Req } from '@nestjs/common';
+import { Body, Controller, Header, Inject, Param, Req } from '@nestjs/common';
 import {
   getInjuredPersonRoute,
   getInjuryMedicalRoute,
@@ -67,6 +67,7 @@ export class IncidentPrivateController {
   }
 
   @Route(getInjuredPersonRoute)
+  @Header('cache-control', 'no-store')
   @RequirePermission('incident:view_person', anywhereRoute('incident:view_person'))
   async person(
     @Req() request: FastifyRequest,
@@ -80,6 +81,7 @@ export class IncidentPrivateController {
   }
 
   @Route(getInjuryMedicalRoute)
+  @Header('cache-control', 'no-store')
   @RequirePermission('incident:view_medical', anywhereRoute('incident:view_medical'))
   async medical(
     @Req() request: FastifyRequest,
