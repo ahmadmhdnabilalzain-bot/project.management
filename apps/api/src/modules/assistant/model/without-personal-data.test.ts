@@ -227,6 +227,57 @@ describe('withoutPersonalData', () => {
     },
   );
 
+  it.each([
+    ['جنيه', 'المبلغ 45000 جنيه', '45000'],
+    ['دينار', 'دينار 45000', '45000'],
+    ['دنانير', '45000 دنانير', '45000'],
+    ['روبية', 'روبية 500000', '500000'],
+    ['ر.س', '45000 ر.س', '45000'],
+    ['ر.س before the figure', 'ر.س 45000', '45000'],
+    ['lakh rupees', 'pay 12 lakh rupees', '12'],
+    ['rupees first', 'rupees 500000', '500000'],
+    ['KD', 'KD 45000', '45000'],
+    ['S.R.', 'S.R. 45000', '45000'],
+    ['English dinars', 'pay 45000 dinars', '45000'],
+    ['روبيه', 'روبيه 500000', '500000'],
+    ['روبيات', '500000 روبيات', '500000'],
+    ['crores', 'pay 12 crores', '12'],
+    ['lacs', 'pay 12 lacs', '12'],
+    ['one lac of rupees', 'pay 1 lac rupees', '1 lac'],
+  ])('takes out an amount written with %s', async (_, text, hidden) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    expect(sentText(sent)).not.toContain(hidden);
+  });
+
+  it.each([
+    ['a line separator', '050\u2028123\u20284567'],
+    ['a paragraph separator', '050\u2029123\u20294567'],
+    ['middle dots', '050·123·4567'],
+    ['many line breaks', `050${'\n'.repeat(12)}123${'\r\n'.repeat(12)}4567`],
+    ['bars', '050 | 123 | 4567'],
+    ['commas', '050, 123, 4567'],
+    ['Arabic commas', '050، 123، 4567'],
+  ])('takes out a phone number split by %s', async (_, number) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(`call ${number}`));
+
+    expect(sentText(sent)).not.toContain('4567');
+    expect(sentText(sent)).not.toContain('123');
+  });
+
+  it('reads long runs of line breaks and commas quickly', async () => {
+    const { port } = spy();
+    const started = performance.now();
+
+    await port.complete(request(`0${'\n'.repeat(5_000)}${'0\n\n,|'.repeat(2_000)}x`));
+
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('reads a long run of figures quickly', async () => {
     const { port } = spy();
     const started = performance.now();

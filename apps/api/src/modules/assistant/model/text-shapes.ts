@@ -7,11 +7,18 @@ const DIGIT = '\\p{Nd}';
 /** Ids of records are matched first and kept, so that no later rule can cut into one. */
 export const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 
+/** A record is sent as JSON, where a line break is written as a backslash and a letter. */
+const LINE_BREAK = '(?:[\\r\\n\\p{Zl}\\p{Zp}]|\\\\[rn])';
 /**
- * Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes and
- * line breaks. A record is sent as JSON, where a line break is written as a backslash and a letter.
+ * A run of line breaks, taken whole so that it counts once and can be read in one way only. The
+ * bound keeps the search linear.
  */
-const GAP = '(?:[\\p{Zs}\\p{Pd}\\p{Pc}\\p{Cf}\\t\\r\\n.()/]|\\\\[rnt]){0,7}';
+const LINE_BREAKS = `${LINE_BREAK}{1,50}(?!${LINE_BREAK})`;
+/**
+ * Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes,
+ * bars, commas, middle dots and line breaks.
+ */
+const GAP = `(?:[\\p{Zs}\\p{Pd}\\p{Pc}\\p{Cf}\\t.()/|,\\u00b7\\u060c]|\\\\t|${LINE_BREAKS}){0,7}`;
 const NEXT = `(?:${GAP}(?!${UUID})${DIGIT})`;
 const digits = (count: number): string => `${NEXT}{${String(count)}}`;
 /**
@@ -42,7 +49,10 @@ const oneOf = (latin: readonly string[], words: readonly string[]): string =>
 
 /** A whole figure, with the separators people write in it. */
 const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT})*`;
-const BIG = oneOf(['millions?', 'billions?', 'mn', 'bn'], ['مليون', 'ملايين', 'مليار']);
+const BIG = oneOf(
+  ['millions?', 'billions?', 'mn', 'bn', 'lakhs?', 'lacs?', 'crores?'],
+  ['مليون', 'ملايين', 'مليار'],
+);
 const SIZE = oneOf(['thousand', 'k', 'm'], ['الف', 'الاف']);
 const ANY_SIZE = `(?:${BIG}|${SIZE})(?!\\p{Script=Latin})`;
 const SYMBOL_CODES = [
@@ -62,13 +72,34 @@ const SYMBOL_CODES = [
   'CHF',
 ];
 const SYMBOL = [...SYMBOL_CODES, 'US\\$', '\\$'];
-const CURRENCY_WORDS = ['dirhams?', 'dollars?', 'riyals?', 'euros?', 'pounds?'];
-const ARABIC_CURRENCIES = ['درهم', 'دراهم', 'د.إ', 'ريال', 'دولار'];
+const CURRENCY_WORDS = [
+  'dirhams?',
+  'dollars?',
+  'riyals?',
+  'euros?',
+  'pounds?',
+  'rupees?',
+  'dinars?',
+];
+const ARABIC_CURRENCIES = [
+  'درهم',
+  'دراهم',
+  'د.إ',
+  'ريال',
+  'ر.س',
+  'دولار',
+  'جنيه',
+  'دينار',
+  'دنانير',
+  'روبية',
+  'روبيه',
+  'روبيات',
+];
 /**
- * `SR` and `Rs.` also begin references, so they hide the figure beside them only, not every long
+ * `SR`, `S.R.`, `KD` and `Rs.` also begin references, so they hide the figure beside them only, not every long
  * figure of the text.
  */
-const SIGNS = ['€', '£', '﷼', 'Dhs?\\.?', 'DH\\.', 'SR', 'Rs\\.?'];
+const SIGNS = ['€', '£', '﷼', 'Dhs?\\.?', 'DH\\.', 'SR', 'S\\.R\\.?', 'KD', 'Rs\\.?'];
 const CURRENCY = oneOf([...SYMBOL, ...SIGNS, ...CURRENCY_WORDS], ARABIC_CURRENCIES);
 const SPACE = '[\\p{Zs}\\p{Pd}\\p{Cf}]{0,3}';
 
