@@ -130,6 +130,7 @@ export function testAuthConfig(overrides: Partial<AuthConfig> = {}): AuthConfig 
     maxSessionsPerIdentity: 5,
     stepUpMaxAgeSeconds: 300,
     clockLeewaySeconds: 30,
+    mobileClientId: null,
     maxPendingLoginTransactions: 10_000,
     ...overrides,
   };

@@ -1,8 +1,11 @@
 import type { Jwk } from '../domain/jwt.js';
+import { type AccessTokenSubject, verifyAccessTokenClaims } from '../domain/access-token.js';
 import { z } from 'zod';
 import { type LogoutTokenClaims, verifyLogoutToken } from '../domain/logout-token.js';
 import { JwtVerificationError, verifyRs256Jwt } from '../domain/jwt.js';
 import {
+  AccessTokenInvalidError,
+  type AccessTokenVerifier,
   type IdentityClaims,
   type IdpLogoutResult,
   type TokenRefreshResult,
@@ -54,7 +57,7 @@ export interface KeycloakOidcDeps {
  * Keycloak adapter for `OidcClient`. Endpoints derive from the pinned realm URL with
  * Keycloak's fixed paths, so no discovery document can redirect the flow elsewhere.
  */
-export class KeycloakOidcClient implements OidcClient {
+export class KeycloakOidcClient implements OidcClient, AccessTokenVerifier {
   private readonly fetchImpl: FetchLike;
   private readonly now: () => number;
   private jwks: { keys: Jwk[]; fetchedAt: number } | undefined;
@@ -217,6 +220,17 @@ export class KeycloakOidcClient implements OidcClient {
     } catch (error) {
       if (error instanceof SigningKeysUnavailableError) throw error;
       throw new LogoutTokenInvalidError(reasonOf(error), { cause: error });
+    }
+  }
+
+  async verifyAccessToken(token: string, clientId: string): Promise<AccessTokenSubject> {
+    try {
+      return await this.withKeys((keys) =>
+        verifyAccessTokenClaims(token, keys, { ...this.expectations(), clientId }),
+      );
+    } catch (error) {
+      if (error instanceof SigningKeysUnavailableError) throw error;
+      throw new AccessTokenInvalidError(reasonOf(error), { cause: error });
     }
   }
 

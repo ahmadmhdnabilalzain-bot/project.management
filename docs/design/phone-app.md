@@ -33,9 +33,9 @@ There is one app. It holds no client's name, colours or address.
 
 1. The person enters the address, or scans the QR code of it that the web shows. The code holds the
    address only, never a token.
-2. The app asks `GET {address}/api/mobile/installation` (public): product and client name, sign-in
-   issuer and client id, theme tokens, lowest app version it accepts.
-3. The app shows the name and the host and asks the person to confirm. HTTPS only; a redirect to
+2. The app asks `GET {address}/api/mobile/installation` (public): sign-in issuer and client
+   id, lowest app version it accepts. The client's name and colours follow in a later step.
+3. The app shows the host and asks the person to confirm. HTTPS only; a redirect to
    another host is refused. From then on that installation is pinned to that host.
 4. Removing the installation removes everything kept for it.
 

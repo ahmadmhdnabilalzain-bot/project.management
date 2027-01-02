@@ -19,6 +19,41 @@
   "refreshTokenMaxReuse": 0,
   "clients": [
     {
+      "clientId": "pm-mobile",
+      "name": "Phone app (story walk)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "com.mubinflow.projects:/callback",
+        "http://127.0.0.1:8099/callback"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8099"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "client.offline.session.idle.timeout": "604800",
+        "client.offline.session.max.lifespan": "2592000"
+      },
+      "protocolMappers": [
+        {
+          "name": "pm-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "pm-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "pm-web",
       "enabled": true,
       "protocol": "openid-connect",

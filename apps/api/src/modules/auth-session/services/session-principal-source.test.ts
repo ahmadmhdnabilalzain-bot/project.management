@@ -37,6 +37,7 @@ function sourceFor(roleKeys: string[]) {
     publicOrigin: 'https://app.example.test',
     ipPepper: 'pepper-pepper-pepper',
     log: { warn },
+    bearer: null,
   } as unknown as ConstructorParameters<typeof SessionPrincipalSource>[0]);
   const call = () =>
     source.authenticate(
