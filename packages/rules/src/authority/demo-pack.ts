@@ -1,3 +1,4 @@
+import { CASTING_WINDOW_KEY, type CastingWindowEntry } from './casting-window-entry.js';
 import { sealPack } from '../content-hash.js';
 import type { PackManifest } from '../manifest.js';
 import { assertValidAuthorityPack, DEMO_TITLE_PREFIX } from './validate-pack.js';
@@ -200,3 +201,33 @@ export const DEMO_AUTHORITY_PACK: PackManifest = sealPack({
 });
 
 assertValidAuthorityPack(DEMO_AUTHORITY_PACK);
+
+/**
+ * A pack of its own, so the pin on a demo requirement does not change with it.
+ * DEMO: the days are not the figure of any authority.
+ */
+const CASTING_WINDOW: CastingWindowEntry = {
+  schema: 1,
+  title: { en: 'DEMO: Casting window', ar: null },
+  days: 7,
+  inspectionTypes: ['structural_pour'],
+};
+
+export const DEMO_CASTING_PACK: PackManifest = sealPack({
+  pack_id: 'demo-authority-casting',
+  title: `${DEMO_TITLE_PREFIX}: synthetic casting window, not the rule of any real authority`,
+  jurisdiction: DEMO_AUTHORITY_PACK.jurisdiction,
+  version: '1.0.0',
+  effective_from: '2026-01-01',
+  sources: DEMO_AUTHORITY_PACK.sources,
+  rules: [
+    {
+      key: CASTING_WINDOW_KEY,
+      value: { type: 'parameters', value: CASTING_WINDOW },
+      kind: 'contractual_default',
+      source: 'demo-synthetic',
+    },
+  ],
+});
+
+assertValidAuthorityPack(DEMO_CASTING_PACK);

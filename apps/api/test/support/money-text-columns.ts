@@ -91,6 +91,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'authority_inspections.status': { notFreeText: 'CHECK list' },
   'authority_visit_notices.notice': { notFreeText: 'CHECK list' },
+  'casting_windows.pack_content_hash': { notFreeText: 'copied from the rule pack' },
+  'casting_windows.pack_id': { notFreeText: 'copied from the rule pack' },
+  'casting_windows.pack_version': { notFreeText: 'copied from the rule pack' },
+  'casting_windows.status': { notFreeText: 'CHECK list' },
   'authority_penalties.cause': {
     guardedBy: 'AuthorityPenaltyService.create: MoneyGuard.checkAll',
   },

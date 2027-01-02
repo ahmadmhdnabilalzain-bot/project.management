@@ -15,10 +15,10 @@ import type { ActionRow, VisitRow } from './inspection.repository.js';
 export const mayRequest = (caller: Caller): boolean =>
   caller.principal.partyTypeId === 'main_contractor' && may(caller, 'authority_inspection:create');
 
-export const isHost = (caller: Caller, visit: VisitRow): boolean =>
+export const isHost = (caller: Caller, visit: Pick<VisitRow, 'hostOrgId'>): boolean =>
   visit.hostOrgId === caller.principal.orgId;
 
-export const mayRun = (caller: Caller, visit: VisitRow): boolean =>
+export const mayRun = (caller: Caller, visit: Pick<VisitRow, 'hostOrgId'>): boolean =>
   isHost(caller, visit) && may(caller, 'authority_inspection:edit');
 
 export const mayRecord = (caller: Caller, visit: VisitRow): boolean =>

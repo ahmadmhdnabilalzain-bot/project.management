@@ -43,7 +43,7 @@ export const ACTION_SEVERITIES = ['minor', 'major', 'critical'] as const;
 export const ACTION_STATUSES = ['open', 'done', 'closed'] as const;
 export const VISIT_NOTICES = ['booked', 'window_open', 'window_ending'] as const;
 
-const projectScope = (table: {
+export const projectScope = (table: {
   readonly tenantId: Parameters<typeof inList>[0];
   readonly projectId: Parameters<typeof inList>[0];
 }) =>
@@ -54,7 +54,7 @@ const projectScope = (table: {
     withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
   });
 
-const rowHead = () => ({
+export const rowHead = () => ({
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id')
     .notNull()
@@ -63,7 +63,7 @@ const rowHead = () => ({
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-const rowTail = () => ({
+export const rowTail = () => ({
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid('updated_by').notNull(),
   rowVersion: integer('row_version').notNull().default(1),

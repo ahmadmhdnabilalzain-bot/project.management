@@ -72,6 +72,7 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: [
       'authority_charge',
+      'casting_window',
       'authority_inspection',
       'authority_inspection_action',
       'authority_penalty',

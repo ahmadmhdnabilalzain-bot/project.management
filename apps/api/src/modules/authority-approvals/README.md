@@ -146,11 +146,11 @@ published, participants joining or leaving).
 
 ## Fees paid to the authority
 
-| File                           | Job                                                                   |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `charges/charges.schema.ts`    | `authority_charges` (PRV): the paying company alone reads its rows.   |
-| `charges/charge.service.ts`    | List the caller's own fees of a visit; type or correct one, by kind.  |
-| `charges/charge.controller.ts` | `GET …/charges` and `PUT …/charges/{kind}`, with `noc:view_fee`.      |
+| File                           | Job                                                                  |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `charges/charges.schema.ts`    | `authority_charges` (PRV): the paying company alone reads its rows.  |
+| `charges/charge.service.ts`    | List the caller's own fees of a visit; type or correct one, by kind. |
+| `charges/charge.controller.ts` | `GET …/charges` and `PUT …/charges/{kind}`, with `noc:view_fee`.     |
 
 - One fee per company, visit and kind (inspection, re-inspection, late request). Typing it again
   corrects it. A receipt number is used once by a company.
@@ -184,3 +184,14 @@ published, participants joining or leaving).
   before that record is handed over (the platform's rule for granted records).
 - Every write of an amount moves the penalty's version. The `PUT` takes it in `If-Match`, and the
   amount carries it as `rowVersion`.
+
+## Casting windows (`casting/`)
+
+A passed inspection of a type the `authority.clock.casting_window` rule lists opens a window on the
+element (place and work node); a newer pass supersedes the open one. The dates are in
+`domain/casting-window.ts`. A late pour is flagged and never refused.
+
+- **No window appeared:** the project has no authority profile, no loaded pack has the rule for its
+  jurisdiction (production loads no pack), or the inspection type is not in the rule.
+- **Who records the pour:** the company that hosts the visit now, with `authority_inspection:edit`.
+- Audit: `casting_window.opened`, `casting_window.cast_recorded`.

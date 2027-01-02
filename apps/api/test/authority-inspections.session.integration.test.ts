@@ -870,6 +870,7 @@ describe('a chain, its report and who accepts it', () => {
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
     await run('delete from authority_visit_notices');
+    await run('delete from casting_windows');
     await run('delete from authority_inspections');
   });
 
@@ -980,6 +981,7 @@ describe('a chain, its report and who accepts it', () => {
     await judged('passed');
     expect(await state()).toBe('waived');
     await run('delete from authority_visit_notices');
+    await run('delete from casting_windows');
     await run('delete from authority_inspections');
     await judged('failed');
     expect(await state()).toBe('failed');
@@ -1061,6 +1063,7 @@ describe('a chain whose host left the project', () => {
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
     await run('delete from authority_visit_notices');
+    await run('delete from casting_windows');
     await run('delete from authority_inspections');
     await seat(liaison, 'active');
   });

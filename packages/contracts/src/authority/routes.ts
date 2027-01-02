@@ -5,6 +5,7 @@ import {
   getAuthorityPenaltyAmountRoute,
   recordAuthorityPenaltyAmountRoute,
 } from './penalty-routes.js';
+import { listCastingWindowsRoute, recordCastingRoute } from './casting-window-routes.js';
 import { listAuthorityChargesRoute, recordAuthorityChargeRoute } from './charge-routes.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
@@ -205,4 +206,6 @@ export const AUTHORITY_ROUTES = [
   recordAuthorityPenaltyAmountRoute,
   listAuthorityChargesRoute,
   recordAuthorityChargeRoute,
+  listCastingWindowsRoute,
+  recordCastingRoute,
 ] as const;

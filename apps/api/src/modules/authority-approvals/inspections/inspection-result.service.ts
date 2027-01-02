@@ -7,6 +7,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
+import type { CastingWindowService } from '../casting/casting-window.service.js';
 import { nextStatus, resultGaps, type VisitStatus } from '../domain/inspection.js';
 import type { Caller } from '../register/authority.access.js';
 import type { AuthorityWaiverService } from '../register/authority-waiver.service.js';
@@ -19,6 +20,7 @@ import type { Versioned } from './inspection-visit.service.js';
 
 export interface ResultDependencies {
   readonly waivers: Pick<AuthorityWaiverService, 'judged'>;
+  readonly castingWindows: Pick<CastingWindowService, 'resultRecorded'>;
   readonly visits: AuthorityVisitRepository;
   readonly runs: Pick<ActionRuns, 'start'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
@@ -54,6 +56,7 @@ export class AuthorityResultService {
     this.assertNoAmounts(input);
     await this.assertReport(tx, caller, visit.id, input.reportAttachmentId);
 
+    const recordedAt = clock.now();
     await visits.update(
       tx,
       visit.id,
@@ -61,7 +64,7 @@ export class AuthorityResultService {
         status: next,
         result: input.result,
         resultReason: input.reason ?? null,
-        resultRecordedAt: clock.now(),
+        resultRecordedAt: recordedAt,
         resultRecordedBy: principal.userId,
         authorityReference: input.authorityReference ?? null,
         reportAttachmentId: input.reportAttachmentId ?? null,
@@ -74,6 +77,10 @@ export class AuthorityResultService {
         actorId: principal.userId,
       });
     }
+    await this.deps.castingWindows.resultRecorded(tx, caller, visit, {
+      result: input.result,
+      at: recordedAt,
+    });
     for (const [index, action] of input.actions.entries()) {
       await this.raise(tx, caller, visit.id, change.actor, action, index);
     }

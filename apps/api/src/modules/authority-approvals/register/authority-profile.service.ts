@@ -13,6 +13,7 @@ import {
 } from '@pm/contracts';
 import { z } from 'zod';
 import {
+  type Jurisdiction,
   jurisdictionSchema,
   OBTAINER_PARTY_TYPES,
   type ObtainerPartyType,
@@ -42,6 +43,10 @@ const toProfile = (row: ProfileRow): AuthorityProfile => ({
       : { level: 'free_zone', emirate: row.emirate, code: row.freeZone },
   attributes: row.attributes as AuthorityProfile['attributes'],
 });
+
+/** The jurisdiction of a stored profile, as the rules read it. */
+export const jurisdictionOf = (row: ProfileRow): Jurisdiction =>
+  jurisdictionSchema.parse(toProfile(row).jurisdiction);
 
 const toView = (row: ProfileRow | null): AuthorityProfileView => ({
   profile: row === null ? null : toProfile(row),
