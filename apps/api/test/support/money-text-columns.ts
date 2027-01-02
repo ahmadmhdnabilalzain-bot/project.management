@@ -163,6 +163,26 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'payment_claim_step.stage_from': { notFreeText: 'a stage the service writes' },
   'payment_claim_step.stage_to': { notFreeText: 'a stage the service writes' },
+  'deliveries.cancel_reason': { guardedBy: 'DeliveryService.cancel: MoneyGuard.checkAll' },
+  'deliveries.delivery_note_no': {
+    guardedBy: 'DeliveryService.create, replace and receive: MoneyGuard.checkAll',
+  },
+  'deliveries.po_ref': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'deliveries.ref': { notFreeText: 'issued by NumberingService' },
+  'deliveries.status': { notFreeText: 'CHECK list' },
+  'deliveries.supplier_name': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'delivery_lines.batch_no': { guardedBy: 'DeliveryService.receive: MoneyGuard.checkAll' },
+  'delivery_lines.description': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'delivery_lines.state': { notFreeText: 'CHECK list' },
+  'delivery_lines.uom': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
   'contract.reference': {
     guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
   },
@@ -204,6 +224,40 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'external_inspection_records.issuer_name': {
+    guardedBy: 'ExternalRecordService create and replace: MoneyGuard.checkAll',
+  },
+  'external_inspection_records.outcome': { notFreeText: 'A closed list (CHECK constraint).' },
+  'external_inspection_records.record_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'external_inspection_records.ref': { notFreeText: 'Allocated by the numbering service.' },
+  'external_inspection_records.reference_no': {
+    guardedBy: 'ExternalRecordService create and replace: MoneyGuard.checkAll',
+  },
+  'inspection_materials.batch_or_heat_no': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.brand': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.damage_notes': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.delivery_ref': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.model': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.no_mas_reason': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.po_ref': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.uom': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_requests.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.notes': {
     guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',

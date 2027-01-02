@@ -22,6 +22,7 @@ import { ResponsibilityModule } from './platform/responsibility/responsibility.m
 import { TenderingModule } from './tendering/tendering.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
 import { PurchasingModule } from './purchasing/purchasing.module.js';
+import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
@@ -60,6 +61,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
   { id: 'contracts', module: ContractsModule },
+  { id: 'deliveries', module: DeliveriesModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'forms', module: FormsModule },
   { id: 'handover', module: HandoverModule },

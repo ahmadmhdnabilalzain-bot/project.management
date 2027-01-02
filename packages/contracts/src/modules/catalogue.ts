@@ -112,6 +112,13 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  deliveries: {
+    kind: 'switchable',
+    // Approved materials come through a platform port, so the log works without inspections.
+    requires: [],
+    resources: ['delivery', 'site_stock'],
+    recordTypes: ['delivery'],
+  },
   forms: {
     kind: 'switchable',
     requires: [],
@@ -189,7 +196,7 @@ export const PRODUCT_MODULES = {
       { module: 'forms', because: 'inspection checklists are forms (design forms-builder)' },
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
-    recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
+    recordTypes: ['capa', 'external_record', 'mir', 'ncr', 'snag', 'wir', 'xir'],
   },
   responsibility: {
     ...core('A raise is routed to a company through it.'),

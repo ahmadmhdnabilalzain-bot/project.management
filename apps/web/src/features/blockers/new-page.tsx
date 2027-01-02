@@ -18,6 +18,9 @@ import { startSending } from './sender';
 import { useBlockerChoices, useDrafts } from './use-drafts';
 import { WaitingList } from './waiting-list';
 
+/** Forbidden and not found: the answers that refuse. */
+const REFUSALS: readonly (number | undefined)[] = [403, 404];
+
 /** Raising a blocker: who is stopped, by whom, where, and by when it must be cleared. */
 export function NewBlockerPage() {
   const { t } = useTranslation('blockers');
@@ -30,10 +33,14 @@ export function NewBlockerPage() {
   // Sent from the page's own code too: a part that failed to load without a signal stays failed
   // until a reload, and whoever can write here must also be able to send.
   useEffect(() => startSending(client), [client]);
-  // An answer that refuses is not a lost signal. Hidden and missing look the same.
-  const refusal = choices.error;
-  const refused = refusal instanceof ApiError && (refusal.status === 404 || refusal.status === 403);
-  if (refused) {
+  // An answer that refuses is not a lost signal. Hidden and missing look the same. The refusal
+  // holds until an answer says otherwise: a lost signal afterwards does not bring the form back.
+  const { error: answer } = choices;
+  const isRefusal = answer instanceof ApiError && REFUSALS.includes(answer.status);
+  const [refusedIn, setRefusedIn] = useState<string>();
+  if (isRefusal && refusedIn !== projectId) setRefusedIn(projectId);
+  if (!answer && choices.data && refusedIn !== undefined) setRefusedIn(undefined);
+  if (isRefusal || refusedIn === projectId) {
     return <NotFoundPage />;
   }
 
