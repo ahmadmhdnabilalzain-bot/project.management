@@ -21,6 +21,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'boq_item.item_no': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
   'boq_item.kind': { notFreeText: 'CHECK list' },
   'boq_item.unit': { guardedBy: 'boqItemInputSchema; boq.import textFaults' },
+  'boq_review_comment.answer': {
+    guardedBy: 'BoqCommentService.answer: boqAnswerWithoutAmountsSchema',
+  },
+  'boq_review_comment.body': { guardedBy: 'raiseBoqCommentSchema' },
+  'boq_review_comment.status': { notFreeText: 'CHECK list' },
   'boq_revision.status': { notFreeText: 'CHECK list' },
   'boq_section.code': { guardedBy: 'boq.import textFaults' },
   'boq_section.title': { guardedBy: 'boq.import textFaults' },
