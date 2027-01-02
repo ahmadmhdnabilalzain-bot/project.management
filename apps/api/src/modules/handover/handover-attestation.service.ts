@@ -15,11 +15,7 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { noteHandover } from './handover.audit.js';
-import {
-  attestationExists,
-  handoverNotFound,
-  worksTakenOver as alreadyTakenOver,
-} from './handover.errors.js';
+import { attestationExists, attestationFinal, handoverNotFound } from './handover.errors.js';
 import { holdCertification } from './handover.gate-lock.js';
 import { ProjectCompanies } from './handover.parties.js';
 import { handoverAttestation } from './persistence/schema.js';
@@ -55,7 +51,8 @@ export class HandoverAttestationService {
     const companies = await ProjectCompanies.of(tx, caller.projectId);
     return {
       items: rows.map((row) => describe(row, companies)),
-      mayAttest: this.deps.access.may(caller, 'toc:approve'),
+      // After the certificate there is nothing left to attest or take back.
+      mayAttest: this.deps.access.may(caller, 'toc:approve') && !(await worksTakenOver(tx)),
     };
   }
 
@@ -95,7 +92,7 @@ export class HandoverAttestationService {
     await this.deps.access.require(tx, caller, 'toc:approve');
     await holdCertification(tx, caller);
     // A certificate rests on what was attested: a later error is an outstanding item beside it.
-    if (await worksTakenOver(tx)) throw alreadyTakenOver();
+    if (await worksTakenOver(tx)) throw attestationFinal();
     const [row] = await tx
       .update(handoverAttestation)
       .set({ revokedBy: caller.principal.userId, revokedAt: this.deps.clock.now() })

@@ -109,6 +109,11 @@ export const attestationExists = () =>
     HANDOVER_PROBLEM_CODES.handoverAttestationExists,
     'This attestation already stands. Take it back before making another.',
   );
+export const attestationFinal = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.handoverAttestationFinal,
+    'The works are taken over, so the attestation stands. Add an outstanding item for an error found.',
+  );
 export const notAParticipant = (field: string) =>
   new DomainError(
     PROBLEM_CODES.validationFailed,

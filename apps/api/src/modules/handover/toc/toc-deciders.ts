@@ -16,6 +16,28 @@ export function inspectorRoles(companies: ProjectCompanies): readonly RoleId[] {
 }
 
 /**
+ * Whether the person may still inspect and recommend. The engine fixes who may act when the step
+ * opens, and a supervision consultant can be appointed after that.
+ */
+export async function stillInspects(
+  tx: TenantTransaction,
+  deciders: Pick<CloseoutDeciders, 'of'>,
+  row: StoredToc,
+  { companies, userId }: { readonly companies: ProjectCompanies; readonly userId: string },
+): Promise<boolean> {
+  if (row.consultantOrgId === null) return false;
+  const inspectors = await deciders.of(tx, {
+    tenantId: row.tenantId,
+    projectId: row.projectId,
+    organisationId: row.consultantOrgId,
+    permission: 'toc:review',
+    record: { ownerOrgId: row.requesterOrgId, disciplineCode: null },
+    roles: inspectorRoles(companies),
+  });
+  return inspectors.includes(userId);
+}
+
+/**
  * Whether somebody could still certify if `barred` recommended this round or an earlier one: who
  * recommends never certifies, so a recommendation that leaves nobody would strand the certificate.
  */

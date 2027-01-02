@@ -52,6 +52,7 @@ export const HANDOVER_PROBLEM_CODES = {
   closeoutWorksTakenOver: 'CLOSEOUT_WORKS_TAKEN_OVER',
   /** An attestation of this kind already stands. */
   handoverAttestationExists: 'HANDOVER_ATTESTATION_EXISTS',
+  handoverAttestationFinal: 'HANDOVER_ATTESTATION_FINAL',
 } as const;
 
 export type HandoverProblemCode =

@@ -27,8 +27,8 @@ import { noteDecision } from '../review/closeout-decision.audit.js';
 import type { CloseoutDeciders } from '../review/closeout-deciders.js';
 import { TOC_RECORD_TYPE, toc, tocOutstandingItem } from '../persistence/toc-schema.js';
 import { firstRefusal } from './domain/gate.js';
-import { TOC_STEPS, type TocStepKey } from './toc-chain.js';
-import { inspectorRoles } from './toc-deciders.js';
+import { isConsultantStep, TOC_STEPS, type TocStepKey } from './toc-chain.js';
+import { inspectorRoles, stillInspects } from './toc-deciders.js';
 import { gateInputs, outstandingItems, type PopulationSources } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -85,7 +85,7 @@ export class TocWorkflow implements WorkflowModulePort, AssigneeResolver {
     const id = context.factsPublic['tocId'];
     if (typeof id !== 'string') return [];
     const row = await this.current(tx, id);
-    const consultantStep = step.key === TOC_STEPS.inspect || step.key === TOC_STEPS.recommend;
+    const consultantStep = isConsultantStep(step.key);
     const organisationId = consultantStep ? row.consultantOrgId : row.issuerOrgId;
     if (organisationId === null) return [];
     const companies = await ProjectCompanies.of(tx, context.projectId);
@@ -113,6 +113,10 @@ export class TocWorkflow implements WorkflowModulePort, AssigneeResolver {
     const row = await this.current(tx, context.record.id);
     const companies = await ProjectCompanies.of(tx, row.projectId);
     if (companies.isContractorSide(context.cause.organisationId)) throw handoverForbidden();
+    if (isConsultantStep(context.step.key)) {
+      const actor = { companies, userId: context.cause.userId };
+      if (!(await stillInspects(tx, this.deps.deciders, row, actor))) throw handoverForbidden();
+    }
 
     const returned = context.step.outcome === 'revise_and_resubmit';
     const change = returned

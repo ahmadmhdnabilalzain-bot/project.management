@@ -5,8 +5,8 @@ import type { WorkflowEngineService } from '../../platform/workflow/index.js';
 import type { HandoverAccess, HandoverCaller } from '../handover.access.js';
 import type { ProjectCompanies } from '../handover.parties.js';
 import type { CloseoutDeciders } from '../review/closeout-deciders.js';
-import { TOC_STEPS } from './toc-chain.js';
-import { certifierRemains } from './toc-deciders.js';
+import { isConsultantStep, TOC_STEPS } from './toc-chain.js';
+import { certifierRemains, stillInspects } from './toc-deciders.js';
 import { outstandingItems } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -128,7 +128,7 @@ async function openStep(
   tx: TenantTransaction,
   engine: Pick<WorkflowEngineService, 'get'>,
   row: StoredToc,
-  { caller, deciders }: TocViewContext,
+  { caller, companies, deciders }: TocViewContext,
 ): Promise<TocDetail['step']> {
   if (row.reviewInstanceId === null) return null;
   const { state } = await engine.get(tx, row.reviewInstanceId);
@@ -151,6 +151,8 @@ async function openStep(
       ),
   );
   if (step === undefined) return null;
+  const actor = { companies, userId: caller.principal.userId };
+  if (isConsultantStep(step.key) && !(await stillInspects(tx, deciders, row, actor))) return null;
   if (step.key === TOC_STEPS.recommend) {
     const barred = new Set([...recommenders, caller.principal.userId]);
     if (!(await certifierRemains(tx, deciders, row, barred))) return null;
