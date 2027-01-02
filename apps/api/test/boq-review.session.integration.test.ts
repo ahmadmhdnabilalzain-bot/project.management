@@ -107,7 +107,7 @@ describe('a bill that is sent', () => {
 
     const employer = (await boq.ok(who.finance, 'GET', `${bill}/prices`)).json<BoqPriceList>();
     expect(employer.prices).toMatchObject([{ itemId: item.id, rateMinor: RATE }]);
-    expect((await detail(who.consultant, bill)).actions).toEqual([]);
+    expect((await detail(who.consultant, bill)).actions).toEqual(['comment']);
     const consultant = await boq.call(who.consultant, 'GET', `${bill}/prices`);
     expect(consultant.statusCode).toBe(403);
     expect((await boq.call(who.rival, 'GET', bill)).statusCode).toBe(404);
@@ -170,6 +170,26 @@ describe('a bill that is sent', () => {
     expect((await decide(who.consultant, id, 'approved')).statusCode).toBe(200);
     expect((await decide(who.finance, id, 'approved')).statusCode).toBe(200);
     expect(await detail(who.commercial, bill)).toMatchObject({ revisionNo: 2, status: 'approved' });
+  });
+});
+
+describe('a rejected bill', () => {
+  it('goes back to its company, which revises and sends it again', async () => {
+    const { id, bill } = await draftBill();
+    const { who } = boq;
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+    const read = async (person: Person) =>
+      (await boq.ok(person, 'GET', bill)).json<BoqBillDetail>();
+    expect((await read(who.consultant)).openStep?.outcomes).toHaveLength(4);
+    expect((await read(who.consultant)).actions).toEqual(['comment']);
+    expect((await read(who.commercial)).openStep).toBeNull();
+    expect((await read(who.finance)).openStep).toBeNull();
+
+    await decide(who.consultant, id, 'rejected');
+    expect(await read(who.commercial)).toMatchObject({ status: 'returned' });
+    await boq.ok(who.commercial, 'POST', `${bill}/revisions`);
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+    expect(await read(who.commercial)).toMatchObject({ revisionNo: 2, status: 'submitted' });
   });
 });
 

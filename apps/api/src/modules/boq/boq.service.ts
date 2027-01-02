@@ -32,6 +32,7 @@ import {
 import { amountFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import { actionsOf, itemView, summaryOf } from './boq.views.js';
+import type { OpenBoqStep } from './review/boq-open-step.js';
 import { compareItems } from './review/boq-compare.js';
 import {
   boqBill,
@@ -45,6 +46,7 @@ export interface BoqDependencies {
   readonly access: Pick<BoqAccess, 'require' | 'may'>;
   readonly grants: RecordGrantService;
   readonly audit: BoqAudit;
+  readonly openStep: OpenBoqStep;
 }
 
 export class BoqService {
@@ -84,7 +86,17 @@ export class BoqService {
       ...summaryOf(found, items),
       sections: sections.map(({ id, parentId, code, title }) => ({ id, parentId, code, title })),
       actions: actionsOf(this.deps.access, caller, found),
+      openStep: await this.openStepOf(tx, caller, found),
     };
+  }
+
+  private async openStepOf(
+    tx: TenantTransaction,
+    caller: BoqCaller,
+    { revision }: repository.BillWithRevision,
+  ): Promise<BoqBillDetail['openStep']> {
+    const instanceId = revision.status === 'submitted' ? revision.workflowInstanceId : null;
+    return instanceId === null ? null : this.deps.openStep(tx, instanceId, caller.principal);
   }
 
   /** The last two revisions that row security gives the caller. */

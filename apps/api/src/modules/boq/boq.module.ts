@@ -17,6 +17,7 @@ import { BoqService } from './boq.service.js';
 import { boqRegistration, buildBoqWorkflow } from './review/boq.registration.js';
 import { BoqCommentController } from './review/boq-comment.controller.js';
 import { BoqCommentService } from './review/boq-comment.service.js';
+import { openBoqStep } from './review/boq-open-step.js';
 import { BoqRevisionService } from './review/boq-revision.service.js';
 import { BoqSubmitService } from './review/boq-submit.service.js';
 import {
@@ -40,9 +41,13 @@ import {
     },
     {
       provide: BoqService,
-      inject: [BoqAccess, RecordGrantService, AuditWriter],
-      useFactory: (access: BoqAccess, grants: RecordGrantService, audit: AuditWriter) =>
-        new BoqService({ access, grants, audit }),
+      inject: [BoqAccess, RecordGrantService, AuditWriter, WorkflowEngineService],
+      useFactory: (
+        access: BoqAccess,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        engine: WorkflowEngineService,
+      ) => new BoqService({ access, grants, audit, openStep: openBoqStep(engine) }),
     },
     {
       provide: BoqCommands,

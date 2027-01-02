@@ -7,6 +7,7 @@ import { moneyFreeText } from '../money-guard/index.js';
 import { typedLine } from '../typed-line.js';
 import {
   BOQ_ACTIONS,
+  BOQ_OUTCOMES,
   BOQ_CURRENCY,
   BOQ_DESCRIPTION_MAX,
   BOQ_FILE_MAX_BYTES,
@@ -70,6 +71,14 @@ export type BoqSection = z.infer<typeof boqSectionSchema>;
 export const boqBillDetailSchema = boqBillSummarySchema.extend({
   sections: z.array(boqSectionSchema),
   actions: z.array(z.enum(BOQ_ACTIONS)),
+  /** The approval step the caller may decide now, with the outcomes it takes. */
+  openStep: z
+    .strictObject({
+      stepId: z.uuid(),
+      rowVersion: z.int().min(1),
+      outcomes: z.array(z.enum(BOQ_OUTCOMES)),
+    })
+    .nullable(),
 });
 export type BoqBillDetail = z.infer<typeof boqBillDetailSchema>;
 

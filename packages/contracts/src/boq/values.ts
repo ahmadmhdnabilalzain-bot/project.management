@@ -12,6 +12,15 @@ export const BOQ_REVISION_STATUSES = [
 ] as const;
 export type BoqRevisionStatus = (typeof BOQ_REVISION_STATUSES)[number];
 
+/** What a reviewer may decide on a bill; the employer takes the first and third. */
+export const BOQ_OUTCOMES = [
+  'approved',
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+] as const;
+export type BoqOutcome = (typeof BOQ_OUTCOMES)[number];
+
 /** A comment waits for its answer, then for the reviewer; sent back, it is open again. */
 export const BOQ_COMMENT_STATUSES = ['open', 'answered', 'closed'] as const;
 export type BoqCommentStatus = (typeof BOQ_COMMENT_STATUSES)[number];
@@ -25,6 +34,7 @@ export const BOQ_ACTIONS = [
   'edit_price',
   'submit',
   'revise',
+  'comment',
 ] as const;
 export type BoqAction = (typeof BOQ_ACTIONS)[number];
 
