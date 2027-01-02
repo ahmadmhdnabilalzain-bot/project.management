@@ -225,7 +225,8 @@ function Record({
               </ResultForm>
             )}
             <ResultWords record={record} />
-            <InspectionFiles projectId={projectId} record={record} />
+            {/* Keyed: a photo left open or a failed upload belongs to one attempt. */}
+            <InspectionFiles key={record.attemptId} projectId={projectId} record={record} />
             <FollowUps record={record} isBusy={command.isPending} onRun={run}>
               {refused('done', 'accept')}
             </FollowUps>

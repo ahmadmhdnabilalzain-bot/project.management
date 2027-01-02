@@ -83,6 +83,44 @@ describe('the photos and files of an inspection', () => {
     expect(card.getAllByRole('img', { name: 'clean.jpg' })).toHaveLength(2);
   });
 
+  it('close a photo of the earlier attempt when the work is inspected again', async () => {
+    const returned = inspection({ status: 'returned', actions: ['newAttempt'] });
+    const redraft = inspection({
+      status: 'draft',
+      actions: ['attach'],
+      attemptNo: 2,
+      attemptId: '0190c7a1-0000-7000-8000-00000000d002',
+    });
+    const fake = inspectionServer(returned, undefined, true, [file('clean.jpg', 'clean')]);
+    let shown = returned;
+    const answer = fake.call.getMockImplementation();
+    fake.call.mockImplementation(async (route, options) => {
+      if (route.operationId === 'startInspectionAttempt') shown = redraft;
+      return route.operationId === 'startInspectionAttempt' ||
+        route.operationId === 'getInspectionRequest'
+        ? { status: 200, data: shown }
+        : (answer?.(route, options) ?? { status: 500, data: {} });
+    });
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}/quality/inspections/${returned.id}`,
+      apiClient: fake.client,
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Open clean.jpg' }));
+    expect(screen.getAllByRole('img', { name: 'clean.jpg' })).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Ask to be inspected again' }));
+
+    await screen.findByLabelText('Choose a file');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Open clean.jpg' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+    });
+    expect(screen.getAllByRole('img', { name: 'clean.jpg' })).toHaveLength(1);
+  });
+
   it('send the chosen file again with "Try again" after a lost signal', async () => {
     vi.mocked(sendFile).mockRejectedValueOnce(new Error('lost'));
     const { call, card } = await open(draft());
