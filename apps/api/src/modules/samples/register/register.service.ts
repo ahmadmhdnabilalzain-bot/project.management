@@ -14,6 +14,7 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalCaller, SubmittalRepository } from '../../document-control/index.js';
+import { recordOnlyAmong } from '../record-only.js';
 import { badSampleReference } from '../sample.errors.js';
 import { isGone } from './custody/custody.rules.js';
 import type { EntryAttributes, RegisterAccess } from './register.access.js';
@@ -219,6 +220,14 @@ export class RegisterService {
         [entry.responsibleOrgId, entry.custodyHolderOrgId].filter((id) => id !== null),
       ),
     );
+    const [first] = entries;
+    const recordOnly = first
+      ? await recordOnlyAmong(
+          tx,
+          first.projectId,
+          entries.map((entry) => entry.responsibleOrgId),
+        )
+      : new Set<string>();
     const refs = await register.refs(
       tx,
       entries.flatMap((entry) =>
@@ -260,7 +269,7 @@ export class RegisterService {
           current: latest,
         },
         versions: shown,
-        attributes: attributesOf(entry, places, current.approvedByOrgId),
+        attributes: attributesOf(entry, places, current.approvedByOrgId, recordOnly),
       };
     });
   }

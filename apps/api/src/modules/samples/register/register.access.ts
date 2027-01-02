@@ -11,6 +11,8 @@ export interface EntryAttributes {
   /** The places it applies to; none for the whole project. */
   readonly locationPaths: readonly string[];
   readonly responsibleOrgId: string;
+  /** The answering company has no login, so the company that sent the sample moves it for it. */
+  readonly responsibleIsRecordOnly: boolean;
   readonly submittedByOrgId: string;
   readonly approvedByOrgId: string;
   readonly custodyHolderOrgId: string | null;
@@ -61,7 +63,12 @@ export function registerAccess(principal: Principal, projectId: string): Registe
     mayRecordCustody: (entry) =>
       reaches(
         'approved_sample:edit',
-        [entry.responsibleOrgId, entry.custodyHolderOrgId, entry.approvedByOrgId],
+        [
+          entry.responsibleOrgId,
+          entry.custodyHolderOrgId,
+          entry.approvedByOrgId,
+          entry.responsibleIsRecordOnly ? entry.submittedByOrgId : null,
+        ],
         entry,
       ),
   };

@@ -105,6 +105,32 @@ describe('the log of a sample', () => {
     expect((await read('engineer', id)).actions).toContain('custody');
   });
 
+  it('is added to by the sender when the answering company has no login', async () => {
+    const { id } = await newEntry({ responsibleOrganisationId: IDS.subcontractor });
+    expect((await record('stranger', id)).statusCode).toBe(403);
+
+    const sent = await record('engineer', id);
+
+    expect(sent.statusCode, sent.body).toBe(201);
+    expect((await read('engineer', id)).actions).toContain('custody');
+  });
+
+  it('is not shown to a suspended company', async () => {
+    const { id } = await newEntry();
+    const standing = (status: string) =>
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        IDS.consultant,
+        status,
+      ]);
+    await standing('suspended');
+    try {
+      const refused = await call('resident', 'GET', path(id));
+      expect(refused.statusCode, refused.body).toBe(403);
+    } finally {
+      await standing('active');
+    }
+  });
+
   it('is open to the company that holds the sample, while it holds it', async () => {
     const { id } = await newEntry();
     expect((await record('stranger', id)).statusCode).toBe(403);

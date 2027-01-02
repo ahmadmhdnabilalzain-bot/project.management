@@ -714,6 +714,8 @@ A draft revision opened after A or B has no engine instance yet, so it cannot be
 
 Code semantics (spec §5.3): A, work and ordering may proceed. B, same, and comments must be incorporated, acknowledged and answered by actions (a project option "resubmit for record" requires a revision after B, and the gate applies to any revision). C and D flag the linked activity and procurement line through E-10 consumers (R-26). Where a step is a parallel group (HSE review for MS and RAMS), the **engine** computes the group result from the template's `group_outcome` ranking (rejected, revise and resubmit, approved with comments, approved, ADR-0014 ER-7, spec §5.3, AC-33). The module's hooks receive every member's decision read-only and never report a result back.
 
+**Papers of a parallel group.** The review sheets, and the consultant’s stamp, are made once both answers are in, each with the worse of the two codes, whether that code approves or sends back. Nothing is printed before: a paper never changes, and the first answer may not be the code of the review. Where a reviewer’s own answer differs from the code printed, their sheet says so and carries no signature.
+
 ### 3.4 Reviewer assignment
 
 Step assignees are resolved by the engine from `assignee_rule` (ADR-0014 D2): `role_in_participant` for the main contractor (document controller), the consultant (resident engineer or discipline reviewer), PMC and client; a `rule` with a discipline filter `discipline = facts.discipline` for the consultant reviewer (A3). The resolved set is every project member of that participant type with the step's permission and a matching discipline list. The first valid decision wins (ADR-0014 D2). A project can name a specific user for a step in the chain settings.
