@@ -33,6 +33,7 @@ export class ResponsibilityDirectoryReader {
   async read(
     tx: TenantTransaction,
     viewer: ResponsibilityViewer,
+    placeSearch?: string,
   ): Promise<ResponsibilityDirectory> {
     const { principal, projectId } = viewer;
     const standing = await this.service.standing(tx, viewer);
@@ -51,7 +52,14 @@ export class ResponsibilityDirectoryReader {
     const companies = await this.repository.companies(tx, projectId, ids.participants, mayEdit);
     const tradeNames = await this.repository.trades(tx, ids.trades, mayEdit);
     const packages = await this.repository.packages(tx, projectId, ids.packages, mayEdit);
-    const locations = await this.repository.locations(tx, projectId, ids.locations, mayEdit);
+    const locations = await this.repository.locations(
+      tx,
+      projectId,
+      ids.locations,
+      mayEdit,
+      placeSearch,
+    );
+    const placesTruncated = locations.offered.length > DIRECTORY_LIMIT;
 
     return {
       me: { organisationId: principal.orgId, oversees: standing.oversees, mayEdit },
@@ -70,9 +78,9 @@ export class ResponsibilityDirectoryReader {
       locations: merged(
         locations,
         (node) => mayEdit && locations.offered.some((o) => o.id === node.id),
-      ),
-      truncated:
-        packages.offered.length > DIRECTORY_LIMIT || locations.offered.length > DIRECTORY_LIMIT,
+      ).map(({ path: _path, ...location }) => location),
+      truncated: packages.offered.length > DIRECTORY_LIMIT || placesTruncated,
+      placesTruncated,
     };
   }
 }

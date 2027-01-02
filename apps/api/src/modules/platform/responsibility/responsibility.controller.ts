@@ -22,6 +22,8 @@ import {
   createResponsibilityRoute,
   getResponsibilityDirectoryRoute,
   type ResponsibilityDirectory,
+  type ResponsibilityDirectoryQuery,
+  responsibilityDirectoryQuerySchema,
   responsibilityIdSchema,
   type ListResponsibilityQuery,
   listResponsibilityQuerySchema,
@@ -107,8 +109,12 @@ export class ResponsibilityController {
   directory(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(responsibilityDirectoryQuerySchema))
+    query: ResponsibilityDirectoryQuery,
   ): Promise<ResponsibilityDirectory> {
-    return this.scoped(request, projectId, (tx, viewer) => this.directories.read(tx, viewer));
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.directories.read(tx, viewer, query.placeSearch),
+    );
   }
 
   @Route(createResponsibilityRoute)

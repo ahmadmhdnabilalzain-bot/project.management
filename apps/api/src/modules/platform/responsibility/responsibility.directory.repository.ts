@@ -2,7 +2,7 @@
  * The names behind the ids of the matrix. Every read takes the ids that rows the caller may see
  * refer to, and `all`, set only for a caller who may edit: then everything that can be chosen.
  */
-import { and, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, type AnyColumn, asc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import {
   locationNodes,
   organisations,
@@ -37,6 +37,16 @@ const present = (values: readonly (string | null)[]): string[] => [
 /** `or` of the conditions that apply; nothing applying matches nothing. */
 const either = (...conditions: readonly (SQL | undefined)[]): SQL =>
   or(...conditions) ?? sql`false`;
+
+/** `/a/b` gives `/a` and `/a/b`: each place and every place it stands in. */
+const selfAndAbove = (places: readonly { readonly path: string }[]): string[] => [
+  ...new Set(
+    places.flatMap(({ path }) => {
+      const parts = path.split('/');
+      return parts.slice(1).map((_, depth) => parts.slice(0, depth + 2).join('/'));
+    }),
+  ),
+];
 
 export class ResponsibilityDirectoryRepository {
   /** `onlyOrgId`: `null` for those who see every row, else the caller's own company. */
@@ -129,37 +139,61 @@ export class ResponsibilityDirectoryRepository {
     return { referenced, offered };
   }
 
-  /** As `packages`; the referenced places come with every place they stand in. */
-  async locations(tx: TenantTransaction, projectId: string, ids: readonly string[], all: boolean) {
+  /**
+   * As `packages`; the referenced places come with every place they stand in, and so do the places
+   * a `search` finds, so that each can be written out in full.
+   */
+  async locations(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+    all: boolean,
+    search?: string,
+  ) {
     const columns = {
       id: locationNodes.id,
       parentId: locationNodes.parentId,
       code: locationNodes.code,
       nameEn: locationNodes.nameEn,
       nameAr: locationNodes.nameAr,
+      path: locationNodes.path,
       isLive: sql<boolean>`${locationNodes.deletedAt} is null`,
     };
     const inProject = eq(locationNodes.projectId, projectId);
-    const isReferencedOrAbove = ids.length
-      ? sql`exists (
-          select 1 from ${locationNodes} as named
-          where named.project_id = ${projectId}
-            and named.id in ${[...ids]}
-            and (named.id = ${locationNodes.id}
-              or starts_with(named.path, ${locationNodes.path} || '/'))
-        )`
-      : sql`false`;
-    const referenced = await tx
-      .select(columns)
-      .from(locationNodes)
-      .where(and(inProject, isReferencedOrAbove));
+    // `strpos`, not `like`: what is typed is text, never a pattern.
+    const holds = (column: AnyColumn) => sql`strpos(lower(${column}), lower(${search ?? ''})) > 0`;
+    const matches =
+      search === undefined
+        ? undefined
+        : or(holds(locationNodes.code), holds(locationNodes.nameEn), holds(locationNodes.nameAr));
     const offered = all
       ? await tx
           .select(columns)
           .from(locationNodes)
-          .where(and(inProject, isNull(locationNodes.deletedAt)))
+          .where(and(inProject, isNull(locationNodes.deletedAt), matches))
           .orderBy(asc(locationNodes.path))
           .limit(DIRECTORY_LIMIT + 1)
+      : [];
+
+    const named = ids.length
+      ? await tx
+          .select({ path: locationNodes.path })
+          .from(locationNodes)
+          .where(and(inProject, inArray(locationNodes.id, [...ids])))
+      : [];
+    // The paths are worked out here: asking the database for each place whether a named one stands
+    // under it grows with the product of both.
+    const paths = selfAndAbove([
+      ...named,
+      ...(search === undefined ? [] : offered.slice(0, DIRECTORY_LIMIT)),
+    ]);
+    const referenced = paths.length
+      ? await tx
+          .select(columns)
+          .from(locationNodes)
+          .where(
+            and(inProject, sql`${locationNodes.path} = any(${`{${paths.join(',')}}`}::text[])`),
+          )
       : [];
     return { referenced, offered };
   }

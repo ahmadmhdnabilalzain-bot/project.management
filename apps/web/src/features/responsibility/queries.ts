@@ -51,14 +51,20 @@ export function useResponsibilityList(scope: ProjectScope, projectId: string, vi
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
-export function useResponsibilityDirectory(scope: ProjectScope, projectId: string) {
+/** `placeSearch`: empty for the whole directory, else the places it finds are listed. */
+export function useResponsibilityDirectory(
+  scope: ProjectScope,
+  projectId: string,
+  placeSearch = '',
+) {
   const client = useApiClient();
   const query = useQuery({
-    queryKey: [...moduleKey(scope, projectId), 'directory'],
+    queryKey: [...moduleKey(scope, projectId), 'directory', placeSearch],
     queryFn: async ({ signal }): Promise<ResponsibilityDirectory> => {
       const { status, data } = await client.call(getResponsibilityDirectoryRoute, {
         signal,
         params: { projectId },
+        query: placeSearch === '' ? {} : { placeSearch },
       });
       if (!('companies' in data)) {
         throw unexpectedAnswer(getResponsibilityDirectoryRoute.operationId, status);

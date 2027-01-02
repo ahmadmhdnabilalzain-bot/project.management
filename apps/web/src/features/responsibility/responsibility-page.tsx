@@ -130,6 +130,7 @@ export function ResponsibilityPage() {
           rows={list.data.pages.flatMap((page) => page.data)}
           names={names}
           showsReasons={view.status === 'retired'}
+          isNarrowed={view.status === 'retired' || view.kind !== ''}
           actions={
             mayEdit
               ? {

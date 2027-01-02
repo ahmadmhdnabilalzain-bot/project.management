@@ -64,5 +64,12 @@
     "overtaken": "Somebody changed this entry first. Close this and open it again.",
     "unconfirmed": "It is not known whether the change was saved",
     "unconfirmedBody": "Send it again: it will not be saved twice."
+  },
+  "noMatch": "No entry matches this choice.",
+  "place": {
+    "find": "Find a place",
+    "search": "Find",
+    "failed": "The places could not be searched.",
+    "none": "No place has this code or name."
   }
 }

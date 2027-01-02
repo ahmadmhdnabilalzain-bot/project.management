@@ -46,6 +46,7 @@ const directory = (mayEdit: boolean, oversees = true): ResponsibilityDirectory =
   packages: [item(20, 'WP-FACADE', 'Facade', 'الواجهات')],
   locations: [{ ...item(30, 'B1', 'Basement', 'القبو'), parentId: null }],
   truncated: false,
+  placesTruncated: false,
 });
 
 const row = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -87,6 +88,8 @@ interface FakeOptions {
   /** Answers the list itself, per call, in place of `rows`. */
   readonly list?: (query: Record<string, unknown>) => Promise<unknown>;
   readonly locations?: ResponsibilityDirectory['locations'];
+  /** The places a search finds, where the directory leaves places out. */
+  readonly found?: ResponsibilityDirectory['locations'];
 }
 
 function fakeApi({
@@ -97,15 +100,22 @@ function fakeApi({
   writeFails,
   list,
   locations,
+  found,
 }: FakeOptions = {}) {
   const calls: { route: RouteContract; options: CallOptions }[] = [];
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     calls.push({ route, options });
     if (route === getResponsibilityDirectoryRoute) {
       const names = directory(mayEdit, oversees);
+      const search = (options.query as { placeSearch?: string } | undefined)?.placeSearch;
+      const listed = locations ? { ...names, locations } : names;
       return Promise.resolve({
         status: 200,
-        data: locations ? { ...names, locations } : names,
+        data: !found
+          ? listed
+          : search
+            ? { ...listed, locations: found }
+            : { ...listed, truncated: true, placesTruncated: true },
       });
     }
     if (route === listResponsibilityRoute) {
@@ -287,6 +297,64 @@ describe('who answers for what', () => {
 
     await open({ listFails: true });
     expect(await screen.findByText('The entries could not be loaded.')).toBeInTheDocument();
+  });
+
+  it('does not say that nothing is on record when a choice shows nothing', async () => {
+    await open({ list: (query) => page(query['status'] === 'retired' ? [] : ROWS) });
+    const user = userEvent.setup();
+
+    await user.selectOptions(await screen.findByLabelText('Entries'), 'retired');
+
+    expect(await screen.findByText('No entry matches this choice.')).toBeInTheDocument();
+    expect(screen.queryByText('No entry is on record.')).toBeNull();
+  });
+
+  it('sends nothing when an entry is saved unchanged', async () => {
+    const api = await open();
+    const user = userEvent.setup();
+
+    const [first] = await screen.findAllByRole('button', { name: /^Change / });
+    if (!first) throw new Error('No entry to change.');
+    await user.click(first);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.calls.filter((call) => call.route === changeResponsibilityRoute)).toEqual([]);
+  });
+
+  it('names each button in Arabic with the word that is on it', async () => {
+    await open({}, 'ar');
+
+    const buttons = await screen.findAllByRole('button', { name: /^تعديل / });
+
+    expect(buttons[0]).toHaveTextContent('تعديل');
+  });
+
+  it('finds a place that is not in the list, and keeps the one chosen', async () => {
+    const api = await open({ found: [place(77, 'Roof plant', null)] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add an entry' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('option', { name: 'Roof plant' })).toBeNull();
+
+    await user.type(dialog.getByLabelText('Find a place'), 'roof{Enter}');
+
+    expect(await dialog.findByRole('option', { name: 'Roof plant' })).toBeInTheDocument();
+    await user.selectOptions(dialog.getByLabelText('Zone'), id(77));
+    await user.clear(dialog.getByLabelText('Find a place'));
+    await user.click(dialog.getByRole('button', { name: 'Find' }));
+    expect(dialog.getByLabelText('Zone')).toHaveValue(id(77));
+    expect(dialog.getByRole('option', { name: 'Roof plant' })).toBeInTheDocument();
+    expect(api.calls.filter((call) => call.route === createResponsibilityRoute)).toEqual([]);
+  });
+
+  it('offers no search for places where all of them are listed', async () => {
+    await open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add an entry' }));
+
+    expect(screen.queryByLabelText('Find a place')).toBeNull();
   });
 
   it('is in Arabic, with the Arabic names', async () => {
