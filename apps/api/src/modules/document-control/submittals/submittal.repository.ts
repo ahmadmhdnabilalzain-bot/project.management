@@ -1,3 +1,4 @@
+import type { PartyProposal } from '@pm/contracts';
 import type { PartyClass } from '@pm/contracts';
 import {
   and,
@@ -54,6 +55,13 @@ export interface RevisionFields {
   readonly activityNodeId?: string | null;
   readonly countryOfOrigin?: string | null;
   readonly sampleDescription?: string | null;
+  readonly proposedAs?: PartyProposal | null;
+  readonly companyName?: string | null;
+  readonly tradeLicenceNo?: string | null;
+  readonly companyClassification?: string | null;
+  readonly approvedActivities?: string | null;
+  readonly companyReferences?: string | null;
+  readonly municipalityNote?: string | null;
   readonly drawingRef?: string | null;
   readonly disciplineCode?: string | null;
   readonly wbsNodeId?: string | null;
@@ -404,6 +412,13 @@ export class SubmittalRepository {
           specSectionId: latest.specSectionId,
           countryOfOrigin: latest.countryOfOrigin,
           sampleDescription: latest.sampleDescription,
+          proposedAs: latest.proposedAs,
+          companyName: latest.companyName,
+          tradeLicenceNo: latest.tradeLicenceNo,
+          companyClassification: latest.companyClassification,
+          approvedActivities: latest.approvedActivities,
+          companyReferences: latest.companyReferences,
+          municipalityNote: latest.municipalityNote,
           activityNodeId: latest.activityNodeId,
           drawingRef: latest.drawingRef,
           disciplineCode: latest.disciplineCode,
@@ -511,6 +526,8 @@ export class SubmittalRepository {
         projectId: record.projectId,
         ref: record.ref,
         kind: record.kind as SubmittalKind,
+        // The CHECK constraint keeps the column to these.
+        proposedAs: revision.proposedAs as PartyProposal | null,
         state: stored as SubmittalState,
         revisionId,
         locationPath,

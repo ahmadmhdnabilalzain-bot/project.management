@@ -275,7 +275,8 @@
       "rams": "Risk assessment and method statement",
       "drawing": "Design drawing",
       "specification": "Specification",
-      "material_sample": "Material sample"
+      "material_sample": "Material sample",
+      "party_approval": "Subcontractor or supplier approval"
     },
     "state": {
       "draft": "Draft",
@@ -350,7 +351,14 @@
       "files": "Files",
       "wbsNodeId": "Work package",
       "title": "Title",
-      "activityNodeId": "Activity"
+      "activityNodeId": "Activity",
+      "proposedAs": "Proposed as",
+      "companyName": "Company name",
+      "tradeLicenceNo": "Trade licence number",
+      "companyClassification": "Classification",
+      "approvedActivities": "Activities to approve",
+      "companyReferences": "References",
+      "municipalityNote": "Municipality approval"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -394,7 +402,8 @@
         "supporting": "Supporting document",
         "mainDocument": "Main document",
         "hazard_summary": "Hazard summary",
-        "sample_submitted": "Sample submitted"
+        "sample_submitted": "Sample submitted",
+        "tradeLicence": "Trade licence"
       },
       "status": {
         "pending_upload": "Upload not finished",
@@ -658,6 +667,11 @@
       "none": "No activity",
       "current": "The one already chosen",
       "loadFailed": "The activities could not be loaded"
+    },
+    "proposedAs": {
+      "none": "Choose",
+      "subcontractor": "Subcontractor",
+      "supplier": "Supplier"
     }
   },
   "points": {

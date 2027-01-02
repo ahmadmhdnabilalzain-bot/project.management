@@ -145,6 +145,34 @@ describe('submittal register', () => {
     });
     expect(sent(createSubmittalRoute)[0]?.idempotencyKey).toBeTruthy();
   });
+
+  it('proposes_a_subcontractor_with_its_licence_and_activities', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'New submittal' }));
+    const dialog = screen.getByRole('dialog', { name: 'New submittal' });
+    const type = (label: string, text: string) =>
+      userEvent.type(within(dialog).getByLabelText(label), text);
+
+    await userEvent.selectOptions(within(dialog).getByLabelText('Kind'), 'party_approval');
+    await type('Title in English', 'Facade subcontractor');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Proposed as'), 'subcontractor');
+    await type('Company name', 'Gulf Facade Works LLC');
+    await type('Trade licence number', 'CN-1234567');
+    await type('Activities to approve', 'Curtain walls');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(createSubmittalRoute)).toHaveLength(1);
+    });
+    expect(sent(createSubmittalRoute)[0]?.body).toEqual({
+      kind: 'party_approval',
+      titleEn: 'Facade subcontractor',
+      proposedAs: 'subcontractor',
+      companyName: 'Gulf Facade Works LLC',
+      tradeLicenceNo: 'CN-1234567',
+      approvedActivities: 'Curtain walls',
+    });
+  });
 });
 
 describe('the date a review is due', () => {

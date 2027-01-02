@@ -9,7 +9,7 @@ import {
   type WorkingCalendar,
 } from '../../../../platform/calendar/working-calendar.js';
 import { RequestValidationError } from '../../../../platform/errors/request-validation.error.js';
-import { isConsultantStep } from './review-chain.js';
+import { answersTheContractor } from './review-chain.js';
 
 /** The days offered for sending a returned submittal again, when the reviewer names none. */
 export const RESUBMISSION_DAYS = 7;
@@ -48,7 +48,7 @@ export function resubmissionDue(
   given: string | undefined,
   { calendar, now }: { readonly calendar: WorkingCalendar; readonly now: Date },
 ): string | null {
-  if (!isConsultantStep(step.stepKey) || !sendsBack(step.outcome)) {
+  if (!answersTheContractor(step.stepKey) || !sendsBack(step.outcome)) {
     if (given === undefined) return null;
     throw refused('NOT_ASKED_WITH_THIS_DECISION');
   }

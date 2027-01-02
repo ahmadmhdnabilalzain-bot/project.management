@@ -1,4 +1,4 @@
-import { SUBMITTAL_FILE_ROLES } from '@pm/contracts';
+import { PARTY_PROPOSALS, SUBMITTAL_FILE_ROLES } from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
   date,
@@ -144,6 +144,14 @@ export const submittalRevisions = pgTable(
     countryOfOrigin: text('country_of_origin'),
     drawingRef: text('drawing_ref'),
     sampleDescription: text('sample_description'),
+    /** The company a `party_approval` proposes (M23-8). */
+    proposedAs: text('proposed_as'),
+    companyName: text('company_name'),
+    tradeLicenceNo: text('trade_licence_no'),
+    companyClassification: text('company_classification'),
+    approvedActivities: text('approved_activities'),
+    companyReferences: text('company_references'),
+    municipalityNote: text('municipality_note'),
     disciplineCode: text('discipline_code'),
     wbsNodeId: uuid('wbs_node_id'),
     /** The activity a method statement or RAMS is for. */
@@ -167,6 +175,7 @@ export const submittalRevisions = pgTable(
   },
   (table) => [
     ...recordKeys(table, 'submittal_revisions'),
+    check('submittal_revisions_proposed_as_valid', inList(table.proposedAs, PARTY_PROPOSALS)),
     foreignKey({
       name: 'submittal_revisions_submittal_fk',
       columns: [table.tenantId, table.projectId, table.submittalId],

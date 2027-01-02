@@ -66,6 +66,7 @@ const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = {
   drawing: 'DWG',
   specification: 'SPC',
   material_sample: 'SMP',
+  party_approval: 'CPY',
 };
 
 export interface SubmitTarget {

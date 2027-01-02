@@ -38,6 +38,8 @@ const SHARED: Readonly<Record<SubmittalKind, boolean>> = {
   drawing: true,
   specification: true,
   material_sample: true,
+  // The client decides it, and the consultants check who may work on site.
+  party_approval: true,
 };
 
 export const isSharedKind = (kind: string): boolean =>

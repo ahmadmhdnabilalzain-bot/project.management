@@ -32,7 +32,7 @@ import { keepTerms, proposedTerms } from './resubmission-terms.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isSharedKind, reachesReaders } from './domain/reader-rule.js';
 import {
-  isConsultantStep,
+  answersTheContractor,
   isReviewStepKey,
   REVIEW_STEPS,
   takesStep,
@@ -253,7 +253,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const { userId } = context.cause;
     if (revision.contributorIds.includes(userId)) throw ownWork();
     const { key } = context.step;
-    if (isConsultantStep(key) && isReviewStepKey(key)) {
+    if (answersTheContractor(key) && isReviewStepKey(key)) {
       const { tenantId, projectId, kind } = revision;
       const seat = { tenantId, projectId, userId };
       if (!(await this.reviewers.mayStillTake(tx, seat, kind as SubmittalKind, key))) {
@@ -263,7 +263,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
     // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).
-    const kept = isConsultantStep(context.step.key) && sendsBack(context.step.outcome);
+    const kept = answersTheContractor(context.step.key) && sendsBack(context.step.outcome);
     await this.sheets.request(tx, context, kept ? context.cause.resubmissionDueOn : undefined);
   }
 

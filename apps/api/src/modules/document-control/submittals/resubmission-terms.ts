@@ -10,7 +10,7 @@ import {
   resubmissionDue,
   sendsBack,
 } from './domain/resubmission-due.js';
-import { isConsultantStep } from './domain/review-chain.js';
+import { answersTheContractor } from './domain/review-chain.js';
 import type { SubmittalDays } from './submittal-days.js';
 
 /**
@@ -26,7 +26,7 @@ export async function proposedTerms(
     outcome,
   }: { readonly instanceId: string; readonly stepKey: string; readonly outcome: string },
 ): Promise<string | undefined> {
-  if (!isConsultantStep(stepKey) || !sendsBack(outcome)) return undefined;
+  if (!answersTheContractor(stepKey) || !sendsBack(outcome)) return undefined;
   const [latest] = await tx
     .select({ kept: submittalRevisions.resubmissionDueOn })
     .from(submittalRevisions)
@@ -53,7 +53,7 @@ export async function keepTerms(
     .from(submittalRevisions)
     .where(onThisRound);
   const kept = dateStillAhead(revision?.kept ?? null, days.now());
-  if (kept !== undefined && isConsultantStep(terms.stepKey) && sendsBack(terms.outcome)) {
+  if (kept !== undefined && answersTheContractor(terms.stepKey) && sendsBack(terms.outcome)) {
     assertSameDate(kept, terms.resubmissionDueOn);
     return;
   }

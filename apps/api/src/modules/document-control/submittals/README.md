@@ -164,3 +164,9 @@ made up; the product's chain is published again before the open ones are sent.
 only when the revision is higher than the one it holds, so that a rolled-back release cannot put an
 older chain back. Raise it with every change and add the hash to `domain/review-chain.test.ts`, which
 fails until you do. A chain the tenant published itself is never replaced.
+
+## Approval of a subcontractor or supplier
+
+Kind `party_approval` adds a third step, the client's, after the consultant's
+(`docs/design/party-approval.md`). "No reviewer" at submit usually means the project has no
+developer representative with a seat. Its files are never stamped (`stampsFiles`).

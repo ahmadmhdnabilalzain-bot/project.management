@@ -10,7 +10,7 @@ import {
 import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
-import { isConsultantStep } from './domain/review-chain.js';
+import { answersTheContractor } from './domain/review-chain.js';
 import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
@@ -74,6 +74,13 @@ export function toSubmittalResponse(
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
     sampleDescription: submittal.sampleDescription,
+    proposedAs: submittal.proposedAs,
+    companyName: submittal.companyName,
+    tradeLicenceNo: submittal.tradeLicenceNo,
+    companyClassification: submittal.companyClassification,
+    approvedActivities: submittal.approvedActivities,
+    companyReferences: submittal.companyReferences,
+    municipalityNote: submittal.municipalityNote,
     activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,
@@ -136,7 +143,7 @@ function proposedDateFor(submittal: Submittal, { caller }: SubmittalViewer): str
     (step) =>
       step.status === 'open' &&
       step.organisationId === caller.orgId &&
-      isConsultantStep(step.stepKey),
+      answersTheContractor(step.stepKey),
   );
   const kept = reviews ? submittal.keptResubmissionOn : undefined;
   return kept ?? submittal.proposedResubmissionOn ?? null;
@@ -185,6 +192,13 @@ export function toRevisionDetail(
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
     sampleDescription: submittal.sampleDescription,
+    proposedAs: submittal.proposedAs,
+    companyName: submittal.companyName,
+    tradeLicenceNo: submittal.tradeLicenceNo,
+    companyClassification: submittal.companyClassification,
+    approvedActivities: submittal.approvedActivities,
+    companyReferences: submittal.companyReferences,
+    municipalityNote: submittal.municipalityNote,
     activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,

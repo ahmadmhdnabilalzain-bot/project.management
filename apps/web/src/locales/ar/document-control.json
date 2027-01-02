@@ -295,7 +295,8 @@
       "rams": "تقييم المخاطر وطريقة العمل",
       "drawing": "مخطط تصميمي",
       "specification": "مواصفات",
-      "material_sample": "عينة مادة"
+      "material_sample": "عينة مادة",
+      "party_approval": "اعتماد مقاول باطن أو مورّد"
     },
     "state": {
       "draft": "مسودة",
@@ -370,7 +371,14 @@
       "files": "الملفات",
       "wbsNodeId": "حزمة العمل",
       "title": "العنوان",
-      "activityNodeId": "النشاط"
+      "activityNodeId": "النشاط",
+      "proposedAs": "الصفة المقترحة",
+      "companyName": "اسم الشركة",
+      "tradeLicenceNo": "رقم الرخصة التجارية",
+      "companyClassification": "التصنيف",
+      "approvedActivities": "الأنشطة المطلوب اعتمادها",
+      "companyReferences": "المشاريع المرجعية",
+      "municipalityNote": "موافقة البلدية"
     },
     "formError": {
       "packageGone": "لم يعد من الممكن اختيار حزمة العمل هذه. اختاروا غيرها.",
@@ -414,7 +422,8 @@
         "supporting": "مستند داعم",
         "mainDocument": "المستند الرئيسي",
         "hazard_summary": "ملخص المخاطر",
-        "sample_submitted": "العينة المقدَّمة"
+        "sample_submitted": "العينة المقدَّمة",
+        "tradeLicence": "الرخصة التجارية"
       },
       "status": {
         "pending_upload": "لم يكتمل الرفع",
@@ -698,6 +707,11 @@
       "none": "دون نشاط",
       "current": "النشاط المختار سابقًا",
       "loadFailed": "تعذّر تحميل الأنشطة"
+    },
+    "proposedAs": {
+      "none": "اختاروا",
+      "subcontractor": "مقاول باطن",
+      "supplier": "مورّد"
     }
   },
   "points": {

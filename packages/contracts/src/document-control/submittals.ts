@@ -22,8 +22,13 @@ export const SUBMITTAL_KINDS = [
   'drawing',
   'specification',
   'material_sample',
+  'party_approval',
 ] as const;
 export type SubmittalKind = (typeof SUBMITTAL_KINDS)[number];
+
+/** What a company is proposed to the project as (M23-8, U-106). */
+export const PARTY_PROPOSALS = ['subcontractor', 'supplier'] as const;
+export type PartyProposal = (typeof PARTY_PROPOSALS)[number];
 
 export const SUBMITTAL_FILE_ROLES = [
   'primary',
@@ -88,6 +93,14 @@ const editableFields = {
   drawingRef: typedLine(100),
   /** What a material sample is: finish, size, colour (design 02 §2.5.1). */
   sampleDescription: typedLine(500),
+  /** The company a `party_approval` proposes: what the consultant and the client decide on. */
+  proposedAs: z.enum(PARTY_PROPOSALS),
+  companyName: typedLine(200),
+  tradeLicenceNo: typedLine(60),
+  companyClassification: moneyFreeText(typedLine(200)),
+  approvedActivities: moneyFreeText(typedLine(500)),
+  companyReferences: moneyFreeText(typedLine(500)),
+  municipalityNote: moneyFreeText(typedLine(300)),
   subcontractorOrganisationId: z.uuid(),
 };
 
@@ -203,6 +216,13 @@ export const submittalSchema = z.object({
   specSection: z.string().nullable(),
   countryOfOrigin: z.string().nullable(),
   sampleDescription: z.string().nullable(),
+  proposedAs: z.enum(PARTY_PROPOSALS).nullable(),
+  companyName: z.string().nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  companyClassification: z.string().nullable(),
+  approvedActivities: z.string().nullable(),
+  companyReferences: z.string().nullable(),
+  municipalityNote: z.string().nullable(),
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),
@@ -344,6 +364,13 @@ export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
   specSection: z.string().nullable(),
   countryOfOrigin: z.string().nullable(),
   sampleDescription: z.string().nullable(),
+  proposedAs: z.enum(PARTY_PROPOSALS).nullable(),
+  companyName: z.string().nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  companyClassification: z.string().nullable(),
+  approvedActivities: z.string().nullable(),
+  companyReferences: z.string().nullable(),
+  municipalityNote: z.string().nullable(),
   drawingRef: z.string().nullable(),
   disciplineCode: z.string().nullable(),
   wbsNodeId: z.uuid().nullable(),

@@ -19,12 +19,22 @@ describe('what each kind of submittal asks for', () => {
       drawing: ['drawingRef'],
       specification: [],
       material_sample: ['sampleDescription'],
+      party_approval: [],
     });
     for (const kind of SUBMITTAL_KINDS) {
       expect(fieldsOf(kind)).toEqual(
         expect.arrayContaining(['titleEn', 'titleAr', 'wbsNodeId', 'specSection']),
       );
     }
+  });
+
+  it('asks who is proposed of an approval of a company alone', () => {
+    const company = SUBMITTAL_KINDS.filter((kind) => fieldsOf(kind).includes('companyName'));
+
+    expect(company).toEqual(['party_approval']);
+    expect(fieldsOf('party_approval')).toEqual(
+      expect.arrayContaining(['proposedAs', 'tradeLicenceNo', 'approvedActivities']),
+    );
   });
 
   it('calls the primary file a drawing only where it is one', () => {
@@ -37,6 +47,7 @@ describe('what each kind of submittal asks for', () => {
       method_statement: 'mainDocument',
       rams: 'mainDocument',
       specification: 'mainDocument',
+      party_approval: 'tradeLicence',
     });
   });
 });

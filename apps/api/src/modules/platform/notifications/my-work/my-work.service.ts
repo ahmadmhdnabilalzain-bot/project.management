@@ -76,6 +76,7 @@ const KIND_OF_STEP: ReadonlyMap<string, WorkKind> = new Map<string, WorkKind>([
   ['consultantReview', 'consultantReview'],
   // The HSE adviser's review is the consultant's review of the same record.
   ['hseReview', 'consultantReview'],
+  ['clientApproval', 'consultantReview'],
 ]);
 
 /** What a row of an open step says, whoever asks for it. */

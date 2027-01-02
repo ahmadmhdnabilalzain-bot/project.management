@@ -8,6 +8,7 @@ import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
 import {
   SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+  SUBMITTAL_CLIENT_CHAIN_WITHOUT_SIGNATURE,
   SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE,
 } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
@@ -131,6 +132,7 @@ export async function startStoryWith(
   for (const [templateKey, definition] of [
     ['02.submittal_review', SUBMITTAL_CHAIN_WITHOUT_SIGNATURE],
     ['02.submittal_review_hse', SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE],
+    ['02.submittal_review_client', SUBMITTAL_CLIENT_CHAIN_WITHOUT_SIGNATURE],
   ] as const) {
     await fixture.asParty(IDS.contractor, (tx) =>
       new TemplateRepository().publish(tx, {

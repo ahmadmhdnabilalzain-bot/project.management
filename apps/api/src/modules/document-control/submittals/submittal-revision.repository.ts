@@ -1,4 +1,5 @@
 /** The writes that open and close revisions after a submittal was sent. All inside `withScope`. */
+import { PROPOSED_COMPANY_FIELDS, type ProposedCompanyField } from './domain/proposed-company.js';
 import { eq, max } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Submittal } from './submittal.model.js';
@@ -40,6 +41,7 @@ export async function insertRevision(
     activityNodeId,
     countryOfOrigin,
     sampleDescription,
+    ...proposedCompanyColumns(previous),
     drawingRef,
     disciplineCode,
     wbsNodeId,
@@ -51,6 +53,10 @@ export async function insertRevision(
     updatedAt: draft.at,
   });
 }
+
+/** The proposed company is carried to the next revision as it stood, empty fields too. */
+const proposedCompanyColumns = (previous: Record<ProposedCompanyField, string | null>) =>
+  Object.fromEntries(PROPOSED_COMPANY_FIELDS.map((field) => [field, previous[field]]));
 
 /**
  * What a withdrawal writes beyond the chain: the mark that every holder of the record reads, and
