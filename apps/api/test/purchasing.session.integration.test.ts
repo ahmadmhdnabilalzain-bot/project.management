@@ -710,3 +710,109 @@ describe('what stays inside the buying company', () => {
     ).rejects.toMatchObject({ constraint: 'purchase_order_line_amount_valid' });
   });
 });
+
+describe('what each role may not do', () => {
+  const noted = { reason: 'Not mine to decide' };
+
+  /** An order at a step, so that only the person's role can be what refuses them. */
+  async function orderAt(step: 'pending' | 'approved'): Promise<OrderDetail> {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId) }),
+      201,
+    );
+    const url = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
+    return step === 'pending' ? pending : move<OrderDetail>(who.manager, url, 'approve', pending);
+  }
+
+  const forbidden = (
+    person: Person,
+    url: string,
+    step: string,
+    row: { rowVersion: number },
+    body?: object,
+  ) =>
+    refused(
+      call(person, 'POST', `${url}/${step}`, {
+        version: row.rowVersion,
+        ...(body === undefined ? {} : { body }),
+      }),
+      403,
+      'FORBIDDEN',
+    );
+
+  it('lets the buyer who orders neither approve the order nor send it back', async () => {
+    const order = await orderAt('pending');
+    await forbidden(who.officer, `${ORDERS}/${order.id}`, 'approve', order);
+    await forbidden(who.officer, `${ORDERS}/${order.id}`, 'return', order, noted);
+  });
+
+  it('lets the person who approves an order neither issue nor cancel it', async () => {
+    const order = await orderAt('approved');
+    await forbidden(who.manager, `${ORDERS}/${order.id}`, 'issue', order);
+    await forbidden(who.manager, `${ORDERS}/${order.id}`, 'cancel', order, noted);
+  });
+
+  it('lets whoever raises a requisition neither approve it nor send it back', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, { body: REQUISITION }),
+      201,
+    );
+    const url = `${REQUISITIONS}/${draft.id}`;
+    const sent = await move<RequisitionDetail>(who.engineer, url, 'submit', draft);
+    await forbidden(who.engineer, url, 'approve', sent);
+    await forbidden(who.engineer, url, 'return', sent, noted);
+  });
+
+  it('lets whoever only sees suppliers neither suspend nor end one', async () => {
+    const party = await supplier();
+    await forbidden(who.engineer, `${SUPPLIERS}/${party.id}`, 'suspend', party);
+    await forbidden(who.engineer, `${SUPPLIERS}/${party.id}`, 'end', party);
+  });
+});
+
+describe('what a supplier and a requisition keep', () => {
+  it('changes a supplier only at the version that was read', async () => {
+    const party = await supplier();
+    const stale = { version: party.rowVersion - 1 };
+    const url = `${SUPPLIERS}/${party.id}`;
+    await refused(
+      call(who.officer, 'PATCH', url, { ...stale, body: { taxNumber: '9' } }),
+      409,
+      'STALE_VERSION',
+    );
+    await refused(call(who.officer, 'POST', `${url}/suspend`, stale), 409, 'STALE_VERSION');
+  });
+
+  it('keeps no approval note from an earlier approval', async () => {
+    const first = await approve(await proposed(), { note: 'Rebar only' });
+    const url = `${SUPPLIERS}/${first.id}`;
+    const suspended = await move<Supplier>(who.officer, url, 'suspend', first);
+    const again = await move<Supplier>(who.manager, url, 'approve', suspended, {});
+    expect(again).toMatchObject({ status: 'approved', approvalNote: null });
+  });
+
+  it('holds the lines of a requisition still once it has left draft', async () => {
+    const requisition = await approvedRequisition();
+    const line = requisition.lines[0]?.id;
+    const frozen = { constraint: 'purchase_content_frozen' };
+    await expect(
+      run(`update purchase_requisition_line set quantity = 99 where id = $1`, [line]),
+    ).rejects.toMatchObject(frozen);
+    await expect(
+      run(`delete from purchase_requisition_line where id = $1`, [line]),
+    ).rejects.toMatchObject(frozen);
+  });
+
+  it('lets only the approval name who approved', async () => {
+    const requisition = await approvedRequisition();
+    await expect(
+      run(`update purchase_requisition set approved_by = $2 where id = $1`, [
+        requisition.id,
+        who.officer.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_step_allowed' });
+  });
+});
