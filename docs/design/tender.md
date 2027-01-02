@@ -589,6 +589,8 @@ For a `subcontract` tender, step 3 writes no rows and nothing is sent. The runne
 
 **Evaluation report.** A document job (`tender_evaluation_report`, `commercialScope: tender`) renders the technical and commercial comparison for the employer. The file is CON(tender): only the commercial roles can read it. A version without prices is not produced in R1.
 
+**As built so far.** `GET /tenders/{tenderId}/comparison` for an `opened` tender: each bid's rate and amount per line, the lowest rate, the flags `missing` and `unpriced`, the totals and, under `lowest_compliant`, the rank. It is computed in the module from the opened rows rather than by a database view, so it needs no migration; row security still gives prices to the price side only. Not built: normalisations, technical scores and disqualification (so every opened bid is ranked, and a `weighted` tender is not), the `qualified` and abnormal price flags (the bill holds no estimate), clarification requests, the report and the recommendation.
+
 ### 4.9 Award
 
 **The recommendation.** `tender_recommendations` (TND): `recommended_bid_id`, `reason_en`, `reason_ar` (no amounts, guard `MONEY_IN_TEXT`), `status`, `evaluation_report_ref`. `tender_recommendation_commercial` (CON(tender)): `recommended_total_minor`, `normalised_rank`, `estimate_minor` NULL, `reason_commercial` (price-bearing text).

@@ -63,15 +63,19 @@ function scaled(quantity: string): bigint {
   return BigInt(whole) * QUANTITY_SCALE + BigInt(fraction.padEnd(QUANTITY_DECIMALS, '0'));
 }
 
+/** Quantity times rate, rounded half up to a fils. The one place a line is rounded. */
+export function lineAmountMinor(quantity: string, unitRateMinor: string): bigint {
+  const amount = scaled(quantity) * BigInt(unitRateMinor);
+  return (amount + QUANTITY_SCALE / 2n) / QUANTITY_SCALE;
+}
+
 /** The sum of quantity times rate, each line rounded half up to a fils. */
 export function totalMinor(content: BidContent, bill: readonly BillLine[]): string {
-  const quantities = new Map(bill.map((line) => [line.id, scaled(line.quantity)]));
-  const half = QUANTITY_SCALE / 2n;
+  const quantities = new Map(bill.map((line) => [line.id, line.quantity]));
   return content.commercial.lines
     .reduce((total, line) => {
       if (line.unitRateMinor === undefined) return total;
-      const amount = (quantities.get(line.itemId) ?? 0n) * BigInt(line.unitRateMinor);
-      return total + (amount + half) / QUANTITY_SCALE;
+      return total + lineAmountMinor(quantities.get(line.itemId) ?? '0', line.unitRateMinor);
     }, 0n)
     .toString();
 }

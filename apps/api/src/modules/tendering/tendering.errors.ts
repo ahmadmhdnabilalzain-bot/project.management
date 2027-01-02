@@ -145,3 +145,6 @@ export const openingSetChanged = (): DomainError =>
     422,
     'The bids changed while they were being opened. Confirm again.',
   );
+
+export const bidSealed = (): DomainError =>
+  new DomainError(PROBLEM_CODES.bidSealed, 422, 'The prices of this tender are still sealed.');

@@ -3,6 +3,7 @@
  * submitted through their own sessions and two people who open through theirs.
  */
 import { randomUUID } from 'node:crypto';
+import type { ComparisonResponse } from '../src/modules/tendering/comparison/comparison.contract.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import { type Bidders, bidders, type Competitor } from './support/tender-bidders.js';
@@ -167,5 +168,82 @@ describe('the confirmation that completes the quorum', () => {
     await asRole('evaluator');
     expect(await seen(consultant.participantId)).toEqual({ money: 0, technical: 0 });
     await asRole('runner');
+  });
+});
+
+describe('the price comparison', () => {
+  const compare = (who: CastKey) =>
+    world.members[who].browser.request('GET', `${tendersUrl()}/${world.tenderId}/comparison`);
+
+  it('puts the opened bids side by side, lowest first in rank', async () => {
+    const answer = await compare('developer');
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    const body = answer.json<ComparisonResponse>();
+    expect(body.bids.map((bid) => [bid.serialNo, bid.rank, bid.bidder.nameEn])).toEqual([
+      [1, 1, 'Gulf Builders'],
+      [2, 2, 'Desert Contracting'],
+    ]);
+    expect(body.bids.map((bid) => bid.qualifications)).toEqual([
+      ['Excluding hoarding 100'],
+      ['Excluding hoarding 250'],
+    ]);
+    expect(body.lines[0]?.offers.map((offer) => offer.unitRateMinor)).toEqual(['100', '250']);
+    expect(body.lines[0]).toMatchObject({ lowestRateMinor: '100' });
+  });
+
+  it('answers the consultant who runs the tender', async () => {
+    expect((await compare('consultant')).statusCode).toBe(200);
+  });
+
+  it('tells a company that is not on the tender nothing', async () => {
+    const answer = await compare('otherContractor');
+
+    expect(answer.statusCode, answer.body).toBe(404);
+    expect(answer.body).not.toContain('Gulf');
+  });
+
+  it('refuses a company that is on the tender as an evaluator only', async () => {
+    const asRole = (role: string) =>
+      world.alter(
+        `update tender_party set role = '${role}'
+          where tender_id = $1 and participant_id = '${world.members.consultant.participantId}'`,
+      );
+    await asRole('evaluator');
+
+    const answer = await compare('consultant');
+    await asRole('runner');
+
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect(answer.body).not.toContain('Gulf');
+  });
+
+  it('refuses a person whose role reads no prices', async () => {
+    const projectRole = (role: string) =>
+      world.run(
+        `update project_member_roles r set role_key = $2
+           from project_members m
+          where m.id = r.project_member_id and m.participant_id = $1`,
+        [world.members.consultant.participantId, role],
+      );
+    await projectRole('tender_evaluator');
+
+    const answer = await compare('consultant');
+    await projectRole('tender_runner');
+
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect(answer.body).not.toContain('Gulf');
+  });
+
+  it('stays sealed while the tender is not opened', async () => {
+    const status = (value: string) =>
+      world.alter(`update tenders set status = '${value}' where id = $1`);
+    await status('technical_opened');
+
+    const answer = await compare('developer');
+    await status('opened');
+
+    expect(answer.json(), answer.body).toMatchObject({ code: 'BID_SEALED' });
+    expect(answer.statusCode).toBe(422);
   });
 });

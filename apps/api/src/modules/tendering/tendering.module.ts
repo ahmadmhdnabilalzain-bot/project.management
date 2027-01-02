@@ -35,6 +35,9 @@ import {
   TENDER_BASELINES,
   type TenderBaselines,
 } from './issue/tender-baselines.js';
+import { ComparisonController } from './comparison/comparison.controller.js';
+import { ComparisonRepository } from './comparison/comparison.repository.js';
+import { ComparisonService } from './comparison/comparison.service.js';
 import { OpeningController } from './opening/opening.controller.js';
 import { OpeningRepository } from './opening/opening.repository.js';
 import { OpeningService } from './opening/opening.service.js';
@@ -63,6 +66,7 @@ const NO_STEP_UP: StepUpCheck = {
     BiddingController,
     BidController,
     OpeningController,
+    ComparisonController,
   ],
   providers: [
     { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
@@ -143,6 +147,12 @@ const NO_STEP_UP: StepUpCheck = {
           logger,
         });
       },
+    },
+    {
+      provide: ComparisonService,
+      inject: [TenderService],
+      useFactory: (tenders: TenderService) =>
+        new ComparisonService({ tenders, repository: new ComparisonRepository() }),
     },
     {
       provide: OpeningService,

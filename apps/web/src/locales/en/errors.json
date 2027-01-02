@@ -192,6 +192,7 @@
     "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
     "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now.",
     "TENDER_NOT_DRAFT": "This tender has been issued, so it can no longer be edited.",
+    "BID_SEALED": "The prices of this tender are still sealed.",
     "OPENING_TOO_EARLY": "The bids cannot be opened before the deadline has passed.",
     "OPENING_ALREADY_DONE": "These envelopes have already been opened.",
     "OPENING_QUORUM_NOT_MET": "Fewer bids than the tender asks for were received. Give a reason before opening them.",
