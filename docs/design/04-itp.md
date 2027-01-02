@@ -61,8 +61,11 @@ The result `approved` or `approved_with_comments` on a hold point writes the rel
 `hold_point.released.v1` (E-28) in the decision's transaction.
 
 The inspection chain gets a second step, chosen when the instance starts by the fact
-`isHoldPoint`: permission `wir:release_hold`, signature required. It asks `pm-password` until an
-installation can give a second factor (RULINGS §25, slice P-MFA).
+`isHoldPoint`: permission `wir:release_hold`, signature required, made the general way of signing
+(pull request #661) with the second factor (#761). ITP-2 is built on both.
+
+Whoever asked for the inspection never releases its hold point: neither the person who raised the
+request nor the one who sent it, and the database refuses such a release as well.
 
 ## 6. Progress gate (port P-01)
 
@@ -74,14 +77,14 @@ on that node or on an ancestor of it has an unreleased hold point. The refusal n
 | Slice | What | Done when |
 | --- | --- | --- |
 | ITP-1 | Tables, drafting, approval, activation, reads | Walked as contractor, consultant and client; another contractor finds nothing |
-| ITP-2 | The link, predecessors, notice period, release and E-28 | AC-2 and AC-7a pass; the signature is asked on a hold point only |
+| ITP-2 | The link, predecessors, notice period, release and E-28; stands on #661 and #761 | AC-2 and AC-7a pass; the signature is asked on a hold point only |
 | ITP-3 | Progress gate and the screens | AC-1 passes on the progress screen |
 | ITP-4 | Witness notice (R-2), surveillance, templates, revisions | AC-5 passes |
 
 ## 8. What is left of M07-2a beside the plan
 
-- **Timers.** `04-quality.md` asks for "inspect on or before the requested slot". The engine counts
-  a due time only as a duration from the opening of a step, so it first needs a due moment that
-  the record supplies. Acknowledging in 4 working hours is not an engine step and needs the same.
+- **Timers.** Left out until the approval engine can take a due moment from the record. It counts
+  a due time only as a duration from the opening of a step, and `04-quality.md` asks for "inspect
+  on or before the requested slot" and an acknowledgement in 4 working hours.
 - **Demo data.** The six inspections of `demo-seed/04-operations.yaml`, written through the
   services. It waits for ITP-2, so that the seeded requests can carry their points.
