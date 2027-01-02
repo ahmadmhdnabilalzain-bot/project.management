@@ -8,6 +8,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useLookAhead, type Weeks } from './look-ahead-queries';
 import { useName } from './names';
+import { Paged } from './paged';
 
 type Due = LookAhead['activities'][number];
 
@@ -61,15 +62,19 @@ export function LookAheadDialog({
             {data.activities.length === 0 ? (
               <p className="text-sm">{t('lookAhead.none')}</p>
             ) : (
-              <ul aria-labelledby={heading} className="grid gap-4">
-                {data.activities.map((activity) => (
-                  <Activity
-                    key={activity.activityId}
-                    projectId={programme.projectId}
-                    activity={activity}
-                  />
-                ))}
-              </ul>
+              <Paged items={data.activities}>
+                {(visible) => (
+                  <ul aria-labelledby={heading} className="grid gap-4">
+                    {visible.map((activity) => (
+                      <Activity
+                        key={activity.activityId}
+                        projectId={programme.projectId}
+                        activity={activity}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Paged>
             )}
           </>
         )}

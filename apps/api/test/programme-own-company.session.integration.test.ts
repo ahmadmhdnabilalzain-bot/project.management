@@ -318,8 +318,6 @@ describe('row security of the programme, written past the application', () => {
   });
 
   it('keeps_the_owner_and_the_client_able_to_write_the_programme', async () => {
-    const other = orgOf('secondMain');
-
     expect(await attempt(orgOf('main'), `update programme set row_version = row_version`)).toBe(1);
     expect(
       await attempt(orgOf('developer'), `update programme set row_version = row_version`),
