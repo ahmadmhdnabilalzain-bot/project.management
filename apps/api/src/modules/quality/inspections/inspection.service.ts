@@ -89,7 +89,10 @@ export class InspectionService {
     const point =
       input.itpPointId === undefined
         ? null
-        : await this.usablePoint(tx, caller, input.itpPointId, input);
+        : await this.usablePoint(tx, caller, input.itpPointId, {
+            disciplineCode,
+            wbsNodeId: input.wbsNodeId,
+          });
     const id = randomUUID();
     const { formatted: ref } = await numbering.allocate(tx, projectId, 'wir');
     const at = clock.now();

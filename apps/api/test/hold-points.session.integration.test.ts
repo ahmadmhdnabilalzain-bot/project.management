@@ -97,6 +97,13 @@ describe('a request on a plan point', () => {
     );
   });
 
+  // The screens spell a usual trade in lower case; the plan holds it in capitals.
+  it('takes the point however the trade of the request is spelled', async () => {
+    const plan = await activePlan();
+    const body = request({ itpPointId: plan.first, disciplineCode: 'civil' });
+    await ok(send(contractorQa, 'POST', '/inspection-requests', body), 201);
+  });
+
   it('is not sent before the notice time of the point', async () => {
     const plan = await activePlan();
     const id = await draftOn(plan.first);
