@@ -98,6 +98,11 @@ import { SubcontractorSendController } from './sends/send.controller.js';
 import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
+import { PrecheckController } from './submittals/precheck/precheck.controller.js';
+import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { SHEET_READER } from './submittals/precheck/sheet-text.js';
+import { checkSlots } from './submittals/precheck/check-slots.js';
+import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import {
@@ -140,6 +145,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     PinController,
     RfiController,
     SpecSectionController,
+    PrecheckController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -574,6 +580,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         SubmittalLifecycleService,
         Database,
         Outbox,
+        PrecheckService,
       ],
       useFactory: (
         drafts: SubmittalDraftService,
@@ -582,6 +589,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         lifecycle: SubmittalLifecycleService,
         database: Database,
         outbox: Outbox,
+        checks: PrecheckService,
       ) =>
         new SubmittalCommands(
           drafts,
@@ -589,7 +597,40 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           sending,
           lifecycle,
           copyRequests(database, outbox),
+          checks,
         ),
+    },
+    {
+      // Less memory than a background job: this runs beside the API.
+      provide: SHEET_READER,
+      useFactory: () =>
+        createOverlayCompositor({
+          limits: { timeoutMs: 20_000, maxMemoryBytes: 384 * 1024 * 1024 },
+        }),
+    },
+    {
+      provide: PrecheckService,
+      inject: [Database, ObjectStorage, AuditWriter, SubmittalRepository, SHEET_READER, PinoLogger],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        audit: AuditWriter,
+        submittals: SubmittalRepository,
+        reader: SheetTextReader,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(PrecheckService.name);
+        const slots = checkSlots();
+        return new PrecheckService({
+          database,
+          storage,
+          audit,
+          submittals,
+          reader,
+          slots,
+          logger,
+        });
+      },
     },
   ],
 })

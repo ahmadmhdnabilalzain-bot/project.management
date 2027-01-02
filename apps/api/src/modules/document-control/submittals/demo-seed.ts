@@ -18,6 +18,7 @@ import type { SubmittalSubmitService } from './submittal-submit.service.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { submittals } from './submittal.schema.js';
+import { SEEDED_UNCHECKED } from './precheck/checked-draft.js';
 
 export { DEMO_SUBMITTALS };
 
@@ -157,7 +158,7 @@ async function seedOne(
         await actorOf(tx, context, preparer),
         context.projectId,
         SEEDING,
-        { id: record.id, expectedRowVersion: record.rowVersion },
+        { id: record.id, expectedRowVersion: record.rowVersion, checked: SEEDED_UNCHECKED },
       ),
     );
   }

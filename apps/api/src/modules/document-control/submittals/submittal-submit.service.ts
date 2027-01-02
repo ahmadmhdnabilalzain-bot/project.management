@@ -43,7 +43,6 @@ import {
 import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
-import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -56,21 +55,14 @@ import {
   assertNamesItsSheets,
   assertPointsAnswered,
 } from './submittal-submit.checks.js';
-
-/** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
-const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = {
-  mas: 'MAS',
-  shop_drawing: 'SHD',
-  method_statement: 'MS',
-  rams: 'RAMS',
-  drawing: 'DWG',
-  specification: 'SPC',
-  material_sample: 'SMP',
-};
+import type { CheckedDraft } from './precheck/checked-draft.js';
+import { TYPE_CODES } from './domain/type-codes.js';
 
 export interface SubmitTarget {
   readonly id: string;
   readonly expectedRowVersion: number;
+  /** What the checks run just before looked at. */
+  readonly checked: CheckedDraft;
 }
 
 export interface SubmitDependencies {
@@ -156,6 +148,7 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    target.checked.assertStands(draft);
     // Chosen when it was written; the programme may have archived it since.
     const { activityNodeId } = draft;
     if (
