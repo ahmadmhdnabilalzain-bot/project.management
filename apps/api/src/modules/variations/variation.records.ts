@@ -20,7 +20,19 @@ export type VariationAuditAction =
   | 'variation.price_refused'
   | 'approval_policy.set'
   | 'approval_policy.read'
-  | 'approval_policy.refused';
+  | 'approval_policy.refused'
+  | 'deviation.raised'
+  | 'deviation.updated'
+  | 'deviation.withdrawn'
+  | 'deviation.superseded'
+  | 'deviation.cost_set'
+  | 'deviation.cost_read'
+  | 'deviation.cost_refused';
+
+const recordTypeOf = (action: VariationAuditAction) => {
+  if (action.startsWith('approval_policy')) return 'contract';
+  return action.startsWith('deviation.') ? 'deviation' : 'variation';
+};
 
 export interface RecordedChange {
   readonly id: string;
@@ -45,7 +57,7 @@ export class VariationRecords {
       actorType: 'user',
       actorId: caller.principal.userId,
       action,
-      recordType: action.startsWith('approval_policy') ? 'contract' : 'variation',
+      recordType: recordTypeOf(action),
       recordId,
       after: { projectId: caller.projectId, participantId: caller.participantId },
     });
