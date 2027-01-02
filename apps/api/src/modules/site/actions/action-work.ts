@@ -3,6 +3,7 @@
  * checking company sees what was reported done, or whose day of the check has come.
  */
 import type { Principal } from '@pm/policy';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   and,
   eq,
@@ -16,11 +17,15 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { meetingActions, recordPartyGrant } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
-import type { WorkCandidate, WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
+import type {
+  HeldCandidate,
+  WorkCandidate,
+  WorkQuery,
+  WorkSource,
+} from '../../platform/notifications/ports.js';
 import { siteDate } from '../weather/weather-days.js';
 import { checksFor, mayDecideActions, mayReportActions, reportsFor } from './actions.access.js';
 import { ActionsRepository, isSeated } from './actions.repository.js';
@@ -31,7 +36,6 @@ const asActive = ({ suspended: _suspended, ...principal }: Principal): Principal
 
 const actions = new ActionsRepository();
 const WITH_RESPONSIBLE = ['open', 'sent_back'];
-const UNDER_WAY = [...WITH_RESPONSIBLE, 'reported_done'];
 
 type Side = 'do' | 'check';
 
@@ -63,10 +67,19 @@ function waitingFor(side: Side, { orgId, userId }: Principal, today: string): SQ
   );
 }
 
-/** The actions the company may open: those it holds a grant on. */
-const readableActions = (tx: TenantTransaction, orgId: string) =>
+/** The project's actions the reader's company was given, one page from the cursor on. */
+const givenTo = (
+  tx: TenantTransaction,
+  reader: { readonly projectId: string; readonly orgId: string },
+  where: SQL | undefined,
+  day: typeof meetingActions.dueOn | typeof meetingActions.checkOn,
+  query: WorkQuery,
+) =>
   tx
-    .select({ ...getTableColumns(meetingActions), since: exactInstant(meetingActions.updatedAt) })
+    .select({
+      ...getTableColumns(meetingActions),
+      since: exactInstant(meetingActions.updatedAt),
+    })
     .from(recordPartyGrant)
     .innerJoin(
       meetingActions,
@@ -74,9 +87,32 @@ const readableActions = (tx: TenantTransaction, orgId: string) =>
         eq(recordPartyGrant.tenantId, meetingActions.tenantId),
         eq(recordPartyGrant.recordType, 'meeting_action'),
         eq(recordPartyGrant.recordId, meetingActions.id),
-        eq(recordPartyGrant.orgId, orgId),
+        eq(recordPartyGrant.orgId, reader.orgId),
       ),
-    );
+    )
+    .where(
+      and(
+        eq(meetingActions.projectId, reader.projectId),
+        where,
+        placedWithin(day, meetingActions.id, query),
+      ),
+    )
+    .orderBy(sql`${day} asc`, meetingActions.id)
+    .limit(query.limit);
+
+const itemOf = (row: Awaited<ReturnType<typeof givenTo>>[number], side: Side) => ({
+  id: row.id,
+  projectId: row.projectId,
+  recordType: 'meeting_action' as const,
+  recordId: row.id,
+  kind: side === 'do' ? ('actionDo' as const) : ('actionCheck' as const),
+  dueAt: dueAtEndOfDay(side === 'do' ? row.dueOn : row.checkOn),
+  createdAt: row.since,
+});
+
+const inDueOrder = <T extends { readonly dueAt: string | null; readonly id: string }>(
+  found: T[],
+): T[] => found.sort((a, b) => `${a.dueAt} ${a.id}`.localeCompare(`${b.dueAt} ${b.id}`));
 
 export const meetingActionWork: WorkSource = {
   recordType: 'meeting_action',
@@ -92,16 +128,8 @@ export const meetingActionWork: WorkSource = {
     const found: WorkCandidate[] = [];
     for (const side of sides) {
       const day = side === 'do' ? meetingActions.dueOn : meetingActions.checkOn;
-      const rows = await readableActions(tx, principal.orgId)
-        .where(
-          and(
-            eq(meetingActions.projectId, projectId),
-            waitingFor(side, principal, today),
-            placedWithin(day, meetingActions.id, query),
-          ),
-        )
-        .orderBy(sql`${day} asc`, meetingActions.id)
-        .limit(query.limit);
+      const where = waitingFor(side, principal, today);
+      const rows = await givenTo(tx, { projectId, orgId: principal.orgId }, where, day, query);
       // In turn: the reader holds one connection.
       for (const row of rows) {
         const own =
@@ -109,50 +137,34 @@ export const meetingActionWork: WorkSource = {
             ? await selfCheckOf(tx, actions, principal, row)
             : { leftToAColleague: false };
         found.push({
-          id: row.id,
-          projectId,
-          recordType: 'meeting_action',
-          recordId: row.id,
-          kind: side === 'do' ? ('actionDo' as const) : ('actionCheck' as const),
-          dueAt: dueAtEndOfDay(side === 'do' ? row.dueOn : row.checkOn),
-          createdAt: row.since,
+          ...itemOf(row, side),
           actionable:
             !own.leftToAColleague &&
             (side === 'do' ? reportsFor : checksFor)(person, projectId, row),
         });
       }
     }
-    return found
-      .sort((a, b) => `${a.dueAt} ${a.id}`.localeCompare(`${b.dueAt} ${b.id}`))
-      .slice(0, query.limit);
+    return inDueOrder(found).slice(0, query.limit);
   },
-  /** The ball is with the company that has to do it until it is reported done. */
-  async held(tx, { principal, scope }, query) {
-    const projectId = scope.projectId ?? '';
-    const toDo = inArray(meetingActions.status, WITH_RESPONSIBLE);
-    const day = sql<string>`case when ${toDo} then ${meetingActions.dueOn} else ${meetingActions.checkOn} end`;
-    const rows = await readableActions(tx, principal.orgId)
-      .where(
-        and(
-          eq(meetingActions.projectId, projectId),
-          inArray(meetingActions.status, UNDER_WAY),
-          placedWithin(day, meetingActions.id, query),
-        ),
-      )
-      .orderBy(sql`${day} asc`, meetingActions.id)
-      .limit(query.limit);
-    return rows.map((row) => {
-      const doing = WITH_RESPONSIBLE.includes(row.status);
-      return {
-        id: row.id,
-        projectId,
-        recordType: 'meeting_action',
-        recordId: row.id,
-        kind: doing ? ('actionDo' as const) : ('actionCheck' as const),
-        dueAt: dueAtEndOfDay(doing ? row.dueOn : row.checkOn),
-        createdAt: row.since,
-        holderOrgIds: [doing ? row.assigneeOrgId : row.checkOrgId],
-      };
-    });
+
+  /**
+   * The ball is with the company asked until it reports done, then with the checking company. A day
+   * of check that has passed reminds the checker in My Work and does not move the ball.
+   */
+  async held(tx, { principal, scope }, query: WorkQuery) {
+    const reader = { projectId: scope.projectId ?? '', orgId: principal.orgId };
+    const found: HeldCandidate[] = [];
+    for (const side of ['do', 'check'] as const) {
+      const day = side === 'do' ? meetingActions.dueOn : meetingActions.checkOn;
+      const where =
+        side === 'do'
+          ? inArray(meetingActions.status, WITH_RESPONSIBLE)
+          : eq(meetingActions.status, 'reported_done');
+      for (const row of await givenTo(tx, reader, where, day, query)) {
+        const holder = side === 'do' ? row.assigneeOrgId : row.checkOrgId;
+        found.push({ ...itemOf(row, side), holderOrgIds: [holder] });
+      }
+    }
+    return inDueOrder(found).slice(0, query.limit);
   },
 };
