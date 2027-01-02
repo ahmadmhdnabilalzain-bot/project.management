@@ -9,6 +9,7 @@
 import { BOQ_COMMENT_STATUSES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   check,
   foreignKey,
@@ -21,6 +22,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  callerIsActive,
   conContractParty,
   conMoneySide,
   tenantProjectScope,
@@ -32,6 +34,23 @@ import { BOQ_RECORD_TYPE, boqBill, boqItem, boqRevision } from './schema.js';
 
 /** Only the company whose bill it is freezes its prices: reading the money is not writing it. */
 const ofOwnBill = sql`exists (select 1 from boq_bill b where b.tenant_id = boq_agreed_price.tenant_id and b.id = boq_agreed_price.bill_id and b.owner_org_id = ${currentPartyOrgId})`;
+
+/** Money reads stay open to a suspended party (`con_money_side`); writing does not. */
+const writtenByActive = (name: string, table: { tenantId: AnyPgColumn }) => [
+  pgPolicy(`${name}_active_insert`, {
+    as: 'restrictive',
+    for: 'insert',
+    to: 'pm_app',
+    withCheck: callerIsActive(table),
+  }),
+  pgPolicy(`${name}_active_update`, {
+    as: 'restrictive',
+    for: 'update',
+    to: 'pm_app',
+    using: sql`true`,
+    withCheck: callerIsActive(table),
+  }),
+];
 
 export const boqAgreedPrice = pgTable(
   'boq_agreed_price',
@@ -87,6 +106,7 @@ export const boqAgreedPrice = pgTable(
     tenantProjectScope(table),
     conContractParty(table),
     conMoneySide(table),
+    ...writtenByActive('boq_agreed_price', table),
     pgPolicy('boq_agreed_price_own_bill', {
       as: 'restrictive',
       for: 'insert',
@@ -177,5 +197,6 @@ export const boqReviewPriceComment = pgTable(
     tenantProjectScope(table),
     conContractParty(table),
     conMoneySide(table),
+    ...writtenByActive('boq_review_price_comment', table),
   ],
 ).enableRLS();

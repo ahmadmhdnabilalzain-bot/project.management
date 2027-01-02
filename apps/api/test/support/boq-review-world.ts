@@ -77,6 +77,7 @@ export async function startBoqReviewWorld() {
   return {
     who,
     as,
+    admin,
     inScope: <T>(person: Person, work: Parameters<typeof database.withScope<T>>[1]) =>
       database.withScope(scopeOf(person), work),
     blockedStatements,

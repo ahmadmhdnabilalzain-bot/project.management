@@ -147,6 +147,9 @@ DECLARE
   part record;
 BEGIN
   IF TG_OP = 'DELETE' THEN part := OLD; ELSE part := NEW; END IF;
+  IF TG_OP = 'UPDATE' AND (NEW.tenant_id, NEW.bill_id, NEW.revision_id) IS DISTINCT FROM (OLD.tenant_id, OLD.bill_id, OLD.revision_id) THEN
+    RAISE EXCEPTION 'an item or section stays in its revision' USING ERRCODE = 'check_violation';
+  END IF;
   IF (SELECT status FROM boq_revision WHERE tenant_id = part.tenant_id AND id = part.revision_id FOR SHARE) IS DISTINCT FROM 'draft' THEN
     RAISE EXCEPTION 'only a draft revision of a bill changes' USING ERRCODE = 'check_violation';
   END IF;
@@ -220,6 +223,10 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER "boq_agreed_price_sent" AFTER INSERT ON "boq_agreed_price"
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "boq_agreed_price_sent"();--> statement-breakpoint
+CREATE POLICY "boq_agreed_price_active_insert" ON "boq_agreed_price" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (exists (select 1 from participants p where p.tenant_id = "boq_agreed_price"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
+CREATE POLICY "boq_agreed_price_active_update" ON "boq_agreed_price" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (exists (select 1 from participants p where p.tenant_id = "boq_agreed_price"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
+CREATE POLICY "boq_review_price_comment_active_insert" ON "boq_review_price_comment" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (exists (select 1 from participants p where p.tenant_id = "boq_review_price_comment"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
+CREATE POLICY "boq_review_price_comment_active_update" ON "boq_review_price_comment" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (exists (select 1 from participants p where p.tenant_id = "boq_review_price_comment"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
 -- The contract says who reads the prices and who approves, so it stands once anything was sent.
 CREATE FUNCTION "boq_bill_contract_stands"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
