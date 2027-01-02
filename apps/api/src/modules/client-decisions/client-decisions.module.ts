@@ -28,6 +28,11 @@ import { DecisionController } from './decision.controller.js';
 import { DECISION_CLOCK } from './decision.http.js';
 import { DecisionRepository } from './decision.repository.js';
 import { DecisionService } from './decision.service.js';
+import {
+  type ApprovalSignatures,
+  DECISION_APPROVAL_SIGNATURES,
+  UNSIGNED_APPROVALS_REFUSED,
+} from './decision.signing.js';
 
 /**
  * The decisions asked of the client (design `client-decisions-and-owner-brief.md`): drafts with
@@ -125,10 +130,12 @@ import { DecisionService } from './decision.service.js';
           clock,
         }),
     },
+    { provide: DECISION_APPROVAL_SIGNATURES, useValue: UNSIGNED_APPROVALS_REFUSED },
     {
       provide: DecisionWorkflow,
-      inject: [AuditWriter, DECISION_CLOCK],
-      useFactory: (audit: AuditWriter, clock: Clock) => buildDecisionWorkflow(audit, clock),
+      inject: [AuditWriter, DECISION_CLOCK, DECISION_APPROVAL_SIGNATURES],
+      useFactory: (audit: AuditWriter, clock: Clock, signatures: ApprovalSignatures) =>
+        buildDecisionWorkflow(audit, clock, signatures),
     },
     {
       provide: DecisionCommands,

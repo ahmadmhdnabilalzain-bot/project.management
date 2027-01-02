@@ -21,6 +21,11 @@ their options, links and files, and their way to an answer through the approval 
 | Who may answer, and what the answer writes | The engine            | `decision.workflow.ts`          |
 
 - The approval chain is `02.client_decision`, one step (`decision-chain.ts`).
+- An approval needs a signature (`decision.signing.ts`). Signing a decision is not built, so an
+  installation refuses every approval with `SIGNATURE_REQUIRED`; a return for other options goes
+  through. Nothing reaches `decided` until the general way of signing fills that port.
+- Who reads a sent decision is `decision.readers.ts` (design §2.9). A company without a sign-in
+  gets no grant, and a developer or consultant that joins later is not yet backfilled.
 - The engine's own decision route cannot name an option, so an approval through it
   is refused with `DECISION_ANSWER_REQUIRED`.
 - "Overdue" is not a state and not a stored mark: it is read from the due date.
@@ -31,6 +36,7 @@ their options, links and files, and their way to an answer through the approval 
 | Symptom                                  | Where to look                                                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
+| `422 SIGNATURE_REQUIRED` on an answer    | Expected until a decision can be signed.                                                                       |
 | `422 DECISION_NOT_OPEN`                  | The decision is not in a state that allows this step.                                                          |
 | `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
 | `409` on a step                          | The row version is old: read the decision again.                                                               |

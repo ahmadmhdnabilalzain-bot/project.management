@@ -15,49 +15,35 @@ import {
   call,
   ownGet,
   run,
-  startStory,
+  startStoryWith,
   stopStory,
   type Person,
 } from '../document-control/submittal-story.fixture.js';
+import {
+  addOption,
+  createdDecision,
+  DECISIONS,
+  decisionStep,
+  readDecision,
+  sentDecision,
+  withSignedApprovals,
+} from './decision-story.fixture.js';
 
-beforeAll(startStory);
+beforeAll(() => startStoryWith(withSignedApprovals));
 afterAll(stopStory);
 
-const BASE = '/client-decisions';
-
-const complete = {
-  titleEn: 'Lobby floor finish',
-  category: 'finish_selection',
-  lang: 'en',
-  addressedOrganisationId: IDS.client,
-  dueDate: '2099-03-01',
-  dueReasonCode: 'no_programme_link',
-  description: 'Two stones are equal in the specification.',
-  effectAreas: ['programme'],
-  lateEffectText: 'The stone is ordered late.',
-  lateEffectLang: 'en',
-};
+const BASE = DECISIONS;
 
 type Response = Awaited<ReturnType<typeof call>>;
 
 const codeOf = (response: Response) => response.json<{ code: string }>().code;
 
-const read = async (who: Person, id: string) =>
-  (await call(who, 'GET', `${BASE}/${id}`)).json<DecisionDetail>();
-
-async function created(overrides: Record<string, unknown> = {}, who: Person = 'manager') {
-  const response = await call(who, 'POST', BASE, { body: { ...complete, ...overrides } });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<DecisionDetail>();
-}
-
-async function option(id: string, labelEn: string) {
-  const response = await call('manager', 'POST', `${BASE}/${id}/options`, {
-    body: { labelEn, lang: 'en' },
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<DecisionDetail>();
-}
+const read = readDecision;
+const step = decisionStep;
+const created = (overrides: Record<string, unknown> = {}, who: Person = 'manager') =>
+  createdDecision(who, overrides);
+const option = (id: string, labelEn: string) => addOption('manager', id, labelEn);
+const sent = (overrides: Record<string, unknown> = {}) => sentDecision('manager', overrides);
 
 /** A complete choice with two options, not yet sent. */
 async function ready(overrides: Record<string, unknown> = {}): Promise<DecisionDetail> {
@@ -66,23 +52,10 @@ async function ready(overrides: Record<string, unknown> = {}): Promise<DecisionD
   return option(id, 'Granite');
 }
 
-async function step(who: Person, id: string, verb: string, body?: Record<string, unknown>) {
-  const { rowVersion } = await read(who, id);
-  return call(who, 'POST', `${BASE}/${id}/${verb}`, {
-    ...(body === undefined ? {} : { body }),
-    version: rowVersion,
-  });
-}
-
 async function stepped(who: Person, id: string, verb: string, body?: Record<string, unknown>) {
   const response = await step(who, id, verb, body);
   expect(response.statusCode, response.body).toBe(verb === 'supersede' ? 201 : 200);
   return response.json<DecisionDetail>();
-}
-
-async function sent(overrides: Record<string, unknown> = {}): Promise<DecisionDetail> {
-  const { id } = await ready(overrides);
-  return stepped('manager', id, 'submit');
 }
 
 async function decided(): Promise<DecisionDetail> {
@@ -165,10 +138,11 @@ describe('sending a decision to the client', () => {
     expect((await read('developer', draft.id)).actions).toEqual(['answer', 'return']);
     expect(await workOf('developer', draft.id)).toHaveLength(1);
     expect(await history(draft.id)).toContain('submitted');
+    const list = await call('stranger', 'GET', BASE);
+    expect(list.json<DecisionListResponse>().data.map((row) => row.id)).not.toContain(draft.id);
+    expect((await call('stranger', 'GET', `${BASE}/${draft.id}`)).statusCode).toBe(404);
+    // The consultant reads its copy; the work is the company asked's alone.
     for (const who of ['resident', 'stranger'] as const) {
-      expect((await call(who, 'GET', `${BASE}/${draft.id}`)).statusCode, who).toBe(404);
-      const list = await call(who, 'GET', BASE);
-      expect(list.json<DecisionListResponse>().data.map((row) => row.id)).not.toContain(draft.id);
       expect(await workOf(who, draft.id), who).toHaveLength(0);
     }
   });
@@ -308,10 +282,15 @@ describe('what goes out with a decision', () => {
     });
     expect(placed.statusCode, placed.body).toBe(201);
     expect(await seen('developer'), 'not sent yet').toEqual([404, false]);
+    const entries = async (who: Person) =>
+      (await read(who, id)).files.map((file) => file.attachmentId);
+    expect(await entries('manager')).toContain(fileId);
+    expect(await entries('developer'), 'no entry before it went out').not.toContain(fileId);
 
     await stepped('manager', id, 'submit');
 
     expect(await seen('developer')).toEqual([200, true]);
+    expect(await entries('developer')).toContain(fileId);
   });
 
   it('does not change the company asked once it has been sent', async () => {

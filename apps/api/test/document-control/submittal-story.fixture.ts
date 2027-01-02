@@ -38,15 +38,14 @@ export const DAY_MS = 86_400_000;
 
 export let fixture: GrantsFixture;
 let app: StartedAuthApp;
-const users = new Map<Person, string>();
-const browsers = new Map<Person, Browser>();
+const users = new Map<string, string>();
+const browsers = new Map<string, Browser>();
 
 export const run = (text: string, values: unknown[]) =>
   fixture.postgres.adminPool.query(text, values);
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
-async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
+async function seat(name: string, org: string, role: string): Promise<void> {
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -80,7 +79,21 @@ async function seat(name: Person): Promise<void> {
   );
 }
 
-export async function startStory(): Promise<void> {
+async function signedIn(name: string, org: string, role: string): Promise<void> {
+  await seat(name, org, role);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
+}
+
+/** One more person with a session, for a story that needs a company the others do not have. */
+export const join = (name: string, org: string, role: string) => signedIn(name, org, role);
+
+// No parameter: a hook reads one as a request for a test fixture.
+export const startStory = () => startStoryWith();
+
+/** `override` stands a provider in, as `startAuthApp` takes it. */
+export async function startStoryWith(override?: Parameters<typeof startAuthApp>[4]): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
@@ -111,12 +124,9 @@ export async function startStory(): Promise<void> {
       publishedBy: randomUUID(),
     }),
   );
-  app = await startAuthApp({}, undefined, fixture.database);
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
+  app = await startAuthApp({}, undefined, fixture.database, [], override);
+  for (const [name, { org, role }] of Object.entries(PEOPLE)) {
+    await signedIn(name, org, role);
   }
 }
 
@@ -132,7 +142,7 @@ export interface Sent {
 }
 
 export function call(
-  who: Person,
+  who: Person | (string & {}),
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   options: Sent = {},
@@ -155,7 +165,7 @@ export function call(
 }
 
 /** A read outside the project: the routes of the person themself. */
-export function ownGet(who: Person, url: string) {
+export function ownGet(who: Person | (string & {}), url: string) {
   const browser = browsers.get(who);
   if (browser === undefined) throw new Error(`${who} is not signed in`);
   return browser.request('GET', url);

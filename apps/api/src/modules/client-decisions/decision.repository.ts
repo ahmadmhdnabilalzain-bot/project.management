@@ -1,5 +1,17 @@
 import type { ListDecisionsQuery } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, gte, isNull, lte, not, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  not,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   clientDecisionFiles,
@@ -16,7 +28,7 @@ import {
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Decision, DecisionAttributes } from './decision.model.js';
-import { DECISION_RECORD_TYPE } from './decision.schema.js';
+import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
 
 /** One parameter whatever the number of combinations, matched by a hashed sub-query. */
 function hasFactsOf(readable: readonly DecisionAttributes[]) {
@@ -182,6 +194,21 @@ export class DecisionRepository {
       .orderBy(asc(clientDecisionFiles.createdAt), asc(clientDecisionFiles.id));
   }
 
+  async lastSentAt(tx: TenantTransaction, decisionId: string): Promise<Date | null> {
+    const [row] = await tx
+      .select({ at: clientDecisionUpdates.at })
+      .from(clientDecisionUpdates)
+      .where(
+        and(
+          eq(clientDecisionUpdates.decisionId, decisionId),
+          inArray(clientDecisionUpdates.kind, [...SENDING_UPDATE_KINDS]),
+        ),
+      )
+      .orderBy(desc(clientDecisionUpdates.at))
+      .limit(1);
+    return row?.at ?? null;
+  }
+
   async updates(tx: TenantTransaction, decisionId: string) {
     return tx
       .select()
@@ -223,6 +250,43 @@ export class DecisionRepository {
         ),
       )
       .orderBy(asc(participants.createdAt), asc(participants.id));
+  }
+
+  /** The companies that take part in the project as one of these party types. */
+  async companiesOfType(
+    tx: TenantTransaction,
+    projectId: string,
+    partyTypes: readonly string[],
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          inArray(participants.partyType, [...partyTypes]),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.organisationId);
+  }
+
+  async companiesWithoutLogin(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .selectDistinct({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.accessMode, 'record_only'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.organisationId));
   }
 
   /** Record-only and login subcontractors this company appointed on the project. */
