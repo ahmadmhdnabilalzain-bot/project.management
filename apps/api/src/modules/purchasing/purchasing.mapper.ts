@@ -22,6 +22,7 @@ export const toSupplier = (row: SupplierRow): Supplier => ({
   licenceExpiresOn: row.licenceExpiresOn,
   taxNumber: row.taxNumber,
   status: row.status as Supplier['status'],
+  approvalNote: row.approvalNote,
   rowVersion: row.rowVersion,
 });
 
@@ -67,15 +68,19 @@ export const toOrder = (row: OrderRow): OrderSummary => ({
   paymentTerms: row.paymentTerms,
   deliveryDate: row.deliveryDate,
   deliveryPlace: row.deliveryPlace,
-  supplierCondition: row.supplierCondition,
   status: row.status as OrderSummary['status'],
   issuedAt: instant(row.issuedAt),
   materialApproval: 'not_checked',
   ...approvalOf(row),
 });
 
-export const toOrderDetail = (row: OrderRow, lines: OrderLines, priced: boolean): OrderDetail => ({
+export const toOrderDetail = (
+  row: OrderRow,
+  lines: OrderLines,
+  { priced, supplierNote }: { readonly priced: boolean; readonly supplierNote: string | null },
+): OrderDetail => ({
   ...toOrder(row),
+  supplierNote,
   ...(priced ? { totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0) } : {}),
   lines: lines.map((line) => ({
     lineNo: line.lineNo,

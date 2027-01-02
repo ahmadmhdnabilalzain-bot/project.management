@@ -8,7 +8,6 @@ import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.j
 import { toSupplier } from './purchasing.mapper.js';
 import { pageOf } from './purchasing.paging.js';
 import type { SupplierRepository, SupplierRow } from './supplier.repository.js';
-import type { SupplierStatus } from './vocabulary.js';
 
 export class SupplierService {
   constructor(
@@ -51,14 +50,23 @@ export class SupplierService {
     return this.write(tx, buyer, { id, expected, changes, done: 'changed' });
   }
 
+  approve(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    at: { readonly id: string; readonly expected: number },
+    note: string | null | undefined,
+  ): Promise<Supplier> {
+    const changes = { status: 'approved', ...(note === undefined ? {} : { approvalNote: note }) };
+    return this.write(tx, buyer, { ...at, changes, done: 'approved' });
+  }
+
   setStanding(
     tx: TenantTransaction,
     buyer: Buyer,
     at: { readonly id: string; readonly expected: number },
-    status: SupplierStatus,
+    status: 'suspended' | 'ended',
   ): Promise<Supplier> {
-    const done = status === 'suspended' || status === 'ended' ? status : 'approved';
-    return this.write(tx, buyer, { ...at, changes: { status }, done });
+    return this.write(tx, buyer, { ...at, changes: { status }, done: status });
   }
 
   private async write(

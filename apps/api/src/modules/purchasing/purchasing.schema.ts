@@ -120,6 +120,8 @@ export const purchaseSuppliers = pgTable(
     licenceExpiresOn: date('licence_expires_on'),
     taxNumber: text('tax_number'),
     status: text('status').notNull().default('proposed'),
+    /** The approver's limit or condition, shown when an order is raised (R-21). */
+    approvalNote: text('approval_note'),
     /** Everyone who ever wrote its details, kept by the database: none of them approves it. */
     /** Set by the database when a suspension begins: that person never lifts it. */
     suspendedBy: uuid('suspended_by'),
@@ -148,6 +150,10 @@ export const purchaseSuppliers = pgTable(
       foreignColumns: [projects.tenantId, projects.id],
     }),
     check('purchase_supplier_status_valid', inList(table.status, SUPPLIER_STATUSES)),
+    check(
+      'purchase_supplier_note_valid',
+      sql`length(btrim(${table.approvalNote})) between 1 and 500`,
+    ),
     check('purchase_supplier_name_valid', sql`length(btrim(${table.name})) between 1 and 200`),
     ...scopePolicies(table),
   ],
@@ -236,8 +242,6 @@ export const purchaseOrders = pgTable(
     paymentTerms: text('payment_terms').notNull(),
     deliveryDate: date('delivery_date').notNull(),
     deliveryPlace: text('delivery_place').notNull(),
-    /** What a conditional supplier must meet (R-21). */
-    supplierCondition: text('supplier_condition'),
     status: text('status').notNull().default('draft'),
     ...approval(),
     issuedAt: timestamp('issued_at', { withTimezone: true }),

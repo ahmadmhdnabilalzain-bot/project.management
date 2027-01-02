@@ -31,10 +31,6 @@ const PROBLEMS = {
     codes.purchaseSupplierNotAllowed,
     "The supplier's trade licence has expired.",
   ),
-  supplierConditionMissing: rule(
-    codes.purchaseSupplierNotAllowed,
-    'A conditional supplier needs a written condition on the order.',
-  ),
   amount: rule(codes.purchaseAmountTooLarge, 'A line comes to more than one order line may hold.'),
   reference: rule(PROBLEM_CODES.referenceInvalid, 'A supplier or requisition line is not yours.'),
 };
