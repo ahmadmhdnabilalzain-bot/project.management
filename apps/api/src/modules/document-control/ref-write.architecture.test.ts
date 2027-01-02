@@ -27,6 +27,9 @@ const ALLOWED = new Set([
   'register/drawings.schema.ts',
   // Stores the number NumberingService allocated, and copies it into the response.
   'register/drawing.service.ts',
+  // Copy the stored value into what the assistant cites, and never write one.
+  'rfis/rfi.assistant-tool.ts',
+  'submittals/submittal.assistant-tool.ts',
   // Describes the response field.
   'register/drawing.contract.ts',
 ]);
