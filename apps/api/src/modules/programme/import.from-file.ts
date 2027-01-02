@@ -82,8 +82,14 @@ export function fromFileProgramme(
     ? Record<string, P>
     : never = {};
   const unmatched = new Set<string>();
+  const codesSeen = new Set<string>();
   const activities = file.activities.flatMap((activity) => {
     keyed('activity', activity.key);
+    // A code names one activity, here and in the database.
+    if (codesSeen.has(activity.code)) {
+      faults.push({ table: 'activity', ref: shownRef(activity.code), field: 'code' });
+    }
+    codesSeen.add(activity.code);
     // The same id for the same code: what points at the activity stays attached.
     const before = kept.get(activity.code);
     const id = before?.id ?? newId();

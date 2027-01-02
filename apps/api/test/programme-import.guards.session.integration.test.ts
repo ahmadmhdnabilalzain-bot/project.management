@@ -180,12 +180,60 @@ describe('importing again', () => {
   });
 });
 
+describe('a file that repeats a code', () => {
+  it('is refused, and no row of it takes the place of another', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xer');
+    const before = await read(main);
+    const twice = { ...source([task('100', 'One', 3), task('101', 'Two', 2)]), links: [] };
+    const repeated = {
+      ...twice,
+      activities: twice.activities.map((activity) => ({ ...activity, code: 'A100' })),
+    };
+
+    const done = await applied(main, 'xer', fileOf('xer', repeated));
+
+    expect(done.status).toBe('invalid');
+    expect(await read(main)).toEqual(before);
+  });
+});
+
 describe('the guards of an import', () => {
   it('opens none for a suspended company', async () => {
     const main = await signedIn('main');
     await suspended(async () => {
       expect((await send(main, IMPORTS, { format: 'xer' })).statusCode).toBe(403);
     });
+  });
+
+  it('tells a former owner nothing of the programme that is no longer theirs', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xer');
+    await annotate(main, 'A100');
+    const opened = await open(main, 'xer');
+    const fileId = await attach(
+      opened.id,
+      fileOf('xer', { ...source([task('200', 'Other', 1)]), links: [] }),
+    );
+    const version = (await read(main)).rowVersion;
+    const owner = (orgId: string) => run(`update programme set owner_org_id = $1`, [orgId]);
+    await owner(people.secondMain.organisationId);
+    try {
+      const answer = await apply(main, opened.id, fileId, version);
+
+      expect(answer.statusCode, answer.body).toBe(404);
+      expect(answer.body).not.toContain('A100');
+    } finally {
+      await owner(people.main.organisationId);
+    }
+  });
+
+  it('says a stale version before it compares anything', async () => {
+    const main = await signedIn('main');
+    const opened = await open(main, 'xer');
+    const fileId = await attach(opened.id, fileOf('xer'));
+
+    expect(codeOf(await apply(main, opened.id, fileId, 1))).toBe('STALE_VERSION');
   });
 
   it('takes no file that is attached to another kind of record', async () => {
