@@ -1,4 +1,5 @@
 import {
+  createSignatureChallengeRoute,
   createVariationRoute,
   decideWorkflowStepRoute,
   putVariationPriceRoute,
@@ -9,6 +10,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
+import { challenge } from '../../test/fake-submittals';
 import { fakeVariations, variation, type FakeVariations } from '../../test/fake-variations';
 import { renderApp } from '../../test/render-app';
 
@@ -161,11 +163,77 @@ describe('one variation', () => {
       expect(screen.queryAllByRole('button', { name: 'Reject' })).toHaveLength(count);
     },
   );
+});
 
-  it('offers_the_owner_no_decision_until_a_variation_can_be_signed', async () => {
-    await open(RECORD, { records: [variation({ status: 'awaiting_owner', openStep: STEP })] });
+describe('the owner signs', () => {
+  const AWAITING = variation({ status: 'awaiting_owner', openStep: STEP });
+  const dialog = () => screen.findByRole('dialog', { name: 'Sign your decision' });
 
-    expect(await screen.findByText(/cannot be signed yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Agree/ })).not.toBeInTheDocument();
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('signs_what_the_server_fixed_and_sends_decision_and_signature_at_once', async () => {
+    const signing = challenge({ ref: 'VO-0001', revisionNo: null, files: [] });
+    const { sent } = await open(RECORD, { records: [AWAITING], signing });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Agree' }));
+    const shown = await dialog();
+    expect(sent(createSignatureChallengeRoute)[0]).toMatchObject({
+      ifMatch: AWAITING.rowVersion,
+      keepsInput: true,
+      body: {
+        recordType: 'variation',
+        recordId: AWAITING.id,
+        stepId: STEP.stepId,
+        intentCode: 'approve_record',
+        outcome: 'approved',
+      },
+    });
+    expect(shown).toHaveTextContent('VO-0001');
+    // Nothing is sent without a mark.
+    await userEvent.click(within(shown).getByRole('button', { name: 'Sign and record' }));
+    expect(sent(decideWorkflowStepRoute)).toEqual([]);
+
+    await userEvent.type(within(shown).getByLabelText(/^Your name/), 'Layla Haddad');
+    await userEvent.click(within(shown).getByRole('button', { name: 'Sign and record' }));
+
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)).toHaveLength(1);
+    });
+    expect(sent(decideWorkflowStepRoute)[0]).toMatchObject({
+      ifMatch: STEP.rowVersion,
+      keepsInput: true,
+      body: {
+        outcome: 'approved',
+        signature: { challengeId: signing.challengeId, localeShown: 'en', mark: { kind: 'typed' } },
+      },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(Object.keys(sessionStorage).filter((key) => key.startsWith('pm.signing.'))).toEqual([]);
+  });
+
+  it('asks_why_before_a_rejection_is_put_up_for_signing', async () => {
+    const { sent } = await open(RECORD, { records: [AWAITING], signing: challenge() });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+
+    expect(sent(createSignatureChallengeRoute)).toEqual([]);
+  });
+
+  it('keeps_what_was_typed_across_the_trip_to_the_sign_in_page', async () => {
+    const first = await open(RECORD, { records: [AWAITING] });
+    await userEvent.type(await screen.findByLabelText(/^Comment/), 'Agreed as priced.');
+    await userEvent.click(screen.getByRole('button', { name: 'Agree' }));
+    // The server asked for a fresh sign-in, which leaves this page.
+    await screen.findByText('Nothing was signed');
+    first.unmount();
+
+    await open(RECORD, { records: [AWAITING] });
+
+    expect(await screen.findByLabelText(/^Comment/)).toHaveValue('Agreed as priced.');
+    expect(screen.getByText(/Your decision is kept/)).toBeInTheDocument();
   });
 });

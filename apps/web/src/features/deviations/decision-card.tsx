@@ -4,13 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, TextArea } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError, isOvertaken } from '../contracts/command-error';
+import { RecordSigningCard } from '../submittals/signing/record-signing-card';
 import './locale-types';
 import { useDecideDeviation } from './queries';
 
-/**
- * The step offered to this person: accept or reject. The owner's step needs a signature, which a
- * deviation cannot have yet, so it says so and offers nothing.
- */
+/** The step offered to this person: accept or reject. The owner's decision is signed. */
 export function DecisionCard({
   projectId,
   deviation,
@@ -27,9 +25,30 @@ export function DecisionCard({
   if (step === null) return null;
   if (deviation.status === 'awaiting_owner') {
     return (
-      <Card title={t('decide.title')}>
-        <p>{t('decide.ownerWaits')}</p>
-      </Card>
+      <RecordSigningCard
+        key={step.stepId}
+        projectId={projectId}
+        recordType="deviation"
+        record={deviation}
+        step={step}
+        decide={decide}
+        choices={[
+          {
+            outcome: 'approved',
+            variant: 'primary',
+            label: t('decide.accept'),
+            needsComment: false,
+          },
+          { outcome: 'rejected', variant: 'danger', label: t('decide.reject'), needsComment: true },
+        ]}
+        words={{
+          title: t('decide.title'),
+          hint: t('decide.signed'),
+          comment: t('decide.comment'),
+          commentHint: t('noMoney'),
+          commentNeeded: t('formError.required'),
+        }}
+      />
     );
   }
   const send = (outcome: 'approved' | 'rejected') => {

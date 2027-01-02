@@ -1,4 +1,5 @@
 import {
+  createSignatureChallengeRoute,
   getDeviationCostRoute,
   getDeviationRoute,
   listContractsRoute,
@@ -7,6 +8,7 @@ import {
   type DeviationCost,
   type DeviationDetail,
   type RouteContract,
+  type SignatureChallengeResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -54,6 +56,8 @@ export const COST: DeviationCost = {
 };
 
 export interface FakeDeviations {
+  /** What the server fixes to be signed. */
+  signing?: SignatureChallengeResponse;
   records?: readonly DeviationDetail[];
   /** The cost route's answer: a cost, or the status it refuses with. */
   cost?: DeviationCost | 403 | 404;
@@ -88,6 +92,8 @@ export function fakeDeviations(server: FakeDeviations = {}) {
       case putDeviationCostRoute.operationId:
         cost = COST;
         return answer(200, cost);
+      case createSignatureChallengeRoute.operationId:
+        return answer(201, server.signing);
       default:
         return answer(200, one ?? deviation());
     }

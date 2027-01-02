@@ -1,4 +1,5 @@
 import {
+  createSignatureChallengeRoute,
   createVariationRoute,
   getVariationPriceRoute,
   getVariationRoute,
@@ -6,6 +7,7 @@ import {
   listVariationsRoute,
   putVariationPriceRoute,
   type RouteContract,
+  type SignatureChallengeResponse,
   type VariationDetail,
   type VariationPrice,
 } from '@pm/contracts';
@@ -61,6 +63,8 @@ export interface FakeVariations {
   records?: readonly VariationDetail[];
   /** The price route's answer: a price, or the status it refuses with. */
   price?: VariationPrice | 403 | 404;
+  /** What the server fixes to be signed; absent, it asks for a fresh sign-in. */
+  signing?: SignatureChallengeResponse;
 }
 
 export function fakeVariations(server: FakeVariations = {}) {
@@ -91,6 +95,10 @@ export function fakeVariations(server: FakeVariations = {}) {
           items: [{ id: MAIN_CONTRACT, kind: 'main', reference: 'MC-001' }],
           nextCursor: null,
         });
+      case createSignatureChallengeRoute.operationId:
+        return server.signing === undefined
+          ? Promise.reject(refusal(401, 'STEP_UP_REQUIRED', route.operationId))
+          : answer(201, server.signing);
       case putVariationPriceRoute.operationId:
         price = PRICE;
         return answer(200, price);

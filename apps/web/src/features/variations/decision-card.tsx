@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, TextArea } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError, isOvertaken } from '../contracts/command-error';
+import { RecordSigningCard } from '../submittals/signing/record-signing-card';
 import './locale-types';
 import { useDecideVariation } from './queries';
 
@@ -13,10 +14,7 @@ const OUTCOMES = [
   ['rejected', 'danger', 'decide.sendRejected'],
 ] as const;
 
-/**
- * The step offered to this person. The owner's step needs a signature, which a variation cannot
- * have yet, so it says so and offers nothing.
- */
+/** The step offered to this person. The owner's decision is signed. */
 export function DecisionCard({
   projectId,
   variation,
@@ -33,9 +31,29 @@ export function DecisionCard({
   if (step === null) return null;
   if (variation.status === 'awaiting_owner') {
     return (
-      <Card title={t('decide.title')}>
-        <p>{t('decide.ownerWaits')}</p>
-      </Card>
+      <RecordSigningCard
+        key={step.stepId}
+        projectId={projectId}
+        recordType="variation"
+        record={variation}
+        step={step}
+        decide={decide}
+        choices={OUTCOMES.map(([outcome, variant]) => ({
+          outcome,
+          variant,
+          // The owner's words: nothing goes on to anyone after them.
+          label: t(`decide.${outcome}`),
+          // Sending back and rejecting say why.
+          needsComment: outcome !== 'approved',
+        }))}
+        words={{
+          title: t('decide.title'),
+          hint: t('decide.signed'),
+          comment: t('decide.comment'),
+          commentHint: t('noMoney'),
+          commentNeeded: t('formError.required'),
+        }}
+      />
     );
   }
   // A consultant reads no price, so only the owner rejects a priced variation (L-086).

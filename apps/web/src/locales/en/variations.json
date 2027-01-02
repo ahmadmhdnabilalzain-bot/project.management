@@ -112,7 +112,7 @@
     "sendApproved": "Agree and send to the owner",
     "sendBack": "Send back",
     "sendRejected": "Reject",
-    "ownerWaits": "The owner approves with a signature. Variations cannot be signed yet, so this one waits."
+    "signed": "The owner decides with a signature. You see what you are signing before you sign."
   },
   "save": "Save",
   "cancel": "Cancel"

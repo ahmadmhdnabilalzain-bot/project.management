@@ -191,6 +191,8 @@ export function useDecideDeviation(scope: ProjectScope, projectId: string) {
         body,
         ifMatch: step.rowVersion,
         idempotencyKey: keyFor([step, body]),
+        // A signed decision is typed once: the screen keeps it across a sign-in.
+        keepsInput: body.signature !== undefined,
       });
     },
     onSettled: refresh,

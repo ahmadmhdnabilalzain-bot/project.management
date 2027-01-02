@@ -1,4 +1,5 @@
 import {
+  createSignatureChallengeRoute,
   createDeviationRoute,
   decideWorkflowStepRoute,
   putDeviationCostRoute,
@@ -10,6 +11,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
+import { challenge } from '../../test/fake-submittals';
 import { deviation, fakeDeviations, type FakeDeviations } from '../../test/fake-deviations';
 import { renderApp } from '../../test/render-app';
 
@@ -175,10 +177,19 @@ describe('one deviation', () => {
     });
   });
 
-  it('offers_the_owner_no_decision_until_a_deviation_can_be_signed', async () => {
-    await open(RECORD, { records: [deviation({ status: 'awaiting_owner', openStep: STEP })] });
+  it('has_the_owner_sign_an_acceptance_instead_of_recording_it', async () => {
+    const waiting = deviation({ status: 'awaiting_owner', openStep: STEP });
+    const { sent } = await open(RECORD, { records: [waiting], signing: challenge() });
 
-    expect(await screen.findByText(/cannot be signed yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+
+    await screen.findByRole('dialog', { name: 'Sign your decision' });
+    expect(sent(createSignatureChallengeRoute)[0]?.body).toMatchObject({
+      recordType: 'deviation',
+      recordId: waiting.id,
+      intentCode: 'approve_record',
+      outcome: 'approved',
+    });
+    expect(sent(decideWorkflowStepRoute)).toEqual([]);
   });
 });

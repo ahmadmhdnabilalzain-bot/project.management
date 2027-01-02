@@ -6,19 +6,27 @@ import { DRAFT_PREFIX } from './draft-storage';
  * What a person has entered for a signed decision, kept for this tab only, so that it survives the
  * trip to the sign-in page. It belongs to one person in one company.
  */
-const draftSchema = z.object({
+const entered = {
   identityId: z.string(),
   organisationId: z.string().nullable(),
-  outcome: z.enum(SUBMITTAL_OUTCOMES),
   comment: z.string(),
-  resubmissionDueOn: z.string().optional(),
   mark: z.object({
     kind: z.enum(['typed', 'drawn']),
     name: z.string(),
     drawing: z.string().nullable(),
   }),
+};
+const draftSchema = z.object({
+  ...entered,
+  outcome: z.enum(SUBMITTAL_OUTCOMES),
+  resubmissionDueOn: z.string().optional(),
 });
 export type SigningDraft = z.infer<typeof draftSchema>;
+
+/** The outcomes a person signs on a variation or a deviation. */
+export const RECORD_OUTCOMES = ['approved', 'revise_and_resubmit', 'rejected'] as const;
+const recordDraftSchema = z.object({ ...entered, outcome: z.enum(RECORD_OUTCOMES) });
+export type RecordSigningDraft = z.infer<typeof recordDraftSchema>;
 
 export interface DraftOwner {
   readonly identityId: string;
@@ -26,20 +34,27 @@ export interface DraftOwner {
 }
 
 /** Somebody else's draft, or one that cannot be read, is removed and not shown. */
-export function readDraft(
+function read<Draft extends DraftOwner>(
+  schema: z.ZodType<Draft>,
   storage: Storage,
   owner: DraftOwner,
   stepId: string,
-): SigningDraft | null {
+): Draft | null {
   const stored = storage.getItem(`${DRAFT_PREFIX}${stepId}`);
   if (stored === null) return null;
-  const parsed = draftSchema.safeParse(parseJson(stored));
+  const parsed = schema.safeParse(parseJson(stored));
   const draft = parsed.success ? parsed.data : null;
   if (draft?.identityId === owner.identityId && draft.organisationId === owner.organisationId)
     return draft;
   removeDraft(storage, stepId);
   return null;
 }
+
+export const readDraft = (storage: Storage, owner: DraftOwner, stepId: string) =>
+  read(draftSchema, storage, owner, stepId);
+
+export const readRecordDraft = (storage: Storage, owner: DraftOwner, stepId: string) =>
+  read(recordDraftSchema, storage, owner, stepId);
 
 function parseJson(text: string): unknown {
   try {
@@ -49,7 +64,11 @@ function parseJson(text: string): unknown {
   }
 }
 
-export function writeDraft(storage: Storage, stepId: string, draft: SigningDraft): void {
+export function writeDraft(
+  storage: Storage,
+  stepId: string,
+  draft: SigningDraft | RecordSigningDraft,
+): void {
   try {
     storage.setItem(`${DRAFT_PREFIX}${stepId}`, JSON.stringify(draft));
   } catch {

@@ -88,7 +88,7 @@
     "comment": "Comment",
     "accept": "Accept",
     "reject": "Reject",
-    "ownerWaits": "The owner approves with a signature. Deviations cannot be signed yet, so this one waits."
+    "signed": "The owner decides with a signature. You see what you are signing before you sign."
   },
   "cost": {
     "title": "Cost effect",
