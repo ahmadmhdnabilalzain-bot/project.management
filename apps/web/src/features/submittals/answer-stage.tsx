@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, PHONE_QUERY, Skeleton, useMediaQuery } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { answerOf, documentsOf } from './answer';
+import { answerOf, stampedOfAnswer } from './answer';
 import { stampedKind } from './answer-documents';
 import { opensFiles, useRevisionFiles } from './file-queries';
 import { FileView } from './file-view';
@@ -35,10 +35,10 @@ export function AnswerStage({
   const stamped = submittal.stampedFiles.filter(isReady);
   const sheets = submittal.reviewSheets.filter(isReady);
   const answer = answerOf(submittal);
-  const answered = documentsOf(submittal, submittal.revisionId).stamped.filter(isReady);
+  const answered = stampedOfAnswer(submittal, answer).filter(isReady);
   // A role that opens no file of the record keeps the statement of the usual stage.
   const mayOpen = opensFiles(useRevisionFiles(user, projectId, submittal.revisionId));
-  const main = mayOpen ? answered.find((entry) => entry.stepId === answer?.stepId) : undefined;
+  const main = mayOpen ? answered[0] : undefined;
   // The marked sheet comes first: the stamped file does not carry the marks.
   const review = useReviewMarks(main?.sourceAttachmentId);
   const hasMarks = review.marks + review.comments > 0;

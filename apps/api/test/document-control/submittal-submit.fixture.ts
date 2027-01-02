@@ -1,3 +1,4 @@
+import { SEEDED_UNCHECKED } from '../../src/modules/document-control/submittals/precheck/checked-draft.js';
 import { randomUUID } from 'node:crypto';
 import { seedWorkPackage } from '../support/work-package.js';
 import { sql } from 'drizzle-orm';
@@ -316,6 +317,7 @@ export const send = (submittalId: string, who: Person = 'engineer', version = 1)
       service.submitIn(tx, caller, actor, IDS.projectA1, everything, {
         id: submittalId,
         expectedRowVersion: version,
+        checked: SEEDED_UNCHECKED,
       }),
   );
 };

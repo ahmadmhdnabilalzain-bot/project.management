@@ -131,6 +131,7 @@ const post = (
 /** Stands in for the submittals' port, so that the engine's test module is what is signed. */
 const testPort: SignableRecordPort = {
   recordType: 'submittal',
+  recordClass: 'GRT',
   load: (_tx, { recordId, stepId, outcome, commentSha256 }) => {
     const open = records.get(recordId);
     if (open === undefined) return Promise.resolve(undefined);

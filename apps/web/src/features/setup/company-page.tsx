@@ -23,6 +23,7 @@ import { ConfirmDialog } from './confirm-dialog';
 import { InvitationDialog, type InvitationAsk, type InviteAs } from './invitation-dialog';
 import { useCompanies, useInvitations, useMembers, useTakeAway } from './queries';
 import { NotFoundPage } from '../../routes/not-found-page';
+import { SecondFactorDialog } from './second-factor-dialog';
 
 export function CompanyPage() {
   const { t } = useTranslation('setup');
@@ -92,6 +93,7 @@ function CompanyPeople({ company }: { readonly company: Company }) {
   const [confirming, setConfirming] = useState<
     { readonly member: Member } | { readonly invitation: OpenInvitation }
   >();
+  const [resetting, setResetting] = useState<Member>();
 
   const as = members.data ? inviteAs(company, user.organisationId, members.data) : undefined;
   const roleNames = (roles: Member['companyRoles']) =>
@@ -120,15 +122,29 @@ function CompanyPeople({ company }: { readonly company: Company }) {
       cell: (member) =>
         can('user:suspend') &&
         member.userId !== user.userId && (
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => {
-              setConfirming({ member });
-            }}
-          >
-            {t('actions.remove')}
-          </Button>
+          <span className="flex flex-wrap justify-end gap-2">
+            {/* Somebody who never signed in has no factor yet. */}
+            {member.signedIn && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  setResetting(member);
+                }}
+              >
+                {t('actions.resetSecondFactor')}
+              </Button>
+            )}
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                setConfirming({ member });
+              }}
+            >
+              {t('actions.remove')}
+            </Button>
+          </span>
         ),
     },
   ];
@@ -248,6 +264,15 @@ function CompanyPeople({ company }: { readonly company: Company }) {
           ask={asked}
           onClose={() => {
             setAsked(undefined);
+          }}
+        />
+      )}
+      {resetting && (
+        <SecondFactorDialog
+          companyId={company.id}
+          member={resetting}
+          onClose={() => {
+            setResetting(undefined);
           }}
         />
       )}
