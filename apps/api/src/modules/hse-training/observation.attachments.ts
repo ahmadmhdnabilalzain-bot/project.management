@@ -41,7 +41,10 @@ export function observationAttachments(
         const [row] = await tx.select().from(observations).where(one(projectId, id));
         if (row === undefined) return undefined;
         const party = row.ownerOrgId === partyOrgId || row.assigneeOrgId === partyOrgId;
-        if (!party && !(await oversees(tx, projectId, partyOrgId))) return undefined;
+        // Overseeing the project lets a company read; only the two sides add to the record.
+        if (!party && (purpose === 'write' || !(await oversees(tx, projectId, partyOrgId)))) {
+          return undefined;
+        }
         const path = await placePath(tx, projectId, row.locationNodeId);
         if (path === undefined) return undefined;
         const permission = purpose === 'write' ? 'hse_observation:edit' : 'hse_observation:view';

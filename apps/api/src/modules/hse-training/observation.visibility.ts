@@ -80,7 +80,7 @@ export async function oversees(
   orgId: string,
 ): Promise<boolean> {
   const rows = await tx
-    .select({ partyType: participants.partyType })
+    .select({ partyType: participants.partyType, status: participants.status })
     .from(participants)
     .where(
       and(
@@ -90,7 +90,10 @@ export async function oversees(
         isNull(participants.deletedAt),
       ),
     );
-  return rows.some((row) => BLOCKER_OVERSIGHT_PARTY_TYPES.includes(row.partyType as PartyType));
+  // A suspended appointment never adds reach to a company that is active in another one.
+  const active = rows.filter((row) => row.status === 'active');
+  const counted = active.length > 0 ? active : rows;
+  return counted.some((row) => BLOCKER_OVERSIGHT_PARTY_TYPES.includes(row.partyType as PartyType));
 }
 
 export async function placePath(

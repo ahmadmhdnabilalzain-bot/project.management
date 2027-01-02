@@ -34,12 +34,13 @@ let place: string;
 let secondOfficer: Seat;
 let enabling: Seat;
 let otherEnabling: Seat;
+/** A contractor with a login that does not oversee: an enabling contractor (L-061). */
+let makeEnabler: () => Promise<Seat>;
 
 beforeAll(async () => {
   place = (await createNode(fixture.locations, ctxA, PROJECT_A1, null, 'plot', 'OBS')).id;
   secondOfficer = await browserFor(await people().colleague(PROJECT_A1, officer, 'hse_officer'));
-  /** A contractor with a login that does not oversee: an enabling contractor (L-061). */
-  const enabler = async () => {
+  makeEnabler = async () => {
     const person = await people().seat(PROJECT_A1, { role: 'hse_officer' });
     await fixture.adminExec(
       `update organisations set party_types = '{enabling_contractor}' where id = $1`,
@@ -49,10 +50,15 @@ beforeAll(async () => {
       `update participants set party_type = 'enabling_contractor' where id = $1`,
       [person.participantId],
     );
+    // Its role is limited by location and discipline: this seat is limited by neither.
+    await fixture.adminExec(
+      `update project_member_roles set abac_conditions = '{"locations": "all", "disciplines": "all"}'
+       where role_key = 'hse_officer'`,
+    );
     return browserFor(person);
   };
-  enabling = await enabler();
-  otherEnabling = await enabler();
+  enabling = await makeEnabler();
+  otherEnabling = await makeEnabler();
   await fixture.adminExec(
     `update project_member_roles set abac_conditions = '{"locations": "all", "disciplines": "all"}'
      where role_key = 'hse_officer'`,
@@ -133,6 +139,21 @@ describe('raising and reading', () => {
     const own = await raise(enabling);
     expect((await listed<Row>(enabling, PATH)).map((row) => row.id)).toEqual([own.id]);
     expect((await get(otherEnabling, `${PATH}/${own.id}`)).statusCode).toBe(NOT_FOUND);
+  });
+
+  it('lets a suspended appointment add no reach to an active one', async () => {
+    const other = await raise(officer);
+    const both = await makeEnabler();
+    expect((await get(both, `${PATH}/${other.id}`)).statusCode).toBe(NOT_FOUND);
+    // The same company once held an overseeing part here, and it was suspended.
+    await fixture.adminExec(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status)
+       select gen_random_uuid(), tenant_id, project_id, organisation_id, 'main_contractor', 'suspended'
+       from participants where id = $1`,
+      [both.participantId],
+    );
+    expect((await get(both, `${PATH}/${other.id}`)).statusCode).toBe(NOT_FOUND);
+    expect(await listed<Row>(both, PATH)).toEqual([]);
   });
 
   it('names the labourer reported for to the raising company only', async () => {
@@ -304,5 +325,22 @@ describe('the photos of an observation', () => {
       expect((await list(who, raised.id)).statusCode).toBe(OK);
     }
     expect((await list(enabling, raised.id)).statusCode).toBe(NOT_FOUND);
+  });
+
+  it('are added only by the company that raised it or has to act on it', async () => {
+    const raised = await raise(officer);
+    const slot = (who: Seat) =>
+      post(who, FILES, {
+        recordType: 'hse_observation',
+        recordId: raised.id,
+        filename: 'rail.jpg',
+        contentType: 'image/jpeg',
+        sizeBytes: 12,
+      });
+    // It oversees and reads, and holds the permission to edit, but the record is not its own.
+    expect((await slot(rival)).statusCode).toBe(FORBIDDEN);
+    expect((await slot(officer)).statusCode).toBe(CREATED);
+    await assign(officer, raised.id, rival);
+    expect((await slot(rival)).statusCode).toBe(CREATED);
   });
 });
