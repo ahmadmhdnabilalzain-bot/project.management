@@ -82,7 +82,9 @@ export function toSubmittalResponse(
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
     reviewDueOn: submittal.reviewDueOn,
     resubmissionDueOn: submittal.resubmissionDueOn,
-    reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
+    reviewSteps: reviewOf(submittal, viewer).map(
+      ({ comment: _detailOnly, clarifications: _words, ...step }) => step,
+    ),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
     createdAt: submittal.createdAt.toISOString(),

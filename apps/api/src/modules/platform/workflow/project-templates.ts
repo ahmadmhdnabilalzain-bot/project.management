@@ -33,6 +33,29 @@ export interface ProjectTemplateDependencies {
 export class ProjectTemplates {
   constructor(private readonly dependencies: ProjectTemplateDependencies) {}
 
+  /** Refuses a person who may not publish for the bound project; names the tenant and project. */
+  async assertMayPublish(
+    tx: TenantTransaction,
+    principal: Principal,
+  ): Promise<{ readonly tenantId: string; readonly projectId: string }> {
+    const tenantId = await boundSetting(tx, 'app.tenant_id');
+    const projectId = await boundSetting(tx, 'app.project_id');
+    const resource = { tenantId, projectId, confidential: false };
+    // Every contractor's project manager holds the permission, and a template binds every company
+    // of the project: of the companies on it, only the main contractor and the host publish one.
+    const allowed = decide({ principal, permission: PERMISSION, resource }).effect === 'allow';
+    const speaksForProject =
+      principal.partyTypeId === 'main_contractor' || principal.hostTenant === true;
+    if (!allowed || !speaksForProject) {
+      this.dependencies.logger.info(
+        { principalId: principal.userId, permission: PERMISSION, projectId },
+        'Publishing a project template was refused',
+      );
+      throw forbidden();
+    }
+    return { tenantId, projectId };
+  }
+
   async publishProjectTemplate(
     tx: TenantTransaction,
     command: ProjectTemplateCommand,
@@ -43,16 +66,7 @@ export class ProjectTemplates {
     if (contract === undefined) {
       throw new WorkflowUsageError(`No module lets a project change "${templateKey}".`);
     }
-    const tenantId = await boundSetting(tx, 'app.tenant_id');
-    const projectId = await boundSetting(tx, 'app.project_id');
-    const resource = { tenantId, projectId, confidential: false };
-    if (decide({ principal, permission: PERMISSION, resource }).effect !== 'allow') {
-      logger.info(
-        { principalId: principal.userId, permission: PERMISSION, projectId },
-        'Publishing a project template was refused',
-      );
-      throw forbidden();
-    }
+    const { tenantId, projectId } = await this.assertMayPublish(tx, principal);
     const stored = await templates.publish(tx, {
       tenantId,
       templateKey,

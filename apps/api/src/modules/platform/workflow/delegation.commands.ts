@@ -2,6 +2,7 @@ import {
   createWorkflowDelegationRoute,
   workflowDelegationCreateSchema,
   type WorkflowDelegation,
+  type WorkflowDelegations,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { Database } from '../../../platform/database/database.js';
@@ -72,6 +73,12 @@ export class DelegationCommands {
       delegation: result.response.body as WorkflowDelegation,
       replayed: result.replayed,
     };
+  }
+
+  async list(caller: DelegationCaller): Promise<WorkflowDelegations> {
+    return this.database.withScope(caller.scope, (tx) =>
+      this.delegations.list(tx, requestOf(caller)),
+    );
   }
 
   async revoke(caller: DelegationCaller, id: string): Promise<void> {

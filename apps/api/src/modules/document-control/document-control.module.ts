@@ -30,6 +30,7 @@ import { RecordFileLinks } from '../attachments/record-file-links.js';
 import { RetiredObjects } from '../attachments/retired-objects.js';
 import {
   InstanceRepository,
+  ProjectTemplates,
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
@@ -80,6 +81,7 @@ import { submittalDays } from './submittals/submittal-days.js';
 import { signableSubmittalWith } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
+import { SubmittalClarificationService } from './submittals/submittal-clarification.service.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { copyRequests } from './submittals/submittal-copy-requests.js';
 import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
@@ -95,6 +97,8 @@ import { ContactAddresses } from './sends/contact-address.js';
 import { SubcontractorSendController } from './sends/send.controller.js';
 import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
+import { SubmittalReviewChainController } from './submittals/review-chain.controller.js';
+import { SubmittalReviewChainService } from './submittals/submittal-review-chain.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
@@ -134,6 +138,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RfiController,
     SubcontractorSendController,
     SubmittalController,
+    SubmittalReviewChainController,
     WorkPackageController,
   ],
   providers: [
@@ -446,6 +451,22 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalReviewChainService,
+      inject: [ProjectTemplates, IdempotencyService],
+      useFactory: (templates: ProjectTemplates, idempotency: IdempotencyService) =>
+        new SubmittalReviewChainService({ templates, idempotency }),
+    },
+    {
+      provide: SubmittalClarificationService,
+      inject: [SubmittalRepository, WorkflowEngineService, IdempotencyService, PinoLogger],
+      useFactory: (
+        repository: SubmittalRepository,
+        engine: WorkflowEngineService,
+        idempotency: IdempotencyService,
+        logger: PinoLogger,
+      ) => new SubmittalClarificationService({ repository, engine, idempotency, logger }),
     },
     {
       provide: SubmittalSignatureService,

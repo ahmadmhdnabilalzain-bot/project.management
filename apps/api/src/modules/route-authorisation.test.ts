@@ -69,6 +69,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'SearchService: each module returns only the records its own register and page show the caller.',
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'WorkflowDecisionController.ask':
+    'StepDecisionService.assertMayAsk: as a decision on the step, 404 when hidden.',
+  'SubmittalReviewChainController.publish':
+    'ProjectTemplates.assertMayPublish: workflow_template:publish on the bound project.',
+  'DelegationController.list':
+    "DelegationService.assertMayDelegate: approval_step:delegate; one's own and one's company.",
   'DelegationController.create':
     "DelegationService.assertMayDelegate: approval_step:delegate, and only one's own steps.",
   'DelegationController.revoke':
@@ -530,6 +536,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.confirmContact',
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
+  'SubmittalController.answerClarification',
   'SubmittalController.confirmDrawing',
   'SubmittalController.create',
   'SubmittalController.recall',

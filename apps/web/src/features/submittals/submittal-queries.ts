@@ -1,4 +1,6 @@
 import {
+  answerSubmittalClarificationRoute,
+  askStepClarificationRoute,
   createSignatureChallengeRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
@@ -227,6 +229,51 @@ export function useStepDecision(scope: ProjectScope, projectId: string) {
         idempotencyKey: keyFor([stepId, rowVersion, body]),
         // A signed decision is typed once: the screen keeps it across a sign-in.
         keepsInput: body.signature !== undefined,
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useAskClarification(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async ({
+      stepId,
+      rowVersion,
+      question,
+    }: {
+      readonly stepId: string;
+      readonly rowVersion: number;
+      readonly question: string;
+    }): Promise<void> => {
+      await client.call(askStepClarificationRoute, {
+        params: { projectId, stepId },
+        body: { question },
+        ifMatch: rowVersion,
+        idempotencyKey: keyFor([stepId, rowVersion, question]),
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useAnswerClarification(
+  scope: ProjectScope,
+  projectId: string,
+  submittalId: string,
+) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (body: { readonly stepId: string; readonly answer: string }) => {
+      await client.call(answerSubmittalClarificationRoute, {
+        params: { projectId, submittalId },
+        body,
+        idempotencyKey: keyFor(['answer', submittalId, body]),
       });
     },
     onSettled: refresh,

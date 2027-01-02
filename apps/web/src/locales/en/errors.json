@@ -1,16 +1,4 @@
 {
-  "network": "The server could not be reached. Check your connection.",
-  "timeout": "The server took too long to answer.",
-  "status": {
-    "401": "You need to sign in.",
-    "403": "You do not have permission to do this.",
-    "404": "This does not exist, or you cannot see it.",
-    "409": "This conflicts with a change made meanwhile. Reload and try again.",
-    "422": "Some values are not accepted. Check them and try again.",
-    "429": "Too many requests. Wait a moment and try again.",
-    "500": "Something failed on our side. Quote the reference to support.",
-    "503": "The service is not available right now. Try again shortly."
-  },
   "importIssue": {
     "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
   },

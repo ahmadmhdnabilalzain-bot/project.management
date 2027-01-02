@@ -1,3 +1,4 @@
+import type { WorkflowDelegations } from '@pm/contracts';
 import { type DocumentTheme, reviewSheetV1, reviewStampV1 } from '@pm/doc-templates';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
@@ -115,6 +116,20 @@ describe('handing your review to a colleague', () => {
     }
     const unknown = await delegate('resident', '00000000-0000-4000-8000-000000000009');
     expect(unknown.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+  });
+
+  it('lists the colleagues one may hand to, and nobody of another company', async () => {
+    const listed = await call('resident', 'GET', '/workflow/delegations');
+    expect(listed.statusCode, listed.body).toBe(200);
+    const ids = listed.json<{ colleagues: { userId: string }[] }>().colleagues.map((c) => c.userId);
+    expect(ids).toContain(userOf('deputy'));
+    for (const who of ['resident', 'engineer', 'developer', 'stranger'] as const) {
+      expect(ids).not.toContain(userOf(who));
+    }
+    expect((await call('developer', 'GET', '/workflow/delegations')).statusCode).toBe(403);
+    const contractor = await call('manager', 'GET', '/workflow/delegations');
+    expect(contractor.statusCode, contractor.body).toBe(200);
+    expect(contractor.body).not.toContain(userOf('deputy'));
   });
 
   it('is refused for a workflow that does not exist, and stores nothing', async () => {
@@ -338,5 +353,21 @@ describe('handing your review to a colleague', () => {
       step.stepId,
     ]);
     expect(rows).toHaveLength(1);
+  });
+
+  it('shows both sides what is running, by name, until it is ended', async () => {
+    const granted = await delegate('resident', userOf('deputy'), { startsOn: day(1) });
+    const { id } = granted.json<{ id: string }>();
+    const listOf = async (who: 'resident' | 'deputy') =>
+      (await call(who, 'GET', '/workflow/delegations')).json<WorkflowDelegations>();
+    const [ofResident, ofDeputy] = [await listOf('resident'), await listOf('deputy')];
+    const mine = { id, otherUserId: userOf('deputy'), otherName: 'deputy', startsOn: day(1) };
+    const theirs = { id, otherUserId: userOf('resident'), otherName: 'resident' };
+    expect(ofResident.given).toContainEqual(expect.objectContaining(mine));
+    expect(ofResident.received).toEqual([]);
+    expect(ofDeputy.received).toContainEqual(expect.objectContaining(theirs));
+    expect(ofDeputy.given).not.toContainEqual(expect.objectContaining({ id }));
+    expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(204);
+    expect((await listOf('resident')).given).not.toContainEqual(expect.objectContaining({ id }));
   });
 });

@@ -9,7 +9,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ai_hint
   ai_platform
   api_key
-  approval_step
   approved_sample
   audit_log
   back_charge

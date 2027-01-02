@@ -423,7 +423,8 @@
     },
     "turn": {
       "ours": "Your turn: with your company since {{date}}",
-      "theirs": "With {{name}} since {{date}}"
+      "theirs": "With {{name}} since {{date}}",
+      "question": "Question to {{name}} since {{date}}. The review days are stopped."
     },
     "workPackage": {
       "loading": "Loading work packages…",
@@ -640,6 +641,27 @@
       "code": "Code {{code}}",
       "alreadyHere": "This answer was already sent to this contact on {{date}}.",
       "alreadyElsewhere": "This answer was already sent on {{date}}, to {{name}}."
+    },
+    "question": {
+      "title": "Question to the submitter",
+      "ask": "Ask a question",
+      "explain": "One question in this review. The review days stop until it is answered.",
+      "yourQuestion": "Your question",
+      "send": "Send question",
+      "questionProblem": {
+        "needed": "Write the question first.",
+        "invalid": "This text cannot be kept. Remove hidden or control characters."
+      },
+      "asked": "Asked by {{name}} on {{date}}",
+      "answered": "Answered on {{date}}",
+      "waiting": "Waiting for the answer.",
+      "yourAnswer": "Your answer",
+      "sendAnswer": "Send answer",
+      "answerProblem": {
+        "needed": "Write the answer first.",
+        "invalid": "This text cannot be kept. Remove hidden or control characters."
+      },
+      "noPrices": "No prices or amounts here."
     }
   },
   "points": {

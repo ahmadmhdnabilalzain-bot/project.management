@@ -296,7 +296,7 @@ export const PRODUCT_MODULES = {
     resources: ['deviation', 'variation'],
     recordTypes: ['deviation', 'variation'],
   },
-  workflow: core('Platform: every approval runs on it.'),
+  workflow: core('Platform: every approval runs on it.', ['approval_step']),
 } as const satisfies Readonly<Record<string, ProductModule>>;
 
 export type ProductModuleId = keyof typeof PRODUCT_MODULES;

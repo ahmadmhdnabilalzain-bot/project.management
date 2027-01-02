@@ -24,6 +24,10 @@ const step = (
   rowVersion: 1,
   signatureRequired: false,
   choices: [],
+  awaitingSince: null,
+  mayAsk: false,
+  mayAnswer: false,
+  clarifications: [],
   ...changes,
 });
 

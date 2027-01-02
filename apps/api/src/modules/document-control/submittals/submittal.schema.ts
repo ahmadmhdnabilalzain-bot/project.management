@@ -366,3 +366,46 @@ export const submittalFiles = pgTable(
     }),
   ],
 ).enableRLS();
+
+/**
+ * The submitter's answer to a reviewer's question (ADR-0014 D3). Insert only. The engine keeps the
+ * question on its step and names the answer by this row's id.
+ */
+export const submittalClarificationAnswers = pgTable(
+  'submittal_clarification_answers',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').notNull(),
+    submittalRevisionId: uuid('submittal_revision_id').notNull(),
+    workflowStepId: uuid('workflow_step_id').notNull(),
+    answer: text('answer').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    index('submittal_clarification_answers_revision_idx').on(
+      table.tenantId,
+      table.submittalRevisionId,
+    ),
+    foreignKey({
+      name: 'submittal_clarification_answers_revision_fk',
+      columns: [table.tenantId, table.projectId, table.submittalRevisionId],
+      foreignColumns: [
+        submittalRevisions.tenantId,
+        submittalRevisions.projectId,
+        submittalRevisions.id,
+      ],
+    }),
+    ...grtChildPolicies(
+      { ...table, parentId: table.submittalRevisionId },
+      SUBMITTAL_REVISION_RECORD_TYPE,
+    ),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.submittalRevisionId,
+    }),
+  ],
+).enableRLS();

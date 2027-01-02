@@ -1,6 +1,8 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   createSubmittalRequestSchema,
+  answerSubmittalClarificationRoute,
+  answerSubmittalClarificationSchema,
   askForSubmittalDocumentsAgainRoute,
   confirmSubmittalDrawingRoute,
   createSubmittalRoute,
@@ -51,6 +53,7 @@ import {
   type CreatedSubmittal,
   SubmittalCommands,
 } from './submittal.commands.js';
+import { SubmittalClarificationService } from './submittal-clarification.service.js';
 import { SubmittalFileService } from './submittal-file.service.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
 import { SubmittalSignatureService } from './submittal-signature.service.js';
@@ -117,6 +120,8 @@ export class SubmittalController {
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(SubmittalDocumentRequests) private readonly documents: SubmittalDocumentRequests,
     @Inject(SubmittalSignatureService) private readonly signatures: SubmittalSignatureService,
+    @Inject(SubmittalClarificationService)
+    private readonly clarifications: SubmittalClarificationService,
   ) {}
 
   @Route(createSubmittalRoute)
@@ -287,6 +292,21 @@ export class SubmittalController {
   ): Promise<SubmittalDetail> {
     const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
     return answer(reply, await this.commands.submit(target));
+  }
+
+  @Route(answerSubmittalClarificationRoute)
+  @RequirePermission('submittal:submit', submittalRouteResource('submittal:submit'))
+  async answerClarification(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Body(new ZodValidationPipe(answerSubmittalClarificationSchema))
+    body: z.infer<typeof answerSubmittalClarificationSchema>,
+  ): Promise<SubmittalDetail> {
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch: undefined });
+    return answer(reply, await this.clarifications.answer({ ...target, ...body }));
   }
 
   @Route(recallSubmittalRoute)

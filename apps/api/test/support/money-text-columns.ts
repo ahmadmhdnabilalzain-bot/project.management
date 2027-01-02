@@ -367,6 +367,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'Copied by the seal from the draft, which the guard has read.',
   },
   'submittal_point_verdicts.verdict': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_clarification_answers.answer': {
+    guardedBy: 'answerSubmittalClarificationSchema.answer (moneyFreeText)',
+  },
   'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_review_steps.code_letter': {
     notFreeText: 'One to three capitals or digits (CHECK constraint).',

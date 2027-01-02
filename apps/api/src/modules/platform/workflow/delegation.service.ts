@@ -1,4 +1,8 @@
-import { PROBLEM_CODES, type WorkflowDelegationCreateBody } from '@pm/contracts';
+import {
+  PROBLEM_CODES,
+  type WorkflowDelegationCreateBody,
+  type WorkflowDelegations,
+} from '@pm/contracts';
 import { decide, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -49,6 +53,39 @@ export class DelegationService {
       );
       throw forbidden();
     }
+  }
+
+  async list(tx: TenantTransaction, request: DelegationRequest): Promise<WorkflowDelegations> {
+    this.assertMayDelegate(request);
+    const { actor, projectId } = request;
+    const { delegations, clock } = this.dependencies;
+    const colleagues = await delegations.colleaguesOf(
+      tx,
+      projectId,
+      actor.organisationId,
+      actor.userId,
+    );
+    const running = await delegations.runningOf(
+      tx,
+      projectId,
+      actor.userId,
+      dubaiDateOf(clock.now()),
+    );
+    const given = running.filter((row) => row.delegatorUserId === actor.userId);
+    const received = running.filter((row) => row.delegatorUserId !== actor.userId);
+    const view =
+      (other: 'delegateUserId' | 'delegatorUserId') => (row: (typeof running)[number]) => ({
+        id: row.id,
+        otherUserId: row[other],
+        otherName: row.otherName,
+        startsOn: row.startsOn,
+        endsOn: row.endsOn,
+      });
+    return {
+      colleagues: [...colleagues],
+      given: given.map(view('delegateUserId')),
+      received: received.map(view('delegatorUserId')),
+    };
   }
 
   async create(

@@ -16,11 +16,16 @@ import {
   StepStandIns,
   TemplateRepository,
   type StepDefinition,
+  type StepState,
 } from '../../platform/workflow/index.js';
 import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
-import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
+import {
+  SUBMITTAL_REVISION_RECORD_TYPE,
+  submittalClarificationAnswers,
+  submittalReviewSteps,
+} from './submittal.schema.js';
 import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 
 export interface OpenedReviewStep {
@@ -53,11 +58,33 @@ interface RoundRow extends Record<string, unknown> {
   readonly submitter_id: string;
   readonly template_key: string;
   readonly template_version: number;
+  readonly awaiting_since: string | null;
+  readonly clarifications: StepState['clarifications'];
+  readonly submitter_organisation_id: string;
   readonly tenant_id: string;
   readonly project_id: string;
   readonly owner_org_id: string;
   readonly discipline_code: string | null;
   readonly location_path: string | null;
+}
+
+/** Each question with the answer that followed it: the engine takes no second one before. */
+function paired(
+  entries: StepState['clarifications'],
+  answers: ReadonlyMap<string, string>,
+): ReviewStepRecord['clarifications'] {
+  return entries.flatMap((entry, index) => {
+    if (entry.kind !== 'requested') return [];
+    const reply = entries[index + 1];
+    return [
+      {
+        askedAt: entry.at,
+        question: entry.text,
+        answeredAt: reply?.at ?? null,
+        answer: reply === undefined ? null : (answers.get(reply.text) ?? null),
+      },
+    ];
+  });
 }
 
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
@@ -207,8 +234,9 @@ export class SubmittalReviewRepository {
              s.step_key, s.stage_index, s.status, o.id as organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
-             i.template_key, i.template_version, v.tenant_id, v.project_id, v.owner_org_id,
-             v.discipline_code, l.path as location_path
+             i.template_key, i.template_version, i.submitter_organisation_id,
+             g.awaiting_since, coalesce(g.clarifications, '[]'::jsonb) as clarifications,
+             v.tenant_id, v.project_id, v.owner_org_id, v.discipline_code, l.path as location_path
         from submittal_revisions v
         left join location_nodes l on l.id = v.location_node_id
          -- A recalled revision is sent again on a new instance, whose cycles start over.
@@ -218,10 +246,13 @@ export class SubmittalReviewRepository {
           on r.workflow_step_id = s.id and r.submittal_revision_id = v.id
         join workflow_instance_all i on i.id = s.instance_id
         join organisations o on o.id = coalesce(r.organisation_id, v.owner_org_id)
+        -- A submittal's steps are of the granted class; the view of all classes has no questions.
+        left join grt_workflow_step g on g.id = s.id
        where v.id in ${revisionIds}
          and (r.id is not null or (s.step_key in (${internal}) and s.opened_at is not null))
        order by s.stage_index, s.step_key`);
     const stepsOf = this.stepReader(tx);
+    const answers = await this.answersOf(tx, revisionIds);
     for (const row of rows) {
       const step = await stepsOf(row);
       const round = rounds.get(row.revision_id) ?? [];
@@ -246,10 +277,32 @@ export class SubmittalReviewRepository {
         outcomePermissions: stepOutcomePermissions(step),
         signatureRequired: step.signatureRequired,
         signatureMinAcr: step.signatureMinAcr,
+        permission: step.permission,
+        questionsLeft:
+          (step.clarification?.max ?? 0) -
+          row.clarifications.filter((entry) => entry.kind === 'requested').length,
+        awaitingSince: dateOf(row.awaiting_since),
+        submitterOrganisationId: row.submitter_organisation_id,
+        clarifications: paired(row.clarifications, answers),
         comment: null,
       });
     }
     return rounds;
+  }
+
+  /** The words of the answers given on these revisions, by the id the engine keeps. */
+  private async answersOf(
+    tx: TenantTransaction,
+    revisionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await tx
+      .select({
+        id: submittalClarificationAnswers.id,
+        answer: submittalClarificationAnswers.answer,
+      })
+      .from(submittalClarificationAnswers)
+      .where(inArray(submittalClarificationAnswers.submittalRevisionId, [...revisionIds]));
+    return new Map(rows.map((row) => [row.id, row.answer]));
   }
 
   /**

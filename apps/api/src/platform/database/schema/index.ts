@@ -155,6 +155,7 @@ export {
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
   submittalFiles,
+  submittalClarificationAnswers,
   submittalReviewSteps,
   submittalRevisions,
   submittals,

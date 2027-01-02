@@ -1,8 +1,10 @@
 import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import {
   createWorkflowDelegationRoute,
+  listWorkflowDelegationsRoute,
   revokeWorkflowDelegationRoute,
   type WorkflowDelegation,
+  type WorkflowDelegations,
 } from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -21,6 +23,15 @@ const idPipe = new ZodValidationPipe(z.uuid());
 @Controller()
 export class DelegationController {
   constructor(@Inject(DelegationCommands) private readonly commands: DelegationCommands) {}
+
+  @Route(listWorkflowDelegationsRoute)
+  @AuthorisedInService()
+  async list(
+    @Param('projectId', idPipe) projectId: string,
+    @Req() request: PrincipalRequest,
+  ): Promise<WorkflowDelegations> {
+    return this.commands.list(callerOf(request, projectId));
+  }
 
   @Route(createWorkflowDelegationRoute)
   @AuthorisedInService()
