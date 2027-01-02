@@ -329,9 +329,9 @@ describe('notices', () => {
       noticeBody({ replyPeriod: 'notice_reply_period_days' }),
     );
     // 14 days were in force on the day served; the date is moved off a weekend, never earlier.
-    expect(first.replyDueOn).not.toBeNull();
-    expect(first.replyDueOn! >= addDays(civilDate(servedOn), 14)).toBe(true);
-    expect(first.replyDueOn! <= addDays(civilDate(servedOn), 16)).toBe(true);
+    const due = first.replyDueOn ?? '';
+    expect(due >= addDays(civilDate(servedOn), 14)).toBe(true);
+    expect(due <= addDays(civilDate(servedOn), 16)).toBe(true);
     expect([first.number, first.status, first.overdue]).toEqual([1, 'open', false]);
     const second = await record<NoticeDetail>(who.director, NOTICES, {
       ...noticeBody({ kind: 'payment' }),
