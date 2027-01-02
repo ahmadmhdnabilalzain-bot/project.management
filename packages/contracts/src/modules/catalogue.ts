@@ -172,6 +172,12 @@ export const PRODUCT_MODULES = {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),
     recordTypes: ['project'],
   },
+  purchasing: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['mr', 'po', 'vendor'],
+    recordTypes: ['purchase_order', 'purchase_requisition', 'purchase_supplier'],
+  },
   quality: {
     kind: 'switchable',
     requires: [

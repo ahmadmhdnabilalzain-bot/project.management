@@ -223,6 +223,8 @@ const WITH_SCOPE_CALLERS = [
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
+  // Purchasing: every route binds the caller's own company, whose rows alone row security shows.
+  'modules/purchasing/purchasing.http.ts',
   'modules/payment-claims/payment-claim.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
@@ -321,6 +323,8 @@ const PARTY_BINDING_FILES = [
   'modules/site/weather/weather.service.ts',
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
+  // The buying company of a purchasing route: the principal's own, never a value of the request.
+  'modules/purchasing/purchasing.actor.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.

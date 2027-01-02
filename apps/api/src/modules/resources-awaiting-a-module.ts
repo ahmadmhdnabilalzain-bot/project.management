@@ -74,7 +74,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   midday_schedule
   milestone
   mobilisation
-  mr
   my_work
   notification_pref
   operator_access
@@ -89,7 +88,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   plant_hire
   plant_offhire
   plant_timesheet
-  po
   portal_link
   pour
   progress_report
@@ -127,7 +125,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   vat
   vatpolicy
   vatreturn
-  vendor
   vendorinvoice
   warranty
   waste

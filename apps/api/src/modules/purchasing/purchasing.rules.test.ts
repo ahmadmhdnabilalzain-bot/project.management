@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isSecondPerson,
+  nextStatus,
+  ORDER_STEPS,
+  REQUISITION_STEPS,
+  supplierRefusal,
+} from './purchasing.rules.js';
+import { ORDER_STATUSES } from './vocabulary.js';
+
+describe('the steps of a requisition and an order', () => {
+  it('approves only what was submitted', () => {
+    expect(nextStatus(REQUISITION_STEPS.approve, 'submitted')).toBe('approved');
+    expect(nextStatus(REQUISITION_STEPS.approve, 'draft')).toBeNull();
+    expect(nextStatus(REQUISITION_STEPS.cancel, 'approved')).toBeNull();
+  });
+
+  it('issues only an approved order, and returns an approved one before it goes out', () => {
+    const issuable = ORDER_STATUSES.filter((from) => nextStatus(ORDER_STEPS.issue, from) !== null);
+    expect(issuable).toEqual(['approved']);
+    expect(nextStatus(ORDER_STEPS.return, 'approved')).toBe('draft');
+    expect(nextStatus(ORDER_STEPS.return, 'issued')).toBeNull();
+    expect(nextStatus(ORDER_STEPS.cancel, 'cancelled')).toBeNull();
+  });
+});
+
+describe('the second person', () => {
+  const authors = { createdBy: 'a', preparedBy: 'b', submittedBy: 'c' };
+
+  it('is none of those who raised, changed or sent it', () => {
+    expect(['a', 'b', 'c', 'd'].map((user) => isSecondPerson(user, authors))).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+});
+
+describe('a supplier on the day an order goes out', () => {
+  const today = '2027-01-02';
+  const good = { status: 'approved', licenceExpiresOn: today } as const;
+
+  it('is allowed until the licence has passed its last day', () => {
+    expect(supplierRefusal(good, null, today)).toBeNull();
+    expect(supplierRefusal(good, null, '2027-01-03')).toBe('licence_expired');
+    expect(supplierRefusal({ ...good, licenceExpiresOn: null }, null, today)).toBeNull();
+  });
+
+  it('is refused while suspended, and needs a written condition while conditional', () => {
+    expect(supplierRefusal({ ...good, status: 'suspended' }, 'x', today)).toBe('suspended');
+    const conditional = { ...good, status: 'conditional' } as const;
+    expect(supplierRefusal(conditional, null, today)).toBe('condition_missing');
+    expect(supplierRefusal(conditional, 'Cash on delivery', today)).toBeNull();
+  });
+});
