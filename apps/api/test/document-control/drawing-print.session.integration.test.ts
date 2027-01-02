@@ -9,7 +9,10 @@ import { DrawingService } from '../../src/modules/document-control/register/draw
 import { PRINT_COMPOSITOR } from '../../src/modules/document-control/register/print-compositor.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
-import { createOverlayCompositor } from '../../src/platform/documents/overlay/sandbox.js';
+import {
+  createOverlayCompositor,
+  type PrintCompositor,
+} from '../../src/platform/documents/overlay/sandbox.js';
 import { canonicalCopyConsumer } from '../../src/platform/documents/jobs/canonical-copy.consumer.js';
 import { systemClock } from '../../src/platform/events/clock.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
@@ -37,6 +40,8 @@ let app: StartedAuthApp;
 let database: Database;
 let people: ReturnType<typeof seatsOn>;
 const storage = new InMemoryObjectStorage();
+/** What each printed copy's QR code says, in the order printed. */
+const coded: string[] = [];
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -60,6 +65,22 @@ async function signedIn(role = 'contractor_document_controller'): Promise<Signed
     `insert into project_member_roles (tenant_id, project_member_id, role_key)
      select tenant_id, id, $2 from project_members where participant_id = $1`,
     [person.participantId, role],
+  );
+  const party = role.startsWith('consultant')
+    ? 'lead_consultant'
+    : role.startsWith('developer')
+      ? 'developer'
+      : 'main_contractor';
+  await run('update participants set party_type = $2 where id = $1', [person.participantId, party]);
+  await run('update organisations set party_types = array[$2] where id = $1', [
+    person.organisationId,
+    party,
+  ]);
+  // A role limited by area sees nothing until it is given one.
+  await run(
+    `update project_member_roles set abac_conditions = '{"locations": "all"}' where project_member_id in
+       (select id from project_members where participant_id = $1)`,
+    [person.participantId],
   );
   const browser = new Browser(app);
   await browser.signIn(person.subject);
@@ -264,7 +285,12 @@ beforeAll(async () => {
   const compositor = createOverlayCompositor({ entry: await buildCompositor('print-routes') });
   app = await startAuthApp({}, undefined, database, [], (builder) => {
     builder.overrideProvider(ObjectStorage).useValue(storage);
-    builder.overrideProvider(PRINT_COMPOSITOR).useValue(compositor);
+    builder.overrideProvider(PRINT_COMPOSITOR).useValue({
+      printCopy: (request: Parameters<typeof compositor.printCopy>[0]) => {
+        coded.push(request.mark.qrText);
+        return compositor.printCopy(request);
+      },
+    } satisfies PrintCompositor);
   });
 }, 300_000);
 
@@ -412,5 +438,237 @@ describe('printing a published drawing', () => {
     expect(own.statusCode, own.body).toBe(409);
     expect(own.json()).toMatchObject({ code: 'DRAWING_PRINT_NOT_READY' });
     expect(await jobs()).toBe(1);
+  });
+});
+
+/** Prints as `who` and returns the code on that copy, as a phone would read it. */
+async function codeOnPrint(who: SignedIn, at: string): Promise<string> {
+  const answer = await print(who, at);
+  expect(answer.statusCode, answer.body).toBe(200);
+  const address = coded.at(-1) ?? '';
+  expect(address).toMatch(new RegExp(`^${ORIGIN}/q/[A-Za-z0-9_-]{22}$`));
+  return address.slice(address.lastIndexOf('/') + 1);
+}
+
+const scan = (who: SignedIn, token: string) => post(who, '/api/v1/me/drawing-scans', { token });
+
+const scanned = async (revisionId: string) =>
+  (
+    await run(
+      `select actor_id from audit_event
+       where tenant_id = $1 and action = 'qr.scanned' and record_id = $2`,
+      [TENANT, revisionId],
+    )
+  ).rows as { actor_id: string }[];
+
+const unknownCode = 'A'.repeat(22);
+
+describe('the code on a printed copy', () => {
+  it('names nothing: no project, drawing or revision, and a new one on every print', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, drawingId, revisionId } = await issued(author, reviewer);
+
+    const first = await codeOnPrint(reviewer, at);
+    const second = await codeOnPrint(reviewer, at);
+
+    expect(second).not.toBe(first);
+    for (const id of [PROJECT, drawingId, revisionId]) expect(coded.at(-1)).not.toContain(id);
+    // Only its hash is kept.
+    const { rows } = await run(
+      'select token_hash from drawing_scan_tokens where revision_id = $1',
+      [revisionId],
+    );
+    expect(rows.map((row) => (row as { token_hash: string }).token_hash).sort()).toEqual(
+      [first, second].map((token) => createHash('sha256').update(token).digest('hex')).sort(),
+    );
+  });
+
+  it.each([
+    'contractor_document_controller',
+    'consultant_document_controller',
+    'developer_representative',
+    'foreman',
+  ])('opens the revision for a %s who may view it, and logs the scan', async (role) => {
+    const author = await signedIn();
+    const reader = await signedIn(role);
+    const { at, drawingId, revisionId } = await issued(author, reader);
+    const token = await codeOnPrint(author, at);
+
+    const answer = await scan(reader, token);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json()).toEqual({ projectId: PROJECT, drawingId, revisionId });
+    expect(await scanned(revisionId)).toEqual([{ actor_id: reader.person.userId }]);
+  });
+
+  it('on an old print still opens that revision, which the drawing shows as superseded', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const first = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, first.at);
+    await issued(author, reviewer, { drawingId: first.drawingId });
+
+    const answer = await scan(reviewer, token);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json()).toMatchObject({ revisionId: first.revisionId });
+    const drawing = await reviewer.browser.request('GET', `${base}/${first.drawingId}`);
+    expect(
+      drawing
+        .json<{ revisions: { id: string; container: string }[] }>()
+        .revisions.find((revision) => revision.id === first.revisionId),
+    ).toMatchObject({ container: 'archived' });
+  });
+
+  it('says the same to a company without the revision as to a code nobody has', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, at);
+    const later = await signedIn();
+
+    const answers = [
+      await scan(later, token),
+      await scan(later, unknownCode),
+      await scan(reviewer, 'not a code'),
+    ];
+
+    const said = answers.map((answer) => {
+      const { requestId: _requestId, ...problem } = answer.json<Record<string, unknown>>();
+      return { status: answer.statusCode, ...problem };
+    });
+    expect(said[0]).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    expect(said[1]).toEqual(said[0]);
+    expect(said[2]).toEqual(said[0]);
+    expect(await scanned(revisionId)).toEqual([]);
+  });
+
+  /** Whether the register itself shows this person the revision: the scan must say the same. */
+  async function listedFor(who: SignedIn, drawingId: string, revisionId: string) {
+    const answer = await who.browser.request('GET', `${base}/${drawingId}`);
+    return (
+      answer.statusCode === 200 &&
+      answer.json<{ revisions: { id: string }[] }>().revisions.some(({ id }) => id === revisionId)
+    );
+  }
+
+  const limitTo = (who: SignedIn, conditions: string) =>
+    run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where participant_id = $1)`,
+      [who.person.participantId, conditions],
+    );
+
+  it.each([
+    ['a role with no limit', () => Promise.resolve(), true],
+    [
+      'a role limited to another trade than the drawing',
+      (who: SignedIn) => limitTo(who, '{"disciplines": ["MEP"], "locations": "all"}'),
+      true,
+    ],
+    [
+      'a role limited to an area',
+      async (who: SignedIn) => {
+        const area = randomUUID();
+        await run(
+          `insert into location_nodes (id, tenant_id, project_id, node_type, code, name_en, path,
+             depth, created_by, updated_by)
+           values ($1, $2, $3, 'plot', 'TA', 'Tower A', '/TA', 0, $4, $4)`,
+          [area, TENANT, PROJECT, who.person.userId],
+        );
+        await limitTo(who, JSON.stringify({ disciplines: 'all', locations: [area] }));
+      },
+      true,
+    ],
+    [
+      'a suspended company',
+      (who: SignedIn) =>
+        run(`update participants set status = 'suspended' where id = $1`, [
+          who.person.participantId,
+        ]),
+      true,
+    ],
+    [
+      'a company removed from the project',
+      (who: SignedIn) =>
+        run(`update participants set status = 'removed' where id = $1`, [who.person.participantId]),
+      false,
+    ],
+    [
+      'a person left with no role',
+      (who: SignedIn) =>
+        run(
+          `delete from project_member_roles where project_member_id in
+             (select id from project_members where participant_id = $1)`,
+          [who.person.participantId],
+        ),
+      false,
+    ],
+  ])('gives the answer of the register to %s', async (_name, change, opens) => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, drawingId, revisionId } = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, at);
+    await change(reviewer);
+
+    expect(await listedFor(reviewer, drawingId, revisionId)).toBe(opens);
+    const answer = await scan(reviewer, token);
+    expect(answer.statusCode === 200, answer.body).toBe(opens);
+    expect(await scanned(revisionId)).toHaveLength(opens ? 1 : 0);
+  });
+
+  it('gives the answer of the register to a company that was not given the revision', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, drawingId, revisionId } = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, at);
+    const later = await signedIn();
+
+    expect(await listedFor(later, drawingId, revisionId)).toBe(false);
+    expect((await scan(later, token)).statusCode).toBe(404);
+  });
+
+  it('opens nothing for a role that may scan codes and may not see drawings', async () => {
+    const author = await signedIn();
+    const officer = await signedIn('hse_officer');
+    // The officer's company holds the revision, so only the role stands in the way.
+    const { at, revisionId } = await issued(author, officer);
+    const token = await codeOnPrint(author, at);
+
+    const answer = await scan(officer, token);
+
+    expect(answer.statusCode, answer.body).toBe(404);
+    expect(await scanned(revisionId)).toEqual([]);
+  });
+
+  it('tells a signed-out phone nothing', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at } = await issued(author, reviewer);
+    const token = await codeOnPrint(reviewer, at);
+
+    const answer = await post(
+      { person: reviewer.person, browser: new Browser(app) },
+      '/api/v1/me/drawing-scans',
+      { token },
+    );
+
+    expect(answer.statusCode, answer.body).toBe(401);
+    expect(answer.body).not.toContain(PROJECT);
+  });
+
+  it('is not kept when the print is not recorded', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+    const later = await signedIn();
+
+    expect((await print(later, at)).statusCode).toBe(404);
+
+    const { rowCount } = await run('select 1 from drawing_scan_tokens where revision_id = $1', [
+      revisionId,
+    ]);
+    expect(rowCount).toBe(0);
   });
 });

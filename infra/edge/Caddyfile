@@ -37,9 +37,17 @@
 		# our own services live there.
 		trusted_proxies static 0.0.0.0/0 ::/0
 	}
+	# The code of a printed drawing opens it for whoever may see it, so it is masked wherever an
+	# address is logged: /q/<code>, and the same address carried to the sign-in. An error about a request logs its address even with no access log.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(/q/|%2[Ff]q%2[Ff])[A-Za-z0-9_-]+" "${1}[code]"
+				request>headers>Referer regexp "(/q/|%2[Ff]q%2[Ff])[A-Za-z0-9_-]+" "${1}[code]"
+			}
+		}
 		level INFO
 	}
 }

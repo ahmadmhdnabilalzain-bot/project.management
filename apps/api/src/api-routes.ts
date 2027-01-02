@@ -158,6 +158,7 @@ import {
   markAllReadRoute,
   markReadRoute,
   unreadCountRoute,
+  scanDrawingCodeRoute,
 } from '@pm/contracts';
 import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
 import {
@@ -362,6 +363,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   countWorkItemsRoute,
   markReadRoute,
   markAllReadRoute,
+  scanDrawingCodeRoute,
   listDocumentTypesRoute,
   createDocumentTypeRoute,
   patchDocumentTypeRoute,

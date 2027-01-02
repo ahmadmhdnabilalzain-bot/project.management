@@ -32,6 +32,8 @@ import * as repository from './drawing.repository.js';
 import type { RevisionRow } from './drawing.repository.js';
 import type { DrawingCaller } from './drawing.service.js';
 import { printMark } from './print-mark.js';
+import { insertScanToken } from '../drawing-qr/drawing-qr.repository.js';
+import { newScanToken, scanTokenHash } from '../drawing-qr/scan-token.js';
 import type { PrintSlots } from './print-slots.js';
 import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
 
@@ -91,9 +93,11 @@ export class DrawingPrintService {
     }
     const source = await this.source(caller, drawingId, revisionId, mayPrint);
     const { revision } = source;
-    const url = `${webOrigin}/projects/${caller.projectId}/document-control/drawings/${drawingId}?rev=${revisionId}`;
+    // Each copy has a code of its own; it counts only once the print is recorded.
+    const token = newScanToken();
+    const url = `${webOrigin}/q/${token}`;
     const copy = await this.deps.slots(() => this.compose(source, url));
-    await this.record(caller, drawingId, source, copy);
+    await this.record(caller, drawingId, source, copy, token);
     return {
       pdf: copy.pdf,
       filename: `${source.drawingNumber}-${revision.code}-print.pdf`.replace(/[^\w.-]+/g, '-'),
@@ -261,11 +265,19 @@ export class DrawingPrintService {
     drawingId: string,
     { revision }: Source,
     copy: PrintCopy,
+    token: string,
   ): Promise<void> {
     await this.inProject(caller, async (tx) => {
       const [row] = await repository.selectRevisionWithDrawing(tx, revision.id).limit(1);
       if (row === undefined) throw notFound();
       if (row.revision.container !== revision.container) throw changedWhilePrinting();
+      await insertScanToken(tx, {
+        tenantId: caller.tenantId,
+        projectId: caller.projectId,
+        revisionId: revision.id,
+        tokenHash: scanTokenHash(token),
+        createdBy: caller.userId,
+      });
       await this.deps.audit.record(tx, {
         actorType: 'user',
         actorId: caller.userId,

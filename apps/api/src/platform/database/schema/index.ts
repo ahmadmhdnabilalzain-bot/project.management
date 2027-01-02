@@ -212,6 +212,7 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { drawingScanTokens } from '../../../modules/document-control/drawing-qr/drawing-qr.schema.js';
 export {
   closeoutItem,
   closeoutItemDueChange,

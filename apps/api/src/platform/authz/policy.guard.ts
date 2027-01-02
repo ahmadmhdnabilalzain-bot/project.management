@@ -23,6 +23,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
 import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator.js';
+import { READ_BY_POST_KEY } from './read-by-post.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
@@ -134,8 +135,11 @@ export class PolicyGuard implements CanActivate {
       company &&
       this.reflector.get<boolean | undefined>(ALLOWED_WHILE_SUSPENDED_KEY, context.getHandler()) ===
         true;
+    const isRead =
+      SAFE_METHODS.has(request.method) ||
+      this.reflector.get<boolean | undefined>(READ_BY_POST_KEY, context.getHandler()) === true;
     // The policy refuses write permissions too; this also covers a route whose permission reads.
-    if (principal.suspended === true && !SAFE_METHODS.has(request.method) && !mayShed) {
+    if (principal.suspended === true && !isRead && !mayShed) {
       this.logger.info(
         { principalId: principal.userId, effect: 'deny', reason: 'PARTY_SUSPENDED' },
         'Authorization decision',

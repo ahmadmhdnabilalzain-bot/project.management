@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DETAIL, id, ISSUED, SHOWN, ROWS, sheetPdf, SUPERSEDED_COPY } from './drawing-data';
-import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
+import {
+  fakeServer,
+  outsideTheViewport,
+  PROJECT,
+  seriousViolations,
+  switchToArabic,
+} from './support';
 
 // The drawing register and one drawing, over a fake API with synthetic drawings. With
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
@@ -255,6 +261,66 @@ test('from the register to a drawing and back to the current revision', async ({
   await page.getByRole('link', { name: 'Open C02' }).click();
   await expect(page.getByText('C02 · Current').first()).toBeVisible();
 });
+
+test('a scanned code of an old print opens it with the warning not to build from it', async ({
+  page,
+}) => {
+  await serveDrawings(page);
+  await page.route('**/api/v1/me/drawing-scans', (route) =>
+    route.fulfill({
+      json: { projectId: PROJECT.projectId, drawingId: DETAIL.id, revisionId: id('0c201') },
+    }),
+  );
+
+  await page.goto('/q/AbCdEfGhIjKlMnOpQrStUv');
+
+  await expect(page.getByRole('alert')).toContainText('Superseded by C02');
+  await expect(page).toHaveURL(new RegExp(`/drawings/${DETAIL.id}\\?rev=${id('0c201')}$`));
+});
+
+test('a scanned code sends a signed-out phone to sign in before anything is asked', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: false });
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const onward = page.waitForRequest((request) =>
+    new URL(request.url()).pathname.endsWith('/api/auth/login'),
+  );
+
+  await page.goto('/q/AbCdEfGhIjKlMnOpQrStUv');
+  const signIn = await onward;
+
+  expect(asked).not.toContain('/api/v1/me/drawing-scans');
+  // After signing in the person comes back to the code they scanned.
+  expect(new URL(signIn.url()).searchParams.get('return_to')).toBe('/q/AbCdEfGhIjKlMnOpQrStUv');
+});
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a code that opens nothing says so on a phone (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await serveDrawings(page);
+    await page.route('**/api/v1/me/drawing-scans', (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: 'application/problem+json',
+        json: { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+      }),
+    );
+    await page.goto('/q/AbCdEfGhIjKlMnOpQrStUv');
+    if (language === 'ar') await switchToArabic(page);
+
+    await expect(
+      page.getByRole('heading', {
+        name: /This code does not open a drawing|هذا الرمز لا يفتح لك/,
+      }),
+    ).toBeVisible();
+    expect(await outsideTheViewport(page)).toEqual([]);
+    expect(await seriousViolations(page)).toEqual([]);
+    const folder = process.env['SCREENSHOT_DIR'];
+    if (folder) await page.screenshot({ path: `${folder}/scan-none-${language}.png` });
+  });
+}
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

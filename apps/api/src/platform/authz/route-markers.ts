@@ -3,6 +3,7 @@ import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
+import { READ_BY_POST_KEY } from './read-by-post.decorator.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import { REFERENCE_KEY } from './require-reference.decorator.js';
 import { REQUIRE_PERMISSION_KEY, TAKES_A_COPY_KEY } from './require-permission.decorator.js';
@@ -24,6 +25,7 @@ export const ROUTE_MARKERS: readonly (readonly [key: string, name: string])[] = 
   [COMPANY_ROUTE_KEY, 'a company marker'],
   [REFUSAL_VISIBILITY_KEY, 'a refusal visibility'],
   [ALLOWED_WHILE_SUSPENDED_KEY, 'an allowed-while-suspended marker'],
+  [READ_BY_POST_KEY, 'a read-by-POST marker'],
   // Only the service knows who may act, so it asks `StepUpCheck` itself.
   [STEP_UP_KEY, 'a step-up'],
 ];

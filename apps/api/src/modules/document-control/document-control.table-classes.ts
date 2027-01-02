@@ -10,6 +10,8 @@ export const tableClasses: AreaTableClasses = {
   drawing_pins: 'WSH',
   drawings: 'WSH',
   drawing_revisions: 'GRT',
+  // Found by a scan before the project is known; ids and a hash only.
+  drawing_scan_tokens: 'TEN',
   markup_annotations: 'GRT',
   markup_drafts: 'PRV',
   markup_layers: 'GRT',

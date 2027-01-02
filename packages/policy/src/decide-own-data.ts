@@ -17,7 +17,13 @@ export const NAMED_ROW_PERMISSIONS = {
  * baseline permission (spec 01 section 3.3.1) or one of `NAMED_ROW_PERMISSIONS`, and its routes
  * must take the person from the principal only.
  */
-export const OWN_DATA_PERMISSIONS = ['notification:view', 'my_work:read', 'meeting:view'] as const;
+export const OWN_DATA_PERMISSIONS = [
+  'notification:view',
+  'my_work:read',
+  'meeting:view',
+  // A scanned code names no project; the service then decides on the caller's seat there.
+  'qr_code:scan',
+] as const;
 
 export type OwnDataPermission = (typeof OWN_DATA_PERMISSIONS)[number];
 

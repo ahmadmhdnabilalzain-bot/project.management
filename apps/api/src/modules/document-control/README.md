@@ -101,6 +101,27 @@ none: the issuing company's first print asks for it.
 | `422 DRAWING_PRINT_UNAVAILABLE`        | Not a PDF, the copy failed, or the drawing is too large. The detail says which.                                           |
 | `503 DRAWING_PRINT_BUSY`               | Too many at once.                                                                                                         |
 
+## The QR code on a printed copy (`drawing-qr/`)
+
+The code holds `<web origin>/q/<token>`: 128 random bits that name no project or drawing. Every
+print has its own token; only its SHA-256 is kept, in `drawing_scan_tokens`, written with the print's
+audit entry. The web page at that address posts the token to `POST /v1/me/drawing-scans` and opens
+the drawing on the printed revision, whose page says whether it is current.
+
+A scan is decided exactly as the register decides a read: `drawing:view` on the register as a whole
+(no trade and no area), in the reader's database scope, with the grant on the revision. So whoever
+can open the print's drawing can check the print, a suspended company included; the route is marked
+`@ReadByPost()` for that. It also needs a signed-in person (ledger L-033) and the drawings switched
+on. An unknown code and one that is not the reader's get the same 404. A permitted scan is a `qr.scanned` audit entry; any other is a
+`qr.verification_failed` security event, which never carries the token. The web edge masks the token
+in what it logs (`infra/edge/Caddyfile`): an error about a request logs its address, and signing in
+takes `/q/<token>` along as `return_to`.
+
+| Symptom                               | Cause and fix                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A scan answers 404 for a known person | Find `qr.verification_failed`: `unknown` is not our code, `denied` is no access.         |
+| A code printed before this slice      | It holds the drawing's full address and still opens it after sign-in.                    |
+
 ## Run and test
 
 ```sh
