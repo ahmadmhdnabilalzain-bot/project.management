@@ -18,6 +18,8 @@ import { OTHER_ORGANISATION_ID, TEST_ORGANISATION_ID, TEST_PROJECT } from './fak
 
 export const settings = (changes: Partial<SiteSettingsResponse> = {}): SiteSettingsResponse => ({
   projectId: TEST_PROJECT.projectId,
+  mayChange: true,
+  severalMainContractors: false,
   timeZone: 'Asia/Dubai',
   submitDueTime: '18:00',
   overdueAlertTime: '20:00',
