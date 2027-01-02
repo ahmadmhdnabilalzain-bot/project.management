@@ -16,6 +16,9 @@ Design: [`docs/design/payroll.md`](../../../../../docs/design/payroll.md). The a
 | `pay-run.service.ts`    | Reading a run, and taking a step, both audited             |
 | `pay-run.steps.ts`      | Who may take which step, without a database                |
 | `pay-run.actor.ts`      | The person and company a request acts for                  |
+| `pay-profile.*`         | Pay terms: revisions, the sealed wage, list and save       |
+| `pay-calculation.*`     | A month from terms and gate records; `days.ts` is pure     |
+| `pay-rules.ts`          | The figures of a month from the released labour pack       |
 | `payroll.module.ts`     | The switchable part `payroll`, which needs staff documents |
 
 ## Routes and who takes each step
@@ -28,7 +31,16 @@ All are company routes under `/v1/organisations/{organisationId}/pay-runs/{month
 | `POST submit`                 | `payroll:prepare` | Contractor HR (payroll)                                 |
 | `POST approve`, `POST return` | `payroll:approve` | Finance manager                                         |
 
-Nothing creates a run yet: that needs the pay profiles and day records of later slices.
+Pay terms and the calculation:
+
+| Route                                | Permission        |
+| ------------------------------------ | ----------------- |
+| `GET pay-profiles`                   | `payroll:view`    |
+| `PUT pay-profiles/{workerId}`        | `payroll:prepare` |
+| `POST pay-runs/{month}/calculate`    | `payroll:prepare` |
+
+A suspended company gets none of the three. A working day without a gate record blocks its line:
+leave and confirmed absences arrive with later slices.
 
 ## Rules to keep
 
@@ -37,6 +49,8 @@ Nothing creates a run yet: that needs the pay profiles and day records of later 
 - A company pays only workers it both holds and employs. The database refuses any other.
 - One run for each company and month. Its lines are replaced while it is `draft` or `calculated`,
   and frozen after that, in the database as well. The database also holds the order of the states.
+- Pay terms are only added, never edited. Whoever added terms of a person on the run since its
+  month began does not approve it.
 - Who worked out or submitted a run does not approve it. The service refuses it, and so does the
   database (`pay_run_second_person`).
 - Erasing a person destroys their key: their line stays and its figures can no longer be read.
@@ -45,6 +59,9 @@ Nothing creates a run yet: that needs the pay profiles and day records of later 
 
 | Seen                                   | Look at                                            |
 | -------------------------------------- | -------------------------------------------------- |
+| `PAY_RULES_UNVERIFIED`                 | Production, and the labour pack is not checked yet |
+| A line blocked `day_unaccounted`       | No gate record for a working day of that worker    |
+| `PAY_RUN_TOO_MANY_RECORDS`             | `SWIPES_PER_PROJECT` in `pay-calculation.service`  |
 | `PayRunError` with `reason`            | `pay-run.errors.ts`; `workerIds` names the workers |
 | Constraint `pay_run_closed`, `_frozen` | The run moved on; lines are no longer written      |
 | `PAY_RUN_*` problem code               | `pay-run.steps.ts`: the state or the person        |
