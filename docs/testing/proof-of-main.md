@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 18 of the 174 slices of release 1.**
+**Proven: 20 of the 174 slices of release 1.**
 
-**Rows:** 20 passed, 0 failed, 42 not proven.
+**Rows:** 22 passed, 0 failed, 40 not proven.
 
 ## How the product is run
 
@@ -57,7 +57,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-CON | Client writes a main contract and a consultancy, the contractor a subcontract. What each party is sent, over the register and every record: client its two sums, contractor project manager and quantity surveyor their two, consultants, document controllers and site engineer none, a person without a seat sees no register. EN 1440. Left: AR and 390 with contracts on screen, contract parties and dates | not proven | `6c61d5f` | - |
 | P-PTY | Party catalogue and appointment tests pass; client, consultant, contractor and subcontractor created through the product | not proven | `6c61d5f` | - |
 | P-MG | The contract money wall holds in the answers of the routes (see P-CON). Left: money typed into free text | not proven | `6c61d5f` | - |
-| P-CAL | Calendar unit tests pass; meetings and reply dates of the walk use it. Left: a holiday moved in the running app | not proven | `6c61d5f` | - |
+| P-CAL | An operator adds a holiday with the command of the runbook (dry run, then execute) and removes it again; the meeting generated on that date is marked to move. Calendar unit tests pass | passed | `2b20d87c` | yes |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` | - |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` | - |
 | L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` | - |
@@ -82,7 +82,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M05-1a | Raised on a phone without a signal with two photos, kept on the device and sent when the signal returned; a draft survives a reload. Seen, dated, cleared, sent back, cleared again and confirmed; escalated; handed to another company. Each party opens it as its role allows; outsiders are told it is not found. English, and Arabic at 390. Open: F-10; a person without the right to see blockers reads "could not be loaded" on the record (corrected in #578) | passed | `2b20d87c` | yes |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` | - |
 | M06-1a | Contractor project manager changes the settings (others read only; a write by the site engineer is refused); site engineer types a weather day with its reason; the limit marks it; client and consultant read it in Arabic at 390; an outsider has no menu entry. The day is typed by hand: the weather feed is not set up | passed | `2b20d87c` | yes |
-| M06-2a | Consultant makes a weekly series; the meeting is numbered; invited client and contractor managers see it; document controllers without the right see none. EN 1440. Left: agenda, move, cancel, holiday shift, .ics file | not proven | `6c61d5f` | - |
+| M06-2a | Weekly series made on screen and numbered; agenda item added and agenda issued; meeting moved with a reason; calendar file downloaded with the new time; cancelling makes the next meeting with the next number; a meeting on a new holiday says it falls on a day off. Invited companies read it and may not cancel; a company not invited gets not found. English, and Arabic at 390 | passed | `2b20d87c` | yes |
 | M07-1 | Through the routes: site engineer raises, answers the checklist, sends with a time; consultant accepts, answers their items and approves. A draft is read by the contractor alone; the client reads status and result with no free text; document controllers and quantity surveyor are refused. No screen yet. Left: rejection and new attempt, comment actions, cancel, proposed times. Screens walked draft to result on the package `572b9ebf`. Stays not proven until the follow-up (W2) of the automatic reviewer's faults on #559 is merged. Arabic 390: register, new request and record | not proven | `6c61d5f` | - |
 | M09-1 | A library: widget definitions and catalogue lint. Package tests pass (93); no screen or route of the running app uses it yet | not proven | `6c61d5f` | - |
 | M09-2 | A library of charts and widget states. Package tests pass (142); no screen of the running app uses it yet | not proven | `6c61d5f` | - |
