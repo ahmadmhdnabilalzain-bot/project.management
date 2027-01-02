@@ -15,6 +15,7 @@ import type {
   Talk,
   Topic,
 } from './training.contract.js';
+import { topicsSeenBy } from './topic-visibility.js';
 import { refusedAsTrainingError, TrainingError } from './training.errors.js';
 import { tbtAttendance, tbtSessions, tbtTopics } from './training.schema.js';
 import {
@@ -60,7 +61,14 @@ export class TalkService {
           contentVersion: tbtTopics.contentVersion,
         })
         .from(tbtTopics)
-        .where(afterCursor(tbtTopics.id, cursor, eq(tbtTopics.tenantId, caller.tenantId)))
+        .where(
+          afterCursor(
+            tbtTopics.id,
+            cursor,
+            eq(tbtTopics.tenantId, caller.tenantId),
+            topicsSeenBy(caller, projectId),
+          ),
+        )
         .orderBy(oldestFirst(tbtTopics.id))
         .limit(limit + 1),
     );
@@ -74,9 +82,13 @@ export class TalkService {
   ): Promise<Topic> {
     const id = randomUUID();
     await refusedAsTrainingError(() =>
-      tx
-        .insert(tbtTopics)
-        .values({ ...input, id, tenantId: caller.tenantId, createdBy: caller.userId }),
+      tx.insert(tbtTopics).values({
+        ...input,
+        id,
+        tenantId: caller.tenantId,
+        ownerOrgId: caller.orgId,
+        createdBy: caller.userId,
+      }),
     );
     await this.audit(tx, caller, 'tbt.topic_created', 'tbt_topic', id, input);
     return { id, ...input };
@@ -115,6 +127,7 @@ export class TalkService {
           eq(tbtTopics.tenantId, caller.tenantId),
           eq(tbtTopics.id, input.topicId),
           eq(tbtTopics.language, input.language),
+          topicsSeenBy(caller, projectId),
         ),
       );
     if (topic === undefined) throw new TrainingError('TOPIC_UNKNOWN');

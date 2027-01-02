@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { inductionStatusChangedV1 } from '@pm/contracts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
-import { addDays, civilDate } from '../../platform/calendar/civil-date.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { Outbox } from '../../platform/events/outbox.js';
-import type { RecordGrantService } from '../../platform/grants/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
+import { type EntryDependencies, writeEntry } from './induction-entry.js';
 import type {
+  Corrected,
+  CorrectResultRequest,
   CreateInductionRequest,
   Induction,
   ListQuery,
@@ -31,14 +30,12 @@ import {
   type TrainingCaller,
   trainingScope,
 } from './training.shared.js';
-import { RESULT_RECORD_TYPE, TRAINING_SERIES } from './vocabulary.js';
+import { TRAINING_SERIES } from './vocabulary.js';
 
-export interface InductionDependencies {
+export interface InductionDependencies extends EntryDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly audit: Pick<AuditWriter, 'record'>;
-  readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
-  readonly outbox: Pick<Outbox, 'emit'>;
   readonly now?: () => Date;
 }
 
@@ -112,7 +109,7 @@ export class InductionService {
     sessionId: string,
     { results }: RecordResultsRequest,
   ): Promise<Recorded> {
-    const session = await this.lockOwn(tx, caller, projectId, sessionId);
+    const session = await this.lockOwnOpen(tx, caller, projectId, sessionId);
     assertHeld(session.heldOn, this.deps.now?.() ?? new Date());
     const deployed = await requireDeployed(
       tx,
@@ -120,45 +117,9 @@ export class InductionService {
       session.heldOn,
       results.map((row) => row.workerId),
     );
-    const validUntil = addDays(civilDate(session.heldOn), session.validForDays);
     for (const { workerId, result } of results) {
-      const id = randomUUID();
       const employerOrgId = deployed.get(workerId)?.employerOrgId ?? caller.orgId;
-      const validTo = result === 'passed' ? validUntil : null;
-      // No RETURNING: the row is not readable before its originator grant.
-      await refusedAsTrainingError(() =>
-        tx.insert(inductionResults).values({
-          id,
-          tenantId: caller.tenantId,
-          projectId,
-          ownerOrgId: caller.orgId,
-          sessionId,
-          workerId,
-          employerOrgId,
-          result,
-          validUntil: validTo,
-          recordedBy: caller.userId,
-        }),
-      );
-      await this.deps.grants.grant(tx, caller, {
-        recordType: RESULT_RECORD_TYPE,
-        recordId: id,
-        orgId: caller.orgId,
-        grantRole: 'originator',
-      });
-      await this.deps.outbox.emit(tx, inductionStatusChangedV1, {
-        aggregateId: id,
-        aggregateVersion: 1,
-        projectId,
-        actor: { type: 'user', id: caller.userId },
-        payload: {
-          worker_id: workerId,
-          holder_org_id: caller.orgId,
-          employer_org_id: employerOrgId,
-          status: result,
-          valid_to: validTo,
-        },
-      });
+      await writeEntry(this.deps, tx, caller, { session, workerId, employerOrgId, result });
     }
     await tx
       .update(inductionSessions)
@@ -171,6 +132,61 @@ export class InductionService {
       recorded: results.length,
     });
     return { sessionId, recorded: results.length };
+  }
+
+  /**
+   * A wrong entry is replaced by a new one that says why, in a closed session too: nothing that
+   * was recorded changes.
+   */
+  async correctIn(
+    tx: TenantTransaction,
+    caller: TrainingCaller,
+    projectId: string,
+    { sessionId, resultId }: { readonly sessionId: string; readonly resultId: string },
+    { result, reason }: CorrectResultRequest,
+  ): Promise<Corrected> {
+    const session = await this.lockOwn(tx, caller, projectId, sessionId);
+    const [original] = await tx
+      .select({
+        workerId: inductionResults.workerId,
+        employerOrgId: inductionResults.employerOrgId,
+      })
+      .from(inductionResults)
+      .where(
+        and(
+          ...inProject(inductionResults, caller, projectId),
+          eq(inductionResults.sessionId, sessionId),
+          eq(inductionResults.id, resultId),
+        ),
+      );
+    if (original === undefined) throw new TrainingError('RESULT_NOT_FOUND');
+    const correction = { correctsId: resultId, reason };
+    const id = await writeEntry(this.deps, tx, caller, {
+      session,
+      ...original,
+      result,
+      correction,
+    });
+    await this.audit(tx, caller, 'induction.corrected', 'induction_result', id, {
+      correctsId: resultId,
+    });
+    return { id, correctsId: resultId };
+  }
+
+  async closeIn(
+    tx: TenantTransaction,
+    caller: TrainingCaller,
+    projectId: string,
+    sessionId: string,
+  ): Promise<Induction> {
+    const session = await this.lockOwnOpen(tx, caller, projectId, sessionId);
+    if (session.resultCount === 0) throw new TrainingError('NO_ATTENDEES');
+    const closed = { status: 'closed', rowVersion: session.rowVersion + 1 } as const;
+    await tx.update(inductionSessions).set(closed).where(eq(inductionSessions.id, sessionId));
+    await this.audit(tx, caller, 'induction.closed', 'induction_session', sessionId, {
+      ref: session.ref,
+    });
+    return inductionOf(caller, { ...session, ...closed });
   }
 
   async listResults(
@@ -187,6 +203,8 @@ export class InductionService {
           employerOrgId: inductionResults.employerOrgId,
           result: inductionResults.result,
           validUntil: inductionResults.validUntil,
+          correctsId: inductionResults.correctsId,
+          reason: inductionResults.reason,
         })
         .from(inductionResults)
         .where(
@@ -203,6 +221,18 @@ export class InductionService {
     return pageOf(rows as ResultRow[], limit);
   }
 
+  private async lockOwnOpen(
+    tx: TenantTransaction,
+    caller: TrainingCaller,
+    projectId: string,
+    sessionId: string,
+  ): Promise<InductionRow> {
+    const session = await this.lockOwn(tx, caller, projectId, sessionId);
+    if (session.status === 'closed') throw new TrainingError('INDUCTION_SESSION_CLOSED');
+    return session;
+  }
+
+  /** Locks the session, so that closing and recording cannot pass each other. */
   private async lockOwn(
     tx: TenantTransaction,
     caller: TrainingCaller,
@@ -253,5 +283,6 @@ const inductionOf = (caller: TrainingCaller, row: InductionRow): Induction => ({
   locationNodeId: row.locationNodeId,
   ownerOrgId: row.ownerOrgId,
   presenterUserId: row.presenterUserId,
+  status: row.status as Induction['status'],
   peopleCount: countSeenBy(caller, row.ownerOrgId, row.resultCount),
 });

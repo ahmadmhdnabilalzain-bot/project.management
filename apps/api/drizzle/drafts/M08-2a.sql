@@ -8,11 +8,14 @@ CREATE TABLE "induction_results" (
 	"employer_org_id" uuid NOT NULL,
 	"result" text NOT NULL,
 	"valid_until" date,
+	"corrects_id" uuid,
+	"reason" text,
 	"assurance" text DEFAULT 'presenter_asserted' NOT NULL,
 	"recorded_by" uuid NOT NULL,
 	"recorded_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "induction_results_person_uq" UNIQUE("tenant_id","session_id","worker_id"),
+	CONSTRAINT "induction_results_entry_uq" UNIQUE("tenant_id","session_id","worker_id","id"),
 	CONSTRAINT "induction_results_project_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "induction_results_correction_reason" CHECK (("induction_results"."corrects_id" is null) = ("induction_results"."reason" is null)),
 	CONSTRAINT "induction_results_result_valid" CHECK ("induction_results"."result" in ('passed', 'failed', 'attended')),
 	CONSTRAINT "induction_results_assurance_valid" CHECK ("induction_results"."assurance" in ('presenter_asserted')),
 	CONSTRAINT "induction_results_validity" CHECK (("induction_results"."result" = 'passed') = ("induction_results"."valid_until" is not null))
@@ -34,9 +37,11 @@ CREATE TABLE "induction_sessions" (
 	"content_version" integer NOT NULL,
 	"result_count" integer DEFAULT 0 NOT NULL,
 	"valid_for_days" integer NOT NULL,
+	"status" text DEFAULT 'planned' NOT NULL,
 	CONSTRAINT "induction_sessions_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "induction_sessions_language_valid" CHECK ("induction_sessions"."language" in ('en', 'ar')),
-	CONSTRAINT "induction_sessions_validity" CHECK ("induction_sessions"."valid_for_days" between 1 and 1825)
+	CONSTRAINT "induction_sessions_validity" CHECK ("induction_sessions"."valid_for_days" between 1 and 1825),
+	CONSTRAINT "induction_sessions_status_valid" CHECK ("induction_sessions"."status" in ('planned', 'closed'))
 );
 --> statement-breakpoint
 ALTER TABLE "induction_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -97,12 +102,13 @@ ALTER TABLE "tbt_sessions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "tbt_topics" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
+	"owner_org_id" uuid,
 	"title" text NOT NULL,
 	"language" text NOT NULL,
 	"content_version" integer NOT NULL,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "tbt_topics_version_uq" UNIQUE("tenant_id","title","language","content_version"),
+	CONSTRAINT "tbt_topics_version_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","owner_org_id","title","language","content_version"),
 	CONSTRAINT "tbt_topics_tenant_id_uq" UNIQUE("tenant_id","id"),
 	CONSTRAINT "tbt_topics_language_valid" CHECK ("tbt_topics"."language" in ('en', 'ar'))
 );
@@ -110,6 +116,7 @@ CREATE TABLE "tbt_topics" (
 ALTER TABLE "tbt_topics" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "induction_results" ADD CONSTRAINT "induction_results_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "induction_results" ADD CONSTRAINT "induction_results_session_fk" FOREIGN KEY ("tenant_id","project_id","session_id","owner_org_id") REFERENCES "public"."induction_sessions"("tenant_id","project_id","id","owner_org_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "induction_results" ADD CONSTRAINT "induction_results_corrects_fk" FOREIGN KEY ("tenant_id","session_id","worker_id","corrects_id") REFERENCES "public"."induction_results"("tenant_id","session_id","worker_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "induction_sessions" ADD CONSTRAINT "induction_sessions_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "induction_sessions" ADD CONSTRAINT "induction_sessions_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "person_induction_state" ADD CONSTRAINT "person_induction_state_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -119,6 +126,8 @@ ALTER TABLE "tbt_sessions" ADD CONSTRAINT "tbt_sessions_tenant_id_tenants_id_fk"
 ALTER TABLE "tbt_sessions" ADD CONSTRAINT "tbt_sessions_topic_fk" FOREIGN KEY ("tenant_id","topic_id") REFERENCES "public"."tbt_topics"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "tbt_sessions" ADD CONSTRAINT "tbt_sessions_location_fk" FOREIGN KEY ("tenant_id","project_id","location_node_id") REFERENCES "public"."location_nodes"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "tbt_topics" ADD CONSTRAINT "tbt_topics_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "induction_results_person_uq" ON "induction_results" USING btree ("tenant_id","session_id","worker_id") WHERE "induction_results"."corrects_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX "induction_results_corrected_once_uq" ON "induction_results" USING btree ("tenant_id","corrects_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "induction_results" AS PERMISSIVE FOR ALL TO "pm_app" USING ("induction_results"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "induction_results"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("induction_results"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "induction_results"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "induction_results" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("induction_results"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     and "induction_results"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
@@ -137,6 +146,7 @@ CREATE POLICY "grt_writer_delete" ON "induction_results" AS RESTRICTIVE FOR DELE
 CREATE POLICY "induction_results_holder_insert" ON "induction_results" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "induction_results_holder_update" ON "induction_results" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "induction_results_holder_delete" ON "induction_results" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "induction_results_holder_read" ON "induction_results" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "induction_sessions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("induction_sessions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "induction_sessions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("induction_sessions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "induction_sessions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "induction_sessions_holder_insert" ON "induction_sessions" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("induction_sessions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "induction_sessions_holder_update" ON "induction_sessions" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("induction_sessions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
@@ -159,6 +169,7 @@ CREATE POLICY "grt_writer_delete" ON "person_induction_state" AS RESTRICTIVE FOR
 CREATE POLICY "person_induction_state_holder_insert" ON "person_induction_state" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "person_induction_state_holder_update" ON "person_induction_state" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "person_induction_state_holder_delete" ON "person_induction_state" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "person_induction_state_holder_read" ON "person_induction_state" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "tbt_attendance" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tbt_attendance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tbt_attendance"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tbt_attendance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tbt_attendance"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "tbt_attendance" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("tbt_attendance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     and "tbt_attendance"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
@@ -177,6 +188,7 @@ CREATE POLICY "grt_writer_delete" ON "tbt_attendance" AS RESTRICTIVE FOR DELETE 
 CREATE POLICY "tbt_attendance_holder_insert" ON "tbt_attendance" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tbt_attendance_holder_update" ON "tbt_attendance" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tbt_attendance_holder_delete" ON "tbt_attendance" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "tbt_attendance_holder_read" ON "tbt_attendance" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "tbt_sessions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("tbt_sessions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tbt_sessions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("tbt_sessions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tbt_sessions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tbt_sessions_holder_insert" ON "tbt_sessions" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("tbt_sessions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tbt_sessions_holder_update" ON "tbt_sessions" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ("tbt_sessions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
@@ -196,7 +208,7 @@ ALTER TABLE "induction_sessions" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "induction_sessions" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("result_count", "row_version") ON "induction_sessions" TO "pm_app";
+GRANT UPDATE ("result_count", "status", "row_version") ON "induction_sessions" TO "pm_app";
 --> statement-breakpoint
 ALTER TABLE "tbt_attendance" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
@@ -216,7 +228,4 @@ SELECT public.grt_declare_table('person_induction_state'::regclass, 'person_indu
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "person_induction_state" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("employer_org_id", "ok", "valid_until", "computed_at", "row_version") ON "person_induction_state" TO "pm_app";--> statement-breakpoint
-CREATE POLICY "tbt_attendance_holder_read" ON "tbt_attendance" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "induction_results_holder_read" ON "induction_results" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "person_induction_state_holder_read" ON "person_induction_state" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+GRANT UPDATE ("employer_org_id", "ok", "valid_until", "computed_at", "row_version") ON "person_induction_state" TO "pm_app";

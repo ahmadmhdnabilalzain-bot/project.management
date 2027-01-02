@@ -36,9 +36,20 @@ const PROBLEMS = {
   NO_ATTENDEES: {
     code: PROBLEM_CODES.validationFailed,
     status: 422,
-    detail: 'A talk with nobody recorded cannot be closed.',
+    detail: 'A session with nobody recorded cannot be closed.',
   },
   TALK_CLOSED: conflict('The talk is closed.'),
+  INDUCTION_SESSION_CLOSED: {
+    code: PROBLEM_CODES.inductionSessionClosed,
+    status: 409,
+    detail: 'The induction session is closed. Correct an entry with a new one and a reason.',
+  },
+  RESULT_NOT_FOUND: {
+    code: PROBLEM_CODES.notFound,
+    status: 404,
+    detail: 'The requested resource was not found.',
+  },
+  ALREADY_CORRECTED: conflict('This entry has been corrected already: correct the newer one.'),
   ALREADY_RECORDED: conflict('One of these people is already recorded for this session.'),
   TOPIC_EXISTS: conflict('This version of the topic is already in the library.'),
 } as const satisfies Record<string, Problem>;
@@ -59,6 +70,7 @@ export class TrainingError extends DomainError {
 const CONSTRAINT_REASONS: Readonly<Record<string, TrainingReason>> = {
   tbt_attendance_person_uq: 'ALREADY_RECORDED',
   induction_results_person_uq: 'ALREADY_RECORDED',
+  induction_results_corrected_once_uq: 'ALREADY_CORRECTED',
   tbt_topics_version_uq: 'TOPIC_EXISTS',
   tbt_sessions_location_fk: 'LOCATION_UNKNOWN',
   induction_sessions_location_fk: 'LOCATION_UNKNOWN',

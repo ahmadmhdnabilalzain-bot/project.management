@@ -8,9 +8,15 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { InductionService } from './induction.service.js';
 import { runOnce } from './training.command.js';
 import {
+  closeInductionRoute,
+  correctResultRequestSchema,
+  type CorrectResultRequest,
+  correctResultRoute,
   createInductionRequestSchema,
   type CreateInductionRequest,
   createInductionRoute,
+  INDUCTION_CLOSE_PATH,
+  INDUCTION_CORRECTIONS_PATH,
   INDUCTION_RESULTS_PATH,
   INDUCTIONS_PATH,
   listInductionsRoute,
@@ -63,7 +69,7 @@ export class InductionController {
   }
 
   @Route(recordResultsRoute)
-  @RequirePermission('tbt:edit', inductionResource)
+  @RequirePermission('tbt:record_attendance', inductionResource)
   record(
     @CurrentPrincipal() principal: RequestPrincipal,
     @Req() request: FastifyRequest,
@@ -77,6 +83,43 @@ export class InductionController {
       this.idempotency,
       { ...command, routeTemplate: INDUCTION_RESULTS_PATH, status: 200 },
       (tx) => this.service.recordResultsIn(tx, principal, projectId, sessionId, body),
+    );
+  }
+
+  @Route(closeInductionRoute)
+  @RequirePermission('tbt:edit', inductionResource)
+  close(
+    @CurrentPrincipal() principal: RequestPrincipal,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', uuid) projectId: string,
+    @Param('sessionId', uuid) sessionId: string,
+  ) {
+    const command = { principal, request, reply, projectId, pathParams: { sessionId } };
+    return runOnce(
+      this.idempotency,
+      { ...command, routeTemplate: INDUCTION_CLOSE_PATH, status: 200 },
+      (tx) => this.service.closeIn(tx, principal, projectId, sessionId),
+    );
+  }
+
+  @Route(correctResultRoute)
+  @RequirePermission('tbt:record_attendance', inductionResource)
+  correct(
+    @CurrentPrincipal() principal: RequestPrincipal,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', uuid) projectId: string,
+    @Param('sessionId', uuid) sessionId: string,
+    @Param('resultId', uuid) resultId: string,
+    @Body(new ZodValidationPipe(correctResultRequestSchema)) body: CorrectResultRequest,
+  ) {
+    const ids = { sessionId, resultId };
+    const command = { principal, request, reply, projectId, pathParams: ids };
+    return runOnce(
+      this.idempotency,
+      { ...command, routeTemplate: INDUCTION_CORRECTIONS_PATH, status: 201 },
+      (tx) => this.service.correctIn(tx, principal, projectId, ids, body),
     );
   }
 

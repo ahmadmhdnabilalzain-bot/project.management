@@ -19,6 +19,9 @@ export const TALK_CLOSE_PATH = `${TALKS_PATH}/{sessionId}/close`;
 export const INDUCTIONS_PATH = '/v1/projects/{projectId}/induction-sessions';
 export const INDUCTION_RESULTS_PATH = `${INDUCTIONS_PATH}/{sessionId}/results`;
 
+export const INDUCTION_CLOSE_PATH = `${INDUCTIONS_PATH}/{sessionId}/close`;
+export const INDUCTION_CORRECTIONS_PATH = `${INDUCTION_RESULTS_PATH}/{resultId}/corrections`;
+
 export const uuidParamSchema = z.uuid();
 const language = z.enum(LANGUAGES);
 const title = z
@@ -98,6 +101,7 @@ export const inductionSchema = z.strictObject({
   ...sessionShape,
   contentVersion: z.number().int(),
   validForDays: z.number().int(),
+  status: z.enum(TALK_STATUSES),
 });
 export type Induction = z.infer<typeof inductionSchema>;
 
@@ -133,8 +137,20 @@ export const resultRowSchema = z.strictObject({
   ...attendanceRowSchema.shape,
   result: z.enum(INDUCTION_RESULTS),
   validUntil: z.iso.date().nullable(),
+  /** Set on a correction: the entry it replaces, and why. */
+  correctsId: z.uuid().nullable(),
+  reason: z.string().nullable(),
 });
 export type ResultRow = z.infer<typeof resultRowSchema>;
+
+export const correctResultRequestSchema = z.strictObject({
+  result: z.enum(INDUCTION_RESULTS),
+  reason: z.string().trim().min(1).max(500),
+});
+export type CorrectResultRequest = z.infer<typeof correctResultRequestSchema>;
+
+export const correctedSchema = z.strictObject({ id: z.uuid(), correctsId: z.uuid() });
+export type Corrected = z.infer<typeof correctedSchema>;
 
 const page = <T extends z.ZodType>(item: T) =>
   z.strictObject({
@@ -149,7 +165,9 @@ const problem = (description: string) => ({
 });
 const refused = {
   404: problem('No such project or session for your organisation.'),
-  409: problem('CONFLICT: the talk is closed, or the person or topic is already recorded.'),
+  409: problem(
+    'INDUCTION_SESSION_CLOSED, or CONFLICT: the talk is closed, or the person, topic or correction is already recorded.',
+  ),
   422: problem('REFERENCE_INVALID (topic, location, worker), or there is nobody to close on.'),
 };
 const tags = ['hse'];
@@ -237,6 +255,21 @@ export const listResultsRoute = get(
   page(resultRowSchema),
 );
 
+export const closeInductionRoute = post(
+  'closeInductionSession',
+  INDUCTION_CLOSE_PATH,
+  'Close an induction session',
+  200,
+  inductionSchema,
+);
+export const correctResultRoute = post(
+  'correctInductionResult',
+  INDUCTION_CORRECTIONS_PATH,
+  'Correct an induction result with a new entry and a reason',
+  201,
+  correctedSchema,
+);
+
 export const TRAINING_ROUTES = [
   listTopicsRoute,
   createTopicRoute,
@@ -249,4 +282,6 @@ export const TRAINING_ROUTES = [
   createInductionRoute,
   recordResultsRoute,
   listResultsRoute,
+  closeInductionRoute,
+  correctResultRoute,
 ] as const;

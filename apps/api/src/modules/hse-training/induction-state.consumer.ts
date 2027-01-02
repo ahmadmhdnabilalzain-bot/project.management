@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { inductionStatusChangedV1 } from '@pm/contracts';
-import { and, eq, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -8,7 +8,7 @@ import type { ConsumerDefinition } from '../../platform/events/consumers/define-
 import { inboxJobStore, markHandled } from '../../platform/events/consumers/inbox-job-store.js';
 import { defineOutsideEffectConsumer } from '../../platform/events/consumers/outside-effect.js';
 import type { RecordGrantService } from '../../platform/grants/index.js';
-import { inductionResults, personInductionStates } from './training.schema.js';
+import { inductionResults, inductionSessions, personInductionStates } from './training.schema.js';
 import { trainingScope } from './training.shared.js';
 import { STATE_RECORD_TYPE } from './vocabulary.js';
 
@@ -82,17 +82,7 @@ export async function refreshState(
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`${STATE_RECORD_TYPE}:${projectId}:${workerId}`}, 0))`,
   );
-  const [passed] = await tx
-    .select({ validUntil: max(inductionResults.validUntil) })
-    .from(inductionResults)
-    .where(
-      and(
-        eq(inductionResults.projectId, projectId),
-        eq(inductionResults.workerId, workerId),
-        eq(inductionResults.ownerOrgId, holderOrgId),
-      ),
-    );
-  const validUntil = passed?.validUntil ?? null;
+  const validUntil = await latestValidUntil(tx, { projectId, holderOrgId, workerId });
   const ok = validUntil !== null && validUntil >= dubaiDateOf(now);
   const updated = await tx
     .update(personInductionStates)
@@ -131,4 +121,36 @@ export async function refreshState(
     orgId: holderOrgId,
     grantRole: 'originator',
   });
+}
+
+/**
+ * What the holder's latest pass or fail says: a later fail ends an earlier pass. "Latest" is by the
+ * day of the session, then by when the session was planned, then by entry: so a correction counts
+ * in place of its entry and never over a later session.
+ */
+async function latestValidUntil(
+  tx: TenantTransaction,
+  { projectId, holderOrgId, workerId }: Pick<Input, 'projectId' | 'holderOrgId' | 'workerId'>,
+): Promise<string | null> {
+  const [latest] = await tx
+    .select({ validUntil: inductionResults.validUntil })
+    .from(inductionResults)
+    .innerJoin(inductionSessions, eq(inductionSessions.id, inductionResults.sessionId))
+    .where(
+      and(
+        eq(inductionResults.projectId, projectId),
+        eq(inductionResults.workerId, workerId),
+        eq(inductionResults.ownerOrgId, holderOrgId),
+        inArray(inductionResults.result, ['passed', 'failed']),
+      ),
+    )
+    .orderBy(
+      desc(inductionSessions.heldOn),
+      desc(inductionSessions.createdAt),
+      // Within a session a correction is newer than what it corrects.
+      desc(inductionResults.recordedAt),
+      desc(inductionResults.id),
+    )
+    .limit(1);
+  return latest?.validUntil ?? null;
 }

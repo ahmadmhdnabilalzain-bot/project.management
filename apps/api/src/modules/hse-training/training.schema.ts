@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../platform/database/schema/common.js';
@@ -101,6 +102,8 @@ export const tbtTopics = pgTable(
   {
     id: uuid('id').primaryKey(),
     tenantId: tenantIdColumn(),
+    /** The company that added the topic; none for a shipped one. */
+    ownerOrgId: uuid('owner_org_id'),
     title: text('title').notNull(),
     language: text('language').notNull(),
     contentVersion: integer('content_version').notNull(),
@@ -110,12 +113,10 @@ export const tbtTopics = pgTable(
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId}`;
     return [
-      unique('tbt_topics_version_uq').on(
-        table.tenantId,
-        table.title,
-        table.language,
-        table.contentVersion,
-      ),
+      // Per company, so that a refusal tells nobody about another company's library.
+      unique('tbt_topics_version_uq')
+        .on(table.tenantId, table.ownerOrgId, table.title, table.language, table.contentVersion)
+        .nullsNotDistinct(),
       unique('tbt_topics_tenant_id_uq').on(table.tenantId, table.id),
       check('tbt_topics_language_valid', inList(table.language, LANGUAGES)),
       pgPolicy('tenant_isolation', {
@@ -166,6 +167,7 @@ export const inductionSessions = pgTable(
     resultCount: integer('result_count').notNull().default(0),
     /** A setting of the project, given when the session is planned: not a legal value. */
     validForDays: integer('valid_for_days').notNull(),
+    status: text('status').notNull().default('planned'),
   },
   (table) => [
     foreignKey({
@@ -181,6 +183,7 @@ export const inductionSessions = pgTable(
     ),
     check('induction_sessions_language_valid', inList(table.language, LANGUAGES)),
     check('induction_sessions_validity', sql`${table.validForDays} between 1 and 1825`),
+    check('induction_sessions_status_valid', inList(table.status, TALK_STATUSES)),
     projectScope(table),
     ...holderWrites('induction_sessions', table.ownerOrgId),
   ],
@@ -227,6 +230,9 @@ export const inductionResults = pgTable(
     employerOrgId: uuid('employer_org_id').notNull(),
     result: text('result').notNull(),
     validUntil: date('valid_until'),
+    /** The entry this one corrects, and why. An entry is never changed. */
+    correctsId: uuid('corrects_id'),
+    reason: text('reason'),
     assurance: text('assurance').notNull().default('presenter_asserted'),
     recordedBy: uuid('recorded_by').notNull(),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
@@ -242,7 +248,27 @@ export const inductionResults = pgTable(
         inductionSessions.ownerOrgId,
       ],
     }),
-    unique('induction_results_person_uq').on(table.tenantId, table.sessionId, table.workerId),
+    uniqueIndex('induction_results_person_uq')
+      .on(table.tenantId, table.sessionId, table.workerId)
+      .where(sql`${table.correctsId} is null`),
+    // An entry is corrected once; a second correction corrects the correction.
+    uniqueIndex('induction_results_corrected_once_uq').on(table.tenantId, table.correctsId),
+    unique('induction_results_entry_uq').on(
+      table.tenantId,
+      table.sessionId,
+      table.workerId,
+      table.id,
+    ),
+    // A correction is of the same worker in the same session.
+    foreignKey({
+      name: 'induction_results_corrects_fk',
+      columns: [table.tenantId, table.sessionId, table.workerId, table.correctsId],
+      foreignColumns: [table.tenantId, table.sessionId, table.workerId, table.id],
+    }),
+    check(
+      'induction_results_correction_reason',
+      sql`(${table.correctsId} is null) = (${table.reason} is null)`,
+    ),
     unique('induction_results_project_uq').on(table.tenantId, table.projectId, table.id),
     check('induction_results_result_valid', inList(table.result, INDUCTION_RESULTS)),
     check('induction_results_assurance_valid', inList(table.assurance, ASSURANCES)),

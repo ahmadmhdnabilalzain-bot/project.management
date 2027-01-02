@@ -87,6 +87,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyRequired]: 'Idempotency Key Required',
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
+  [PROBLEM_CODES.inductionSessionClosed]: 'Induction Session Closed',
   [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
   [PROBLEM_CODES.tenderNotDraft]: 'Tender Is Not a Draft',
   [PROBLEM_CODES.tenderPackageEmpty]: 'Tender Package Incomplete',
