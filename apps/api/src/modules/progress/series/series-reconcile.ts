@@ -8,7 +8,7 @@ import { errorClassName } from '../../../platform/events/consumers/error-sanitis
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
-import { forEachProject } from '../project-pass.js';
+import { forEachProject } from '../../../platform/jobs/project-pass.js';
 import { type LeafRebuild, rebuildLeaf } from './series-build.js';
 import { SeriesRepository } from './series.repository.js';
 

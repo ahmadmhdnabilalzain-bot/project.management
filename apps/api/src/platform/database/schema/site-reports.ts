@@ -30,6 +30,7 @@ import {
   DSR_EQUIPMENT_STATUSES,
   DSR_NOTE_KINDS,
   DSR_BLOCKER_ROLES,
+  DSR_GAP_AUDIENCES,
   DSR_VISITOR_LIMITS,
   PARTY_CLASSES,
   MAX_DSR_EQUIPMENT_QUANTITY,
@@ -915,5 +916,43 @@ export const dsrAmendments = pgTable(
       to: 'pm_app',
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
+  ],
+).enableRLS();
+
+/**
+ * A working day a company's report was found missing on, and whom that was told to: one row each, so
+ * the hourly job tells it once. Ids and days only.
+ */
+export const dsrGaps = pgTable(
+  'dsr_gaps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    organisationId: uuid('organisation_id').notNull(),
+    reportDate: date('report_date').notNull(),
+    audience: text('audience', { enum: DSR_GAP_AUDIENCES }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('dsr_gaps_once').on(
+      table.tenantId,
+      table.projectId,
+      table.organisationId,
+      table.reportDate,
+      table.audience,
+    ),
+    check('dsr_gaps_audience_valid', inList(table.audience, DSR_GAP_AUDIENCES)),
+    foreignKey({
+      name: 'dsr_gaps_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }),
+    foreignKey({
+      name: 'dsr_gaps_organisation_fk',
+      columns: [table.tenantId, table.organisationId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    tenantProjectScope(table.tenantId, table.projectId),
   ],
 ).enableRLS();

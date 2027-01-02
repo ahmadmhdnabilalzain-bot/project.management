@@ -230,6 +230,7 @@ export const PRODUCT_MODULES = {
       'site_project_settings',
       'site_weather_entry',
       'daily_site_report',
+      'daily_report_gap',
       'dsr_section',
     ],
   },

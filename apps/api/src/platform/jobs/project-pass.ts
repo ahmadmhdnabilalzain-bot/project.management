@@ -1,8 +1,8 @@
 /** One pass over every project of the installation for a recurring job, resumable after a stop. */
 import { asc } from 'drizzle-orm';
-import { projects } from '../../platform/database/schema/index.js';
-import type { Database } from '../../platform/database/database.js';
-import type { JobContext } from '../../platform/jobs/define-job.js';
+import { projects } from '../database/schema/index.js';
+import type { Database } from '../database/database.js';
+import type { JobContext } from './define-job.js';
 
 /**
  * Visits each project once, by id. A stop keeps the place, and the next run goes on from there:

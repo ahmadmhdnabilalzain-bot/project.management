@@ -134,6 +134,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'milestone.name_en': { guardedBy: 'createMilestoneSchema and updateMilestoneSchema.nameEn' },
   'milestone.stage_key': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_alert.facts': { notFreeText: 'Dates and day counts the evaluator computes.' },
+  'dsr_gaps.audience': { notFreeText: 'CHECK list' },
   'progress_alert.rule_key': { notFreeText: 'A rule key the evaluator takes from a list in code.' },
   'progress_alert.severity': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_alert.state': { notFreeText: 'A closed list (CHECK constraint).' },

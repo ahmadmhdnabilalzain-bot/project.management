@@ -10,7 +10,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import { Outbox } from '../../../platform/events/outbox.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
-import { forEachProject } from '../project-pass.js';
+import { forEachProject } from '../../../platform/jobs/project-pass.js';
 import { evaluateProject } from './evaluate-project.js';
 import { evaluatorOf } from './evaluator.js';
 
