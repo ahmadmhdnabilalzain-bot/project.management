@@ -30,7 +30,9 @@ describe('module switches', () => {
     for (const id of Object.keys(PRODUCT_MODULES)) {
       expect(switches.isEnabled(id as keyof typeof PRODUCT_MODULES)).toBe(id !== 'regulations');
     }
-    expect(switches.isResourceEnabled('code_basis')).toBe(false);
+    // The hints share the code basis, so it stays on while they do.
+    expect(switches.isResourceEnabled('code_basis')).toBe(true);
+    expect(createModuleSwitches(source('hints')).isResourceEnabled('code_basis')).toBe(false);
   });
 
   it('switches on a module that is off by default only when the installation names it', () => {
