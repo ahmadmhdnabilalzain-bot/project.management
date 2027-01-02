@@ -184,6 +184,24 @@ describe('working out a month', () => {
     expect(codeOf(refused)).toEqual([422, 'PAY_RUN_SECOND_PERSON']);
   });
 
+  it('is not approved by whoever entered the terms, however long before the month', async () => {
+    const own = await world.company(['Amal']);
+    const id = own.workers[0]?.workerId ?? '';
+    await attendWholeMonth(own, id);
+    const both = await world.member(['contractor_hr', 'finance_manager'], own.hr);
+    await save(both, own.org, id, terms());
+    await world.run(
+      `update pay_profile set created_at = '2025-06-01T00:00:00Z' where worker_id = $1`,
+      [id],
+    );
+
+    const worked = (await calculate(own.hr, own.org)).json<Run>();
+    const submitted = (await step(own.hr, own.org, 'submit', worked.rowVersion)).json<Run>();
+    const refused = await step(both, own.org, 'approve', submitted.rowVersion);
+
+    expect(codeOf(refused)).toEqual([422, 'PAY_RUN_SECOND_PERSON']);
+  });
+
   it('has nobody to pay where no terms were entered', async () => {
     const own = await world.company(['Amal']);
 

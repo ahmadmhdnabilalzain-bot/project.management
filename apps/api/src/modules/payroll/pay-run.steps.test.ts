@@ -27,7 +27,7 @@ describe('the steps of a pay run', () => {
     ]);
   });
 
-  it('refuses the approval of whoever changed pay terms of somebody on the run', () => {
+  it('refuses the approval of whoever entered pay terms of somebody on the run', () => {
     const state = run({ changedTerms: true });
 
     expect(stepRefusal('approve', state, 'finance')).toBe(PAYROLL_PROBLEM_CODES.payRunSecondPerson);

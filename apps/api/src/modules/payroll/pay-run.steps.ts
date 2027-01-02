@@ -30,7 +30,7 @@ export interface RunForStep {
   readonly calculatedBy: string | null;
   readonly submittedBy: string | null;
   readonly blockedLines: number;
-  /** The person changed pay terms of somebody on the run since its month began. */
+  /** The person has entered pay terms of somebody on the run. */
   readonly changedTerms: boolean;
 }
 

@@ -8,7 +8,7 @@ import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { mayPay, type PayActor, payScope } from './pay-run.actor.js';
-import { changedTermsOf } from './pay-profile.repository.js';
+import { enteredTermsOf } from './pay-profile.repository.js';
 import {
   findRun,
   lineCounts,
@@ -43,16 +43,17 @@ const forStep = (run: RunRow, counts: Counts, changedTerms: boolean): RunForStep
   changedTerms,
 });
 
-/** Design section 9: whoever changed the pay terms of a person on the run does not approve it. */
+/**
+ * Design section 9: whoever entered pay terms of a person on the run does not approve it. No time
+ * limit: terms entered long before the month still decide what it pays.
+ */
 async function changedTerms(
   tx: TenantTransaction,
   actor: PayActor,
-  month: string,
   runId: string,
 ): Promise<boolean> {
-  return changedTermsOf(tx, actor.orgId, {
+  return enteredTermsOf(tx, actor.orgId, {
     userId: actor.userId,
-    since: new Date(`${firstDay(month)}T00:00:00+04:00`),
     workerIds: await runWorkers(tx, runId),
   });
 }
@@ -64,7 +65,7 @@ async function summaryOf(
   run: RunRow,
 ): Promise<PayRun> {
   const counts = await lineCounts(tx, run.id);
-  const state = forStep(run, counts, await changedTerms(tx, actor, month, run.id));
+  const state = forStep(run, counts, await changedTerms(tx, actor, run.id));
   const may = (step: PayRunStep) =>
     mayPay(actor, STEP_PERMISSIONS[step]) && stepRefusal(step, state, actor.userId) === undefined;
   return {
@@ -166,7 +167,7 @@ export class PayRunService {
       if (!run) throw runNotFound();
       assertRowVersionMatches(expected, run.rowVersion);
       const counts = await lineCounts(tx, run.id);
-      const state = forStep(run, counts, await changedTerms(tx, actor, month, run.id));
+      const state = forStep(run, counts, await changedTerms(tx, actor, run.id));
       const refusal = stepRefusal(step, state, actor.userId);
       if (refusal !== undefined) {
         throw new DomainError(refusal, 422, 'The pay run does not take this step.');

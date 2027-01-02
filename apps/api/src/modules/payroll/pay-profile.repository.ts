@@ -2,7 +2,7 @@
  * The rows of pay terms. The transaction is scoped to the employing company: row security shows it
  * its own rows only, and the explicit holder filter is there for the indexes and the reader.
  */
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { workers } from '../roster/roster.schema.js';
 import { personRecords } from '../staff-documents/person.schema.js';
@@ -102,22 +102,21 @@ export async function insertProfile(
   return added.length > 0;
 }
 
-/** Whether this person added terms, since a moment, for any of these workers. */
-export async function changedTermsOf(
+/** Whether this person ever added terms for any of these workers. */
+export async function enteredTermsOf(
   tx: TenantTransaction,
   ownerOrgId: string,
-  change: { readonly userId: string; readonly since: Date; readonly workerIds: readonly string[] },
+  entry: { readonly userId: string; readonly workerIds: readonly string[] },
 ): Promise<boolean> {
-  if (change.workerIds.length === 0) return false;
+  if (entry.workerIds.length === 0) return false;
   const rows = await tx
     .select({ id: payProfiles.id })
     .from(payProfiles)
     .where(
       and(
         eq(payProfiles.ownerOrgId, ownerOrgId),
-        eq(payProfiles.createdBy, change.userId),
-        gte(payProfiles.createdAt, change.since),
-        inArray(payProfiles.workerId, [...change.workerIds]),
+        eq(payProfiles.createdBy, entry.userId),
+        inArray(payProfiles.workerId, [...entry.workerIds]),
       ),
     )
     .limit(1);

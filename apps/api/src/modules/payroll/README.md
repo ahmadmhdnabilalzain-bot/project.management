@@ -49,8 +49,8 @@ leave and confirmed absences arrive with later slices.
 - A company pays only workers it both holds and employs. The database refuses any other.
 - One run for each company and month. Its lines are replaced while it is `draft` or `calculated`,
   and frozen after that, in the database as well. The database also holds the order of the states.
-- Pay terms are only added, never edited. Whoever added terms of a person on the run since its
-  month began does not approve it.
+- Pay terms are only added, never edited. Whoever ever added terms of a person on the run does
+  not approve it.
 - Who worked out or submitted a run does not approve it. The service refuses it, and so does the
   database (`pay_run_second_person`).
 - Erasing a person destroys their key: their line stays and its figures can no longer be read.
