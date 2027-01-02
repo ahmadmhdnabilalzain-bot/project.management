@@ -34,7 +34,6 @@ export function SecondFactorDialog({
     companyId,
     member.membershipId,
   );
-  const error = request.error ?? latest.error;
   const waiting = isWaiting(latest.data);
 
   return (
@@ -68,7 +67,19 @@ export function SecondFactorDialog({
       <div role="status">
         {latest.isPending ? <Skeleton /> : latest.data && <LastReset reset={latest.data} />}
       </div>
-      {error !== null && <ErrorState title={t('failed')} error={error} headingLevel={3} />}
+      {request.error !== null && (
+        <ErrorState title={t('failed')} error={request.error} headingLevel={3} />
+      )}
+      {latest.error !== null && (
+        <ErrorState
+          title={t('secondFactor.statusUnread')}
+          error={latest.error}
+          headingLevel={3}
+          onRetry={() => {
+            void latest.refetch();
+          }}
+        />
+      )}
     </Dialog>
   );
 }

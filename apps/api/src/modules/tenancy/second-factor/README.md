@@ -1,6 +1,6 @@
 # Resetting a lost second factor (P-MFA)
 
-A person who lost their authenticator app cannot prove `pm-mfa`, so they cannot sign. An
+A person who lost their authenticator app cannot prove `pm-mfa`, so they cannot do what asks for it. An
 administrator of their company asks for a reset; the worker removes the person's one-time code and
 recovery codes at the identity provider and ends their sessions there. At their next sign-in that
 needs the second factor, they set it up again.

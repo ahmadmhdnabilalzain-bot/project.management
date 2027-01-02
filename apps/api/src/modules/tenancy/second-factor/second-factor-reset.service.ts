@@ -53,11 +53,11 @@ export class SecondFactorResetService {
         userId: member.userId,
         requestedBy: actor.userId,
       });
-      // One is already waiting for this person: that one answers.
+      // One was already waiting for this person: that one answers, even if it has just ended.
       if (resetId === undefined) {
-        const open = await this.resets.openFor(tx, member.userId);
-        if (open === undefined) throw new Error('A reset was neither written nor already open.');
-        return open;
+        const waiting = await this.resets.latestFor(tx, member.userId);
+        if (waiting === undefined) throw new Error('A reset was neither written nor found.');
+        return waiting.id;
       }
       await this.audit.record(tx, {
         actorType: 'user',
@@ -84,10 +84,9 @@ export class SecondFactorResetService {
   ): Promise<SecondFactorReset | null> {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       await requireCompany(this.people, tx, companyId);
-      if ((await this.people.member(tx, companyId, membershipId)) === undefined) {
-        throw new TenancyNotFoundError('Member');
-      }
-      const row = await this.resets.latestFor(tx, membershipId);
+      const member = await this.people.member(tx, companyId, membershipId);
+      if (member === undefined) throw new TenancyNotFoundError('Member');
+      const row = await this.resets.latestFor(tx, member.userId);
       if (row === undefined) return null;
       return {
         resetId: row.id,

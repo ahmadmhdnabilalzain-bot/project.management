@@ -198,6 +198,28 @@ describe('the second factor at the sign-in', () => {
     expect(reused.page.formId).toBe('kc-otp-login-form');
   });
 
+  it('takes a recovery code in place of the authenticator, once', async () => {
+    const { user, recoveryCodes } = await enrolled('recovering');
+    const [code = ''] = recoveryCodes;
+    const withRecoveryCode = async () => {
+      const { login, asked } = await askedForCode(user);
+      const choose = await login.submit(asked.page, { tryAnotherWay: 'on' });
+      const prompt = await login.submit(choose.page, {
+        authenticationExecution: choose.page.choice(/recovery/i),
+      });
+      return { login, prompt };
+    };
+
+    const first = await withRecoveryCode();
+    const done = await first.login.submit(first.prompt.page, { recoveryCodeInput: code });
+    expect(await done.acr()).toBe('pm-mfa');
+
+    await pause(QUICK_FAILURE_MS);
+    const second = await withRecoveryCode();
+    const reused = await second.login.submit(second.prompt.page, { recoveryCodeInput: code });
+    expect(reused.page.code).toBeNull();
+  });
+
   it('locks the account for a while after wrong codes in quick succession', async () => {
     const { user, secret, used } = await enrolled('guessed');
     const { login, asked } = await askedForCode(user);
@@ -256,7 +278,9 @@ describe('a lost factor', () => {
 
     expect(await provider().credentialTypes(user.id)).toEqual(['password']);
     // The application is told to end the person's session (ADR-0011 D6).
-    await vi.waitFor(() => { expect(provider().loggedOut()).toContain(user.id); }, WAIT);
+    await vi.waitFor(() => {
+      expect(provider().loggedOut()).toContain(user.id);
+    }, WAIT);
     // The session that was open is gone: the same browser is asked to sign in.
     const login = await visit(browser);
     expect(login.page.code).toBeNull();

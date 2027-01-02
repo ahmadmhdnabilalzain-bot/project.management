@@ -1507,6 +1507,11 @@ class Rendered(unittest.TestCase):
             names = env_of(off, component)
             self.assertFalse([n for n in names if n.startswith("IDENTITY_ADMIN_")])
 
+    def test_identity_admin_absent_from_the_values_is_off(self) -> None:
+        # What `helm upgrade --reuse-values` gives for a release older than the block.
+        result = render(extra_args=["--set", "identityAdmin=null"])
+        self.assertNotIn("IDENTITY_ADMIN_", result.stdout)
+
     def test_identity_admin_needs_the_name_of_its_key(self) -> None:
         result = render({"identityAdmin": {"enabled": True}}, check=False)
         self.assertNotEqual(result.returncode, 0)

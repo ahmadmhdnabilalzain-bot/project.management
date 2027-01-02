@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { secondFactorResets } from './second-factor-reset.schema.js';
 
@@ -24,27 +24,18 @@ export class SecondFactorResetRepository {
     return row?.id;
   }
 
-  async openFor(tx: TenantTransaction, userId: string): Promise<string | undefined> {
-    const [row] = await tx
-      .select({ id: secondFactorResets.id })
-      .from(secondFactorResets)
-      .where(
-        and(
-          eq(secondFactorResets.userId, userId),
-          inArray(secondFactorResets.status, ['queued', 'running']),
-        ),
-      );
-    return row?.id;
-  }
-
+  /**
+   * The person's latest request, whichever of their companies it came through. While one is
+   * waiting it is the latest, as no second one is written.
+   */
   async latestFor(
     tx: TenantTransaction,
-    membershipId: string,
+    userId: string,
   ): Promise<SecondFactorResetRow | undefined> {
     const [row] = await tx
       .select()
       .from(secondFactorResets)
-      .where(eq(secondFactorResets.membershipId, membershipId))
+      .where(eq(secondFactorResets.userId, userId))
       .orderBy(desc(secondFactorResets.requestedAt), desc(secondFactorResets.id))
       .limit(1);
     return row;

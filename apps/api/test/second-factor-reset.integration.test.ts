@@ -40,6 +40,7 @@ const PROJECT = randomUUID();
 const OTHER_PROJECT = randomUUID();
 const POOL_SIZE = 6;
 const ROOT_KEY_BYTES = 32;
+const SHORT_DEADLINE_MS = 50;
 const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
 
@@ -117,13 +118,18 @@ async function colleague(): Promise<Person> {
 /** Runs the worker's consumer over the event of one reset, as the relay would deliver it. */
 async function deliver(
   resetId: string,
-  answer?: (subject: string) => Promise<void>,
+  answer?: (subject: string, signal: AbortSignal) => Promise<void>,
+  providerDeadlineMs?: number,
 ): Promise<void> {
   const holder = deferredFactorAdmin();
   if (answer !== undefined) {
-    holder.bind({ issuer: ISSUER, resetSecondFactor: (subject) => answer(subject) });
+    holder.bind({ issuer: ISSUER, resetSecondFactor: answer });
   }
-  const consumer = secondFactorResetConsumer({ admin: holder, audit: new AuditWriter() });
+  const consumer = secondFactorResetConsumer({
+    admin: holder,
+    audit: new AuditWriter(),
+    ...(providerDeadlineMs === undefined ? {} : { providerDeadlineMs }),
+  });
   const [event] = await rows(
     `select id, payload from outbox_event where event_type = $1 and aggregate_id = $2`,
     [secondFactorResetRequestedV1.type, resetId],
@@ -294,12 +300,17 @@ describe('asking for a reset', () => {
 
   it("leaves a person of two companies to the host's administrator", async () => {
     const shared = await colleague();
-    await people.secondCompany(shared, OTHER_PROJECT);
+    const elsewhere = await people.secondCompany(shared, OTHER_PROJECT);
     const url = await path(shared.organisationId, shared.userId);
 
     const refused = await ask(admin, url);
     expect(refused.statusCode, refused.body).toBe(HttpStatus.FORBIDDEN);
-    expect((await ask(host, url)).statusCode).toBe(HttpStatus.ACCEPTED);
+    const accepted = await ask(host, url);
+    expect(accepted.statusCode).toBe(HttpStatus.ACCEPTED);
+    // The one reset of this person shows wherever they are looked at.
+    expect((await look(host, await path(elsewhere, shared.userId))).json()).toMatchObject({
+      reset: { resetId: accepted.json<{ resetId: string }>().resetId, status: 'queued' },
+    });
   });
 
   it('has nothing to reset for a person who never signed in', async () => {
@@ -388,6 +399,27 @@ describe('the worker', () => {
     });
     // A failed one does not stand in the way of asking again.
     expect((await requested(target)).resetId).not.toBe(resetId);
+  });
+
+  it('ends as failed when the provider never answers the last try', async () => {
+    const { url, resetId } = await requested(await colleague());
+    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
+      resetId,
+      MAX_DELIVERY_ATTEMPTS - 1,
+    ]);
+    // As the real client does: it gives up when told to, and says the provider did not answer.
+    const silent = (_subject: string, signal: AbortSignal) =>
+      new Promise<void>((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true }));
+        });
+      });
+
+    await expect(deliver(resetId, silent, SHORT_DEADLINE_MS)).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', failureCode: 'RESET_PROVIDER_UNAVAILABLE' },
+    });
   });
 
   it('fails, and says why, when it was given no client for the provider', async () => {

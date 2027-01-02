@@ -252,9 +252,10 @@
   },
   "secondFactor": {
     "title": "Reset the second factor of {{name}}?",
-    "body": "Only for a person who lost their phone and their recovery codes, after you checked that it is really them. They are signed out everywhere and set it up again at their next signature.",
+    "body": "Only for a person who lost their phone and their recovery codes, after you checked that it is really them. Their sessions are ended, though an app already open may stay open for a few minutes. They set it up again the next time the second factor is asked for.",
     "waiting": "The reset is being made.",
-    "done": "Last reset on {{date}}. They set it up again at their next signature.",
+    "done": "Last reset on {{date}}. They set it up again the next time the second factor is asked for.",
+    "statusUnread": "How the reset went could not be read",
     "notDone": "The reset of {{date}} did not happen. Try again, or tell whoever runs the installation ({{code}})."
   }
 }

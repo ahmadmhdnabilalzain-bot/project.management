@@ -136,6 +136,8 @@ export interface FakeSetup {
   readonly reset?: SecondFactorReset;
   /** What a change fails with. */
   readonly refusal?: Error;
+  /** What asking how a reset went fails with. */
+  readonly statusRefusal?: Error;
   /** What every read of the set-up fails with. */
   readonly readRefusal?: Error;
 }
@@ -150,6 +152,7 @@ export function fakeSetup(server: FakeSetup = {}) {
     switch (route.operationId) {
       case 'getSecondFactorReset':
         // What was asked for is waiting; before that, whatever the test says.
+        if (server.statusRefusal) return Promise.reject(server.statusRefusal);
         return ok({
           reset:
             server.refusal === undefined &&

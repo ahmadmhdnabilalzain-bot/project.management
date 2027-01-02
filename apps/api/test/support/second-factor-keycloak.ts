@@ -68,6 +68,10 @@ const unescape = (text: string) =>
   text.replaceAll('&amp;', '&').replaceAll('&#x3d;', '=').replaceAll('&#61;', '=');
 
 /** What the provider answered: one of its pages, or the way back to the app. */
+/** One choice of the "try another way" page: its value, and the heading shown for it. */
+const CHOICE =
+  /name="authenticationExecution" value="([^"]+)">\s*<\/form>[\s\S]*?<h2[^>]*>([^<]*)<\/h2>/g;
+
 export class ProviderPage {
   constructor(
     readonly html: string,
@@ -97,6 +101,13 @@ export class ProviderPage {
         unescape(INPUT_VALUE.exec(input)?.[1] ?? ''),
       ]),
     );
+  }
+
+  /** The value of the "try another way" choice whose text matches. */
+  choice(text: RegExp): string {
+    const found = [...this.html.matchAll(CHOICE)].find(([, , label = '']) => text.test(label));
+    if (found === undefined) throw new Error(`No such choice on the page: ${this.html}`);
+    return found[1] ?? '';
   }
 
   has(field: string): boolean {
@@ -178,33 +189,39 @@ export async function startClientRealm() {
   const adminKey = randomBytes(CLIENT_KEY_BYTES).toString('base64url');
   const bootstrap = randomBytes(PASSWORD_BYTES).toString('base64url');
   const logouts = await logoutListener();
-  const container: StartedTestContainer = await new GenericContainer(devStackKeycloak())
-    .withCommand(['start-dev', '--import-realm'])
-    .withExtraHosts([{ host: HOST_NAME, ipAddress: 'host-gateway' }])
-    .withEnvironment({
-      KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
-      KC_BOOTSTRAP_ADMIN_PASSWORD: bootstrap,
-      PM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
-      PM_BACKCHANNEL_LOGOUT_URL: logouts.url,
-      PM_OIDC_CLIENT_SECRET: webKey,
-      PM_IDENTITY_ADMIN_SECRET: adminKey,
-    })
-    .withCopyFilesToContainer([
-      {
-        source: path('infra/docker/keycloak/client/pm-realm.json'),
-        target: '/opt/keycloak/data/import/pm-realm.json',
-      },
-    ])
-    .withCopyDirectoriesToContainer([
-      {
-        source: path('infra/docker/keycloak/themes/mubinflow'),
-        target: '/opt/keycloak/themes/mubinflow',
-      },
-    ])
-    .withExposedPorts(PORT)
-    .withWaitStrategy(Wait.forHttp(`/realms/${REALM}`, PORT))
-    .withStartupTimeout(STARTUP_MS)
-    .start();
+  const startContainer = (): Promise<StartedTestContainer> =>
+    new GenericContainer(devStackKeycloak())
+      .withCommand(['start-dev', '--import-realm'])
+      .withExtraHosts([{ host: HOST_NAME, ipAddress: 'host-gateway' }])
+      .withEnvironment({
+        KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
+        KC_BOOTSTRAP_ADMIN_PASSWORD: bootstrap,
+        PM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
+        PM_BACKCHANNEL_LOGOUT_URL: logouts.url,
+        PM_OIDC_CLIENT_SECRET: webKey,
+        PM_IDENTITY_ADMIN_SECRET: adminKey,
+      })
+      .withCopyFilesToContainer([
+        {
+          source: path('infra/docker/keycloak/client/pm-realm.json'),
+          target: '/opt/keycloak/data/import/pm-realm.json',
+        },
+      ])
+      .withCopyDirectoriesToContainer([
+        {
+          source: path('infra/docker/keycloak/themes/mubinflow'),
+          target: '/opt/keycloak/themes/mubinflow',
+        },
+      ])
+      .withExposedPorts(PORT)
+      .withWaitStrategy(Wait.forHttp(`/realms/${REALM}`, PORT))
+      .withStartupTimeout(STARTUP_MS)
+      .start();
+  // A provider that does not start must not leave the listener holding the run open.
+  const container = await startContainer().catch((error: unknown) => {
+    logouts.close();
+    throw error;
+  });
   const url = `http://${container.getHost()}:${String(container.getMappedPort(PORT))}`;
 
   /** A call of the provider's own administrator, to arrange and to look. */

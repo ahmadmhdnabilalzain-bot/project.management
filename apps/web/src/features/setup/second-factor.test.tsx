@@ -76,6 +76,23 @@ describe("resetting a person's second factor", () => {
     expect(confirmIn(dialog)).toBeEnabled();
   });
 
+  it('does not call a reset unmade when only its status could not be read', async () => {
+    const server = withPerson({
+      statusRefusal: refusal(503, 'INTERNAL_ERROR', 'getSecondFactorReset'),
+    });
+    await open(server);
+    const dialog = await openDialog();
+
+    expect(
+      await within(dialog).findByText('How the reset went could not be read'),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('The change was not made')).not.toBeInTheDocument();
+    const asked = () => server.sent('getSecondFactorReset').length;
+    const before = asked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(asked()).toBeGreaterThan(before);
+  });
+
   it('is not offered for a person who never signed in', async () => {
     await open(fakeSetup({ members: [member({ signedIn: false })] }));
 

@@ -16,10 +16,14 @@ import { secondFactorResets } from './second-factor-reset.schema.js';
 export const SECOND_FACTOR_RESET_CONSUMER = 'tenancy.second-factor-reset';
 const TIMEOUT_MS = 30_000;
 const LEASE_MS = 60_000;
+/** The provider's own deadline, shorter than the runner's: the failure then reaches `reset`. */
+const PROVIDER_DEADLINE_MS = TIMEOUT_MS - 5_000;
 
 export interface SecondFactorResetDependencies {
   readonly admin: Pick<DeferredFactorAdmin, 'current'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  /** How long the provider is waited for; only a test sets it. */
+  readonly providerDeadlineMs?: number;
 }
 
 interface Input {
@@ -31,11 +35,18 @@ interface Input {
 
 const permanent = (code: string) => new EffectFailure(code, { retryable: false });
 
-async function reset({ admin, subject, attempt }: Input, signal: AbortSignal): Promise<null> {
+async function reset(
+  { admin, subject, attempt }: Input,
+  signal: AbortSignal,
+  deadlineMs: number,
+): Promise<null> {
   if (admin === null) throw permanent('RESET_NOT_CONFIGURED');
   if (subject === null) throw permanent('RESET_PERSON_UNKNOWN');
   try {
-    await admin.resetSecondFactor(subject, signal);
+    await admin.resetSecondFactor(
+      subject,
+      AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
+    );
     return null;
   } catch (error) {
     // No delivery follows the last one: the row must not be left waiting for ever.
@@ -77,7 +88,8 @@ export function secondFactorResetConsumer(
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
     prepare: ({ tx, jobId }) => prepare(tx, jobId),
-    effect: ({ input, signal }) => reset(input, signal),
+    effect: ({ input, signal }) =>
+      reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS),
     record: async ({ tx, jobId }) => {
       const row = await repository.find(tx, jobId);
       if (row === undefined) return;

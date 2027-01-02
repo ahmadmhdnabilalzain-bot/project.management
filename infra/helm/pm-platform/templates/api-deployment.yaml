@@ -136,7 +136,7 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.oidc.clientSecretRef.name }}
                   key: {{ .Values.oidc.clientSecretRef.key }}
-            {{- if .Values.identityAdmin.enabled }}
+            {{- if (.Values.identityAdmin).enabled }}
             # The id only: the secret of this client goes to the worker.
             - name: IDENTITY_ADMIN_CLIENT_ID
               value: {{ .Values.identityAdmin.clientId | quote }}

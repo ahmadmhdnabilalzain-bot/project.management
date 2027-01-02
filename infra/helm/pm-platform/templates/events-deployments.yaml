@@ -113,7 +113,7 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.database.app.secretRef.name }}
                   key: {{ $.Values.database.app.secretRef.key }}
-            {{- if $.Values.identityAdmin.enabled }}
+            {{- if ($.Values.identityAdmin).enabled }}
             - name: IDENTITY_ADMIN_URL
               value: {{ include "pm.identityAdminUrl" $ | quote }}
             - name: IDENTITY_ADMIN_ISSUER
