@@ -28,6 +28,7 @@ import { SentCard } from './send/sent-card';
 import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
+import { BookLink } from '../requirements/book-link';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
 import { TurnLine } from './turn-line';
 import { useWorkPackageName } from './work-packages';
@@ -134,7 +135,12 @@ function Submittal({
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
         mark={<SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />}
-        actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
+        actions={
+          <>
+            <BookLink projectId={projectId} source="submittal" sourceId={submittal.id} />
+            <SubmittalActions projectId={projectId} submittal={submittal} />
+          </>
+        }
       />
       {/* Whose turn and how far, a line each: the drawing starts high. */}
       <div className="flex flex-col gap-2">

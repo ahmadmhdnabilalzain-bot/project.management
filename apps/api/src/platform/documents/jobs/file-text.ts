@@ -9,7 +9,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import { childWords, SEARCH_LIMITS, type SearchMatch } from '../../search/index.js';
 import { grtDocumentJobs } from './document-job.schema.js';
-import { grtDocumentPages } from './text-job.schema.js';
+import { grtDocumentPages, grtTextJobs } from './text-job.schema.js';
 
 /** Matching parts read of one search record: enough for a snippet and for words spread out. */
 const PARTS_PER_RECORD = 5;
@@ -20,6 +20,46 @@ export interface ReadableFiles {
   /** The search record the words count for. */
   readonly parentId: string;
   readonly fileId?: string;
+}
+
+/** The files of the join: every file of the record, or the one named and the copy made of it. */
+const filesOf = (readableFileId: SQL) => sql`(
+  ${readableFileId} is null
+  or ${grtDocumentPages.attachmentId} = ${readableFileId}
+  or ${grtDocumentPages.attachmentId} in (
+    select ${grtDocumentJobs.resultAttachmentId} from ${grtDocumentJobs}
+    where ${grtDocumentJobs.attachmentId} = ${readableFileId})
+)`;
+
+export interface FilePart {
+  readonly fileId: string;
+  readonly pageNo: number;
+  readonly body: string;
+  /** Something of the file was left out for a limit when it was read. */
+  readonly truncated: boolean;
+}
+
+/** Every part of the words of these files, in the order of each file, up to `limit` parts. */
+export async function filePartsOf(
+  tx: TenantTransaction,
+  recordType: string,
+  readable: readonly ReadableFiles[],
+  limit: number,
+): Promise<readonly FilePart[]> {
+  if (readable.length === 0) return [];
+  const pages = grtDocumentPages;
+  const result = await tx.execute(sql`
+    select ${pages.attachmentId} as "fileId", ${pages.pageNo} as "pageNo", ${pages.body} as body,
+      coalesce(${grtTextJobs.truncated}, false) as truncated
+    from ${pages}
+    join jsonb_to_recordset(${JSON.stringify(readable)}::jsonb)
+      as readable("recordId" uuid, "fileId" uuid)
+      on ${pages.recordId} = readable."recordId" and ${filesOf(sql`readable."fileId"`)}
+    left join ${grtTextJobs} on ${grtTextJobs.attachmentId} = ${pages.attachmentId}
+    where ${pages.recordType} = ${recordType}
+    order by ${pages.attachmentId}, ${pages.pageNo}, ${pages.partNo}
+    limit ${limit}`);
+  return result.rows as unknown as FilePart[];
 }
 
 /** A record's part of a prefilter: a part of a file on one of `recordIds` holds a word. */
@@ -55,13 +95,7 @@ export async function fileText(
       join jsonb_to_recordset(${JSON.stringify(readable)}::jsonb)
         as readable("recordId" uuid, "parentId" uuid, "fileId" uuid)
         on ${pages.recordId} = readable."recordId"
-        and (
-          readable."fileId" is null
-          or ${pages.attachmentId} = readable."fileId"
-          or ${pages.attachmentId} in (
-            select ${grtDocumentJobs.resultAttachmentId} from ${grtDocumentJobs}
-            where ${grtDocumentJobs.attachmentId} = readable."fileId")
-        )
+        and ${filesOf(sql`readable."fileId"`)}
       where ${pages.recordType} = ${recordType}
     ), turns as (
       select *, row_number() over (

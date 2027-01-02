@@ -504,6 +504,10 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // Lines of a specification book are part of the same writing.
+  'RequiredSubmittalController.accept',
+  'RequiredSubmittalController.read',
+  'RequiredSubmittalController.withdraw',
   // Requirements are written against the specification of the project's design and build.
   'RequirementController.import',
   'RequirementController.issue',

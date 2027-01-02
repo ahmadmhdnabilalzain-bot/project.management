@@ -112,6 +112,7 @@ describe('route entries', () => {
       'progress',
       'progress-import',
       'quality',
+      'required-submittals',
       'responsibility',
       'rfi',
       'rfis',

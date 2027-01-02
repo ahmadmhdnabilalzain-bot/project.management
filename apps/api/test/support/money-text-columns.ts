@@ -112,6 +112,23 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
   'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'required_submittals.clause': {
+    notFreeText:
+      'Read from the specification file by the server (domain/read-book.ts), never typed by a client.',
+  },
+  'required_submittals.discipline_code': {
+    notFreeText: 'a discipline code (acceptRequiredSubmittalSchema.disciplineCode)',
+  },
+  'required_submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.line_key': { notFreeText: '64 hex characters the server computes.' },
+  'required_submittals.section_no': {
+    notFreeText:
+      'Read from the specification file by the server (domain/read-book.ts), never typed by a client.',
+  },
+  'required_submittals.source': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.title_ar': { guardedBy: 'acceptRequiredSubmittalSchema.titleAr' },
+  'required_submittals.title_en': { guardedBy: 'acceptRequiredSubmittalSchema.titleEn' },
   'requirement_certificates.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'requirement_certificates.label_ar': {
     guardedBy: 'saveRequirementDraftSchema.body.certificates',

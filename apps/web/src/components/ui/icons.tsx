@@ -62,6 +62,15 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A list with its ticks, for what a specification asks. */
+export function ChecklistIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="m4 7 2 2 3-3M12 7h8M4 16l2 2 3-3M12 16h8" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

@@ -178,6 +178,7 @@ export {
   requirementRevisions,
   requirementSystems,
 } from '../../../modules/document-control/requirements/requirement.schema.js';
+export { requiredSubmittals } from '../../../modules/document-control/required-submittals/required-submittal.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
