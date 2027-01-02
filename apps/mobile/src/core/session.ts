@@ -142,8 +142,8 @@ export class Session {
     // Signed out while the keystore was writing.
     if (this.endedSince(asOf)) {
       this.unsaved = null;
-      await this.deps.secrets.remove(REFRESH_KEY);
       await this.drop(parsed.data.refresh_token);
+      await this.forgetRefreshToken();
       throw new SignedOutError();
     }
     this.access = {

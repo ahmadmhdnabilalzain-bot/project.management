@@ -40,6 +40,8 @@ interface Server {
   drawing?: Response | null;
   file?: Response | null;
   link?: Response;
+  /** A drawing the server no longer shows. */
+  withdrawn?: string;
 }
 
 async function setUp() {
@@ -59,6 +61,9 @@ async function setUp() {
     }
     if (call.url.startsWith('https://files.')) {
       return server.file === undefined ? new Response(`sheet ${server.current[1]}`) : server.file;
+    }
+    if (server.withdrawn !== undefined && call.url.includes(server.withdrawn)) {
+      return json({ code: 'NOT_FOUND' }, 404);
     }
     return server.drawing === undefined ? json(detail(...server.current)) : server.drawing;
   };
@@ -307,7 +312,7 @@ describe('a kept sheet and the phone around it', () => {
   it('goes on to the other sheets when storage refuses one', async () => {
     const { drawings, api, server, store, clock } = await setUp();
     await drawings.keep(api, PROJECT, DRAWING);
-    // A second one, later in the list, which the server no longer shows at all.
+    // A second one, later in the list, with a newer revision it cannot fetch either.
     const second = randomUUID();
     const first = JSON.parse((await store.read(`drawing:${DRAWING}`)) ?? '{}') as object;
     await store.write(
@@ -342,6 +347,23 @@ describe('a kept sheet and the phone around it', () => {
     expect((await drawings.open(DRAWING))?.base64).not.toBeNull();
     clock.now -= 1;
     expect((await drawings.open(DRAWING))?.base64).toBeNull();
+  });
+
+  it('removes a withdrawn drawing although storage refused the one before it', async () => {
+    const { drawings, api, server, store, clock } = await setUp();
+    const second = randomUUID();
+    const first = JSON.parse((await store.read(`drawing:${DRAWING}`)) ?? '{}') as object;
+    await store.write(
+      `drawing:${second}`,
+      JSON.stringify({ ...first, drawingId: second, ref: 'Z-900', openedAt: clock.now }),
+    );
+    server.current = [NEW, 'C02'];
+    server.file = new Response(null, { status: 404 });
+    server.withdrawn = second;
+
+    await drawings.refresh(api);
+
+    expect((await drawings.list()).map((one) => one.drawingId)).toEqual([DRAWING]);
   });
 
   it('does not write a sheet while the phone is being claimed by another', async () => {

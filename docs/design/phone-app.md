@@ -11,17 +11,17 @@ work, and sees what waits for them. The office stays on the web. Labourers have 
 
 ## 2. Screens of the first shell
 
-| Screen | Shows | Without a signal |
-| --- | --- | --- |
-| Connect | Address of the installation, typed or scanned; then the name and host to confirm | Refused, says why |
-| Sign in | The installation's own sign-in page, in the system browser | Refused, says why |
-| Home | What waits for this person, what is unsent, the projects | Last copy, with its age |
-| Projects | The projects of the person's company | Last copy |
-| My Work, Bell | The same items as on the web | Last copy; marking as read waits for a signal |
-| Drawings | The register; "Keep on this phone" on a drawing | Kept drawings open |
-| Blocker | Write one, add photos, send | Written and kept; sent later |
-| Unsent | Everything waiting, and what was refused with the reason | Full |
-| Settings | Language, account, this installation, sign out | Full |
+| Screen        | Shows                                                                            | Without a signal                              |
+| ------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| Connect       | Address of the installation, typed or scanned; then the name and host to confirm | Refused, says why                             |
+| Sign in       | The installation's own sign-in page, in the system browser                       | Refused, says why                             |
+| Home          | What waits for this person, what is unsent, the projects                         | Last copy, with its age                       |
+| Projects      | The projects of the person's company                                             | Last copy                                     |
+| My Work, Bell | The same items as on the web                                                     | Last copy; marking as read waits for a signal |
+| Drawings      | The register; "Keep on this phone" on a drawing                                  | Kept drawings open                            |
+| Blocker       | Write one, add photos, send                                                      | Written and kept; sent later                  |
+| Unsent        | Everything waiting, and what was refused with the reason                         | Full                                          |
+| Settings      | Language, account, this installation, sign out                                   | Full                                          |
 
 The party (client side, consultant, main contractor) is a property of the account (L-061). The app has
 no portal to pick: it shows the company and party at the top and offers what the API permits. It has
@@ -79,13 +79,13 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 
 ## 5. What is kept on the phone
 
-| What | Kept until | Why |
-| --- | --- | --- |
-| Refresh token, database key | Sign-out, removal | Keystore, this device only, never backed up |
-| Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully |
-| Unsent work and its photos | Sent, or discarded by its writer (two presses) | Nothing is lost |
-| Another person's unsent work | Until its writer signs in again; unreadable to anybody else | Never removed silently |
-| Kept drawings | Removed by the person; 30 days unopened; access lost; another person signs in | Space, and stale sheets are dangerous |
+| What                                            | Kept until                                                                                        | Why                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Refresh token, database key                     | Sign-out, removal                                                                                 | Keystore, this device only, never backed up |
+| Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully                   |
+| Unsent work and its photos                      | Sent, or discarded by its writer (two presses)                                                    | Nothing is lost                             |
+| Another person's unsent work                    | Until its writer signs in again; unreadable to anybody else                                       | Never removed silently                      |
+| Kept drawings                                   | Removed by the person; 30 days unopened; access lost; another person signs in                     | Space, and stale sheets are dangerous       |
 
 Nothing is put in the photo gallery, shared with another app or included in a cloud backup. No amount
 of money is ever kept. Sign-out first says what is unsent, then removes what was shown and the
@@ -109,8 +109,8 @@ sign-in always asks for the password (`prompt=login`), so a browser still signed
 for instance, cannot sign the next person in as the previous one.
 
 **A lost phone.** The data is encrypted and behind the screen lock. An administrator signs the person
-out in the sign-in server's console (*Users → the person → Sessions → Sign out*); that ends the phone's offline sign-in too, as does a reset of the
-second factor. A password reset alone does not. The phone is refused at its next renewal, so a `401`
+out in the sign-in server's console (_Users → the person → Sessions → Sign out_); that ends the phone's offline sign-in too. A password reset
+alone does not. The phone is refused at its next renewal, so a `401`
 can come up to **5 minutes** late, when its access token ends. The test `mobile-sign-out.keycloak`
 holds this against the pinned Keycloak. A phone that never connects again is
 not wiped: we do not promise remote wipe.
@@ -164,13 +164,13 @@ hairlines, ink, and one yellow that means "now, or waits for you".
 
 ## 10. What works without a signal, by area
 
-| Area | First shell | Later |
-| --- | --- | --- |
-| Drawings | Kept sheets | Markups and pins |
-| Blockers | Write and send later | Update, resolve |
-| Daily report | — | Sections as drafts |
-| Inspections | — | Checklist answers and photos |
-| Attendance | — | Stays with the site devices (ADR-0010) |
+| Area         | First shell          | Later                                  |
+| ------------ | -------------------- | -------------------------------------- |
+| Drawings     | Kept sheets          | Markups and pins                       |
+| Blockers     | Write and send later | Update, resolve                        |
+| Daily report | —                    | Sections as drafts                     |
+| Inspections  | —                    | Checklist answers and photos           |
+| Attendance   | —                    | Stays with the site devices (ADR-0010) |
 
 ## 11. Not in the first shell
 

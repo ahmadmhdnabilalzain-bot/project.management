@@ -11,8 +11,14 @@ const RETRY_MS = 30_000;
  * app comes to the front. `unended` is how many the server has not confirmed.
  */
 export function useSignOuts(fetch: ConstructorParameters<typeof SignOuts>[0]['fetch']) {
-  const [signOuts] = useState(() => new SignOuts({ secrets, fetch, now: Date.now, report: warn }));
   const [unended, setUnended] = useState(0);
+  const [signOuts] = useState(() => {
+    const added = () => {
+      // At least one waits, whatever the keystore answers next.
+      setUnended((count) => Math.max(count, 1));
+    };
+    return new SignOuts({ secrets, fetch, now: Date.now, report: warn, added });
+  });
 
   const endLeft = useCallback(async () => {
     try {
