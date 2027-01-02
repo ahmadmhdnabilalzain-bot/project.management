@@ -28,7 +28,7 @@ import {
 import { makeCopy } from '../support/made-copies.js';
 
 /** A second contractor on the project, which holds nothing of the first. */
-const OTHER_CONTRACTOR = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
+export const OTHER_CONTRACTOR = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },

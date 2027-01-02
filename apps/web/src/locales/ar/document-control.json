@@ -1106,5 +1106,73 @@
     "blockersFailed": "تعذّر تحميل المعوقات",
     "cut": "عدد الدبابيس أكبر مما تعرضه هذه القائمة.",
     "selected": "الدبوس المختار"
+  },
+  "submissionPlan": {
+    "title": "جدول التقديمات",
+    "add": "إضافة إلى الجدول",
+    "change": "تعديل",
+    "withdraw": "سحب",
+    "withdrawn": "مسحوب",
+    "withdrawBody": "سيخرج «{{title}}» من الجدول. يبقى السطر في السجل ولا يمكن إرجاعه.",
+    "errorTitle": "تعذّر تحميل الجدول",
+    "emptyTitle": "لا توجد تقديمات مخططة بعد",
+    "emptyBody": "يظهر هنا ما يخطط المقاول لتقديمه ومتى.",
+    "alsoCovers": "يشمل أيضًا {{titles}}",
+    "tooLate": "التاريخ المخطط بعد هذا الموعد",
+    "column": {
+      "title": "التقديم",
+      "company": "الشركة",
+      "planned": "المخطط",
+      "latest": "آخر موعد",
+      "status": "الحالة",
+      "actions": "الإجراءات"
+    },
+    "progress": {
+      "submitted": "تم التقديم",
+      "due_soon": "يحين قريبًا",
+      "late": "متأخر"
+    },
+    "field": {
+      "kind": "النوع",
+      "choose": "اختر",
+      "none": "بدون",
+      "titleEn": "العنوان بالإنجليزية",
+      "titleAr": "العنوان بالعربية",
+      "system": "النظام",
+      "subcontractor": "مقاول الباطن أو المورّد",
+      "planned": "تاريخ التقديم المخطط",
+      "requiredOnSite": "مطلوب في الموقع",
+      "leadTime": "مدة التوريد بالأيام",
+      "reviewDays": "أيام المراجعة الواحدة",
+      "reviewHint": "إن تُرك فارغًا تُطبّق المدة المعتادة للنوع.",
+      "submittal": "التقديم الذي ينفّذه",
+      "draft": "مسودة",
+      "linked": "التقديم المرتبط"
+    },
+    "formError": {
+      "required": "املأ هذا الحقل.",
+      "reviewDays": "أدخل عددًا صحيحًا من 1 إلى 90.",
+      "leadTime": "أدخل عددًا صحيحًا من 0 إلى 730."
+    },
+    "import": {
+      "open": "استيراد من CSV",
+      "hint": "الأعمدة: kind, title_en, title_ar, system_code, subcontractor, planned_submit_date, review_days, lead_time_days, required_on_site_date. التواريخ بصيغة سنة-شهر-يوم.",
+      "file": "ملف CSV",
+      "load": "استيراد",
+      "done": "تم",
+      "added_zero": "لم يُضف أي سطر.",
+      "added_one": "أُضيف سطر واحد.",
+      "added_two": "أُضيف سطران.",
+      "added_few": "أُضيفت {{count}} أسطر.",
+      "added_many": "أُضيف {{count}} سطرًا.",
+      "added_other": "أُضيف {{count}} سطر.",
+      "ignored": "أعمدة لم تُقرأ: {{list}}",
+      "failed": "لم يُستورد الملف",
+      "nothingAdded": "لم يُضف شيء. صحّح الملف وحاول مجددًا.",
+      "line": "السطر {{line}}",
+      "noFile": "اختر ملفًا.",
+      "tooLarge": "الملف كبير جدًا.",
+      "notUtf8": "احفظ الملف بصيغة CSV UTF-8 ثم اختره من جديد."
+    }
   }
 }

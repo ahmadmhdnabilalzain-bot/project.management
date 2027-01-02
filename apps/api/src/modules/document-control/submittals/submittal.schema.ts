@@ -8,6 +8,7 @@ import {
   index,
   integer,
   pgPolicy,
+  pgRole,
   pgTable,
   text,
   timestamp,
@@ -20,7 +21,11 @@ import { specSections } from '../spec-sections/spec-section.schema.js';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
-import { currentPartyOrgId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
+import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { locationNodes, wbsNodes } from '../../../platform/database/schema/project-structure.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
@@ -34,6 +39,8 @@ import { recordPartyGrant } from '../../../platform/grants/record-party-grant.sc
 import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import { SUBMITTAL_KINDS } from './domain/submittal-requirements.js';
 import { SUBMITTAL_STATES } from './domain/submittal-state.js';
+
+const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
 
 /**
  * Submittals (design 02 §2.4.1), class GRT: a company reads a row only while it holds a grant on
@@ -249,6 +256,12 @@ export const submittalRevisions = pgTable(
       'submittal_revisions_workflow_pair',
       sql`(${table.workflowInstanceId} is null) = (${table.workflowCycle} is null)`,
     ),
+    // `submission_reached_reviewer` answers for a planned submission whoever asks.
+    pgPolicy('submission_definer_read', {
+      for: 'select',
+      to: pmWorkflowDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
     ...grtPolicies(table, SUBMITTAL_REVISION_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(
       table,

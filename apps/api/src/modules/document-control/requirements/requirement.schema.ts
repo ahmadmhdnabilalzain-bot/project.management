@@ -162,6 +162,11 @@ export const requirementSystems = pgTable(
   },
   (table) => [
     unique('requirement_systems_code_uq').on(table.tenantId, table.projectId, table.systemCode),
+    unique('requirement_systems_tenant_project_id_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+    ),
     // Revisions point at the owner too, so no other company can add one.
     unique('requirement_systems_scope_uq').on(
       table.tenantId,

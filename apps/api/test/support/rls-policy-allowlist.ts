@@ -114,6 +114,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling section 3: the work-item functions check the participation behind a contract appointment. SELECT only, tenant and project.',
   },
+  'public.submission_plan_items.submission_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'M23-5a: submission_reached_reviewer finds the submittal linked to one planned row; SELECT only, tenant and project of the transaction, four columns granted.',
+  },
+  'public.submittal_revisions.submission_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'M23-5a: submission_reached_reviewer answers yes or no for a planned submission whoever asks; SELECT only, tenant and project of the transaction, five columns granted.',
+  },
   'public.outbox_event.relay_select': {
     roles: ['pm_relay'],
     command: 'SELECT',

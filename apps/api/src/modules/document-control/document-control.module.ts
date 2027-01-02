@@ -110,6 +110,8 @@ import { BaselineController } from './baselines/baseline.controller.js';
 import { BaselineService } from './baselines/baseline.service.js';
 import { RequirementController } from './requirements/requirement.controller.js';
 import { RequirementService } from './requirements/requirement.service.js';
+import { SubmissionPlanController } from './submission-plan/submission-plan.controller.js';
+import { SubmissionPlanService } from './submission-plan/submission-plan.service.js';
 import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
 import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
@@ -161,6 +163,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     BaselineController,
     RoutingRuleController,
     RequirementController,
+    SubmissionPlanController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -637,6 +640,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       inject: [Database, AuditWriter],
       useFactory: (database: Database, audit: AuditWriter) =>
         new RoutingRuleService(database, audit),
+    },
+    {
+      provide: SubmissionPlanService,
+      inject: [Database, AuditWriter, CLOCK],
+      useFactory: (database: Database, audit: AuditWriter, clock: Clock) =>
+        new SubmissionPlanService({ database, audit, clock }),
     },
     {
       provide: RequirementService,

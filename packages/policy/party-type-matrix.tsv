@@ -206,6 +206,8 @@ snag:verify	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 snag:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.
 subcontractor_contact:manage	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 subcontractor_contact:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+submission_plan:edit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+submission_plan:view	x	x	-	x	x	x	x	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 submittal:acknowledge	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 submittal:approve	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:check	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
