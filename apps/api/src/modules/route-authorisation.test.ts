@@ -426,6 +426,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
   'SubmittalController.create',
+  'SubmittalController.discardRevision',
   'SubmittalController.recall',
   'SubmittalController.removeFile',
   'SubmittalController.setFile',

@@ -69,3 +69,78 @@ GRANT SELECT, INSERT ON "sample_custody_events" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("custody_state", "custody_place_text", "custody_holder_org_id",
 	"custody_recorded_at") ON "approved_samples" TO "pm_app";
+--> statement-breakpoint
+-- The register is read by the whole project, so row security cannot keep a change to a company
+-- that has a part in the entry. These do, as for the inserts: the company answers for the
+-- material, holds the sample, or can read a revision of it, or of the sample that takes its place.
+CREATE FUNCTION "approved_sample_is_of_the_writer"(p_tenant uuid, p_project uuid, p_sample uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT EXISTS (
+		SELECT 1 FROM public.approved_samples s
+		WHERE s.tenant_id = p_tenant AND s.project_id = p_project AND s.id = p_sample AND (
+			nullif(current_setting('app.party_org_id', true), '')::uuid
+				IN (s.responsible_org_id, s.custody_holder_org_id)
+			OR EXISTS (
+				SELECT 1 FROM public.submittal_revisions r
+				WHERE r.tenant_id = s.tenant_id AND r.project_id = s.project_id
+					AND r.submittal_id = s.submittal_id
+			)
+		)
+	);
+$$;
+--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION "approved_sample_is_of_the_writer"(uuid, uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "approved_sample_is_of_the_writer"(uuid, uuid, uuid) TO "pm_app";
+--> statement-breakpoint
+CREATE FUNCTION "approved_sample_changed_by_its_company"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF public.approved_sample_is_of_the_writer(OLD.tenant_id, OLD.project_id, OLD.id) THEN
+		RETURN NEW;
+	END IF;
+	-- Whoever approves a replacement supersedes what it replaces, and does nothing else to it.
+	IF NEW.status = 'superseded' AND EXISTS (
+		SELECT 1 FROM public.approved_samples n
+		JOIN public.approved_sample_versions v ON v.id = n.current_version_id AND v.tenant_id = n.tenant_id
+		WHERE n.tenant_id = OLD.tenant_id AND n.project_id = OLD.project_id
+			AND n.id = NEW.superseded_by_sample_id
+			AND v.approved_by_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
+	) THEN
+		RETURN NEW;
+	END IF;
+	RAISE EXCEPTION 'only a company with a part in the entry changes it'
+		USING ERRCODE = 'insufficient_privilege';
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "approved_samples_changed_by_its_company" BEFORE UPDATE ON "approved_samples"
+FOR EACH ROW EXECUTE FUNCTION "approved_sample_changed_by_its_company"();
+--> statement-breakpoint
+-- The same rule for what hangs from an entry: its places and its log.
+CREATE FUNCTION "approved_sample_part_written_by_its_company"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	part record;
+BEGIN
+	IF TG_OP = 'DELETE' THEN
+		part := OLD;
+	ELSE
+		part := NEW;
+	END IF;
+	IF NOT public.approved_sample_is_of_the_writer(
+		part.tenant_id, part.project_id, part.approved_sample_id) THEN
+		RAISE EXCEPTION 'only a company with a part in the entry changes it'
+			USING ERRCODE = 'insufficient_privilege';
+	END IF;
+	RETURN part;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "approved_sample_areas_by_its_company" BEFORE INSERT OR DELETE
+ON "approved_sample_areas"
+FOR EACH ROW EXECUTE FUNCTION "approved_sample_part_written_by_its_company"();
+--> statement-breakpoint
+CREATE TRIGGER "sample_custody_events_by_its_company" BEFORE INSERT ON "sample_custody_events"
+FOR EACH ROW EXECUTE FUNCTION "approved_sample_part_written_by_its_company"();
