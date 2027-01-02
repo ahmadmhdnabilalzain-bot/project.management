@@ -1,7 +1,7 @@
 import type { SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui';
-import { FILE_ROLES_OF_KIND } from './file-roles';
+import { FILE_ROLES_OF_KIND, fileRoleKey } from './file-roles';
 
 /** For an uploaded file that is not part of the submittal: say what it is, and it becomes part. */
 export function AddAs({
@@ -20,7 +20,7 @@ export function AddAs({
       label={t('submittals.files.addAs')}
       isLabelHidden
       placeholder={t('submittals.files.addAs')}
-      options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
+      options={roles.map((value) => ({ value, label: t(fileRoleKey(submittal.kind, value)) }))}
       value=""
       disabled={isBusy}
       onChange={(event) => {
