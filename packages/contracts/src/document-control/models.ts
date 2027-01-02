@@ -97,7 +97,8 @@ export const prepareDrawingModelAgainRoute = defineRoute({
   tags,
   responses: {
     200: {
-      description: 'The model, being prepared. Unchanged if it already was, or was asked too often.',
+      description:
+        'The model, being prepared. Unchanged if it already was, or was asked too often.',
       schema: drawingModelSchema,
     },
     403: {

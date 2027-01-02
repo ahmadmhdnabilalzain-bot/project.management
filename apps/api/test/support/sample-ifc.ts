@@ -59,7 +59,9 @@ export function sampleIfc({
     const local = add(`IFCLOCALPLACEMENT(${place},${frame})`);
     const profile = add(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${flat},400.,400.)`);
     const solid = add(`IFCEXTRUDEDAREASOLID(${profile},${axes},${up},3000.)`);
-    const shape = add(`IFCSHAPEREPRESENTATION(${context},'Body','SweptSolid',(${Array<string>(copies).fill(solid).join(',')}))`);
+    const shape = add(
+      `IFCSHAPEREPRESENTATION(${context},'Body','SweptSolid',(${Array<string>(copies).fill(solid).join(',')}))`,
+    );
     const definition = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`);
     const made = add(
       `IFCCOLUMN(${guid()},$,'${name}',$,$,${local},${definition},'T-${String(placed)}',$)`,
