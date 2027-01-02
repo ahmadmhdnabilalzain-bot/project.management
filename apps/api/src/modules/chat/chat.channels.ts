@@ -4,11 +4,12 @@ import { canStartConversation } from '@pm/policy';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
-  findMember,
   insertChannel,
   insertMember,
   markLeft,
   markReturned,
+  type MemberRow,
+  memberRows,
   presentMembers,
   type Role,
   setRole,
@@ -38,12 +39,15 @@ export class ChatChannels {
   ): Promise<ChatConversation> {
     const named = new Set(memberIds);
     named.delete(viewer.userId);
-    const targets = await this.reachable(tx, viewer, [...named]);
+    // In one order, whoever names them.
+    const targets = await this.reachable(tx, viewer, [...named].sort());
     await takeFromLimits(tx, viewer, newChannelLimits(viewer.userId), this.deps.clock());
     const id = await insertChannel(tx, viewer, title);
+    // Every row before the first audit record: an admission takes the person's seat lock, and an
+    // audit record takes the tenant's, which is then held until the end.
+    for (const target of targets) await insertMember(tx, viewer, id, target, 'member');
     await this.log(tx, viewer, id, 'chat.conversation_created', { kind: 'channel' });
     for (const target of targets) {
-      await insertMember(tx, viewer, id, target, 'member');
       await this.log(tx, viewer, id, 'chat.member_added', { userId: target.userId });
     }
     return this.deps.conversations.get(tx, viewer, id);
@@ -76,22 +80,41 @@ export class ChatChannels {
     role: Role,
   ): Promise<ChatMember[]> {
     await this.channel(tx, viewer, conversationId);
-    const row = await findMember(tx, conversationId, userId);
-    if (row === undefined || row.left) {
-      const [target] = await this.reachable(tx, viewer, [userId]);
-      if (target === undefined) throw chatTargetInvalid();
-      if (row === undefined) {
-        await insertMember(tx, viewer, conversationId, target, role);
-      } else {
-        await markReturned(tx, conversationId, userId);
-        if (role === 'admin') await setRole(tx, conversationId, userId, role);
-      }
-      await this.log(tx, viewer, conversationId, 'chat.member_added', { userId, role });
-    } else if (row.role !== role) {
+    const rows = await memberRows(tx, conversationId, userId);
+    const present = rows.find((row) => !row.left);
+    const seat = (await peopleWhoChat(tx, viewer.projectId)).find((one) => one.userId === userId);
+    // A person whose seat is now another company's joins again, on a row of that seat.
+    const moved = seat !== undefined && seat.participantId !== present?.participantId;
+    if (present === undefined || moved) {
+      await this.admit(tx, viewer, conversationId, { userId, role, rows });
+    } else if (present.role !== role) {
       await setRole(tx, conversationId, userId, role);
       await this.log(tx, viewer, conversationId, 'chat.member_role_changed', { userId, role });
     }
     return this.members(tx, viewer, conversationId);
+  }
+
+  private async admit(
+    tx: TenantTransaction,
+    viewer: ChatViewer,
+    conversationId: string,
+    {
+      userId,
+      role,
+      rows,
+    }: { readonly userId: string; readonly role: Role; readonly rows: readonly MemberRow[] },
+  ): Promise<void> {
+    const [target] = await this.reachable(tx, viewer, [userId]);
+    if (target === undefined) throw chatTargetInvalid();
+    // The row of the seat they had stays, as history.
+    await markLeft(tx, conversationId, userId, this.deps.clock());
+    if (rows.some((row) => row.participantId === target.participantId)) {
+      await markReturned(tx, conversationId, target);
+      if (role === 'admin') await setRole(tx, conversationId, userId, role);
+    } else {
+      await insertMember(tx, viewer, conversationId, target, role);
+    }
+    await this.log(tx, viewer, conversationId, 'chat.member_added', { userId, role });
   }
 
   /** Leaving, or taking somebody out. Somebody who is not in it is already out. */
@@ -102,8 +125,8 @@ export class ChatChannels {
     userId: string,
   ): Promise<void> {
     await this.channel(tx, viewer, conversationId);
-    const row = await findMember(tx, conversationId, userId);
-    if (row === undefined || row.left) return;
+    const rows = await memberRows(tx, conversationId, userId);
+    if (rows.every((row) => row.left)) return;
     // Written while the caller is still a member.
     await this.log(tx, viewer, conversationId, 'chat.member_removed', { userId });
     await markLeft(tx, conversationId, userId, this.deps.clock());

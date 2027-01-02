@@ -71,3 +71,17 @@ export function canStartConversation(
     recipients.every((recipient) => reaches(side, recipient));
   return allowed ? { allowed: true } : { allowed: false, code: CHAT_PARTY_NOT_REACHABLE };
 }
+
+/**
+ * Whether a text that these companies read may hold an amount (L-062): not where a contractor and
+ * somebody of the client side or a consultant both read. Inside one company, among contractors and
+ * between the client and its consultants it may. A type that is not listed, or no reader known,
+ * refuses.
+ */
+export function chatReadersMayBeToldAmounts(
+  partyTypeIds: readonly (string | undefined)[],
+): boolean {
+  const sides = new Set(partyTypeIds.map(chatSideOf));
+  if (sides.size === 0 || sides.has(undefined)) return false;
+  return !(sides.has('other') && (sides.has('client') || sides.has('consultant')));
+}

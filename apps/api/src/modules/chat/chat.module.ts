@@ -46,13 +46,21 @@ const clock = (): Date => new Date();
     },
     {
       provide: ChatMessages,
-      inject: [ChatConversations, ChatKeys, AuditWriter],
+      inject: [ChatConversations, ChatKeys, AuditWriter, MoneyGuard],
       useFactory: (
         conversations: ChatConversations,
         keys: ChatKeys,
         audit: AuditWriter,
+        moneyGuard: MoneyGuard,
       ): ChatMessages =>
-        new ChatMessages({ conversations, keys, audit, outbox: new Outbox(), clock }),
+        new ChatMessages({
+          conversations,
+          keys,
+          audit,
+          outbox: new Outbox(),
+          moneyGuard,
+          clock,
+        }),
     },
     {
       provide: ChatCommands,

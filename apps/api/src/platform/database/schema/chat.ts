@@ -133,10 +133,14 @@ export const chatMembers = pgTable(
     mutedUntil: timestamp('muted_until', { withTimezone: true }),
   },
   (table) => [
+    // One row for each seat a person ever held in the conversation, one of them present at most.
     primaryKey({
       name: 'chat_member_pk',
-      columns: [table.tenantId, table.conversationId, table.userId],
+      columns: [table.tenantId, table.conversationId, table.userId, table.participantId],
     }),
+    uniqueIndex('chat_member_present_uq')
+      .on(table.tenantId, table.conversationId, table.userId)
+      .where(sql`${table.leftAt} is null`),
     index('chat_member_user_idx').on(table.tenantId, table.projectId, table.userId),
     foreignKey({
       name: 'chat_member_conversation_fk',

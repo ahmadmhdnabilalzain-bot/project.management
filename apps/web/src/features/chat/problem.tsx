@@ -5,11 +5,17 @@ import { problemTextKey } from '../../api/problem-text';
 export function Problem({ error }: { readonly error: unknown }) {
   const { t } = useTranslation('errors');
   const { t: tCommon } = useTranslation('common');
+  const { t: tChat } = useTranslation('chat');
   if (!error) return null;
   const key = problemTextKey(error);
+  const words = (): string => {
+    if (key === undefined) return tCommon('error.body');
+    // In a conversation, say where the price belongs.
+    return key === 'code.MONEY_IN_TEXT' ? tChat('amountRefused') : t(key);
+  };
   return (
     <p role="alert" className="text-sm text-critical">
-      {key === undefined ? tCommon('error.body') : t(key)}
+      {words()}
     </p>
   );
 }
