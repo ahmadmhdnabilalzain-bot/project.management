@@ -15,6 +15,7 @@ import { and, asc, eq, ne, notInArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
+import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import { contractsForParticipant, listContracts } from '../contracts/index.js';
@@ -162,18 +163,6 @@ export class BudgetService {
     expectedRowVersion: number,
   ): Promise<number> {
     await this.locked(tx, caller, codeId, expectedRowVersion);
-    const [other] = await tx
-      .select({ id: costCode.id })
-      .from(costCode)
-      .where(
-        and(
-          eq(costCode.projectId, caller.projectId),
-          eq(costCode.ownerOrgId, caller.principal.orgId),
-          eq(costCode.code, input.code),
-          ne(costCode.id, codeId),
-        ),
-      );
-    if (other !== undefined) throw budgetCodeTaken();
     try {
       await tx
         .update(costCode)
@@ -186,6 +175,8 @@ export class BudgetService {
         })
         .where(eq(costCode.id, codeId));
     } catch (error) {
+      // The database decides, so two renames at once are answered like one after the other.
+      if (isUniqueViolation(error, 'cost_code_code_uq')) throw budgetCodeTaken();
       throw redactedBudgetError(error);
     }
     await this.audit(tx, caller, 'budget.code_changed', codeId);
