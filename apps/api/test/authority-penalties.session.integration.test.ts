@@ -1128,24 +1128,123 @@ describe('an amount typed by a company that is then removed', () => {
     await makeHost(consultant, false);
   });
 
-  it('is not given to a contractor that is not the host', async () => {
+  it('goes to the main contractor named as receiver and, as well, to the developer host', async () => {
     await makeHost(client, true);
     const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
     await seatAs(director, 'project_director');
-    const { leaving, penaltyId } = await typedByOneThatLeaves();
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, visitId, penaltyId } = await typedByOneThatLeaves();
 
-    const removed = await removeWith(director, leaving, rival);
+    const removed = await removeWith(director, leaving, receiver);
     expect(removed.statusCode, removed.body).toBe(200);
-    expect((await holdersOf(penaltyId)).map((holder) => holder.org_id)).not.toContain(
-      rival.organisationId,
-    );
-    expect(await status(amountOf(rival, penaltyId))).toBe(404);
+    const originators = (await holdersOf(penaltyId))
+      .filter((holder) => holder.grant_role === 'originator')
+      .map((holder) => holder.org_id);
+    expect(originators.sort()).toEqual([client.organisationId, receiver.organisationId].sort());
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
     expect(await status(amountOf(client, penaltyId))).toBe(200);
+    expect(await status(amountOf(consultant, penaltyId))).toBe(404);
+    // The receiver then takes the visit over too, as when it replaces the contractor that left.
+    await ok(
+      send(client, 'POST', `/authority-inspections/${visitId}/take-over`, {
+        orgId: receiver.organisationId,
+      }),
+    );
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
     await makeHost(client, false);
   });
 
+  it('is kept by the main contractor named as receiver under a consultant host', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, receiver);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const holders = (await holdersOf(penaltyId)).map((holder) => holder.org_id);
+    expect(holders).toContain(receiver.organisationId);
+    expect(holders).not.toContain(consultant.organisationId);
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
+    await makeHost(consultant, false);
+  });
+
+  it('is not counted among the payment claims that stay behind', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const { leaving } = await typedByOneThatLeaves();
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      leaving.participantId,
+    ]);
+
+    // Asked of the database: the preview asks only when the company holds a payment claim.
+    const connection = await fixture.adminPool.connect();
+    try {
+      await connection.query('begin');
+      await connection.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+                set_config('app.party_org_id', $3, true)`,
+        [TENANT, PROJECT, consultant.organisationId],
+      );
+      const { rows } = await connection.query(
+        `select pm_grants.claims_staying($1, $2)::int as claims`,
+        [leaving.organisationId, consultant.organisationId],
+      );
+      expect(rows).toEqual([{ claims: 0 }]);
+    } finally {
+      await connection.query('rollback');
+      connection.release();
+    }
+    // Removed through the route: the database refuses it by hand while it alone holds a record.
+    await ok(removeWith(director, leaving, consultant));
+    await makeHost(consultant, false);
+  });
+
+  it('is never given to a company that is suspended, or could have no login', async () => {
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const may = async () => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [randomUUID(), receiver.organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+    expect(await may()).toBe(true);
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      receiver.participantId,
+    ]);
+    expect(await may()).toBe(false);
+    // The clause on the login has nothing to refuse today: no such row can be written.
+    await expect(
+      run(`update participants set access_mode = 'record_only' where id = $1`, [
+        receiver.participantId,
+      ]),
+    ).rejects.toThrow('participants_access_mode_by_type');
+  });
+
   /** The database states the bar of `amountParties` again, so it is held to it type by type. */
-  it('is given to no host that also holds an appointment which never reads money', async () => {
+  it('is given to no company that also holds an appointment which never reads money', async () => {
     await makeHost(client, true);
     const penaltyless = randomUUID();
     const verdict = async (appointment: PartyType) => {

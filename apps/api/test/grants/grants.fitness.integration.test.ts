@@ -65,6 +65,7 @@ describe('the real schema, before any GRT table exists', () => {
       hand_over_types: false,
       held_alone: false,
       may_receive: false,
+      heirs: false,
       claims_staying: true,
       records_held_alone: true,
       require_host: false,

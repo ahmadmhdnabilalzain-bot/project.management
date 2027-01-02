@@ -3,7 +3,7 @@
  * becomes active, or the main contractor that takes over the visit. Only those the amount answers
  * are (L-061, `amountParties`) and nobody else. Only the company that typed
  * the amount may pass it on, so each amount is granted in a transaction of that company's scope:
- * the one that typed it, or the project's host that received it when that company left.
+ * the one that typed it, or one that received it when that company left.
  * While that company is not active nothing is passed on; its own activation does it then.
  */
 import { authorityInspectionTakenOverV1, participantActivatedV1 } from '@pm/contracts';
