@@ -22,7 +22,16 @@ export function ResultForm({
   hasUnsavedAnswers,
   onSave,
   children,
+  initial,
+  submitLabel,
 }: {
+  /** What was written before a trip to the sign-in page. */
+  readonly initial?: {
+    readonly outcome: InspectionOutcome;
+    readonly comment: string;
+    readonly actions: readonly { readonly text: string; readonly dueOn: string }[];
+  };
+  readonly submitLabel?: string;
   readonly step: NonNullable<InspectionDetail['openStep']>;
   readonly isBusy: boolean;
   /** A result does not save the checklist, so it waits until the answers are saved. */
@@ -31,9 +40,13 @@ export function ResultForm({
   readonly onSave: (body: StepDecisionBody, actions: PutCommentActionsRequest['actions']) => void;
 }) {
   const { t, i18n } = useTranslation('quality');
-  const [outcome, setOutcome] = useState<InspectionOutcome>();
-  const [comment, setComment] = useState('');
-  const [actions, setActions] = useState<readonly Follow[]>([{ key: 0, text: '', dueOn: '' }]);
+  const [outcome, setOutcome] = useState(initial?.outcome);
+  const [comment, setComment] = useState(initial?.comment ?? '');
+  const [actions, setActions] = useState<readonly Follow[]>(() =>
+    initial !== undefined && initial.actions.length > 0
+      ? initial.actions.map((one, key) => ({ key, ...one }))
+      : [{ key: 0, text: '', dueOn: '' }],
+  );
   const [isTried, setTried] = useState(false);
   const needsWords = outcome !== undefined && COMMENT_REQUIRED_OUTCOMES.includes(outcome);
   const needsActions = outcome === 'approved_with_comments';
@@ -123,7 +136,7 @@ export function ResultForm({
         )}
         {children}
         <Button type="submit" disabled={isBusy} className="self-start">
-          {t('inspection.saveResult')}
+          {submitLabel ?? t('inspection.saveResult')}
         </Button>
       </form>
     </Card>

@@ -29,6 +29,28 @@ export interface PlanPoint {
 }
 
 export class HoldPointRepository {
+  /** The points of one company's plans in use, in the order of the plan and its steps. */
+  async usable(tx: TenantTransaction, projectId: string, ownerOrgId: string, limit: number) {
+    return await tx
+      .select({
+        pointId: itpPoints.id,
+        itpRef: itp.ref,
+        stepNo: itpPoints.stepNo,
+        pointType: itpPoints.pointType,
+        title: itpPoints.title,
+        disciplineCode: itp.disciplineCode,
+        noticeHours: itpPoints.noticeHours,
+        wbsNodeId: itp.wbsNodeId,
+      })
+      .from(itpPoints)
+      .innerJoin(itp, eq(itp.id, itpPoints.itpId))
+      .where(
+        and(eq(itp.projectId, projectId), eq(itp.ownerOrgId, ownerOrgId), eq(itp.status, 'active')),
+      )
+      .orderBy(itp.ref, itpPoints.stepNo)
+      .limit(limit);
+  }
+
   /** With `lock`, the plan is held so that it cannot be closed before the transaction ends. */
   async point(
     tx: TenantTransaction,

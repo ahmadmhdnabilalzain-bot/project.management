@@ -294,6 +294,7 @@ describe('a work inspection, from draft to result', () => {
       anyDiscipline: false,
       locations: [],
       workPackages: [],
+      planPoints: [],
     });
 
     const id = await draft();

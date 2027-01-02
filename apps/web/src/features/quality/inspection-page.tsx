@@ -1,6 +1,6 @@
 import type { InspectionDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isRefusal } from '../../api/errors';
 import { Badge, Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
@@ -10,6 +10,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { CancelDialog } from './cancel-dialog';
 import { ChecklistCard } from './checklist-card';
 import { CommandError } from './command-error';
+import { Fact, PlanPointFact } from './facts';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import {
@@ -21,6 +22,7 @@ import {
 } from './queries';
 import { RequestDialog } from './request-dialog';
 import { BookingCard, EarlierAttempts, FollowUps, ResultWords } from './record-panels';
+import { ReleaseResult } from './release-result';
 import { ResultForm } from './result-form';
 import { SlotDialog } from './slot-dialog';
 import { useSlotTime } from './slot-time';
@@ -176,6 +178,7 @@ function Record({
         <Fact label={t('inspection.agreedTime')}>
           {record.scheduledFor ? slotTime(record.scheduledFor) : t('inspection.noTime')}
         </Fact>
+        {record.itpPoint && <PlanPointFact point={record.itpPoint} />}
         {record.noItpReason && (
           <Fact label={t('inspection.reason')}>
             <bdi>{record.noItpReason}</bdi>
@@ -204,7 +207,16 @@ function Record({
             {refused('checklist')}
           </ChecklistCard>
           <div className="flex min-w-0 flex-col gap-4">
-            {record.openStep && (
+            {record.openStep?.signatureRequired && (
+              <ReleaseResult
+                key={record.openStep.stepId}
+                record={record}
+                step={record.openStep}
+                projectId={projectId}
+                hasUnsavedAnswers={hasUnsavedAnswers}
+              />
+            )}
+            {record.openStep && !record.openStep.signatureRequired && (
               <ResultForm
                 step={record.openStep}
                 isBusy={result.isPending}
@@ -236,6 +248,7 @@ function Record({
             disciplineCode: record.disciplineCode,
             wbsNodeId: record.wbsNodeId,
             locationNodeId: record.locationNodeId,
+            itpPointId: record.itpPoint?.pointId ?? '',
             noItpReason: record.noItpReason ?? '',
             notes: record.notes ?? '',
           }}
@@ -245,7 +258,13 @@ function Record({
           onClose={() => {
             setAsking(undefined);
           }}
-          onSave={({ disciplineCode: _fixed, wbsNodeId, locationNodeId, ...words }) => {
+          onSave={({
+            disciplineCode: _fixed,
+            itpPointId: _point,
+            wbsNodeId,
+            locationNodeId,
+            ...words
+          }) => {
             run({
               kind: 'edit',
               body: can('move') ? { ...words, wbsNodeId, locationNodeId } : words,
@@ -284,14 +303,5 @@ function Record({
         />
       )}
     </>
-  );
-}
-
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
   );
 }

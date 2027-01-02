@@ -77,7 +77,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
                     candidate.userId === userId && candidate.organisationId === organisationId,
                 ),
             );
-            return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+            return step ? { stepId: step.id, stepKey: step.key, rowVersion: step.rowVersion } : null;
           },
           points,
         ),

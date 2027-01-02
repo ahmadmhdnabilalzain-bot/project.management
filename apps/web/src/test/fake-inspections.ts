@@ -26,6 +26,7 @@ export const CHOICES: InspectionChoices = {
   anyDiscipline: false,
   locations: [PLACE],
   workPackages: [PACKAGE],
+  planPoints: [],
 };
 
 const checklist = (inspector: 'unanswered' | 'yes'): InspectionDetail['checklist'] =>
@@ -96,6 +97,7 @@ export const SEEN_BY = {
       stepId: id(20),
       rowVersion: 1,
       outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
+      signatureRequired: false,
     },
   }),
   client: inspection({

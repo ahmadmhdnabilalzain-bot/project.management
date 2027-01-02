@@ -20,7 +20,7 @@
     "workPackage": "Work package",
     "place": "Place",
     "reason": "What is to be inspected, and why",
-    "reasonHint": "There is no inspection plan point to name yet.",
+    "reasonHint": "Say why no inspection plan point is named.",
     "notes": "Notes for the inspector",
     "status": "Status",
     "allStatuses": "All statuses",
@@ -127,6 +127,18 @@
       "INSPECTION_NOT_EDITABLE": "The request cannot be changed in its present state.",
       "WIR_ALREADY_DECIDED": "The result is already recorded.",
       "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open."
-    }
+    },
+    "planPoint": "Plan point",
+    "noPlanPoint": "No plan point",
+    "step": "Step {{step}}",
+    "noticeNeeded": "Hours of notice needed: {{hours}}",
+    "pointType": {
+      "hold": "Hold point",
+      "witness": "Witness point",
+      "surveillance": "Surveillance point"
+    },
+    "notReleased": "Not released yet",
+    "releasedOn": "Released {{time}}",
+    "releaseNote": "This is a hold point: your result is recorded with your signature, and approving releases the point."
   }
 }
