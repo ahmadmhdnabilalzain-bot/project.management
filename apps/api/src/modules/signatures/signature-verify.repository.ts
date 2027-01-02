@@ -5,8 +5,9 @@ import type { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { organisations } from '../../platform/database/schema/organisations.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ColumnKey, StoredSignature } from './domain/verify-stored.js';
-import { findInEither } from './evidence-tables.js';
+import { type EvidenceTables, findInEither } from './evidence-tables.js';
 import { signatureKey } from './signature-key.schema.js';
+import { findRevocation } from './signature-revocation.repository.js';
 
 /**
  * What the verifier reads of one signature: input to a check on the server, never a response (the
@@ -59,8 +60,18 @@ export async function loadStoredSignature(
     earlierEnvelopes: earlier.map((link) => link.envelope),
     earlierSigners: earlier.map(({ envelope: _envelope, ...signer }) => signer),
     supersededById: superseded?.by ?? null,
+    revocation: await revocationWithKey(tx, tables, event),
     key: await loadKey(tx, event.sealKid),
   };
+}
+
+async function revocationWithKey(
+  tx: TenantTransaction,
+  tables: EvidenceTables,
+  event: { readonly id: string; readonly evidenceSha256: string },
+): Promise<StoredSignature['revocation']> {
+  const sealed = await findRevocation(tx, tables, event);
+  return sealed === undefined ? null : { sealed, key: await loadKey(tx, sealed.sealKid) };
 }
 
 async function loadKey(tx: TenantTransaction, kid: string): Promise<StoredKey | null> {

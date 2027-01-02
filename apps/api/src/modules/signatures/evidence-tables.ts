@@ -13,6 +13,12 @@ import {
   signatureSupersession,
   signedSubject,
 } from './signature-evidence.schema.js';
+import {
+  grtSignatureRevocation,
+  grtSignatureRevocationRequest,
+  signatureRevocation,
+  signatureRevocationRequest,
+} from './signature-revocation.schema.js';
 
 /** The class of the signed record's own table, which its evidence takes. */
 export type RecordClass = 'GRT' | 'WSH';
@@ -22,6 +28,8 @@ const GRT_EVIDENCE = {
   signedSubject: grtSignedSubject,
   event: grtSignatureEvent,
   supersession: grtSignatureSupersession,
+  revocationRequest: grtSignatureRevocationRequest,
+  revocation: grtSignatureRevocation,
   detail: prvSignatureDetail,
 };
 
@@ -34,6 +42,8 @@ export const EVIDENCE: Readonly<Record<RecordClass, EvidenceTables>> = {
     signedSubject,
     event: signatureEvent,
     supersession: signatureSupersession,
+    revocationRequest: signatureRevocationRequest,
+    revocation: signatureRevocation,
     detail: prvWshSignatureDetail,
   },
 };

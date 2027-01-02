@@ -1,6 +1,10 @@
 import { Body, Controller, Inject, Param, Req, Res } from '@nestjs/common';
 import {
   getSignatureEvidenceRoute,
+  revokeSignatureRoute,
+  type RevokeSignatureRequest,
+  revokeSignatureRequestSchema,
+  type SignatureRevocation,
   type SignatureEvidenceBundle,
   type SignatureFileCheck,
   signatureFileCheckRequestSchema,
@@ -20,7 +24,8 @@ import {
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { type CheckCaller, SignatureChecks } from './services/signature-checks.js';
-import { verifyResource } from './signature-check.resource.js';
+import { SignatureRevocations } from './services/signature-revocations.js';
+import { revokeResource, verifyResource } from './signature-check.resource.js';
 import { SigningRateLimitedError } from './signature.errors.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -48,7 +53,23 @@ async function limited<T>(reply: FastifyReply, work: Promise<T>): Promise<T> {
 
 @Controller()
 export class SignatureCheckController {
-  constructor(@Inject(SignatureChecks) private readonly checks: SignatureChecks) {}
+  constructor(
+    @Inject(SignatureChecks) private readonly checks: SignatureChecks,
+    @Inject(SignatureRevocations) private readonly revocations: SignatureRevocations,
+  ) {}
+
+  @Route(revokeSignatureRoute)
+  @RequirePermission('signature:revoke', revokeResource)
+  revoke(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('signatureId', idPipe) signatureId: string,
+    @Body(new ZodValidationPipe(revokeSignatureRequestSchema)) body: RevokeSignatureRequest,
+  ): Promise<SignatureRevocation> {
+    void reply.status(200);
+    return this.revocations.revoke(callerOf(request, projectId), signatureId, body.reasonCode);
+  }
 
   @Route(verifySignatureRoute)
   @RequirePermission('signature:verify', verifyResource)

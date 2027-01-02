@@ -112,6 +112,7 @@
     "SIGNATURE_CHALLENGE_EXPIRED": "انتهت صلاحية طلب التوقيع. ابدؤوا التوقيع من جديد.",
     "SIGNATURE_CHALLENGE_USED": "سبق استخدام طلب التوقيع هذا.",
     "SIGNATURE_KEY_UNAVAILABLE": "التوقيع غير متاح حاليًا. لم يُسجَّل شيء.",
+    "SIGNATURE_ALREADY_REVOKED": "أُلغي هذا التوقيع من قبل.",
     "DECISION_COMMENT_REQUIRED": "يحتاج هذا القرار إلى ذكر السبب. اكتبوا تعليقًا ثم أرسلوه مرة أخرى.",
     "DECISION_WOULD_STRAND_STEP": "يجب أن يتولى شخص آخر هذه الخطوة، لأن قرارك سيترك خطوة أخرى بلا أحد.",
     "NO_ELIGIBLE_ASSIGNEE": "لا يوجد من أصحاب هذا الدور من يمكنه تولي هذه الخطوة.",

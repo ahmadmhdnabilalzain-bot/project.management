@@ -13,7 +13,7 @@ import type { RequestScope } from '../../../platform/database/scope-transaction.
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import { statedStepOf, statesFile } from '../domain/stated-step.js';
+import { readsStatedStep, statedStepOf, statesFile } from '../domain/stated-step.js';
 import type { StoredSignature } from '../domain/verify-stored.js';
 import type { SignatureReading } from '../ports.js';
 import { recentActions } from '../recent-actions.repository.js';
@@ -63,15 +63,6 @@ type Found = Awaited<ReturnType<typeof signaturesCovering>>[number] & {
 
 const mayVerify = ({ principal }: CheckCaller, reading: SignatureReading) =>
   decide({ principal, permission: 'signature:verify', resource: reading.resource });
-
-/**
- * Whether the caller reads the step a signature says it was made on. A damaged statement names
- * none: whoever reads a result of the record may then learn that it is damaged.
- */
-function readsStep(reading: SignatureReading, statement: Buffer): boolean {
-  const at = statedStepOf(statement);
-  return at === undefined ? reading.steps.size > 0 : reading.steps.has(at.stepId);
-}
 
 const damaged = (cause?: unknown) =>
   new SignatureRefusedError(
@@ -234,7 +225,7 @@ export class SignatureChecks {
     if (stored?.event.projectId !== caller.projectId) throw notFound();
     const { recordType, recordId, statement } = stored.event;
     const reading = await this.reading(tx, caller, recordType, recordId);
-    if (reading === undefined || !readsStep(reading, statement)) throw notFound();
+    if (reading === undefined || !readsStatedStep(reading.steps, statement)) throw notFound();
     const decision = mayVerify(caller, reading);
     if (decision.effect === 'deny') {
       if (decision.visibility === 'hidden') throw notFound();
@@ -294,7 +285,7 @@ export class SignatureChecks {
         readings.set(record, await this.reading(tx, caller, found.recordType, found.recordId));
       }
       const reading = readings.get(record);
-      if (reading === undefined || !readsStep(reading, found.statement)) continue;
+      if (reading === undefined || !readsStatedStep(reading.steps, found.statement)) continue;
       if (mayVerify(caller, reading).effect === 'deny') continue;
       matches.set(found.signatureId, {
         signatureId: found.signatureId,

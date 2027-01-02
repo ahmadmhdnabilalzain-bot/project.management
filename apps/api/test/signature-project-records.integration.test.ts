@@ -34,6 +34,7 @@ const TRIGGERS = 16;
 records.register({
   recordType: 'variation',
   recordClass: 'WSH',
+  revocationApprovals: 1,
   load: (_tx, { recordId }) => Promise.resolve(stored.get(recordId)),
 });
 

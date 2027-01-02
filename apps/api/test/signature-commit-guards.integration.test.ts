@@ -187,6 +187,7 @@ describe('what a commit asks of others', () => {
     records.register({
       recordType: 'submittal',
       recordClass: 'GRT',
+      revocationApprovals: 1,
       load: (_tx, { forUpdate }) => {
         asked.push(forUpdate);
         return Promise.resolve(record);
@@ -204,7 +205,12 @@ describe('what a commit asks of others', () => {
     await grant(postgres, 'rfi', record.recordId, IDS.orgConsultant);
     const twin = { ...record, recordType: 'rfi' };
     const records = new SignableRecords();
-    records.register({ recordType: 'rfi', recordClass: 'GRT', load: () => Promise.resolve(twin) });
+    records.register({
+      recordType: 'rfi',
+      recordClass: 'GRT',
+      revocationApprovals: 1,
+      load: () => Promise.resolve(twin),
+    });
     const asked = await challengeFor(twin, records);
 
     const signature = await commit(asked.challengeId, { change: { records } });

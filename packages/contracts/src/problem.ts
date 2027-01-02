@@ -198,6 +198,8 @@ export const PROBLEM_CODES = {
   signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
   /** 422: the signing challenge was already used. */
   signatureChallengeUsed: 'SIGNATURE_CHALLENGE_USED',
+  /** 422: the signature is revoked already. */
+  signatureAlreadyRevoked: 'SIGNATURE_ALREADY_REVOKED',
   /** 503: the key store cannot seal, so nothing was recorded. */
   signatureKeyUnavailable: 'SIGNATURE_KEY_UNAVAILABLE',
   /** 422: a decision exists, so the record can no longer be recalled. */

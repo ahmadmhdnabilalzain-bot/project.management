@@ -28,6 +28,8 @@ export const PEOPLE = {
   rival: { org: RIVAL, role: 'contractor_document_controller' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller' },
   manager: { org: IDS.contractor, role: 'project_manager' },
+  adviser: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  designLead: { org: IDS.consultant, role: 'lead_consultant_design_manager' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 

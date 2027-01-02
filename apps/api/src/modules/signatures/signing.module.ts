@@ -7,6 +7,8 @@ import { KEY_PORT } from '../../platform/crypto/crypto.tokens.js';
 import type { KeyPort } from '../../platform/crypto/key-port.js';
 import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { Database } from '../../platform/database/database.js';
+import { systemClock } from '../../platform/events/clock.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { ParticipationRepository } from '../auth-session/index.js';
 import { type SignerDirectory, UNWIRED_STEP_UP } from './ports.js';
 import { ChallengeService } from './services/challenge.service.js';
@@ -14,6 +16,7 @@ import { CommitService } from './services/commit.service.js';
 import { DecisionSigning } from './services/decision-signing.js';
 import { SignableRecords } from './services/signable-records.js';
 import { SignatureHistory } from './services/signature-history.js';
+import { SignatureRevocations } from './services/signature-revocations.js';
 import { SignatureKeys } from './signature-keys.js';
 import { ParticipantSigners } from './signer-directory.js';
 import { SIGNER_DIRECTORY, SIGNING_STEP_UP } from './signature.tokens.js';
@@ -94,6 +97,25 @@ const LOG_CONTEXT = 'Signatures';
       },
     },
     {
+      provide: SignatureRevocations,
+      inject: [Database, SignableRecords, SignatureKeys, KEY_PORT, AuditWriter],
+      useFactory: (
+        database: Database,
+        records: SignableRecords,
+        sealKeys: SignatureKeys,
+        sealer: KeyPort,
+        audit: AuditWriter,
+      ) =>
+        new SignatureRevocations({
+          database,
+          records,
+          sealKeys,
+          sealer,
+          audit,
+          outbox: new Outbox({ clock: systemClock }),
+        }),
+    },
+    {
       provide: SignatureHistory,
       inject: [SignableRecords, PersonDataKeys, PinoLogger],
       useFactory: (records: SignableRecords, personKeys: PersonDataKeys, logger: PinoLogger) => {
@@ -113,6 +135,13 @@ const LOG_CONTEXT = 'Signatures';
         new DecisionSigning({ commits, stepUp, sealKeys }),
     },
   ],
-  exports: [SignableRecords, SIGNER_DIRECTORY, ChallengeService, DecisionSigning, SignatureHistory],
+  exports: [
+    SignableRecords,
+    SIGNER_DIRECTORY,
+    ChallengeService,
+    DecisionSigning,
+    SignatureHistory,
+    SignatureRevocations,
+  ],
 })
 export class SigningModule {}

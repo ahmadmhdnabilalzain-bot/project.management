@@ -134,6 +134,23 @@ the tenant's audit lock last. So whoever calls `commit` for a step decision call
 `WorkflowEngineService.lockForDecision` before it, and `recordAudit` after the decision: otherwise a
 recall at the same time can deadlock with the signer.
 
+## Revoking a signature
+
+`POST /v1/projects/{projectId}/signatures/{signatureId}/revoke` `{ reasonCode }` takes a signature
+back for a fault of the evidence. A decision is never changed by it: a check of the signature answers
+`revoked`, and `signature.revoked.v1` tells the module that owns the record.
+
+- **Who.** `signature:revoke` on the record, in the signer's own company, and never the signer.
+  `nextRevocationStep` (`domain/revocation-rules.ts`) is the whole rule; the row policies repeat the
+  company and signer parts in the database.
+- **Two people** where the record's port says `revocationApprovals: 2` (a financial or contract
+  record, such as a variation). The first call is recorded as a request and answers
+  `awaiting_second_person`; a second person revokes by asking for the same reason. The first
+  person's right is checked when they ask, not again.
+- **What is kept.** One sealed, append-only row per signature (`*signature_revocation`), under its
+  own seal domain. A row that no longer matches its seal makes the signature `invalid`.
+- There is no free text: a record every party of a project reads must hold none.
+
 ## Troubleshooting
 
 | Symptom                                     | Cause and fix                                                                                                       |
@@ -153,9 +170,9 @@ A module whose step says `signatureRequired` gives an `EngineRecordSource`
 - `load`: the record's reference, row version, title and the fields a signature
   stands for. A field that only some companies read needs an unguessable value
   beside it, because every reader of the record reads the hash of the fields;
-- `read`: the module's own rule for who reads the record's approval.
+- `read`: the module's own rule for who reads the record's approval;
+- `revocationApprovals`: 2 for a financial or contract record, else 1.
 
 The step, cycle, outcome, comment, accepted acts and the check routes are the
 same for every record. The variation (`variations/variation.signing.ts`) is the
 first.
-

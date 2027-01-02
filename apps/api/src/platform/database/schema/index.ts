@@ -95,6 +95,12 @@ export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export {
+  grtSignatureRevocation,
+  grtSignatureRevocationRequest,
+  signatureRevocation,
+  signatureRevocationRequest,
+} from '../../../modules/signatures/signature-revocation.schema.js';
+export {
   signatureChallenge,
   signatureEvent,
   signatureSupersession,

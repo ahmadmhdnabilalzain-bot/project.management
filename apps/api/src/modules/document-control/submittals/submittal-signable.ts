@@ -119,6 +119,7 @@ async function assertDateSigned(
 export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort => ({
   recordType: SUBMITTAL_RECORD_TYPE,
   recordClass: 'GRT',
+  revocationApprovals: 1,
   async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
     if (stepId === null) return undefined;
     const ref = await refOf(tx, recordId, forUpdate);

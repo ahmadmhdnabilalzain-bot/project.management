@@ -124,6 +124,8 @@ export interface DecisionToSign {
  */
 export interface SignableRecordPort {
   readonly recordType: string;
+  /** How many people revoke a signature of this record: two on a financial or contract one. */
+  readonly revocationApprovals: 1 | 2;
   /** The class of the record's own table: its evidence is kept in tables of the same class. */
   readonly recordClass: RecordClass;
   /**

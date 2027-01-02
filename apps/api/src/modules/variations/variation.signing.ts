@@ -37,6 +37,8 @@ export function variationSigningSource(
   return {
     recordType: VARIATION_RECORD_TYPE,
     recordClass: 'WSH',
+    // A variation carries money and changes the contract.
+    revocationApprovals: 2,
     snapshotSchemaVersion: 1,
     async load(tx, { recordId, forUpdate }) {
       const row = await repository.findVariation(tx, recordId, { lock: forUpdate });

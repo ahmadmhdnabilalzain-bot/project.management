@@ -27,6 +27,7 @@ export interface EngineRecord {
 export interface EngineRecordSource {
   readonly recordType: string;
   readonly recordClass: RecordClass;
+  readonly revocationApprovals: 1 | 2;
   /** Raised whenever the shape of `fields` changes. */
   readonly snapshotSchemaVersion: number;
   /** Undefined when hidden. With `forUpdate`, hold the record's row until the transaction ends. */
@@ -64,10 +65,11 @@ function reading(source: EngineRecordSource): SignatureReadingPort {
 }
 
 export function engineRecordSigning(source: EngineRecordSource): SignableRecordPort {
-  const { recordType, recordClass, snapshotSchemaVersion } = source;
+  const { recordType, recordClass, revocationApprovals, snapshotSchemaVersion } = source;
   return {
     recordType,
     recordClass,
+    revocationApprovals,
     async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
       if (stepId === null) return undefined;
       const record = await source.load(tx, { recordId, forUpdate });

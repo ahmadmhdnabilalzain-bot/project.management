@@ -14,6 +14,7 @@ import {
   readinessRoute,
 } from './routes.js';
 import { SIGNATURE_CHECKING_ROUTES } from './signatures/checking.js';
+import { revokeSignatureRoute } from './signatures/revocation.js';
 import { SIGNATURE_ROUTES } from './signatures/signing.js';
 import { WORKFLOW_ROUTES } from './workflow/decision.js';
 
@@ -30,6 +31,7 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...AUTH_ROUTES,
   ...SIGNATURE_ROUTES,
   ...SIGNATURE_CHECKING_ROUTES,
+  revokeSignatureRoute,
   ...WORKFLOW_ROUTES,
   ...ASSISTANT_ROUTES,
   ...ATTACHMENT_ROUTES,

@@ -605,6 +605,9 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Resident engineer (RE), Consultant | R1 | `stamp:apply` |
 | Lead consultant / design manager | R1 | `stamp:apply` |
 | Developer representative | R1 | `submittal:review`, `submittal:reject` |
+| Lead consultant / design manager | R1 | `signature:revoke`, `signature:verify` |
+| Resident engineer (RE), Consultant | R1 | `signature:revoke`, `signature:verify` |
+| Developer representative | R1 | `signature:revoke`, `signature:verify` |
 
 The 3.4.2 QS row is a Contractor role. The consultant counterpart is the Consultant quantity surveyor in 3.4.3.
 
