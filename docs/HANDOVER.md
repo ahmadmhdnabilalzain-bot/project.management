@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 11:25 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 11:35 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,25 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 11:35 (it goes before the block of 11:25 and all below).**
+
+- **Proven: 53 of 174** (#528, `31d6e786b`). New: M02-9a and M09-3a, walked on `449da131d`. M04-6b (#820, in package 6) and M11-7b (W5) still fail. Package 5 is being walked on `main`.
+- **Fault on `main` since package 5, found by W37:** nobody can create a company stamp on storage with the shipped policies, because the copy for the virus scanner is written with the wrong storage identity. The correction is #852; the leader has read it and joined it into package 6.
+- **Package 6** is on `claude/nifty-galileo-ulmd49`, without a pull request yet: `a0876cf82`, then three late corrections (#851, #852, #825) that are still only on the leader's machine. Type checks, format and lint passed; the unit tests, both web builds, the browser suite and the database tests still have to run. Open its pull request once the quick ones are green.
+  - It holds #516, #593, #604 (libraries), #719, #787 (suspend a company), #820, #628, #748, #687, #580, #785, #689, #773, #694, #742, #577, #594, #793, #550, #553, #747, #613 with #597, #606, #595, #851 (six parts for the API tests, the client copy on its own), #852, #825.
+  - Migrations 0136 (P-SUSPEND), 0137 (P-IFC), 0138 (M13-1b), 0139 (P-PROG), 0140 (M04-7a), 0141 (M15-2a), 0142 (M21-3a), 0143 (P-MFA2). After it the next free number is **0144**.
+- **Package 7, candidates:** #566 (moved out of package 6 for its size, W15 corrects), #581 and #523 with #644 (W8), #500, then #506, then #692, then #696, then #705; #544 with #547 (second look runs), #844 (W10) and the correction of W13 for package 5, #551, #804, #616 with #680 and the purchasing stack (W23), #348 with #679, #505, #802, #815, #822, #685, #803, #805, #809, #817.
+- **Approved since 11:17:** #692 at `13b4134c7`, #696 at `40bbd5abf` (W24); #551, #804 at `edb250954`, #705 at `3c6b9e57f` (W23); #628 (W12).
+- **Sent back with the points:** #832 (W30: a negative earlier total is refused), #816 (W21: one confirmation ends in a server error, a required bid bond is stored as not required), #835 (W9), #837 (W10), #824 (W8): tests only.
+- **New:** #844 (long answers in forms), #845 (gap calendar of the daily report), #846 (look-ahead list), #847 (approval and print of minutes), #848 (closing requisitions and orders), #849 (widget of handover prerequisites), #850 (testcontainers, already inside #628), #851, #852. 266 are open.
+- **Given out:** W1 #846, #849, walk of suspending a company; W24 `main` into #692 and #696, then #845, #847; W23 `main` into its stack, #736, #759, receipts; W12 number of the contract in the pattern of #839, upgrade test, then the screens that sign a variation and a deviation: without them nobody can use the signing; W10 #844, `main` into #750; W27 #843, #826; W26 #685, #620, #717.
+- **No place:** W1. Its next task is stored in its session.
+
+**Decided on 2 January between 11:17 and 11:35:**
+
+- Meeting actions: naming a checker restricts nobody, every role that may close an action decides. When the named checker lost that role, the action shows for everybody of that company who may close actions.
+- Variations: new records carry the number of their contract, so that no two on a project show the same number. Records that exist keep theirs.
 
 **State on 2 January, 11:25 (it goes before the block of 11:17 and all below).**
 
