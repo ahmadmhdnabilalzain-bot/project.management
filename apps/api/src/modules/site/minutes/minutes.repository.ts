@@ -1,5 +1,5 @@
 import type { MinuteItemInput } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
 import {
   meetingActions,
   meetingMinuteAttendees,
@@ -85,6 +85,24 @@ export class MinutesRepository {
         ),
       )
       .orderBy(desc(meetingMinutes.versionNo))
+      .limit(1);
+    return row;
+  }
+
+  /**
+   * The minutes of the latest held meeting the company was given an item of. Row security decides
+   * both: a header without a readable item is not an answer.
+   */
+  async latest(tx: TenantTransaction, projectId: string): Promise<MinutesRow | undefined> {
+    const readableItem = tx
+      .select({ one: sql`1` })
+      .from(meetingMinuteItems)
+      .where(eq(meetingMinuteItems.minutesId, meetingMinutes.id));
+    const [row] = await tx
+      .select()
+      .from(meetingMinutes)
+      .where(and(eq(meetingMinutes.projectId, projectId), exists(readableItem)))
+      .orderBy(desc(meetingMinutes.heldOn), desc(meetingMinutes.issuedAt), desc(meetingMinutes.id))
       .limit(1);
     return row;
   }

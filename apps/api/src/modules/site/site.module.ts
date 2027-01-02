@@ -102,7 +102,7 @@ import { WeatherService } from './weather/weather.service.js';
       useFactory: (
         database: Database,
         actions: ActionsRepository,
-        names: MinutesRepository,
+        minutes: MinutesRepository,
         settings: SiteSettingsRepository,
         audit: AuditWriter,
         cursors: CursorSigner,
@@ -110,7 +110,7 @@ import { WeatherService } from './weather/weather.service.js';
         new ActionsService({
           database,
           actions,
-          names,
+          minutes,
           settings,
           audit,
           cursors,

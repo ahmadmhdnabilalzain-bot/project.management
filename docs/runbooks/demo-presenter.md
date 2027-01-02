@@ -39,7 +39,7 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Menu:** none, you are already on the project home
 - **Click:** Nothing yet. Point at the tiles.
 - **Say:** "On a building project you spend the day calling people to ask where things are. Here nobody has to call anybody. This is your tower on one page."
-- **They see:** "Larkspur Heights Tower", "Stage: Construction", "Role on this project: Developer", and tiles such as "Waiting for your decision", "Authority inspections", "Payment claims open", "Open actions from meetings", "Workers on site today".
+- **They see:** "Larkspur Heights Tower", "Stage: Construction", "Role on this project: Developer", and tiles such as "Waiting for your decision", "Authority inspections", "Payment claims open", "Workers on site today".
 
 ### 2. Specified against submitted: the fire alarm (3 min) [Preview page]
 
@@ -65,13 +65,13 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Say:** "The consultant answers, and signs. The answer, the name, the time and the exact file are kept together. Nobody can say later that it was never answered."
 - **They see:** "C · Returned", "Comments from the review", and under "Signatures" the name Anouk Farouk marked "Valid". If it asks "Confirm it's you", press "Continue as Anouk Farouk". **The stamp on the drawing is not in this version yet.**
 
-### 5. The weekly meeting and its task (2 min) [Preview page, still being corrected]
+### 5. The weekly meeting and its task (2 min)
 
 - **Signed in as:** Consultant (Anouk Farouk)
-- **Menu:** Communication > Weekly meeting minutes, then Communication > Actions register
-- **Click:** On the minutes list point at "Weekly progress meeting no. 14". Then in the register open "ACT-LH-203" (type 203 in "Search").
-- **Say:** "This was said in a weekly meeting. It became a task for one person at once. On Tuesday the consultant checked it, it was not done, and it says so. Nobody argues about who said what. This page is an example."
-- **They see:** "Report the facade embed survey for L3 to L6", "Checked, not done", and the history: said in the meeting, became a task for Dina Karlsson, checked on Tuesday 15 Dec 2026: "The survey of L5 and L6 is still missing."
+- **Menu:** Meetings
+- **Click:** Under **Latest minutes** press "Read the minutes". Under **Actions** open "Report the facade embed survey for L3 to L6".
+- **Say:** "This was said in a weekly meeting. It became a task for one company at once. The consultant checked it, it was not done, and it says so. Nobody argues about who said what."
+- **They see:** the task on Ironbark Contracting with its due date, "Flagged as not done", and in **History** who flagged it and the words "The survey of L5 and L6 is still missing."
 
 ### 6. Government inspections (1 min) [Preview page]
 
@@ -121,7 +121,7 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Menu:** none, you are already on the project home
 - **Click:** Nothing yet. Point at the tiles.
 - **Say:** "You spend the day answering calls about what you have reviewed and what is late. Here nobody has to call anybody. This is everything that waits for you."
-- **They see:** "Larkspur Heights Tower", "Role on this project: Lead consultant", a line such as "13 submittals wait for you" with the button "See what waits", and tiles such as "Waiting for your review", "Offers that deviate", "Inspections asked for", "Actions to check today", "Open RFIs".
+- **They see:** "Larkspur Heights Tower", "Role on this project: Lead consultant", a line such as "13 submittals wait for you" with the button "See what waits", and tiles such as "Waiting for your review", "Offers that deviate", "Inspections asked for", "Open RFIs".
 
 ### 2. Specified against submitted: the fire alarm (2.5 min) [Preview page]
 
@@ -147,13 +147,13 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Say:** "The consultant answers, and signs. The answer, the name, the time and the exact file are kept together. Nobody can say later that it was never answered."
 - **They see:** "C · Returned", "Comments from the review", and under "Signatures" the name Anouk Farouk marked "Valid". If it asks "Confirm it's you", press "Continue as Anouk Farouk". **The stamp on the drawing is not in this version yet.**
 
-### 5. The weekly meeting and its task (2 min) [Preview page, still being corrected]
+### 5. The weekly meeting and its task (2 min)
 
 - **Signed in as:** Consultant (Anouk Farouk)
-- **Menu:** Communication > Weekly meeting minutes, then Communication > Actions register
-- **Click:** On the minutes list point at "Weekly progress meeting no. 14". Then in the register open "ACT-LH-203" (type 203 in "Search").
-- **Say:** "This was said in a weekly meeting. It became a task for one person at once. On Tuesday the consultant checked it, it was not done, and it says so. Nobody argues about who said what. This page is an example."
-- **They see:** "Report the facade embed survey for L3 to L6", "Checked, not done", and the history: said in the meeting, became a task for Dina Karlsson, checked on Tuesday 15 Dec 2026: "The survey of L5 and L6 is still missing."
+- **Menu:** Meetings
+- **Click:** Under **Latest minutes** press "Read the minutes". Under **Actions** open "Report the facade embed survey for L3 to L6".
+- **Say:** "This was said in a weekly meeting. It became a task for one company at once. The consultant checked it, it was not done, and it says so. Nobody argues about who said what."
+- **They see:** the task on Ironbark Contracting with its due date, "Flagged as not done", and in **History** who flagged it and the words "The survey of L5 and L6 is still missing."
 
 ### 6. Government inspections (1 min) [Preview page]
 
@@ -219,7 +219,7 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Menu:** none, you are already on the project home
 - **Click:** Nothing yet. Point at the tiles.
 - **Say:** "You spend the day answering calls about what you have reviewed and what is late. Here nobody has to call anybody. This is everything that waits for you."
-- **They see:** "Larkspur Heights Tower", "Role on this project: Lead consultant", a line such as "13 submittals wait for you" with the button "See what waits", and tiles such as "Waiting for your review", "Offers that deviate", "Inspections asked for", "Actions to check today", "Open RFIs".
+- **They see:** "Larkspur Heights Tower", "Role on this project: Lead consultant", a line such as "13 submittals wait for you" with the button "See what waits", and tiles such as "Waiting for your review", "Offers that deviate", "Inspections asked for", "Open RFIs".
 
 ### 2. Specified against submitted: the fire alarm (1 min) [Preview page]
 
@@ -245,13 +245,13 @@ The numbers on the screens move with the day and with every answer you record. R
 - **Say:** "The consultant answers, and signs. The answer, the name, the time and the exact file are kept together. Nobody can say later that it was never answered."
 - **They see:** "C · Returned", "Comments from the review", and under "Signatures" the name Anouk Farouk marked "Valid". If it asks "Confirm it's you", press "Continue as Anouk Farouk". **The stamp on the drawing is not in this version yet.**
 
-### 5. The weekly meeting and its task (1 min) [Preview page, still being corrected]
+### 5. The weekly meeting and its task (1 min)
 
 - **Signed in as:** Consultant (Anouk Farouk)
-- **Menu:** Communication > Weekly meeting minutes, then Communication > Actions register
-- **Click:** On the minutes list point at "Weekly progress meeting no. 14". Then in the register open "ACT-LH-203" (type 203 in "Search").
-- **Say:** "This was said in a weekly meeting. It became a task for one person at once. On Tuesday the consultant checked it, it was not done, and it says so. Nobody argues about who said what. This page is an example."
-- **They see:** "Report the facade embed survey for L3 to L6", "Checked, not done", and the history: said in the meeting, became a task for Dina Karlsson, checked on Tuesday 15 Dec 2026: "The survey of L5 and L6 is still missing."
+- **Menu:** Meetings
+- **Click:** Under **Latest minutes** press "Read the minutes". Under **Actions** open "Report the facade embed survey for L3 to L6".
+- **Say:** "This was said in a weekly meeting. It became a task for one company at once. The consultant checked it, it was not done, and it says so. Nobody argues about who said what."
+- **They see:** the task on Ironbark Contracting with its due date, "Flagged as not done", and in **History** who flagged it and the words "The survey of L5 and L6 is still missing."
 
 ### 6. Arabic (0.5 min)
 

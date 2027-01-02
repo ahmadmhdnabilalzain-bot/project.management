@@ -27,7 +27,6 @@ const schema = z.object({
 /** The records that have a page in the showcase. */
 const PAGE_OF: Readonly<Record<string, string>> = {
   rfis: 'communication/rfis',
-  meetings: 'communication/minutes',
   decisions: 'communication/decisions',
 };
 

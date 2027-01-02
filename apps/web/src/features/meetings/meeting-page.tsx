@@ -14,7 +14,7 @@ import { InvitedCard } from './invited-card';
 import { MeetingActionButton, MeetingActions } from './meeting-actions';
 import { useMeeting } from './meeting-queries';
 import { MeetingStatusBadge, useCompanyName, useLocalTitle } from './meeting-text';
-import { MEETINGS_PATH, SERIES_PATH } from './paths';
+import { MEETINGS_PATH, MINUTES_PATH, SERIES_PATH } from './paths';
 
 /** One meeting: when and where, what will be discussed, who is asked, and what may be done. */
 export function MeetingPage() {
@@ -136,6 +136,15 @@ function Meeting({
             >
               {t('addToCalendar')}
             </a>
+          )}
+          {(meeting.status === 'in_progress' || meeting.status === 'held') && (
+            <Link
+              to={MINUTES_PATH}
+              params={{ projectId, meetingId: meeting.id }}
+              className={buttonStyles('secondary')}
+            >
+              {t('minutes.open')}
+            </Link>
           )}
           <Card title={t('series')}>
             <p className="mb-2">

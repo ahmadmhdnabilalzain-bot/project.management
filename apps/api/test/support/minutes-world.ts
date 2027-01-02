@@ -193,7 +193,7 @@ export const read = (who: Party, url: string) => who.browser.request('GET', url,
 /** A meeting of the consultant with the contractor invited, run to the state `held`. */
 export async function meeting(
   code: string,
-  { close = true, alsoInvite = [] as readonly Party[] } = {},
+  { close = true, alsoInvite = [] as readonly Party[], attendance: marked = 'present' } = {},
 ) {
   const post = async (url: string, payload: object, version?: number) => {
     const answer = await write(consultant, 'POST', url, payload, version);
@@ -226,7 +226,7 @@ export async function meeting(
     'PUT',
     `${url}/attendance`,
     {
-      entries: found.attendees.map((one) => ({ attendeeId: one.id, attendance: 'present' })),
+      entries: found.attendees.map((one) => ({ attendeeId: one.id, attendance: marked })),
     },
     found.rowVersion,
   );

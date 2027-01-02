@@ -54,9 +54,6 @@ function useEntries(): readonly Entry[] {
         day: m.scheduled_day,
         kind: 'meeting' as const,
         title: pick(m.title, m.title_ar),
-        ...(meetings.some((each) => each.id === m.id)
-          ? { to: `communication/minutes/${m.id}` }
-          : {}),
       })),
     ...inspections.flatMap((i) =>
       i.status === 'scheduled' && i.scheduled_day !== null

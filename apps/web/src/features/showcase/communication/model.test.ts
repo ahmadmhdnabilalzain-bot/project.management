@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   allActions,
-  carriedOver,
   followedAction,
   seesCloseout,
   seesContact,
   seesLetter,
   seesTender,
   seesTransmittal,
-  tasksOfPerson,
   tuesdayAfter,
   type FollowUp,
   type Watcher,
@@ -69,23 +67,6 @@ describe('an action', () => {
     const action = followedAction(row, -1, WEDNESDAY);
     expect(action.state).toBe('open');
     expect(action.checked).toBeNull();
-  });
-
-  it('is_a_task_of_its_owner_and_of_its_checker_on_the_day', () => {
-    const today = followedAction({ ...row, check: 'today', events: [] }, -7, WEDNESDAY);
-    expect(tasksOfPerson('doer', [today])).toHaveLength(1);
-    expect(tasksOfPerson('checker', [today])).toHaveLength(1);
-    expect(tasksOfPerson('someone', [today])).toHaveLength(0);
-  });
-
-  it('comes_up_again_at_the_next_meeting_with_its_age', () => {
-    const meetings = [
-      { id: 'mtg-1', held_day: -14, scheduled_day: -14 },
-      { id: 'mtg-2', held_day: -7, scheduled_day: -7 },
-    ];
-    const actions = allActions(meetings, [row], [], WEDNESDAY);
-    expect(carriedOver(actions, meetings, 'mtg-2')).toEqual([{ action: actions[0], age: 7 }]);
-    expect(carriedOver(actions, meetings, 'mtg-1')).toEqual([]);
   });
 });
 

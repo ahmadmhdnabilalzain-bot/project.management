@@ -1,4 +1,4 @@
-/** Meetings and their actions, what was sent to whom, requests, decisions, handover, calendar. */
+/** What was sent to whom, requests, decisions, handover, calendar. Meetings are the product's own. */
 import { InboxIcon } from '../../../components/ui/icons';
 import { defineArea } from '../define-area';
 
@@ -9,18 +9,6 @@ export const area = defineArea({
   icon: InboxIcon,
   title: { en: 'Communication', ar: 'التواصل' },
   pages: [
-    {
-      slug: 'minutes',
-      icon: 'minutes',
-      title: { en: 'Weekly meeting minutes', ar: 'محاضر الاجتماع الأسبوعي' },
-      load: () => import('./minutes-page').then((m) => m.MinutesPage),
-    },
-    {
-      slug: 'actions',
-      icon: 'tasks',
-      title: { en: 'Actions register', ar: 'سجل الإجراءات' },
-      load: () => import('./actions-page').then((m) => m.ActionsPage),
-    },
     {
       slug: 'sent',
       icon: 'send',
