@@ -151,6 +151,8 @@ export interface FakeSetup {
   readonly holds?: string;
   /** What a change fails with. */
   readonly refusal?: Error;
+  /** What every read of the set-up fails with. */
+  readonly readRefusal?: Error;
 }
 
 const page = <T>(data: readonly T[]) => ({ data, page: { limit: 100, nextCursor: null } });
@@ -160,6 +162,7 @@ export function fakeSetup(server: FakeSetup = {}) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     if (route.operationId === server.holds) return new Promise(() => undefined);
+    if (server.readRefusal && route.method === 'get') return Promise.reject(server.readRefusal);
     switch (route.operationId) {
       case 'getProjectStage':
         if (server.stageFailure) return Promise.reject(server.stageFailure);

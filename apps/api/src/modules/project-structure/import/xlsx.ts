@@ -2,7 +2,8 @@
  * The first sheet of an Excel workbook (.xlsx) as the records a CSV would give, so that one set
  * of rules reads both. Values only: no formula is evaluated, the stored result is read. A cell
  * that holds a number is marked as one: what it stores is not what was typed (001 is kept as 1,
- * 1.1 as 1.1000000000000001), so the rules refuse it where that matters.
+ * 1.1 as 1.1000000000000001), so the rules refuse it where that matters. A whole number shown as
+ * it is kept is marked besides, for the places where it is a name.
  */
 import { strFromU8, unzipSync } from 'fflate';
 import { SaxesParser } from 'saxes';
@@ -18,6 +19,10 @@ const NOT_A_WORKBOOK = 'The file is not an Excel workbook (.xlsx).';
 const notAWorkbook = () => new CsvFault(1, NOT_A_WORKBOOK, 'notWorkbook');
 /** Cell types that hold text. Every other one (a number, a date, true or false) is not as typed. */
 const TEXT_TYPES = new Set(['s', 'str', 'inlineStr']);
+/** "General", "0" and "@": the built-in formats that show a whole number as its digits. */
+const PLAIN_FORMATS = new Set(['0', '1', '49']);
+/** A longer number is shown as 1.23457E+11 by "General". */
+const WHOLE_NUMBER = /^-?\d{1,11}$/;
 
 /** `x:row` is `row`: some programs write the main namespace with a prefix. */
 const localName = (name: string): string => name.slice(name.indexOf(':') + 1);
@@ -49,7 +54,7 @@ function walk(
 
 /**
  * Gives one part of the archive at a time, so that only the parts that are read are ever unpacked:
- * the limit is per part, and there are three of them and the shared strings.
+ * the limit is per part, and there are three of them, the shared strings and the styles.
  */
 function unpack(bytes: Uint8Array): (name: string) => string | undefined {
   return (name) => {
@@ -107,6 +112,22 @@ function sharedStrings(xml: string): string[] {
   return strings;
 }
 
+/** The number format of each cell style, in the order a cell refers to them. */
+function cellFormats(xml: string): string[] {
+  const formats: string[] = [];
+  let isCellStyle = false;
+  walk(xml, {
+    open: ({ name, attributes }) => {
+      if (name === 'cellXfs') isCellStyle = true;
+      if (name === 'xf' && isCellStyle) formats.push(attributes['numFmtId'] ?? '0');
+    },
+    close: (name) => {
+      if (name === 'cellXfs') isCellStyle = false;
+    },
+  });
+  return formats;
+}
+
 /** `B3` is the second column. */
 function columnOf(reference: string): number {
   let column = 0;
@@ -127,11 +148,17 @@ function cellValue(line: number, type: string, value: string, strings: readonly 
   return text;
 }
 
-function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
+function sheetRecords(
+  xml: string,
+  strings: readonly string[],
+  formats: readonly string[],
+): CsvRecord[] {
   const records: CsvRecord[] = [];
   let line = 0;
   let fields: string[] = [];
   let numeric = new Set<number>();
+  let wholeNumbers = new Set<number>();
+  let style = 0;
   let column = -1;
   let type = '';
   let value = '';
@@ -144,6 +171,7 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
         line = Number(attributes['r'] ?? line + 1);
         fields = [];
         numeric = new Set();
+        wholeNumbers = new Set();
         column = -1;
       }
       if (name === 'c') {
@@ -151,6 +179,7 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
         const referred = columnOf(attributes['r'] ?? '');
         column = referred < 0 ? column + 1 : referred;
         type = attributes['t'] ?? '';
+        style = Number(attributes['s'] ?? 0);
         value = '';
       }
       isValue = name === 'v' || name === 't';
@@ -164,10 +193,16 @@ function sheetRecords(xml: string, strings: readonly string[]): CsvRecord[] {
         while (fields.length < column) fields.push('');
         fields[column] = cellValue(line, type, value, strings);
         if (!TEXT_TYPES.has(type)) numeric.add(column);
+        // Without styles every cell is "General"; a style the file does not have is nobody's.
+        const format = formats.length === 0 && style === 0 ? '0' : formats[style];
+        if ((type === '' || type === 'n') && PLAIN_FORMATS.has(format ?? '')) {
+          if (WHOLE_NUMBER.test(value)) wholeNumbers.add(column);
+        }
       }
       // A row with nothing in it is not a record.
       if (name === 'row' && records.length < MAX_ROWS + 2) {
-        if (fields.some((field) => field.trim() !== '')) records.push({ line, fields, numeric });
+        if (fields.some((field) => field.trim() !== ''))
+          records.push({ line, fields, numeric, wholeNumbers });
       }
     },
   });
@@ -180,7 +215,11 @@ export function readXlsx(bytes: Uint8Array): CsvRecord[] {
     const part = unpack(bytes);
     const sheet = part(firstSheetPath(part));
     if (sheet === undefined) throw notAWorkbook();
-    records = sheetRecords(sheet, sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>'));
+    records = sheetRecords(
+      sheet,
+      sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>'),
+      cellFormats(part('xl/styles.xml') ?? '<styleSheet/>'),
+    );
   } catch (error) {
     if (error instanceof CsvFault) throw error;
     throw notAWorkbook();

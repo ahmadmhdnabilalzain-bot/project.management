@@ -300,7 +300,7 @@
       "notContractor": "Only a contractor carries out work packages.",
       "measuredCompany": "Progress is recorded on {{node}}, so its company cannot change.",
       "measuredParent": "Progress is recorded on {{node}}, so nothing can be added under it.",
-      "notText": "This cell holds a number or a date. Format the column as text and type the code again."
+      "notText": "This cell holds a number or a date. Format the column as text and type it again."
     },
     "code": "Code",
     "name": "Name",

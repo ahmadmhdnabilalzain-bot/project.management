@@ -2,6 +2,7 @@ import type { Participation } from '@pm/contracts';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -15,12 +16,16 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
+<<<<<<< HEAD
 import { StageSection } from '../project-stage/stage-section';
+=======
+import { NotFoundPage } from '../../routes/not-found-page';
+>>>>>>> claude/p4-import-screens
 
 const STATUS = {
   invited: { label: 'project.statusInvited', tone: 'warning' },
@@ -36,10 +41,11 @@ export function ProjectPage() {
   const projects = useRegisteredProjects(user);
   const project = projects.data?.find((one) => one.id === projectId);
   const title = project?.name ?? t('projects.title');
-  useDocumentTitle(title);
+  useRefusableTitle(title, projects.error);
   const breadcrumbs = [{ label: t('projects.title'), to: '/set-up/projects' }, { label: title }];
 
   if (projects.isPending) return <Skeleton />;
+  if (isRefusal(projects.error)) return <NotFoundPage />;
   if (projects.error && projects.data === undefined) {
     return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />;
   }

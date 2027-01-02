@@ -1,4 +1,5 @@
 import type { StructureNode, TreeKind } from '@pm/contracts';
+import { inSets } from './in-sets.js';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { projects } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -249,6 +250,10 @@ export class TreeRepository implements TreeStore {
   }
 
   async insertMany(tx: TenantTransaction, nodes: readonly NewNodeWithId[]): Promise<void> {
+    for (const set of inSets(nodes)) await this.insertSet(tx, set);
+  }
+
+  private async insertSet(tx: TenantTransaction, nodes: readonly NewNodeWithId[]): Promise<void> {
     const costCode =
       this.kind === 'wbs'
         ? { columns: sql`, cost_code_id`, values: sql`, v."costCodeId"` }

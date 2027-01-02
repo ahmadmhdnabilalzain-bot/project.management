@@ -278,7 +278,7 @@ describe('the last administrator of a channel', () => {
   });
 
   it('holds when two administrators leave at once', async () => {
-    const id = await channel('lead_consultant', ['main_contractor']);
+    const id = await channel('lead_consultant', ['main_contractor', 'contractor_two']);
     await makeAdmin('lead_consultant', id, 'main_contractor');
     const found = await whileHolding(
       'lead_consultant',
@@ -335,5 +335,43 @@ describe('a direct message opened with RETURNING', () => {
     );
 
     expect(await outcome(work)).toBe('42501');
+  });
+});
+
+describe('a person taken out of a channel', () => {
+  const stillOut = async (conversation: string, member: string) => {
+    const { rows } = await run(
+      `select left_at is not null as out from chat_member
+        where conversation_id = $1 and user_id = $2`,
+      [conversation, who(member).userId],
+    );
+    return (rows as { out: boolean }[])[0]?.out;
+  };
+
+  it('cannot undo it with an update of their own that waited for the removal', async () => {
+    const id = await channel('lead_consultant', ['pmc']);
+
+    // Their statement starts while they are still a member, and waits for the removal's row lock.
+    const ended = await whileHolding(
+      'lead_consultant',
+      (tx) =>
+        tx.execute(sql`update chat_member set left_at = now()
+          where conversation_id = ${id} and user_id = ${who('pmc').userId}`),
+      () => comeBack('pmc', id, 'pmc'),
+    );
+
+    expect(ended).toEqual(['done', NOT_ADMIN]);
+    expect(await stillOut(id, 'pmc')).toBe(true);
+  });
+
+  it('cannot undo it afterwards either, and an administrator can', async () => {
+    const id = await channel('lead_consultant', ['pmc']);
+    await leave('lead_consultant', id, 'pmc');
+
+    await outcome(comeBack('pmc', id, 'pmc'));
+    expect(await stillOut(id, 'pmc')).toBe(true);
+
+    expect(await outcome(comeBack('lead_consultant', id, 'pmc'))).toBe('done');
+    expect(await stillOut(id, 'pmc')).toBe(false);
   });
 });
