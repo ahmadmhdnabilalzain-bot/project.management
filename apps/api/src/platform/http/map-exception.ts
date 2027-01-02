@@ -105,6 +105,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',
   [PROBLEM_CODES.lastAdministrator]: 'Last administrator',
   [PROBLEM_CODES.openStepHeldAlone]: 'Open review step',
+  [PROBLEM_CODES.secondFactorResetUnavailable]: 'Second factor cannot be reset',
   [PROBLEM_CODES.ownRole]: 'Own role',
   [PROBLEM_CODES.notAccepted]: 'Invitation not accepted',
   [PROBLEM_CODES.companyDecidesItself]: "The company's own to do",

@@ -233,6 +233,7 @@
     "SUBMITTAL_DRAWING_NOT_CONVERTED": "No PDF was made of this DXF drawing. Upload the drawing as a PDF, or upload the DXF again.",
     "LAST_ADMINISTRATOR": "This is the last administrator of the company who can sign in. Another one has to sign in first.",
     "OPEN_STEP_HELD_ALONE": "This person is the only one who can act on an open review step. Have it given to somebody else first.",
+    "SECOND_FACTOR_RESET_UNAVAILABLE": "This installation cannot reset a second factor. Ask whoever runs it.",
     "OWN_ROLE": "Nobody changes their own role. Ask another administrator.",
     "NOT_ACCEPTED": "The company's administrator has not signed in yet.",
     "COMPANY_DECIDES_ITSELF": "This company's own administrators do this.",

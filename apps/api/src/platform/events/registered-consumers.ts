@@ -14,6 +14,11 @@ import { progressConsumers } from '../../modules/progress/progress.consumers.js'
 import { progressConsumers } from '../../modules/progress/series/series.consumer.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
+import { secondFactorResetConsumers } from '../../modules/tenancy/second-factor/second-factor-reset-consumers.js';
+import {
+  type DeferredFactorAdmin,
+  deferredFactorAdmin,
+} from '../../modules/tenancy/second-factor/factor-admin.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
 import { createTextReader } from '../documents/text/index.js';
@@ -36,6 +41,7 @@ export function registeredConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
   mail: DeferredMail = deferredMail(),
+  factors: DeferredFactorAdmin = deferredFactorAdmin(),
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
   const turns = createTurns();
@@ -57,5 +63,6 @@ export function registeredConsumers(
     ...paymentClaimConsumers(switches, database),
     ...formConsumers(logger, switches, database),
     ...progressConsumers(switches),
+    ...secondFactorResetConsumers(switches, factors, database),
   ];
 }
