@@ -4,6 +4,7 @@ import {
   type AddDsrWorkLineRequest,
   DSR_LIMITS,
   type UpdateDsrEquipmentLineRequest,
+  type MarkDsrNotReportingRequest,
   type UpdateDsrSectionRequest,
   type UpdateDsrWorkLineRequest,
 } from '@pm/contracts';
@@ -51,6 +52,10 @@ export const isOpen = (status: string): boolean => status === 'draft' || status 
 export const hasLines = ({ workLines, equipmentLines }: ReportFamily, sectionId: string): boolean =>
   [...workLines, ...equipmentLines].some((line) => line.sectionId === sectionId);
 
+/** A company reported without may still hand in while the report is open. */
+export const isOpenSection = (status: string): boolean =>
+  isOpen(status) || status === 'not_reporting';
+
 /** A report is read and hashed as a whole, so what it takes has an end. */
 function assertRoom(path: string, held: number, most: number, what: string): void {
   if (held >= most) {
@@ -88,17 +93,7 @@ export class ReportSectionService extends ReportCommandBase {
       if (found.report.ownerOrgId !== principal.orgId && !found.ownSection) {
         throw new ReportForbiddenError();
       }
-      const [eligible] = await this.settings.eligibleReporters(
-        tx,
-        projectId,
-        [organisationId],
-        SECTION_CLASSES,
-      );
-      if (eligible === undefined) {
-        throw new RequestValidationError([
-          { path: 'body.organisationId', message: 'not a company that reports on this project' },
-        ]);
-      }
+      await this.assertReports(tx, projectId, organisationId);
       const { tenantId } = found.report;
       const created = await this.reports.insertSection(tx, {
         tenantId,
@@ -112,13 +107,67 @@ export class ReportSectionService extends ReportCommandBase {
     });
   }
 
+  /**
+   * The compiling company reports without another company: one that left, or that has not handed
+   * in. What that company wrote stays its own, and it may still hand in while the report is open.
+   */
+  markNotReporting(
+    principal: Principal,
+    projectId: string,
+    reportId: string,
+    { organisationId, reason }: MarkDsrNotReportingRequest,
+  ): Promise<ReportFamily> {
+    const target = { principal, projectId, reportId };
+    return this.inScope(principal, projectId, async (tx) => {
+      const found = await this.writable(tx, target, 'dsr:edit', { compilerOnly: true });
+      if (organisationId === found.report.ownerOrgId) {
+        throw new RequestValidationError([
+          { path: 'body.organisationId', message: 'the compiling company reports itself' },
+        ]);
+      }
+      const { sections } = await this.reports.family(tx, found);
+      const section = sections.find((one) => one.ownerOrgId === organisationId);
+      const marked = {
+        status: 'not_reporting',
+        notReportingReason: reason,
+        notReportingBy: principal.userId,
+      };
+      if (section === undefined) {
+        // A company that has no section yet must be one that could have had one.
+        await this.assertReports(tx, projectId, organisationId);
+        const { tenantId } = found.report;
+        await this.reports.insertSection(tx, {
+          ...marked,
+          tenantId,
+          projectId,
+          reportId,
+          ownerOrgId: organisationId,
+          createdBy: principal.userId,
+        });
+      } else {
+        if (!isOpenSection(section.status)) throw new ReportNotEditableError();
+        await this.reports.updateSection(tx, section.id, {
+          ...marked,
+          updatedBy: principal.userId,
+        });
+      }
+      await this.record(tx, principal, 'daily_report.section_not_reporting', reportId);
+      return this.familyOf(tx, projectId, principal, reportId);
+    });
+  }
+
   update(
     target: SectionTarget,
     expectedRowVersion: number,
     patch: UpdateDsrSectionRequest,
   ): Promise<ReportFamily> {
-    return this.ownOpenSection(target, 'dsr:edit', async (tx, { section }) => {
+    return this.ownOpenSection(target, 'dsr:edit', async (tx, { section, family }) => {
       this.assertVersion(expectedRowVersion, section.rowVersion);
+      if (patch.noActivity && hasLines(family, section.id)) {
+        throw new RequestValidationError([
+          { path: 'body.noActivity', message: 'the section holds lines of work or equipment' },
+        ]);
+      }
       await this.reports.updateSection(tx, section.id, {
         ...patch,
         updatedBy: target.principal.userId,
@@ -138,6 +187,8 @@ export class ReportSectionService extends ReportCommandBase {
         status: 'submitted',
         submittedAt: new Date(),
         submittedBy: target.principal.userId,
+        notReportingReason: null,
+        notReportingBy: null,
         updatedBy: target.principal.userId,
       });
       return 'daily_report.section_submit';
@@ -182,6 +233,11 @@ export class ReportSectionService extends ReportCommandBase {
           created = false;
           return undefined;
         }
+      }
+      if (section.noActivity) {
+        throw new RequestValidationError([
+          { path: 'body', message: 'the section says there was no activity' },
+        ]);
       }
       assertRoom('body', found.family.workLines.length, DSR_LIMITS.workLines, 'lines');
       await this.assertPlaces(tx, target.projectId, line);
@@ -254,6 +310,11 @@ export class ReportSectionService extends ReportCommandBase {
           created = false;
           return undefined;
         }
+      }
+      if (section.noActivity) {
+        throw new RequestValidationError([
+          { path: 'body', message: 'the section says there was no activity' },
+        ]);
       }
       const held = found.family.equipmentLines.length;
       assertRoom('body', held, DSR_LIMITS.equipmentLines, 'lines of equipment');
@@ -347,6 +408,24 @@ export class ReportSectionService extends ReportCommandBase {
     return { created, family };
   }
 
+  private async assertReports(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<void> {
+    const [eligible] = await this.settings.eligibleReporters(
+      tx,
+      projectId,
+      [organisationId],
+      SECTION_CLASSES,
+    );
+    if (eligible === undefined) {
+      throw new RequestValidationError([
+        { path: 'body.organisationId', message: 'not a company that reports on this project' },
+      ]);
+    }
+  }
+
   private async sectionOf(tx: TenantTransaction, target: SectionTarget): Promise<Found> {
     const { principal, projectId, sectionId } = target;
     const reportId = await this.reports.reportIdOfSection(tx, sectionId);
@@ -378,7 +457,7 @@ export class ReportSectionService extends ReportCommandBase {
       ) {
         throw new ReportForbiddenError();
       }
-      if (!isOpen(section.status) || !isOpen(open.report.status)) {
+      if (!isOpenSection(section.status) || !isOpen(open.report.status)) {
         throw new ReportNotEditableError();
       }
       const action = await work(tx, found);

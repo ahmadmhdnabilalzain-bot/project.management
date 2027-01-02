@@ -5,7 +5,7 @@ import type { ReportFamily } from './report.repository.js';
 const machine = { id: 'a', status: 'working', quantity: 1 };
 
 /** Only what the hash reads; a line is hashed by whatever columns it has. */
-const family = (status: string, equipment: object): ReportFamily =>
+const machineFamily = (status: string, equipment: object): ReportFamily =>
   ({
     report: { id: 'r', status },
     weather: null,
@@ -16,15 +16,59 @@ const family = (status: string, equipment: object): ReportFamily =>
     manpower: [],
   }) as unknown as ReportFamily;
 
-const hash = (status: string, equipment: object = machine) =>
-  reportHash(family(status, equipment), new Map());
+const machineHash = (status: string, equipment: object = machine) =>
+  reportHash(machineFamily(status, equipment), new Map());
 
 describe('the hash of a locked report', () => {
   it('does not move with the workflow state of the report', () => {
-    expect(hash('locked')).toBe(hash('countersigned'));
+    expect(machineHash('locked')).toBe(machineHash('countersigned'));
   });
 
   it('holds the state of a machine, which is what was seen on site', () => {
-    expect(hash('locked', { ...machine, status: 'breakdown' })).not.toBe(hash('locked'));
+    expect(machineHash('locked', { ...machine, status: 'breakdown' })).not.toBe(
+      machineHash('locked'),
+    );
+  });
+});
+
+const section = (status: string, reason: string | null = null) => ({
+  id: 's',
+  ownerOrgId: 'o',
+  status,
+  summaryText: 'Poured level two.',
+  noActivity: false,
+  notReportingReason: reason,
+});
+
+/** Only what the hash reads; a row is hashed by whatever columns it has. */
+const hash = (held: object, workLines: readonly object[] = [], summary?: string) =>
+  reportHash(
+    {
+      report: { id: 'r' },
+      weather: null,
+      sections: [summary === undefined ? held : { ...held, summaryText: summary }],
+      workLines,
+      equipmentLines: [],
+      evidence: [],
+      manpower: [],
+    } as unknown as ReportFamily,
+    new Map(),
+  );
+
+const line = { id: 'l', sectionId: 's', description: 'Blockwork' };
+
+describe('the hash of a report that went without a company', () => {
+  const without = section('not_reporting', 'Left the site.');
+
+  it('does not cover what that company wrote', () => {
+    expect(hash(without, [line], 'Other words.')).toBe(hash(without));
+  });
+
+  it('covers that the company is missing and why', () => {
+    expect(hash(without)).not.toBe(hash(section('not_reporting', 'Did not hand in.')));
+  });
+
+  it('covers what a company wrote and handed in', () => {
+    expect(hash(section('submitted'), [line])).not.toBe(hash(section('submitted')));
   });
 });
