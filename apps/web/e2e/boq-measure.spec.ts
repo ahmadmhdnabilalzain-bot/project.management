@@ -64,6 +64,7 @@ async function serve(page: Page) {
     scale: undefined as PutBoqScale | undefined,
     measurements: [] as BoqMeasurement[],
     quantity: ITEM_ROW.quantity,
+    isSuperseded: false,
   };
   await fakeServer(page, {
     signedIn: true,
@@ -108,7 +109,7 @@ async function serve(page: Page) {
             size: SIZE,
             scale: scaleView(kept.scale),
             measurements: kept.measurements,
-            isSuperseded: false,
+            isSuperseded: kept.isSuperseded,
             mayMeasure: true,
           },
         });
@@ -256,6 +257,18 @@ for (const size of [
     });
   });
 }
+
+test.describe('a newer revision', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('is said on a phone before the sheet is opened', async ({ page }) => {
+    const kept = await serve(page);
+    kept.isSuperseded = true;
+    await page.goto(MEASURE);
+    await expect(page.getByRole('button', { name: 'Show the sheet' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('A newer revision');
+  });
+});
 
 test('measures a length with the keyboard alone', async ({ page }) => {
   const kept = await serve(page);

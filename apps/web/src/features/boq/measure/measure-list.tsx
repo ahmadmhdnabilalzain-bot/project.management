@@ -18,6 +18,17 @@ export function MeasureList({ measure }: { readonly measure: Measure }) {
       <h2 id={heading} className="font-medium">
         {t('measure.onPage', { page: measure.page })}
       </h2>
+      {/* Here and not over the sheet: a phone opens the sheet only when asked. */}
+      {data?.isSuperseded && (
+        <p role="alert" className="rounded-md border border-border bg-surface-2 p-3 text-sm">
+          {t('measure.superseded')}
+        </p>
+      )}
+      {data?.size === null && (
+        <p role="status" className="text-sm">
+          {t('measure.notReady')}
+        </p>
+      )}
       <p className="text-sm text-text-muted">
         {data?.scale
           ? data.scale.ratio !== null

@@ -43,7 +43,7 @@ const STRIP = 'flex flex-wrap items-center gap-2 border-b border-divider bg-surf
 
 export function MeasureBar({ measure }: { readonly measure: Measure }) {
   const { t } = useTranslation('boq');
-  const { draft, data, change, asking } = measure;
+  const { draft, change, asking } = measure;
   // A dialog that is open says what went wrong itself.
   const failure = asking === undefined && change.error !== null ? change.error : null;
   return (
@@ -81,16 +81,6 @@ export function MeasureBar({ measure }: { readonly measure: Measure }) {
             {t('form.cancel')}
           </Button>
         </div>
-      )}
-      {data?.isSuperseded && (
-        <p role="alert" className={STRIP}>
-          {t('measure.superseded')}
-        </p>
-      )}
-      {data?.size === null && (
-        <p role="status" className={STRIP}>
-          {t('measure.notReady')}
-        </p>
       )}
       {failure !== null && <CommandError error={failure} />}
     </>
