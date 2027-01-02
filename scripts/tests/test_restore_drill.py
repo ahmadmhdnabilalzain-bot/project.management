@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -169,6 +170,71 @@ class WorthRestoringTests(unittest.TestCase):
                 drill.require_something_to_lose(self.fingerprint(names, users))
 
 
+class FakeSteps:
+    """The installation and the object store of one drill: every step is written down."""
+
+    def __init__(self, before: dict, after: dict, unlocked: tuple[str, ...] = ()) -> None:
+        self.fingerprints, self.open_anchors, self.done = iter([before, after]), list(unlocked), []
+        self.stack = mock.Mock()
+        self.stack.compose.return_value.stdout = "image-of-the-store\n"
+        self.stack.start.side_effect = lambda: self.done.append("start")
+
+    def values(self) -> dict[str, str]:
+        return {"STORY_COMMIT": "abc", "STORY_S3_ROOT_KEY": "k"}
+
+    def fingerprint(self, objects) -> dict:
+        self.done.append("fingerprint")
+        return next(self.fingerprints)
+
+    def verify_audit_chain(self, *, restored: bool = False) -> None:
+        self.done.append(f"audit restored={restored}")
+
+    def __getattr__(self, step: str):
+        if step in ("back_up", "destroy", "restore_keys", "restore_databases", "restore_objects"):
+            return lambda *arguments: self.done.append(step)
+        raise AttributeError(step)
+
+
+class DrillTests(unittest.TestCase):
+    """drill() itself: a step or a guard taken out of it fails here, without an installation."""
+
+    def run_drill(self, steps: FakeSteps) -> int:
+        objects = mock.Mock()
+        objects.listing.return_value = {}
+        objects.unlocked.return_value = steps.open_anchors
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.dict(os.environ),
+            mock.patch.object(drill, "Installation", return_value=steps),
+            mock.patch.object(drill, "Objects", return_value=objects),
+            mock.patch.object(drill, "rehearse"),
+            mock.patch("subprocess.run"),
+            mock.patch("builtins.print"),
+        ):
+            return drill.drill(Path(folder) / "work")
+
+    def test_it_destroys_only_after_the_backup_and_compares_before_the_product_runs(self) -> None:
+        steps = FakeSteps(fingerprint(), fingerprint())
+        self.assertEqual(self.run_drill(steps), 0)
+        self.assertEqual(
+            steps.done,
+            ["audit restored=False", "fingerprint", "back_up", "destroy", "restore_keys",
+             "restore_databases", "restore_objects", "fingerprint", "start", "audit restored=True"],
+        )  # fmt: skip
+
+    def test_what_came_back_different_or_unlocked_is_the_verdict(self) -> None:
+        changed = fingerprint(tables={"public.a": {"rows": 2}})
+        self.assertEqual(self.run_drill(FakeSteps(fingerprint(), changed)), 1)
+        self.assertEqual(self.run_drill(FakeSteps(fingerprint(), fingerprint(), ("a",))), 2)
+
+    def test_nothing_is_destroyed_when_there_is_nothing_to_lose(self) -> None:
+        empty = fingerprint(objects={})
+        steps = FakeSteps(empty, empty)
+        with self.assertRaisesRegex(SystemExit, "prove nothing"):
+            self.run_drill(steps)
+        self.assertNotIn("destroy", steps.done)
+
+
 class ClockTests(unittest.TestCase):
     def test_the_time_to_restore_is_the_sum_of_its_steps(self) -> None:
         ticks = iter([0, 5, 10, 22, 30, 31])
@@ -182,6 +248,9 @@ class ClockTests(unittest.TestCase):
 
 class SafetyTests(unittest.TestCase):
     def test_backups_and_keys_never_go_into_the_repository(self) -> None:
+        self.assertFalse((ROOT / "drill-work").exists())
+        # A guard that breaks makes the folder before it fails: do not leave it behind.
+        self.addCleanup(shutil.rmtree, ROOT / "drill-work", ignore_errors=True)
         # Patched: a guard that breaks must fail this test, not start a drill.
         with mock.patch("subprocess.run", side_effect=AssertionError("a drill started")):
             with self.assertRaisesRegex(SystemExit, "outside the repository"):
