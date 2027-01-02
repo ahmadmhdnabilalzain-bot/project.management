@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SearchSource, SearchViewer } from '../../platform/search/index.js';
+import {
+  NO_CANDIDATES,
+  type SearchSource,
+  type SearchViewer,
+} from '../../platform/search/index.js';
 import { SearchService } from './search.service.js';
 
 const viewer = {
@@ -11,7 +15,7 @@ const scope = { tenantId: 'tenant', projectId: 'project' };
 const source = (kind: SearchSource['kind'], recordType: string): SearchSource => ({
   kind,
   recordType,
-  find: vi.fn<SearchSource['find']>().mockResolvedValue([]),
+  find: vi.fn<SearchSource['find']>().mockResolvedValue(NO_CANDIDATES),
 });
 
 function serviceOf(sources: readonly SearchSource[], switchedOff: readonly string[] = []) {
@@ -20,7 +24,7 @@ function serviceOf(sources: readonly SearchSource[], switchedOff: readonly strin
     // A place of the tenant is free.
     database: {
       withScope: (_scope, work) =>
-        work({ execute: () => Promise.resolve({ rows: [{ taken: true }] }) } as never),
+        work({ execute: () => Promise.resolve({ rows: [{ taken: true, tree: '' }] }) } as never),
     },
     counter: { incrementWindow: () => Promise.resolve(1) },
     sources: { all: () => sources },
