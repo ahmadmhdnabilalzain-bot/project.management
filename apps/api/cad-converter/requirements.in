@@ -4,5 +4,5 @@ ezdxf==1.4.5
 matplotlib==3.11.2
 uharfbuzz==0.57.0
 # Python 3.11 of the API image still has to install these.
-numpy<2.5
+numpy<2.6
 contourpy<1.4
