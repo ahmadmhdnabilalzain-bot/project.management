@@ -24,6 +24,7 @@ export const NO_LOGIN_ROLES = [
   'pm_hse',
   'pm_tender_party',
   'pm_chat',
+  'pm_assistant_purge',
 ] as const;
 export const REQUIRED_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES] as const;
 

@@ -32,7 +32,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ct
   delay_event
   delivery
-  deviation
   dispute_matter
   dlc
   dlp
@@ -66,7 +65,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   margin
   material_check
   midday_schedule
-  milestone
   mobilisation
   mr
   my_work
