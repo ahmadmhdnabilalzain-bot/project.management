@@ -113,6 +113,7 @@ L59-RELEASE can start earlier, and has to be done before a client signs.
 | M23-9 | The submittals that a specification book asks for, proposed line by line; a person accepts each | U-113 | 3, after M23-1a and P-SEARCH |
 | M04-8 | The progress report in the format a government client asks for | L-025 | 6, Later parts |
 | P-GOV | The checks GOV-01 to GOV-25 for a government client | L-030 | 6, Hardening |
+| P-MFA | The second factor at sign-in: set it up, ask for it before a signature that needs it, recover it. Without it no variation and no handover certificate can be signed | L-107, found on 2 January | 2, Platform; before M13 and M15 |
 
 **After release 1,** slice by slice in [later-releases-plan.md](later-releases-plan.md): R2 (planning, money, phone app), R3 (payroll, purchasing, stock, plant, 3D viewer), R4 (company accounts, tax), R5 (the assistant that reads drawings), then integrations. If a buyer asks for one of the parts named in the brochures, that part moves forward; the phone app and payroll are the likely ones.
 
