@@ -130,6 +130,7 @@ export {
   authorityPenalties,
   authorityPenaltyAmounts,
 } from '../../../modules/authority-approvals/penalties/penalties.schema.js';
+export { authorityCharges } from '../../../modules/authority-approvals/charges/charges.schema.js';
 export {
   notificationPreferences,
   notifications,

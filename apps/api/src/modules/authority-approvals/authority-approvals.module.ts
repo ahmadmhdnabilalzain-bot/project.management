@@ -47,6 +47,9 @@ import { AuthorityVisitReads } from './inspections/inspection.read.js';
 import { AuthorityVisitRepository } from './inspections/inspection.repository.js';
 import { RecordGrantService } from '../../platform/grants/index.js';
 import { GrantsModule } from '../../platform/grants/grants.module.js';
+import { AuthorityChargeController } from './charges/charge.controller.js';
+import { AuthorityChargeRepository } from './charges/charge.repository.js';
+import { AuthorityChargeService } from './charges/charge.service.js';
 import { penaltyNoticeAttachments } from './penalties/penalty.attachments.js';
 import { AuthorityPenaltyController } from './penalties/penalty.controller.js';
 import { AuthorityPenaltyReads } from './penalties/penalty.read.js';
@@ -66,7 +69,12 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
  */
 @Module({
   imports: [AttachmentsModule, GrantsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [AuthorityController, AuthorityInspectionController, AuthorityPenaltyController],
+  controllers: [
+    AuthorityController,
+    AuthorityInspectionController,
+    AuthorityPenaltyController,
+    AuthorityChargeController,
+  ],
   providers: [
     AuthorityRequirementRepository,
     { provide: RequirementEvidenceProbe, useClass: DocumentEvidenceProbe },
@@ -302,6 +310,17 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       inject: [AuthorityVisitRepository, AuditWriter],
       useFactory: (visits: AuthorityVisitRepository, audit: AuditWriter) =>
         new AuthorityActionWorkflow(visits, new ParticipationRepository(), audit, systemClock),
+    },
+    {
+      provide: AuthorityChargeService,
+      inject: [AuthorityVisitRepository],
+      useFactory: (visits: AuthorityVisitRepository) =>
+        new AuthorityChargeService({
+          charges: new AuthorityChargeRepository(),
+          visits,
+          audit: new AuditWriter(),
+          clock: systemClock,
+        }),
     },
     { provide: AuthorityPenaltyRepository, useFactory: () => new AuthorityPenaltyRepository() },
     {

@@ -65,6 +65,7 @@ const WITH_SCOPE_CALLERS = [
   // companies for that company's own waiting files. It reads ids only.
   'modules/attachments/attachment.waiting.ts',
   // A visit's files, and a reader's own seat as every notification describer binds it.
+  'modules/authority-approvals/charges/charge.controller.ts',
   'modules/authority-approvals/inspections/inspection.attachments.ts',
   'modules/authority-approvals/inspections/inspection.controller.ts',
   'modules/authority-approvals/inspections/inspection.describe.ts',
