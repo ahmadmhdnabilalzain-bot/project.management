@@ -293,15 +293,13 @@ describe('an invited company answers its invitation', () => {
       holder.release();
     }
 
-    const [acknowledged, declined] = await Promise.all(both);
+    const [acknowledged, declined] = (await Promise.all(both)) as [
+      Awaited<ReturnType<typeof answer>>,
+      Awaited<ReturnType<typeof answer>>,
+    ];
 
-    expect(answered(acknowledged as Awaited<ReturnType<typeof answer>>).status).toBe(
-      'acknowledged',
-    );
-    expect(refused(declined as Awaited<ReturnType<typeof answer>>)).toEqual([
-      422,
-      'INVITATION_ALREADY_ANSWERED',
-    ]);
+    expect(answered(acknowledged).status).toBe('acknowledged');
+    expect(refused(declined)).toEqual([422, 'INVITATION_ALREADY_ANSWERED']);
     expect(await audited(id)).toEqual([{ action: 'tender.invitation_acknowledged' }]);
   });
 
