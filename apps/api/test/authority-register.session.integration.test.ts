@@ -240,7 +240,7 @@ afterAll(async () => {
 describe('the project facts and the derived list', () => {
   it('is empty, and cannot be refreshed, before the host sets the facts', async () => {
     const view = await get(contractor, '/authority-profile');
-    expect(view.json()).toEqual({ profile: null, rowVersion: 0 });
+    expect(view.json()).toEqual({ profile: null, rowVersion: 0, visitNoticeDays: 3 });
     expect((await list(contractor)).items).toEqual([]);
     expect(await code(send(host, 'POST', '/authority-requirements/refresh'))).toEqual([
       422,

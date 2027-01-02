@@ -16,6 +16,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { attachments } from '../../../platform/database/schema/attachments.js';
@@ -40,6 +41,7 @@ export const VISIT_INITIATORS = ['requested', 'unannounced'] as const;
 export const ATTENDEE_SIDES = ['contractor', 'consultant', 'authority', 'other'] as const;
 export const ACTION_SEVERITIES = ['minor', 'major', 'critical'] as const;
 export const ACTION_STATUSES = ['open', 'done', 'closed'] as const;
+export const VISIT_NOTICES = ['booked', 'window_open', 'window_ending'] as const;
 
 const projectScope = (table: {
   readonly tenantId: Parameters<typeof inList>[0];
@@ -81,6 +83,9 @@ export const authorityInspections = pgTable(
     requestedByUserId: uuid('requested_by_user_id').notNull(),
     scheduledStart: timestamp('scheduled_start', { withTimezone: true }),
     scheduledEnd: timestamp('scheduled_end', { withTimezone: true }),
+    /** The period the authority gave instead of a time (L-061). */
+    windowStart: date('window_start'),
+    windowEnd: date('window_end'),
     /** The company that receives the visit: the main contractor (L-061). */
     hostOrgId: uuid('host_org_id').notNull(),
     /**
@@ -108,6 +113,16 @@ export const authorityInspections = pgTable(
     ...rowTail(),
   },
   (table) => [
+    check(
+      'authority_inspections_window_whole',
+      sql`(${table.windowStart} is null) = (${table.windowEnd} is null) and ${table.windowEnd} >= ${table.windowStart}`,
+    ),
+    // The job lists what is booked for a period: ids and dates, never the words of a visit.
+    pgPolicy('visit_period_for_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} = 'scheduled' and ${table.windowStart} is not null and ${table.scheduledStart} is null`,
+    }),
     unique('authority_inspections_tenant_project_id_uq').on(
       table.tenantId,
       table.projectId,
@@ -190,7 +205,7 @@ export const authorityInspections = pgTable(
     ),
     check(
       'authority_inspections_booked_has_time',
-      sql`${table.status} not in ('scheduled', 'held') or ${table.scheduledStart} is not null`,
+      sql`${table.status} not in ('scheduled', 'held') or ${table.scheduledStart} is not null or ${table.windowStart} is not null`,
     ),
     check(
       'authority_inspections_slot_in_order',
@@ -317,3 +332,32 @@ export const authorityInspectionActions = pgTable(
 export type InspectionRow = typeof authorityInspections.$inferSelect;
 export type InspectionAttendeeRow = typeof authorityInspectionAttendees.$inferSelect;
 export type InspectionActionRow = typeof authorityInspectionActions.$inferSelect;
+
+/** A notice that was sent. A period's notices are sent once for its dates, a booking's each time. */
+export const authorityVisitNotices = pgTable(
+  'authority_visit_notices',
+  {
+    ...rowHead(),
+    inspectionId: uuid('inspection_id').notNull(),
+    notice: text('notice').notNull(),
+    windowStart: date('window_start'),
+    windowEnd: date('window_end'),
+  },
+  (table) => [
+    uniqueIndex('authority_visit_notices_period_once_uq')
+      .on(table.tenantId, table.inspectionId, table.notice, table.windowStart, table.windowEnd)
+      .where(sql`${table.notice} <> 'booked'`),
+    foreignKey({
+      name: 'authority_visit_notices_inspection_fk',
+      columns: [table.tenantId, table.projectId, table.inspectionId],
+      foreignColumns: [
+        authorityInspections.tenantId,
+        authorityInspections.projectId,
+        authorityInspections.id,
+      ],
+    }).onDelete('restrict'),
+    check('authority_visit_notices_notice_valid', inList(table.notice, VISIT_NOTICES)),
+    pgPolicy('visit_notice_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
+    projectScope(table),
+  ],
+).enableRLS();

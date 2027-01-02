@@ -124,6 +124,7 @@ export {
   authorityInspectionActions,
   authorityInspectionAttendees,
   authorityInspections,
+  authorityVisitNotices,
 } from '../../../modules/authority-approvals/inspections/inspections.schema.js';
 export {
   notificationPreferences,

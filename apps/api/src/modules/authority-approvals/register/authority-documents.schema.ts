@@ -137,6 +137,8 @@ export const authorityProjectProfiles = pgTable(
     emirate: text('emirate').notNull(),
     freeZone: text('free_zone'),
     attributes: jsonb('attributes').$type<Record<string, unknown>>().notNull(),
+    /** How long before the end of a visit's period its notice goes out (L-061). */
+    visitNoticeDays: integer('visit_notice_days').notNull().default(3),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid('updated_by').notNull(),
     rowVersion: integer('row_version').notNull().default(1),
@@ -151,6 +153,10 @@ export const authorityProjectProfiles = pgTable(
     check(
       'authority_project_profiles_level_valid',
       inList(table.jurisdictionLevel, JURISDICTION_LEVELS),
+    ),
+    check(
+      'authority_project_profiles_notice_days_valid',
+      sql`${table.visitNoticeDays} between 1 and 30`,
     ),
     check(
       'authority_project_profiles_zone_matches_level',

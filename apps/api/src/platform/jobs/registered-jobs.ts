@@ -2,6 +2,7 @@ import { assistantRetentionJob } from '../../modules/assistant/chat/retention.jo
 import { aiBudgetSweepJob } from '../../modules/assistant/budget/budget-sweep.job.js';
 import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
+import { authorityVisitNoticeJob } from '../../modules/authority-approvals/inspections/visit-notice.job.js';
 import { exportCleanupJob } from '../../modules/exports/export.cleanup.job.js';
 import { contactErasureJob } from '../../modules/document-control/sends/contact-erasure.job.js';
 import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-claim.reminder.job.js';
@@ -31,4 +32,5 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   meetingGenerationJob,
   alertEvaluationJob,
   seriesReconcileJob,
+  authorityVisitNoticeJob,
 ];

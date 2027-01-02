@@ -1,9 +1,10 @@
 /**
- * The content port of actions for notifications and My Work: a reader sees one only if their own
+ * The content ports of visits and their actions for notifications and My Work: a reader sees one only if their own
  * seat may view visits now. The title is the visit's number; no words a person typed are sent.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   authorityInspectionActions,
   authorityInspections,
@@ -21,9 +22,27 @@ const TITLES = {
   ar: (ref: string) => `ملاحظة على الزيارة ${ref}`,
 } as const;
 
-export function describeAuthorityActions(
+const VISIT_LABELS = { en: 'Authority visit', ar: 'زيارة جهة حكومية' } as const;
+const VISIT_TITLES = {
+  en: (ref: string) => `Authority visit ${ref}`,
+  ar: (ref: string) => `زيارة الجهة الحكومية ${ref}`,
+} as const;
+
+const linkTo = (projectId: string, visitId: string) =>
+  `/projects/${projectId}/authority-inspections/${visitId}`;
+
+type Read = (
+  tx: TenantTransaction,
+  projectId: string,
+  ids: readonly string[],
+  locale: 'en' | 'ar',
+) => Promise<readonly (readonly [string, RecordPresentation])[]>;
+
+/** Answers each record from the reader's own seat on its project, or not at all. */
+function fromSeats(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
+  read: Read,
 ): DescribeRecords {
   const seatOf = seatReader(logger);
 
@@ -31,36 +50,7 @@ export function describeAuthorityActions(
     database.withScope(seat.scope, async (tx) => {
       const projectId = seat.scope.projectId ?? '';
       if (!may({ principal: seat.principal, projectId }, 'authority_inspection:view')) return [];
-      const rows = await tx
-        .select({
-          action: authorityInspectionActions,
-          visit: authorityInspections,
-          projectName: projects.name,
-        })
-        .from(authorityInspectionActions)
-        .innerJoin(
-          authorityInspections,
-          eq(authorityInspections.id, authorityInspectionActions.inspectionId),
-        )
-        .innerJoin(projects, eq(projects.id, authorityInspectionActions.projectId))
-        .where(
-          and(
-            eq(authorityInspectionActions.projectId, projectId),
-            inArray(authorityInspectionActions.id, [...ids]),
-          ),
-        );
-      return rows.map(({ action, visit, projectName }) => {
-        const presentation: RecordPresentation = {
-          typeLabel: TYPE_LABELS[locale],
-          reference: visit.ref,
-          projectName,
-          title: TITLES[locale](visit.ref),
-          status: action.status,
-          dueDate: action.dueOn,
-          deepLink: `/projects/${projectId}/authority-inspections/${visit.id}`,
-        };
-        return [action.id, presentation] as const;
-      });
+      return read(tx, projectId, ids, locale);
     });
 
   return async ({ tenantId, userId, organisationId, locale }, refs) => {
@@ -84,3 +74,69 @@ export function describeAuthorityActions(
     return shown;
   };
 }
+
+export const describeAuthorityActions = (
+  database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
+): DescribeRecords =>
+  fromSeats(database, logger, async (tx, projectId, ids, locale) => {
+    const rows = await tx
+      .select({
+        action: authorityInspectionActions,
+        visit: authorityInspections,
+        projectName: projects.name,
+      })
+      .from(authorityInspectionActions)
+      .innerJoin(
+        authorityInspections,
+        eq(authorityInspections.id, authorityInspectionActions.inspectionId),
+      )
+      .innerJoin(projects, eq(projects.id, authorityInspectionActions.projectId))
+      .where(
+        and(
+          eq(authorityInspectionActions.projectId, projectId),
+          inArray(authorityInspectionActions.id, [...ids]),
+        ),
+      );
+    return rows.map(({ action, visit, projectName }) => {
+      const presentation: RecordPresentation = {
+        typeLabel: TYPE_LABELS[locale],
+        reference: visit.ref,
+        projectName,
+        title: TITLES[locale](visit.ref),
+        status: action.status,
+        dueDate: action.dueOn,
+        deepLink: linkTo(projectId, visit.id),
+      };
+      return [action.id, presentation] as const;
+    });
+  });
+
+export const describeAuthorityVisits = (
+  database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
+): DescribeRecords =>
+  fromSeats(database, logger, async (tx, projectId, ids, locale) => {
+    const rows = await tx
+      .select({ visit: authorityInspections, projectName: projects.name })
+      .from(authorityInspections)
+      .innerJoin(projects, eq(projects.id, authorityInspections.projectId))
+      .where(
+        and(
+          eq(authorityInspections.projectId, projectId),
+          inArray(authorityInspections.id, [...ids]),
+        ),
+      );
+    return rows.map(({ visit, projectName }) => {
+      const presentation: RecordPresentation = {
+        typeLabel: VISIT_LABELS[locale],
+        reference: visit.ref,
+        projectName,
+        title: VISIT_TITLES[locale](visit.ref),
+        status: visit.status,
+        dueDate: visit.windowEnd,
+        deepLink: linkTo(projectId, visit.id),
+      };
+      return [visit.id, presentation] as const;
+    });
+  });

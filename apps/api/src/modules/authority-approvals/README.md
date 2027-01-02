@@ -1,4 +1,4 @@
-# Authority approvals (slices AA-1, M12-2a and M12-3a)
+# Authority approvals (slices AA-1, M12-2a, M12-3a and L61-VISIT)
 
 Derives a project's authority requirements (approvals, NOCs, permits, certificates) from the rule pack
 and stores them in `authority_requirements` (class WSH). The register over them keeps the project's facts,
@@ -86,6 +86,17 @@ and after) and one for the run (`project`).
 - The list is paged, newest first (`limit`, `cursor`); its filters apply before the page is cut.
 - No due date on the engine's steps yet: the action's `dueOn` says what is late.
 
+### A period instead of a time (L-061)
+
+- A booking takes an exact time or a period of two dates. Booking a visit tells the client side, the
+  consultant and the hosting main contractor, except for a visit recorded after it happened.
+- The job `authority-approvals.visit-notices` runs hourly in the worker. For a period without an
+  exact time it says once that the period opened and once that it is about to end, so many days
+  before (`visit_notice_days` on the project facts, default 3). A period shorter than that says both
+  on its opening day. A period already over says nothing.
+- A held visit with no result reads `reportOverdue: true`, and `?reportOverdue=true` lists them.
+  A result cannot be recorded without the authority's report, so the two always agree.
+
 ## Run and test
 
 ```bash
@@ -121,9 +132,14 @@ pnpm --filter @pm/api test:integration   # needs Docker (Testcontainers)
 - **`REFERENCE_INVALID` on a waiver request:** nobody of the developer other than the requester holds
   `noc:approve` on the project.
 
+- **No notice of a period:** look for the job's line in the worker log. Without the timer login it
+  says so at start-up and does not run. A visit with an exact time has none by design.
+- **`A visit notice was not sent` in the log:** the line has the visit id and the error. The next run
+  tries it again.
+
 ## Not here yet
 
-Fines and visit windows, revision requests, approved-sets checks, the
+Fines, revision requests, approved-sets checks, the
 tenant's own requirements, marking not applicable with `noc:close`, due notifications, the stage-gate
 status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
 published, participants joining or leaving).

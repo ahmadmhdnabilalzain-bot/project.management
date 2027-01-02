@@ -1,4 +1,8 @@
 /** Requesting, booking, holding and calling off a visit, and who came to it. */
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
+import { sendVisitNotice } from './visit-notice.js';
 import type {
   AuthorityAttendeeInput,
   AuthorityVisitCreate,
@@ -16,7 +20,12 @@ import type { Caller } from '../register/authority.access.js';
 import { forbidden, referenceInvalid, requirementNotFound } from '../register/authority.errors.js';
 import { mayRequest, mayRun, mayReinspect } from './inspection.access.js';
 import { reinspectionSources } from './report-state.js';
-import { actionsOpen, reinspectionNotAllowed, visitNotOpen } from './inspection.errors.js';
+import {
+  actionsOpen,
+  periodPassed,
+  reinspectionNotAllowed,
+  visitNotOpen,
+} from './inspection.errors.js';
 import {
   type AuthorityVisitRepository,
   type NewVisit,
@@ -30,7 +39,9 @@ export interface VisitDependencies {
   readonly visits: AuthorityVisitRepository;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
 }
 
 export interface Versioned {
@@ -41,6 +52,14 @@ export interface Versioned {
 type VisitDraft = Omit<NewVisit, 'id' | 'ref' | 'seq' | 'tenantId' | 'chainRootId'> & {
   readonly chainRootId?: string;
 };
+
+/** The four columns of a booking. A new booking replaces all of them. */
+const slotOf = (input: AuthorityVisitSchedule) => ({
+  scheduledStart: input.scheduledStart === undefined ? null : new Date(input.scheduledStart),
+  scheduledEnd: input.scheduledEnd === undefined ? null : new Date(input.scheduledEnd),
+  windowStart: input.windowStart ?? null,
+  windowEnd: input.windowEnd ?? null,
+});
 
 export class AuthorityVisitService {
   constructor(private readonly deps: VisitDependencies) {}
@@ -107,8 +126,11 @@ export class AuthorityVisitService {
       const count = open.reduce((sum, chain) => sum + chain.openCount, 0);
       throw actionsOpen(count, first.chainRootId);
     }
-    const booked = input.scheduledStart === undefined ? null : new Date(input.scheduledStart);
-    return this.file(tx, caller, {
+    const slot = slotOf(input);
+    // An unannounced visit is written down after the fact; every other booking looks ahead.
+    if (input.initiator !== 'unannounced') this.assertPeriodAhead(slot);
+    const booked = slot.scheduledStart !== null || slot.windowStart !== null;
+    const id = await this.file(tx, caller, {
       projectId,
       authorityKey: input.authorityKey,
       authorityKind: input.authorityKind,
@@ -116,15 +138,17 @@ export class AuthorityVisitService {
       inspectionTypeNote: input.inspectionTypeNote ?? null,
       initiator: input.initiator,
       requestedByUserId: principal.userId,
-      scheduledStart: booked,
-      scheduledEnd: input.scheduledEnd === undefined ? null : new Date(input.scheduledEnd),
+      ...slot,
       hostOrgId: principal.orgId,
       hostUserId: principal.userId,
-      status: booked === null ? 'requested' : 'scheduled',
+      status: booked ? 'scheduled' : 'requested',
       locationNodeId: input.locationNodeId,
       requirementId: item ?? null,
       updatedBy: principal.userId,
     });
+    // A visit recorded after it happened was booked by nobody.
+    if (booked && input.initiator !== 'unannounced') await this.tellBooked(tx, caller, id, slot);
+    return id;
   }
 
   /** The next attempt of the same chain, copied from the visit that calls for it. */
@@ -165,11 +189,10 @@ export class AuthorityVisitService {
     input: AuthorityVisitSchedule,
   ): Promise<void> {
     const { visit, status } = await this.move(tx, caller, change, 'schedule');
-    await this.apply(tx, caller, visit.id, 'authority_inspection.scheduled', {
-      status,
-      scheduledStart: new Date(input.scheduledStart),
-      scheduledEnd: input.scheduledEnd === undefined ? null : new Date(input.scheduledEnd),
-    });
+    const slot = slotOf(input);
+    this.assertPeriodAhead(slot);
+    await this.apply(tx, caller, visit.id, 'authority_inspection.scheduled', { status, ...slot });
+    await this.tellBooked(tx, caller, visit.id, slot);
   }
 
   async hold(tx: TenantTransaction, caller: Caller, change: Versioned): Promise<void> {
@@ -230,6 +253,32 @@ export class AuthorityVisitService {
       recordId: id,
       after: { side: input.side },
     });
+  }
+
+  /** The last day of a period is still bookable (UAE date). */
+  private assertPeriodAhead({ windowEnd }: ReturnType<typeof slotOf>): void {
+    if (windowEnd !== null && windowEnd < dubaiDateOf(this.deps.clock.now())) throw periodPassed();
+  }
+
+  private async tellBooked(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    inspectionId: string,
+    { windowStart, windowEnd }: ReturnType<typeof slotOf>,
+  ): Promise<void> {
+    await sendVisitNotice(
+      tx,
+      this.deps.outbox,
+      { type: 'user', id: principal.userId },
+      {
+        tenantId: principal.tenantId,
+        projectId,
+        inspectionId,
+        notice: 'booked',
+        windowStart,
+        windowEnd,
+      },
+    );
   }
 
   assertMayRun(caller: Caller, visit: VisitRow): void {

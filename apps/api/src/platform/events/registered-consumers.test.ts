@@ -1,5 +1,6 @@
 import {
   authorityRequirementRemovedFromGateV1,
+  authorityVisitNoticeDueV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -41,6 +42,7 @@ describe('registeredConsumers', () => {
       workflowReturnedV1.type,
       workflowClosedV1.type,
       authorityRequirementRemovedFromGateV1.type,
+      authorityVisitNoticeDueV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
       meetingSeriesInvitedV1.type,

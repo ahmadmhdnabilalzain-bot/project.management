@@ -372,6 +372,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'The reminder job leaves out what it has sent. SELECT on tenant, claim, kind and date only, and no write. Tested in payment-claims.session.integration.test.ts.',
   },
+  'public.authority_inspections.visit_period_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'L-061: the visit notice job lists visits booked for a period, across companies. The role holds SELECT on ids, the host, the state and the dates only, never a word of the visit, and writes nothing. Tested in authority-inspections.session.integration.test.ts.',
+  },
+  'public.authority_visit_notices.visit_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The visit notice job leaves out what it has sent. SELECT on tenant, visit, kind and dates only, and no write. Tested in authority-inspections.session.integration.test.ts.',
+  },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],
     command: 'SELECT',

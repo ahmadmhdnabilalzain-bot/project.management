@@ -4,6 +4,14 @@
  * project reads it, the authority's comments become actions that two people close, and the item
  * of the register follows.
  */
+import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import { Outbox } from '../src/platform/events/outbox.js';
+import {
+  listOpenAs,
+  visitNoticeRun,
+} from '../src/modules/authority-approvals/inspections/visit-notice.job.js';
+import { authorityVisitNotifications } from '../src/modules/authority-approvals/inspections/visit.notifications.js';
+import { recordingLogger } from './events/support.js';
 import {
   type AuthorityAction,
   authorityActionSchema,
@@ -23,9 +31,11 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
-import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { startWorkflowPostgres } from './support/workflow-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
 import { AuthorityVisitRepository } from '../src/modules/authority-approvals/inspections/inspection.repository.js';
+
+type Delivery = Parameters<ReturnType<typeof authorityVisitNotifications>[number]['recipients']>[0];
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -35,7 +45,7 @@ const OTHER_PLACE = randomUUID();
 const BASE = `/api/v1/projects/${PROJECT}`;
 const ITEM = 'demo_third_party_inspection_record';
 
-let fixture: MigratedPostgres;
+let fixture: Awaited<ReturnType<typeof startWorkflowPostgres>>;
 let database: Database;
 let app: StartedAuthApp;
 /** The developer's project director: sets the facts of the project. */
@@ -204,7 +214,7 @@ const act = (person: Person, action: AuthorityAction, verb: string, body?: objec
   send(person, `/authority-inspection-actions/${action.id}/${verb}`, body, action.rowVersion);
 
 beforeAll(async () => {
-  fixture = await startMigratedPostgres();
+  fixture = await startWorkflowPostgres();
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
   for (const [id, codeName] of [
@@ -658,11 +668,208 @@ describe('the work items of an action (design §4)', () => {
   });
 });
 
+describe('a visit booked for a period (AC-AA-44 and 45, L-061)', () => {
+  /** A day this many days from today, as the UAE's calendar reads it. */
+  const day = (offset: number) => addDays(dubaiDateOf(new Date()), offset);
+  const sent = async (visitId: string) => {
+    const { rows } = await run(
+      `select payload->>'notice' as notice from outbox_event
+        where event_type = 'authority_inspection.visit_notice_due.v1'
+          and payload->>'inspection_id' = $1 order by 1`,
+      [visitId],
+    );
+    return (rows as { notice: string }[]).map((row) => row.notice);
+  };
+  /** The job as the worker runs it, on a day this many days from today. */
+  const noticesOn = async (offset: number, batch?: number) => {
+    const logger = recordingLogger();
+    const summary = await visitNoticeRun({
+      logger,
+      database,
+      outbox: new Outbox(),
+      clock: { now: () => new Date(Date.now() + offset * 86_400_000) },
+      listOpen: listOpenAs(fixture.timerPool),
+      ...(batch === undefined ? {} : { batch }),
+    })({ signal: new AbortController().signal, state: {} as never });
+    expect(summary['failed'], logger.lines.join('\n')).toBe(0);
+  };
+  const book = async (extra: object) =>
+    visitOf(send(liaison, '/authority-inspections', { ...REQUEST, ...extra }), 201);
+
+  it('takes a period instead of a time, and refuses a booking with neither', async () => {
+    const requested = await book({});
+    const url = `/authority-inspections/${requested.id}/schedule`;
+    for (const body of [
+      {},
+      { windowStart: day(5) },
+      { windowStart: day(9), windowEnd: day(5) },
+      { scheduledStart: new Date().toISOString(), windowEnd: day(5) },
+    ]) {
+      await ok(send(liaison, url, body, requested.rowVersion), 400);
+    }
+    const period = { windowStart: day(5), windowEnd: day(15) };
+    const booked = await visitOf(send(liaison, url, period, requested.rowVersion));
+    expect(booked).toMatchObject({ status: 'scheduled', scheduledStart: null, ...period });
+    expect(await sent(booked.id)).toEqual(['booked']);
+    const found = async (query: string) =>
+      (await list(consultant, query)).items.map((one) => one.id);
+    expect(await found(`?from=${day(14)}&to=${day(20)}`)).toContain(booked.id);
+    expect(await found(`?from=${day(16)}`)).not.toContain(booked.id);
+    expect(await found(`?to=${day(4)}`)).not.toContain(booked.id);
+  });
+
+  it('refuses a period that has already passed, and books one that ends today', async () => {
+    const past = { windowStart: day(-5), windowEnd: day(-1) };
+    const refused = [422, 'AUTHORITY_INSPECTION_NOT_OPEN'];
+    const create = (body: object) =>
+      send(liaison, '/authority-inspections', { ...REQUEST, ...body });
+    expect(await code(create(past))).toEqual(refused);
+    const requested = await book({});
+    const url = `/authority-inspections/${requested.id}/schedule`;
+    expect(await code(send(liaison, url, past, requested.rowVersion))).toEqual(refused);
+    const today = { windowStart: day(-5), windowEnd: day(0) };
+    await ok(send(liaison, url, today, requested.rowVersion));
+    // An unannounced visit is written down after it happened.
+    await ok(
+      create({ ...past, initiator: 'unannounced', scheduledStart: new Date().toISOString() }),
+      201,
+    );
+  });
+
+  it('tells of the opening and, the set number of days before, of the end, once each', async () => {
+    const visit = await book({ windowStart: day(5), windowEnd: day(15) });
+    await noticesOn(4);
+    expect(await sent(visit.id)).toEqual(['booked']);
+    await noticesOn(5);
+    await noticesOn(5);
+    expect(await sent(visit.id)).toEqual(['booked', 'window_open']);
+    await noticesOn(11);
+    expect(await sent(visit.id)).toEqual(['booked', 'window_open']);
+    await noticesOn(12, 1);
+    await noticesOn(13);
+    expect(await sent(visit.id)).toEqual(['booked', 'window_ending', 'window_open']);
+  });
+
+  it('follows the project’s own number of days', async () => {
+    const url = '/authority-profile';
+    const view = JSON.parse(await ok(get(host, url))) as { rowVersion: number; profile: object };
+    const save = { ...view.profile, visitNoticeDays: 7 };
+    await ok(send(host, url, save, view.rowVersion, { method: 'PUT' }));
+    const visit = await book({ windowStart: day(20), windowEnd: day(40) });
+    await noticesOn(33);
+    expect(await sent(visit.id)).toContain('window_ending');
+  });
+
+  it('says nothing more of a visit with an exact time, or one called off', async () => {
+    const timed = await book({
+      scheduledStart: new Date().toISOString(),
+      windowStart: day(0),
+      windowEnd: day(2),
+    });
+    const off = await book({ windowStart: day(0), windowEnd: day(2) });
+    const url = `/authority-inspections/${off.id}/cancel`;
+    await ok(send(liaison, url, { reason: 'No longer needed.' }, off.rowVersion));
+    await noticesOn(1);
+    expect(await sent(timed.id)).toEqual(['booked']);
+    expect(await sent(off.id)).toEqual(['booked']);
+  });
+
+  it('goes on past its first page to every open period', async () => {
+    const both = [
+      await book({ windowStart: day(50), windowEnd: day(60) }),
+      await book({ windowStart: day(50), windowEnd: day(60) }),
+    ];
+    await noticesOn(50, 1);
+    for (const visit of both) expect(await sent(visit.id)).toContain('window_open');
+  });
+
+  it('judges the visit again before it writes, whatever the list said', async () => {
+    const off = await book({ windowStart: day(0), windowEnd: day(2) });
+    const url = `/authority-inspections/${off.id}/cancel`;
+    await ok(send(liaison, url, { reason: 'No longer needed.' }, off.rowVersion));
+    const listed = {
+      id: off.id,
+      tenant_id: TENANT,
+      project_id: PROJECT,
+      host_org_id: off.hostOrgId,
+      window_end: day(2),
+    };
+    // Called off between the listing and the write.
+    await visitNoticeRun({
+      logger: recordingLogger(),
+      database,
+      outbox: new Outbox(),
+      clock: { now: () => new Date() },
+      listOpen: () => Promise.resolve([listed]),
+    })({ signal: new AbortController().signal, state: {} as never });
+    expect(await sent(off.id)).toEqual(['booked']);
+  });
+
+  it('sends no booking notice for a visit recorded after it happened', async () => {
+    const visit = await book({
+      initiator: 'unannounced',
+      scheduledStart: new Date().toISOString(),
+      inspectionType: 'utility_connection',
+    });
+    expect(await sent(visit.id)).toEqual([]);
+  });
+
+  it('tells the client side, the consultant and the hosting contractor, not the others', async () => {
+    const visit = await book({ windowStart: day(5), windowEnd: day(15) });
+    const [booked, opened] = authorityVisitNotifications({ warn: () => undefined });
+    const told = async (type: typeof booked) =>
+      database.withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) =>
+        type?.recipients({
+          tx,
+          event: {
+            envelope: { tenantId: TENANT, projectId: PROJECT, actor: { id: liaison.userId } },
+            payload: { inspection_id: visit.id, notice: 'booked' },
+          } as unknown as Delivery['event'],
+        }),
+      );
+    const ids = ((await told(booked)) ?? []).map((one) => one.userId);
+    for (const person of [host, consultant, engineer, manager])
+      expect(ids).toContain(person.userId);
+    // Not whoever booked it, another contractor, or somebody of another project.
+    for (const person of [liaison, sub, rival, stranger]) expect(ids).not.toContain(person.userId);
+    expect(await told(opened)).toEqual([]);
+  });
+
+  it('gives the timer login the dates of a booked period and no word of the visit', async () => {
+    for (const sql of [
+      'select inspection_type from authority_inspections',
+      'select cancel_reason from authority_inspections',
+      'select id from authority_inspection_actions',
+    ]) {
+      await expect(fixture.timerPool.query(sql)).rejects.toThrow(/permission denied/);
+    }
+    // A visit with an exact time is no period's, so its row is not the role's to read.
+    const { rows } = await fixture.timerPool.query(
+      'select id from authority_inspections where scheduled_start is not null',
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('shows a held visit as overdue until the report is in', async () => {
+    const visit = await heldVisit({ inspectionType: 'completion' });
+    expect(visit.reportOverdue).toBe(true);
+    const overdue = async () => (await list(host, '?reportOverdue=true')).items.map((v) => v.id);
+    expect(await overdue()).toContain(visit.id);
+    const done = await visitOf(
+      resultOf(visit, { result: 'passed', reportAttachmentId: await report(liaison, visit.id) }),
+    );
+    expect(done.reportOverdue).toBe(false);
+    expect(await overdue()).not.toContain(visit.id);
+  });
+});
+
 /** The rules a review asked for: each starts from a project with no visit. */
 describe('a chain, its report and who accepts it', () => {
   beforeEach(async () => {
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
   });
 
@@ -715,6 +922,7 @@ describe('a chain, its report and who accepts it', () => {
     await scan('infected');
     expect(await state()).toBe('in_progress');
     expect((await again(passed)).attemptNo).toBe(2);
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections where attempt_no = 2');
     await scan('clean');
     expect(await state()).toBe('met');
@@ -771,6 +979,7 @@ describe('a chain, its report and who accepts it', () => {
     await waive();
     await judged('passed');
     expect(await state()).toBe('waived');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
     await judged('failed');
     expect(await state()).toBe('failed');
@@ -851,6 +1060,7 @@ describe('a chain whose host left the project', () => {
   beforeEach(async () => {
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
     await seat(liaison, 'active');
   });

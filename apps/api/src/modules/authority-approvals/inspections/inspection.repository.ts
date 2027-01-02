@@ -7,14 +7,14 @@ import {
   asc,
   desc,
   eq,
+  exists,
   inArray,
   isNull,
-  type SQL,
-  sql,
-  exists,
   lt,
   ne,
   notExists,
+  type SQL,
+  sql,
 } from 'drizzle-orm';
 import type { ChainSituation } from '../domain/inspection.js';
 import {
@@ -61,6 +61,7 @@ export interface VisitFilter {
   readonly to?: string | undefined;
   readonly locationNodeId?: string | undefined;
   readonly requirementId?: string | undefined;
+  readonly reportOverdue?: boolean | undefined;
   readonly hasOpenActions?: boolean | undefined;
   readonly limit: number;
 }
@@ -126,8 +127,18 @@ export class AuthorityVisitRepository {
       filter.status === undefined ? undefined : eq(t.status, filter.status),
       filter.authorityKey === undefined ? undefined : eq(t.authorityKey, filter.authorityKey),
       filter.inspectionType === undefined ? undefined : eq(t.inspectionType, filter.inspectionType),
-      filter.from === undefined ? undefined : sql`${bookedDay} >= ${filter.from}`,
-      filter.to === undefined ? undefined : sql`${bookedDay} <= ${filter.to}`,
+      // A visit booked for a period matches when the period touches the asked days.
+      filter.from === undefined
+        ? undefined
+        : sql`coalesce(${bookedDay}, ${t.windowEnd}) >= ${filter.from}`,
+      filter.to === undefined
+        ? undefined
+        : sql`coalesce(${bookedDay}, ${t.windowStart}) <= ${filter.to}`,
+      filter.reportOverdue === undefined
+        ? undefined
+        : filter.reportOverdue
+          ? eq(t.status, 'held')
+          : ne(t.status, 'held'),
       filter.locationNodeId === undefined ? undefined : eq(t.locationNodeId, filter.locationNodeId),
       filter.requirementId === undefined ? undefined : eq(t.requirementId, filter.requirementId),
       filter.hasOpenActions === undefined ? undefined : openActions(tx, filter.hasOpenActions),

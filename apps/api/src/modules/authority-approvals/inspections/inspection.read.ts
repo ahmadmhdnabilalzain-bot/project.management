@@ -108,6 +108,10 @@ function toVisit(
     reportAttachmentId: row.reportAttachmentId,
     scheduledStart: isoOrNull(row.scheduledStart),
     scheduledEnd: isoOrNull(row.scheduledEnd),
+    windowStart: row.windowStart,
+    windowEnd: row.windowEnd,
+    // A held visit waits for its result, and the result for the report.
+    reportOverdue: row.status === 'held',
     hostOrgId: row.hostOrgId,
     locationNodeId: row.locationNodeId,
     requirementId: row.requirementId,

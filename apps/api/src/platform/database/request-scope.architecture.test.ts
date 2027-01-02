@@ -68,6 +68,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/inspections/inspection.attachments.ts',
   'modules/authority-approvals/inspections/inspection.controller.ts',
   'modules/authority-approvals/inspections/inspection.describe.ts',
+  // The notices of a visit's period: the listed project's own scope, no company.
+  'modules/authority-approvals/inspections/visit-notice.job.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register: the scope of the request's own project, as the controller resolved it.
   'modules/authority-approvals/register/authority-profile.service.ts',

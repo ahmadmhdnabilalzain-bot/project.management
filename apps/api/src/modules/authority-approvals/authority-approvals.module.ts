@@ -243,7 +243,15 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
         numbering: NumberingService,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
-      ) => new AuthorityVisitService({ visits, numbering, moneyGuard, audit }),
+      ) =>
+        new AuthorityVisitService({
+          visits,
+          numbering,
+          moneyGuard,
+          audit,
+          outbox: new Outbox(),
+          clock: systemClock,
+        }),
     },
     {
       provide: AuthorityResultService,
