@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
-import type { Conversion, useConversion } from './use-conversion';
+import type { Conversion } from './use-conversion';
 
 const PROBLEMS = [
   'missing-reference',
@@ -27,9 +27,16 @@ export function ConversionPanel({
   conversion,
   confirm,
   onCheckAgain,
+  unconfirmed,
 }: {
   readonly conversion: Conversion;
-  readonly confirm: ReturnType<typeof useConversion>['confirm'];
+  readonly confirm: {
+    readonly mutate: (fileId: string) => void;
+    readonly isPending: boolean;
+    readonly error: Error | null;
+  };
+  /** What waits for the comparison, where it is not sharing a drawing. */
+  readonly unconfirmed?: string;
   readonly onCheckAgain: () => void;
 }) {
   const { t } = useTranslation('document-control');
@@ -59,7 +66,7 @@ export function ConversionPanel({
         <>
           <p>
             {confirmedAt === null
-              ? t('conversion.unconfirmed')
+              ? (unconfirmed ?? t('conversion.unconfirmed'))
               : t('conversion.confirmed', { date: format.date(new Date(confirmedAt)) })}
           </p>
           {fitted && <p>{t('conversion.fitted')}</p>}
