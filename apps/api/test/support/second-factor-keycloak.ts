@@ -64,8 +64,9 @@ function devStackKeycloak(): string {
   return reference;
 }
 
+/** `&amp;` goes last, so that a text escaped twice is not read back twice. */
 const unescape = (text: string) =>
-  text.replaceAll('&amp;', '&').replaceAll('&#x3d;', '=').replaceAll('&#61;', '=');
+  text.replaceAll('&#x3d;', '=').replaceAll('&#61;', '=').replaceAll('&amp;', '&');
 
 /** What the provider answered: one of its pages, or the way back to the app. */
 /** One choice of the "try another way" page: its value, and the heading shown for it. */
