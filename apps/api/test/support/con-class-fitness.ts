@@ -24,7 +24,12 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
  * other party read it. Each is PRV, private to one company (RULINGS §14: the amount of a payment
  * claim is the raising contractor's alone). The exception holds only while the table is PRV.
  */
-const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
+const MONEY_PRIVATE_TO_ONE_COMPANY = new Set([
+  'public.payment_claim_amount',
+  // The working prices of a bill of quantities are the owner company's alone
+  // (docs/design/bill-of-quantities.md section 2).
+  'public.boq_item_price',
+]);
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];
 /** Columns a CON row is placed by: changing one would move the row to another contract or scope. */

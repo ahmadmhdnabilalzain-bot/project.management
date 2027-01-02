@@ -5,6 +5,7 @@ import { tableClasses as attendanceEvents } from '../../modules/attendance-event
 import { tableClasses as authz } from '../authz/authz.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
+import { tableClasses as boq } from '../../modules/boq/boq.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as chat } from '../../modules/chat/chat.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
@@ -77,6 +78,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
+  { area: 'boq', tableClasses: boq },
   { area: 'calendar', tableClasses: calendar },
   { area: 'chat', tableClasses: chat },
   { area: 'contracts', tableClasses: contracts },

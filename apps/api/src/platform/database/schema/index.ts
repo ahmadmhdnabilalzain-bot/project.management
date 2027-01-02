@@ -220,3 +220,10 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  boqBill,
+  boqItem,
+  boqItemPrice,
+  boqRevision,
+  boqSection,
+} from '../../../modules/boq/persistence/schema.js';
