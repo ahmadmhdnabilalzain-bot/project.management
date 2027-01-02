@@ -128,6 +128,8 @@ export function lastSwipeIds({ tenantId, projectId, workerIds, before }: LastSwi
       (select event.id from attendance_event event left join ${decisionOn}
         where ${ofWorker} and event.verification = 'unverified' and event.direction = 'in'
           and decision.decision is null
+          -- A row of a refused file is no arrival, and must not hide an older one.
+          and event.unverified_reason is distinct from 'IMPORT_REJECTED'
         order by event.id desc limit 1)
     ) last`;
 }

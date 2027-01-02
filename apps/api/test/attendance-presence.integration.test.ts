@@ -381,6 +381,29 @@ describe('entries typed by hand', () => {
     expect(workersOn(await held())).not.toContain(WORKERS.main);
   });
 
+  it('keep an old arrival behind a newer row of a refused file', async () => {
+    const arrival = (day: string) =>
+      type({
+        workerId: WORKERS.main,
+        occurredAt: dubai(day, '08:00').toISOString(),
+        direction: 'in',
+        reason: 'FORGOT_TO_SWIPE',
+      });
+    const waiting = await arrival('22');
+    const ofRefusedFile = await arrival('23');
+    // As `decide_attendance_import` leaves the rows of a file that was refused.
+    await fixture.adminExec(
+      `update attendance_event set unverified_reason = 'IMPORT_REJECTED' where id = $1`,
+      [ofRefusedFile.id],
+    );
+
+    const { noExit } = await musterAt(dubai('27', '09:00'));
+
+    expect(noExit.map((each) => each.eventId)).toContain(waiting.id);
+    expect(noExit.map((each) => each.eventId)).not.toContain(ofRefusedFile.id);
+    await decide(waiting.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+  });
+
   it('keep somebody whose old arrival was corrected to an earlier hour', async () => {
     await post(gate, [scan(WORKERS.sub, 'in', dubai('28', '17:00'))]);
     const held = async () =>
