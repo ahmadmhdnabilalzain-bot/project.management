@@ -582,6 +582,30 @@ describe('who seats whom (RULINGS 32)', () => {
     expect(response.statusCode, response.body).toBe(409);
   });
 
+  it('counts no colleague whose item on that step is already closed', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(
+      `with seat as (
+         select tenant_id, project_id, user_id, gen_random_uuid() as step_id,
+                gen_random_uuid() as instance_id, gen_random_uuid() as record_id
+           from project_members where id = $1
+       )
+       insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                              instance_id, step_id, step_key, record_type, record_id, status,
+                              closed_at)
+       select tenant_id, project_id, $2, holder.user_id, 'PRV', instance_id, step_id, 'review',
+              'submittal', record_id, holder.status, holder.closed_at
+         from seat
+        cross join lateral (values (seat.user_id, 'open', null::timestamptz),
+                                   ($3::uuid, 'closed', now())) as holder(user_id, status, closed_at)`,
+      [person.seat, rival, rivalAdmin.userId],
+    );
+
+    const response = await del(rivalAdmin, seatPath(person.seat));
+
+    expect(response.statusCode, response.body).toBe(409);
+  });
+
   const assignable = (participant: string, userId: string) =>
     `${membersOf(participant).replace(/members$/, 'assignable-roles')}?userId=${userId}`;
 
