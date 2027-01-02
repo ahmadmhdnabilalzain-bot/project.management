@@ -207,3 +207,27 @@ describe('PageHeader', () => {
     expect(screen.getByRole('navigation', { name: 'مسار التنقل' })).toBeInTheDocument();
   });
 });
+
+describe('ErrorState for a refusal that names what to look at', () => {
+  const refusal = new ApiError({
+    code: 'PROGRAMME_BASELINE_NOT_LEAF',
+    status: 422,
+    message: 'x',
+    operation: 'x',
+    problem: {
+      type: 'about:blank',
+      title: 'Activities Above The Lowest Level',
+      status: 422,
+      code: 'PROGRAMME_BASELINE_NOT_LEAF',
+      params: { nodes: 'SUB, SUP' },
+    } as never,
+  });
+
+  it.each(['en', 'ar'] as const)('puts the names into the sentence (%s)', async (language) => {
+    await renderUi(<ErrorState error={refusal} />, { language });
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('SUB, SUP');
+    expect(alert).not.toHaveTextContent('{{');
+  });
+});
