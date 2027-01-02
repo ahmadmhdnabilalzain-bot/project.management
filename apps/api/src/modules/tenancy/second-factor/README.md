@@ -32,5 +32,6 @@ its id alone (`IDENTITY_ADMIN_CLIENT_ID`) to say whether resets are on.
 | `RESET_PERSON_UNKNOWN` | The provider has no such person | Check that the worker points at the right realm |
 | `RESET_INTERNAL_ERROR` | Our own side failed on the last try, such as the database | Read the worker log, then ask for the reset again |
 
-A reset that stays `queued` after the queue gave up means the database could not even take the word
-`failed`. Replay the dead letter once it is back; the reset then runs.
+A reset that stays `queued` after the queue gave up means the database was out of reach on the last
+delivery: the job could not be taken up, or could not be marked `failed`. Replay the dead letter once
+it is back; the reset then runs.
