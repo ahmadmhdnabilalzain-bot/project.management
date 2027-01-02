@@ -101,6 +101,16 @@ export function BillIcon({ className = small }: IconProps) {
   );
 }
 
+/** A bill with its lines: a payment claim. */
+export function ClaimIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" />
+      <path d="M9 8h6M9 12h6" />
+    </Svg>
+  );
+}
+
 export function RfiIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
@@ -134,6 +144,25 @@ export function PersonIcon({ className = small }: IconProps) {
     <Svg className={className}>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+    </Svg>
+  );
+}
+
+export function ResponsibilityIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <circle cx="9" cy="8" r="4" />
+      <path d="M2 21c1-4 4-6 7-6 1.4 0 2.7.4 3.8 1.1" />
+      <path d="m14 18 3 3 5-6" />
+    </Svg>
+  );
+}
+
+export function ProgressIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4v16h16" />
+      <path d="M7 16c4 0 5-9 12-9" />
     </Svg>
   );
 }

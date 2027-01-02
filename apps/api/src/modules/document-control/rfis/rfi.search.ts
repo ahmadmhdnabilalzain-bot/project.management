@@ -2,9 +2,9 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { rfiEntries, rfis } from '../../../platform/database/schema/index.js';
 import {
   childWords,
-  newestSeen,
   type SearchSource,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiRepository } from './rfi.repository.js';
@@ -32,40 +32,42 @@ export function rfiSearchSource(repository: RfiRepository): SearchSource {
             ),
           ),
         )
-        .orderBy(desc(rfis.updatedAt));
-      if (candidates.length === 0) return [];
+        .orderBy(desc(rfis.updatedAt))
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
       const access = rfiAccess(principal, projectId);
-      const seen = await newestSeen(
-        candidates.map((row) => row.id),
-        async (ids) => {
+      return {
+        ids: candidates.map((row) => row.id),
+        read: async (ids) => {
           const rows = await repository.page(tx, projectId, { ids: [...ids], limit: ids.length });
-          return rows.filter((row) => access.mayView(row));
+          const seen = rows.filter((row) => access.mayView(row));
+          if (seen.length === 0) return [];
+          const answers = await tx
+            .select({ id: rfiEntries.rfiId, body: rfiEntries.body })
+            .from(rfiEntries)
+            .where(
+              inArray(
+                rfiEntries.rfiId,
+                seen.map((rfi) => rfi.id),
+              ),
+            )
+            .orderBy(rfiEntries.createdAt, rfiEntries.id);
+          const entries = Map.groupBy(answers, (entry) => entry.id);
+          return seen.map((rfi) => ({
+            id: rfi.id,
+            reference: rfi.ref,
+            titleEn: rfi.lang === 'en' ? rfi.subject : null,
+            titleAr: rfi.lang === 'ar' ? rfi.subject : null,
+            body: [
+              rfi.question,
+              rfi.place,
+              rfi.drawingRef,
+              rfi.specSection,
+              ...(entries.get(rfi.id) ?? []).map((entry) => entry.body),
+            ],
+            updatedAt: rfi.updatedAt,
+          }));
         },
-      );
-      if (seen.length === 0) return [];
-      const answers = await tx
-        .select({ id: rfiEntries.rfiId, body: rfiEntries.body })
-        .from(rfiEntries)
-        .where(
-          inArray(
-            rfiEntries.rfiId,
-            seen.map((rfi) => rfi.id),
-          ),
-        );
-      return seen.map((rfi) => ({
-        id: rfi.id,
-        reference: rfi.ref,
-        titleEn: rfi.lang === 'en' ? rfi.subject : null,
-        titleAr: rfi.lang === 'ar' ? rfi.subject : null,
-        body: [
-          rfi.question,
-          rfi.place,
-          rfi.drawingRef,
-          rfi.specSection,
-          ...answers.filter((entry) => entry.id === rfi.id).map((entry) => entry.body),
-        ],
-        updatedAt: rfi.updatedAt,
-      }));
+      };
     },
   };
 }

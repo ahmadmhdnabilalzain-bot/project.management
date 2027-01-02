@@ -25,7 +25,7 @@ import type {
   PatchRequirement,
   RequirementListResponse,
   RequirementWriteResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { changeKindOf, differs } from './requirement-changes.js';
 import { requirementResponse, type RequirementRow } from './responses.js';
 import {
