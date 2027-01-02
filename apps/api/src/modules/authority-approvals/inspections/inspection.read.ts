@@ -11,7 +11,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { Caller } from '../register/authority.access.js';
 import { requirementNotFound } from '../register/authority.errors.js';
 import { reinspectionSources } from './report-state.js';
-import { mayConfirm, mayMarkDone, visitMay } from './inspection.access.js';
+import { mayConfirm, mayMarkDone, takeOverChoices, visitMay } from './inspection.access.js';
 import type {
   ActionRow,
   AttendeeRow,
@@ -66,8 +66,10 @@ export class AuthorityVisitReads {
       await this.visits.chain(tx, projectId, row.chainRootId),
     );
     const today = dubaiDateOf(this.clock.now());
+    const situation = await this.visits.situationOf(tx, projectId, row.hostOrgId);
     return {
       ...toVisit(caller, row, actions, sources),
+      takeOverOrgIds: [...takeOverChoices(caller, situation)],
       attendees: (await this.visits.attendeesOf(tx, projectId, id)).map(toAttendee),
       actions: actions.map((action) => toAction(caller, action, row, today)),
     };

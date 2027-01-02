@@ -742,6 +742,46 @@ describe('a chain, its report and who accepts it', () => {
     expect(after.rowVersion).toBeGreaterThan(item.rowVersion + 1);
   });
 
+  /** The liaison asks to waive the item and the developer's director grants it. */
+  async function waive() {
+    await as(host);
+    await run(
+      'update authority_requirements set obtained_by_org_id = $1 where requirement_key = $2 and project_id = $3',
+      [liaison.organisationId, ITEM, PROJECT],
+    );
+    const item = await requirement(ITEM);
+    const reason = { reason: 'Not asked for on this building.' };
+    const path = `/authority-requirements/${item.id}/request-waiver`;
+    await ok(send(liaison, path, reason, item.rowVersion));
+    const { rows } = await run(
+      `select s.id, s.row_version from workflow_step s
+         join authority_requirements r on r.waiver_instance_id = s.instance_id
+        where r.id = $1 and s.status = 'open'`,
+      [item.id],
+    );
+    const [step] = rows as { id: string; row_version: number }[];
+    if (step === undefined) throw new Error('No open step for the director.');
+    const url = `/workflow/steps/${step.id}/decisions`;
+    await ok(send(host, url, { outcome: 'approved' }, step.row_version));
+    expect(await state()).toBe('waived');
+  }
+
+  it('ends a granted waiver when a later visit fails, and takes a new request', async () => {
+    await waive();
+    await judged('passed');
+    expect(await state()).toBe('waived');
+    await run('delete from authority_inspections');
+    await judged('failed');
+    expect(await state()).toBe('failed');
+    await waive();
+    await run(
+      `update authority_requirements set decision = 'open', waiver_reason = null,
+         waiver_requested_by = null, waiver_requested_by_org_id = null,
+         waived_at = null, waived_by = null where project_id = $1`,
+      [PROJECT],
+    );
+  });
+
   it('has the report of a pass accepted by a second person, where the item needs it', async () => {
     await run(
       `update authority_requirements set needs_acceptance = true
@@ -799,5 +839,76 @@ describe('a chain, its report and who accepts it', () => {
       get(liaison, `/authority-inspections?limit=1&status=held&cursor=${page.nextCursor}`),
       400,
     );
+  });
+});
+
+/** Ruling on M12-3a: a chain whose host left the project is taken over, not left stuck. */
+describe('a chain whose host left the project', () => {
+  const seat = (person: Person, status: 'active' | 'removed') =>
+    run('update participants set status = $1 where id = $2', [status, person.participantId]);
+
+  beforeEach(async () => {
+    await run('delete from authority_inspection_attendees');
+    await run('delete from authority_inspection_actions');
+    await run('delete from authority_inspections');
+    await seat(liaison, 'active');
+  });
+  afterAll(async () => {
+    await seat(liaison, 'active');
+  });
+
+  async function failedWithComments(): Promise<AuthorityVisitDetail> {
+    const visit = await heldVisit();
+    const actions = [comment(liaison.organisationId), comment(sub.organisationId, 'Label it.')];
+    const reportAttachmentId = await report(liaison, visit.id);
+    return visitOf(await resultOf(visit, { result: 'failed', reportAttachmentId, actions }));
+  }
+
+  const takeOver = (person: Person, visit: AuthorityVisitDetail, orgId: string) =>
+    send(person, `/authority-inspections/${visit.id}/take-over`, { orgId });
+
+  it('is taken by the only other main contractor, with its comments', async () => {
+    const failed = await failedWithComments();
+    const own = rival.organisationId;
+    expect(await code(takeOver(host, failed, own))).toEqual([422, 'AUTHORITY_INSPECTION_NOT_OPEN']);
+    await seat(liaison, 'removed');
+    expect((await read(rival, failed.id)).takeOverOrgIds).toEqual([own]);
+    for (const person of [consultant, sub, manager]) {
+      await ok(takeOver(person, failed, own), person === manager ? 404 : 403);
+    }
+
+    const taken = await visitOf(takeOver(rival, failed, own));
+
+    expect([taken.hostOrgId, taken.takeOverOrgIds]).toEqual([own, []]);
+    expect(taken.actions.map((one) => one.assignedOrgId).sort()).toEqual(
+      [own, sub.organisationId].sort(),
+    );
+    // Both comments can now be finished, the subcontractor's by its new host, and the chain goes on.
+    for (const action of taken.actions) {
+      expect(action.may.done).toBe(true);
+      const done = await actionOf(act(rival, action, 'done'));
+      await actionOf(act(consultant, done, 'close'));
+    }
+    const next = await send(rival, `/authority-inspections/${failed.id}/request-reinspection`);
+    expect((await visitOf(next, 201)).attemptNo).toBe(2);
+  });
+
+  it('is named by the client side or the host where more contractors could take it', async () => {
+    const third = await company('main_contractor', 'permits_liaison');
+    const failed = await failedWithComments();
+    await seat(liaison, 'removed');
+    expect((await read(rival, failed.id)).takeOverOrgIds).toEqual([]);
+    await ok(takeOver(rival, failed, rival.organisationId), 403);
+    const offered = (await read(host, failed.id)).takeOverOrgIds;
+    expect([...offered].sort()).toEqual([rival.organisationId, third.organisationId].sort());
+    expect(await code(takeOver(host, failed, sub.organisationId))).toEqual([
+      422,
+      'REFERENCE_INVALID',
+    ]);
+
+    const taken = await visitOf(takeOver(host, failed, third.organisationId));
+
+    expect(taken.hostOrgId).toBe(third.organisationId);
+    await seat(third, 'removed');
   });
 });

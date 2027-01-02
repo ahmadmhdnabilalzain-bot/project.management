@@ -212,7 +212,12 @@ export const authorityVisitSchema = z.object({
 });
 export type AuthorityVisit = z.infer<typeof authorityVisitSchema>;
 
+export const authorityVisitTakeOverSchema = z.strictObject({ orgId: uuid });
+export type AuthorityVisitTakeOver = z.infer<typeof authorityVisitTakeOverSchema>;
+
 export const authorityVisitDetailSchema = authorityVisitSchema.extend({
+  /** The companies this caller may hand the chain to, once its host left the project. */
+  takeOverOrgIds: z.array(uuid),
   attendees: z.array(authorityAttendeeSchema),
   actions: z.array(authorityActionSchema),
 });

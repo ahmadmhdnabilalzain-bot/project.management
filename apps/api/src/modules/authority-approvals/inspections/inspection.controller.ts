@@ -15,6 +15,8 @@ import {
   authorityVisitResultSchema,
   type AuthorityVisitSchedule,
   authorityVisitScheduleSchema,
+  type AuthorityVisitTakeOver,
+  authorityVisitTakeOverSchema,
   cancelAuthorityVisitRoute,
   closeAuthorityActionRoute,
   createAuthorityVisitRoute,
@@ -28,6 +30,7 @@ import {
   reopenAuthorityActionRoute,
   requestAuthorityReinspectionRoute,
   scheduleAuthorityVisitRoute,
+  takeOverAuthorityVisitRoute,
 } from '@pm/contracts';
 import { Body, Controller, HttpCode, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -50,6 +53,7 @@ import { type Caller, registerRoute } from '../register/authority.access.js';
 import { forbidden } from '../register/authority.errors.js';
 import { AuthorityActionService, type ActionChange } from './inspection-action.service.js';
 import { AuthorityResultService } from './inspection-result.service.js';
+import { AuthorityTakeOverService } from './inspection-takeover.service.js';
 import { AuthorityVisitService } from './inspection-visit.service.js';
 import { mayRequest } from './inspection.access.js';
 import { AuthorityVisitReads } from './inspection.read.js';
@@ -94,6 +98,7 @@ export class AuthorityInspectionController {
     @Inject(AuthorityResultService) private readonly results: AuthorityResultService,
     @Inject(AuthorityActionService) private readonly actions: AuthorityActionService,
     @Inject(AuthorityVisitReads) private readonly reads: AuthorityVisitReads,
+    @Inject(AuthorityTakeOverService) private readonly takeOvers: AuthorityTakeOverService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
@@ -189,6 +194,39 @@ export class AuthorityInspectionController {
       },
       async (tx) =>
         this.reads.detail(tx, caller, await this.visits.reinspect(tx, caller, inspectionId)),
+    );
+  }
+
+  @Route(takeOverAuthorityVisitRoute)
+  @RequirePermission('authority_inspection:view', registerRoute)
+  @HttpCode(200)
+  takeOver(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('inspectionId', idPipe) inspectionId: string,
+    @Body(new ZodValidationPipe(authorityVisitTakeOverSchema)) body: AuthorityVisitTakeOver,
+  ): Promise<AuthorityVisitDetail> {
+    const identified = this.callerOf(request, projectId);
+    const { caller } = identified;
+    return this.post(
+      {
+        request,
+        reply,
+        identified,
+        routeTemplate: takeOverAuthorityVisitRoute.path,
+        pathParams: { projectId, inspectionId },
+        body,
+        status: 200,
+      },
+      () => {
+        this.takeOvers.assertMayAsk(caller);
+      },
+      async (tx) => {
+        const change = { visitId: inspectionId, orgId: body.orgId, actor: actorOf(identified) };
+        await this.takeOvers.takeOver(tx, caller, change);
+        return this.reads.detail(tx, caller, inspectionId);
+      },
     );
   }
 
