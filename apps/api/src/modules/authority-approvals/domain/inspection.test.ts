@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allowsReinspection,
   chainOutcome,
+  reinspectionSource,
   nextStatus,
   resultGaps,
   worstOutcome,
@@ -84,9 +85,34 @@ describe('a re-inspection', () => {
   });
 });
 
+describe('the visit a further attempt follows', () => {
+  const visit = (
+    attemptNo: number,
+    result: VisitFacts['result'],
+    status: VisitFacts['status'] = 'result_recorded',
+    report: VisitFacts['report'] = 'clean',
+  ): VisitFacts => ({ attemptNo, result, status, report, accepted: false });
+
+  it.each([
+    ['a failure', [visit(1, 'failed')], 1],
+    ['a failure, the next cancelled', [visit(1, 'failed'), visit(2, null, 'cancelled')], 1],
+    ['a failure, the next not held', [visit(1, 'failed'), visit(2, 'not_held')], 1],
+    ['a second failure', [visit(1, 'failed'), visit(2, 'failed')], 2],
+    ['a failure, the next still booked', [visit(1, 'failed'), visit(2, null, 'scheduled')], null],
+    ['a pass', [visit(1, 'passed')], null],
+    ['a pass whose report is checked', [visit(1, 'passed', 'result_recorded', 'checking')], null],
+    ['a pass whose report was refused', [visit(1, 'passed', 'result_recorded', 'refused')], 1],
+    ['a failure, then a pass', [visit(1, 'failed'), visit(2, 'passed')], null],
+    ['nothing judged', [visit(1, null, 'cancelled')], null],
+  ] as const)('%s', (_name, chain, attemptNo) => {
+    expect(reinspectionSource(chain)?.attemptNo ?? null).toBe(attemptNo);
+  });
+});
+
 describe('what a chain of visits says about its requirement', () => {
   const visit = (attemptNo: number, result: VisitFacts['result'], status = 'result_recorded') =>
-    ({ attemptNo, result, status }) as VisitFacts;
+    ({ attemptNo, result, status, report: 'clean', accepted: true }) as VisitFacts;
+  const unread = (report: VisitFacts['report']) => ({ ...visit(1, 'passed'), report });
 
   it.each([
     ['no visit', [], 0, null],
@@ -106,6 +132,10 @@ describe('what a chain of visits says about its requirement', () => {
     ],
     ['a failure, the next booked', [visit(1, 'failed'), visit(2, null, 'scheduled')], 0, 'failed'],
     ['a pass, then not held', [visit(1, 'passed'), visit(2, 'not_held')], 0, 'passed'],
+    ['a pass whose report is not scanned yet', [unread('checking')], 0, 'pending'],
+    ['a pass whose report the scan refused', [unread('refused')], 0, 'pending'],
+    ['a pass with no report', [unread(null)], 0, 'pending'],
+    ['a pass nobody accepted', [{ ...visit(1, 'passed'), accepted: false }], 0, 'unaccepted'],
   ] as const)('%s', (_name, visits, openActions, outcome) => {
     expect(chainOutcome(visits, openActions)).toBe(outcome);
   });
@@ -117,6 +147,8 @@ describe('an item with visits at several places', () => {
     [['passed'], 'passed'],
     [['passed', 'pending'], 'pending'],
     [['pending', 'open_actions'], 'open_actions'],
+    [['passed', 'unaccepted'], 'unaccepted'],
+    [['unaccepted', 'pending'], 'pending'],
     [['open_actions', 'failed', 'passed'], 'failed'],
   ] as const)('%j gives %s', (outcomes, worst) => {
     expect(worstOutcome(outcomes)).toBe(worst);

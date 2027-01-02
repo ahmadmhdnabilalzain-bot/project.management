@@ -22,6 +22,7 @@ CREATE TABLE "authority_inspection_actions" (
 	"status" text DEFAULT 'open' NOT NULL,
 	"done_at" timestamp with time zone,
 	"done_by" uuid,
+	"done_user_ids" uuid[] DEFAULT '{}' NOT NULL,
 	"closed_at" timestamp with time zone,
 	"closed_by" uuid,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -32,7 +33,7 @@ CREATE TABLE "authority_inspection_actions" (
 	CONSTRAINT "authority_inspection_actions_text_present" CHECK (length(btrim("authority_inspection_actions"."text")) > 0),
 	CONSTRAINT "authority_inspection_actions_done_recorded" CHECK (("authority_inspection_actions"."status" = 'open') = ("authority_inspection_actions"."done_by" is null)),
 	CONSTRAINT "authority_inspection_actions_closed_recorded" CHECK (("authority_inspection_actions"."status" = 'closed') = ("authority_inspection_actions"."closed_by" is not null)),
-	CONSTRAINT "authority_inspection_actions_closer_differs" CHECK ("authority_inspection_actions"."closed_by" is null or "authority_inspection_actions"."closed_by" <> "authority_inspection_actions"."done_by")
+	CONSTRAINT "authority_inspection_actions_closer_differs" CHECK ("authority_inspection_actions"."closed_by" is null or ("authority_inspection_actions"."closed_by" <> "authority_inspection_actions"."done_by" and not "authority_inspection_actions"."closed_by" = any("authority_inspection_actions"."done_user_ids")))
 );
 --> statement-breakpoint
 ALTER TABLE "authority_inspection_actions" ENABLE ROW LEVEL SECURITY;
@@ -78,6 +79,8 @@ CREATE TABLE "authority_inspections" (
 	"result_reason" text,
 	"result_recorded_at" timestamp with time zone,
 	"result_recorded_by" uuid,
+	"accepted_at" timestamp with time zone,
+	"accepted_by" uuid,
 	"authority_reference" text,
 	"report_attachment_id" uuid,
 	"original_inspection_id" uuid,
@@ -97,6 +100,7 @@ CREATE TABLE "authority_inspections" (
 	CONSTRAINT "authority_inspections_result_valid" CHECK ("authority_inspections"."result" in ('passed', 'passed_with_comments', 'failed', 'violation_recorded', 'not_held')),
 	CONSTRAINT "authority_inspections_kind_valid" CHECK ("authority_inspections"."authority_kind" in ('municipality', 'civil_defence', 'hse_authority', 'utility', 'survey', 'other')),
 	CONSTRAINT "authority_inspections_initiator_valid" CHECK ("authority_inspections"."initiator" in ('requested', 'unannounced')),
+	CONSTRAINT "authority_inspections_acceptance" CHECK (("authority_inspections"."accepted_by" is null) = ("authority_inspections"."accepted_at" is null) and ("authority_inspections"."accepted_by" is null or "authority_inspections"."accepted_by" <> "authority_inspections"."result_recorded_by")),
 	CONSTRAINT "authority_inspections_result_with_status" CHECK (("authority_inspections"."result" is null) = ("authority_inspections"."status" <> 'result_recorded')),
 	CONSTRAINT "authority_inspections_booked_has_time" CHECK ("authority_inspections"."status" not in ('scheduled', 'held') or "authority_inspections"."scheduled_start" is not null),
 	CONSTRAINT "authority_inspections_slot_in_order" CHECK ("authority_inspections"."scheduled_end" is null or "authority_inspections"."scheduled_end" >= "authority_inspections"."scheduled_start"),
@@ -170,6 +174,6 @@ GRANT SELECT, INSERT ON "authority_inspection_attendees" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "authority_inspection_actions" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("scheduled_start", "scheduled_end", "status", "result", "result_reason", "result_recorded_at", "result_recorded_by", "authority_reference", "report_attachment_id", "cancel_reason", "host_user_id", "updated_at", "updated_by") ON "authority_inspections" TO "pm_app";
+GRANT UPDATE ("scheduled_start", "scheduled_end", "status", "result", "result_reason", "result_recorded_at", "result_recorded_by", "accepted_at", "accepted_by", "authority_reference", "report_attachment_id", "cancel_reason", "host_user_id", "updated_at", "updated_by") ON "authority_inspections" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "done_at", "done_by", "closed_at", "closed_by", "assigned_user_id", "due_on", "workflow_instance_id", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";
+GRANT UPDATE ("status", "done_at", "done_by", "done_user_ids", "closed_at", "closed_by", "assigned_user_id", "due_on", "workflow_instance_id", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";

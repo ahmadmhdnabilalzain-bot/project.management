@@ -10,11 +10,12 @@ import { assertRowVersionMatches } from '../../../platform/concurrency/index.js'
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
-import { allowsReinspection, nextStatus, type VisitCommand } from '../domain/inspection.js';
-import type { VisitResult, VisitStatus } from '../domain/inspection.js';
+import { nextStatus, type VisitCommand } from '../domain/inspection.js';
+import type { VisitStatus } from '../domain/inspection.js';
 import type { Caller } from '../register/authority.access.js';
 import { forbidden, referenceInvalid, requirementNotFound } from '../register/authority.errors.js';
 import { mayRequest, mayRun, mayReinspect } from './inspection.access.js';
+import { reinspectionSources } from './report-state.js';
 import { actionsOpen, reinspectionNotAllowed, visitNotOpen } from './inspection.errors.js';
 import {
   type AuthorityVisitRepository,
@@ -104,9 +105,8 @@ export class AuthorityVisitService {
     if (!mayReinspect(caller, visit)) throw forbidden();
     const chain = await visits.chain(tx, projectId, visit.chainRootId);
     const latest = chain.at(-1);
-    if (latest?.id !== visit.id || !allowsReinspection(visit.result as VisitResult | null)) {
-      throw reinspectionNotAllowed();
-    }
+    const sources = await reinspectionSources(tx, chain);
+    if (latest === undefined || !sources.has(visit.id)) throw reinspectionNotAllowed();
     return this.file(tx, caller, {
       projectId,
       authorityKey: visit.authorityKey,
@@ -123,7 +123,7 @@ export class AuthorityVisitService {
       requirementId: visit.requirementId,
       originalInspectionId: visit.id,
       chainRootId: visit.chainRootId,
-      attemptNo: visit.attemptNo + 1,
+      attemptNo: latest.attemptNo + 1,
       updatedBy: principal.userId,
     });
   }

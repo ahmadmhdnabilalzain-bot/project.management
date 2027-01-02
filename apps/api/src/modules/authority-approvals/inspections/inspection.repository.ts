@@ -2,7 +2,20 @@
  * Storage of visits, attendees and actions. Every method takes the caller's scoped transaction, so
  * the WSH policies keep each statement inside the tenant and the project.
  */
-import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  type SQL,
+  sql,
+  exists,
+  lt,
+  ne,
+  notExists,
+} from 'drizzle-orm';
 import {
   attachments,
   authorityInspectionActions,
@@ -23,11 +36,13 @@ export type NewAction = typeof authorityInspectionActions.$inferInsert;
 export type NewAttendee = typeof authorityInspectionAttendees.$inferInsert;
 export type VisitChanges = Partial<Omit<VisitRow, 'id' | 'tenantId' | 'projectId' | 'rowVersion'>>;
 export type ActionChanges = Partial<
-  Pick<ActionRow, 'status' | 'doneAt' | 'doneBy' | 'closedAt' | 'closedBy' | 'workflowInstanceId'>
+  Pick<
+    ActionRow,
+    'status' | 'doneAt' | 'doneBy' | 'doneUserIds' | 'closedAt' | 'closedBy' | 'workflowInstanceId'
+  >
 >;
 
 export const VISIT_RECORD_TYPE = 'authority_inspection';
-const LIST_LIMIT = 500;
 
 export interface VisitFilter {
   readonly status?: string | undefined;
@@ -37,10 +52,22 @@ export interface VisitFilter {
   readonly to?: string | undefined;
   readonly locationNodeId?: string | undefined;
   readonly requirementId?: string | undefined;
+  readonly hasOpenActions?: boolean | undefined;
+  readonly limit: number;
 }
 
 /** The day a visit is booked for, as the calendar of the UAE reads it. */
 const bookedDay = sql`(${authorityInspections.scheduledStart} at time zone 'Asia/Dubai')::date`;
+
+/** Whether a visit of the outer query has, or has not, an action that is not closed. */
+function openActions(tx: TenantTransaction, wanted: boolean): SQL {
+  const a = authorityInspectionActions;
+  const open = tx
+    .select({ one: sql`1` })
+    .from(a)
+    .where(and(eq(a.inspectionId, authorityInspections.id), ne(a.status, 'closed')));
+  return wanted ? exists(open) : notExists(open);
+}
 
 export class AuthorityVisitRepository {
   async insert(tx: TenantTransaction, visit: NewVisit): Promise<void> {
@@ -62,10 +89,17 @@ export class AuthorityVisitRepository {
     return row ?? null;
   }
 
-  list(tx: TenantTransaction, projectId: string, filter: VisitFilter = {}): Promise<VisitRow[]> {
+  /** One row more than the page holds, so that the reader knows whether there is another. */
+  list(
+    tx: TenantTransaction,
+    projectId: string,
+    filter: VisitFilter,
+    after?: number,
+  ): Promise<VisitRow[]> {
     const t = authorityInspections;
     const where: (SQL | undefined)[] = [
       eq(t.projectId, projectId),
+      after === undefined ? undefined : lt(t.seq, after),
       filter.status === undefined ? undefined : eq(t.status, filter.status),
       filter.authorityKey === undefined ? undefined : eq(t.authorityKey, filter.authorityKey),
       filter.inspectionType === undefined ? undefined : eq(t.inspectionType, filter.inspectionType),
@@ -73,13 +107,29 @@ export class AuthorityVisitRepository {
       filter.to === undefined ? undefined : sql`${bookedDay} <= ${filter.to}`,
       filter.locationNodeId === undefined ? undefined : eq(t.locationNodeId, filter.locationNodeId),
       filter.requirementId === undefined ? undefined : eq(t.requirementId, filter.requirementId),
+      filter.hasOpenActions === undefined ? undefined : openActions(tx, filter.hasOpenActions),
     ];
     return tx
       .select()
       .from(t)
       .where(and(...where))
       .orderBy(desc(t.seq))
-      .limit(LIST_LIMIT);
+      .limit(filter.limit + 1);
+  }
+
+  /** Every attempt of these chains. */
+  chains(
+    tx: TenantTransaction,
+    projectId: string,
+    rootIds: readonly string[],
+  ): Promise<VisitRow[]> {
+    const t = authorityInspections;
+    if (rootIds.length === 0) return Promise.resolve([]);
+    return tx
+      .select()
+      .from(t)
+      .where(and(eq(t.projectId, projectId), inArray(t.chainRootId, [...rootIds])))
+      .orderBy(asc(t.attemptNo));
   }
 
   async update(

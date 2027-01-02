@@ -246,13 +246,28 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
     },
     {
       provide: AuthorityResultService,
-      inject: [AuthorityVisitRepository, ActionRuns, MoneyGuard, AuditWriter],
+      inject: [
+        AuthorityVisitRepository,
+        ActionRuns,
+        AuthorityWaiverService,
+        MoneyGuard,
+        AuditWriter,
+      ],
       useFactory: (
         visits: AuthorityVisitRepository,
         runs: ActionRuns,
+        waivers: AuthorityWaiverService,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
-      ) => new AuthorityResultService({ visits, runs, moneyGuard, audit, clock: systemClock }),
+      ) =>
+        new AuthorityResultService({
+          visits,
+          runs,
+          waivers,
+          moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
     },
     {
       provide: AuthorityActionService,
