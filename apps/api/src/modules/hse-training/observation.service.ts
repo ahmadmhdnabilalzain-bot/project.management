@@ -17,12 +17,12 @@ import type {
   SendBackRequest,
 } from './observation.contract.js';
 import { findReachable, observationOf, type ObservationRow } from './observation.reading.js';
-import { observationReporters, observations } from './observation.schema.js';
+import { addReporter } from './observation.reporter.js';
+import { observations } from './observation.schema.js';
 import { dueAt, requireAssignee, requireParty, requirePhoto } from './observation.rules.js';
 import { may, placePath } from './observation.visibility.js';
 import { refusedAsTrainingError, TrainingError } from './training.errors.js';
-import { requireDeployed } from './training.shared.js';
-import { OBSERVATION_RECORD_TYPE, REPORTER_RECORD_TYPE, TRAINING_SERIES } from './vocabulary.js';
+import { OBSERVATION_RECORD_TYPE, TRAINING_SERIES } from './vocabulary.js';
 
 export interface ObservationDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -74,7 +74,11 @@ export class ObservationService {
       .returning();
     if (row === undefined) throw new Error('An insert returned no observation row.');
     if (reportedForWorkerId !== undefined) {
-      await this.addReporter(tx, principal, row, reportedForWorkerId);
+      await addReporter(tx, this.deps.grants, principal, {
+        observation: row,
+        workerId: reportedForWorkerId,
+        on: dubaiDateOf(this.now()),
+      });
     }
     await this.audit(tx, principal, 'observation.raised', row);
     return observationOf(row);
@@ -218,33 +222,6 @@ export class ObservationService {
     const path = await placePath(tx, projectId, locationNodeId);
     if (path === undefined) throw new TrainingError('LOCATION_UNKNOWN');
     if (!may(principal, projectId, permission, path)) throw forbidden();
-  }
-
-  private async addReporter(
-    tx: TenantTransaction,
-    principal: RequestPrincipal,
-    row: ObservationRow,
-    workerId: string,
-  ): Promise<void> {
-    const today = dubaiDateOf(this.now());
-    const deployed = await requireDeployed(tx, row.projectId, today, [workerId]);
-    const id = randomUUID();
-    // No RETURNING: the row is not readable before its originator grant.
-    await tx.insert(observationReporters).values({
-      id,
-      tenantId: row.tenantId,
-      projectId: row.projectId,
-      ownerOrgId: principal.orgId,
-      observationId: row.id,
-      workerId,
-      employerOrgId: deployed.get(workerId)?.employerOrgId ?? principal.orgId,
-    });
-    await this.deps.grants.grant(tx, principal, {
-      recordType: REPORTER_RECORD_TYPE,
-      recordId: id,
-      orgId: principal.orgId,
-      grantRole: 'originator',
-    });
   }
 
   private async write(
