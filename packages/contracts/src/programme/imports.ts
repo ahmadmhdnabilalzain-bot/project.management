@@ -61,7 +61,9 @@ export const programmeImportSchema = z.object({
   report: programmeImportReportSchema.nullable(),
 });
 
-export const programmeImportListSchema = z.object({ imports: z.array(programmeImportSchema).max(1) });
+export const programmeImportListSchema = z.object({
+  imports: z.array(programmeImportSchema).max(1),
+});
 export type ProgrammeImportList = z.infer<typeof programmeImportListSchema>;
 
 export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
