@@ -4,7 +4,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { tenderForbidden, tenderNotFound } from './tendering.errors.js';
 import { KIND_RULES } from './tendering.kind-rules.js';
 import type { TenderCaller, TenderKind } from './tendering.model.js';
-import type { TenderRepository } from './tendering.repository.js';
+import type { StageLock, TenderRepository } from './tendering.repository.js';
 
 export interface TenderAccessLogger {
   info(fields: object, message: string): void;
@@ -59,15 +59,16 @@ export class TenderAccess {
     { projectId }: TenderCaller,
     permission: Permission,
     kind: TenderKind,
+    lock: StageLock = 'share',
   ): Promise<void> {
-    const state = await this.repository.stage(tx, projectId);
+    const state = await this.repository.stage(tx, projectId, lock);
     if (state === null) throw tenderNotFound();
     const { stages } = KIND_RULES[kind];
     if (
       !stageAllows(permission, state.stage, state.earlyWorks) ||
       (stages !== null && !stages.includes(state.stage))
     ) {
-      throw new StageGateClosedError('tender_package', state.stage);
+      throw new StageGateClosedError(permission.slice(0, permission.indexOf(':')), state.stage);
     }
   }
 }
