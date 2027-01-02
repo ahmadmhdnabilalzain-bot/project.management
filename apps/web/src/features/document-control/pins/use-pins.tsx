@@ -140,7 +140,11 @@ export function usePins({ scope, projectId, drawing, revision }: Shown) {
     isReplaced,
     showClosed,
     setShowClosed,
-    mayAdd: isCurrent && can('drawing_pin:create') && can('blocker:view'),
+    mayAdd:
+      isCurrent &&
+      (query.data?.mayAdd ?? false) &&
+      can('drawing_pin:create') &&
+      can('blocker:view'),
     mayChange: (pin: Pin) => isCurrent && pin.mayChange && can('drawing_pin:edit'),
     /** From the sheet: the pin is in view already. */
     select: (pin: Pin) => {

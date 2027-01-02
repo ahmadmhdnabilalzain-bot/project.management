@@ -81,6 +81,7 @@ const DIRECTORY_IDS: Readonly<Record<string, string>> = {
   'attendance-devices': 'attendance',
   'attendance-events': 'attendance',
   'attendance-headcount': 'attendance',
+  'attendance-presence': 'attendance',
 };
 
 /**
