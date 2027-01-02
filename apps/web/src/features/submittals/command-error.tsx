@@ -21,6 +21,7 @@ const FIELDS = [
   'titleAr',
   'disciplineCode',
   'wbsNodeId',
+  'activityNodeId',
   'specSection',
   'countryOfOrigin',
   'sampleDescription',

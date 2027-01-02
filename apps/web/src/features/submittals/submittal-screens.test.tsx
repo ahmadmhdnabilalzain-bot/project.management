@@ -290,6 +290,7 @@ describe('one submittal', () => {
         errors: [
           { path: 'title', message: 'required' },
           { path: 'wbsNodeId', message: 'required' },
+          { path: 'activityNodeId', message: 'required' },
           { path: 'files.primary', message: 'required' },
           { path: 'files.0190c7a1-0000-7000-8000-00000000a009', message: 'required' },
         ],
@@ -303,6 +304,7 @@ describe('one submittal', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       'Title',
       'Work package',
+      'Activity',
       'File: Drawing',
       'A file that has no role yet',
     ]);
