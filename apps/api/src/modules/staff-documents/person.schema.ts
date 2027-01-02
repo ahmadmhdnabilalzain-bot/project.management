@@ -95,6 +95,14 @@ export const personRecords = pgTable(
   (table) => [
     // A document proves through this key that it has the holder of its person.
     unique('person_record_holder_key').on(table.tenantId, table.ownerOrgId, table.id),
+    // A pay line proves through this key that it pays the holder's own worker.
+    unique('person_record_worker_key').on(
+      table.tenantId,
+      table.ownerOrgId,
+      table.employerOrgId,
+      table.workerId,
+      table.id,
+    ),
     uniqueIndex('person_record_user_unique')
       .on(table.tenantId, table.ownerOrgId, table.userId)
       .where(sql`${table.userId} is not null`),

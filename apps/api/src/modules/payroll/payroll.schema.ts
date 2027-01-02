@@ -1,0 +1,142 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  customType,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgPolicy,
+  pgRole,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { RulePackPin } from '@pm/payroll';
+import { actorColumns, inList, tenantIdColumn } from '../../platform/database/schema/common.js';
+import { currentPartyOrgId } from '../../platform/database/schema/current-scope.js';
+import { currentTenantId } from '../../platform/database/schema/current-tenant.js';
+import { organisations } from '../../platform/database/schema/organisations.js';
+import { personRecords } from '../staff-documents/person.schema.js';
+import { PAY_LINE_STATUSES, PAY_RUN_STATUSES } from './vocabulary.js';
+
+/**
+ * A company's pay runs (design `docs/design/payroll.md` sections 1, 9 and 12). Class PRV with no
+ * project: only the employing company reads them, and no grant is ever written for them. No amount
+ * is a column: every figure of a line is sealed under the person's data key.
+ */
+
+const pmApp = pgRole('pm_app').existing();
+
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+});
+
+const holderPolicies = (table: { readonly tenantId: unknown; readonly ownerOrgId: unknown }) => [
+  pgPolicy('tenant_isolation', {
+    for: 'all',
+    to: pmApp,
+    using: sql`${table.tenantId} = ${currentTenantId}`,
+    withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+  }),
+  pgPolicy('prv_owner_org', {
+    as: 'restrictive',
+    for: 'all',
+    to: pmApp,
+    using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+  }),
+];
+
+export const payRuns = pgTable(
+  'pay_run',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    /** The employing company. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The first day of the month that is paid. */
+    month: date('month').notNull(),
+    status: text('status').notNull().default('draft'),
+    /** The rule packs every figure of the run came from (ADR-0006). */
+    rulePacks: jsonb('rule_packs').$type<readonly RulePackPin[]>().notNull(),
+    /** False while any of those figures is unchecked by a professional. */
+    rulesVerified: boolean('rules_verified').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    ...actorColumns(),
+    rowVersion: integer('row_version').notNull().default(1),
+  },
+  (table) => [
+    // A line proves through this key that it has the holder of its run.
+    unique('pay_run_holder_key').on(table.tenantId, table.ownerOrgId, table.id),
+    // One run for each company and month. A correction of a paid month is a line of a later run,
+    // so a second run must not pay the month again.
+    unique('pay_run_month_unique').on(table.tenantId, table.ownerOrgId, table.month),
+    foreignKey({
+      name: 'pay_run_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    check('pay_run_month_first_day', sql`extract(day from ${table.month}) = 1`),
+    check('pay_run_status_valid', inList(table.status, PAY_RUN_STATUSES)),
+    check(
+      'pay_run_rule_packs_valid',
+      sql`jsonb_typeof(${table.rulePacks}) = 'array' and jsonb_array_length(${table.rulePacks}) > 0`,
+    ),
+    ...holderPolicies(table),
+  ],
+).enableRLS();
+
+export const payLines = pgTable(
+  'pay_line',
+  {
+    id: uuid('id').primaryKey(),
+    tenantId: tenantIdColumn(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The holder's own employee: a company pays nobody else's (design section 1). */
+    employerOrgId: uuid('employer_org_id').notNull(),
+    runId: uuid('run_id').notNull(),
+    workerId: uuid('worker_id').notNull(),
+    /** `person_record.id`: whose data key seals the figures. */
+    personId: uuid('person_id').notNull(),
+    status: text('status').notNull(),
+    /** Parts, totals, blockers and warnings: all of them can carry an amount. */
+    sealed: bytea('sealed').notNull(),
+  },
+  (table) => [
+    unique('pay_line_run_worker_unique').on(table.tenantId, table.runId, table.workerId),
+    index('pay_line_run_idx').on(table.tenantId, table.ownerOrgId, table.runId),
+    foreignKey({
+      name: 'pay_line_run_fk',
+      columns: [table.tenantId, table.ownerOrgId, table.runId],
+      foreignColumns: [payRuns.tenantId, payRuns.ownerOrgId, payRuns.id],
+    }),
+    // Holder, employer, worker and person are one and the same record.
+    foreignKey({
+      name: 'pay_line_person_fk',
+      columns: [
+        table.tenantId,
+        table.ownerOrgId,
+        table.employerOrgId,
+        table.workerId,
+        table.personId,
+      ],
+      foreignColumns: [
+        personRecords.tenantId,
+        personRecords.ownerOrgId,
+        personRecords.employerOrgId,
+        personRecords.workerId,
+        personRecords.id,
+      ],
+    }),
+    check('pay_line_own_employee', sql`${table.employerOrgId} = ${table.ownerOrgId}`),
+    check('pay_line_status_valid', inList(table.status, PAY_LINE_STATUSES)),
+    check('pay_line_sealed_size', sql`octet_length(${table.sealed}) between 30 and 70000`),
+    ...holderPolicies(table),
+  ],
+).enableRLS();
