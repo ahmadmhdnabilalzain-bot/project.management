@@ -1,4 +1,5 @@
 /** What was measured on the page, in words and figures: the sheet's drawing said for everyone. */
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
@@ -8,11 +9,13 @@ export function MeasureList({ measure }: { readonly measure: Measure }) {
   const { t } = useTranslation('boq');
   const { locale } = useFormatters();
   const { measurements, data } = measure;
+  // The list is on the page and beside the sheet when it fills the window.
+  const heading = useId();
   const figure = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
 
   return (
-    <section aria-labelledby="boq-measured" className="flex flex-col gap-3">
-      <h2 id="boq-measured" className="font-medium">
+    <section aria-labelledby={heading} className="flex flex-col gap-3">
+      <h2 id={heading} className="font-medium">
         {t('measure.onPage', { page: measure.page })}
       </h2>
       <p className="text-sm text-text-muted">
