@@ -42,7 +42,7 @@ All carry `tenant_id`, `project_id`, `owner_org_id`, `created_at`, `updated_at`,
 | `purchase_receipt_link` | order line, delivery line, quantity returned | |
 | `purchase_supplier_invoice`, `_line` | supplier's number and date, quantity, unit price, VAT amount, attachment | |
 
-Numbers come from `NumberingService.allocateNumber`, in the series of the buying company, so one company's numbers say nothing about another's volume.
+Numbers come from `NumberingService.allocateNumber`, in the project's `MR` and `PO` series like every record. A gap in a company's numbers therefore shows that others raised some, never which or what. A project whose pattern prints the originator has one series per company.
 
 ## 4. States
 
