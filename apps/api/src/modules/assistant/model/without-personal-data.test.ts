@@ -183,6 +183,33 @@ describe('withoutPersonalData', () => {
     for (const part of left) expect(got).not.toContain(part);
   });
 
+  it.each([
+    ['050-123-4567,75000 AED', ['4567', '75000']],
+    ['784-1990-1234567-1,75000 AED', ['1234567', '75000']],
+    ['AED 75000,050-123-4567', ['75000', '123', '4567']],
+    ['ref 75000,0501234567', ['0501234567']],
+    ['on 3.12-05,75000 AED', ['75000']],
+    ['write to sa\u{e0020}ra@exam\u{e0020}ple.ae today', ['sa', 'exam']],
+    ['\u{e0020}\u{e0020}\u{e0020} AED 4,5\u{e0020}00,000 for sara@x.ae', ['4,5', '000', 'sara']],
+  ])('hides each value of %j where it stands', async (text, left) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'user' ? message.text.replace(/⟨[a-z-]+-\d+⟩/g, '') : '';
+    for (const part of left) expect(got).not.toContain(part);
+  });
+
+  it('leaves two dates side by side alone', async () => {
+    const { sent, port } = spy();
+    const text = 'from 2027-01-01 to 2027-02-01, revised 2027-03-01';
+
+    await port.complete(request(text));
+
+    expect(sent[0]?.messages).toEqual([{ role: 'user', text }]);
+  });
+
   it('answers at once with the names of five thousand people', async () => {
     const names = Array.from({ length: 5_000 }, (_, at) => {
       const tag = at.toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)] ?? 'q');

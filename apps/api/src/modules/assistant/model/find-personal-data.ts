@@ -13,7 +13,7 @@ export interface Found {
 }
 
 const RULES = SHAPES.map(([kind, pattern]) => [kind, new RegExp(pattern, 'giu')] as const);
-const UNSEEN = /\p{Cf}/gu;
+const UNSEEN = /^\p{Cf}$/u;
 const RECORD_ID = new RegExp(UUID, 'giu');
 
 function inReading(text: string, names: NameIndex): Found[] {
@@ -36,11 +36,14 @@ function inReading(text: string, names: NameIndex): Found[] {
 function withoutUnseen(text: string, names: NameIndex): Found[] {
   const places: number[] = [];
   let seen = '';
-  for (let at = 0; at < text.length; at += 1) {
-    const unit = text.charAt(at);
-    if (unit.match(UNSEEN)) continue;
-    places.push(at);
-    seen += unit;
+  let at = 0;
+  // By character: some unseen ones take two units of the string.
+  for (const character of text) {
+    if (!UNSEEN.test(character)) {
+      for (let unit = 0; unit < character.length; unit += 1) places.push(at + unit);
+      seen += character;
+    }
+    at += character.length;
   }
   if (seen.length === text.length) return [];
   return inReading(seen, names).map(({ start, end, kind }) => ({

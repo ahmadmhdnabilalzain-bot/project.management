@@ -16,8 +16,11 @@ const digits = (count: number): string => `${NEXT}{${String(count)}}`;
  * the number beside it and leave the rest. Too much hidden is put back; too little is sent.
  */
 const PHONE_REST = `${NEXT}{7,}`;
-/** Not the middle of a longer number or of a reference. A letter may be joined to it. */
-const NUMBER_START = '(?<!\\p{N})(?<!\\p{N}[.,\\-])';
+/**
+ * Where a phone number may start: not inside a longer number, a date or a reference. A letter may
+ * be joined to it, and a comma may part it from a figure before it.
+ */
+const NUMBER_START = '(?<!\\p{N})(?<!\\p{N}[.\\-])';
 
 /** Arabic words carry hamza and vowel marks once decomposed: any may follow each letter. */
 const arabic = (word: string): string =>
@@ -27,8 +30,11 @@ const arabic = (word: string): string =>
 const oneOf = (latin: readonly string[], words: readonly string[]): string =>
   `(?:${[...latin, ...words.map(arabic)].join('|')})`;
 
-/** A whole figure, with the separators people write in it. */
-const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT})*`;
+/**
+ * A whole figure, with the separators people write in it. No amount is longer than this, and an
+ * unbounded one would make a long run of digits slow to read.
+ */
+const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT}){0,24}`;
 const BIG = oneOf(['millions?', 'billions?', 'mn', 'bn'], ['مليون', 'ملايين', 'مليار']);
 const SIZE = oneOf(['thousand', 'k', 'm'], ['الف', 'الاف']);
 const ANY_SIZE = `(?:${BIG}|${SIZE})(?!\\p{Script=Latin})`;
@@ -43,10 +49,11 @@ const SPACE = '[\\p{Zs}\\p{Pd}\\p{Cf}]{0,3}';
 const AMOUNTS: readonly string[] = [
   // The currency first: "AED 4,500,000", "$12 million".
   `(?<!\\p{Script=Latin})${CURRENCY}${SPACE}${FIGURE}(?:${SPACE}${ANY_SIZE})?`,
-  // The figure first: "4,500,000 dirhams", "2.4 million dirhams".
-  `${NUMBER_START}${FIGURE}${SPACE}(?:${ANY_SIZE}${SPACE})?${CURRENCY}(?!\\p{Script=Latin})`,
+  // The figure first: "4,500,000 dirhams", "2.4 million dirhams". Money is taken from any figure
+  // that is followed by it, whatever stands before: too much hidden is put back.
+  `(?<!${DIGIT})${FIGURE}${SPACE}(?:${ANY_SIZE}${SPACE})?${CURRENCY}(?!\\p{Script=Latin})`,
   // A size that only money or very large counts have, with or without a currency.
-  `${NUMBER_START}${FIGURE}${SPACE}${BIG}(?!\\p{Script=Latin})`,
+  `(?<!${DIGIT})${FIGURE}${SPACE}${BIG}(?!\\p{Script=Latin})`,
   `${BIG}[\\p{M}]*(?:ي|ين|ان)?${SPACE}${CURRENCY}`,
 ];
 
