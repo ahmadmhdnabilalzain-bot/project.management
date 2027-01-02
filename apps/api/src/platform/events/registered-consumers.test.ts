@@ -4,6 +4,8 @@ import {
   companyAdministratorInvitedV1,
   projectSeatRemovedByHostV1,
   companyInvitationRenewedV1,
+  compliancePapersUnkeptV1,
+  complianceExpiryAlertDueV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
@@ -46,9 +48,11 @@ describe('registeredConsumers', () => {
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
+      compliancePapersUnkeptV1.type,
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
+      complianceExpiryAlertDueV1.type,
       chatMessagePostedV1.type,
     ]);
   });

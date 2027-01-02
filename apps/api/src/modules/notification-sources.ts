@@ -15,6 +15,7 @@ import {
   companyAdministratorInvitedNotification,
   projectSeatRemovedByHostNotification,
   companyInvitationRenewedNotification,
+  companyPapersUnkeptNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
@@ -26,6 +27,10 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import {
+  describeDocuments,
+  expiryNotifications,
+} from './staff-documents/expiry/expiry.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeVariations } from './variations/variation.describe.js';
@@ -73,25 +78,31 @@ export function notificationSources(
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      companyPapersUnkeptNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
+      ...expiryNotifications,
       ...chatNotifications(database),
     ]),
     describers: createRecordDescribers(
       [
         ...new Set([
           'blocker',
+          'company_document',
           'chat_conversation',
           'meeting',
           'meeting_series',
           'organisation',
           'payment_claim',
+          'person_document',
           'rfi',
           ...onEngine,
         ]),
       ],
       [
         ['blocker', describeBlockers(database, logger)],
+        ['person_document', describeDocuments(database, 'person')],
+        ['company_document', describeDocuments(database, 'company')],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],

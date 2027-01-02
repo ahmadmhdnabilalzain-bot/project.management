@@ -14,7 +14,7 @@ import {
 } from '../persistence/planner.repository.js';
 import type { RecordDescribers } from '../ports.js';
 import { type Candidate, candidatesOf, mergeByRecipient } from './candidates.js';
-import { EVENT_SCOPE_CLASSES } from '../../../../platform/events/consumers/event-scope.js';
+import { namesNoProject } from '../../../../platform/events/consumers/event-scope.js';
 
 export const PLANNER_CONSUMER_NAME = 'notifications.planner';
 
@@ -153,8 +153,8 @@ export function notificationPlanner(deps: PlannerDependencies): ConsumerDefiniti
     name: PLANNER_CONSUMER_NAME,
     module: 'notifications',
     subscribes: deps.types.eventTypes,
-    // A tenant-wide event (the company register) names no project and is planned without one.
-    projectBound: deps.types.eventTypes.filter((type) => EVENT_SCOPE_CLASSES[type] !== 'TEN'),
+    // A tenant-wide or company event names no project and is planned without one.
+    projectBound: deps.types.eventTypes.filter((type) => !namesNoProject(type)),
     ordering: 'none',
     runAs: { systemCapability: 'notifications.plan' },
     concurrency: CONCURRENCY,
