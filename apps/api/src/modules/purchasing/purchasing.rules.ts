@@ -1,3 +1,4 @@
+import { MAX_LINE_AMOUNT_MINOR } from './vocabulary.js';
 /**
  * The life of a requisition and of an order, as data (design section 4). Pure: the services ask,
  * the database constraints are the last word.
@@ -87,4 +88,11 @@ export function orderMaterial(
   approvals: ReadonlyMap<string, boolean>,
 ): OrderMaterial {
   return lines.some((line) => lineMaterial(line, approvals) === 'held') ? 'held' : 'cleared';
+}
+
+/** Exact: the quantity has three decimals at most, so it is counted in thousandths. */
+export function lineAmountAllowed(quantity: string, unitPriceMinor: number): boolean {
+  const [whole = '0', fraction = ''] = quantity.split('.');
+  const thousandths = BigInt(whole + fraction.padEnd(3, '0'));
+  return thousandths * BigInt(unitPriceMinor) <= BigInt(MAX_LINE_AMOUNT_MINOR) * 1000n;
 }

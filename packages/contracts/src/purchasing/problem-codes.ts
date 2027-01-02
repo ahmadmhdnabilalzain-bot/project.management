@@ -10,6 +10,8 @@ export const PURCHASING_PROBLEM_CODES = {
   purchaseSupplierNotAllowed: 'PURCHASE_SUPPLIER_NOT_ALLOWED',
   /** A line has no approved material submittal and no waiver, so the order is not issued. */
   purchaseMaterialNotApproved: 'PURCHASE_MATERIAL_NOT_APPROVED',
+  /** A line comes to more than one order line may hold. */
+  purchaseAmountTooLarge: 'PURCHASE_AMOUNT_TOO_LARGE',
 } as const;
 
 export type PurchasingProblemCode =

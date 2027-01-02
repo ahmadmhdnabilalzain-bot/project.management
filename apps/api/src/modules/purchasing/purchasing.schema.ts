@@ -262,6 +262,7 @@ export const purchaseOrderLines = pgTable(
         = case when ${table.needsMaterialApproval} then 0 else 3 end`,
     ),
     check('purchase_order_line_waiver_reason', sql`btrim(${table.waiverReason}) <> ''`),
+    check('purchase_order_line_amount_valid', sql`${table.amountMinor} <= 10000000000000`),
     ...scopePolicies(table),
   ],
 ).enableRLS();

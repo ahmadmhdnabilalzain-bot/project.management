@@ -3,6 +3,7 @@ import {
   isSecondPerson,
   lineMaterial,
   orderMaterial,
+  lineAmountAllowed,
   nextStatus,
   ORDER_STEPS,
   REQUISITION_STEPS,
@@ -80,5 +81,13 @@ describe('the material hold', () => {
     expect(lineMaterial(waived, approvals)).toBe('waived');
     expect(orderMaterial([needing('steel'), waived], approvals)).toBe('cleared');
     expect(orderMaterial([needing('steel'), needing(null)], approvals)).toBe('held');
+  });
+});
+
+describe('the most an order line comes to', () => {
+  it('is counted exactly, to the last minor unit', () => {
+    expect(lineAmountAllowed('100', 100_000_000_000)).toBe(true);
+    expect(lineAmountAllowed('100.001', 100_000_000_000)).toBe(false);
+    expect(lineAmountAllowed('999999999', 100_000_000_000)).toBe(false);
   });
 });

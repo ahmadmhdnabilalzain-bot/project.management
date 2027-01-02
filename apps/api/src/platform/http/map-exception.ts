@@ -48,6 +48,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PURCHASING_PROBLEM_CODES.purchaseOrderExceedsRequisition]: 'Order Exceeds Requisition',
   [PURCHASING_PROBLEM_CODES.purchaseSupplierNotAllowed]: 'Supplier Not Allowed',
   [PURCHASING_PROBLEM_CODES.purchaseMaterialNotApproved]: 'Material Not Approved',
+  [PURCHASING_PROBLEM_CODES.purchaseAmountTooLarge]: 'Amount Too Large',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

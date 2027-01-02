@@ -18,3 +18,6 @@ export type OrderMaterial = (typeof ORDER_MATERIALS)[number];
 
 /** One currency per order. Only dirhams in this release (PU-6). */
 export const DEFAULT_CURRENCY = 'AED';
+
+/** The most one order line comes to, in minor units. Totals of a whole order stay exact numbers. */
+export const MAX_LINE_AMOUNT_MINOR = 10_000_000_000_000;

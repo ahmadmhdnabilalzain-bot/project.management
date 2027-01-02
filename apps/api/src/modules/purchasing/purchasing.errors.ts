@@ -39,6 +39,7 @@ const PROBLEMS = {
     codes.purchaseMaterialNotApproved,
     'A line has no approved material. Name an approved submittal, or have the approver waive it.',
   ),
+  amount: rule(codes.purchaseAmountTooLarge, 'A line comes to more than one order line may hold.'),
   reference: rule(
     PROBLEM_CODES.referenceInvalid,
     'A supplier, requisition line or material submittal is not yours.',
@@ -68,6 +69,7 @@ const CONSTRAINT_REASONS: Readonly<Record<string, PurchasingRefusal>> = {
   purchase_requisition_second_person: 'secondPerson',
   purchase_order_second_person: 'secondPerson',
   purchase_supplier_second_person: 'secondPerson',
+  purchase_order_line_amount_valid: 'amount',
 };
 
 export async function refusedAsPurchasingError<T>(write: () => Promise<T>): Promise<T> {
