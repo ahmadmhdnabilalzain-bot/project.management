@@ -10,7 +10,7 @@ import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage, type PresignedRequest } from '../../platform/storage/index.js';
 import {
   attachmentContentDisposition,
-  normaliseContentType,
+  declaredContentTypeOf,
   normaliseFilename,
 } from './attachment-filename.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
@@ -128,7 +128,7 @@ export class AttachmentService {
     caller: AttachmentCaller,
     request: UploadSlotRequest,
   ): Promise<(tx?: TenantTransaction) => Promise<UploadSlot>> {
-    const contentType = normaliseContentType(request.contentType);
+    const contentType = declaredContentTypeOf(request.contentType);
     if (
       contentType === undefined ||
       !this.config.attachments.allowedContentTypes.includes(contentType)
