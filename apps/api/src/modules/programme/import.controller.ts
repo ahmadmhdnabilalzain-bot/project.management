@@ -96,7 +96,7 @@ export class ProgrammeImportController {
   ): Promise<unknown> {
     const version = parseIfMatch(ifMatch);
     const file = await this.deferred(callerOf(request), projectId, importId, body.attachmentId);
-    return runProgrammeCommand(this.idempotency, request, reply, {
+    await runProgrammeCommand(this.idempotency, request, reply, {
       route: applyProgrammeImportRoute,
       status: 200,
       params: { projectId, importId },
@@ -111,9 +111,12 @@ export class ProgrammeImportController {
           body,
           file(),
         );
-        return { body: applied.result, rowVersion: applied.rowVersion };
+        // Kept for a repeat as the id alone: a report of every loss is larger than a stored
+        // answer may be, and it stands on the import's row.
+        return { body: { id: applied.result.id }, rowVersion: applied.rowVersion };
       },
     });
+    return this.get(request, projectId, importId);
   }
 
   @Route(exportImportedProgrammeRoute)

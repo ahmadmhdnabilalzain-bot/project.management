@@ -9,6 +9,7 @@ import {
   dateTime,
   duration,
   ELAPSED_FORMATS,
+  LINK_ORDER,
   TASK_ORDER,
   WORKING_DAYS,
 } from './write-format.js';
@@ -42,20 +43,35 @@ const idOf = (ids: ReadonlyMap<string, string>, key: string): string => {
   return id;
 };
 
-/** The file's UID of every WBS node and activity: its own, or the next free one. */
+/** A number a task may have as its UID; 0 is the project's own. */
+const PLAIN_UID = /^[1-9]\d{0,8}$/;
+
+/**
+ * The file's UID of every WBS node and activity. A new activity whose code is a free number takes
+ * it: a later reading takes the UID for the code, and so finds the same activity again.
+ */
 function identify({ outline, now, was }: TaskWriting): Map<string, string> {
   const modelled = new Set([...was.wbs, ...was.activities].map((item) => item.key));
-  let next = highestId(outline.nodes.keys());
   const keys = [...now.wbs, ...now.activities].map((item) => item.key);
-  return new Map(
-    keys.map((key) => {
-      if (modelled.has(key)) return [key, key];
-      if (outline.nodes.has(key)) {
-        throw new ScheduleFileError('FILE_CANNOT_HOLD', 'An activity takes an id of the file.');
-      }
-      return [key, String((next += 1))];
-    }),
-  );
+  const added = keys.filter((key) => !modelled.has(key));
+  if (added.some((key) => outline.nodes.has(key))) {
+    throw new ScheduleFileError('FILE_CANNOT_HOLD', 'An activity takes an id of the file.');
+  }
+  const taken = new Set(outline.nodes.keys());
+  const own = new Map<string, string>();
+  for (const { key, code } of now.activities) {
+    if (!modelled.has(key) && PLAIN_UID.test(code) && !taken.has(code)) {
+      own.set(key, code);
+      taken.add(code);
+    }
+  }
+  let next = highestId(outline.nodes.keys());
+  const free = (): string => {
+    do next += 1;
+    while (taken.has(String(next)));
+    return String(next);
+  };
+  return new Map(keys.map((key) => [key, modelled.has(key) ? key : (own.get(key) ?? free())]));
 }
 
 function addNode(outline: Outline, uid: string, body: string): TaskNode {
@@ -251,10 +267,13 @@ function withLinks(xml: string, work: LinkWork): string {
       changes.push({ from: element.start, to: element.end, insert: '' });
     } else if (lag !== undefined) {
       const text = xml.slice(element.start, element.end);
-      const insert = setChild(text, 'LinkLag', lag);
+      const insert = setChild(text, 'LinkLag', lag, LINK_ORDER);
       changes.push({ from: element.start, to: element.end, insert });
     }
   }
-  changes.push({ from: task.innerEnd, to: task.innerEnd, insert: work.added.join('') });
+  // A new link goes before what the schema puts after the links, a baseline for one.
+  const after = new Set<string>(TASK_ORDER.slice(TASK_ORDER.indexOf('PredecessorLink') + 1));
+  const at = task.children.find((child) => after.has(child.name))?.start ?? task.innerEnd;
+  changes.push({ from: at, to: at, insert: work.added.join('') });
   return splices(xml, changes);
 }

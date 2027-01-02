@@ -17,7 +17,7 @@ CREATE TABLE "programme_import" (
 	CONSTRAINT "programme_import_pk" PRIMARY KEY("tenant_id","project_id","id"),
 	CONSTRAINT "programme_import_format" CHECK ("programme_import"."format" in ('xer', 'xml')),
 	CONSTRAINT "programme_import_status" CHECK ("programme_import"."status" in ('awaiting_file', 'invalid', 'applied')),
-	CONSTRAINT "programme_import_report_size" CHECK (octet_length("programme_import"."report"::text) <= 262144)
+	CONSTRAINT "programme_import_report_size" CHECK (octet_length("programme_import"."report"::text) <= 8388608)
 );
 --> statement-breakpoint
 ALTER TABLE "programme_import" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
