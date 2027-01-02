@@ -1,23 +1,17 @@
 import type { ResourceContext } from '@pm/policy';
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
-import { grtAttachments, organisations, users } from '../../../platform/database/schema/index.js';
+import { organisations, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import {
-  readCanonicalCopy,
-  requestCanonicalCopy,
-} from '../../../platform/documents/jobs/request-canonical-copy.js';
-import { readDrawingConversion } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import { OverlayError } from '../../../platform/documents/overlay/errors.js';
 import type { PrintCopy, PrintFonts } from '../../../platform/documents/overlay/print-copy.js';
 import type { PrintCompositor } from '../../../platform/documents/overlay/sandbox.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
-import { type ObjectStorage, ObjectTooLargeError } from '../../../platform/storage/index.js';
-import { assertOwnKey } from '../../attachments/attachment.storage.js';
-import { callStorage } from '../../attachments/storage-call.js';
+import type { ObjectStorage } from '../../../platform/storage/index.js';
+import { canonicalFileOf, readCanonicalBytes } from './canonical-file.js';
 import {
   changedWhilePrinting,
   notFound,
@@ -32,12 +26,11 @@ import * as repository from './drawing.repository.js';
 import type { RevisionRow } from './drawing.repository.js';
 import type { DrawingCaller } from './drawing.service.js';
 import { isContractRevisionPending } from './drawing-rules.js';
+import { sheetStamps } from '../stamps/sheet-stamps.js';
 import { printMark } from './print-mark.js';
+import type { SheetStamp } from '../../../platform/documents/overlay/draw-stamps.js';
 import type { PrintSlots } from './print-slots.js';
 import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
-
-/** A larger drawing is not read into the API process. */
-const MAX_PRINTED_BYTES = 100 * 1024 * 1024;
 
 export interface DrawingPrintDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -69,6 +62,7 @@ interface Source {
   readonly supersededByCode: string | null;
   readonly personName: string;
   readonly companyName: string;
+  readonly stamps: readonly SheetStamp[];
   readonly storageKey: string;
   readonly sha256: string;
 }
@@ -123,7 +117,7 @@ export class DrawingPrintService {
       if (revision.container !== 'published' && revision.container !== 'archived') {
         throw notIssued();
       }
-      const file = await this.canonicalOf(tx, caller, revision);
+      const file = await canonicalFileOf(tx, this.deps.outbox, caller, revision);
       // Committed, with the request for the copy when one was just made.
       if (file === undefined) return undefined;
       const revisions = await repository.listRevisions(tx, drawingId);
@@ -135,65 +129,12 @@ export class DrawingPrintService {
         contractRevisionPending: isContractRevisionPending(drawing),
         supersededByCode: newer?.code ?? null,
         ...(await this.names(tx, caller)),
+        stamps: await sheetStamps(tx, revision.id, file.sha256),
         ...file,
       };
     });
     if (found === undefined) throw printNotReady();
     return found;
-  }
-
-  /**
-   * The canonical copy of the revision's file. `undefined` while it is being made. A revision from
-   * before copies were made has none: its own company asks for one by printing.
-   */
-  private async canonicalOf(
-    tx: TenantTransaction,
-    caller: DrawingCaller,
-    revision: RevisionRow,
-  ): Promise<{ storageKey: string; sha256: string } | undefined> {
-    const { attachmentId, ownerOrgId, id, projectId } = revision;
-    if (attachmentId === null) throw printUnavailable('This revision has no file.');
-    // The PDF made from a drawing file is our own: it is printed as it is.
-    const converted = await readDrawingConversion(tx, attachmentId);
-    const job = converted ?? (await readCanonicalCopy(tx, attachmentId));
-    if (job?.status === 'succeeded' && job.resultAttachmentId !== null) {
-      const [file] = await tx
-        .select()
-        .from(grtAttachments)
-        .where(and(eq(grtAttachments.id, job.resultAttachmentId), eq(grtAttachments.recordId, id)));
-      if (file?.status !== 'clean' || file.sha256 === null) {
-        throw printUnavailable('The print copy of this file was removed.');
-      }
-      assertOwnKey(file);
-      return { storageKey: file.storageKey, sha256: file.sha256 };
-    }
-    if (job?.status === 'failed') {
-      throw printUnavailable('No print copy can be made of this file. Ask for a new revision.');
-    }
-    if (job !== undefined) return undefined;
-    const [upload] = await tx
-      .select()
-      .from(grtAttachments)
-      .where(eq(grtAttachments.id, attachmentId));
-    const printable =
-      upload?.status === 'clean' &&
-      upload.declaredContentType === 'application/pdf' &&
-      upload.sha256 !== null;
-    if (!printable) throw printUnavailable('Only a PDF drawing can be printed with its mark.');
-    if (ownerOrgId !== caller.orgId) {
-      throw printUnavailable(
-        'No print copy of this file exists yet. The company that issued it makes one by printing.',
-      );
-    }
-    await requestCanonicalCopy(tx, this.deps.outbox, {
-      projectId,
-      recordType: DRAWING_REVISION_RECORD_TYPE,
-      recordId: id,
-      attachmentId,
-      orgId: caller.orgId,
-      sourceSha256: upload.sha256 ?? '',
-    });
-    return undefined;
   }
 
   private async names(tx: TenantTransaction, caller: DrawingCaller) {
@@ -210,7 +151,7 @@ export class DrawingPrintService {
   }
 
   private async compose(source: Source, url: string): Promise<PrintCopy> {
-    const canonical = await this.read(source);
+    const canonical = await readCanonicalBytes(this.deps.storage, source);
     const { revision } = source;
     const mark = printMark({
       drawingNumber: source.drawingNumber,
@@ -230,6 +171,7 @@ export class DrawingPrintService {
         canonical,
         mark,
         fonts: await this.deps.fonts(),
+        stamps: source.stamps,
       });
     } catch (error) {
       if (!(error instanceof OverlayError)) throw error;
@@ -240,23 +182,6 @@ export class DrawingPrintService {
       // A canonical copy is our own file: anything else is our defect.
       throw error;
     }
-  }
-
-  private async read({ storageKey, sha256 }: Source): Promise<Uint8Array> {
-    const bytes = await callStorage(async () => {
-      try {
-        return await this.deps.storage.readBytes(storageKey, MAX_PRINTED_BYTES);
-      } catch (error) {
-        if (error instanceof ObjectTooLargeError) {
-          throw printUnavailable('This drawing is too large to mark for printing.');
-        }
-        throw error;
-      }
-    });
-    if (createHash('sha256').update(bytes).digest('hex') !== sha256) {
-      throw new Error('The stored print copy does not match its hash.');
-    }
-    return bytes;
   }
 
   /** The entry is written only if what was marked still holds. */

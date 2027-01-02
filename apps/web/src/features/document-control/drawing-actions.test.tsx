@@ -5,6 +5,7 @@ import {
   MAX_ISSUE_RECIPIENTS,
   listAttachmentsRoute,
   listDrawingNotesRoute,
+  listDrawingStampsRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   issueForConstructionRoute,
@@ -75,6 +76,9 @@ function fakeServer(
         // A copy each time, so that a test can change what the next read says.
         return ok({ ...shown });
       // The page asks for notes too; this story has none.
+      // A sheet here has no stamp and takes none.
+      case listDrawingStampsRoute.operationId:
+        return Promise.resolve({ status: 200, data: { items: [], mine: [] } });
       case listDrawingNotesRoute.operationId:
         return ok({
           revisionId: shown.revisions[0]?.id,

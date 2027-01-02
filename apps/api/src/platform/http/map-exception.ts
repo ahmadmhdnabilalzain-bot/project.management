@@ -345,6 +345,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.stampPurposeTaken]: 'Stamp Already Exists',
   [PROBLEM_CODES.stampStateInvalid]: 'Stamp State Does Not Allow This',
   [PROBLEM_CODES.stampNeedsSignatory]: 'Stamp Has No Signatory',
+  [PROBLEM_CODES.stampPlaceTaken]: 'The Place Is Not Empty',
+  [PROBLEM_CODES.stampAlreadyPlaced]: 'Stamp Already Placed',
 };
 
 const GENERIC_SERVER_DETAIL =

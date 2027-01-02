@@ -19,6 +19,7 @@ import fontkit from '@pdf-lib/fontkit';
 import qrcode from 'qrcode-generator';
 import { getDocumentProxy } from 'unpdf';
 import { drawnBoxes } from './drawn-boxes.js';
+import { drawStamp, type SheetStamp, stampEmbedder } from './draw-stamps.js';
 import { emptyBand } from './empty-band.js';
 import { OverlayError } from './errors.js';
 import { frameOf, load } from './load.js';
@@ -46,6 +47,8 @@ export interface PrintJob {
   readonly canonical: Uint8Array;
   readonly mark: PrintMark;
   readonly fonts: PrintFonts;
+  /** Placed by hand on this file. The mark keeps clear of them. */
+  readonly stamps?: readonly SheetStamp[];
 }
 
 export interface PrintCopy {
@@ -210,7 +213,8 @@ async function search(canonical: Uint8Array): Promise<(Box[] | undefined)[]> {
   return found;
 }
 
-export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<PrintCopy> {
+export async function printCopy(job: PrintJob): Promise<PrintCopy> {
+  const { canonical, mark, fonts, stamps = [] } = job;
   const document = await load(canonical);
   const pages = document.getPages();
   // An annotation would be drawn over the mark, so a copy that has one was not prepared.
@@ -229,13 +233,15 @@ export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<P
   const block = { width: QR_SIDE + GUTTER + text, height: BLOCK_HEIGHT + extra };
   const stripHeight = STRIP + extra;
   let stripPages = 0;
+  const stampsOfPage = stampEmbedder(document, stamps);
   const [first] = pages;
   if (first === undefined) throw new OverlayError('NOT_CANONICAL');
   // Read before any page grows.
   const sheet = frameOf(first).shown;
   for (const [index, page] of pages.entries()) {
     const { shown } = frameOf(page);
-    const taken = drawn[index];
+    const placed = await stampsOfPage(index + 1, shown);
+    const taken = drawn[index]?.concat(placed.map((stamp) => stamp.place));
     let place = taken === undefined ? undefined : emptyBand(shown, block, taken);
     const strip = place === undefined;
     if (strip) {
@@ -251,6 +257,10 @@ export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<P
       // The strip shows what the crop box hid: it is painted over before anything goes on it.
       if (strip)
         page.drawRectangle({ x: 0, y: 0, width: shown.width, height: stripHeight, color: WHITE });
+      for (const stamp of placed) {
+        const words = { latin: embedded.latin[1], arabic: embedded.arabic[1] };
+        drawStamp(page, stamp, words, strip ? stripHeight : 0);
+      }
       at.width = Math.min(at.width, shown.width - at.x);
       drawBlock(page, mark, embedded, at);
       if (mark.watermark !== undefined) {

@@ -237,6 +237,15 @@ export async function lockRevision(tx: TenantTransaction, id: string): Promise<v
     .for('update');
 }
 
+/** Keeps a revision from changing under the caller, without keeping other readers out. */
+export async function holdRevision(tx: TenantTransaction, id: string): Promise<void> {
+  await tx
+    .select({ id: drawingRevisions.id })
+    .from(drawingRevisions)
+    .where(eq(drawingRevisions.id, id))
+    .for('share');
+}
+
 /** No `RETURNING`: the row is hidden from its own inserter until the originator grant exists. */
 export async function insertRevision(tx: TenantTransaction, row: RevisionInsert): Promise<void> {
   await tx.insert(drawingRevisions).values(row);

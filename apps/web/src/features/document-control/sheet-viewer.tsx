@@ -5,7 +5,7 @@ import { DOWNLOAD_PERMISSION } from './file-access';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useSheetGestures } from './sheet-gestures';
 import { useOnlyHere } from './use-only-here';
-import type { SheetLayer } from './sheet-layer';
+import type { SheetLayer, SheetPageBox } from './sheet-layer';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
 import { SheetToolbar } from './sheet-toolbar';
@@ -49,7 +49,7 @@ export function SheetViewer(props: SheetViewerProps) {
   const [isExpanded, setExpanded] = useState(false);
   const whole = useRef<HTMLDivElement>(null);
   useOnlyHere(whole, isExpanded);
-  const [box, setBox] = useState<{ page: number; aspect: number }>();
+  const [box, setBox] = useState<SheetPageBox>();
   // Nothing yet: a place asked for before this viewer was there is still to be shown.
   const [focused, setFocused] = useState<number>();
   // Nothing is announced until the reader changes the page or the zoom.
@@ -108,7 +108,10 @@ export function SheetViewer(props: SheetViewerProps) {
       (result) => {
         if (isStale) return;
         setDrawn(result);
-        if (result) setBox({ page, aspect: result.width / result.height });
+        if (result) {
+          const aspect = result.width / result.height;
+          setBox({ number: page, aspect, points: result.natural });
+        }
       },
       (error: unknown) => {
         if (!isStale) report(error);
@@ -202,7 +205,8 @@ export function SheetViewer(props: SheetViewerProps) {
     action();
   };
 
-  const aspect = box?.page === page ? box.aspect : undefined;
+  const shownBox = box?.number === page ? box : undefined;
+  const aspect = shownBox?.aspect;
 
   return (
     <div
@@ -309,7 +313,7 @@ export function SheetViewer(props: SheetViewerProps) {
               className="pointer-events-none absolute"
               hidden
             />
-            {layer && aspect !== undefined && layer.overlay({ number: page, aspect })}
+            {layer && shownBox !== undefined && layer.overlay(shownBox)}
           </div>
         </div>
         {isExpanded && layer && (

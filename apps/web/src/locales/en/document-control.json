@@ -1087,5 +1087,23 @@
     "blockersFailed": "The blockers could not be loaded",
     "cut": "There are more pins than this list shows.",
     "selected": "Chosen pin"
+  },
+  "stamps": {
+    "title": "Company stamps",
+    "empty": "No stamp on this revision.",
+    "place": "Place: {{name}}",
+    "placing": "Tap the sheet where the top left corner of “{{name}}” goes, or move with the arrow keys and press Enter. Choose an empty place.",
+    "save": "Stamp here",
+    "cancel": "Cancel",
+    "saved": "The stamp was placed.",
+    "saveFailed": "The stamp was not placed",
+    "loadFailed": "The stamps could not be loaded",
+    "markName": "Stamp of {{company}}",
+    "page": "Page {{page}}",
+    "by": "Placed by",
+    "purpose": {
+      "submission": "Submission stamp",
+      "review": "Review stamp"
+    }
   }
 }

@@ -11,11 +11,21 @@ import { permissionFlags, readablePaths } from '../overlay/permissions.js';
 import type { RecogniseErrorCode, RenderRequest, RenderResponse } from './protocol.js';
 
 /** `null` when the picture was written. */
-export function runRenderer(
+export async function runRenderer(
   request: RenderRequest,
   entry: URL,
   stop: AbortSignal,
 ): Promise<RecogniseErrorCode | null> {
+  const response = await askRenderer(request, entry, stop);
+  return response.ok ? null : response.code;
+}
+
+/** The whole answer. A process that ends without one is answered for. */
+export function askRenderer(
+  request: RenderRequest,
+  entry: URL,
+  stop: AbortSignal,
+): Promise<RenderResponse> {
   const folder = dirname(request.target);
   // The entry's folder and the watchdog it shares with the compositor.
   const shared = fileURLToPath(new URL('../overlay/', entry));
@@ -42,6 +52,9 @@ export function runRenderer(
 
   return new Promise((resolve) => {
     let response: RenderResponse | undefined;
+    const fail = (code: RecogniseErrorCode): void => {
+      resolve({ ok: false, code });
+    };
     const kill = (): void => {
       child.kill('SIGKILL');
     };
@@ -52,16 +65,16 @@ export function runRenderer(
     child.on('error', () => {
       kill();
       stop.removeEventListener('abort', kill);
-      resolve('FAILED');
+      fail('FAILED');
     });
     child.on('close', (code, signal) => {
       stop.removeEventListener('abort', kill);
-      if (response !== undefined) resolve(response.ok ? null : response.code);
-      else if (signal === 'SIGALRM') resolve('TIME_LIMIT');
-      else if (signal === 'SIGTERM' || signal === 'SIGINT') resolve('INTERRUPTED');
+      if (response !== undefined) resolve(response);
+      else if (signal === 'SIGALRM') fail('TIME_LIMIT');
+      else if (signal === 'SIGTERM' || signal === 'SIGINT') fail('INTERRUPTED');
       else if (signal === 'SIGKILL' || signal === 'SIGABRT' || code === 134) {
-        resolve('MEMORY_LIMIT');
-      } else resolve('FAILED');
+        fail('MEMORY_LIMIT');
+      } else fail('FAILED');
     });
     // A process that ends before it reads the request is reported by `close`.
     child.send(request, () => undefined);
