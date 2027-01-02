@@ -220,3 +220,9 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  contractEvent,
+  contractMoneyTerm,
+  contractNotice,
+  contractTerm,
+} from '../../../modules/commercial-terms/persistence/schema.js';

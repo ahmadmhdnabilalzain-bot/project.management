@@ -222,6 +222,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.recipients.ts',
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
+  // Terms, notices and events: each route binds the scope the seat factory built for the caller.
+  'modules/commercial-terms/commercial-terms.http.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.

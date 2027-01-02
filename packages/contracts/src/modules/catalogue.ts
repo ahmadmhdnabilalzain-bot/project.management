@@ -193,7 +193,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [{ module: 'contracts', because: 'terms, notices and events belong to a contract' }],
     resources: ['contract_notice', 'contract_event'],
-    recordTypes: [],
+    recordTypes: ['contract_notice', 'contract_event'],
   },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
