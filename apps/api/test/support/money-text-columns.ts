@@ -46,6 +46,35 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
+  'authority_documents.authority_key': {
+    notFreeText: 'copied from the requirement, from the rule pack',
+  },
+  'authority_documents.correction_reason': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
+  'authority_documents.no_expiry_reason': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
+  'authority_documents.reference_no': {
+    guardedBy: 'AuthorityRegisterService.upload: MoneyGuard.checkAll',
+  },
+  'authority_documents.status': { notFreeText: 'CHECK list' },
+  'authority_project_profiles.attributes': {
+    notFreeText: 'closed names with enum, number or boolean values (projectAttributesSchema)',
+  },
+  'authority_project_profiles.emirate': {
+    notFreeText: 'a closed list (emirateCodeSchema), or empty for federal',
+  },
+  'authority_project_profiles.free_zone': { notFreeText: 'a lower-case slug (jurisdictionSchema)' },
+  'authority_project_profiles.jurisdiction_level': { notFreeText: 'CHECK list' },
+  'authority_requirements.obtained_by_allowed': {
+    notFreeText: 'party types copied from the rule pack',
+  },
+  'authority_requirements.source_title': { notFreeText: 'copied from the rule pack' },
+  'authority_requirements.source_url': { notFreeText: 'copied from the rule pack' },
+  'authority_requirements.waiver_reason': {
+    guardedBy: 'AuthorityWaiverService.request: MoneyGuard.checkAll',
+  },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
   'blocker_updates.lang': { notFreeText: 'CHECK list' },
   'blocker_updates.note': { guardedBy: 'BlockerLifecycleService.apply: MoneyGuard.checkAll' },
@@ -83,6 +112,23 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
   'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'required_submittals.clause': {
+    notFreeText:
+      'Read from the specification file by the server (domain/read-book.ts), never typed by a client.',
+  },
+  'required_submittals.discipline_code': {
+    notFreeText: 'a discipline code (acceptRequiredSubmittalSchema.disciplineCode)',
+  },
+  'required_submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.line_key': { notFreeText: '64 hex characters the server computes.' },
+  'required_submittals.section_no': {
+    notFreeText:
+      'Read from the specification file by the server (domain/read-book.ts), never typed by a client.',
+  },
+  'required_submittals.source': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'required_submittals.title_ar': { guardedBy: 'acceptRequiredSubmittalSchema.titleAr' },
+  'required_submittals.title_en': { guardedBy: 'acceptRequiredSubmittalSchema.titleEn' },
   'requirement_certificates.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'requirement_certificates.label_ar': {
     guardedBy: 'saveRequirementDraftSchema.body.certificates',
@@ -146,6 +192,16 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'requirement_systems.name_ar': { guardedBy: 'saveRequirementDraftSchema.nameAr' },
   'requirement_systems.name_en': { guardedBy: 'saveRequirementDraftSchema.nameEn' },
   'requirement_systems.system_code': { guardedBy: 'systemCodeSchema' },
+  'milestone.code': { guardedBy: 'createMilestoneSchema.code (moneyFreeText)' },
+  'milestone.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'milestone.name_ar': { guardedBy: 'createMilestoneSchema and updateMilestoneSchema.nameAr' },
+  'milestone.name_en': { guardedBy: 'createMilestoneSchema and updateMilestoneSchema.nameEn' },
+  'milestone.stage_key': { notFreeText: 'A closed list (CHECK constraint).' },
+  'progress_alert.facts': { notFreeText: 'Dates and day counts the evaluator computes.' },
+  'progress_alert.rule_key': { notFreeText: 'A rule key the evaluator takes from a list in code.' },
+  'progress_alert.severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'progress_alert.state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'progress_alert.subject_type': { notFreeText: 'A closed list (CHECK constraint).' },
   'baseline_decision.comment': { guardedBy: 'returnBaselineSchema.comment' },
   'baseline_decision.decision': { notFreeText: 'A closed list (CHECK constraint).' },
   'baseline_decision.programme_sha256': { notFreeText: '64 hex characters, enforced by a check' },
@@ -210,6 +266,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
       'read by the server from a file; only who opens that file reads it (search sources)',
   },
   'grt_document_pages.record_type': { notFreeText: 'a registered record type key' },
+  'grt_ocr_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_ocr_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_ocr_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_ocr_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
   'grt_text_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
   'grt_text_jobs.record_type': { notFreeText: 'a registered record type key' },
   'grt_text_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
@@ -693,6 +753,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
   'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
+  'deviation_owner_rules.reserved_severities': {
+    notFreeText: 'a list of severities (CHECK constraint), copied from the policy by trigger',
+  },
   'deviations.category': { notFreeText: 'CHECK list' },
   'deviations.conditions': {
     notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',

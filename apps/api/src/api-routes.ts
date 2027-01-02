@@ -31,6 +31,7 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  AUTHORITY_ROUTES,
   healthDetailsRoute,
   INSPECTION_ROUTES,
   NCR_COST_ROUTES,
@@ -170,6 +171,11 @@ import {
   removeHolderRoute,
   getProgressOverviewRoute,
   getProgressSeriesRoute,
+  listMilestonesRoute,
+  createMilestoneRoute,
+  updateMilestoneRoute,
+  certifyMilestoneRoute,
+  listProgressAlertsRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
   getWeightSetRoute,
@@ -197,7 +203,7 @@ import {
   markReadRoute,
   unreadCountRoute,
 } from '@pm/contracts';
-import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
+import { DOCUMENT_ROUTES } from '@pm/contracts';
 import {
   approveDeviceRoute,
   enrolDeviceRoute,
@@ -252,7 +258,7 @@ import {
   patchDocumentTypeRoute,
   patchRequirementRoute,
   putSettingsRoute,
-} from './modules/staff-documents/staff-documents.routes.js';
+} from '@pm/contracts';
 
 import {
   addPersonRoute,
@@ -261,13 +267,6 @@ import {
   listPeopleRoute,
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
-import {
-  changeResponsibilityRoute,
-  createResponsibilityRoute,
-  listResponsibilityRoute,
-  resolveResponsibilityRoute,
-  retireResponsibilityRoute,
-} from './modules/platform/responsibility/responsibility.contract.js';
 import {
   changeTenderRoute,
   createTenderRoute,
@@ -361,6 +360,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   ...PROJECT_SETUP_ROUTES,
   listProjectLocationsRoute,
   listRegisterLocationsRoute,
+  ...AUTHORITY_ROUTES,
   ...INSPECTION_ROUTES,
   ...NCR_ROUTES,
   ...NCR_COST_ROUTES,
@@ -454,11 +454,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   recordEntryRoute,
   cosignEntryRoute,
   reviewQueueRoute,
-  listResponsibilityRoute,
-  resolveResponsibilityRoute,
-  createResponsibilityRoute,
-  changeResponsibilityRoute,
-  retireResponsibilityRoute,
   listTendersRoute,
   getTenderRoute,
   createTenderRoute,
@@ -486,6 +481,11 @@ export const API_ROUTES: readonly RouteContract[] = [
   removeHolderRoute,
   getProgressOverviewRoute,
   getProgressSeriesRoute,
+  listMilestonesRoute,
+  createMilestoneRoute,
+  updateMilestoneRoute,
+  certifyMilestoneRoute,
+  listProgressAlertsRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
   getWeightSetRoute,
