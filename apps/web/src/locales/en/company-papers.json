@@ -236,6 +236,7 @@
       "renewal_added": "The renewed paper was added"
     },
     "sendTitle": "Send to the PRO: {{type}}",
+    "byType": "Set from the type of paper",
     "sendBody": "The PRO can read this paper and its files until the case is closed.",
     "targetHint": "Left empty, it is set 14 days before the paper expires.",
     "note": "Note for the PRO",

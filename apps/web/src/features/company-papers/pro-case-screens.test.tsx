@@ -191,13 +191,17 @@ describe('send to PRO', () => {
     const server = await open(PERSON, [...HOLDER_PERMISSIONS, ...HR_CASE_PERMISSIONS]);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Send Passport to the PRO' }));
+    await userEvent.selectOptions(
+      dialog().getByRole('combobox', { name: 'What is needed' }),
+      'renew_residence_visa',
+    );
     await userEvent.type(dialog().getByRole('textbox', { name: /Note/ }), 'Urgent');
     await userEvent.click(dialog().getByRole('button', { name: 'Send to PRO' }));
 
     expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
     expect(server.sent('sharePersonDocumentWithPro')[0]).toMatchObject({
       params: { personId: person().id },
-      body: { note: 'Urgent' },
+      body: { note: 'Urgent', requestedAction: 'renew_residence_visa' },
     });
   });
 

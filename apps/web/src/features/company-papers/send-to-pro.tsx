@@ -1,7 +1,8 @@
+import { PRO_CASE_ACTIONS } from '@pm/contracts';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextArea, TextField } from '../../components/ui';
+import { Select, TextArea, TextField } from '../../components/ui';
 import { FormDialog } from './form-dialog';
 import { CASE_PATH } from './paths';
 import { useShareWithPro } from './pro-case-queries';
@@ -28,6 +29,7 @@ export function SendToProDialog({
   const share = useShareWithPro(owner);
   const [targetDate, setTargetDate] = useState('');
   const [note, setNote] = useState('');
+  const [action, setAction] = useState('');
   return (
     <FormDialog
       title={t('cases.sendTitle', { type: typeName })}
@@ -37,7 +39,9 @@ export function SendToProDialog({
       error={share.error}
       onClose={onClose}
       onSubmit={() => {
+        const requestedAction = PRO_CASE_ACTIONS.find((each) => each === action);
         const body = {
+          ...(requestedAction === undefined ? {} : { requestedAction }),
           ...(targetDate === '' ? {} : { targetDate }),
           ...(note.trim() === '' ? {} : { note: note.trim() }),
         };
@@ -56,6 +60,18 @@ export function SendToProDialog({
         );
       }}
     >
+      <Select
+        label={t('cases.action')}
+        placeholder={t('cases.byType')}
+        value={action}
+        options={PRO_CASE_ACTIONS.map((each) => ({
+          value: each,
+          label: t(`cases.actions.${each}`),
+        }))}
+        onChange={(event) => {
+          setAction(event.target.value);
+        }}
+      />
       <TextField
         label={t('cases.target')}
         type="date"
