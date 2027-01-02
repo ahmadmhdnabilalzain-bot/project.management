@@ -35,6 +35,7 @@ const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
   decidedAt: new Date('2026-12-02T08:00:00Z'),
   rowVersion: 2,
   candidateUserIds: [REVIEWER],
+  decidedById: null,
   submitterIds: [],
   submitterId: '0c000000-0000-4000-8000-00000000000b',
   signatureRequired: false,

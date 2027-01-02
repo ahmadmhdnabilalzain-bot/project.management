@@ -116,3 +116,9 @@ and every response carries a request id that the logs repeat.
 
 Prior approval and the emergency path, closing a deviation, the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).
+
+## The owner's signature
+
+The owner step asks for a signature. `variation.signing.ts` says what it stands
+for: the record and the quoted price. The price goes with `signing_salt` into
+the private part of the evidence; other companies read the hash only.
