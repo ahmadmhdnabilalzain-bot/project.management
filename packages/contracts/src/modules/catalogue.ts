@@ -260,7 +260,7 @@ export const PRODUCT_MODULES = {
       'tender_package',
       'tender_price',
     ],
-    recordTypes: ['tender', 'tender_invitation'],
+    recordTypes: ['tender', 'tender_invitation', 'bid'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;
