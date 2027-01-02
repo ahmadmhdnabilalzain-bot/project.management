@@ -126,6 +126,8 @@ export interface FakeHandover {
   readonly items?: readonly CloseoutItemDetail[] | Error;
   readonly item?: CloseoutItemDetail | Error;
   readonly certificates?: readonly TocDetail[];
+  /** Whether the server offers a new certificate. */
+  readonly mayDraft?: boolean;
   readonly certificate?: TocDetail | Error;
   readonly mayAttest?: boolean;
   /** What every change answers; an error refuses it. */
@@ -166,7 +168,10 @@ export function fakeHandover(server: FakeHandover = {}) {
           };
     },
     [getCloseoutItemRoute.operationId]: () => server.item ?? handoverItem(),
-    [listTocsRoute.operationId]: () => ({ data: server.certificates ?? [certificate()] }),
+    [listTocsRoute.operationId]: () => ({
+      data: server.certificates ?? [certificate()],
+      mayCreate: server.mayDraft ?? false,
+    }),
     [getTocRoute.operationId]: () => server.certificate ?? certificate(),
   };
   const call = vi.fn((route: { operationId: string }, _options: CallOptions = {}) => {

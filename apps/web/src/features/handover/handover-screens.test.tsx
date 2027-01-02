@@ -237,8 +237,8 @@ describe('acting on an item', () => {
 });
 
 describe('acting on a certificate', () => {
-  it('drafts one where none is under way', async () => {
-    const { sent, user } = await act(`${ROOT}/certificates`, { certificates: [] });
+  it('drafts one where the server offers it', async () => {
+    const { sent, user } = await act(`${ROOT}/certificates`, { certificates: [], mayDraft: true });
 
     await user.click(await screen.findByRole('button', { name: 'Draft a certificate' }));
 
@@ -247,10 +247,11 @@ describe('acting on a certificate', () => {
     });
   });
 
-  it('offers no second draft while one is under way', async () => {
-    await act(`${ROOT}/certificates`, {});
+  it('offers no draft the server would refuse, even with none under way', async () => {
+    await act(`${ROOT}/certificates`, { certificates: [], mayDraft: false });
 
-    await screen.findByRole('link', { name: 'TOC-0001' });
+    await screen.findByRole('heading', { name: /certificates/i, level: 1 });
+    await screen.findByRole('heading', { level: 2 });
 
     expect(screen.queryByRole('button', { name: 'Draft a certificate' })).toBeNull();
   });

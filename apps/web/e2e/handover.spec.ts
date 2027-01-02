@@ -26,7 +26,7 @@ async function serveHandover(page: Page, language: 'en' | 'ar') {
       mayGenerate: true,
     },
     [`closeout-items/${ITEM.id}`]: ITEM,
-    tocs: { data: [CERTIFICATE] },
+    tocs: { data: [CERTIFICATE], mayCreate: false },
     [`tocs/${CERTIFICATE.id}`]: CERTIFICATE,
   };
   await page.route(
