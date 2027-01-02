@@ -18,7 +18,7 @@ describe('drawings in search', () => {
       (): never => {
         throw new Error('The words were matched before the permission was asked.');
       },
-      { wordsHeld: (): never => match() },
+      { wordsHeld: (): never => match(), answers: (): never => match() },
     );
 
     const found = await drawingSearchSource().find(tx, { principal, projectId: 'p' }, match);

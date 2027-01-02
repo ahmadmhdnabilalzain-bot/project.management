@@ -30,6 +30,8 @@ const searchHitSchema = z.strictObject({
   /** From the record's text, when a word of it matched beyond the reference and the titles. */
   snippet: z.array(snippetPartSchema).nullable(),
   updatedAt: z.iso.datetime(),
+  /** Present when the record holds some of the words and not all. They follow the full matches. */
+  partial: z.literal(true).optional(),
 });
 export type SearchHit = z.infer<typeof searchHitSchema>;
 
@@ -38,7 +40,8 @@ export const searchResponseSchema = z.strictObject({
   groups: z.array(
     z.strictObject({
       kind: z.enum(SEARCH_KINDS),
-      total: z.number().int().positive(),
+      /** Records that answer the whole query; partial matches are not counted. */
+      total: z.number().int().min(0),
       items: z.array(searchHitSchema),
     }),
   ),

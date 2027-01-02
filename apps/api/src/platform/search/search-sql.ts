@@ -55,6 +55,22 @@ function holds(tree: QueryTree, parts: readonly SearchPart[]): SQL {
   )})`;
 }
 
+const treeOf = async (tx: TenantTransaction, q: string): Promise<string> => {
+  const asked = await tx.execute(sql`select querytree(${queryOf(q)}) as tree`);
+  return (asked.rows as { tree: string }[])[0]?.tree ?? '';
+};
+
+/** A source's prefilter and page choice, for records that hold what `tree` asks. */
+function matching(q: string, tree: QueryTree | null, byCode: boolean): SearchMatch {
+  const match = (reference: SQLWrapper, ...parts: SearchPart[]): SQL =>
+    sql`(${tree ? holds(tree, parts) : sql`false`} or ${byCode ? codeMatch(reference, q) : sql`false`})`;
+  const wordsHeld = (column: SQLWrapper): SQL =>
+    sql`array(select unnest(tsvector_to_array(${column}))
+      intersect select unnest(tsvector_to_array(${vectorOf(sql`${q}::text`)})))`;
+  const answers = (column: SQLWrapper): SQL => sql`coalesce(${column} @@ ${queryOf(q)}, false)`;
+  return Object.assign(match, { wordsHeld, answers });
+}
+
 /**
  * The prefilter of one search. It sees text the caller may not read, so it must only ever narrow by
  * what more text cannot turn false: it keeps a record that holds, somewhere, every word the query
@@ -64,14 +80,40 @@ function holds(tree: QueryTree, parts: readonly SearchPart[]): SQL {
  * load a whole project. The whole query is applied later, to the readable text alone.
  */
 export async function searchMatch(tx: TenantTransaction, q: string): Promise<SearchMatch> {
-  const asked = await tx.execute(sql`select querytree(${queryOf(q)}) as tree`);
-  const tree = parseQueryTree((asked.rows as { tree: string }[])[0]?.tree ?? '');
-  const match = (reference: SQLWrapper, ...parts: SearchPart[]): SQL =>
-    sql`(${tree ? holds(tree, parts) : sql`false`} or ${codeMatch(reference, q)})`;
-  const wordsHeld = (column: SQLWrapper): SQL =>
-    sql`array(select unnest(tsvector_to_array(${column}))
-      intersect select unnest(tsvector_to_array(${vectorOf(sql`${q}::text`)})))`;
-  return Object.assign(match, { wordsHeld });
+  return matching(q, parseQueryTree(await treeOf(tx, q)), true);
+}
+
+/** Records that hold some of the words and not all: what to look for, and how to judge them. */
+export interface PartialSearch {
+  readonly match: SearchMatch;
+  /** Any of the words, and none of those the query leaves out. */
+  readonly query: SQL;
+}
+
+/** A `-word` or a `-"phrase"` as the person wrote it. */
+const LEFT_OUT = /(?:^|\s)-("[^"]*"?|[^\s"]+)/g;
+
+/**
+ * `null` when a part of the words would not be a fair answer: one word alone, a phrase (also a
+ * hyphenated number, which is read as one) or a choice with `or`, whose matches are whole already.
+ */
+export async function partialSearch(
+  tx: TenantTransaction,
+  q: string,
+): Promise<PartialSearch | null> {
+  const asked = await treeOf(tx, q);
+  if (asked.includes('<')) return null;
+  const tree = parseQueryTree(asked);
+  if (tree === null || !('all' in tree)) return null;
+  const words = tree.all.flatMap((part) => ('word' in part ? [part.word] : []));
+  if (words.length !== tree.all.length || new Set(words).size < 2) return null;
+  const any: QueryTree = { any: [...new Set(words)].map((word) => ({ word })) };
+  const some = sql`${[...new Set(words)].join(' | ')}::tsquery`;
+  const left = [...q.matchAll(LEFT_OUT)].map((found) => found[1]).join(' or ');
+  return {
+    match: matching(q, any, false),
+    query: left ? sql`(${some} && !!${queryOf(left)})` : some,
+  };
 }
 
 export interface RankedRecord {
@@ -94,6 +136,7 @@ export async function rankRecords(
   tx: TenantTransaction,
   q: string,
   records: readonly SearchRecord[],
+  query: SQL = queryOf(q),
 ): Promise<RankedRecord[]> {
   if (records.length === 0) return [];
   const { indexedCharacters, indexedParts } = SEARCH_LIMITS;
@@ -113,8 +156,8 @@ export async function rankRecords(
         setweight(${vectorOf(sql`head`)}, 'A') || setweight(${vectorOf(sql`part`)}, 'C') as words
       from input cross join lateral jsonb_array_elements_text(parts) as p(part)
     ), judged as (
-      select i, bool_or(words @@ ${queryOf(q)}) as in_a_part,
-        max(ts_rank_cd(words, ${queryOf(q)}, 33)) as score
+      select i, bool_or(words @@ ${query}) as in_a_part,
+        max(ts_rank_cd(words, ${query}, 33)) as score
       from piece group by i
     ), asked as (
       -- Also with no minus sign, which the parser would otherwise keep on a number left out.
@@ -127,8 +170,8 @@ export async function rankRecords(
       where long and word = any(asked.words) group by i
     ), scored as (
       select i, at, score, public.search_code_match_v1(ref, ${q}) as by_code,
-        case when whole.words is null or ${queryOf(q)}::text like '%<%' then in_a_part
-          else whole.words @@ ${queryOf(q)} end as by_words
+        case when whole.words is null or ${query}::text like '%<%' then in_a_part
+          else whole.words @@ ${query} end as by_words
       from input join judged using (i) left join whole using (i)
     )
     select i, score + case when by_code then ${CODE_RANK} else 0 end as rank

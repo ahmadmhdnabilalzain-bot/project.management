@@ -11,6 +11,8 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import {
   matchingWords,
   matchRecords,
+  type PartialSearch,
+  partialSearch,
   type RankedRecord,
   rankRecords,
   SEARCH_LIMITS,
@@ -54,15 +56,20 @@ export class SearchService {
       await takeTenantPlace(tx, viewer.principal.tenantId);
       const found: SearchResponse['groups'] = [];
       const match = await searchMatch(tx, q);
+      const partly = await partialSearch(tx, q);
       // One after another: they share the transaction's one connection.
       for (const source of sources) {
         const candidates = await source.find(tx, viewer, match);
         // Older matches of this kind may be missing: an operator sees it here.
         if (candidates.ids.length >= SEARCH_LIMITS.candidatesReadPerKind) bounded.push(source.kind);
         const ranked = await matchRecords(candidates, (records) => rankRecords(tx, q, records));
-        if (ranked.length === 0) continue;
         const items = await hitsOf(tx, q, ranked.slice(0, limit));
-        found.push({ kind: source.kind, total: ranked.length, items });
+        if (partly && ranked.length < limit) {
+          const others = await partialsOf(tx, q, source, viewer, partly, ranked);
+          const filling = await hitsOf(tx, q, others.slice(0, limit - ranked.length));
+          items.push(...filling.map((hit) => ({ ...hit, partial: true as const })));
+        }
+        if (items.length > 0) found.push({ kind: source.kind, total: ranked.length, items });
       }
       return found;
     });
@@ -89,6 +96,24 @@ export class SearchService {
       .filter((source) => switches.isRecordTypeEnabled(source.recordType))
       .sort((a, b) => SEARCH_KINDS.indexOf(a.kind) - SEARCH_KINDS.indexOf(b.kind));
   }
+}
+
+/** The records of one kind that hold some of the words, without those that hold all of them. */
+async function partialsOf(
+  tx: TenantTransaction,
+  q: string,
+  source: SearchSource,
+  viewer: SearchViewer,
+  { match, query }: PartialSearch,
+  full: readonly RankedRecord[],
+): Promise<RankedRecord[]> {
+  const taken = new Set(full.map(({ record }) => record.id));
+  const { ids, read } = await source.find(tx, viewer, match);
+  return matchRecords(
+    { ids: ids.filter((id) => !taken.has(id)), read },
+    (records) => rankRecords(tx, q, records, query),
+    { cap: SEARCH_LIMITS.partialCandidatesPerKind },
+  );
 }
 
 /** The page of one kind, with a snippet of each record's text where a word of it matched. */
