@@ -62,9 +62,11 @@ export const PRODUCT_MODULES = {
   },
   boq: {
     kind: 'switchable',
-    requires: [],
+    requires: [
+      { module: 'document-control', because: 'A quantity is measured on the project’s drawings.' },
+    ],
     resources: ['boq'],
-    recordTypes: ['boq_bill'],
+    recordTypes: ['boq_bill', 'boq_measurement', 'drawing_scale'],
   },
   'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {

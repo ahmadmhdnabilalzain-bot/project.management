@@ -24,7 +24,8 @@ unknown id, a core module, or a module switched off while a module that requires
 
 `requires` covers imports and the functional needs the designs state. Today: quality requires
 document-control, because inspections check the drawing revision and the approved submittal, and
-snags sit on drawing pins (design 04). It also requires forms, for its checklists. Tendering requires
+snags sit on drawing pins (design 04). It also requires forms, for its checklists. Bills of quantities
+require document-control, because a quantity is measured on a drawing. Tendering requires
 contracts, because a tender sits under a main contract of the register. Authority approvals only links
 softly to other modules, so it requires none.
 
