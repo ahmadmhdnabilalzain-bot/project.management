@@ -184,9 +184,10 @@ export const PRODUCT_MODULES = {
         module: 'staff-documents',
         because: 'a pay line is sealed under the key of a person record (design payroll 11)',
       },
+      { module: 'attendance', because: 'the hours worked come from its gate records' },
     ],
     resources: ['payroll', 'wps'],
-    recordTypes: ['pay_run'],
+    recordTypes: ['pay_run', 'pay_profile'],
   },
   progress: {
     kind: 'switchable',

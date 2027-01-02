@@ -8,6 +8,7 @@ const run = (over: Partial<RunForStep> = {}): RunForStep => ({
   calculatedBy: 'hr',
   submittedBy: 'hr-two',
   blockedLines: 0,
+  changedTerms: false,
   ...over,
 });
 
@@ -24,6 +25,13 @@ describe('the steps of a pay run', () => {
       'approve from in_review',
       'return from in_review',
     ]);
+  });
+
+  it('refuses the approval of whoever changed pay terms of somebody on the run', () => {
+    const state = run({ changedTerms: true });
+
+    expect(stepRefusal('approve', state, 'finance')).toBe(PAYROLL_PROBLEM_CODES.payRunSecondPerson);
+    expect(stepRefusal('return', state, 'finance')).toBeUndefined();
   });
 
   it.each(['hr', 'hr-two'])('refuses the approval of %s, who prepared the run', (userId) => {

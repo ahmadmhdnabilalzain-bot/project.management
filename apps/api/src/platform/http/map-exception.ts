@@ -31,6 +31,10 @@ export interface MappedProblem {
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PAYROLL_PROBLEM_CODES.payRunStepNotAllowed]: 'Step Not Allowed',
   [PAYROLL_PROBLEM_CODES.payRunSecondPerson]: 'Second Person Needed',
+  [PAYROLL_PROBLEM_CODES.payRunNobodyToPay]: 'Nobody To Pay',
+  [PAYROLL_PROBLEM_CODES.payRunTooManyRecords]: 'Too Many Records',
+  [PAYROLL_PROBLEM_CODES.payRulesUnverified]: 'Rules Not Verified',
+  [PAYROLL_PROBLEM_CODES.payProfileNotOwnWorker]: 'Not Your Worker',
   [PAYROLL_PROBLEM_CODES.payRunHasBlockedLines]: 'Blocked Lines',
   [VARIATION_PROBLEM_CODES.variationContractKindNotSupported]: 'Contract Not Valid For A Variation',
   [VARIATION_PROBLEM_CODES.variationNotEditable]: 'Variation No Longer Editable',

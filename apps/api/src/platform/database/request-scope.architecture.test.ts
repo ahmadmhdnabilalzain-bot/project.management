@@ -100,6 +100,8 @@ const WITH_SCOPE_CALLERS = [
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
   // A company's own pay records: bound to the organisation of the company route the guard allowed.
+  'modules/payroll/pay-calculation.service.ts',
+  'modules/payroll/pay-profile.service.ts',
   'modules/payroll/pay-run.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
@@ -409,6 +411,7 @@ const PARTY_BINDING_FILES = [
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
+  'modules/payroll/pay-calculation.service.ts',
   'modules/payroll/pay-run.actor.ts',
   'modules/staff-documents/company-actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.

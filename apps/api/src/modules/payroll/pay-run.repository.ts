@@ -184,3 +184,11 @@ export async function markStep(
     })
     .where(eq(payRuns.id, run.id));
 }
+
+export async function runWorkers(tx: TenantTransaction, runId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ workerId: payLines.workerId })
+    .from(payLines)
+    .where(eq(payLines.runId, runId));
+  return rows.map((row) => row.workerId);
+}

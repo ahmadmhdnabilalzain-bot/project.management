@@ -6,6 +6,14 @@ export const PAYROLL_PROBLEM_CODES = {
   payRunSecondPerson: 'PAY_RUN_SECOND_PERSON',
   /** A run with a blocked line is not submitted. */
   payRunHasBlockedLines: 'PAY_RUN_HAS_BLOCKED_LINES',
+  /** No worker of the company has pay terms for the month. */
+  payRunNobodyToPay: 'PAY_RUN_NOBODY_TO_PAY',
+  /** The month holds more gate records than one calculation reads. */
+  payRunTooManyRecords: 'PAY_RUN_TOO_MANY_RECORDS',
+  /** A production installation takes no figure a professional has not checked. */
+  payRulesUnverified: 'PAY_RULES_UNVERIFIED',
+  /** Pay terms are only kept for a worker the company itself employs. */
+  payProfileNotOwnWorker: 'PAY_PROFILE_NOT_OWN_WORKER',
 } as const;
 
 export type PayrollProblemCode = (typeof PAYROLL_PROBLEM_CODES)[keyof typeof PAYROLL_PROBLEM_CODES];

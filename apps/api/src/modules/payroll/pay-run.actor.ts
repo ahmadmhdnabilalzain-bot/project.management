@@ -1,3 +1,4 @@
+import { PROBLEM_CODES } from '@pm/contracts';
 import type { CompanySeat, Permission } from '@pm/policy';
 import { decideCompany } from '@pm/policy';
 import type { FastifyRequest } from 'fastify';
@@ -7,6 +8,7 @@ import {
   type ResourceResolver,
 } from '../../platform/authz/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
+import { DomainError } from '../../platform/errors/domain-error.js';
 
 /** A person acting on the pay records of the company they work in. */
 export interface PayActor {
@@ -29,6 +31,13 @@ export function payActorOf(request: FastifyRequest): PayActor {
     orgId: company.orgId,
     seat: company,
   };
+}
+
+/** A suspended company reads no pay records here, though it may read much else. */
+export function assertNotSuspended(actor: PayActor): void {
+  if (actor.seat.suspended === true) {
+    throw new DomainError(PROBLEM_CODES.forbidden, 403, 'Your company is suspended.');
+  }
 }
 
 /** Row security then shows this company's own rows and no others. */

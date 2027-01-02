@@ -8,8 +8,17 @@ import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { mayPay, type PayActor, payScope } from './pay-run.actor.js';
-import { findRun, lineCounts, lockRun, markStep, type StepChange } from './pay-run.repository.js';
+import { changedTermsOf } from './pay-profile.repository.js';
 import {
+  findRun,
+  lineCounts,
+  lockRun,
+  markStep,
+  runWorkers,
+  type StepChange,
+} from './pay-run.repository.js';
+import {
+  mayRecalculate,
   PAY_RUN_STEPS,
   type PayRunStep,
   type RunForStep,
@@ -26,17 +35,38 @@ const firstDay = (month: string) => `${month}-01`;
 
 const runNotFound = () => new DomainError(PROBLEM_CODES.notFound, 404, 'There is no pay run here.');
 
-const forStep = (run: RunRow, counts: Counts): RunForStep => ({
+const forStep = (run: RunRow, counts: Counts, changedTerms: boolean): RunForStep => ({
   status: run.status as PayRunStatus,
   calculatedBy: run.calculatedBy,
   submittedBy: run.submittedBy,
   blockedLines: counts.blocked,
+  changedTerms,
 });
 
-function summaryOf(actor: PayActor, month: string, run: RunRow, counts: Counts): PayRun {
+/** Design section 9: whoever changed the pay terms of a person on the run does not approve it. */
+async function changedTerms(
+  tx: TenantTransaction,
+  actor: PayActor,
+  month: string,
+  runId: string,
+): Promise<boolean> {
+  return changedTermsOf(tx, actor.orgId, {
+    userId: actor.userId,
+    since: new Date(`${firstDay(month)}T00:00:00+04:00`),
+    workerIds: await runWorkers(tx, runId),
+  });
+}
+
+async function summaryOf(
+  tx: TenantTransaction,
+  actor: PayActor,
+  month: string,
+  run: RunRow,
+): Promise<PayRun> {
+  const counts = await lineCounts(tx, run.id);
+  const state = forStep(run, counts, await changedTerms(tx, actor, month, run.id));
   const may = (step: PayRunStep) =>
-    mayPay(actor, STEP_PERMISSIONS[step]) &&
-    stepRefusal(step, forStep(run, counts), actor.userId) === undefined;
+    mayPay(actor, STEP_PERMISSIONS[step]) && stepRefusal(step, state, actor.userId) === undefined;
   return {
     month,
     status: run.status as PayRunStatus,
@@ -45,9 +75,13 @@ function summaryOf(actor: PayActor, month: string, run: RunRow, counts: Counts):
     returnReason: run.returnReason,
     lineCount: counts.lines,
     blockedCount: counts.blocked,
-    actions: Object.fromEntries(
-      PAY_RUN_STEPS.map((step) => [step, may(step)]),
-    ) as PayRun['actions'],
+    actions: {
+      calculate: mayPay(actor, 'payroll:prepare') && mayRecalculate(run.status as PayRunStatus),
+      ...(Object.fromEntries(PAY_RUN_STEPS.map((step) => [step, may(step)])) as Record<
+        PayRunStep,
+        boolean
+      >),
+    },
   };
 }
 
@@ -102,10 +136,19 @@ export class PayRunService {
         after: { month, lines: shown.length },
       });
       return {
-        ...summaryOf(actor, month, run, await lineCounts(tx, run.id)),
+        ...(await summaryOf(tx, actor, month, run)),
         lines: shown.map(lineOf),
         page: { limit: query.limit, nextCursor: more ? (shown.at(-1)?.workerId ?? null) : null },
       };
+    });
+  }
+
+  /** The run without its lines, so that no figure is opened. */
+  summary(actor: PayActor, month: string): Promise<PayRun> {
+    return this.database.withScope(payScope(actor), async (tx) => {
+      const run = await findRun(tx, { ownerOrgId: actor.orgId, month: firstDay(month) });
+      if (!run) throw runNotFound();
+      return summaryOf(tx, actor, month, run);
     });
   }
 
@@ -123,7 +166,8 @@ export class PayRunService {
       if (!run) throw runNotFound();
       assertRowVersionMatches(expected, run.rowVersion);
       const counts = await lineCounts(tx, run.id);
-      const refusal = stepRefusal(step, forStep(run, counts), actor.userId);
+      const state = forStep(run, counts, await changedTerms(tx, actor, month, run.id));
+      const refusal = stepRefusal(step, state, actor.userId);
       if (refusal !== undefined) {
         throw new DomainError(refusal, 422, 'The pay run does not take this step.');
       }
@@ -131,7 +175,7 @@ export class PayRunService {
       await this.recordStep(tx, actor, step, run, counts);
       const after = await findRun(tx, key);
       if (!after) throw new Error('A pay run that was just changed is gone.');
-      return summaryOf(actor, month, after, counts);
+      return summaryOf(tx, actor, month, after);
     });
   }
 
