@@ -66,8 +66,9 @@ describe('the stand-in of the walk', () => {
 
   it('refuses to load where a real key or another profile is set', () => {
     const target = { fetch: forward };
-    const install = (env: Record<string, string>) => () =>
+    const install = (env: Record<string, string>) => () => {
       standIn.installStandIn(env, target, () => undefined);
+    };
     expect(install({ DEPLOYMENT_PROFILE: 'demo', AI_MODEL_API_KEY: 'other' })).toThrow();
     expect(
       install({ DEPLOYMENT_PROFILE: 'production', AI_MODEL_API_KEY: standIn.STAND_IN_KEY }),
