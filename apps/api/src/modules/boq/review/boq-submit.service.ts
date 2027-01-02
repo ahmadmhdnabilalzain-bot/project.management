@@ -17,7 +17,7 @@ import {
 import * as bills from '../boq.repository.js';
 import type { BoqService } from '../boq.service.js';
 import { BOQ_RECORD_TYPE } from '../persistence/schema.js';
-import { BOQ_TEMPLATE_KEY, CONSULTANT_STEP, EMPLOYER_STEP, ensureBoqChain } from './boq-chain.js';
+import { BOQ_CHAIN_TEMPLATE, CONSULTANT_STEP, EMPLOYER_STEP, ensureBoqChain } from './boq-chain.js';
 import * as review from './boq-review.repository.js';
 
 export interface BoqSubmitDependencies {
@@ -94,7 +94,7 @@ export class BoqSubmitService {
     const snapshot = await this.deps.engine.submit(tx, {
       ...round,
       record: { type: BOQ_RECORD_TYPE, id: billId },
-      templateKey: BOQ_TEMPLATE_KEY,
+      templateKey: BOQ_CHAIN_TEMPLATE,
       ...(previous === null ? {} : { previousInstanceId: previous }),
     });
     return snapshot.state.id;

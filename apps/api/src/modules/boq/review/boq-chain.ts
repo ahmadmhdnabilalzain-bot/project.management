@@ -10,7 +10,7 @@ import {
   WorkflowRuleError,
 } from '../../platform/workflow/index.js';
 
-export const BOQ_TEMPLATE_KEY = '05.boq_approval';
+export const BOQ_CHAIN_TEMPLATE = '05.boq_approval';
 export const CONSULTANT_STEP = 'consultantReview';
 export const EMPLOYER_STEP = 'employerApproval';
 
@@ -54,7 +54,7 @@ const templates = new TemplateRepository();
 /** A tenant that published its own chain, or holds this revision, is left alone. */
 async function isDue(tx: TenantTransaction): Promise<boolean> {
   try {
-    const latest = await templates.load(tx, BOQ_TEMPLATE_KEY);
+    const latest = await templates.load(tx, BOQ_CHAIN_TEMPLATE);
     return (
       latest.publishedBy === null && (latest.definition.revision ?? 0) < DEFAULT_BOQ_CHAIN.revision
     );
@@ -68,12 +68,12 @@ async function isDue(tx: TenantTransaction): Promise<boolean> {
 export async function ensureBoqChain(tx: TenantTransaction, tenantId: string): Promise<void> {
   if (!(await isDue(tx))) return;
   await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${BOQ_TEMPLATE_KEY}`}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${BOQ_CHAIN_TEMPLATE}`}, 0))`,
   );
   if (!(await isDue(tx))) return;
   await templates.publish(tx, {
     tenantId,
-    templateKey: BOQ_TEMPLATE_KEY,
+    templateKey: BOQ_CHAIN_TEMPLATE,
     definition: DEFAULT_BOQ_CHAIN,
     publishedBy: null,
   });
