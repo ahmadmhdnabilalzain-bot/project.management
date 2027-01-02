@@ -12,6 +12,15 @@ The register of a company's own stamps and of the people who may apply them (des
 | Tables and who reads them                             | `stamp.schema.ts`                      |
 | The company acted for                                 | `stamp.actor.ts`                       |
 
+## On a signed review
+
+A consultant's or contractor's signed review draws the image of the company's active review stamp on
+the stamped file, when the signer is one of its signatories (`registered-seals.ts`). Otherwise the
+stamp is words only and the decision goes through. Each drawing is audited as `stamp.seal_drawn`
+under the record. A stamp with no seal on it? Check, in this order: the decision was signed, the
+stamp is `review` and `active`, nobody asked to revoke it, its current version is not revoked, and
+the signer is on its list.
+
 ## When something is refused
 
 | Code                               | Look at                                                                          |

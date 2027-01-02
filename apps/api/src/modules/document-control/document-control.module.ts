@@ -31,6 +31,7 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { RegisteredSeals } from '../signatures/stamps/registered-seals.js';
 import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
@@ -319,19 +320,20 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, AuditWriter],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        audit: AuditWriter,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
           grants,
           reviewers,
           reviews,
-          new SubmittalReviewSheets(outbox, reviews),
+          new SubmittalReviewSheets(outbox, reviews, new RegisteredSeals(audit)),
           undefined,
           submittalDays(clock),
         );

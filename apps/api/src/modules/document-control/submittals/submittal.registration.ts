@@ -2,6 +2,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Outbox } from '../../../platform/events/outbox.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { ParticipationRepository } from '../../auth-session/index.js';
+import { RegisteredSeals } from '../../signatures/stamps/registered-seals.js';
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import { SubmittalReviewSheets } from './submittal-review-sheet.js';
@@ -21,6 +22,6 @@ export function buildSubmittalWorkflow(audit: AuditWriter): SubmittalWorkflow {
     new RecordGrantService(audit),
     new SubmittalReviewersRepository(new ParticipationRepository()),
     reviews,
-    new SubmittalReviewSheets(new Outbox(), reviews),
+    new SubmittalReviewSheets(new Outbox(), reviews, new RegisteredSeals(audit)),
   );
 }

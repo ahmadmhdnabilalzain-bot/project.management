@@ -44,6 +44,14 @@ describe('sanitisePng', () => {
     expect(sanitisePng(image)).toEqual(image);
   });
 
+  it.each([
+    ['a colour depth the format does not have', file(header(4, 4, 1, 2), pixels(2), end)],
+    ['a palette depth the format does not have', file(header(4, 4, 16, 3), pixels(8), end)],
+    ['a palette image without its palette', file(header(4, 4, 8, 3), pixels(), end)],
+  ])('refuses %s', (_what, image) => {
+    expect(() => sanitisePng(image)).toThrow(/stamp image is refused/);
+  });
+
   it('reads chunk names exactly, so a look-alike is not taken for the pixels', () => {
     const decoy = chunk('IDAT', deflateSync(Buffer.alloc(20)));
     decoy.writeUInt8(0xc9, 4); // "I" with the high bit set

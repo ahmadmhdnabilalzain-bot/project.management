@@ -267,25 +267,33 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       theme: { organisation: host ?? deciding },
     } as const;
     await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
-    await requestStampedFiles(
-      tx,
-      { outbox: this.outbox, stamps: this.stamps },
-      {
-        ...act,
-        stamp: {
-          outcome: decision.outcome,
-          organisation: deciding,
-          ...who,
-          reviewedOn: dubaiDate(decision.decidedAt),
-          reviewedAt: dubaiTime(decision.decidedAt),
-          reference: ref,
-          revision: revisionLabel,
-          ...again,
-          chain,
-          ...signature,
-        },
+    // The seal goes only with a signature: a decision taken without one carries the words alone.
+    const seal =
+      signed === undefined
+        ? undefined
+        : await this.stamps.sealOf(tx, {
+            organisationId: decision.actorOrganisationId,
+            userId: decision.actorId,
+            recordType: SUBMITTAL_REVISION_RECORD_TYPE,
+            recordId: revision.id,
+            signedAt: decision.decidedAt,
+          });
+    await requestStampedFiles(tx, this.outbox, {
+      ...act,
+      seal,
+      stamp: {
+        outcome: decision.outcome,
+        organisation: deciding,
+        ...who,
+        reviewedOn: dubaiDate(decision.decidedAt),
+        reviewedAt: dubaiTime(decision.decidedAt),
+        reference: ref,
+        revision: revisionLabel,
+        ...again,
+        chain,
+        ...signature,
       },
-    );
+    });
   }
 
   /**

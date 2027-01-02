@@ -1,5 +1,5 @@
 import type { CreateStamp } from '@pm/contracts';
-import { and, asc, desc, eq, isNull, max } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, max } from 'drizzle-orm';
 import { memberships } from '../../../platform/database/schema/memberships.js';
 import { users } from '../../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -54,6 +54,39 @@ export class StampRepository {
       .from(orgStampVersions)
       .where(and(eq(orgStampVersions.stampId, stampId), eq(orgStampVersions.versionNo, versionNo)));
     return row?.image;
+  }
+
+  /**
+   * The version a person may draw on a review for their company: of the active review stamp that
+   * nobody has asked to revoke, and only for one of its signatories.
+   */
+  async reviewSeal(
+    tx: TenantTransaction,
+    signer: { organisationId: string; userId: string; at: Date },
+  ) {
+    const [row] = await tx
+      .select({
+        stampId: orgStamps.id,
+        versionNo: orgStampVersions.versionNo,
+        image: orgStampVersions.image,
+        imageSha256: orgStampVersions.imageSha256,
+      })
+      .from(orgStamps)
+      .innerJoin(orgStampVersions, eq(orgStampVersions.stampId, orgStamps.id))
+      .innerJoin(orgStampSignatories, eq(orgStampSignatories.stampId, orgStamps.id))
+      .where(
+        and(
+          eq(orgStamps.ownerOrgId, signer.organisationId),
+          eq(orgStamps.purpose, 'review'),
+          eq(orgStamps.status, 'active'),
+          isNull(orgStamps.revokeRequestedBy),
+          eq(orgStampVersions.status, 'current'),
+          eq(orgStampSignatories.userId, signer.userId),
+          isNull(orgStampSignatories.validTo),
+          lte(orgStampSignatories.validFrom, signer.at),
+        ),
+      );
+    return row;
   }
 
   /** The people who may apply a stamp now, with their names. */
