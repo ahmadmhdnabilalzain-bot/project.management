@@ -1,6 +1,7 @@
 /** What the approval engine holds about an item's rounds: comments, and the caller's open step. */
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { StoredRound } from '../closeout-item.repository.js';
+import { NO_REVIEW_INSTANCE } from '../persistence/schema.js';
 import type { StoredDueRequest } from './closeout-due-request.repository.js';
 import type { ReviewEngine } from './closeout-review.js';
 import type { StoredWaiver } from './closeout-waiver.repository.js';
@@ -36,6 +37,7 @@ export async function readReview(
   for (const id of new Set(
     [...rounds, ...waivers, ...dueRequests].flatMap((record) => record.reviewInstanceId ?? []),
   )) {
+    if (id === NO_REVIEW_INSTANCE) continue;
     states.set(id, (await engine.get(tx, id)).state);
   }
   const openStep = (instanceId: string | undefined): DecisionStep | null => {

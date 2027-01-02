@@ -1,8 +1,9 @@
-/** Starting the review of a submitted round, and reading where it stands. */
+/** Starting the review of a submitted round, and dropping one that can no longer be decided. */
+import { and, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ActorContext, WorkflowEngineService } from '../../platform/workflow/index.js';
-import type { StoredItem } from '../closeout-item.repository.js';
-import { CLOSEOUT_ITEM_RECORD_TYPE } from '../persistence/schema.js';
+import { lastReviewInstance, type StoredItem } from '../closeout-item.repository.js';
+import { CLOSEOUT_ITEM_RECORD_TYPE, closeoutItemRound } from '../persistence/schema.js';
 import { CLOSEOUT_REVIEW_TEMPLATE_KEY, ensureCloseoutChain } from './closeout-chains.js';
 
 export interface ReviewRound {
@@ -49,4 +50,24 @@ export async function startReview(
     ...(previousInstanceId === null ? {} : { previousInstanceId }),
   });
   return { instanceId: state.id, cycle: state.cycle };
+}
+
+/**
+ * Takes back the round that waits: its approval is withdrawn and the round is closed undecided.
+ * The caller makes the item editable again.
+ */
+export async function withdrawPendingReview(
+  tx: TenantTransaction,
+  engine: ReviewEngine,
+  itemId: string,
+  at: Date,
+): Promise<void> {
+  const instanceId = await lastReviewInstance(tx, itemId);
+  if (instanceId !== null) {
+    await engine.systemWithdraw(tx, { instanceId, reasonCode: 'cancelled' });
+  }
+  await tx
+    .update(closeoutItemRound)
+    .set({ outcome: 'withdrawn', decidedAt: at })
+    .where(and(eq(closeoutItemRound.itemId, itemId), eq(closeoutItemRound.outcome, 'pending')));
 }
