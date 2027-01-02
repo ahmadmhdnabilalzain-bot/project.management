@@ -1,8 +1,9 @@
-import { createPinRoute, placePinRoute, removePinRoute } from '@pm/contracts';
+import { createPinRoute, listBlockersRoute, placePinRoute, removePinRoute } from '@pm/contracts';
 import { onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PHONE_QUERY } from '../../../components/ui';
 import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../../test/fake-api';
 import { blocker } from '../../../test/fake-blockers';
 import { detail, revision, SUPERSEDED } from '../../../test/fake-drawings';
@@ -25,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -498,5 +500,163 @@ describe('pins on a drawing', () => {
     expect(
       await screen.findByRole('button', { name: /^دبوس على MT1-BLK-0001: فراغ السقف غير جاهز/ }),
     ).toBeVisible();
+  });
+
+  // The same request again is a retry; the same words after a success are a new request.
+  it('sends_a_new_key_for_a_pin_made_again_at_the_same_place', async () => {
+    const { user, sent } = await open({ pins: [] });
+    const make = async () => {
+      await chooseBlocker(user);
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: surface(),
+        coords: { clientX: 100, clientY: 100 },
+      });
+      await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+    };
+    await make();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove the pin' }));
+    await screen.findByText('The pin was removed.');
+
+    await make();
+
+    await waitFor(() => {
+      expect(sent(createPinRoute.operationId)).toHaveLength(2);
+    });
+    const [first, second] = sent(createPinRoute.operationId).map(
+      ([, options]) => options?.idempotencyKey,
+    );
+    expect(second).not.toBe(first);
+  });
+
+  it('keeps_the_key_when_a_pin_that_failed_is_sent_again', async () => {
+    const { user, sent } = await open({
+      pins: [],
+      changeFailure: new Error('The line was lost.'),
+    });
+    await chooseBlocker(user);
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+    await user.keyboard('{Enter}{Enter}');
+    await screen.findByText('The pin was not saved');
+
+    await user.click(screen.getByRole('button', { name: 'Save the pin' }));
+
+    await waitFor(() => {
+      expect(sent(createPinRoute.operationId)).toHaveLength(2);
+    });
+    const [first, second] = sent(createPinRoute.operationId).map(
+      ([, options]) => options?.idempotencyKey,
+    );
+    expect(second).toBe(first);
+  });
+
+  it('opens_the_page_of_a_pin_chosen_before_a_phone_showed_the_sheet', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const { user } = await open({ pins: [pin({ page: 2 })] });
+    const list = await screen.findByRole('region', { name: 'Pins' });
+    expect(screen.queryByRole('region', { name: /^Sheet of/ })).not.toBeInTheDocument();
+
+    await user.click(await within(list).findByRole('button', { name: /MT1-BLK-0001/ }));
+
+    expect(await screen.findByText('Page 2 of 2, zoom 100%')).toBeInTheDocument();
+    expect(await marker()).toBeVisible();
+  });
+
+  it('does_not_let_the_list_throw_away_a_place_being_chosen', async () => {
+    const other = {
+      ...pin().record,
+      id: '0190c7a1-0000-7000-8000-00000000b009',
+      reference: 'MT1-BLK-0009',
+    };
+    const { user } = await open({ pins: [pin({ record: other })] });
+    const list = await screen.findByRole('region', { name: 'Pins' });
+    await chooseBlocker(user);
+
+    expect(within(list).getByRole('button', { name: /MT1-BLK-0009/ })).toBeDisabled();
+  });
+
+  it('asks_for_the_keys_of_one_sheet_only', async () => {
+    const other = { ...pin().record, id: '0190c7a1-0000-7000-8000-00000000b009' };
+    const { user } = await open({ pins: [pin({ record: other })] });
+    await chooseBlocker(user);
+    await waitFor(() => {
+      expect(sheet()).toHaveFocus();
+    });
+
+    await user.click(screen.getByRole('link', { name: new RegExp(SUPERSEDED.code) }));
+    await waitFor(() => {
+      expect(sheet()).toHaveAccessibleName(new RegExp(SUPERSEDED.code));
+    });
+    await marker();
+
+    expect(sheet()).not.toHaveFocus();
+  });
+
+  // Somebody else moved it: a save made on what is shown now would silently undo theirs.
+  it('stops_a_move_of_a_pin_that_somebody_else_changed', async () => {
+    const { user, server, sent } = await open();
+    await user.click(await marker());
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    await user.pointer({
+      keys: '[MouseLeft]',
+      target: surface(),
+      coords: { clientX: 200, clientY: 50 },
+    });
+
+    server.pins = [pin({ x: 0.9, rowVersion: 7 })];
+    await user.click(screen.getByRole('checkbox', { name: 'Show closed ones too' }));
+
+    expect(await screen.findByText(/Somebody else changed this pin/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Save the pin' })).not.toBeInTheDocument();
+    sheet().focus();
+    await user.keyboard('{Enter}');
+    expect(sent(placePinRoute.operationId)).toHaveLength(0);
+  });
+
+  it('offers_no_new_pin_while_one_is_being_moved', async () => {
+    const { user } = await open();
+    await user.click(await marker());
+
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
+  });
+
+  // The sheet was dragged and brought back: that is not a tap on a place.
+  it('takes_no_place_from_a_drag_that_ends_where_it_began', async () => {
+    const { user } = await open({ pins: [] });
+    await chooseBlocker(user);
+    const target = surface();
+
+    fireEvent.pointerDown(target, { clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(document.body, { clientX: 300, clientY: 100 });
+    fireEvent.pointerMove(target, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(target, { clientX: 100, clientY: 100 });
+    fireEvent.click(target, { clientX: 100, clientY: 100 });
+
+    expect(screen.queryByTestId('pin-draft')).not.toBeInTheDocument();
+  });
+
+  it('says_that_the_blockers_are_cut_and_searches_the_register', async () => {
+    const { user, sent } = await open({ pins: [], hasEndlessBlockers: true });
+    await user.click(await screen.findByRole('button', { name: 'Add a pin' }));
+    expect(await screen.findByText(/Only the first 1,000 open blockers/)).toBeVisible();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search the blockers' }), 'ceiling');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+
+    await waitFor(() => {
+      expect(sent(listBlockersRoute.operationId).at(-1)?.[1]).toMatchObject({
+        query: { q: 'ceiling', status: 'open' },
+      });
+    });
   });
 });

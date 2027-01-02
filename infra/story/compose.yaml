@@ -79,8 +79,10 @@ services:
       # Read into the realm file as it is imported.
       STORY_USER_PASSWORD: ${STORY_USER_PASSWORD:?}
       STORY_OIDC_CLIENT_KEY: ${STORY_OIDC_CLIENT_KEY:?}
+      STORY_IDENTITY_ADMIN_KEY: ${STORY_IDENTITY_ADMIN_KEY:?}
     volumes: !override
       - ./realm:/opt/keycloak/data/import:ro
+      - ../docker/keycloak/themes/mubinflow:/opt/keycloak/themes/mubinflow:ro
 
   migrate:
     build: &api-image
@@ -105,7 +107,8 @@ services:
       <<: &common
         DEPLOYMENT_PROFILE: demo
         HOST: 127.0.0.1
-        CLIENT_NAME: story
+        # A client's copy runs under its own name: the product refuses any other.
+        CLIENT_NAME: ${STORY_CLIENT_NAME:-story}
         LOG_LEVEL: info
         S3_ENDPOINT: https://127.0.0.1:9443
         S3_REGION: us-east-1
@@ -124,6 +127,8 @@ services:
       OIDC_ISSUER_URL: https://127.0.0.1:8443/realms/pm-story
       OIDC_CLIENT_ID: pm-web
       OIDC_CLIENT_SECRET: ${STORY_OIDC_CLIENT_KEY:?}
+      # The worker resets lost second factors; the API only needs to know that it can.
+      IDENTITY_ADMIN_CLIENT_ID: pm-identity-admin
       SESSION_VALKEY_URL: redis://127.0.0.1:6380
       SESSION_LOCAL_KEK: ${STORY_SESSION_ROOT:?}
       AUTH_IP_PEPPER: ${STORY_IP_PEPPER:?}
@@ -162,6 +167,10 @@ services:
       RENDERER_URL: http://127.0.0.1:3100
       RENDERER_USERNAME: story
       RENDERER_PASSWORD: ${STORY_RENDERER_KEY:?}
+      IDENTITY_ADMIN_URL: https://127.0.0.1:8443
+      IDENTITY_ADMIN_ISSUER: https://127.0.0.1:8443/realms/pm-story
+      IDENTITY_ADMIN_CLIENT_ID: pm-identity-admin
+      IDENTITY_ADMIN_CLIENT_SECRET: ${STORY_IDENTITY_ADMIN_KEY:?}
       MAIL_ADDRESS_SEALING_KEY: ${MAIL_ADDRESS_SEALING_KEY:-}
       MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
       MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-}

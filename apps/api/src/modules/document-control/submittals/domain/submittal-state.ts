@@ -78,9 +78,12 @@ export function stateAfterEngine(snapshot: EngineSnapshot): SubmittalState {
     throw unreadable(snapshot);
   }
   if (closeOutcome === 'withdrawn') return 'withdrawn';
-  if (decisiveOutcome === 'approved_with_comments') return 'approved_with_comments';
+  // Two reviews side by side close with the worse code, whichever of them answered last.
+  if (closeOutcome === 'approved_with_comments' || decisiveOutcome === 'approved_with_comments') {
+    return 'approved_with_comments';
+  }
   if (decisiveOutcome === 'approved') return 'approved';
-  if (closeOutcome === 'approved' || closeOutcome === 'approved_with_comments') return closeOutcome;
+  if (closeOutcome === 'approved') return closeOutcome;
   if (closeOutcome === 'deemed_accepted') return 'approved';
   throw unreadable(snapshot);
 }
