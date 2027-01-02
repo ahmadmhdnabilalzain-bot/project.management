@@ -7,6 +7,8 @@ import {
   issueRequirementSchema,
   type IssueRequirement,
   listRequirementSystemsRoute,
+  listAcceptedEqualsRoute,
+  type AcceptedEquals,
   readRequirementDraftRoute,
   readRequirementRevisionRoute,
   type RequirementDraft,
@@ -124,6 +126,16 @@ export class RequirementController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<RequirementSystems> {
     return this.requirements.listSystems(targetOf(request, projectId));
+  }
+
+  @Route(listAcceptedEqualsRoute)
+  @RequirePermission(view, submittalRouteResource(view))
+  listAcceptedEquals(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('systemId', idPipe) systemId: string,
+  ): Promise<AcceptedEquals> {
+    return this.requirements.listAcceptedEquals(targetOf(request, projectId), systemId);
   }
 
   @Route(readRequirementRevisionRoute)

@@ -16,6 +16,16 @@ export const notSentOut = () =>
     'Only a shared or published drawing revision of this discipline, with a file, can be added.',
   );
 
+export const notIssuedHere = () =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'Only an issued requirement revision of this discipline can be added.',
+  );
+
+export const otherRevisionHeld = () =>
+  setRefused('The set holds another revision of these requirements. Remove it first.');
+
 export const setChanged = () =>
   new DomainError(PROBLEM_CODES.staleVersion, 409, 'The set has changed since you read it.');
 

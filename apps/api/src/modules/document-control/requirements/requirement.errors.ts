@@ -32,6 +32,14 @@ export const unknownSpecSection = () =>
     { fieldErrors: [{ path: 'specSectionId', message: 'Not in the specification index.' }] },
   );
 
+export const unknownAcceptedEqual = () =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'This is not an accepted equal of these requirements.',
+    { fieldErrors: [{ path: 'acceptedEqualId', message: 'Not accepted for this system.' }] },
+  );
+
 /** A load covers many systems: a fault of a whole list says which one has it. */
 export const refusedSystem = (
   systemCode: string,

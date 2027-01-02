@@ -1,4 +1,5 @@
 import {
+  type AcceptedEquals,
   type ImportRequirements,
   type IssueRequirement,
   requirementBodySchema,
@@ -25,6 +26,7 @@ import {
   requirementNotFound,
   systemTaken,
   unknownSpecSection,
+  unknownAcceptedEqual,
 } from './requirement.errors.js';
 import { toDraft, toRevision } from './requirement.mapper.js';
 import * as repository from './requirement.repository.js';
@@ -223,6 +225,16 @@ export class RequirementService {
       if (!first && request.reason === undefined) {
         throw incompleteRequirement('Say why the requirements change.', 'reason');
       }
+      const { acceptedEqualId } = request;
+      if (
+        acceptedEqualId !== undefined &&
+        !(await repository.acceptedEqualsOf(tx, projectId, system.id)).some(
+          (row) => row.id === acceptedEqualId,
+        )
+      ) {
+        throw unknownAcceptedEqual();
+      }
+      const basis = acceptedEqualId === undefined ? 'correction' : 'accepted_equal';
       const revision = written(
         await repository.insertRevision(
           tx,
@@ -232,7 +244,8 @@ export class RequirementService {
             revisionNo,
             ...header,
             orEqual: draft.body.orEqual,
-            basis: first ? 'initial' : 'correction',
+            basis: first ? 'initial' : basis,
+            basisRecordId: acceptedEqualId ?? null,
             reason: first ? null : request.reason,
             issuedBy: caller.userId,
             draftVersion: draft.rowVersion,
@@ -274,6 +287,16 @@ export class RequirementService {
         issuedAt: revision.issuedAt.toISOString(),
       })),
     }));
+  }
+
+  listAcceptedEquals(target: RequirementCaller, systemId: string): Promise<AcceptedEquals> {
+    return this.scoped(target, async (tx) => {
+      // A system exists only with an issued revision.
+      const revisions = await repository.revisionsOf(tx, target.projectId, systemId);
+      if (revisions.length === 0) throw requirementNotFound();
+      const rows = await repository.acceptedEqualsOf(tx, target.projectId, systemId);
+      return { data: rows.map((row) => ({ ...row, acceptedAt: row.acceptedAt.toISOString() })) };
+    });
   }
 
   readRevision(

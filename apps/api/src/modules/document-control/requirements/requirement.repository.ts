@@ -6,6 +6,8 @@ import {
   type RequirementClause,
 } from '@pm/contracts';
 import { and, asc, desc, eq } from 'drizzle-orm';
+import { acceptedEquals } from '../submittals/offer/offer.schema.js';
+import { submittalRevisions } from '../submittals/submittal.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { specSections } from '../spec-sections/spec-section.schema.js';
 import {
@@ -249,4 +251,21 @@ export async function bodyOf(
       label: { en: row.labelEn, ar: row.labelAr },
     })),
   };
+}
+
+/** What consultants accepted as equals for a system, newest first. */
+/** The submittal behind an equal is named only when row security shows it to the caller. */
+export async function acceptedEqualsOf(tx: TenantTransaction, projectId: string, systemId: string) {
+  return tx
+    .select({
+      id: acceptedEquals.id,
+      maker: acceptedEquals.maker,
+      model: acceptedEquals.model,
+      submittalRevisionId: submittalRevisions.id,
+      acceptedAt: acceptedEquals.acceptedAt,
+    })
+    .from(acceptedEquals)
+    .leftJoin(submittalRevisions, eq(submittalRevisions.id, acceptedEquals.submittalRevisionId))
+    .where(and(eq(acceptedEquals.projectId, projectId), eq(acceptedEquals.systemId, systemId)))
+    .orderBy(desc(acceptedEquals.acceptedAt), asc(acceptedEquals.id));
 }

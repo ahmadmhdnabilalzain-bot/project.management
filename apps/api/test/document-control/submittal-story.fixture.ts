@@ -42,6 +42,8 @@ const PEOPLE = {
   structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
   outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
   hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  // A contractor's role without the right to read requirements.
+  foreman: { org: IDS.contractor, role: 'foreman' },
   designLead: { org: IDS.consultant, role: 'lead_consultant_design_manager' },
   // A second consultant: the test that joins them adds the company to the project first.
   mepResident: { org: 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7', role: 'resident_engineer' },
@@ -204,6 +206,13 @@ export function call(
     undefined,
     options.body,
   );
+}
+
+/** A read of what is the caller's own, which is not under a project. */
+export function readOwn(who: Person, path: string) {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  return browser.request('GET', path, {});
 }
 
 export async function read(who: Person, id: string): Promise<SubmittalDetail> {
