@@ -134,11 +134,22 @@ The pattern routes use `drawing` permissions, so an installation with document c
 
 ### 2.3 Drawings, revisions and the CDE containers
 
-**`drawings`** (class WSH): the register row. Columns: `ref` (the drawing number), `title_en`, `title_ar`, `discipline_code` (the code the role conditions use for discipline, A3; there is no discipline list yet), `drawing_type` (CHECK: `concept`, `schematic`, `detailed_design`, `ifc`, `shop_drawing`, `as_built`), `phase` text, `location_node_id` (LBS, nullable meaning project-wide), `originator_org_id` (the issuing organisation; this is `owner_org_id`), `current_published_revision_id` (nullable, maintained in the publish transaction), `revision_phase` (`preliminary` | `contract`, drives the code series), `status` (`active` | `void`), `submittal_id` (nullable: the shop-drawing submittal that produced it), `bim_link_id` nullable. Unique `(tenant_id, project_id, ref)` per section 2.2, and `(tenant_id, id)` for child FKs. Index `(tenant_id, project_id, discipline_code)`.
+**`drawings`** (class WSH): the register row. Columns: `ref` (the drawing number), `title_en`, `title_ar`, `discipline_code` (the code the role conditions use for discipline, A3; there is no discipline list yet), `drawing_type` (CHECK: `concept`, `schematic`, `detailed_design`, `ifc`, `shop_drawing`, `as_built`), `phase` text, `location_node_id` (LBS, nullable meaning project-wide), `originator_org_id` (the issuing organisation; this is `owner_org_id`), `current_published_revision_id` (nullable, maintained in the publish transaction), `revision_phase` (`preliminary` | `contract`, drives the code series), `construction_issued_at` and `construction_issued_by` (nullable), `status` (`active` | `void`), `submittal_id` (nullable: the shop-drawing submittal that produced it), `bim_link_id` nullable. Unique `(tenant_id, project_id, ref)` per section 2.2, and `(tenant_id, id)` for child FKs. Index `(tenant_id, project_id, discipline_code)`.
 
 The register row exposes only S0 data. The drawing number is allocated when the register entry is created (that is the issue of the number).
 
 **As built (M02-2a).** A revision's file is an attachment of the revision (`attachment_id`), so the revision is created first and the file is added to it while it is work in progress. There is no `document_versions` table. The files of a revision are protected rows (`grt_attachments`): a company sees them only while it holds a grant on the revision. Watermarked and print renditions, imported drawing numbers and the `DrawingCurrency` port come in a second slice; open RFI and pin counts arrive with their tables.
+
+**Contract revisions (amended for F-11).** `revision_phase` is `contract` exactly when `drawing_type` is `ifc`.
+
+- A drawing registered as `ifc` is in the contract phase from the start: its first revision is `C01`.
+- A design drawing (`concept`, `schematic`, `detailed_design`) turns contract by one action, **issue for construction**, taken by the consultant that originates it. It sets `drawing_type = 'ifc'` and `revision_phase = 'contract'`, records when and by whom, and is audited (`drawing.issued_for_construction`). The next revision is `C01`. There is no way back (trigger, `DC007`). It is refused while a revision is `wip` or `shared`; the drawing row lock keeps a new revision from slipping past.
+- The published design revision stays current until a contract revision is published.
+- Shop drawings and as-built drawings keep the `P` series; their approval says what they are worth.
+- Codes that exist never change. The migration put existing `ifc` drawings in the contract phase, so their next revision is `C01`.
+- Until a contract revision is published, a drawing that is for construction says **"Issued for construction, no contract revision published yet"** on the register, on its page and on the print copy, in English and Arabic. Its published `P` revision is called preliminary, never current. This covers a drawing issued for construction and an existing `ifc` drawing whose published revision is a `P` one. `drawings.current_is_contract`, written only by the database when the published pointer moves, says it to a company that holds no grant on the contract revision.
+
+The drawing number keeps the type code it was issued with.
 
 **`drawing_revisions`** (class GRT, `record_type = 'drawing_revision'`): append-only apart from the container and a few state columns.
 
@@ -146,7 +157,7 @@ The register row exposes only S0 data. The drawing number is allocated when the 
 | --- | --- | --- |
 | `drawing_id` | uuid | Composite FK `(tenant_id, project_id, drawing_id)` |
 | `seq` | integer | 1, 2, 3 per drawing, assigned under the drawing row lock |
-| `code` | text | System generated from `seq` and the scheme: numeric `00`, `01`; alphabetic `A`, `B`; preliminary then contract `P01`, `P02`, `C01`. Never typed (R-15, AC-16). `UNIQUE (tenant_id, drawing_id, code)` and `UNIQUE (tenant_id, drawing_id, seq)` |
+| `code` | text | System generated from `seq` and the scheme: numeric `00`, `01`; alphabetic `A`, `B`; preliminary then contract `P01`, `P02`, `C01`. The number of a code counts inside its phase; `seq` counts over the whole drawing. Never typed (R-15, AC-16). `UNIQUE (tenant_id, drawing_id, code)` and `UNIQUE (tenant_id, drawing_id, seq)` |
 | `container` | text | CHECK in `wip`, `shared`, `published`, `archived` |
 | `status_code` | text NULL | The suitability code (for example IFC, for information, issued for tender), from a project list. "Issued for tender" is a value of this list (L-049) and `baseline_sets.kind = 'tender'` already exists. Sealed bids and the bid comparison belong to the tender design (PR #92), not here |
 | `archive_reason` | text NULL | `superseded`, `project_closed`, `withdrawn` (see 9.1 on withdrawal). NOT NULL when `container = 'archived'` |
@@ -994,6 +1005,7 @@ Request and response bodies are Zod schemas in `@pm/contracts`. Every response o
 | `POST /drawings` | `drawing:create` | `{titleEn?, titleAr?, disciplineCode, drawingType, phase?, locationNodeId?}` returns the drawing with its number. An imported number comes with the second slice |
 | `GET /drawings`, `GET /drawings/{id}` | `drawing:view` | Register, newest change that every company sees first. Filters: discipline, type, container, words of the number or a title. The detail says whether a published revision exists that the company was not given. `add-revision` is offered only while no revision is open |
 | `POST /drawings/{id}/revisions` | `drawing:create` | `{reasonForIssue, statusCode?}` returns the revision with its generated code. The file follows as an attachment of the revision |
+| `POST /drawings/{id}/issue-for-construction` | `drawing:publish` | Originating consultant only, design drawings only. `If-Match` (the drawing), `Idempotency-Key`. Returns the drawing, now `ifc` (section 2.3) |
 | `POST /drawings/{id}/revisions/{revId}:share`, `:withdraw-to-wip`, `:publish`, `:withdraw` | `drawing:submit`, `drawing:submit`, `drawing:publish`, `drawing:publish` | `If-Match`. Body `{recipients?, reason?}`. `:publish` runs the publish transaction |
 | `POST /drawings/{id}/revisions/{revId}:issue` | `drawing:publish` | Originating company only. Body `{recipientOrgIds}`. Gives the current published revision a `copy` grant for each active company that does not hold it; one audit entry `drawing_revision.issued` |
 | `GET /drawings/{id}/revisions/{revId}/file?disposition=` | `inline` (default): `drawing:view`. `attachment`: `drawing:download`, checked against the drawing's discipline and location | Short-lived signed link carrying that disposition; an inline one lives a minute at most. Opening and saving follow the same states and company rules. A browser that shows a file has it, so the right to download is a rule of work, not a lock. An archived revision answers 404 until the watermarked rendition exists, never the original. The general attachment download refuses these files. Each saved link is a line in the audit chain; an inline one is only logged |

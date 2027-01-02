@@ -120,7 +120,11 @@ function Drawing({
               <Badge>{t('register.void')}</Badge>
             ) : (
               (revision !== undefined || !drawing.publishedRevisionWithheld) && (
-                <StateBadge revision={revision} currentCode={current?.code} />
+                <StateBadge
+                  revision={revision}
+                  currentCode={current?.code}
+                  contractPending={drawing.contractRevisionPending}
+                />
               )
             )}
           </p>
@@ -143,6 +147,11 @@ function Drawing({
       {isVoid && (
         <div role="alert" className={`mb-4 ${WARNING}`}>
           <p>{t('drawing.void')}</p>
+        </div>
+      )}
+      {!isVoid && drawing.contractRevisionPending && (
+        <div role="alert" className={`mb-4 ${WARNING}`}>
+          <p>{t('construction.pending')}</p>
         </div>
       )}
       {!isVoid && revision?.container === 'archived' && (
@@ -221,19 +230,25 @@ function Note({ children }: { readonly children: string }) {
 function StateBadge({
   revision,
   currentCode,
+  contractPending,
 }: {
   readonly revision: DrawingRevision | undefined;
   readonly currentCode: string | undefined;
+  readonly contractPending: boolean;
 }) {
   const { t } = useTranslation('document-control');
   const code = revision?.code ?? currentCode;
   if (code === undefined) return <Badge>{t('register.notPublished')}</Badge>;
+  // With no revision to show, the code is the current one's.
+  const withheld = contractPending ? 'preliminary' : 'current';
+  const state = revision ? revisionState(revision, contractPending) : withheld;
+  const withheldTone = contractPending ? 'warning' : 'success';
+  const tone = revision ? revisionTone(revision, contractPending) : withheldTone;
   return (
-    // With no revision to show, the code is the current one's.
-    <Badge tone={revision ? revisionTone(revision) : 'success'}>
+    <Badge tone={tone}>
       {/* One text node with one separator: the badge spaces its children apart. */}
       <span>
-        <bdi>{code}</bdi> · {t(`state.${revision ? revisionState(revision) : 'current'}`)}
+        <bdi>{code}</bdi> · {t(`state.${state}`)}
       </span>
     </Badge>
   );

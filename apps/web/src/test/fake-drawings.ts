@@ -62,6 +62,7 @@ export function drawing(changes: Partial<Drawing> = {}): Drawing {
     originatorOrgId: id('0000a'),
     originatorName: 'Gulf Build',
     status: 'active',
+    contractRevisionPending: false,
     sheetNumber: null,
     currentRevision: {
       id: id('0c202'),
@@ -89,6 +90,7 @@ export function detail(changes: Partial<DrawingDetail> = {}): DrawingDetail {
   return {
     ...drawing(),
     publishedRevisionWithheld: false,
+    constructionIssue: null,
     revisions: [revision(), SUPERSEDED],
     ...changes,
   };

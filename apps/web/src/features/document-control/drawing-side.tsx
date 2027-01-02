@@ -53,8 +53,8 @@ export function Revisions({
                   {drawing.status === 'void' ? (
                     <Badge>{t('register.void')}</Badge>
                   ) : (
-                    <Badge tone={revisionTone(revision)}>
-                      {t(`state.${revisionState(revision)}`)}
+                    <Badge tone={revisionTone(revision, drawing.contractRevisionPending)}>
+                      {t(`state.${revisionState(revision, drawing.contractRevisionPending)}`)}
                     </Badge>
                   )}
                 </span>
@@ -104,6 +104,16 @@ export function Details({ drawing }: { readonly drawing: DrawingDetail }) {
     [t('column.type'), text.type(drawing.drawingType)],
     [t('column.originator'), drawing.originatorName],
     ...(drawing.phase === null ? [] : [[t('drawing.phase'), drawing.phase] as const]),
+    ...(drawing.constructionIssue === null
+      ? []
+      : [
+          [
+            t('construction.history'),
+            [format.date(new Date(drawing.constructionIssue.at)), drawing.constructionIssue.byName]
+              .filter(Boolean)
+              .join(' · '),
+          ] as const,
+        ]),
     [t('column.updated'), format.date(new Date(drawing.updatedAt))],
   ];
   return (
