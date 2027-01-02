@@ -136,6 +136,7 @@ function Person({ personId }: { readonly personId: string }) {
         ) : (
           <>
             <PaperTable
+              owner={{ personId }}
               caption={t('person.papers')}
               papers={papers.rows}
               changes={changes}

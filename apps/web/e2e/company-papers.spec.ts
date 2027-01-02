@@ -13,6 +13,7 @@ const PERMISSIONS = [
   'worker:view',
   'worker:create',
   'worker:edit',
+  'worker:view_identity',
   'person_document:view',
   'person_document:create',
   'person_document:edit',
@@ -241,3 +242,45 @@ test('a paper is renewed with its new expiry date, by keyboard from the person',
   expect(sent.map((one) => one.path.split('/').at(-1))).toEqual(['renewals']);
   expect(sent[0]?.body).toMatchObject({ expiryDate: '2031-05-01', submit: true });
 });
+
+for (const viewport of [WIDTHS[0], WIDTHS[2]]) {
+  if (viewport === undefined) continue;
+  test(`the files of a paper fit and read at ${String(viewport.width)} wide, in both languages`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await open(page);
+    const scan = (tail: string, filename: string, status: string) => ({
+      id: id(tail),
+      filename,
+      contentType: 'application/pdf',
+      sizeBytes: 20_000,
+      status,
+      refusalReason: null,
+      createdAt: '2026-06-01T06:00:00.000Z',
+    });
+    const items = [
+      scan('0f101', 'passport-first-page.pdf', 'clean'),
+      scan('0f102', 'passport-visa-page-scanned-on-the-site-office-machine.pdf', 'quarantined'),
+      scan('0f103', 'old.pdf', 'infected'),
+    ];
+    await page.route(
+      (url) => url.pathname.endsWith('/scans'),
+      (route) => route.fulfill({ json: { items } }),
+    );
+    for (const language of ['en', 'ar']) {
+      await page.goto(`/company/people/${PERSON}`);
+      if (language === 'ar') await switchToArabic(page);
+      await page
+        .getByRole('button', { name: language === 'ar' ? 'ملفات جواز السفر' : 'Files of Passport' })
+        .click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText('passport-first-page.pdf')).toBeVisible();
+      expect(await outsideTheViewport(page), language).toEqual([]);
+      expect(await seriousViolations(page), language).toEqual([]);
+      await page.screenshot({
+        path: testInfo.outputPath(`files-${language}-${String(viewport.width)}.png`),
+      });
+    }
+  });
+}

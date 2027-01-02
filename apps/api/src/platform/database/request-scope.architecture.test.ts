@@ -43,6 +43,9 @@ const WITH_SCOPE_CALLERS = [
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
+  // A company's private files: only to clear the bytes of its removed ones, and the company is
+  // the authenticated principal's, passed down by the module of the record.
+  'modules/attachments/private-files.ts',
   // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
   // function for that file's status. No party binding, and the login reads no finished row.
   'modules/attachments/sweeper/orphan-lookup.store.ts',
@@ -82,6 +85,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/staff-documents/person-record.service.ts',
   // A company's PRO cases: the same company scope, from the company guard.
   'modules/staff-documents/pro/pro-case.service.ts',
+  // The files of a document: the company of the signed-in person, as its document services.
+  'modules/staff-documents/scan-commands.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
@@ -308,6 +313,8 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.service.ts',
   'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
+  // The same for a company's private files.
+  'modules/attachments/private-files.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   // The nightly job binds each company of the installation in turn, from the participants table.
   'modules/site/meetings/meeting-generation.ts',

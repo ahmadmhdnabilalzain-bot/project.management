@@ -2,6 +2,7 @@ export * from './codes.js';
 export * from './documents.js';
 export * from './document-routes.js';
 export * from './reference-routes.js';
+export * from './scan-routes.js';
 export * from './vocabulary.js';
 export * from './watch.js';
 export {

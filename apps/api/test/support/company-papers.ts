@@ -75,7 +75,10 @@ export class Company {
     this.call('PATCH', this.path(rest), { 'if-match': `"${String(version)}"` }, body);
 }
 
-export async function startCompanyPapers() {
+export async function startCompanyPapers(
+  /** Providers a test stands in for, such as the file store. */
+  override?: Parameters<typeof startAuthApp>[4],
+) {
   const tenantId = randomUUID();
   const projectId = randomUUID();
   const lines: string[] = [];
@@ -103,6 +106,8 @@ export async function startCompanyPapers() {
     },
     { write: (line) => lines.push(line) },
     database,
+    [],
+    override,
   );
 
   const grant = async (userId: string, roles: readonly string[]): Promise<void> => {
@@ -154,10 +159,17 @@ export async function startCompanyPapers() {
     tenantId,
     projectId,
     lines,
+    /** The application's own login, for statements row security has to judge. */
+    database,
+    fixture,
     run,
     scalar,
     people,
     signedIn,
+    /** Another signed-in person of the same company, with this role on its project seat. */
+    async colleagueIn(company: Company, projectRole: string): Promise<Company> {
+      return browserOf(await people.colleague(projectId, company.who, projectRole));
+    },
     browserOf,
     typeId,
     roleId,

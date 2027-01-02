@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../../src/modules/attachments/upload-pipeline.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttachableRecordRegistry } from '../../src/modules/attachments/attachable-record-registry.js';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
@@ -89,15 +90,22 @@ beforeAll(async () => {
     new ParentRecordAccessPolicy(registry),
     runtime,
     config,
-    new AttachmentScanService(
-      storage,
-      scanner,
-      new AttachmentTransitions(repository, runtime),
-      runtime,
-      config,
+    new UploadPipeline(
       repository,
-      new CanonicalCopyOnClean(registry, new Outbox()),
+      storage,
+      runtime,
+      new AttachmentScanService(
+        storage,
+        scanner,
+        new AttachmentTransitions(repository, runtime),
+        runtime,
+        config,
+        repository,
+        new CanonicalCopyOnClean(registry, new Outbox()),
+        quiet,
+      ),
       quiet,
+      config,
     ),
     quiet,
     ALL_MODULES_ON,

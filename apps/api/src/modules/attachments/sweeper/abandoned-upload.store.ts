@@ -1,19 +1,29 @@
 import { and, asc, eq, isNull, lt, lte, or } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
-import { attachments, grtAttachments } from '../../../platform/database/schema/index.js';
+import {
+  attachments,
+  grtAttachments,
+  prvAttachments,
+} from '../../../platform/database/schema/index.js';
 
 /** An upload that was never confirmed, as the sweeper sees it. Carries no filename or content. */
 export interface AbandonedUpload {
   readonly id: string;
   readonly tenantId: string;
-  readonly projectId: string;
+  /** Absent on a private file, which has no project. */
+  readonly projectId?: string;
   readonly storageKey: string;
   readonly rowVersion: number;
-  /** Which of the two sibling tables holds the row. */
-  readonly table: 'attachments' | 'grt_attachments';
+  /** Which of the sibling tables holds the row. */
+  readonly table: TableName;
 }
 
-const TABLES = { attachments, grt_attachments: grtAttachments } as const;
+const TABLES = {
+  attachments,
+  grt_attachments: grtAttachments,
+  prv_attachments: prvAttachments,
+} as const;
+type TableName = keyof typeof TABLES;
 
 /**
  * The sweeper's view of the attachments table. It runs as its own database role
@@ -36,16 +46,16 @@ export class DrizzleAbandonedUploadStore extends AbandonedUploadStore {
     super();
   }
 
-  /** Both tables, oldest first overall, at most `limit`. */
+  /** Every table, oldest first overall, at most `limit`. */
   async findAbandoned(createdBefore: Date, now: Date, limit: number): Promise<AbandonedUpload[]> {
     const found = await Promise.all(
-      (['attachments', 'grt_attachments'] as const).map(async (name) => {
-        const table = TABLES[name];
+      (Object.keys(TABLES) as TableName[]).map(async (name) => {
+        const table = TABLES[name] as typeof attachments;
         const rows = await this.database.client
           .select({
             id: table.id,
             tenantId: table.tenantId,
-            projectId: table.projectId,
+            ...('projectId' in TABLES[name] ? { projectId: table.projectId } : {}),
             storageKey: table.storageKey,
             rowVersion: table.rowVersion,
             createdAt: table.createdAt,
@@ -74,7 +84,7 @@ export class DrizzleAbandonedUploadStore extends AbandonedUploadStore {
     // No RETURNING on purpose: PostgreSQL also checks the SELECT policy against the new row for a
     // RETURNING clause, and a `deleted` row is no longer visible to the sweeper (its policy only
     // shows pending uploads), so the statement would fail. The affected-row count is enough.
-    const table = TABLES[upload.table];
+    const table = TABLES[upload.table] as typeof attachments;
     const result = await this.database.client
       .update(table)
       .set({ status: 'deleted', updatedAt: now, rowVersion: upload.rowVersion + 1 })

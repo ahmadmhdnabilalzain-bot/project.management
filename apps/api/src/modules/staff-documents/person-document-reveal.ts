@@ -84,6 +84,27 @@ export class PersonDocumentRevealService {
     });
   }
 
+  /**
+   * Opening the scan of a document shows its number too: the same reason, the same hourly limit
+   * and the same line in the audit log, in the transaction that hands out the link.
+   */
+  async recordScanOpened(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    { personId, documentId }: { readonly personId: string; readonly documentId: string },
+    reasonCode: RevealReason,
+  ): Promise<void> {
+    await this.requireUnderLimit(tx, actor);
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: actor.userId,
+      action: `${REVEALED}.scan.${reasonCode}`,
+      recordType: 'person_document',
+      recordId: documentId,
+      after: { personId },
+    });
+  }
+
   private async requireUnderLimit(tx: TenantTransaction, actor: CompanyActor): Promise<void> {
     // Held to the end of the transaction, so that parallel requests are counted.
     await tx.execute(
