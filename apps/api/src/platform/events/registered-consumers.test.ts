@@ -12,6 +12,7 @@ import {
   rfiChangedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
+  tocCompletionCorrectedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
 } from '@pm/contracts';
@@ -48,6 +49,7 @@ describe('registeredConsumers', () => {
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
+      tocCompletionCorrectedV1.type,
     ]);
   });
 
