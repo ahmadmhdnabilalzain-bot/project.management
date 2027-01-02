@@ -292,21 +292,28 @@ describe('the company roles of a guest', () => {
     expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
   });
 
-  it('can still be taken away while it is suspended, by the administrator alone', async () => {
+  it('are not taken away while it is suspended', async () => {
     const { admin, officer } = await officeWithAnOfficer();
     await appoint(admin, 'suspended');
-    const theirs = await signedIn(officer);
-    const refused = await take(theirs, admin.organisationId, officer.membershipId, 'hr_officer', 1);
-    expect(refused.statusCode, refused.body).toBe(403);
     const browser = await signedIn(admin);
 
     const taken = await take(browser, admin.organisationId, officer.membershipId, 'hr_officer', 1);
 
-    expect(taken.statusCode, taken.body).toBe(200);
-    expect(await companyPermissions(theirs)).not.toContain('person_document:view');
-    expect(await audited(officer.membershipId)).toEqual([
-      { action: 'company_role.removed', actor_id: admin.userId },
-    ]);
+    expect(taken.statusCode, taken.body).toBe(403);
+    expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
+    expect(await audited(officer.membershipId)).toEqual([]);
+  });
+
+  it('are not given to a member whose membership has ended', async () => {
+    const admin = await administrator();
+    const gone = await colleague(admin.organisationId);
+    await run(`update memberships set deleted_at = now() where id = $1`, [gone.membershipId]);
+    const browser = await signedIn(admin);
+
+    const added = await add(browser, admin.organisationId, gone.membershipId, 'timekeeper_hr');
+
+    expect(added.statusCode, added.body).toBe(404);
+    expect(await rolesOf(gone.membershipId)).toEqual([]);
   });
 
   it('are read only while it is suspended', async () => {
