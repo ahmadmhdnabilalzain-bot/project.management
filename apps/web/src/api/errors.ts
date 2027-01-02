@@ -41,3 +41,11 @@ export class ApiError extends Error {
     this.problem = init.problem;
   }
 }
+
+/**
+ * The server will not show this to the person. A refusal is an answer, unlike a lost signal.
+ * Hidden and missing are answered alike.
+ */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 403);
+}
