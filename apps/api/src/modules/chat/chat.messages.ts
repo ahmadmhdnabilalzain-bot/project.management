@@ -101,7 +101,10 @@ export class ChatMessages {
     input: NewMessage,
   ): Promise<ChatMessage> {
     const conversation = await this.writable(tx, viewer, conversationId);
-    await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, conversationId, input.body);
+    await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, {
+      conversationId,
+      fields: { body: input.body },
+    });
     const now = this.deps.clock();
     await takeFromLimits(tx, viewer, sendLimits(viewer.userId, conversationId), now);
     const key = await this.deps.keys.current(tx, viewer.tenantId);
@@ -201,7 +204,11 @@ export class ChatMessages {
     }
     // Every edit is kept for good, so it counts as a message sent. A removal happens once.
     if (body !== null) {
-      await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, found.conversationId, body);
+      await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, {
+        conversationId: found.conversationId,
+        fields: { body },
+        editedSeq: message.seq,
+      });
       await takeFromLimits(tx, viewer, sendLimits(viewer.userId, found.conversationId), now);
     }
     const key = await this.deps.keys.current(tx, viewer.tenantId);

@@ -126,3 +126,63 @@ describe('a channel', () => {
     expect(answer(await post(resident, channel, AMOUNT))).toEqual(SENT);
   });
 });
+
+const memberUrl = (channel: string, who: Signed) =>
+  `/channels/${channel}/members/${who.person.userId}`;
+const add = (channel: string, who: Signed) =>
+  call(resident, 'PUT', memberUrl(channel, who), { role: 'member' });
+
+describe('a company that left and comes back', () => {
+  it('finds no amount that was edited into what it had read', async () => {
+    const colleague = await colleagueOf(resident);
+    const channel = await channelOf(resident, colleague, contractor);
+    const sent = await post(resident, channel, 'The extra work is agreed.');
+    expect(answer(sent)).toEqual(SENT);
+    const drop = await call(resident, 'DELETE', memberUrl(channel, contractor));
+    expect(drop.statusCode, drop.body).toBe(204);
+    // A new message is not theirs to read, so it may name the amount.
+    expect(answer(await post(resident, channel, AMOUNT))).toEqual(SENT);
+
+    const edit = await call(
+      resident,
+      'PATCH',
+      `/messages/${idOf(sent)}`,
+      { body: AMOUNT },
+      { 'if-match': '"1"' },
+    );
+
+    expect(answer(edit)).toEqual(REFUSED);
+    expect((await add(channel, contractor)).statusCode).toBe(200);
+    expect(
+      (await call(contractor, 'GET', `/conversations/${channel}/messages`)).body,
+    ).not.toContain('12,500');
+  });
+});
+
+describe('the title of a channel', () => {
+  const titled = (others: Signed[], title: string) =>
+    call(resident, 'POST', '/channels', {
+      title,
+      memberIds: others.map((one) => one.person.userId),
+    });
+
+  it('takes no amount where a contractor and a consultant read it', async () => {
+    const refused = await titled([contractor], 'Variation AED 12,500');
+
+    expect(answer(refused)).toEqual(REFUSED);
+    expect((await call(resident, 'GET', '/conversations')).body).not.toContain('12,500');
+  });
+
+  it('keeps out whoever may not read the amount it names', async () => {
+    const colleague = await colleagueOf(resident);
+    const created = await titled([colleague], 'Variation AED 12,500');
+    expect(created.statusCode, created.body).toBe(201);
+    const channel = idOf(created);
+
+    expect(answer(await add(channel, contractor))).toEqual(REFUSED);
+
+    const members = await call(resident, 'GET', `/conversations/${channel}/members`);
+    expect(members.json<{ items: unknown[] }>().items).toHaveLength(2);
+    expect((await call(contractor, 'GET', `/conversations/${channel}`)).statusCode).toBe(404);
+  });
+});
