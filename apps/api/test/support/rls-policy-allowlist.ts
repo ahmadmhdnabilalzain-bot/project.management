@@ -270,6 +270,24 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Tender design 4.2: an invited company reads the tender it is invited to, and nothing of another company. Tested in tendering-bidder-database.integration.test.ts.',
   },
+  'public.tenders.tender_due_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.6: the closing job lists the ids of issued tenders past their deadline, and no other column but status and deadline. Tested in tendering-closing.integration.test.ts.',
+  },
+  'public.tender_invitations.seal_lapse_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 5.3: `close_due_tender()`, owned by this NOLOGIN role, reads the unanswered invitations of the one tender of the transaction.',
+  },
+  'public.tender_invitations.seal_lapse': {
+    roles: ['pm_seal'],
+    command: 'UPDATE',
+    reason:
+      'Tender design 5.3: `close_due_tender()` marks an unanswered invitation of that tender lapsed, and can write nothing else.',
+  },
   'public.tenders.definer_read': {
     roles: ['pm_tender_party'],
     command: 'SELECT',

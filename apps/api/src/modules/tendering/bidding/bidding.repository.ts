@@ -47,6 +47,14 @@ export class BiddingRepository {
     return rows[0];
   }
 
+  /** As `pm_bidder`: the company's own invitation lapsed when the tender closed. */
+  async invitationLapsed(tx: TenantTransaction): Promise<boolean> {
+    const { rows } = await tx.execute<{ lapsed: boolean }>(
+      sql`select bidder_invitation_lapsed() as lapsed`,
+    );
+    return rows[0]?.lapsed === true;
+  }
+
   /**
    * As the application, not as `pm_bidder`, which reads no membership. A seat that was suspended or
    * removed decides nothing for the company.

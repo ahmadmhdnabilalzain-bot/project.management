@@ -165,6 +165,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tendering/bidding/invitation-answer.service.ts',
   // The same bidder scope again, for the company's own bid.
   'modules/tendering/bidding/bid.service.ts',
+  // Closing at the deadline: tenant and project of the due tender, from the database, no party.
+  'modules/tendering/closing/closing.job.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has

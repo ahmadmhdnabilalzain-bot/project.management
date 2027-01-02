@@ -7,6 +7,7 @@ import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-cl
 import { seriesReconcileJob } from '../../modules/progress/series/series-reconcile.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { meetingGenerationJob } from '../../modules/site/meetings/meeting-generation.job.js';
+import { tenderClosingJob } from '../../modules/tendering/closing/closing.job.js';
 import { auditVerificationJob } from '../audit/audit-verification.job.js';
 import { idempotencyPurgeJob } from '../idempotency/idempotency-purge.job.js';
 import type { JobDefinition } from './define-job.js';
@@ -27,4 +28,5 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   idempotencyPurgeJob,
   meetingGenerationJob,
   seriesReconcileJob,
+  tenderClosingJob,
 ];

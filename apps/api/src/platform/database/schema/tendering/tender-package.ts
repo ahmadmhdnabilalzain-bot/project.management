@@ -209,6 +209,18 @@ export const tenderInvitations = pgTable(
       to: pmSeal,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid and ${table.bidderOrgId} = ${currentPartyOrgId}`,
     }),
+    // `close_due_tender()` lapses what was not answered by the deadline, and nothing else.
+    pgPolicy('seal_lapse_read', {
+      for: 'select',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid and ${table.status} in ('invited', 'lapsed')`,
+    }),
+    pgPolicy('seal_lapse', {
+      for: 'update',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid and ${table.status} = 'invited'`,
+      withCheck: sql`${table.status} = 'lapsed'`,
+    }),
   ],
 ).enableRLS();
 

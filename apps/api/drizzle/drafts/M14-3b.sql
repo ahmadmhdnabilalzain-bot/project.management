@@ -163,11 +163,12 @@ BEGIN
     FROM public.tenders t0
    WHERE t0.tenant_id = v_tenant AND t0.id = v_tender
      FOR UPDATE;
-  IF NOT FOUND OR t.kind = 'subcontract' OR t.status <> 'issued' THEN RETURN; END IF;
+  IF NOT FOUND OR t.kind = 'subcontract' OR t.status NOT IN ('issued', 'closed') THEN RETURN; END IF;
   SELECT i.status INTO v_invitation FROM public.tender_invitations i
    WHERE i.tenant_id = v_tenant AND i.tender_id = v_tender AND i.bidder_org_id = v_org;
   IF NOT FOUND OR v_invitation NOT IN ('invited', 'acknowledged') THEN RETURN; END IF;
-  IF clock_timestamp() >= t.bid_deadline THEN
+  -- Closed stays late, whatever the clock says now: a clock put right must not reopen bidding.
+  IF t.status = 'closed' OR clock_timestamp() >= t.bid_deadline THEN
     RETURN QUERY SELECT 'late', NULL::uuid, NULL::text, NULL::text, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
@@ -240,11 +241,12 @@ BEGIN
     FROM public.tenders t0
    WHERE t0.tenant_id = v_tenant AND t0.id = v_tender
      FOR UPDATE;
-  IF NOT FOUND OR t.kind = 'subcontract' OR t.status <> 'issued' THEN RETURN; END IF;
+  IF NOT FOUND OR t.kind = 'subcontract' OR t.status NOT IN ('issued', 'closed') THEN RETURN; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.tender_invitations i
                   WHERE i.tenant_id = v_tenant AND i.tender_id = v_tender AND i.bidder_org_id = v_org
                     AND i.status IN ('invited', 'acknowledged')) THEN RETURN; END IF;
-  IF clock_timestamp() >= t.bid_deadline THEN
+  -- Closed stays late, whatever the clock says now: a clock put right must not reopen bidding.
+  IF t.status = 'closed' OR clock_timestamp() >= t.bid_deadline THEN
     RETURN QUERY SELECT 'late', NULL::uuid, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;

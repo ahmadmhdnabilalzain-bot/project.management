@@ -29,14 +29,17 @@ export class InvitationAnswerService {
   ): Promise<InvitationAnswer> {
     return this.database.withBidderScope(scope, async (tx) => {
       const answer = await this.repository.answer(tx, word);
-      if (answer === undefined) throw tenderNotFound();
+      // A company that never answered is told the deadline passed, before and after the closing.
+      if (answer === undefined && !(await this.repository.invitationLapsed(tx))) {
+        throw tenderNotFound();
+      }
       // `pm_bidder` reads no membership and writes no audit event.
       await leaveBidderRole(tx);
       if (!(await this.repository.isCompanyAdministrator(tx, userId, scope.partyOrgId))) {
         throw onlyCompanyAdministrator();
       }
+      if (answer === undefined || answer.outcome === 'late') throw bidDeadlinePassed();
       if (answer.outcome === 'already') throw invitationAlreadyAnswered();
-      if (answer.outcome === 'late') throw bidDeadlinePassed();
       if (answer.outcome === 'answered') {
         await this.audit.record(tx, {
           actorType: 'user',
