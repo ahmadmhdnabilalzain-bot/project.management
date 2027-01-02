@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 03:35 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 is next. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 03:47 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **39 of the 174 slices of release 1** (43 passed rows, four of them are not slices; 2 January, 03:36 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,29 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 03:47 (it goes before the block of 03:35 and all below).**
+
+- **Proven: 39 of 174** (#528, `64b090e6d`). New with package 3 on `main`: L62-PAY-a, M07-7a and P-DOC2. The tester walked the head of package 3, and `main` has exactly the same content. The other parts of package 3 each lack something, named in the list.
+- **Package 4 is #746,** head `5149ebe88`, open and ready. Its checks wait for machines behind those of `main` `702fa178`, which run too. No failure on either. Merge it when every check is green; no push to its branch before that. CodeRabbit skipped it (651 files, its limit is 500).
+  - The tester walked its code (`03a0113c5`) from an upgrade with data and from empty; it held up. One fault, outside the merge: a person with only the role `timekeeper_hr` gets "could not be loaded" on the staff paper screens. W5 corrects it in a pull request of its own.
+  - Not walked: the signed decision of the owner on a deviation (needs P-MFA), minutes for a company with two places (#671), authority documents (an installation has no rule pack yet).
+  - Database tests on the leader's machine: part 1 of 5 passed (2,699 tests) but for the DXF converter test, whose Python program is not installed there; the package does not change it. Parts 2 to 5 run.
+- **After #746 is merged:** close its 21 pull requests with a comment, merge `main` into `claude/leader-handover`, tell the workers, let W37 confirm it, and build package 5 with fewer than 500 files. Next free migration number: 0129.
+- **Approved since 03:35, for package 5 or later:** #612 `cfc92eea2` with #623 `b5439da22`, #653 `c93cf9a84`, then #670 `ae80644b7` after #663; #650 `6cdfdfa44` after #532; #686 (read at `5ea69edd8`, moved to `9c853d7e1`) after #613 and #542; #582 `5eab8376`; #567 once it holds `main`.
+- **Sent back with the points:** #551 (W17, a stop can be got round), #663 (W3, two tests), #733 (W13, text lost while saving), #742 and #738 (W14, company accounts).
+- **Second looks given out:** W1 #729 `17485693c`, #732 `cedb00315`, #745 `234593b5f`; W7 #624 `502de8f70`, after #736 and #743. W20 #718 and #576, W11 #587 and #730 (all four were W6's).
+- **New, no reviewer yet:** #747 (progress reports, W11, its suite runs), #748 (search test), #749 (material hold, W23), #750 (delivery log, W10), #751 (visitors in the daily report, W4), #728 (phone shell, ready), #709, #720 (`c45cda1bb`).
+- **Authors who already merged `main`:** #599 `992e0b0df`, #602 `c460be5d6`, #608 `f691a1467`, #589 `2ec086a2f`, #577 `f5e5e9a00`, #668 `13eab8bab`, #590 `818efdbe5`, #560 `5a3231789`, #639 `91d3234cb`. Have what changed since the approval read before joining them.
+- **No place:** W6 (drawings). Its next work: the contract revisions of drawings (F-11).
+- **Open technical point:** ADR-0017 wants every signed document as PDF/A. The review sheet is, the stamped file is not. To be decided by the leader.
+
+**Decided on 2 January between 03:35 and 03:47:**
+
+- Staff documents: whoever may see document types may read the list of jobs, names only.
+- Permits to work: while a stop of a consultant or of the client side stands, no permit of the same type becomes active in an overlapping place, whoever holds it, and no acknowledgement gets round that (#551).
+- Drawings: "Latest drawings" on Home and on the project page lists only drawings with a revision the reader may open. The register stays visible to the whole project. A file name becomes a title only after the person has seen and confirmed it (W21).
+- Company accounts: every permission on the books needs the reader's own company; consultants get a finance role too; an entry is unique per source and event; a draft made from a document has locked figures (#738, #742).
 
 **State on 2 January, 03:35 (it goes before the block of 03:25 and all below).**
 
