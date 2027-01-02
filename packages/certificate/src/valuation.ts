@@ -73,7 +73,6 @@ export function valueCertificate(input: ValuationInput): Valuation {
     advanceRecoveredMinor,
     advanceOutstandingMinor: (input.advance?.paidMinor ?? 0n) - advanceRecoveredMinor,
     netValuationMinor,
-    netThisPeriodMinor:
-      netValuationMinor - notNegative(input.previouslyCertifiedMinor, 'previously certified'),
+    netThisPeriodMinor: netValuationMinor - input.previouslyCertifiedMinor,
   };
 }
