@@ -115,7 +115,7 @@ Under `/v1/projects/{projectId}/purchasing`. Lists are cursor-paginated, the cur
 | `GET`, `POST /requisitions`, `GET`, `PATCH /requisitions/{id}` | Edit in draft only. |
 | `POST /requisitions/{id}/submit`, `/approve`, `/return`, `/cancel`, `/close` | |
 | `GET`, `POST /orders`, `GET`, `PATCH /orders/{id}` | Prices per PU-5. |
-| `POST /orders/{id}/submit`, `/approve`, `/return`, `/issue`, `/cancel`, `/close`, `/waive-material-approval` | |
+| `POST /orders/{id}/submit`, `/approve`, `/return`, `/issue`, `/cancel`, `/close`, `/waive-material-approval`, `/link-receipt`, `/unlink-receipt` | |
 | `GET`, `POST`, `PATCH /suppliers`, `POST /suppliers/{id}/approve`, `/suspend` | |
 | `GET`, `POST /requisitions/{id}/quotations`, `GET /requisitions/{id}/comparison` | |
 | `GET`, `POST /orders/{id}/receipts`, `GET`, `POST /orders/{id}/invoices` | |
@@ -144,7 +144,8 @@ Every slice proves, with a test that fails when the guard is removed: another co
 | P-PURCH2 | The material hold (PU-9): the submittal of an order line, the waiver by the approver, the check at issue. The link to document control is a platform port, so an installation without it keeps every line held. | P-PURCH1 |
 | P-PURCH2b | Quotations and comparison; attachments of both. Closing a requisition or an order. | P-PURCH1, private attachments |
 | P-PURCH3 | Screens of requisition, order, suppliers, comparison. | P-PURCH1 |
-| P-PURCH4 | Receipt against the order and returns. | P-PURCH1, L61-DELIV |
+| P-PURCH4 | Receipt against the order: links from delivery-log lines to order lines, quantities read from the log, one delivery line counted once, refused goods left out, no cancellation while receipts stand. | P-PURCH1, L61-DELIV |
+| P-PURCH4b | Returns, recorded on the delivery line by the delivery log. | P-PURCH4 |
 | P-PURCH5 | Supplier invoice and three-way match. | P-PURCH4 |
 | P-PURCH6 | Approval tiers by value, reminders, My Work. | P-PURCH1 |
 | P-PURCH7 | Approved sample link, stock by place. | sample register, L61-DELIV |
