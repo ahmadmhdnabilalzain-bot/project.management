@@ -21,6 +21,12 @@ export const PROBLEM_CODES = {
   invitationAlreadyAnswered: 'INVITATION_ALREADY_ANSWERED',
   /** 422: the bid deadline of the tender has passed, by the database clock. */
   bidDeadlinePassed: 'BID_DEADLINE_PASSED',
+  /** 422: a company acknowledges its invitation before it submits a bid. */
+  bidderNotEligible: 'BIDDER_NOT_ELIGIBLE',
+  /** 422: the bid lacks a price, a reason for no price or an answer; the fields name which. */
+  bidIncomplete: 'BID_INCOMPLETE',
+  /** 422: the tender asks for a bid security and the bid states none. */
+  bidSecurityMissing: 'BID_SECURITY_MISSING',
   /** 422: something an issue needs is missing from the tender; the fields name what. */
   tenderPackageEmpty: 'TENDER_PACKAGE_EMPTY',
   /** 422: a drawing revision that is not published as issued for tender. */

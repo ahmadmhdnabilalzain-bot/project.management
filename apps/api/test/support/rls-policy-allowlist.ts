@@ -288,6 +288,78 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       "RULINGS §3, tender design 5.3: `answer_bidder_invitation` records an answer within the transaction tenant, on the caller company's own row.",
   },
+  'public.bids.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      "Tender design 4.5: an invited company reads its own bid and envelopes, never another company's. Tested in tendering-sealed-bid-database.integration.test.ts.",
+  },
+  'public.bids.definer_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.bids.definer_insert': {
+    roles: ['pm_seal'],
+    command: 'INSERT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.bids.definer_write': {
+    roles: ['pm_seal'],
+    command: 'UPDATE',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.bid_envelopes.bidder_scope': {
+    roles: ['pm_bidder'],
+    command: 'SELECT',
+    reason:
+      "Tender design 4.5: an invited company reads its own bid and envelopes, never another company's. Tested in tendering-sealed-bid-database.integration.test.ts.",
+  },
+  'public.bid_envelopes.definer_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.bid_envelopes.definer_insert': {
+    roles: ['pm_seal'],
+    command: 'INSERT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.bid_envelopes.definer_write': {
+    roles: ['pm_seal'],
+    command: 'UPDATE',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.tenders.seal_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.tender_invitations.seal_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.tender_issues.seal_read': {
+    roles: ['pm_seal'],
+    command: 'SELECT',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
+  'public.tenders.seal_lock': {
+    roles: ['pm_seal'],
+    command: 'UPDATE',
+    reason:
+      'Tender design 4.5: the NOLOGIN owner of the sealing functions reaches one tender of the transaction, and no request switches to it. Tested in tendering-sealed-bid-database.integration.test.ts.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',

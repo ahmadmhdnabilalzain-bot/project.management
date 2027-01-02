@@ -74,6 +74,8 @@ export const ownerTender = (
 
 export async function provisionTenderWorld(
   stage: 'design' | 'construction' = 'construction',
+  /** More of the application's configuration, for a test that needs it. */
+  env: Record<string, string> = {},
 ): Promise<TenderWorld> {
   const fixture = await startMigratedPostgres();
   const database = fixture.createAppDatabase(4);
@@ -98,7 +100,7 @@ export async function provisionTenderWorld(
   const people = seatsOn(run, TENANT);
   const logLines: string[] = [];
   const logs = { write: (line: string) => void logLines.push(line) };
-  const app = await startAuthApp({ LOG_LEVEL: 'debug' }, logs, database);
+  const app = await startAuthApp({ LOG_LEVEL: 'debug', ...env }, logs, database);
   const seated: Partial<Record<CastKey, Person>> = {};
   for (const [key, [partyType, roleKey]] of Object.entries(CAST) as [
     CastKey,

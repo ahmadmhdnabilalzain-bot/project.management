@@ -16,10 +16,12 @@ import {
 import { drawingRevisions } from '../../../../modules/document-control/register/drawings.schema.js';
 import { inList, tenantIdColumn } from '../common.js';
 import { organisations } from '../organisations.js';
+import { currentPartyOrgId } from '../current-scope.js';
 import { currentTenantId } from '../current-tenant.js';
 import { users } from '../users.js';
 import { bidderReadsOwnInvitation, bidderReadsPart } from './bidder-policies.js';
-import { participantIn, scoped, tenders } from './tenders.js';
+import { tenderChildPolicies } from './tender-child-policies.js';
+import { tenders } from './tenders.js';
 
 export const CRITERION_KINDS = ['technical', 'commercial'] as const;
 export const INVITATION_STATUSES = [
@@ -30,47 +32,19 @@ export const INVITATION_STATUSES = [
   'withdrawn_by_runner',
 ] as const;
 
-/**
- * The policies of a child record of a tender (class TND): the transaction's tenant and project, and
- * a membership on the tender. A suspended company reads; only an active one writes. Rows are
- * replaced as a set, so there is no update policy and no `UPDATE` grant.
- */
 const pmTenderParty = pgRole('pm_tender_party').existing();
+const pmSeal = pgRole('pm_seal').existing();
 
-const tenderChildPolicies = (table: {
+/** What the sealing functions read: one tender's rows, as the transaction names it. */
+const sealReads = (table: {
   readonly tenantId: Parameters<typeof sql>[1];
-  readonly projectId: Parameters<typeof sql>[1];
   readonly tenderId: Parameters<typeof sql>[1];
-}) => {
-  const member = (statuses: string) =>
-    sql`is_tender_member(${table.tenderId}) and ${participantIn(statuses)}`;
-  return [
-    pgPolicy('tenant_project_scope', {
-      for: 'all',
-      to: 'pm_app',
-      using: scoped(table),
-      withCheck: scoped(table),
-    }),
-    pgPolicy('tender_membership', {
-      as: 'restrictive',
-      for: 'select',
-      to: 'pm_app',
-      using: member(`'active', 'suspended'`),
-    }),
-    pgPolicy('tender_membership_insert', {
-      as: 'restrictive',
-      for: 'insert',
-      to: 'pm_app',
-      withCheck: member(`'active'`),
-    }),
-    pgPolicy('tender_membership_delete', {
-      as: 'restrictive',
-      for: 'delete',
-      to: 'pm_app',
-      using: member(`'active'`),
-    }),
-  ];
-};
+}) =>
+  pgPolicy('seal_read', {
+    for: 'select',
+    to: pmSeal,
+    using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid`,
+  });
 
 const ownColumns = () => ({
   id: uuid('id').primaryKey().defaultRandom(),
@@ -225,6 +199,11 @@ export const tenderInvitations = pgTable(
       to: pmTenderParty,
       using: sql`${table.tenantId} = ${currentTenantId}`,
     }),
+    pgPolicy('seal_read', {
+      for: 'select',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid and ${table.bidderOrgId} = ${currentPartyOrgId}`,
+    }),
   ],
 ).enableRLS();
 
@@ -289,6 +268,7 @@ export const tenderIssues = pgTable(
     check('tender_issues_issue_no_valid', sql`${table.issueNo} >= 0`),
     ...tenderChildPolicies(table),
     bidderReadsPart(table),
+    sealReads(table),
   ],
 ).enableRLS();
 

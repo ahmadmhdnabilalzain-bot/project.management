@@ -52,6 +52,44 @@ export const onlyCompanyAdministrator = (): DomainError =>
 export const bidDeadlinePassed = (): DomainError =>
   new DomainError(PROBLEM_CODES.bidDeadlinePassed, 422, 'The bid deadline has passed.');
 
+export const onlyCompanyAdministratorBids = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only your company’s administrator can work on its bid.',
+  );
+
+export const bidderNotEligible = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.bidderNotEligible,
+    422,
+    'Acknowledge the invitation before submitting a bid.',
+  );
+
+/** The bid moved between what the caller saw and this request. */
+export const bidChanged = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.staleVersion,
+    409,
+    'The bid has changed since you read it. Read it again.',
+  );
+
+export const bidNotSubmitted = (): DomainError =>
+  new DomainError(PROBLEM_CODES.conflict, 409, 'There is no submitted bid to withdraw.');
+
+export const bidSecurityMissing = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.bidSecurityMissing,
+    422,
+    'The tender asks for a bid security and the bid states none.',
+  );
+
+/** `paths` names the lines and answers that are missing: the bidder's own data. */
+export const bidIncomplete = (paths: readonly string[]): DomainError =>
+  new DomainError(PROBLEM_CODES.bidIncomplete, 422, 'The bid is incomplete.', {
+    fieldErrors: paths.map((path) => ({ path, message: 'Needed before the bid is submitted.' })),
+  });
+
 /** `missing` names what an issue still needs, as the fields of the tender. */
 export const packageIncomplete = (missing: readonly string[]): DomainError =>
   new DomainError(PROBLEM_CODES.tenderPackageEmpty, 422, 'The tender package is incomplete.', {

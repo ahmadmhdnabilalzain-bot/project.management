@@ -76,6 +76,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_tender_party,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_seal' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_seal_definer,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_chat' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_chat_definer,
     exists (
@@ -118,6 +122,7 @@ interface RuntimeRoleRow {
   is_identity_role: boolean;
   is_roster_definer: boolean;
   is_tender_party: boolean;
+  is_seal_definer: boolean;
   is_chat_definer: boolean;
   inherits_bidder: boolean;
   is_provisioning_definer: boolean;
@@ -147,6 +152,7 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_identity_role, 'is the identity lookup role or a member of it'],
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
   [(row) => row.is_tender_party, 'is the tender membership role or a member of it'],
+  [(row) => row.is_seal_definer, 'is the bid sealing role or a member of it'],
   [(row) => row.is_chat_definer, 'is the chat definer role or a member of it'],
   [
     (row) => row.inherits_bidder,

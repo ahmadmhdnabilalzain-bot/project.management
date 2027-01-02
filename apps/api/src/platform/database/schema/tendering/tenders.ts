@@ -35,6 +35,7 @@ export const CONTRACT_FORMS = ['fidic_red', 'fidic_yellow', 'fidic_silver_epc', 
 export const TENDER_PARTY_ROLES = ['employer', 'runner', 'pmc', 'pqs', 'evaluator'] as const;
 
 const pmTenderParty = pgRole('pm_tender_party').existing();
+const pmSeal = pgRole('pm_seal').existing();
 
 /** Milliseconds, as a list cursor carries them. */
 const stamped = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
@@ -172,6 +173,19 @@ export const tenders = pgTable(
       withCheck: sql`is_tender_member(${table.id}) and ${participantIn(`'active'`)}`,
     }),
     bidderReadsTender(table),
+    // The sealing functions lock the tender and read its deadline. An update policy is what
+    // `FOR UPDATE` needs; they change nothing.
+    pgPolicy('seal_read', {
+      for: 'select',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.id} = nullif(current_setting('app.tender_id', true), '')::uuid`,
+    }),
+    pgPolicy('seal_lock', {
+      for: 'update',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.id} = nullif(current_setting('app.tender_id', true), '')::uuid`,
+      withCheck: sql`false`,
+    }),
     // The definer functions of the bidder's routes; they choose the rows they answer with.
     pgPolicy('definer_read', {
       for: 'select',

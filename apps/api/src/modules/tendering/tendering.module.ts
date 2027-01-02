@@ -4,12 +4,18 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
+import { KEY_PORT } from '../../platform/crypto/crypto.tokens.js';
+import type { KeyPort } from '../../platform/crypto/key-port.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
+import { BidController } from './bidding/bid.controller.js';
+import { BidRepository } from './bidding/bid.repository.js';
+import { BidSeal } from './bidding/bid-seal.js';
+import { BidService } from './bidding/bid.service.js';
 import { BiddingController } from './bidding/bidding.controller.js';
 import { BiddingRepository } from './bidding/bidding.repository.js';
 import { InvitationAnswerService } from './bidding/invitation-answer.service.js';
@@ -42,9 +48,29 @@ import { TenderService } from './tendering.service.js';
     InvitationController,
     IssueController,
     BiddingController,
+    BidController,
   ],
   providers: [
     { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
+    {
+      provide: BidService,
+      inject: [Database, BiddingRepository, KEY_PORT, MoneyGuard, AuditWriter],
+      useFactory: (
+        database: Database,
+        tenders: BiddingRepository,
+        keys: KeyPort,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+      ): BidService =>
+        new BidService({
+          database,
+          repository: new BidRepository(),
+          tenders,
+          seal: new BidSeal(keys),
+          moneyGuard,
+          audit,
+        }),
+    },
     {
       provide: InvitationAnswerService,
       inject: [Database, BiddingRepository, AuditWriter],

@@ -59,3 +59,18 @@ export const bidderReadsPart = (
   read(
     sql`${bidderScope(table, table.tenderId)} and exists (select 1 from tenders t where t.tenant_id = ${table.tenantId} and t.id = ${table.tenderId})`,
   );
+
+/**
+ * A company's own bid and envelopes, and only where the tender itself is read: no policy ever shows
+ * a bidder another company's row.
+ */
+export const bidderReadsOwnRows = (
+  table: ScopedColumns & {
+    readonly tenderId: Parameters<typeof sql>[1];
+    readonly bidderOrgId: Parameters<typeof sql>[1];
+  },
+  ownOrgId: ReturnType<typeof sql>,
+) =>
+  read(
+    sql`${bidderScope(table, table.tenderId)} and ${table.bidderOrgId} = ${ownOrgId} and exists (select 1 from tenders t where t.tenant_id = ${table.tenantId} and t.id = ${table.tenderId})`,
+  );
