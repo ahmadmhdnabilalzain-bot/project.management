@@ -48,7 +48,9 @@ import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
 import {
   isEditableToc,
+  hasStanding,
   isWithdrawableToc,
+  mayDraft,
   mayWithdrawFor,
   takesCompletionDate,
   tocDetail,
@@ -79,7 +81,7 @@ export class TocService {
     await this.deps.access.require(tx, caller, 'toc:view');
     const context = await this.context(tx, caller);
     const rows = await repository.listTocs(tx, TOC_LIST_MAX);
-    return { data: rows.map((row) => tocView(row, context)) };
+    return { data: rows.map((row) => tocView(row, context)), mayCreate: mayDraft(rows, context) };
   }
 
   async get(tx: TenantTransaction, caller: HandoverCaller, id: string): Promise<TocDetail> {
@@ -101,7 +103,7 @@ export class TocService {
     // Of two companies creating at once, the second waits and is told, not refused by an index.
     await lockProjectGate(tx, { tenantId, projectId: caller.projectId, mode: 'exclusive' });
     const standing = await repository.listTocs(tx, TOC_LIST_MAX);
-    if (standing.some((row) => row.status !== 'withdrawn')) throw tocScopeOverlap();
+    if (hasStanding(standing)) throw tocScopeOverlap();
     const id = randomUUID();
     const { formatted } = await this.deps.numbering.allocateNumber(tx, {
       projectId: caller.projectId,

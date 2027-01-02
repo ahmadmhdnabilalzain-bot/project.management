@@ -48,6 +48,16 @@ export const mayWithdrawFor = (
 ): boolean =>
   organisationId === row.requesterOrgId ||
   (takesOver(organisationId) && !takesOver(row.requesterOrgId));
+/** One certificate is under way at a time. */
+export const hasStanding = (rows: readonly StoredToc[]): boolean =>
+  rows.some((row) => row.status !== 'withdrawn');
+
+/** Whether the caller may draft a certificate now: what the request itself is judged by. */
+export const mayDraft = (rows: readonly StoredToc[], context: TocViewContext): boolean =>
+  context.access.may(context.caller, 'toc:create') &&
+  context.takesOver(context.caller.principal.orgId) &&
+  !hasStanding(rows);
+
 export const takesCompletionDate = (row: StoredToc): boolean =>
   COMPLETION_OPEN.includes(row.status);
 
