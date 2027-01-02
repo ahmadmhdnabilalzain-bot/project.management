@@ -357,6 +357,13 @@ class CiTests(unittest.TestCase):
         self.assertIsNotNone(branches)
         self.assertIn('"release/**"', branches[1])
 
+    def test_the_drift_check_of_a_client_copy_has_no_condition(self) -> None:
+        # A condition such as "only where the manifest is" is passed by removing the manifest.
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        steps = re.split(r"^      - ", workflow, flags=re.MULTILINE)
+        (step,) = [step for step in steps if "scripts/release/run.py drift" in step]
+        self.assertNotRegex(step, r"(?m)^\s+if:")
+
     def test_a_commit_checked_by_two_runs_is_green_when_both_are(self) -> None:
         def answer(*conclusions: str):
             runs = [{"name": n, "conclusion": c} for n in github.REQUIRED_CHECKS for c in conclusions]

@@ -10,7 +10,8 @@ from pathlib import Path
 from release.errors import ReleaseError
 
 # `https://user:token@host/...` must never reach a terminal or a log.
-_LOGIN_IN_URL = re.compile(r"(?<=://)[^/@\s]+@")
+# Up to the last `@` of the host part: a password may hold one of its own.
+_LOGIN_IN_URL = re.compile(r"(?<=://)[^/\s]+@")
 
 
 def redact(text: str) -> str:
