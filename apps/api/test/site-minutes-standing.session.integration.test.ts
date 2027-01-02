@@ -208,6 +208,36 @@ describe('a suspended company that reads the minutes without being invited', () 
   });
 });
 
+describe('a company that does not take part', () => {
+  it('is_not_recorded_as_held_back_when_it_is_invited_and_has_not_joined', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const found = await meeting('DEVI');
+    await fixtureRun(`update participants set status = 'invited' where id = $1`, [
+      developer.person.participantId,
+    ]);
+
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(issued.withoutCopy.map((entry) => entry.organisationId)).not.toContain(orgId);
+  });
+
+  it('may_still_be_tagged_once_it_has_left_and_is_named_as_without_a_copy', async () => {
+    const gone = await party('main_contractor', 'project_manager');
+    const orgId = gone.person.organisationId;
+    const held = await meeting('TAGL');
+    await setStanding(gone, 'removed');
+
+    const issued = await issuedOf(held.id, [
+      note('About them', { visibility: 'restricted', taggedOrganisationIds: [orgId] }),
+    ]);
+
+    expect(issued.withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'left', mayGive: false }),
+    ]);
+  });
+});
+
 describe('the companies that were given no copy', () => {
   const rows = 'select organisation_id from meeting_minute_no_copies where minutes_id = ';
 
