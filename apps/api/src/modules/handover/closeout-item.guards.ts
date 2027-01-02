@@ -58,3 +58,18 @@ export function isRepair(
   if (reviewerOrgId === undefined || item.reviewerOrgId === null) return false;
   return !companies.mayReview(item.reviewerOrgId);
 }
+
+/** The titles as the change leaves them. An item keeps a title in at least one language. */
+export function titlesAfter(
+  item: { readonly titleEn: string | null; readonly titleAr: string | null },
+  fields: Pick<UpdateCloseoutItem, 'titleEn' | 'titleAr'>,
+): { titleEn: string | null; titleAr: string | null } {
+  const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
+  const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
+  if ((titleEn ?? titleAr) === null) {
+    throw new RequestValidationError([
+      { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
+    ]);
+  }
+  return { titleEn, titleAr };
+}

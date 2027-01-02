@@ -202,6 +202,12 @@ export const closeoutItem = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * The review of a round that never had one: submitted before items were reviewed, and withdrawn by
+ * the upgrade that added the review (`M15-2a`). No approval instance carries this id.
+ */
+export const NO_REVIEW_INSTANCE = '00000000-0000-0000-0000-000000000000';
+
 /** One submission. Only its outcome is ever written again (migration trigger). */
 export const closeoutItemRound = pgTable(
   'closeout_item_round',

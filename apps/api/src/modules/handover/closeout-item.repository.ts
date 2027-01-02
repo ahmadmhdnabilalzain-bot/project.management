@@ -7,6 +7,7 @@ import {
   closeoutItemDueChange,
   closeoutItemReopening,
   closeoutItemRound,
+  NO_REVIEW_INSTANCE,
   closeoutItemRoundFile,
 } from './persistence/schema.js';
 
@@ -119,7 +120,8 @@ export async function lastReviewInstance(
     .where(eq(closeoutItemRound.itemId, itemId))
     .orderBy(desc(closeoutItemRound.roundNo))
     .limit(1);
-  return row?.instanceId ?? null;
+  const instanceId = row?.instanceId;
+  return instanceId === undefined || instanceId === NO_REVIEW_INSTANCE ? null : instanceId;
 }
 
 export function reopeningsOf(tx: TenantTransaction, itemId: string) {

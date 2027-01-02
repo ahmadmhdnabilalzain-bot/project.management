@@ -1,5 +1,21 @@
-ALTER TABLE "closeout_item_round" ADD COLUMN "review_instance_id" uuid NOT NULL;--> statement-breakpoint
-ALTER TABLE "closeout_item_round" ADD COLUMN "review_cycle" integer NOT NULL;--> statement-breakpoint
+-- Rounds submitted before items were reviewed have no approval and nobody could decide them: they
+-- are closed undecided and their items go back to their providers, who submit them again.
+-- Rollback: drop closeout_due_request, closeout_item_reopening, closeout_waiver, the four triggers
+-- and their functions, closeout_item.waiver_id and the two review columns of closeout_item_round.
+-- Rounds the upgrade withdrew stay withdrawn unless they are set to 'pending' again first.
+ALTER TABLE "closeout_item_round" ADD COLUMN "review_instance_id" uuid;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" ADD COLUMN "review_cycle" integer;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" DROP CONSTRAINT "closeout_item_round_outcome_valid";--> statement-breakpoint
+ALTER TABLE "closeout_item_round" ADD CONSTRAINT "closeout_item_round_outcome_valid" CHECK ("closeout_item_round"."outcome" in ('pending', 'accepted', 'returned', 'withdrawn'));--> statement-breakpoint
+-- The owner of a table under forced row security sees no row unless it is lifted.
+ALTER TABLE "closeout_item" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+UPDATE "closeout_item" SET "status" = 'draft', "updated_at" = now() WHERE "status" = 'in_review';--> statement-breakpoint
+UPDATE "closeout_item_round" SET "review_instance_id" = '00000000-0000-0000-0000-000000000000', "review_cycle" = 0, "outcome" = 'withdrawn', "decided_at" = now() WHERE "review_instance_id" IS NULL;--> statement-breakpoint
+ALTER TABLE "closeout_item" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" ALTER COLUMN "review_instance_id" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "closeout_item_round" ALTER COLUMN "review_cycle" SET NOT NULL;--> statement-breakpoint
 CREATE TABLE "closeout_waiver" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
