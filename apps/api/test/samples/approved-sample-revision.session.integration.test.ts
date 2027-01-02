@@ -160,12 +160,27 @@ describe('revising an approved sample', () => {
     const listed = await entry(id);
     expect((await withdraw('resident', listed.id, listed.rowVersion)).statusCode).toBe(200);
     await commanded('engineer', id, 'revisions');
+    // The history still shows an approval; the register, which decides, has ended it.
+    expect((await submittal('engineer', id)).workMayProceed).toBe(false);
     await complete(id);
 
     const response = await command('engineer', id, 'submit');
 
     expect(response.statusCode, response.body).toBe(422);
     expect(codeOf(response)).toBe('APPROVED_SAMPLE_NOT_CURRENT');
+  });
+
+  it('says work may not proceed once another sample has replaced the one under revision', async () => {
+    const old = await answered();
+    await commanded('engineer', old, 'revisions');
+    expect((await submittal('engineer', old)).workMayProceed).toBe(true);
+
+    await answered('approved', { replacesSubmittalId: old });
+
+    expect(await submittal('engineer', old)).toMatchObject({
+      state: 'draft',
+      workMayProceed: false,
+    });
   });
 
   it('is saved and sent for a sample that had itself replaced another', async () => {

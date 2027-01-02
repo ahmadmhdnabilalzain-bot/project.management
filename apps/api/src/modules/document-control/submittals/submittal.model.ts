@@ -32,6 +32,8 @@ export interface SubmittalFileRecord extends Omit<SubmittalFile, 'drawing'> {
 
 /** A submittal with the latest revision the caller may read. */
 export interface Submittal {
+  /** A sample whose entry in the register of approved samples no longer stands. */
+  readonly approvalEnded: boolean;
   readonly id: string;
   readonly projectId: string;
   readonly ref: string | null;

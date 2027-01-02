@@ -9,6 +9,7 @@ import {
   type ReplacementReader,
   takesANewVersion,
 } from './register/replacement.js';
+import type { RegisterRepository } from './register/register.repository.js';
 import { badSampleReference, submitterNotResponsible } from './sample.errors.js';
 import type { SamplePublication } from './register/publication.js';
 import type { SampleRepository } from './sample.repository.js';
@@ -17,7 +18,7 @@ import type { Clock } from '../../platform/events/clock.js';
 export function sampleHooks(
   samples: SampleRepository,
   publication: Pick<SamplePublication, 'publish' | 'endOnRejection'>,
-  register: ReplacementReader,
+  register: ReplacementReader & Pick<RegisterRepository, 'endedAmong'>,
   clock: Clock,
 ): MaterialSamples {
   return {
@@ -48,6 +49,7 @@ export function sampleHooks(
     },
     publishApproved: (tx, { submittalId }) => publication.publish(tx, submittalId),
     approvalRejected: (tx, rejected) => publication.endOnRejection(tx, rejected),
+    endedApprovals: (tx, submittalIds) => register.endedAmong(tx, submittalIds),
     async revisionStarted(tx, started) {
       const previous = await samples.find(tx, started.previousRevisionId);
       if (previous === null) return;

@@ -1,6 +1,6 @@
 import type { ApprovedSample, ApprovedSampleQuery, ApprovedSampleVersion } from '@pm/contracts';
 import { APPROVED_SAMPLE_PAGE_SIZE } from '@pm/contracts';
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -78,6 +78,24 @@ export const attributesOf = (
 
 /** Reads and writes the register. Row security keeps it inside the tenant and project. */
 export class RegisterRepository {
+  /** Of these submittals, those whose entry is there and no longer current. */
+  async endedAmong(
+    tx: TenantTransaction,
+    submittalIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (submittalIds.length === 0) return new Set();
+    const rows = await tx
+      .select({ submittalId: approvedSamples.submittalId })
+      .from(approvedSamples)
+      .where(
+        and(
+          inArray(approvedSamples.submittalId, [...submittalIds]),
+          ne(approvedSamples.status, 'current'),
+        ),
+      );
+    return new Set(rows.map((row) => row.submittalId));
+  }
+
   async latestRejectedRevision(tx: TenantTransaction, submittalId: string): Promise<string | null> {
     const [row] = await tx
       .select({ id: submittalRevisions.id })

@@ -50,6 +50,15 @@ export interface MaterialSamples {
     tx: TenantTransaction,
     rejected: { readonly submittalId: string; readonly userId: string },
   ): Promise<void>;
+
+  /**
+   * Of these samples, those whose register entry no longer stands: withdrawn, replaced or ended.
+   * The history of their revisions alone would still show an approval.
+   */
+  endedApprovals(
+    tx: TenantTransaction,
+    submittalIds: readonly string[],
+  ): Promise<ReadonlySet<string>>;
 }
 
 /** With the module off, or nothing registered, a sample is an ordinary submittal. */
@@ -58,6 +67,7 @@ export const noMaterialSamples: MaterialSamples = {
   revisionStarted: () => Promise.resolve(),
   publishApproved: () => Promise.resolve(),
   approvalRejected: () => Promise.resolve(),
+  endedApprovals: () => Promise.resolve(new Set<string>()),
 };
 
 /** Where the samples module plugs itself in; document control never imports it. */
@@ -91,6 +101,13 @@ export class MaterialSamplesRegistry implements MaterialSamples {
     rejected: { readonly submittalId: string; readonly userId: string },
   ): Promise<void> {
     return this.registered.approvalRejected(tx, rejected);
+  }
+
+  endedApprovals(
+    tx: TenantTransaction,
+    submittalIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    return this.registered.endedApprovals(tx, submittalIds);
   }
 }
 
