@@ -89,7 +89,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   pour
   progress_report
   project_stage
-  ptw
   qr_code
   rate_buildup
   rcm

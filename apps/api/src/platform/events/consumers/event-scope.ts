@@ -50,6 +50,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'ncr.issued.v1': 'WSH',
   'ncr.closed.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
+  'ptw.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
   // A conversation's rows are read by its members only: ids only.
   'chat.message_posted.v1': 'MBR',

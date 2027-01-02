@@ -256,6 +256,16 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ptwPermits } from './permits.js';
+export {
+  projectHseLimits,
+  ptwChecks,
+  ptwConflictAcks,
+  ptwReadings,
+  ptwRenewals,
+  ptwStatusHistory,
+  ptwTeamMembers,
+} from './permit-records.js';
 export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,

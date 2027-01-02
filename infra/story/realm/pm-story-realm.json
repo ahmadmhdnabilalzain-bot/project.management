@@ -579,6 +579,118 @@
       ]
     },
     {
+      "id": "70000000-0000-4000-8000-000000000031",
+      "username": "permits.holder",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hani",
+      "lastName": "Saad",
+      "email": "permits.holder@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000032",
+      "username": "permits.issuer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Imad",
+      "lastName": "Sultan",
+      "email": "permits.issuer@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000033",
+      "username": "permits.authoriser",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amal",
+      "lastName": "Rashid",
+      "email": "permits.authoriser@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000034",
+      "username": "permits.adviser",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nora",
+      "lastName": "Jaber",
+      "email": "permits.adviser@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000035",
+      "username": "permits.reviewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dana",
+      "lastName": "Khalil",
+      "email": "permits.reviewer@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000036",
+      "username": "permits.client",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Faris",
+      "lastName": "Nabil",
+      "email": "permits.client@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000037",
+      "username": "permits.rival",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Rami",
+      "lastName": "Aziz",
+      "email": "permits.rival@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
       "username": "service-account-pm-identity-admin",
       "enabled": true,
       "serviceAccountClientId": "pm-identity-admin",

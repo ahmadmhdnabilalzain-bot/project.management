@@ -68,12 +68,13 @@ describe('recurring jobs', () => {
     expect(REGISTERED_JOBS.filter((job) => !declared.includes(job))).toEqual([]);
   });
 
-  // Both list what is due across companies. Claim reminders read the columns granted to the role
+  // All list what is due across companies. Claim reminders read the columns granted to the role
   // for them (ids, the scope, a date and a stage), never an amount.
   it('gives the pm_timer login to the jobs that list what is due, and to no other', () => {
     expect(REGISTERED_JOBS.filter((job) => job.usesTimerLogin).map((job) => job.name)).toEqual([
       'workflow.timer-sweep',
       'payment-claims.reminders',
+      'hse.permit-expiry',
     ]);
   });
 

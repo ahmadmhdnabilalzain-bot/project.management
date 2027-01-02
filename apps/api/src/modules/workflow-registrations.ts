@@ -8,6 +8,7 @@ import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
+import { buildPermitWorkflow, permitRegistration } from './hse/index.js';
 import {
   authorityWaiverRegistration,
   buildAuthorityWaiverWorkflow,
@@ -47,6 +48,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
+  permitRegistration(buildPermitWorkflow(new AuditWriter())),
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),

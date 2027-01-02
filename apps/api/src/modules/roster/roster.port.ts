@@ -37,6 +37,26 @@ export async function workerNames(
   return new Map(rows.map((row) => [row.id, row.fullName]));
 }
 
+/** For each of the holder's workers who is on the project's roster now: who employs them. */
+export async function rosterEmployers(
+  tx: TenantTransaction,
+  projectId: string,
+  workerIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (workerIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ workerId: projectPeople.workerId, employerOrgId: projectPeople.employerOrgId })
+    .from(projectPeople)
+    .where(
+      and(
+        eq(projectPeople.projectId, projectId),
+        ne(projectPeople.status, 'ended'),
+        inArray(projectPeople.workerId, [...workerIds]),
+      ),
+    );
+  return new Map(rows.map((row) => [row.workerId, row.employerOrgId]));
+}
+
 /** A worker of the caller who was assigned to the project on a day. */
 export interface ExpectedWorker {
   readonly workerId: string;

@@ -137,7 +137,7 @@ Indexes: `(tenant_id, project_id, status)`, `(tenant_id, project_id, location_no
 
 #### `ptw_readings` (WSH)
 
-`permit_id`, `renewal_id` NULL, `kind` (`oxygen`, `flammable`, `hydrogen_sulphide`, `carbon_monoxide`, `isolation_confirmed`, `energisation_approved`, `hot_work_area_cleared`), `value numeric(10,3) NULL`, `unit`, `instrument_ref text NULL`, `taken_at`, `taken_by uuid`, `within_limit boolean NOT NULL`, **computed by the server** from the value and the limit, never sent by the client. The limit is the **project's own configured limit** (`project_hse_limits`, WSH, below), never a hard-coded value. If no limit is configured, `within_limit` cannot be true and the check fails with `LIMIT_NOT_CONFIGURED` (R-31 style: the product never shows a threshold without a cited source). Attachments with role `gas_test_reading` and `isolation_certificate` back the entries.
+`permit_id`, `renewal_id` NULL, `kind` (`oxygen`, `flammable`, `hydrogen_sulphide`, `carbon_monoxide`, `isolation_confirmed`, `energisation_approved`, `hot_work_area_cleared`), `value numeric(10,3) NULL`, `unit`, `instrument_ref text NULL`, `taken_at`, `taken_by uuid`, `within_limit boolean NOT NULL`, **computed by the server** from the value and the limit, never sent by the client. The limit is the **project's own configured limit** (`project_hse_limits`, WSH, below), never a hard-coded value. A reading belongs to the place it was taken at: once a permit has one, its location is not changed (`PTW_PLACE_HAS_READINGS`) and another place needs a new permit. If no limit is configured, `within_limit` cannot be true and the check fails with `LIMIT_NOT_CONFIGURED` (R-31 style: the product never shows a threshold without a cited source). Attachments with role `gas_test_reading` and `isolation_certificate` back the entries.
 
 `project_hse_limits` (WSH): `limit_key` (for example `gas.oxygen.min`), `value numeric`, `unit`, `source_note text NOT NULL` (who set it and from what document), `set_by`, `set_at`. The platform ships the mechanism with no values (spec 04 §7 seeding policy for UNVERIFIED rules).
 
@@ -280,6 +280,35 @@ The refusal is `403 FORBIDDEN`, audited as `hse.sod_refused` with the rule key a
 #### 3.1.2 Lock order and races
 
 Every module command (suspend, lift, close, weather stop, accept, renew) and the expiry sweep takes `SELECT ... FOR UPDATE` on the **permit row first**, then the workflow instance (through the module's `lockRecord` hook, ADR-0014 D8 lock order), and **re-checks the status after the lock**, so a decision that lost a race gets its own `422` code and not a silent success. The sweep locks one permit at a time in `id` order and skips a row it cannot lock without waiting. Race tests in H3: suspend against authorise, expiry against renew, weather stop against accept, and two renewals on the same business day. Exactly one wins in each, and the loser gets `PTW_NOT_ACTIVE`, `PTW_NOT_ISSUED` or `STEP_NOT_OPEN` as the case is.
+
+#### 3.1.3 As built in M08-1a (rulings of the review)
+
+Where this differs from the tables above, this section holds.
+
+- **Stops.** A stopped permit is not closed. The consultant or the client side may put their own stop
+  on one a contractor stopped, and then only that side lifts it. Another contractor may stop a
+  contractor's permit, and the stopping company or a consultant lifts it.
+- **A consultant's or the client side's stop stands until it is lifted** (`stop_stands`, written by
+  the database alone). The end of the permit's time does not lift it: the permit stays suspended,
+  the sweep leaves it, it keeps holding back the kind of work at the place, and a lift after the end
+  writes it as expired. A contractor's own stop ends with its permit.
+- **An issued or authorised permit can be stopped** before it is taken over. Lifting gives it back
+  as it was.
+- **A stop holds back the kind of work.** While a stop of the consultant or the client side stands,
+  no other permit of that type is sent or goes to work in an overlapping place, whoever holds it,
+  and no accepted overlap gets round it (`PTW_STOP_STANDS`, and `ptw_permit_stop_holds` in the
+  database). A renewal of a permit already running is not held back: that permit can be stopped
+  itself. Lifting such a stop is not held back by another one.
+- **Renewal** takes two people and needs no engine step in this slice: the holder's side asks for the
+  period (`POST …/renewal-request`, `ptw:edit`), and a person who neither asked nor holds the permit
+  approves the same period (`POST …/renew`, `ptw:renew`).
+- **Longest life.** Each type has `maxTotalDays`, 7 for all six, counted from `valid_from`. This is a
+  product default, not a legal value. After it a new permit is asked for
+  (`PTW_TOTAL_VALIDITY_EXCEEDED`).
+- **Gas limits.** The project's limits are set by the safety role (`ptw:suspend`, whole project) of a
+  company that hosts the project (`PUT …/hse-limits`). A contractor's authoriser may set only
+  stricter ones, for that company's own permits (`PUT …/hse-limits/own`). Readings and checks use the
+  stricter of the two.
 
 ### 3.2 Toolbox talk
 

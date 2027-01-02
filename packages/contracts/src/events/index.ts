@@ -3,6 +3,7 @@ import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-r
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
+import { ptwStatusChangedV1 } from './hse/ptw-status-changed.v1.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 import { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
@@ -53,6 +54,7 @@ import { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 import { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 
 export * from './canonical-json.js';
+export { ptwStatusChangedV1 } from './hse/ptw-status-changed.v1.js';
 export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
@@ -134,6 +136,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressAlertRunRecordedV1,
   authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
+  ptwStatusChangedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
