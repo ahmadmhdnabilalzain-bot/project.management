@@ -3,6 +3,8 @@ import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
+import { useNow } from '../../i18n/use-now';
+import { useDaysAway } from './days-away';
 import type { WorkGroup } from './work-groups';
 
 export interface RecordRowProps {
@@ -16,14 +18,27 @@ export interface RecordRowProps {
   readonly canOpen: boolean;
   /** Which record, and whatever else the list says of it. */
   readonly details: ReactNode;
+  /** Whether the row also counts the days to its date, or past it. */
+  readonly showsClock?: boolean;
 }
 
 /** The layout every list of records shares: what it is, then which one, then by when. */
-export function RecordRow({ id, group, dueAt, name, link, canOpen, details }: RecordRowProps) {
+export function RecordRow({
+  id,
+  group,
+  dueAt,
+  name,
+  link,
+  canOpen,
+  details,
+  showsClock,
+}: RecordRowProps) {
   const { t } = useTranslation('dashboard');
   const format = useFormatters();
   const detailsId = useId();
   const date = dueAt === null ? '' : format.date(new Date(dueAt));
+  const now = useNow();
+  const daysAway = useDaysAway();
 
   return (
     <li
@@ -57,6 +72,9 @@ export function RecordRow({ id, group, dueAt, name, link, canOpen, details }: Re
         {group === 'today' && <Badge tone="warning">{t('work.dueToday')}</Badge>}
         {group === 'upcoming' && <span>{t('updates.due', { date })}</span>}
         {group === 'undated' && <span className="text-text-muted">{t('work.noDueDate')}</span>}
+        {showsClock && dueAt !== null && group !== 'today' && (
+          <span className="ms-2 text-text-muted">{daysAway(new Date(dueAt), now)}</span>
+        )}
       </p>
     </li>
   );

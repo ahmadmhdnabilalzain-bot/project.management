@@ -3,8 +3,10 @@ import { type AppConfig, APP_CONFIG } from '../config/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import { CalendarService } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
+import { systemClock } from '../platform/events/clock.js';
 import { CursorSigner } from '../platform/http/cursor/signed-cursor.js';
 import { WIDGET_PROVIDERS, type WidgetProvider } from './dashboards/widget-provider.js';
+import { registerWidgets } from './document-control/index.js';
 import { NotificationFeed } from './platform/notifications/feed/notification-feed.js';
 import { MyWork } from './platform/notifications/my-work/my-work.service.js';
 import { workGate, workWidgets } from './platform/notifications/my-work/work-widgets.js';
@@ -40,6 +42,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         audit: AuditWriter,
       ): readonly WidgetProvider[] => [
         ...workWidgets(work, feed, workGate(config.database.poolMax)),
+        ...registerWidgets(database, systemClock),
         ...progressWidgetSources({ database, cursors, calendars, audit }),
       ],
     },

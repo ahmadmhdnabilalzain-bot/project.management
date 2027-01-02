@@ -72,7 +72,27 @@
     "reload": "Reload the page to see this part.",
     "emptyTitle": "Nothing is on your dashboard",
     "emptyBody": "Your role on this project has no dashboard parts.",
+    "approvalsEmpty": "Nothing waits for your approval",
     "noAccessTitle": "You have no dashboard on this project",
     "noAccessBody": "Your role on this project does not include it."
+  },
+  "register": {
+    "open": "Open",
+    "inReview": "In review",
+    "drawings": "Drawings",
+    "awaitingAnswer": "Awaiting an answer",
+    "clarification": "Clarification asked",
+    "answered": "Answered, not closed",
+    "overdue": "Past due",
+    "sentBack": "Sent back",
+    "approved": "Approved",
+    "reviewLate": "Review late",
+    "published": "With a published revision",
+    "inProgress": "With a revision in progress",
+    "noRfis": "No open requests",
+    "noSubmittals": "No submittals yet",
+    "noDrawings": "No drawings yet",
+    "openRegister": "Open the register",
+    "openOf": "Open the register: {{title}}"
   }
 }

@@ -10,7 +10,7 @@ import type { WidgetProvider, WidgetRequest } from '../../../dashboards/widget-p
 import type { NotificationFeed } from '../feed/notification-feed.js';
 import type { NotificationViewer } from '../ports.js';
 import { firstVisible } from './first-visible.js';
-import type { MyWork, MyWorkItem } from './my-work.service.js';
+import type { MyWork, MyWorkFilters, MyWorkItem } from './my-work.service.js';
 
 /** One more than the card lists, to know whether more of what the caller may see waits. */
 const WANTED = WORK_LIST_WIDGET_LIMIT + 1;
@@ -55,7 +55,7 @@ const card = <T extends MyWorkItem, R>(found: readonly T[], item: (one: T) => R)
 const PEOPLE_LIMIT = 50;
 const PERSON_LIMIT = WORK_LIST_TEXT_LIMITS.holder;
 
-/** W01 (what waits for me) and W02 (the ball in court), on one project. */
+/** W01 (what waits for me), W02 (the ball in court) and W32 (what I must approve). */
 export function workWidgets(
   work: MyWork,
   feed: NotificationFeed,
@@ -76,15 +76,19 @@ export function workWidgets(
         read(await viewer(request), request.projectId),
       ),
   });
-  return [
-    source('W01', async (who, project) => {
-      const mine = await firstVisible(
+  const mine = async (who: NotificationViewer, filters: MyWorkFilters) =>
+    card(
+      await firstVisible(
         WANTED,
-        (after, limit) => work.list(who, { project }, { limit, after }),
+        (after, limit) => work.list(who, filters, { limit, after }),
         (item) => item.id,
-      );
-      return card(mine, row);
-    }),
+      ),
+      row,
+    );
+  return [
+    source('W01', (who, project) => mine(who, { project })),
+    // The approval queue: the caller's own steps, in the order they fall due (design §2.3).
+    source('W32', (who, project) => mine(who, { project, stepsOnly: true })),
     source('W02', async (who, project): Promise<BallInCourtWidget> => {
       const court = await work.ballInCourt(who, project, WANTED);
       return card(court, (item) => ({

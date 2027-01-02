@@ -143,10 +143,10 @@ describe('the order and the choice of widgets', () => {
 
 describe('a widget with no source', () => {
   it('says so and carries no number', async () => {
-    const response = await widget('resident', 'W06');
+    const response = await widget('resident', 'W22');
 
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json()).toEqual({ widgetId: 'W06', widgetVersion: 1, status: 'not_built' });
+    expect(response.json()).toEqual({ widgetId: 'W22', widgetVersion: 1, status: 'not_built' });
   });
 });
 

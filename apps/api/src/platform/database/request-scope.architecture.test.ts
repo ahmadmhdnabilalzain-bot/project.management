@@ -315,6 +315,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/forms/submissions/submission.service.ts',
   'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
+  // The dashboard widgets that read tables: the principal's organisation on the route's project, as
+  // the screens of those records bind it; it reads, and writes nothing.
+  'modules/dashboards/scoped-widget.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -492,6 +495,8 @@ const PARTY_BINDING_FILES = [
   'modules/forms/submissions/share-on-activation.consumer.ts',
   'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Binds the organisation of the principal for a dashboard widget, never one from the request.
+  'modules/dashboards/scoped-widget.ts',
 ];
 
 /**

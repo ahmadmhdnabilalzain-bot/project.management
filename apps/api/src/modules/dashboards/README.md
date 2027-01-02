@@ -52,3 +52,15 @@ There is no cache yet. Every answer is read live.
 landing page is that list minus every widget the caller may not open (`widget-access.ts`). A
 party type without a template gets an empty page. Stored view preferences (hide, reorder,
 filters) are not built: they need the per-person row security that RULINGS §8 asks for.
+
+## Register widgets (W05, W06, W27) and the approval queue (W32)
+
+Each is counted live, by the module that owns the records, in the caller's own request scope, and
+narrowed by the same view rule as that register's list. The design's class R (a stored count) is not
+used: with 5,000 records an answer takes under 100 ms, and a stored count would need one per reader
+to honour row security. W32 is My Work without the work that modules add themselves: only steps of
+the approval engine.
+
+A widget that shows more than its register is a fault. To check one, compare its figures with the
+list route of the register as the same person; `dashboards.registers.session.integration.test.ts`
+does this for each party.

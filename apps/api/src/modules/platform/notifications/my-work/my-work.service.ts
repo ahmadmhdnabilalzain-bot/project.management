@@ -32,6 +32,8 @@ export interface MyWorkFilters {
   readonly recordType?: string | undefined;
   readonly overdueOnly?: boolean;
   readonly dueBy?: string | undefined;
+  /** Only steps of the approval engine: nothing a module adds as work of its own. */
+  readonly stepsOnly?: boolean;
 }
 
 export interface MyWorkItem {
@@ -270,9 +272,9 @@ export class MyWork {
     const dueBy = [filters.dueBy, filters.overdueOnly ? now.toISOString() : undefined]
       .filter((at) => at !== undefined)
       .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-    const sources = this.deps.workSources.filter((source) =>
-      recordTypes.includes(source.recordType),
-    );
+    const sources = filters.stepsOnly
+      ? []
+      : this.deps.workSources.filter((source) => recordTypes.includes(source.recordType));
     const found: WorkCandidate[] = [];
     for (const seat of await this.seats(viewer, filters.project)) {
       await this.deps.database.withScope(seat.scope, async (tx) => {

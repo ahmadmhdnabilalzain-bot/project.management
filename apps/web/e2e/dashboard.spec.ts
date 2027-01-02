@@ -23,7 +23,9 @@ test('the dashboard is reached from the menu and leads to a record by keyboard',
   const [left, right] = [await mine.boundingBox(), await court.boundingBox()];
   expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
   // A widget that is not built is not on the page.
-  await expect(page.getByText('Submittals status')).toHaveCount(0);
+  await expect(page.getByText('Meetings and actions')).toHaveCount(0);
+  const drawings = page.getByRole('region', { name: 'Drawing register status' });
+  await expect(drawings.getByText('1,284')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 
   await mine.getByRole('link', { name: 'Review: Lobby floor stone' }).focus();
@@ -43,6 +45,7 @@ test('on a phone, in Arabic, the cards stand one under the other and nothing is 
   const mine = page.getByRole('region', { name: 'أعمالي' });
   const court = page.getByRole('region', { name: 'الطرف المسؤول عن الإجراء التالي' });
   await expect(court.getByText('Chilled water pipe supports')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'طلبات المعلومات المفتوحة' })).toContainText('7');
   const [first, second] = [await mine.boundingBox(), await court.boundingBox()];
   expect(second?.y).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
   expect(await outsideTheViewport(page)).toEqual([]);

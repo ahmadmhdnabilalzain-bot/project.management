@@ -6,21 +6,16 @@ import {
   type WorkListWidget,
 } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
-import { useLanguage } from '../../i18n/use-language';
 import { useNow } from '../../i18n/use-now';
-import { logger } from '../../observability/logger';
-import { useSignedInUser } from '../auth/session-context';
 import { useOpensScreen } from '../notifications/opens-screen';
 import { CourtRow } from './court-row';
 import { groupOf } from './work-groups';
+import { unreadFrame, useCardData } from './widget-state';
 import { WorkRow } from './work-row';
-import { useWidgetFreshness } from './widget-freshness';
-import { useWidgetData } from './widget-queries';
 
-/** What differs between the two lists of work. */
+/** What differs between the lists of work. */
 const WORK_LISTS = {
   W01: {
     schema: workListWidgetSchema,
@@ -33,6 +28,13 @@ const WORK_LISTS = {
     empty: 'board.courtEmpty',
     waitsForReader: false,
     allAt: undefined,
+  },
+  // The approval queue: the reader's own steps, each with how long is left.
+  W32: {
+    schema: workListWidgetSchema,
+    empty: 'board.approvalsEmpty',
+    waitsForReader: true,
+    allAt: '/my-work',
   },
 } as const;
 
@@ -50,47 +52,24 @@ export interface WorkListWidgetCardProps {
   readonly projectId: string;
 }
 
-/** My Work, or who holds each open record. It loads, fails and is tried again on its own. */
+/** My Work, who holds each open record, or what waits for an approval. */
 export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProps) {
   const { t } = useTranslation('dashboard');
-  const language = useLanguage();
   const now = useNow();
   const opensScreen = useOpensScreen();
-  const read = useWidgetData(useSignedInUser(), projectId, widget.id, language);
-  const freshness = useWidgetFreshness(read);
   const { schema, empty, waitsForReader, allAt } = WORK_LISTS[widget.id];
-  const title = widget.title[language];
-  const retry = () => void read.retry();
+  const card = useCardData<WorkListWidget | BallInCourtWidget>(widget, projectId, schema);
+  const { data: list, title } = card;
 
-  // The server held the answer against this schema; the type is all that is taken from it here.
-  const parsed = read.data?.status === 'ready' ? schema.safeParse(read.data.data) : undefined;
-  const list: WorkListWidget | BallInCourtWidget | undefined = parsed?.data;
-  const mismatch = parsed?.success === false;
-  useEffect(() => {
-    if (mismatch) logger.error('A widget answer does not match its schema.', { widget: widget.id });
-  }, [mismatch, widget.id]);
-
-  if (!list) {
-    return read.isPending ? (
-      <WidgetFrame title={title} status="loading" loadingLabel={t('board.loading', { title })} />
-    ) : (
-      <WidgetFrame
-        title={title}
-        status="error"
-        errorTitle={t('board.widgetFailed')}
-        {...(read.error ? { error: read.error } : {})}
-        onRetry={retry}
-      />
-    );
-  }
+  if (!list) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (list.items.length === 0) {
     return (
       <WidgetFrame
         title={title}
         status="empty"
         emptyTitle={t(empty)}
-        onRetry={retry}
-        {...(read.isError && freshness ? { freshness } : {})}
+        onRetry={card.retry}
+        {...card.failedRefresh}
       />
     );
   }
@@ -100,8 +79,8 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
       title={title}
       status="ready"
       isWaiting={waitsForReader}
-      onRetry={retry}
-      {...(freshness ? { freshness } : {})}
+      onRetry={card.retry}
+      {...card.freshness}
     >
       <div className="@container">
         <ul>
@@ -123,6 +102,7 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
                     deepLink: item.link,
                   },
                 }}
+                showsClock={widget.id === 'W32'}
                 {...shown}
               />
             );
