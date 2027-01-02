@@ -527,3 +527,14 @@ describe('the place and trade filters', () => {
     expect(await listed(`locationId=${randomUUID()}`)).toEqual([]);
   });
 });
+
+describe('the words of the list filter', () => {
+  it('are refused with a NUL character, which the database cannot take', async () => {
+    asRole(main);
+
+    const response = await app.inject({ method: 'GET', url: `${BASE}/blockers?q=ab%00cd` });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<{ code: string }>().code).toBe('VALIDATION_FAILED');
+  });
+});
