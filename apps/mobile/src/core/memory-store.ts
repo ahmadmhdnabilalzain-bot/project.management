@@ -1,4 +1,4 @@
-import type { Store } from './ports.js';
+import type { Store } from './ports';
 
 /** For tests, and the base of the web walk's store. */
 export class MemoryStore implements Store {

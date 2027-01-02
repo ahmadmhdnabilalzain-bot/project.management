@@ -56,42 +56,46 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const [services, setServices] = useState<Services | null>(null);
   const [me, setMe] = useState<MobileMe | null>(null);
 
-  const load = useCallback(async (current: Services) => {
-    // Nobody's name or projects stay on screen once the sign-in has ended.
-    const signedOut = () => {
-      setMe(null);
-      setPhase('sign-in');
-    };
-    if (!(await current.session.isSignedIn())) {
-      signedOut();
-      return;
-    }
-    current.api.company = await current.store.read(COMPANY_KEY);
-    try {
-      const read = await readThrough(
-        { store: current.store, now: Date.now },
-        'me',
-        mobileMeSchema,
-        () => current.api.call('/v1/mobile/me', mobileMeSchema),
-      );
-      const { userId, organisationId } = read.value;
-      await claim(current.store, `${userId}:${organisationId ?? 'none'}`);
-      setMe(read.value);
-      setPhase('ready');
-    } catch (error) {
-      // No signal and nothing kept, the sign-in ended, or the server refused this person.
-      warn('The person could not be loaded', error);
-      signedOut();
-    }
+  // Nobody's name or projects stay on screen once the sign-in has ended.
+  const signedOut = useCallback(() => {
+    setMe(null);
+    setPhase('sign-in');
   }, []);
+
+  const load = useCallback(
+    async (current: Services) => {
+      if (!(await current.session.isSignedIn())) {
+        signedOut();
+        return;
+      }
+      current.api.company = await current.store.read(COMPANY_KEY);
+      try {
+        const read = await readThrough(
+          { store: current.store, now: Date.now },
+          'me',
+          mobileMeSchema,
+          () => current.api.call('/v1/mobile/me', mobileMeSchema),
+        );
+        const { userId, organisationId } = read.value;
+        await claim(current.store, `${userId}:${organisationId ?? 'none'}`);
+        setMe(read.value);
+        setPhase('ready');
+      } catch (error) {
+        // No signal and nothing kept, the sign-in ended, or the server refused this person.
+        warn('The person could not be loaded', error);
+        signedOut();
+      }
+    },
+    [signedOut],
+  );
 
   const start = useCallback(
     async (installation: Installation) => {
-      const created = await createServices(installation);
+      const created = await createServices(installation, signedOut);
       setServices(created);
       await load(created);
     },
-    [load],
+    [load, signedOut],
   );
 
   useEffect(() => {

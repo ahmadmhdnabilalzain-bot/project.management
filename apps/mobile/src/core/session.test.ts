@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { MemoryStore } from './memory-store.js';
-import { namespaced } from './namespaced.js';
-import { OfflineError, Session, SignedOutError } from './session.js';
-import { fakeFetch, INSTALLATION, json } from './testing.js';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryStore } from './memory-store';
+import { namespaced } from './namespaced';
+import { OfflineError, Session, SignedOutError, WrongAddressError } from './session';
+import { accessTokenFor, fakeFetch, INSTALLATION, json } from './testing';
 
 function setUp(answer: () => Response | null) {
   const secrets = new MemoryStore();
@@ -21,7 +21,7 @@ let issued = 0;
 const tokens = () => {
   issued += 1;
   return json({
-    access_token: `a${String(issued)}`,
+    access_token: accessTokenFor(`a${String(issued)}`),
     refresh_token: `r${String(issued)}`,
     expires_in: 300,
   });
@@ -53,6 +53,41 @@ describe('the sign-in of an installation', () => {
     expect(new URLSearchParams(calls[0]?.body).get('client_id')).toBe('pm-mobile');
     expect(await secrets.keys('')).toEqual(['refresh-token']);
     expect(await session.isSignedIn()).toBe(true);
+  });
+
+  it('keeps nothing of a token that does not name the address it connected to', async () => {
+    const ended = vi.fn();
+    const secrets = new MemoryStore();
+    const session = new Session({
+      installation: { ...INSTALLATION, origin: 'https://false.example.test' },
+      secrets,
+      fetch: fakeFetch(tokens).fetch,
+      now: () => 0,
+      ended,
+    });
+
+    await expect(
+      session.redeem({ code: 'c', codeVerifier: 'v', redirectUri: 'app:/callback' }),
+    ).rejects.toBeInstanceOf(WrongAddressError);
+    expect(await secrets.keys('')).toEqual([]);
+    expect(ended).toHaveBeenCalled();
+  });
+
+  it('says when a sign-in ends, whoever ends it', async () => {
+    const ended = vi.fn();
+    const secrets = new MemoryStore();
+    await secrets.write('refresh-token', 'r0');
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch: fakeFetch(() => json({ error: 'invalid_grant' }, 400)).fetch,
+      now: () => 0,
+      ended,
+    });
+
+    await expect(session.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes once for calls made together, and only near the end of a token', async () => {

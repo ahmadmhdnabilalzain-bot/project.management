@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { Installation } from './installation.js';
-import type { Clock, Fetch, Store } from './ports.js';
+import { isFor } from './audience';
+import type { Installation } from './installation';
+import type { Clock, Fetch, Store } from './ports';
 
 const REFRESH_KEY = 'refresh-token';
 /** A token this close to its end is replaced before it is used. */
@@ -16,6 +17,14 @@ export class SignedOutError extends Error {
   constructor() {
     super('The sign-in has ended.');
     this.name = 'SignedOutError';
+  }
+}
+
+export class WrongAddressError extends SignedOutError {
+  constructor() {
+    super();
+    this.message = 'The sign-in server does not know this address as its installation.';
+    this.name = 'WrongAddressError';
   }
 }
 
@@ -42,6 +51,8 @@ export class Session {
       readonly secrets: Store;
       readonly fetch: Fetch;
       readonly now: Clock;
+      /** Called whenever the sign-in ends, so that nothing signed in stays on screen. */
+      readonly ended?: () => void;
     },
   ) {}
 
@@ -101,6 +112,11 @@ export class Session {
     if (asOf !== this.ended) throw new SignedOutError();
     // Anything else may pass: the refresh token is kept.
     if (!response.ok || !parsed.success) throw new OfflineError();
+    // Before anything is kept or sent: this token must be meant for the address in use.
+    if (!isFor(parsed.data.access_token, installation.origin)) {
+      await this.end();
+      throw new WrongAddressError();
+    }
     await secrets.write(REFRESH_KEY, parsed.data.refresh_token);
     // Signed out while the keystore was writing.
     if (this.endedSince(asOf)) {
@@ -124,5 +140,6 @@ export class Session {
     this.ended += 1;
     this.access = null;
     await this.deps.secrets.remove(REFRESH_KEY);
+    this.deps.ended?.();
   }
 }

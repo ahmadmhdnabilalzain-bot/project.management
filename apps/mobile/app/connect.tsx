@@ -35,6 +35,10 @@ export default function Connect() {
       <Screen>
         <Words kind="title">{t('confirmTitle')}</Words>
         <Words kind="display">{new URL(found.origin).host}</Words>
+        <Words
+          kind="note"
+          tone="textMuted"
+        >{`${t('signInAt')} ${new URL(found.issuer).host}`}</Words>
         <Button label={t('confirm')} onPress={() => void confirm(found)} />
         <Button
           quiet

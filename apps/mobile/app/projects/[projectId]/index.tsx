@@ -26,6 +26,11 @@ export default function Project() {
     }, [drawings, projectId]),
   );
 
+  // Only a published sheet can be looked at.
+  const sheets =
+    register.state === 'ready'
+      ? register.value.data.filter((one) => one.currentRevision !== null)
+      : [];
   const project = signedIn?.me.projects.find((one) => one.projectId === projectId);
   const open = (drawingId: string) => {
     router.push({ pathname: '/drawings/[drawingId]', params: { drawingId, projectId } });
@@ -57,26 +62,21 @@ export default function Project() {
       )}
       <Section title={t('drawings')}>
         <Freshness loaded={register} />
-        {register.state === 'ready' && register.value.data.length === 0 ? (
+        {register.state === 'ready' && sheets.length === 0 ? (
           <Words tone="textMuted">{t('noDrawings')}</Words>
         ) : null}
-        {register.state === 'ready'
-          ? register.value.data.map((one) => (
-              <Row
-                key={one.id}
-                title={`${one.ref} · ${one.currentRevision?.code ?? '—'}`}
-                note={
-                  (language === 'ar' ? one.titleAr : one.titleEn) ??
-                  one.titleEn ??
-                  one.titleAr ??
-                  ''
-                }
-                onPress={() => {
-                  open(one.id);
-                }}
-              />
-            ))
-          : null}
+        {sheets.map((one) => (
+          <Row
+            key={one.id}
+            title={`${one.ref} · ${one.currentRevision?.code ?? ''}`}
+            note={
+              (language === 'ar' ? one.titleAr : one.titleEn) ?? one.titleEn ?? one.titleAr ?? ''
+            }
+            onPress={() => {
+              open(one.id);
+            }}
+          />
+        ))}
       </Section>
     </Screen>
   );

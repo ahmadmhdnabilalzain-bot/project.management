@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Api } from './api.js';
-import { Drawings } from './drawings.js';
-import { MemoryStore } from './memory-store.js';
-import { DAY_MS } from './ports.js';
-import { Session } from './session.js';
-import { type Call, fakeFetch, INSTALLATION, json } from './testing.js';
+import { Api } from './api';
+import { Drawings } from './drawings';
+import { MemoryStore } from './memory-store';
+import { DAY_MS } from './ports';
+import { Session } from './session';
+import { accessTokenFor, type Call, fakeFetch, INSTALLATION, json } from './testing';
 
 const PROJECT = randomUUID();
 const DRAWING = randomUUID();
@@ -44,7 +44,7 @@ async function setUp() {
   const server: Server = { current: [OLD, 'C01'] };
   const answer = (call: Call): Response | null => {
     if (call.url.includes('/openid-connect/')) {
-      return json({ access_token: 'a', refresh_token: 'r', expires_in: 300 });
+      return json({ access_token: accessTokenFor('a'), refresh_token: 'r', expires_in: 300 });
     }
     if (call.url.includes('/file?')) {
       if (server.link !== undefined) return server.link;

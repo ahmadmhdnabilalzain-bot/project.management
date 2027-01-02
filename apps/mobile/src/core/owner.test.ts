@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore } from './memory-store.js';
-import { claim } from './owner.js';
+import { MemoryStore } from './memory-store';
+import { claim } from './owner';
 
 async function filled() {
   const store = new MemoryStore();

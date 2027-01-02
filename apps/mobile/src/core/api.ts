@@ -1,7 +1,7 @@
 import { ACTING_AS_HEADER } from '@pm/contracts';
-import type { Installation } from './installation.js';
-import type { Fetch } from './ports.js';
-import { OfflineError, type Session } from './session.js';
+import type { Installation } from './installation';
+import type { Fetch } from './ports';
+import { OfflineError, type Session } from './session';
 
 /** The server answered, and said no. */
 export class ApiError extends Error {
@@ -51,7 +51,8 @@ export class Api {
     };
     if (this.company !== null) headers['x-pm-company'] = this.company;
     if (request.actingAs !== undefined) headers[ACTING_AS_HEADER] = request.actingAs;
-    if (request.idempotencyKey !== undefined) headers['idempotency-key'] = request.idempotencyKey;
+    if (request.idempotencyKey !== undefined)
+      headers['idempotency-key'] = `"${request.idempotencyKey}"`;
     if (request.body !== undefined) headers['content-type'] = 'application/json';
     let response: Response;
     try {

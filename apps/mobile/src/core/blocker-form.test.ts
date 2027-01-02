@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { type BlockerForm, EMPTY_FORM, toRequest } from './blocker-form.js';
+import { type BlockerForm, EMPTY_FORM, toRequest } from './blocker-form';
 
 const context = { clientId: randomUUID(), blockedOrgId: randomUUID(), language: 'en' as const };
 const full: BlockerForm = {

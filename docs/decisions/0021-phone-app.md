@@ -18,12 +18,15 @@ PKCE in the system browser; our own small queue for unsent work, not a database 
 
 - **Bearer path** as ADR-0011 D8: signature, issuer, expiry, algorithm list, audience `pm-api`,
   authorised party `pm-mobile`; the web's client is rejected. Identity, company, seat and roles are
-  read from the database on every request, as for a session. Audit entries say `bearer` and the client.
+  read from the database on every request, as for a session. Audit entries are to say `bearer` and the client; they do not yet.
 - **Keycloak client `pm-mobile`:** public, code flow with PKCE S256, no direct grants, the
   private-use redirect `com.mubinflow.projects:/callback`.
 - **Long sign-in:** `offline_access` for this client only, idle limit 7 days, absolute 30 days, so a
   week underground does not end the session. Access tokens stay short. ADR-0011 rejected offline
   tokens for the web, where nothing needs them; this does not change the web.
+- **The token is bound to the address.** The app sends a token only to an address its audience names
+  (a mapper on each installation's `pm-mobile` client), so a false installation that names a true
+  sign-in server receives nothing.
 - **Off by default.** The discovery route and the bearer client work only where the installation has
   turned phones on.
 - **Offline:** read copies plus a queue of operations with ids chosen by the phone. The server decides;

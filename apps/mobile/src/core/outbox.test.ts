@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { ACTING_AS_HEADER, type RaiseBlockerRequest } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { Api } from './api.js';
-import { MemoryStore } from './memory-store.js';
-import { LIMITS, Outbox } from './outbox.js';
-import { DAY_MS } from './ports.js';
-import { Session } from './session.js';
-import { type Call, fakeFetch, INSTALLATION, json } from './testing.js';
+import { Api } from './api';
+import { MemoryStore } from './memory-store';
+import { LIMITS, Outbox } from './outbox';
+import { DAY_MS } from './ports';
+import { Session } from './session';
+import { accessTokenFor, type Call, fakeFetch, INSTALLATION, json } from './testing';
 
 const PROJECT = randomUUID();
 const ME = `${randomUUID()}:${randomUUID()}`;
@@ -45,7 +45,7 @@ function server(override: (call: Call) => Response | null | undefined = () => un
     const special = override(call);
     if (special !== undefined) return special;
     if (call.url.includes('/openid-connect/')) {
-      return json({ access_token: 'a', refresh_token: 'r', expires_in: 300 });
+      return json({ access_token: accessTokenFor('a'), refresh_token: 'r', expires_in: 300 });
     }
     if (call.url.endsWith('/blockers')) {
       return json({ blockerId, ref: 'BLK-1', created: true }, 201);
@@ -177,6 +177,8 @@ describe('unsent work', () => {
     // The interrupted photo is asked for again under the same key.
     expect(keys[0]).toBe(keys[1]);
     expect(new Set(keys).size).toBe(2);
+    // Quoted, as the server reads it (docs/api/conventions.md 4.1).
+    expect(keys[0]).toMatch(/^"[A-Za-z0-9._~-]{8,64}"$/);
   });
 
   it('runs once when started twice', async () => {

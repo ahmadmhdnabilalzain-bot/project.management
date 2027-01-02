@@ -1,4 +1,4 @@
-import type { Store } from './ports.js';
+import type { Store } from './ports';
 
 const OWNER_KEY = 'owner';
 /** What one person's company was shown. Unsent work is not here: it is kept by its writer. */

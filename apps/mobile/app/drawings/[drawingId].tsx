@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../../src/core/api';
+import { OfflineError } from '../../src/core/session';
 import type { KeptDrawing } from '../../src/core/drawings';
 import { useSignedIn } from '../../src/state/app';
 import { useWords } from '../../src/state/language';
@@ -9,7 +10,12 @@ import { Button, Notice, Screen, Words } from '../../src/ui/kit';
 import Sheet from '../../src/ui/sheet';
 import { time } from '../../src/ui/stale';
 
-type Problem = 'mayNotKeep' | 'noSignal' | null;
+type Problem = 'mayNotKeep' | 'noSignal' | 'notKept' | null;
+
+function problemOf(error: unknown): Problem {
+  if (error instanceof OfflineError) return 'noSignal';
+  return error instanceof ApiError && error.status === 403 ? 'mayNotKeep' : 'notKept';
+}
 
 export default function Drawing() {
   const { drawingId, projectId } = useLocalSearchParams<{
@@ -41,7 +47,7 @@ export default function Drawing() {
       await services.drawings.keep(services.api, projectId, drawingId);
       await show();
     } catch (error) {
-      setProblem(error instanceof ApiError && error.status === 403 ? 'mayNotKeep' : 'noSignal');
+      setProblem(problemOf(error));
     } finally {
       setBusy(false);
     }

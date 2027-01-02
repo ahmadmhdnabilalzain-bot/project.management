@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { startAligned } from '../platform/direction';
 import { useWords } from '../state/language';
 import { radius, space, usePalette } from './theme';
 import { font, type TextKind, textStyles } from './type';
@@ -27,7 +28,14 @@ export function Words({
   const palette = usePalette();
   const { language } = useWords();
   return (
-    <Text style={[textStyles[kind], font(language, kind), { color: palette[tone] }]}>
+    <Text
+      style={[
+        textStyles[kind],
+        font(language, kind),
+        startAligned(language),
+        { color: palette[tone] },
+      ]}
+    >
       {children}
     </Text>
   );
@@ -155,11 +163,11 @@ export function Field({ label, ...input }: TextInputProps & { readonly label: st
         style={[
           styles.input,
           font(language, 'body'),
+          startAligned(language),
           {
             color: palette.text,
             borderColor: palette.border,
             backgroundColor: palette.raised,
-            textAlign: language === 'ar' ? 'right' : 'left',
           },
           input.multiline === true ? styles.tall : null,
         ]}
@@ -257,7 +265,15 @@ const styles = StyleSheet.create({
     minHeight: 56,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  mark: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
+  // In the margin, so that a marked row's words still line up with everything else.
+  mark: {
+    position: 'absolute',
+    start: -space.s - 2,
+    top: space.s,
+    bottom: space.s,
+    width: 3,
+    borderRadius: 2,
+  },
   rowText: { flex: 1, gap: 2 },
   button: {
     minHeight: 48,

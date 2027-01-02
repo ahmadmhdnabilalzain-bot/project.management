@@ -1,8 +1,8 @@
 import { drawingDetailSchema, drawingFileSchema } from '@pm/contracts';
 import { z } from 'zod';
-import { type Api, ApiError } from './api.js';
-import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports.js';
-import { OfflineError } from './session.js';
+import { type Api, ApiError } from './api';
+import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
+import { OfflineError } from './session';
 
 /** A sheet nobody has opened for this long is removed. */
 const UNOPENED_MS = 30 * DAY_MS;

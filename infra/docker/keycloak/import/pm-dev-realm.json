@@ -39,6 +39,16 @@
       },
       "protocolMappers": [
         {
+          "name": "installation-1",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://127.0.0.1:8099",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
           "name": "pm-api audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
@@ -78,6 +88,7 @@
   "users": [
     {
       "username": "dev.user",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Dev",

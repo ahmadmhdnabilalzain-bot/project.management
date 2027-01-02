@@ -1,6 +1,6 @@
 # The phone app (release 2)
 
-**Status:** design, nothing built. **Basis:** [ADR-0021](../decisions/0021-phone-app.md),
+**Status:** the first shell is built; §14 says what of this design it does and does not do. **Basis:** [ADR-0021](../decisions/0021-phone-app.md),
 [ADR-0011](../decisions/0011-browser-session-model-bff.md) D8, [offline drafts](offline-drafts.md),
 [VISION](../product/VISION.md) principle 7, L-059, L-061, L-062.
 
@@ -48,6 +48,12 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 `pm-mobile`, redirect `com.mubinflow.projects:/callback`. The app never sees the password.
 
 - The refresh token is kept in the platform keystore. The access token stays in memory.
+- **A token only goes to the address it was made for.** The installation names its own sign-in
+  server, so a false address could name a true one. The app therefore keeps and sends a token only if
+  its audience names the address the person connected to. Each installation's `pm-mobile` client has
+  an audience mapper with its public address; without it the app refuses to sign in.
+- The sign-in needs the `offline_access` role. People made in the realm have it by default; an
+  installation must not take it from the default roles.
 - The phone must have a screen lock. Reopening after 15 minutes asks for it (biometric or code).
 - Every API request carries `Authorization: Bearer`. A person with more than one company also names
   one (`X-PM-Company`); the server checks it every time.
@@ -67,10 +73,10 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 Nothing is put in the photo gallery, shared with another app or included in a cloud backup. No amount
 of money is ever kept. Sign-out first says what is unsent, then removes everything.
 
-**Encryption at rest.** The database is encrypted (SQLCipher) with a random 256-bit key held in the
-keystore; files are encrypted with AES-256-GCM under the same key family. Both rest on libraries the
-shell has to prove on a device build; where one cannot be used, that is said here before release, not
-assumed.
+**Encryption at rest.** Everything kept, drawings and photos included, is in one SQLCipher database
+per installation, with a random 256-bit key held in the keystore. No file of the app's own holds
+site data. The picker's and the encoder's temporary pictures are removed once read. SQLCipher rests
+on the device build, which has not been made yet: it is not proven.
 
 **A lost phone.** The data is encrypted and behind the screen lock. An administrator ends the person's
 sessions; the phone then gets `401` at its next contact and removes what it holds once the person is
@@ -149,3 +155,20 @@ emulator is **not possible on the build machine** (no virtualisation) and stays 
    client is to receive the app.
 2. A search of the API finds nothing that removes the position from pictures uploaded from the web.
    Read in the code only; worth its own check.
+
+## 14. What the first shell does, and what it does not
+
+**Built and walked** in the Expo web build against the story stack: connect, sign in, Home, My Work,
+the bell, projects, one drawing kept and opened without a signal, one blocker with a photo written
+without a signal and sent later, the photo without metadata, Arabic and dark.
+
+**Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
+another person on the same phone is shown nothing; sign-out removes everything.
+
+**Not built yet:** the screen lock and its 15 minutes; scanning a QR code; the client's name and
+colours; removing what is held when a person is confirmed gone (today it stays encrypted until
+sign-out or another person signs in); restarting the app by itself when the language changes (on a
+phone the new direction shows after a restart); audit entries that name the bearer path.
+
+**Not proven:** anything on a device or emulator: the keystore, SQLCipher, the camera, the photo
+re-encoding there, the system browser sign-in, the sheet viewer in its web view, right to left.

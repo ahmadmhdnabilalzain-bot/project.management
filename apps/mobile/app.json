@@ -10,7 +10,7 @@
     "android": { "package": "com.mubinflow.projects", "allowBackup": false },
     "web": { "bundler": "metro", "output": "single" },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "asyncRoutes": false }],
       "expo-font",
       ["expo-sqlite", { "useSQLCipher": true }],
       "expo-secure-store",

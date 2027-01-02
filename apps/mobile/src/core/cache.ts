@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { type Clock, DAY_MS, readJson, type Store } from './ports.js';
-import { OfflineError } from './session.js';
+import { type Clock, DAY_MS, readJson, type Store } from './ports';
+import { OfflineError } from './session';
 
 /** A list older than this is not shown: too much may have changed. */
 const KEEP_MS = 7 * DAY_MS;

@@ -6,9 +6,9 @@ import {
   uploadSlotSchema,
 } from '@pm/contracts';
 import { z } from 'zod';
-import { type Api, ApiError } from './api.js';
-import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports.js';
-import { OfflineError, SignedOutError } from './session.js';
+import { type Api, ApiError } from './api';
+import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
+import { OfflineError, SignedOutError } from './session';
 
 /** The limits of the web's offline drafts, so that one rule is learnt once. */
 export const LIMITS = {

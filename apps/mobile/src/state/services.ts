@@ -23,7 +23,10 @@ export interface Services {
   readonly drawings: Drawings;
 }
 
-export async function createServices(installation: Installation): Promise<Services> {
+export async function createServices(
+  installation: Installation,
+  ended: () => void,
+): Promise<Services> {
   // One database per installation (L-059).
   const digest = await Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
@@ -37,6 +40,7 @@ export async function createServices(installation: Installation): Promise<Servic
     secrets: namespaced(secrets, site),
     fetch: appFetch,
     now,
+    ended,
   });
   return {
     installation,

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { ApiError } from './api.js';
-import { readThrough } from './cache.js';
-import { MemoryStore } from './memory-store.js';
-import { DAY_MS } from './ports.js';
-import { OfflineError } from './session.js';
+import { ApiError } from './api';
+import { readThrough } from './cache';
+import { MemoryStore } from './memory-store';
+import { DAY_MS } from './ports';
+import { OfflineError } from './session';
 
 const words = z.array(z.string());
 function setUp() {

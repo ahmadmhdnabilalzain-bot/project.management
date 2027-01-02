@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ConnectError, discover, originOf } from './installation.js';
-import { fakeFetch, INSTALLATION, json } from './testing.js';
+import { ConnectError, discover, originOf } from './installation';
+import { fakeFetch, INSTALLATION, json } from './testing';
 
 const answer = {
   issuer: INSTALLATION.issuer,

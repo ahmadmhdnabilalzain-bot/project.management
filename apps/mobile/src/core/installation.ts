@@ -1,5 +1,5 @@
 import { mobileInstallationSchema, type MobileInstallation } from '@pm/contracts';
-import type { Fetch } from './ports.js';
+import type { Fetch } from './ports';
 
 /** An installation the person has confirmed. Everything kept on the phone belongs to one. */
 export interface Installation extends MobileInstallation {

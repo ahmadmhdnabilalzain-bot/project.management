@@ -1,4 +1,4 @@
-import type { Store } from './ports.js';
+import type { Store } from './ports';
 
 /**
  * A part of a store that only sees its own keys. The sign-in of one installation must never be
