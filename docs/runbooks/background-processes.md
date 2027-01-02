@@ -493,7 +493,7 @@ node dist/modules/signatures/cli/rotate-seal-key.js <tenantId> --compromised <ki
 
 A signature that claims a time after that no longer checks out. Nobody can sign until a new key
 exists; if the command could not make one, run it again without a flag. The time can later be moved earlier, never
-later. This path was not walked on a running installation.
+later.
 
 ## Requests wait for a database connection
 
