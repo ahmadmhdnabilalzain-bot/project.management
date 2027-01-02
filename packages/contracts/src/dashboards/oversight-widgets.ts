@@ -8,7 +8,8 @@ import { annotate } from './sensitivity.js';
  * The results of W22 (meetings and actions), W35 (blocking issues), W14
  * (payment claim status), W43 (latest minutes), W15 (variations)
  * W12 (NOCs and permits)
- * and W34 (handover prerequisites).
+ * W34 (handover prerequisites)
+ * and W40 (project organisation).
  * Each is a short list of what the caller's own seat can read, and none carries a total. W14
  * carries no amount: its strict shape has no place for one (L-062).
  */
@@ -183,3 +184,22 @@ export const handoverPrerequisitesWidgetSchema = z.strictObject({
   hasMore: flag(),
 });
 export type HandoverPrerequisitesWidget = z.infer<typeof handoverPrerequisitesWidgetSchema>;
+
+export const organisationWidgetSchema = z.strictObject({
+  companies: annotate(z.number().int().nonnegative(), { sensitivity: 'S1' }),
+  items: rows(
+    z.strictObject({
+      participantId: id(),
+      nameEn: words(),
+      nameAr: optionalWords(),
+      /** Names and roles only: no phone, no email (L-046). */
+      leadName: optionalWords(),
+      leadRoleEn: optionalWords(),
+      leadRoleAr: optionalWords(),
+      positionsHeld: annotate(z.number().int().nonnegative(), { sensitivity: 'S1' }),
+    }),
+  ),
+  hasMore: flag(),
+  link: link(),
+});
+export type OrganisationWidget = z.infer<typeof organisationWidgetSchema>;

@@ -16,6 +16,7 @@ import { OrgChartService } from './org-chart.service.js';
 @Module({
   imports: [IdempotencyModule],
   controllers: [OrgChartController],
+  exports: [OrgChartService],
   providers: [
     { provide: OrgChartRepository, useFactory: () => new OrgChartRepository() },
     {

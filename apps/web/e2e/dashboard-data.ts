@@ -23,6 +23,7 @@ const WIDGETS = [
   card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
   card('W43', 'Latest weekly minutes', 'أحدث محضر أسبوعي', 'ready'),
   card('W15', 'Variations', 'أوامر التغيير', 'ready'),
+  card('W40', 'Project organisation', 'الهيكل التنظيمي للمشروع', 'ready'),
   card('W34', 'Handover prerequisites', 'متطلبات التسليم', 'ready'),
   card('W12', 'NOC and permit tracker', 'متابعة شهادات عدم الممانعة والتصاريح', 'ready'),
   card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
@@ -132,6 +133,22 @@ const BRIEFS: Record<string, unknown> = {
       },
     ],
     hasMore: false,
+  },
+  W40: {
+    companies: 4,
+    items: [
+      {
+        participantId: uuid(20),
+        nameEn: 'Ironbark Contracting',
+        nameAr: 'أيرونبارك للمقاولات',
+        leadName: 'Rami Invented',
+        leadRoleEn: 'Project manager',
+        leadRoleAr: 'مدير المشروع',
+        positionsHeld: 6,
+      },
+    ],
+    hasMore: false,
+    link: `${AT}/organisation`,
   },
   W15: {
     items: [

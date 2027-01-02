@@ -160,6 +160,13 @@
     "met": "{{count}} in place",
     "partial": "Not every rule behind this list is verified yet"
   },
+  "organisationCard": {
+    "empty": "No company is on the chart yet",
+    "count": "{{count}} companies",
+    "vacant": "No position is held yet",
+    "held_one": "{{count}} position held",
+    "held_other": "{{count}} positions held"
+  },
   "blockersCard": {
     "neededBy": "Needed by {{date}}",
     "holdsUp": "{{blocking}} is holding up {{blocked}}",

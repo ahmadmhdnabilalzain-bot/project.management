@@ -14,6 +14,7 @@ import { AUTHZ_OPTIONS } from '../platform/authz/index.js';
 import { CursorSigner } from '../platform/http/cursor/signed-cursor.js';
 import { WIDGET_PROVIDERS, type WidgetProvider } from './dashboards/widget-provider.js';
 import { registerWidgets } from './document-control/index.js';
+import { organisationWidget, OrgChartModule, OrgChartService } from './platform/org-chart/index.js';
 import { NotificationFeed } from './platform/notifications/feed/notification-feed.js';
 import { MyWork } from './platform/notifications/my-work/my-work.service.js';
 import { workGate, workWidgets } from './platform/notifications/my-work/work-widgets.js';
@@ -31,7 +32,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
  */
 @Global()
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, OrgChartModule],
   providers: [
     {
       provide: WIDGET_PROVIDERS,
@@ -44,6 +45,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         CursorSigner,
         CalendarService,
         AuditWriter,
+        OrgChartService,
       ],
       useFactory: (
         work: MyWork,
@@ -54,6 +56,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         cursors: CursorSigner,
         calendars: CalendarService,
         audit: AuditWriter,
+        chart: OrgChartService,
       ): readonly WidgetProvider[] => [
         ...workWidgets(work, feed, workGate(config.database.poolMax)),
         ...registerWidgets(database, systemClock),
@@ -66,6 +69,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         blockersWidget(database, systemClock),
         inspectionsWidget(database, policy),
         ncrWidget(database, systemClock, policy),
+        organisationWidget(database, chart),
         ...progressWidgetSources({ database, cursors, calendars, audit }),
       ],
     },
