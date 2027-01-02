@@ -31,6 +31,7 @@ import {
   tuesday,
   USERS,
 } from './support/meeting-fixture.js';
+import { grantLockWhenAuditing } from './support/lock-order.js';
 
 // Slice M06-2a: a chair runs a meeting series over HTTP, and an organisation that was not invited
 // cannot tell that it exists.
@@ -73,6 +74,20 @@ describe('a chair runs a weekly meeting', () => {
     expect(audit.rows.map((row) => row.action)).toEqual(
       expect.arrayContaining(['meeting.generated', 'meeting.held', 'attendance.recorded']),
     );
+  });
+
+  // The next meeting of the series is granted while the command runs: grant lock, then audit, the
+  // order of a removal, so the two cannot deadlock.
+  it('takes_the_grant_lock_before_the_audit_chain_when_it_ends_a_meeting', async () => {
+    const meeting = await createSeries('LCK');
+
+    const mode = await grantLockWhenAuditing(
+      postgres.adminPool,
+      { tenantId: TENANT_A, projectId: PROJECT_A1 },
+      () => run(meeting, 'cancel', { reason: 'Site closed for the day' }),
+    );
+
+    expect(mode).toBe('ShareLock');
   });
 
   it('keeps_the_number_of_a_cancelled_meeting_and_makes_the_next', async () => {
@@ -223,11 +238,14 @@ describe('who can know a meeting exists', () => {
               'X', '2099-01-01', '2099-01-01', now(), ${USERS[orgId]}, ${USERS[orgId]})`,
     ],
   ])('refuses_an_invited_company_that_writes_%s_as_its_own', async (_what, statement) => {
-    // Past the API: the database alone must keep a meeting's rows with its chair.
-    const scope = { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: INVITED };
-    await expect(
-      database.withScope(scope, (tx) => tx.execute(statement(INVITED, meeting))),
-    ).rejects.toMatchObject({ cause: { code: '23503' } });
+    // Past the API: the database alone must keep a meeting's rows with whoever runs it.
+    const write = (partyOrgId: string, orgId: string) =>
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId }, (tx) =>
+        tx.execute(statement(orgId, meeting)),
+      );
+    await expect(write(INVITED, INVITED)).rejects.toMatchObject({ cause: { code: '42501' } });
+    // Even who runs it writes no row in another company's name: the foreign key.
+    await expect(write(ORG_A, INVITED)).rejects.toMatchObject({ cause: { code: '23503' } });
   });
 
   it('gives_the_calendar_file_to_the_invited_and_nothing_to_others', async () => {
@@ -253,6 +271,171 @@ describe('who can know a meeting exists', () => {
       [RECORD_ONLY],
     );
     expect(grants.rowCount).toBe(0);
+  });
+});
+
+describe('who runs a meeting is who the database lets write its rows', () => {
+  let meeting: MeetingDetailResponse;
+  const rollBack = new Error('roll back');
+
+  beforeAll(async () => {
+    actAs(principalOf(ORG_A));
+    meeting = await createSeries('RUN');
+    // The invited company reads the series and the meeting, so only the role of its grant is left
+    // to stop it: the clause `grant_role = 'originator'` of each policy.
+    await postgres.adminPool.query(
+      `insert into record_party_grant
+         (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+       values ($1, $2, 'meeting_series', $3, $5, 'addressee', $6),
+              ($1, $2, 'meeting', $4, $5, 'addressee', $6)
+       on conflict do nothing`,
+      [TENANT_A, PROJECT_A1, meeting.seriesId, meeting.id, INVITED, ORG_A],
+    );
+  });
+
+  /** The rows a statement touches as that company, then undone. */
+  async function rowsAs(partyOrgId: string, statement: SQL): Promise<number> {
+    let rows = 0;
+    await expect(
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId }, async (tx) => {
+        rows = (await tx.execute(statement)).rowCount ?? 0;
+        throw rollBack;
+      }),
+    ).rejects.toBe(rollBack);
+    return rows;
+  }
+
+  it.each([
+    [
+      'the series',
+      (m: MeetingDetailResponse) =>
+        sql`update meeting_series set updated_at = now() where id = ${m.seriesId}`,
+    ],
+    [
+      'a meeting',
+      (m: MeetingDetailResponse) => sql`update meetings set updated_at = now() where id = ${m.id}`,
+    ],
+    [
+      'an attendee',
+      (m: MeetingDetailResponse) =>
+        sql`update meeting_attendees set role_label = 'x' where record_id = ${m.id}`,
+    ],
+    [
+      'an attendee away',
+      (m: MeetingDetailResponse) => sql`delete from meeting_attendees where record_id = ${m.id}`,
+    ],
+    [
+      'an invitee of the series away',
+      (m: MeetingDetailResponse) =>
+        sql`delete from meeting_series_invitees where record_id = ${m.seriesId}`,
+    ],
+  ])('changes nothing when an addressee updates or removes %s', async (_what, statement) => {
+    expect(await rowsAs(ORG_A, statement(meeting))).toBeGreaterThan(0);
+    expect(await rowsAs(INVITED, statement(meeting))).toBe(0);
+  });
+
+  // The rows name the chair as their owner, so no key stops the insert: only the policy does.
+  it.each([
+    [
+      'a meeting of the series',
+      (m: MeetingDetailResponse) =>
+        sql`insert into meetings (id, tenant_id, project_id, owner_org_id, series_id, sequence_no,
+            ref, occurrence_date, slot_date, scheduled_at, created_by, updated_by)
+          values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${ORG_A}, ${m.seriesId}, 77,
+            'X-77', '2098-01-01', '2098-01-01', now(), ${USERS[ORG_A]}, ${USERS[ORG_A]})`,
+    ],
+    [
+      'an agenda item',
+      (m: MeetingDetailResponse) =>
+        sql`insert into agenda_items
+            (id, tenant_id, project_id, owner_org_id, seq, title_en, created_by, record_id)
+          values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${ORG_A}, 77, 'x',
+            ${USERS[ORG_A]}, ${m.id})`,
+    ],
+    [
+      'an agenda draft',
+      (m: MeetingDetailResponse) =>
+        sql`insert into meeting_agenda_drafts
+            (id, tenant_id, project_id, owner_org_id, seq, title_en, created_by, meeting_id)
+          values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${ORG_A}, 77, 'x',
+            ${USERS[ORG_A]}, ${m.id})`,
+    ],
+    [
+      'an attendee',
+      (m: MeetingDetailResponse) =>
+        sql`insert into meeting_attendees
+            (id, tenant_id, project_id, owner_org_id, record_id, organisation_id)
+          values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${ORG_A}, ${m.id}, ${OUTSIDER})`,
+    ],
+    [
+      'an invitee',
+      (m: MeetingDetailResponse) =>
+        sql`insert into meeting_series_invitees
+            (id, tenant_id, project_id, owner_org_id, record_id, organisation_id)
+          values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${ORG_A}, ${m.seriesId},
+            ${OUTSIDER})`,
+    ],
+  ])('refuses an addressee that adds %s', async (_what, statement) => {
+    expect(await rowsAs(ORG_A, statement(meeting))).toBe(1);
+    await expect(
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: INVITED }, (tx) =>
+        tx.execute(statement(meeting)),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('shows an addressee no agenda draft', async () => {
+    await postgres.adminPool.query(
+      `insert into meeting_agenda_drafts
+         (id, tenant_id, project_id, owner_org_id, seq, title_en, created_by, meeting_id)
+       values (gen_random_uuid(), $1, $2, $3, 88, 'x', $4, $5)`,
+      [TENANT_A, PROJECT_A1, ORG_A, USERS[ORG_A], meeting.id],
+    );
+    const drafts = sql`select 1 from meeting_agenda_drafts where meeting_id = ${meeting.id}`;
+    expect(await rowsAs(ORG_A, drafts)).toBeGreaterThan(0);
+    expect(await rowsAs(INVITED, drafts)).toBe(0);
+  });
+
+  /**
+   * The application may not change agenda rows or invitees today, so their updater and remover
+   * policies are tried with the right granted for this one transaction, which is rolled back.
+   */
+  async function rowsWithRight(partyOrgId: string, statement: string, id: string) {
+    const client = await postgres.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query('grant update, delete on agenda_items to pm_app');
+      await client.query('grant update on meeting_series_invitees to pm_app');
+      await client.query('set local role pm_app');
+      await client.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+                set_config('app.party_org_id', $3, true)`,
+        [TENANT_A, PROJECT_A1, partyOrgId],
+      );
+      return (await client.query(statement, [id])).rowCount ?? 0;
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  }
+
+  it.each([
+    ['changes an agenda item', 'update agenda_items set time_min = 5 where record_id = $1', 'id'],
+    ['removes an agenda item', 'delete from agenda_items where record_id = $1', 'id'],
+    [
+      'changes an invitee of the series',
+      `update meeting_series_invitees set role_label = 'x' where record_id = $1`,
+      'seriesId',
+    ],
+  ] as const)('changes nothing when an addressee %s', async (_what, statement, key) => {
+    await postgres.adminPool.query(
+      `insert into agenda_items
+         (id, tenant_id, project_id, owner_org_id, seq, title_en, created_by, record_id)
+       values (gen_random_uuid(), $1, $2, $3, 66, 'x', $4, $5) on conflict do nothing`,
+      [TENANT_A, PROJECT_A1, ORG_A, USERS[ORG_A], meeting.id],
+    );
+    expect(await rowsWithRight(ORG_A, statement, meeting[key])).toBeGreaterThan(0);
+    expect(await rowsWithRight(INVITED, statement, meeting[key])).toBe(0);
   });
 });
 

@@ -7,6 +7,7 @@ import { createStub } from '../../../test/support/create-stub.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { Database } from '../../platform/database/database.js';
+import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
 import { OrganisationService } from './services/organisation.service.js';
@@ -15,7 +16,7 @@ import { ProjectMemberService } from './services/project-member.service.js';
 import { UserService } from './services/user.service.js';
 import { TenancyModule } from './tenancy.module.js';
 
-/** Stands in for the global database, project-stage, audit and crypto modules so the module graph resolves without a connection. */
+/** Stands in for the global database, project-stage, audit and crypto and grant modules so the module graph resolves without a connection. */
 @Global()
 @Module({
   providers: [
@@ -23,10 +24,19 @@ import { TenancyModule } from './tenancy.module.js';
     { provide: ProjectStages, useValue: createStub<ProjectStages>({}) },
     { provide: PersonDataKeys, useValue: createStub<PersonDataKeys>({}) },
     { provide: AuditWriter, useValue: createStub<AuditWriter>({}) },
+    { provide: RecordGrantService, useValue: createStub<RecordGrantService>({}) },
     { provide: CursorSigner, useValue: createStub<CursorSigner>({}) },
     { provide: APP_CONFIG, useValue: createStub<AppConfig>({}) },
   ],
-  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, CursorSigner, APP_CONFIG],
+  exports: [
+    Database,
+    ProjectStages,
+    PersonDataKeys,
+    AuditWriter,
+    RecordGrantService,
+    CursorSigner,
+    APP_CONFIG,
+  ],
 })
 class FakeDatabaseModule {}
 

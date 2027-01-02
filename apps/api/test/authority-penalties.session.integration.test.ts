@@ -12,10 +12,15 @@ import {
   authorityPenaltySchema,
   authorityVisitDetailSchema,
   authorityInspectionTakenOverV1,
+  PARTY_TYPE_CATALOGUE,
+  PARTY_TYPES,
+  type PartyType,
   participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuthorityChargeRepository } from '../src/modules/authority-approvals/charges/charge.repository.js';
+import { amountParties } from '../src/modules/authority-approvals/domain/penalty-parties.js';
 import { penaltyAmountReadersConsumer } from '../src/modules/authority-approvals/penalties/amount-readers.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -127,6 +132,17 @@ const headers = (version?: number) => ({
   ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
 });
 
+/** One session for each person, as a browser keeps it: every new sign-in counts against the limit. */
+const sessions = new Map<string, Promise<Browser>>();
+function signedIn({ subject }: Person): Promise<Browser> {
+  const held = sessions.get(subject);
+  if (held !== undefined) return held;
+  const browser = new Browser(app);
+  const opened = browser.signIn(subject).then(() => browser);
+  sessions.set(subject, opened);
+  return opened;
+}
+
 async function send(
   person: Person,
   method: 'POST' | 'PUT' | 'GET',
@@ -134,8 +150,7 @@ async function send(
   body?: object,
   version?: number,
 ) {
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
+  const browser = await signedIn(person);
   return method === 'GET'
     ? browser.request('GET', `${BASE}${url}`)
     : browser.request(method, `${BASE}${url}`, headers(version), undefined, body);
@@ -761,6 +776,54 @@ describe('the fees a company paid for a visit', () => {
     ]);
   });
 
+  /** Runs both writes so that each has read the fees before either of them writes. */
+  async function atOnce<T>(writes: () => Promise<T>[]): Promise<T[]> {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own instance below
+    const read = AuthorityChargeRepository.prototype.list;
+    let waiting = 2;
+    let release = (): void => undefined;
+    const bothHaveRead = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi
+      .spyOn(AuthorityChargeRepository.prototype, 'list')
+      .mockImplementation(async function (this: AuthorityChargeRepository, ...args) {
+        const rows = await read.apply(this, args);
+        if (waiting > 0) {
+          waiting -= 1;
+          if (waiting === 0) release();
+          await bothHaveRead;
+        }
+        return rows;
+      });
+    try {
+      return await Promise.all(writes());
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('takes one of two corrections made at once, and refuses the other as stale', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    const both = await atOnce(() =>
+      [500, 900].map((amountMinor) =>
+        code(put(liaison, visitId, fee({ amountMinor }), 'inspection_fee', 1)),
+      ),
+    );
+    expect(both.map(([answer]) => answer).sort()).toEqual([200, 409]);
+    expect(both.find(([answer]) => answer === 409)?.[1]).toBe('STALE_VERSION');
+    expect((await listed(liaison, visitId)).items).toMatchObject([{ rowVersion: 2 }]);
+  });
+
+  it('takes one of two first entries made at once, and refuses the other as stale', async () => {
+    const visitId = await decidedVisit();
+    const both = await atOnce(() =>
+      [liaison, manager].map((person) => code(put(person, visitId, fee()))),
+    );
+    expect(both.map(([answer]) => answer).sort()).toEqual([200, 409]);
+    expect(both.find(([answer]) => answer === 409)?.[1]).toBe('STALE_VERSION');
+    expect((await listed(liaison, visitId)).items).toHaveLength(1);
+  });
+
   it('says who may type one, and refuses everybody else', async () => {
     const visitId = await decidedVisit();
     expect((await listed(liaison, visitId)).mayRecord).toBe(true);
@@ -970,5 +1033,345 @@ describe('what guards a penalty', () => {
     }
     expect(await holds(penalised)).toBe(1);
     expect(await holds(bystander)).toBe(0);
+  });
+});
+
+describe('an amount typed by a company that is then removed', () => {
+  /** The host mark is set when a participation is made and never moved, so with triggers off. */
+  async function makeHost(person: Person, isHost: boolean): Promise<void> {
+    await run(
+      `do $$ begin
+         set local session_replication_role = replica;
+         update participants set is_host = ${isHost} where id = '${person.participantId}';
+       end $$`,
+    );
+  }
+
+  const holdersOf = async (penaltyId: string) =>
+    (
+      await run(
+        `select g.org_id, g.grant_role from record_party_grant g
+           join authority_penalty_amounts a on a.id = g.record_id
+          where a.penalty_id = $1`,
+        [penaltyId],
+      )
+    ).rows as { org_id: string; grant_role: string }[];
+
+  /** A fine on a visit of a contractor that typed its amount and is the only one to hold it. */
+  async function typedByOneThatLeaves() {
+    const leaving = await company('main_contractor', 'permits_liaison');
+    const visitId = await decidedVisit(leaving);
+    const notice = await noticeFor(visitId, 'clean', leaving);
+    const penalty = await penaltyOf(create(leaving, visitId, input(notice)));
+    await ok(record(leaving, penalty.id));
+    return { leaving, visitId, penaltyId: penalty.id };
+  }
+
+  /** The host hands the records over and removes the company, through the route of the platform. */
+  const removeWith = (director: Person, leaving: Person, receiver: Person) =>
+    send(director, 'POST', `/participants/${leaving.participantId}/removal`, {
+      reason: 'Left the project.',
+      handOverTo: receiver.organisationId,
+    });
+
+  it('moves to a developer host, who reads it, and on to the next contractor', async () => {
+    await makeHost(client, true);
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
+    await seatAs(director, 'project_director');
+    const { leaving, visitId, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, client);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(await holdersOf(penaltyId)).toContainEqual({
+      org_id: client.organisationId,
+      grant_role: 'originator',
+    });
+    expect(await status(amountOf(client, penaltyId))).toBe(200);
+    expect(await status(amountOf(consultant, penaltyId))).toBe(404);
+
+    await ok(
+      send(client, 'POST', `/authority-inspections/${visitId}/take-over`, {
+        orgId: rival.organisationId,
+      }),
+    );
+    const { rows } = await run(
+      `select payload from outbox_event
+        where event_type = 'authority_inspection.taken_over.v1' and aggregate_id = $1`,
+      [visitId],
+    );
+    await deliver({
+      eventType: authorityInspectionTakenOverV1.type,
+      aggregateType: 'authority_inspection',
+      aggregateId: visitId,
+      payload: (rows[0] as { payload: Record<string, unknown> }).payload,
+    });
+    expect(await status(amountOf(rival, penaltyId))).toBe(200);
+    await makeHost(client, false);
+  });
+
+  it('stays unmoved under a consultant host, and the company is still removed', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, consultant);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const holders = (await holdersOf(penaltyId)).map((holder) => holder.org_id);
+    expect(holders).not.toContain(consultant.organisationId);
+    expect(holders).not.toContain(leaving.organisationId);
+    expect(holders).toContain(client.organisationId);
+    await makeHost(consultant, false);
+  });
+
+  it('is given to a company appointed only as a developer or as a main contractor', async () => {
+    const connection = await fixture.adminPool.connect();
+    const mayHold = async (appointment: PartyType) => {
+      const { accessModes, defaultAccessMode } = PARTY_TYPE_CATALOGUE[appointment];
+      const login = (accessModes as readonly string[]).includes('user');
+      const organisationId = randomUUID();
+      await connection.query('begin');
+      try {
+        await connection.query(
+          `insert into organisations (id, tenant_id, legal_name_en, party_types)
+           values ($1, $2, 'Alone', array[$3]::text[])`,
+          [organisationId, TENANT, appointment],
+        );
+        await connection.query(
+          `insert into participants
+             (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+           values ($1, $2, $3, $4, $5, $6, 'active')`,
+          [
+            randomUUID(),
+            TENANT,
+            PROJECT,
+            organisationId,
+            appointment,
+            login ? 'user' : defaultAccessMode,
+          ],
+        );
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [randomUUID(), organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+      }
+    };
+    const allowed: PartyType[] = [];
+    try {
+      for (const type of PARTY_TYPES) if (await mayHold(type)) allowed.push(type);
+    } finally {
+      connection.release();
+    }
+    expect(allowed).toEqual(['developer', 'main_contractor']);
+  });
+
+  it('does not go to a main contractor host as well, when another company is named', async () => {
+    await makeHost(client, true);
+    const hostContractor = await company('main_contractor', 'permits_liaison');
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const heirsUnder = async (host: Person) => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select h.org_id from pm_grants.heirs($1, $2, $3) h
+             join authority_penalty_amounts a on a.id = h.record_id
+            where a.penalty_id = $4`,
+          [leaving.organisationId, receiver.organisationId, host.organisationId, penaltyId],
+        );
+        return (rows as { org_id: string }[]).map((row) => row.org_id).sort();
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+
+    expect(await heirsUnder(hostContractor)).toEqual([receiver.organisationId]);
+    expect(await heirsUnder(client)).toEqual(
+      [client.organisationId, receiver.organisationId].sort(),
+    );
+    await makeHost(client, false);
+  });
+
+  it('goes to the main contractor named as receiver and, as well, to the developer host', async () => {
+    await makeHost(client, true);
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
+    await seatAs(director, 'project_director');
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, visitId, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, receiver);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const originators = (await holdersOf(penaltyId))
+      .filter((holder) => holder.grant_role === 'originator')
+      .map((holder) => holder.org_id);
+    expect(originators.sort()).toEqual([client.organisationId, receiver.organisationId].sort());
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
+    expect(await status(amountOf(client, penaltyId))).toBe(200);
+    expect(await status(amountOf(consultant, penaltyId))).toBe(404);
+    // The receiver then takes the visit over too, as when it replaces the contractor that left.
+    await ok(
+      send(client, 'POST', `/authority-inspections/${visitId}/take-over`, {
+        orgId: receiver.organisationId,
+      }),
+    );
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
+    await makeHost(client, false);
+  });
+
+  it('is kept by the main contractor named as receiver under a consultant host', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, receiver);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const holders = (await holdersOf(penaltyId)).map((holder) => holder.org_id);
+    expect(holders).toContain(receiver.organisationId);
+    expect(holders).not.toContain(consultant.organisationId);
+    expect(await status(amountOf(receiver, penaltyId))).toBe(200);
+    await makeHost(consultant, false);
+  });
+
+  it('is not counted among the payment claims that stay behind', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const { leaving } = await typedByOneThatLeaves();
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      leaving.participantId,
+    ]);
+
+    // Asked of the database: the preview asks only when the company holds a payment claim.
+    const connection = await fixture.adminPool.connect();
+    try {
+      await connection.query('begin');
+      await connection.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+                set_config('app.party_org_id', $3, true)`,
+        [TENANT, PROJECT, consultant.organisationId],
+      );
+      const { rows } = await connection.query(
+        `select pm_grants.claims_staying($1, $2)::int as claims`,
+        [leaving.organisationId, consultant.organisationId],
+      );
+      expect(rows).toEqual([{ claims: 0 }]);
+    } finally {
+      await connection.query('rollback');
+      connection.release();
+    }
+    // Removed through the route: the database refuses it by hand while it alone holds a record.
+    await ok(removeWith(director, leaving, consultant));
+    await makeHost(consultant, false);
+  });
+
+  it('is never given to a company that is suspended, or could have no login', async () => {
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const may = async () => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [randomUUID(), receiver.organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+    expect(await may()).toBe(true);
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      receiver.participantId,
+    ]);
+    expect(await may()).toBe(false);
+    // The clause on the login has nothing to refuse today: no such row can be written.
+    await expect(
+      run(`update participants set access_mode = 'record_only' where id = $1`, [
+        receiver.participantId,
+      ]),
+    ).rejects.toThrow('participants_access_mode_by_type');
+  });
+
+  /** The database states the bar of `amountParties` again, so it is held to it type by type. */
+  it('is given to no company that also holds an appointment which never reads money', async () => {
+    await makeHost(client, true);
+    const penaltyless = randomUUID();
+    const verdict = async (appointment: PartyType) => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `insert into participants
+             (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+           values ($1, $2, $3, $4, $5, $6, 'active')`,
+          [
+            randomUUID(),
+            TENANT,
+            PROJECT,
+            client.organisationId,
+            appointment,
+            PARTY_TYPE_CATALOGUE[appointment].defaultAccessMode,
+          ],
+        );
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [penaltyless, client.organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+    for (const appointment of PARTY_TYPES.filter((type) => type !== 'developer')) {
+      const granted = amountParties(
+        ['developer' as const, appointment].map((partyType) => ({
+          organisationId: client.organisationId,
+          partyType,
+          hasLogin: true,
+        })),
+        client.organisationId,
+        [],
+      );
+      expect(await verdict(appointment), appointment).toBe(granted.length === 1);
+    }
+    await makeHost(client, false);
   });
 });

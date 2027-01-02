@@ -86,6 +86,11 @@ export interface SystemWithdrawCommand {
   readonly instanceId: string;
   /** One of `WORKFLOW_SYSTEM_WITHDRAW_REASONS`; anything else is `REFERENCE_INVALID`. */
   readonly reasonCode: string;
+  /**
+   * The chain ends but the record goes back to its author, as after a recall: for a review that
+   * no other company was given and whose own company can no longer decide it.
+   */
+  readonly returnsToAuthor?: true;
 }
 
 export interface WorkflowSnapshot {

@@ -24,6 +24,7 @@ import { ObjectStorage } from '../src/platform/storage/index.js';
 import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
 import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
 import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { addParty } from './support/contract-fixtures.js';
 import { exportWorker } from './support/export-worker.js';
 import {
   Browser,
@@ -915,5 +916,70 @@ describe('the claim list as a file', () => {
     const response = await ask(who.surveyor, { filters: { stage: 'paid' } });
 
     expect(response.statusCode, response.body).toBe(422);
+  });
+});
+
+// Last: it ends the contractor's appointment for good.
+describe('a contractor that left the project', () => {
+  it('has its claim decided, read and told of by the others, and no longer itself', async () => {
+    // The host mark is set when a participant is created; the seats of this file came without one.
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query(`set session_replication_role = replica`);
+      await client.query(`update participants set is_host = true where id = $1`, [
+        who.finance.participantId,
+      ]);
+    } finally {
+      await client.query(`set session_replication_role = default`);
+      client.release();
+    }
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, who.finance, 'project_director');
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(20) });
+
+    const other = await seatsOn(run, TENANT).seat(PROJECT);
+    await company(other, 'main_contractor', 'quantity_surveyor', 'Redwood');
+    // A claim moves only to a party of its contract (docs/design/party-hand-over.md).
+    await database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, participantId: who.finance.participantId },
+      (tx) => addParty(tx, contractId, other.participantId, 'administrator'),
+    );
+    const removed = await call(
+      director,
+      'POST',
+      `/api/v1/projects/${PROJECT}/participants/${who.surveyor.participantId}/removal`,
+      { body: { reason: 'Left the project.', handOverTo: other.organisationId } },
+    );
+    expect(removed.statusCode, removed.body).toBe(200);
+    await deliverNotices();
+    // Submitted before the removal and told after it: the engineer still hears.
+    expect(await titlesFor(who.certifier, id)).toContain('commercial.claim_moved');
+
+    await remindOn(15);
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_due_soon');
+
+    // The same company on the project again holds nothing of what it had: the employer still hears.
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       select tenant_id, project_id, organisation_id, party_type, 'active', access_mode
+       from participants where id = $1`,
+      [who.surveyor.participantId],
+    );
+    await remindOn(21);
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_late');
+    // The company that received the records hears of the dates with the others.
+    expect(await titlesFor(other, id)).toContain('commercial.claim_late');
+    expect(await titlesFor(who.surveyor, id)).not.toContain('commercial.claim_late');
+
+    await step(who.certifier, id, { action: 'accept' });
+    await step(who.certifier, id, { action: 'certify' });
+    await deliverNotices();
+    expect((await read(who.representative, id)).stage).toBe('certified');
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_moved');
+    expect((await call(who.surveyor, 'GET', `${CLAIMS}/${id}`)).statusCode).not.toBe(200);
+    expect(await titlesFor(who.surveyor, id)).not.toContain('commercial.claim_late');
   });
 });

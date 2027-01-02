@@ -25,6 +25,10 @@ import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { inspectionSearchSource } from './inspections/inspection.search.js';
 
@@ -35,7 +39,13 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule, SearchSourcesModule, WorkflowModule],
+  imports: [
+    DepartureTakeBacksModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    SearchSourcesModule,
+    WorkflowModule,
+  ],
   controllers: [InspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
@@ -143,6 +153,7 @@ export class QualityModule implements OnModuleInit {
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
     @Inject(InspectionRepository) private readonly repository: InspectionRepository,
+    @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(InspectionReads) private readonly reads: InspectionReads,
@@ -152,6 +163,9 @@ export class QualityModule implements OnModuleInit {
   onModuleInit(): void {
     this.tools.register(inspectionListTool(this.reads, this.database));
     this.workflows.register(inspectionRegistration(this.inspections));
+    this.departures.countAs('openInspections', (tx, projectId, orgId) =>
+      this.repository.countOpenOf(tx, projectId, orgId),
+    );
     this.search.register(inspectionSearchSource(this.repository));
   }
 }

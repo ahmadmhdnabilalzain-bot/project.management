@@ -94,7 +94,7 @@ export function meetingAudiences(database: ScopedDatabase, logger: Pick<EventLog
       const series = await repository.series(tx, seriesId(event));
       if (series?.status !== status) return undefined;
       const invited = await repository.invitees(tx, series.id);
-      return { invited, chairOrgId: series.ownerOrgId };
+      return { invited, chairOrgId: await repository.chairOfSeries(tx, series) };
     };
 
   const invitedToMeeting: ReadInvited = async (tx, event) => {
@@ -113,7 +113,7 @@ export function meetingAudiences(database: ScopedDatabase, logger: Pick<EventLog
     const invited = await repository.attendees(tx, meeting.id);
     return {
       invited,
-      chairOrgId: meeting.ownerOrgId,
+      chairOrgId: meeting.chairOrgId,
     };
   };
 

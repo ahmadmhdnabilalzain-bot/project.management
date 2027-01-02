@@ -21,7 +21,8 @@ NEON_SCRIPT = ROOT / "infra" / "neon" / "01-app-roles.sql"
 LOCAL_SCRIPTS = sorted((ROOT / "infra" / "docker" / "postgres" / "init").glob("*.sql"))
 
 # `GRANT ... TO "pm_x"`, `REVOKE ... FROM pm_x`, `CREATE POLICY ... TO "pm_x"`, `ALTER POLICY ... TO pm_x`.
-ROLE_REFERENCE = re.compile(r"""\b(?:TO|FROM)\s+"?(pm_[a-z0-9_]+)"?""", re.IGNORECASE)
+# A name followed by a dot is a schema (`FROM pm_grants.held_alone(...)`), not a role.
+ROLE_REFERENCE = re.compile(r"""\b(?:TO|FROM)\s+"?(pm_[a-z0-9_]+)\b(?!"?\s*\.)""", re.IGNORECASE)
 CREATE_ROLE = re.compile(r"""CREATE\s+ROLE\s+"?(pm_[a-z0-9_]+)"?""", re.IGNORECASE)
 
 
@@ -46,6 +47,12 @@ class DatabaseRolesAreProvisioned(unittest.TestCase):
         found = roles_in_migrations()
         for role in ("pm_app", "pm_relay", "pm_attachment_sweeper"):
             self.assertIn(role, found)
+
+    def test_a_schema_is_not_taken_for_a_role(self) -> None:
+        self.assertEqual([], ROLE_REFERENCE.findall("SELECT 1 FROM pm_grants.held_alone(x)"))
+        self.assertEqual([], ROLE_REFERENCE.findall('SELECT 1 FROM "pm_grants"."heirs"(x)'))
+        for line in ('GRANT SELECT ON "t" TO "pm_app";', "REVOKE ALL ON t FROM pm_app, pm_relay;"):
+            self.assertEqual(["pm_app"], ROLE_REFERENCE.findall(line))
 
     def test_every_granted_role_is_created_by_the_demo_script(self) -> None:
         created = roles_created_by(NEON_SCRIPT)

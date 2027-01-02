@@ -2,7 +2,8 @@
  * A company that comes to answer for a fine after its amount was typed is granted it: one that
  * becomes active, or the main contractor that takes over the visit. Only those the amount answers
  * are (L-061, `amountParties`) and nobody else. Only the company that typed
- * the amount may pass it on, so each amount is granted in a transaction of that company's scope.
+ * the amount may pass it on, so each amount is granted in a transaction of that company's scope:
+ * the one that typed it, or one that received it when that company left.
  * While that company is not active nothing is passed on; its own activation does it then.
  */
 import { authorityInspectionTakenOverV1, participantActivatedV1 } from '@pm/contracts';
@@ -91,12 +92,21 @@ export function penaltyAmountReadersConsumer(
     },
     effect: async ({ input, signal }) => {
       const { tenantId, projectId } = input;
-      const amounts = await deps.database.withScope({ tenantId, projectId }, (tx) =>
-        new AuthorityPenaltyRepository().recordedAmounts(tx, projectId),
+      const { amounts, host } = await deps.database.withScope(
+        { tenantId, projectId },
+        async (tx) => {
+          const penalties = new AuthorityPenaltyRepository();
+          return {
+            amounts: await penalties.recordedAmounts(tx, projectId),
+            host: await penalties.projectHost(tx, projectId),
+          };
+        },
       );
       for (const amount of amounts) {
-        // Whoever typed it is the host or the penalised company.
-        for (const typist of new Set([amount.hostOrgId, amount.issuedToOrgId])) {
+        // Whoever holds it is the visit's host, the penalised company or, after a hand-over, the
+        // project's host. The others hold no originator grant and pass nothing on.
+        const holders = [amount.hostOrgId, amount.issuedToOrgId, ...(host === null ? [] : [host])];
+        for (const typist of new Set(holders)) {
           signal.throwIfAborted();
           await deps.database.withScope({ tenantId, projectId, partyOrgId: typist }, (tx) =>
             passOn(deps.grants, tx, projectId, typist, amount),

@@ -17,3 +17,15 @@ export async function markSystemWriter(
   }
   await transaction.execute(sql`select set_config('app.system_writer', ${writer}, true)`);
 }
+
+/** `markSystemWriter` for one piece of work only; a failure aborts the transaction with the mark. */
+export async function asSystemWriter<T>(
+  transaction: TenantTransaction,
+  writer: SystemWriter,
+  work: () => Promise<T>,
+): Promise<T> {
+  await markSystemWriter(transaction, writer);
+  const result = await work();
+  await transaction.execute(sql`select set_config('app.system_writer', '', true)`);
+  return result;
+}

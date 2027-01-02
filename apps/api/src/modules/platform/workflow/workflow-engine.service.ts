@@ -377,6 +377,7 @@ export class WorkflowEngineService {
       transition,
       actor: { type: 'system' },
       action: 'workflow.withdrawn_by_system',
+      ...(command.returnsToAuthor ? { returnsToAuthor: command.returnsToAuthor } : {}),
     });
     return { recordClass: loaded.key.recordClass, state: transition.state };
   }

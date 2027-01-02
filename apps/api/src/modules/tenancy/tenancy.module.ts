@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { Outbox } from '../../platform/events/outbox.js';
+import { DepartureTakeBacksModule } from '../../platform/grants/departure-take-back.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { CompanyController } from './company.controller.js';
@@ -12,6 +13,7 @@ import { OpenReviewSteps } from './services/open-review-steps.js';
 import { CompanyMemberService } from './services/company-member.service.js';
 import { CompanyRegisterService } from './services/company-register.service.js';
 import { CompanyRoleController } from './company-role.controller.js';
+import { ParticipantRemovalController } from './participant-removal.controller.js';
 import { CompanyRoleRepository } from './repositories/company-role.repository.js';
 import { CompanyRoleService } from './services/company-role.service.js';
 import { StaffRoleRemoval } from './services/staff-role-removal.js';
@@ -22,6 +24,7 @@ import { UserInvitationRepository } from './repositories/user-invitation.reposit
 import { UserRepository } from './repositories/user.repository.js';
 import { InvitationJournal } from './services/invitation-journal.js';
 import { InvitationTokens } from './services/invitation-tokens.js';
+import { ParticipantRemovalService } from './services/participant-removal.service.js';
 import { OrganisationService } from './services/organisation.service.js';
 import { ParticipantService } from './services/participant.service.js';
 import { ProjectMemberService } from './services/project-member.service.js';
@@ -31,12 +34,17 @@ import { UserService } from './services/user.service.js';
  * Tenancy core: organisations, users, memberships, project participants and
  * members. The controllers set up an installation: the register of companies with who
  * may sign in for each, a company's staff roles (RULINGS 29), and the projects with their
- * companies and seats; for the rest, other modules call the exported services with an
+ * companies and seats, and remove a company from one; for the rest, other modules call the exported services with an
  * explicit `ActorContext`. `Database` comes from the global `DatabaseModule`.
  */
 @Module({
-  imports: [IdempotencyModule, ProjectStructureModule],
-  controllers: [CompanyController, CompanyRoleController, ProjectSetupController],
+  imports: [DepartureTakeBacksModule, IdempotencyModule, ProjectStructureModule],
+  controllers: [
+    CompanyController,
+    CompanyRoleController,
+    ParticipantRemovalController,
+    ProjectSetupController,
+  ],
   providers: [
     CompanyPeopleRepository,
     ProjectSetupRepository,
@@ -60,6 +68,7 @@ import { UserService } from './services/user.service.js';
     { provide: Outbox, useValue: new Outbox() },
     ParticipantService,
     ProjectMemberService,
+    ParticipantRemovalService,
   ],
   exports: [OrganisationService, UserService, ParticipantService, ProjectMemberService],
 })

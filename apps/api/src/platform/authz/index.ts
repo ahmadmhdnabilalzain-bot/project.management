@@ -18,6 +18,7 @@ export {
 } from './step-up.js';
 export { AUTHZ_OPTIONS, PolicyGuard } from './policy.guard.js';
 export {
+  AlsoRequirePermission,
   REQUIRE_PERMISSION_KEY,
   RequirePermission,
   TakesACopy,

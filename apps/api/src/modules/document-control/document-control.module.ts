@@ -19,6 +19,10 @@ import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
 import { Outbox } from '../../platform/events/outbox.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
@@ -78,6 +82,7 @@ import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { submittalDays } from './submittals/submittal-days.js';
 import { signableSubmittalWith } from './submittals/submittal-signable.js';
+import { submittalDeparture } from './submittals/submittal-departure.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
@@ -116,6 +121,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   imports: [
     SearchSourcesModule,
     AttachmentsModule,
+    DepartureTakeBacksModule,
     IdempotencyModule,
     MoneyGuardModule,
     ProjectStructureModule,
@@ -577,6 +583,10 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(DepartureTakeBacks) private readonly takeBacks: DepartureTakeBacks,
+    @Inject(WorkflowEngineService) private readonly engine: WorkflowEngineService,
+    @Inject(InstanceRepository) private readonly instances: InstanceRepository,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
@@ -600,9 +610,22 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
       ...signableSubmittalWith(submittalDays(this.clock)),
       reading: submittalSignatureReading(this.submittals, new SubmittalReviewRepository()),
     });
+    const rfiRepository = new RfiRepository();
+    this.takeBacks.countAs('rfisAwaitingAnswer', (tx, projectId, orgId) =>
+      rfiRepository.countAwaitingAnswerFrom(tx, projectId, orgId),
+    );
+    this.takeBacks.register(
+      submittalDeparture({
+        repository: this.submittals,
+        workflow: this.submittalWorkflow,
+        engine: this.engine,
+        instances: this.instances,
+        audit: this.audit,
+      }),
+    );
     this.search.register(drawingSearchSource());
     this.search.register(submittalSearchSource(this.submittals));
-    this.search.register(rfiSearchSource(new RfiRepository()));
+    this.search.register(rfiSearchSource(rfiRepository));
   }
 
   onModuleDestroy(): void {
