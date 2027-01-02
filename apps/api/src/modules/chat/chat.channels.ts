@@ -3,6 +3,8 @@ import type { ChatConversation, ChatMemberListResponse } from '@pm/contracts';
 import { canStartConversation, chatSideOf } from '@pm/policy';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { refuseAmountsTheReadersMayNotSee } from './chat.amounts.js';
 import {
   insertChannel,
   insertMember,
@@ -31,6 +33,7 @@ export interface ChannelDeps {
   readonly conversations: ChatConversations;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: () => Date;
+  readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
 }
 
 export class ChatChannels {
@@ -51,6 +54,7 @@ export class ChatChannels {
     // Every row before the first audit record: an admission takes the person's seat lock, and an
     // audit record takes the tenant's, which is then held until the end.
     for (const target of targets) await insertMember(tx, viewer, id, target, 'member');
+    await this.assertTitleFits(tx, id, title);
     await this.log(tx, viewer, id, 'chat.conversation_created', { kind: 'channel' });
     for (const target of targets) {
       await this.log(tx, viewer, id, 'chat.member_added', { userId: target.userId });
@@ -112,7 +116,7 @@ export class ChatChannels {
     userId: string,
     role: Role,
   ): Promise<ChatMemberListResponse> {
-    await this.channel(tx, viewer, conversationId);
+    const title = await this.channel(tx, viewer, conversationId);
     const rows = await memberRows(tx, conversationId, userId);
     const present = rows.find((row) => !row.left);
     const seat = (await peopleWhoChat(tx, viewer.projectId)).find((one) => one.userId === userId);
@@ -121,6 +125,8 @@ export class ChatChannels {
     await this.assertInReach(tx, viewer, conversationId, (seat ?? present)?.participantId);
     if (present === undefined || moved) {
       await this.admit(tx, viewer, conversationId, { userId, role, rows });
+      // Whoever joins reads the title.
+      await this.assertTitleFits(tx, conversationId, title);
     } else if (present.role !== role) {
       await setRole(tx, conversationId, userId, role);
       await this.log(tx, viewer, conversationId, 'chat.member_role_changed', { userId, role });
@@ -168,16 +174,31 @@ export class ChatChannels {
     await markLeft(tx, conversationId, userId, this.deps.clock());
   }
 
+  /** The title against everyone who is in the channel now; a refusal undoes the change. */
+  private async assertTitleFits(
+    tx: TenantTransaction,
+    conversationId: string,
+    title: string,
+  ): Promise<void> {
+    await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, {
+      conversationId,
+      fields: { title },
+    });
+  }
+
+  /** The channel, locked, if the caller is in it; returns its title. */
   private async channel(
     tx: TenantTransaction,
     viewer: ChatViewer,
     conversationId: string,
-  ): Promise<void> {
+  ): Promise<string> {
     // A change of members reads the next message number: the same lock as a send, and first, so
     // that neither waits on the other.
     await lockConversation(tx, conversationId);
     const found = await findMine(tx, viewer, conversationId);
     if (found?.conversation.kind !== 'channel') throw chatNotFound();
+    // A channel always has one; none would be refused nothing.
+    return found.conversation.title ?? '';
   }
 
   /** The named people as seats, if each exists and the caller may reach them. */

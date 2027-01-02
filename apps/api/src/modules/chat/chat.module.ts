@@ -40,9 +40,12 @@ const clock = (): Date => new Date();
     },
     {
       provide: ChatChannels,
-      inject: [ChatConversations, AuditWriter],
-      useFactory: (conversations: ChatConversations, audit: AuditWriter): ChatChannels =>
-        new ChatChannels({ conversations, audit, clock }),
+      inject: [ChatConversations, AuditWriter, MoneyGuard],
+      useFactory: (
+        conversations: ChatConversations,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+      ): ChatChannels => new ChatChannels({ conversations, audit, clock, moneyGuard }),
     },
     {
       provide: ChatMessages,
