@@ -24,6 +24,8 @@ describe('the list of record types without dimensions', () => {
       'attendance_headcount',
       'authority_requirement',
       'closeout_item',
+      'code_basis_reference',
+      'dashboard',
       'drawing_options',
       'drawing_register',
       'form_template',
