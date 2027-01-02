@@ -110,6 +110,8 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
+  // A company's stamps: tenant and the principal's organisation, no project.
+  'modules/signatures/stamps/stamp.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -422,6 +424,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',
+  // Binds the organisation of the authenticated principal to its own stamps.
+  'modules/signatures/stamps/stamp.actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The

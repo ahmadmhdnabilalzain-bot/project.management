@@ -316,6 +316,10 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.identityProviderUnavailable]: 'Identity Provider Unavailable',
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
+  [PROBLEM_CODES.stampImageInvalid]: 'Stamp Image Refused',
+  [PROBLEM_CODES.stampPurposeTaken]: 'Stamp Already Exists',
+  [PROBLEM_CODES.stampStateInvalid]: 'Stamp State Does Not Allow This',
+  [PROBLEM_CODES.stampNeedsSignatory]: 'Stamp Has No Signatory',
 };
 
 const GENERIC_SERVER_DETAIL =

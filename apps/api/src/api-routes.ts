@@ -193,6 +193,7 @@ import {
   markAllReadRoute,
   markReadRoute,
   unreadCountRoute,
+  STAMP_ROUTES,
 } from '@pm/contracts';
 import { DOCUMENT_ROUTES } from '@pm/contracts';
 import {
@@ -313,6 +314,7 @@ import {
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
   ...DOCUMENT_ROUTES,
+  ...STAMP_ROUTES,
   createDocumentTypeRoute,
   patchDocumentTypeRoute,
   createRequirementRoute,
