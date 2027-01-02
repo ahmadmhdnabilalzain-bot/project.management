@@ -10,6 +10,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useAuthPlatform } from '../auth/platform';
 import { useSignedInUser } from '../auth/session-context';
 import { AgendaCard } from './agenda-card';
+import { AssignedCard } from './assign-now';
 import { InvitedCard } from './invited-card';
 import { MeetingActionButton, MeetingActions } from './meeting-actions';
 import { useMeeting } from './meeting-queries';
@@ -125,6 +126,7 @@ function Meeting({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <AgendaCard projectId={projectId} meeting={meeting} />
+          <AssignedCard projectId={projectId} meeting={meeting} />
           <InvitedCard key={meeting.id} projectId={projectId} meeting={meeting} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

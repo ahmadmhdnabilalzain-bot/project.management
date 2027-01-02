@@ -7,6 +7,7 @@ const TONE = {
   sent_back: 'warning',
   reported_done: 'info',
   accepted: 'success',
+  cancelled: 'neutral',
 } as const satisfies Record<MeetingActionResponse['status'], BadgeTone>;
 
 /** Where the action stands, with what is wrong with it beside it. */

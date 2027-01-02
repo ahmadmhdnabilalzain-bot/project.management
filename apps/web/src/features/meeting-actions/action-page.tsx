@@ -143,6 +143,7 @@ function Action({
                     {' · '}
                     <bdi>{company(entry.organisationName)}</bdi>
                   </p>
+                  {entry.changes !== null && <Changes changes={entry.changes} />}
                   {entry.note !== null && (
                     <p>
                       <bdi>{entry.note}</bdi>
@@ -165,5 +166,35 @@ function Action({
         />
       )}
     </>
+  );
+}
+
+/** What the issued minutes changed, each field with what it said before. */
+function Changes({
+  changes,
+}: {
+  readonly changes: NonNullable<MeetingActionDetailResponse['history'][number]['changes']>;
+}) {
+  const { t } = useTranslation('meeting-actions');
+  const format = useFormatters();
+  return (
+    <ul>
+      {changes.map(({ field, from, to }) => {
+        const isDay = field === 'dueOn' || field === 'checkOn';
+        const shown = (value: string | null) =>
+          value === null ? t('change.none') : isDay ? format.date(new Date(value)) : value;
+        return (
+          <li key={field}>
+            <bdi>
+              {t('change.line', {
+                field: t(`change.field.${field}`),
+                from: shown(from),
+                to: shown(to),
+              })}
+            </bdi>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

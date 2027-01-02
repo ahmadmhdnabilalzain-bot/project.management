@@ -38,6 +38,7 @@ const DETAIL = actionDetail({
       organisationName: { nameEn: 'Harbour Consult', nameAr: 'ميناء للاستشارات' },
       at: '2027-01-08T06:00:00.000Z',
       selfChecked: false,
+      changes: null,
     },
   ],
   actions: ['reportDone', 'check'],

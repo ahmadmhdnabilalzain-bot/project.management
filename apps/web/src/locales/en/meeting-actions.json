@@ -38,7 +38,8 @@
     "open": "Open",
     "sent_back": "Sent back",
     "reported_done": "Reported done",
-    "accepted": "Accepted"
+    "accepted": "Accepted",
+    "cancelled": "Cancelled"
   },
   "overdue": "Overdue",
   "flagged": "Flagged",
@@ -64,7 +65,9 @@
     "reported_done": "Reported done",
     "accepted": "Accepted",
     "sent_back": "Sent back",
-    "flagged": "Flagged"
+    "flagged": "Flagged",
+    "changed": "Changed by the minutes",
+    "cancelled": "Cancelled by the minutes"
   },
   "dialog": {
     "close": "Close",
@@ -82,5 +85,17 @@
     "failed": "The change was not made",
     "unconfirmed": "We could not confirm the change",
     "unconfirmedBody": "Send again: it will not be done twice."
+  },
+  "change": {
+    "line": "{{field}}: was {{from}}, now {{to}}",
+    "none": "nothing",
+    "field": {
+      "textEn": "English text",
+      "textAr": "Arabic text",
+      "dueOn": "Due",
+      "checkOn": "Check on",
+      "person": "Person",
+      "checker": "Checker"
+    }
   }
 }
