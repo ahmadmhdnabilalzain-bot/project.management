@@ -100,6 +100,11 @@ export type SnapshotPoint = z.infer<typeof snapshotPointSchema>;
  */
 export const snapshotSectionsSchema = z.strictObject({
   milestones: z.array(milestoneSchema),
+  /**
+   * The activities whose certified figure was decided after the data date. The report must say so
+   * in a note wherever it shows that figure.
+   */
+  certifiedAfterDataDate: z.array(z.uuid()),
 });
 export type SnapshotSections = z.infer<typeof snapshotSectionsSchema>;
 

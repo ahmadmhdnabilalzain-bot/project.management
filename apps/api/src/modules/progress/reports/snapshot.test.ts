@@ -36,7 +36,7 @@ const content: SnapshotContent = {
   baselineVersion: null,
   nodes: [node('2', 'ROOT/B'), node('1', 'ROOT'), node('3', 'ROOT/A')],
   points: [point('b', '2026-01-08'), point('a', '2026-01-15'), point('a', '2026-01-08')],
-  sections: { milestones: [] },
+  sections: { milestones: [], certifiedAfterDataDate: [] },
 };
 
 describe('the sealed snapshot', () => {

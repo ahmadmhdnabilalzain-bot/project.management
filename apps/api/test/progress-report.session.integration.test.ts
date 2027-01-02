@@ -191,6 +191,7 @@ describe('freezing a period (AC-16)', () => {
     );
     expect(week).toMatchObject({ claimedBp: 1500, certifiedBp: 1500 });
     expect(report.snapshot.sections.milestones).toEqual([]);
+    expect(report.snapshot.sections.certifiedAfterDataDate).toEqual([]);
   });
 
   it('can be checked: the stored rows give the sealed hash again', async () => {
@@ -218,6 +219,14 @@ describe('freezing a period (AC-16)', () => {
     const [report] = frozenReportsSchema.parse(response.json()).data;
     const detail = await read(report?.id ?? '');
     expect(nodeOf(detail, NODES.a1)).toMatchObject({ claimedBp: 2000, certifiedBp: 2000 });
+    // Decided today, after the data date: the curve ends on the tree's figures, with a note.
+    const { claimedBp, certifiedBp } = nodeOf(detail, NODES.root) ?? {};
+    const last = detail.snapshot.points.find(
+      (point) => point.scopeNodeId === NODES.root && point.weekEnding === earlier,
+    );
+    expect(certifiedBp).toBe(600);
+    expect(last).toMatchObject({ claimedBp, certifiedBp });
+    expect(detail.snapshot.sections.certifiedAfterDataDate).toEqual([NODES.a1]);
   });
 
   it('seals a curve that agrees with the tree while the stored series lags behind', async () => {

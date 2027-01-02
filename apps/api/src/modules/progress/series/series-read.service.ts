@@ -19,7 +19,7 @@ import type { LockedBaseline, ProgressReadRepository } from '../progress-read.re
 import { siteDate } from '../progress-rules.js';
 import { visibilityOf } from '../progress-view.js';
 import { type LeafVisibility, PROJECT_SCOPE } from '../progress.resource.js';
-import { changesOf } from './series-build.js';
+import { changesOf, sealedChangesOf } from './series-build.js';
 import type { SeriesRepository, StoredLeafSeries } from './series.repository.js';
 
 export interface SeriesReadDependencies {
@@ -57,18 +57,52 @@ export class SeriesReadService {
     });
   }
 
-  /**
-   * The weekly curve of each of `scopeIds`, from one load of the ledger and the plan. Also the
-   * curve a frozen report seals (design §5.2), which passes `'ledger'`: a stored row follows the
-   * ledger a moment later, and a seal can never be corrected.
-   */
+  /** The weekly curve of each of `scopeIds`, from one load of the ledger and the plan. */
   async curves(
     tx: TenantTransaction,
     projectId: string,
     tree: WbsTree,
     scopeIds: readonly string[],
     dataDate: string,
-    source: 'stored' | 'ledger' = 'stored',
+  ): Promise<ReadonlyMap<string, ScopeCurve>> {
+    return this.rolled(tx, projectId, tree, scopeIds, dataDate, (ids) =>
+      this.seriesOf(tx, projectId, ids),
+    );
+  }
+
+  /**
+   * The curves a frozen report seals (design §5.2), by the rule of its tree. They are computed from
+   * the ledger: a stored row follows it a moment later, and a seal can never be corrected.
+   */
+  async sealedCurves(
+    tx: TenantTransaction,
+    projectId: string,
+    tree: WbsTree,
+    scopeIds: readonly string[],
+    dataDate: string,
+  ): Promise<SealedCurves> {
+    const certifiedAfterDataDate: string[] = [];
+    const curves = await this.rolled(tx, projectId, tree, scopeIds, dataDate, async (ids) => {
+      const ledgers = await this.deps.series.ledgers(tx, projectId, ids);
+      const computedAt = this.deps.clock.now();
+      return new Map(
+        [...ledgers].map(([id, ledger]) => {
+          const { certifiedLater, ...changes } = sealedChangesOf(ledger, dataDate);
+          if (certifiedLater) certifiedAfterDataDate.push(id);
+          return [id, { ...changes, computedAt }];
+        }),
+      );
+    });
+    return { curves, certifiedAfterDataDate: certifiedAfterDataDate.sort() };
+  }
+
+  private async rolled(
+    tx: TenantTransaction,
+    projectId: string,
+    tree: WbsTree,
+    scopeIds: readonly string[],
+    dataDate: string,
+    seriesFor: (ids: readonly string[]) => Promise<ReadonlyMap<string, StoredLeafSeries>>,
   ): Promise<ReadonlyMap<string, ScopeCurve>> {
     const weights = await this.deps.reads.activeWeights(tx, projectId);
     const leavesOf = new Map(
@@ -82,7 +116,7 @@ export class SeriesReadService {
     );
     const all = [...new Set([...leavesOf.values()].flat().map((leaf) => leaf.id))];
     const baseline = await this.deps.reads.baselinePlan(tx, projectId, all);
-    const stored = await this.seriesOf(tx, projectId, all, source);
+    const stored = await seriesFor(all);
     const loaded = { baseline, stored, weightSetVersion: weights?.versionNo ?? null };
     return new Map(
       [...leavesOf].map(([scopeId, leaves]) => [
@@ -100,12 +134,8 @@ export class SeriesReadService {
     tx: TenantTransaction,
     projectId: string,
     ids: readonly string[],
-    source: 'stored' | 'ledger',
   ): Promise<ReadonlyMap<string, StoredLeafSeries>> {
-    const stored =
-      source === 'stored'
-        ? await this.deps.series.leaves(tx, projectId)
-        : new Map<string, StoredLeafSeries>();
+    const stored = await this.deps.series.leaves(tx, projectId);
     const unbuilt = ids.filter((id) => !stored.has(id));
     const ledgers = await this.deps.series.ledgers(tx, projectId, unbuilt);
     const computedAt = this.deps.clock.now();
@@ -119,6 +149,12 @@ export interface ScopeCurve {
   readonly baselineVersion: number | null;
   readonly computedAt: string | null;
   readonly weeks: ProgressSeries['weeks'];
+}
+
+export interface SealedCurves {
+  readonly curves: ReadonlyMap<string, ScopeCurve>;
+  /** The activities whose certified figure was decided after the data date. */
+  readonly certifiedAfterDataDate: string[];
 }
 
 interface CurveData {

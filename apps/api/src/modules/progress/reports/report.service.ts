@@ -32,7 +32,7 @@ export interface ProgressReportDependencies {
   readonly reports: ProgressReportRepository;
   readonly reads: ProgressReadRepository;
   readonly progress: Pick<ProgressReadService, 'load'>;
-  readonly series: Pick<SeriesReadService, 'curves'>;
+  readonly series: Pick<SeriesReadService, 'sealedCurves'>;
   readonly milestones: Pick<MilestoneService, 'list'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -71,14 +71,12 @@ export class ProgressReportService {
       const { rootId, children } = view.tree;
       const scopes = [rootId, ...(children.get(rootId) ?? [])];
       const attributes = await this.deps.reads.leafAttributes(tx, projectId);
-      // From the ledger, as the tree is: the two sealed figures must agree.
-      const curves = await this.deps.series.curves(
+      const { curves, certifiedAfterDataDate } = await this.deps.series.sealedCurves(
         tx,
         projectId,
         view.tree,
         scopes,
         dataDate,
-        'ledger',
       );
       const milestones = await this.deps.milestones.list(tx, projectId);
       return sealedSnapshot({
@@ -89,7 +87,10 @@ export class ProgressReportService {
         baselineVersion,
         nodes: snapshotNodes(loaded, attributes),
         points: snapshotPoints(curves),
-        sections: { milestones: milestonesAt(milestones.data, dataDate) },
+        sections: {
+          milestones: milestonesAt(milestones.data, dataDate),
+          certifiedAfterDataDate,
+        },
       });
     });
   }
