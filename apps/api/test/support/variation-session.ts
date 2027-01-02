@@ -37,6 +37,7 @@ export type Who =
   | 'certifier'
   | 'consultantQs'
   | 'resident'
+  | 'designManager'
   | 'costConsultant'
   | 'surveyor'
   | 'manager'
@@ -185,6 +186,17 @@ export async function mainContract(contractor: Person, reference: string): Promi
   return response.json<{ id: string }>().id;
 }
 
+/** Another person of a company already seated, with every discipline and place. */
+export async function seatColleague(of: Person, role: string): Promise<Person> {
+  const person = await seatsOn(run, TENANT).colleague(PROJECT, of, role);
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
+    where project_member_id = (select id from project_members where user_id = $1)`,
+    [person.userId],
+  );
+  return person;
+}
+
 /** Starts the world in `beforeAll` and stops it afterwards. `override` stands in for providers. */
 export function useVariationWorld(override?: (builder: TestingModuleBuilder) => void): void {
   beforeAll(async () => {
@@ -210,20 +222,12 @@ export function useVariationWorld(override?: (builder: TestingModuleBuilder) => 
     await company(who.costConsultant, 'cost_consultant', 'developer_representative', 'Tally');
     await company(who.surveyor, 'main_contractor', 'quantity_surveyor', 'Ironbark');
     await company(who.rival, 'enabling_contractor', 'quantity_surveyor', 'Rival');
-    const colleague = async (of: Person, role: string) => {
-      const person = await people.colleague(PROJECT, of, role);
-      await run(
-        `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
-        where project_member_id = (select id from project_members where user_id = $1)`,
-        [person.userId],
-      );
-      return person;
-    };
-    who.director = await colleague(who.finance, 'project_director');
-    who.representative = await colleague(who.finance, 'developer_representative');
-    who.consultantQs = await colleague(who.certifier, 'consultant_quantity_surveyor');
-    who.manager = await colleague(who.surveyor, 'project_manager');
-    who.resident = await colleague(who.certifier, 'resident_engineer');
+    who.director = await seatColleague(who.finance, 'project_director');
+    who.representative = await seatColleague(who.finance, 'developer_representative');
+    who.consultantQs = await seatColleague(who.certifier, 'consultant_quantity_surveyor');
+    who.manager = await seatColleague(who.surveyor, 'project_manager');
+    who.resident = await seatColleague(who.certifier, 'resident_engineer');
+    who.designManager = await seatColleague(who.certifier, 'lead_consultant_design_manager');
 
     database = fixture.createAppDatabase(6);
     app = await startAuthApp(

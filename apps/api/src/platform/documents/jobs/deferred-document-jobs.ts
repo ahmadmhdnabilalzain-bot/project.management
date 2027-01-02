@@ -2,6 +2,7 @@ import type { ObjectStorage } from '../../storage/index.js';
 import { rendererUnavailable } from '../renderer/errors.js';
 import type { DocumentRenderer } from '../renderer/index.js';
 import { CadError } from '../cad/dxf-converter.js';
+import { type PageRecognizer, RecogniseError } from '../ocr/index.js';
 import type { CanonicalCopyDependencies } from './canonical-copy.consumer.js';
 import type { DxfConversionDependencies } from './dxf-conversion.consumer.js';
 
@@ -19,6 +20,11 @@ export interface DeferredDocumentJobs {
   /** Makes the PDF of a drawing file, once {@link bindConverter} has been called. */
   readonly convert: DxfConversionDependencies['convert'];
   bindConverter(convert: DxfConversionDependencies['convert']): void;
+  /** Reads a scanned page, once {@link bindRecognizer} has been called. */
+  readonly recognise: PageRecognizer;
+  /** Whether a recognizer is bound: only then are scans sent to be read. */
+  readonly recognisesScans: boolean;
+  bindRecognizer(recognise: PageRecognizer): void;
 }
 
 /**
@@ -52,6 +58,14 @@ export function deferredDocumentJobs(): DeferredDocumentJobs {
     }
     return boundConverter(bytes, signal);
   };
+  let boundRecognizer: PageRecognizer | undefined;
+  const recognise: PageRecognizer = async (source, pageNo, signal) => {
+    if (boundRecognizer === undefined) {
+      // Retried, so the job stays until the setting is there.
+      throw new RecogniseError('INTERRUPTED');
+    }
+    return boundRecognizer(source, pageNo, signal);
+  };
   const target = () => {
     if (bound === undefined) {
       throw new Error(
@@ -74,6 +88,13 @@ export function deferredDocumentJobs(): DeferredDocumentJobs {
     convert,
     bindConverter: (held) => {
       boundConverter = held;
+    },
+    recognise,
+    get recognisesScans() {
+      return boundRecognizer !== undefined;
+    },
+    bindRecognizer: (held) => {
+      boundRecognizer = held;
     },
     get maxSourceBytes() {
       return target().maxSourceBytes;
