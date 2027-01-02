@@ -11,6 +11,7 @@ describe('loadConfig', () => {
     expect(loadConfig(valid, { isDevelopment: false })).toEqual({
       apiBasePath: '/api',
       deploymentProfile: 'local',
+      hasSignInCards: false,
     });
   });
 
@@ -29,10 +30,23 @@ describe('loadConfig', () => {
     ).toThrow(/VITE_API_BASE_PATH/);
   });
 
+  it('knows_a_sign_in_service_that_shows_one_card_per_person', () => {
+    const raw = { VITE_API_BASE_PATH: '/api', VITE_DEPLOYMENT_PROFILE: 'demo' };
+
+    expect(
+      loadConfig({ ...raw, VITE_SIGN_IN_CARDS: 'true' }, { isDevelopment: false }).hasSignInCards,
+    ).toBe(true);
+    expect(loadConfig(raw, { isDevelopment: false }).hasSignInCards).toBe(false);
+    expect(() =>
+      loadConfig({ ...raw, VITE_SIGN_IN_CARDS: 'yes' }, { isDevelopment: false }),
+    ).toThrow('VITE_SIGN_IN_CARDS');
+  });
+
   it('uses_the_local_stack_defaults_in_development_only', () => {
     expect(loadConfig({}, { isDevelopment: true })).toEqual({
       apiBasePath: '/api',
       deploymentProfile: 'local',
+      hasSignInCards: false,
     });
   });
 

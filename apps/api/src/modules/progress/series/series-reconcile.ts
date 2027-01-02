@@ -3,13 +3,12 @@
  * ledger. A row that was wrong although nothing was waiting to be applied is drift: it is logged as
  * an error, counted and repaired.
  */
-import { asc } from 'drizzle-orm';
-import { projects } from '../../../platform/database/schema/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import { errorClassName } from '../../../platform/events/consumers/error-sanitiser.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { tenantOfInstallation } from '../../../platform/installation/installation-tenant.js';
 import type { JobContext, JobRun } from '../../../platform/jobs/define-job.js';
+import { forEachProject } from '../project-pass.js';
 import { type LeafRebuild, rebuildLeaf } from './series-build.js';
 import { SeriesRepository } from './series.repository.js';
 
@@ -67,34 +66,28 @@ export function seriesReconcileRun(
     }
   };
 
-  return async ({ signal, state }: JobContext) => {
+  return async (context: JobContext) => {
     const counts: Counts = { projects: 0, leaves: 0, built: 0, drift: 0, failed: 0 };
     const tenantId = await findTenant(database);
     if (tenantId === undefined) {
       logger.warn({ job: JOB }, 'no single tenant: nothing reconciled');
       return counts;
     }
-    const all = await database.withTenant(tenantId, (tx) =>
-      tx.select({ id: projects.id }).from(projects).orderBy(asc(projects.id)),
-    );
-    const after = await state.read();
-    let reached = after;
-    for (const { id: projectId } of all) {
-      if (after !== undefined && projectId <= after) continue;
-      if (signal.aborted) {
-        await state.write(reached);
-        return counts;
-      }
+    counts.projects = await forEachProject(database, tenantId, context, async (projectId, from) => {
+      // By id, so that the position of a stop means the same at the next run.
       const leaves = await database.withScope({ tenantId, projectId }, (tx) =>
         repository.usedLeaves(tx, projectId),
       );
+      let done = from ?? '';
       for (const wbsNodeId of leaves) {
+        if (wbsNodeId <= done) continue;
+        // A big project can outlast the job's time: it stops between two leaves.
+        if (context.signal.aborted) return done;
         await reconcileLeaf(tenantId, projectId, wbsNodeId, counts);
+        done = wbsNodeId;
       }
-      counts.projects += 1;
-      reached = projectId;
-    }
-    await state.write(undefined);
+      return undefined;
+    });
     return counts;
   };
 }
