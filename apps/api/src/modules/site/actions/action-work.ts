@@ -16,6 +16,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { meetingActions, recordPartyGrant } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
@@ -30,6 +31,7 @@ const asActive = ({ suspended: _suspended, ...principal }: Principal): Principal
 
 const actions = new ActionsRepository();
 const WITH_RESPONSIBLE = ['open', 'sent_back'];
+const UNDER_WAY = [...WITH_RESPONSIBLE, 'reported_done'];
 
 type Side = 'do' | 'check';
 
@@ -61,6 +63,21 @@ function waitingFor(side: Side, { orgId, userId }: Principal, today: string): SQ
   );
 }
 
+/** The actions the company may open: those it holds a grant on. */
+const readableActions = (tx: TenantTransaction, orgId: string) =>
+  tx
+    .select({ ...getTableColumns(meetingActions), since: exactInstant(meetingActions.updatedAt) })
+    .from(recordPartyGrant)
+    .innerJoin(
+      meetingActions,
+      and(
+        eq(recordPartyGrant.tenantId, meetingActions.tenantId),
+        eq(recordPartyGrant.recordType, 'meeting_action'),
+        eq(recordPartyGrant.recordId, meetingActions.id),
+        eq(recordPartyGrant.orgId, orgId),
+      ),
+    );
+
 export const meetingActionWork: WorkSource = {
   recordType: 'meeting_action',
 
@@ -75,21 +92,7 @@ export const meetingActionWork: WorkSource = {
     const found: WorkCandidate[] = [];
     for (const side of sides) {
       const day = side === 'do' ? meetingActions.dueOn : meetingActions.checkOn;
-      const rows = await tx
-        .select({
-          ...getTableColumns(meetingActions),
-          since: exactInstant(meetingActions.updatedAt),
-        })
-        .from(recordPartyGrant)
-        .innerJoin(
-          meetingActions,
-          and(
-            eq(recordPartyGrant.tenantId, meetingActions.tenantId),
-            eq(recordPartyGrant.recordType, 'meeting_action'),
-            eq(recordPartyGrant.recordId, meetingActions.id),
-            eq(recordPartyGrant.orgId, principal.orgId),
-          ),
-        )
+      const rows = await readableActions(tx, principal.orgId)
         .where(
           and(
             eq(meetingActions.projectId, projectId),
@@ -122,5 +125,34 @@ export const meetingActionWork: WorkSource = {
     return found
       .sort((a, b) => `${a.dueAt} ${a.id}`.localeCompare(`${b.dueAt} ${b.id}`))
       .slice(0, query.limit);
+  },
+  /** The ball is with the company that has to do it until it is reported done. */
+  async held(tx, { principal, scope }, query) {
+    const projectId = scope.projectId ?? '';
+    const toDo = inArray(meetingActions.status, WITH_RESPONSIBLE);
+    const day = sql<string>`case when ${toDo} then ${meetingActions.dueOn} else ${meetingActions.checkOn} end`;
+    const rows = await readableActions(tx, principal.orgId)
+      .where(
+        and(
+          eq(meetingActions.projectId, projectId),
+          inArray(meetingActions.status, UNDER_WAY),
+          placedWithin(day, meetingActions.id, query),
+        ),
+      )
+      .orderBy(sql`${day} asc`, meetingActions.id)
+      .limit(query.limit);
+    return rows.map((row) => {
+      const doing = WITH_RESPONSIBLE.includes(row.status);
+      return {
+        id: row.id,
+        projectId,
+        recordType: 'meeting_action',
+        recordId: row.id,
+        kind: doing ? ('actionDo' as const) : ('actionCheck' as const),
+        dueAt: dueAtEndOfDay(doing ? row.dueOn : row.checkOn),
+        createdAt: row.since,
+        holderOrgIds: [doing ? row.assigneeOrgId : row.checkOrgId],
+      };
+    });
   },
 };
