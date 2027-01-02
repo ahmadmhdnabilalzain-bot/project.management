@@ -40,7 +40,7 @@ export interface SheetPins {
 }
 
 /** Reads a list to its end, or stops at the most pages a screen can use. */
-async function everyPage<Item>(
+export async function everyPage<Item>(
   read: (at: { readonly cursor?: string }) => Promise<{
     readonly items: readonly Item[];
     readonly next: string | null;
@@ -138,3 +138,10 @@ export function usePinnableBlockers(scope: ProjectScope, projectId: string, isWa
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
+
+/** As the server judges it: only a company that is a party to a blocker may link it. */
+export const isPartyTo = (blocker: BlockerResponse, orgId: string | null): boolean =>
+  orgId !== null &&
+  [blocker.ownerOrgId, blocker.blockedOrgId, blocker.blockingOrgId, blocker.proxyOrgId].includes(
+    orgId,
+  );

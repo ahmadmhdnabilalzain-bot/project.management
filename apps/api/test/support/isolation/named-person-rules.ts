@@ -33,6 +33,8 @@ export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
   'public.grt_signature_event.subject_id':
     'the id of the grt_signed_subject row, the record that was signed, not of a person',
   'public.drawing_pins.subject_id': 'the id of the record pinned on a drawing, not of a person',
+  'public.model_element_links.subject_id':
+    'the id of the record linked to a model element, not of a person',
   'public.position_holder.contact_work_phone':
     "the work number of a named contact on a seat of the organisation chart (seats refuse worker roles), shown as the holder's contact visibility allows",
 };

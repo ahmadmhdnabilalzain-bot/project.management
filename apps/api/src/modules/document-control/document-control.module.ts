@@ -51,6 +51,8 @@ import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js
 import { asBuiltDrawingSource } from './register/as-built.source.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { pinHooks } from './pins/pin-hooks.js';
+import { ModelLinkController } from './model-links/model-links.controller.js';
+import { ModelLinkService } from './model-links/model-links.service.js';
 import { PinController } from './pins/pins.controller.js';
 import { PinService } from './pins/pins.service.js';
 import { SHEET_SIZES, type SheetSizes, recordedSheets } from './pins/sheet-sizes.js';
@@ -131,6 +133,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     LocationController,
     MarkupController,
     PinController,
+    ModelLinkController,
     RfiController,
     SubcontractorSendController,
     SubmittalController,
@@ -149,6 +152,16 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         audit: AuditWriter,
         cursors: CursorSigner,
       ) => new PinService({ sources, switches, sizes, audit, cursors }),
+    },
+    {
+      provide: ModelLinkService,
+      inject: [PinSources, MODULE_SWITCHES, AuditWriter, CursorSigner],
+      useFactory: (
+        sources: PinSources,
+        switches: ModuleSwitches,
+        audit: AuditWriter,
+        cursors: CursorSigner,
+      ) => new ModelLinkService({ sources, switches, audit, cursors }),
     },
     {
       provide: DrawingService,

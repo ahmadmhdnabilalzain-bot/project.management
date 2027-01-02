@@ -73,8 +73,9 @@ export async function open(
   model: FakeDrawings['model'],
   path = page,
   permissions = ['drawing:view', 'drawing:create'],
+  more: Partial<FakeDrawings> = {},
 ) {
-  const drawings = fakeDrawings({ detail: detail(), ...(model ? { model } : {}) });
+  const drawings = fakeDrawings({ detail: detail(), ...(model ? { model } : {}), ...more });
   const rendered = await renderApp({ path, apiClient: drawings.client, permissions });
   return { drawings, ...rendered };
 }

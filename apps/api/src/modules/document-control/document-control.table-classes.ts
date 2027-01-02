@@ -8,6 +8,7 @@ export const tableClasses: AreaTableClasses = {
   drawing_revision_sheets: 'GRT',
   drawing_pin_placements: 'GRT',
   drawing_pins: 'WSH',
+  model_element_links: 'WSH',
   drawings: 'WSH',
   drawing_note_drafts: 'PRV',
   drawing_notes: 'GRT',

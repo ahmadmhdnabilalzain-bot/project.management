@@ -174,6 +174,7 @@ export {
   drawingPins,
   drawingRevisionSheets,
 } from '../../../modules/document-control/pins/pins.schema.js';
+export { modelElementLinks } from '../../../modules/document-control/model-links/model-links.schema.js';
 export {
   CONTACT_VISIBILITIES,
   HOLDER_KINDS,

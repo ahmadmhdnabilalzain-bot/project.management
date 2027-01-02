@@ -218,6 +218,7 @@ const WITH_SCOPE_CALLERS = [
   // Drawing files: the scope the attachment policy passes, with the principal's organisation.
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/model-links/model-links.controller.ts',
   'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
   'modules/document-control/register/drawing-print.service.ts',
@@ -385,6 +386,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/pins/measure-sheets.consumer.ts',
+  'modules/document-control/model-links/model-links.controller.ts',
   'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
   'modules/document-control/register/drawing-print.service.ts',

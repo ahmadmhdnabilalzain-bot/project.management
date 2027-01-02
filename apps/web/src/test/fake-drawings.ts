@@ -14,6 +14,13 @@ import {
   type DrawingDetail,
   type DrawingRevision,
   type RouteContract,
+  createModelLinkRoute,
+  listBlockersRoute,
+  listModelLinksRoute,
+  removeModelLinkRoute,
+  type BlockerResponse,
+  type CreateModelLink,
+  type ModelLink,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions, FileAnswer } from '../api/client';
@@ -110,6 +117,12 @@ export interface FakeDrawings {
   conversion?: DrawingConversionState['conversion'];
   /** What the model route says; `null`, the default, is a file that is no model. */
   model?: DrawingModelState['model'];
+  /** The element links of the model; each change is applied to them, as the server does. */
+  links?: ModelLink[];
+  /** The caller's role lets it link an element. */
+  mayLink?: boolean;
+  /** What the blocker list says. */
+  blockers?: readonly BlockerResponse[];
   /** Makes only the file route fail. */
   fileFailure?: Error;
   /** Set it to make every drawing route fail from now on. */
@@ -152,6 +165,40 @@ export function fakeDrawings(server: FakeDrawings = {}) {
           url: 'https://files.example/part.glb',
           expiresAt: '2026-12-22T12:00:00.000Z',
         });
+      case listModelLinksRoute.operationId:
+        return ok({
+          data: server.links ?? [],
+          page: { limit: 200, nextCursor: null },
+          mayAdd: server.mayLink ?? false,
+        });
+      case createModelLinkRoute.operationId: {
+        const body = options.body as CreateModelLink;
+        const blocker = server.blockers?.find((row) => row.id === body.recordId);
+        const link: ModelLink = {
+          id: '66666666-6666-4666-8666-666666666666',
+          elementId: body.elementId,
+          revisionId: String(options.params?.['revisionId']),
+          record: {
+            type: body.recordType,
+            id: body.recordId,
+            reference: blocker?.ref ?? '',
+            titleEn: blocker?.titleEn ?? null,
+            titleAr: blocker?.titleAr ?? null,
+            closed: false,
+          },
+          mayChange: true,
+          rowVersion: 1,
+        };
+        server.links = [...(server.links ?? []), link];
+        return Promise.resolve({ status: 201, data: link });
+      }
+      case removeModelLinkRoute.operationId: {
+        const linkId = String(options.params?.['linkId']);
+        server.links = (server.links ?? []).filter((row) => row.id !== linkId);
+        return ok({ linkId });
+      }
+      case listBlockersRoute.operationId:
+        return ok({ items: server.blockers ?? [], nextCursor: null });
       case confirmDrawingConversionRoute.operationId:
         // As the server: only the file that is there now is confirmed.
         if ((options.body as { fileId?: string }).fileId !== server.conversion?.fileId) {

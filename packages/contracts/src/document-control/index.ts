@@ -10,4 +10,5 @@ export * from './markup-api.js';
 export * from './points-api.js';
 export * from './rfis.js';
 export * from './pins.js';
+export * from './model-links.js';
 export * from './drawing-notes.js';
