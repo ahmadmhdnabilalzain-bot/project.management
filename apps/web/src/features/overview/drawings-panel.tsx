@@ -8,7 +8,7 @@ import { Panel, PANEL_LINK } from './panel';
 export const DRAWINGS_PATH = '/projects/$projectId/document-control';
 const SHOWN = 4;
 
-/** The drawings that changed last, with the revision in force. */
+/** The drawings that changed last among those the reader can open, with the revision in force. */
 export function DrawingsPanel({
   id,
   projectId,

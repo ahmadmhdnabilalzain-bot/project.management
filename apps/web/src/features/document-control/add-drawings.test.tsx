@@ -97,6 +97,14 @@ const dxf = new File(['0'], 'A-101.dxf');
 async function fill() {
   await userEvent.selectOptions(screen.getByLabelText('Discipline'), 'architecture');
   await userEvent.selectOptions(screen.getByLabelText('Kind of drawing'), 'shop_drawing');
+  await acceptFileNames();
+}
+
+/** A title is never taken from a file name by itself: the person presses for it. */
+async function acceptFileNames() {
+  for (const button of screen.queryAllByRole('button', { name: /^Use the file name/ })) {
+    await userEvent.click(button);
+  }
 }
 
 describe('adding drawings', () => {
@@ -207,6 +215,25 @@ describe('adding drawings', () => {
 
   const block = (values: object) => ({ values, from: ['dxf'], paper: 'A1' });
 
+  it('sends nothing until the person has given or confirmed the title', async () => {
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), [pdf]);
+    await userEvent.selectOptions(screen.getByLabelText('Discipline'), 'architecture');
+    await userEvent.selectOptions(screen.getByLabelText('Kind of drawing'), 'shop_drawing');
+    expect(screen.getByLabelText('Title')).toHaveValue('');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 drawing' }));
+    expect(server.count(createDrawingRoute)).toBe(0);
+    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use the file name: A-101' }));
+    expect(screen.getByLabelText('Title')).toHaveValue('A-101');
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 drawing' }));
+    expect(await screen.findByRole('link', { name: 'Open the drawing' })).toBeInTheDocument();
+    expect(server.count(createDrawingRoute)).toBe(1);
+  });
+
   it('offers the title of the title block, and takes it over only on a press', async () => {
     titleBlock.mockResolvedValueOnce(
       block({ title: 'LEVEL 5 PLAN', revision: 'B', scale: '1:50' }),
@@ -215,7 +242,7 @@ describe('adding drawings', () => {
     await userEvent.upload(await pick(), pdf);
 
     const offer = await screen.findByRole('button', { name: 'Use as title' });
-    expect(screen.getByLabelText('Title')).toHaveValue('A-101');
+    expect(screen.getByLabelText('Title')).toHaveValue('');
     expect(screen.getByText('1:50')).toBeInTheDocument();
     expect(screen.getByText('A1')).toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
@@ -334,8 +361,9 @@ describe('adding drawings', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Upload 1 drawing' }));
 
+    // Discipline, kind and the title, which no file name fills in.
     await waitFor(() => {
-      expect(screen.getAllByText('Fill this in')).toHaveLength(2);
+      expect(screen.getAllByText('Fill this in')).toHaveLength(3);
     });
     expect(server.count(createDrawingRoute)).toBe(0);
   });

@@ -15,6 +15,7 @@ import { Hero, HeroWaits } from './hero';
 import {
   useCompletionDate,
   useLatestDrawings,
+  useOpenableDrawings,
   useProgressOverview,
   useWholeRegister,
 } from './overview-queries';
@@ -83,6 +84,7 @@ export function ProjectOverview({
     enabled: seesSubmittals,
   });
   const drawings = useLatestDrawings(user, projectId, seesDrawings);
+  const openable = useOpenableDrawings(user, projectId, seesDrawings);
   const progress = useProgressOverview(user, projectId, seesProgress);
   const side = sideOf(project.partyType);
   const completion = useCompletionDate(user, projectId, can('contract:view'));
@@ -205,12 +207,12 @@ export function ProjectOverview({
     });
   }
 
-  const failed = [waiting, register, drawings, progress].filter(
+  const failed = [waiting, register, drawings, openable, progress].filter(
     (query) => query.error && !isHidden(query.error),
   );
   const isLoading =
     (seesSubmittals && (waiting.isPending || register.isPending)) ||
-    (seesDrawings && drawings.isPending) ||
+    (seesDrawings && (drawings.isPending || openable.isPending)) ||
     (seesProgress && progress.isPending);
 
   const tiles = chosenTiles(side, figures);
@@ -248,12 +250,12 @@ export function ProjectOverview({
     ),
   ].filter(Boolean);
   const aside = [
-    drawings.data && (
+    openable.data && (
       <DrawingsPanel
         key="drawings"
         id={PARTS.drawings}
         projectId={projectId}
-        drawings={drawings.data.data}
+        drawings={openable.data.data}
       />
     ),
     side === 'contractor'

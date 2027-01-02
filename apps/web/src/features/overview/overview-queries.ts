@@ -2,6 +2,7 @@ import {
   getProgressOverviewRoute,
   getProjectContractDatesRoute,
   listMeetingsRoute,
+  DRAWING_CONTAINERS,
   listDrawingsRoute,
   listSubmittalsRoute,
   MAX_SUBMITTAL_LIST_LIMIT,
@@ -69,23 +70,41 @@ export function useWholeRegister(
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
-/** The first page of the drawing register, which lists the most recently updated first. */
-export function useLatestDrawings(scope: ProjectScope, projectId: string, enabled: boolean) {
+function useDrawingPage(
+  scope: ProjectScope,
+  projectId: string,
+  part: 'register' | 'openable',
+  query: Readonly<Record<string, string>>,
+  enabled: boolean,
+) {
   const client = useApiClient();
-  const query = useQuery({
-    queryKey: [...projectQueryKeys.detail(scope, projectId), 'drawings', 'overview'],
+  const result = useQuery({
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'drawings', 'overview', part],
     enabled,
     queryFn: async ({ signal }): Promise<DrawingPage> => {
       const { data, status } = await client.call(listDrawingsRoute, {
         signal,
         params: { projectId },
-        query: { limit: '200' },
+        query,
       });
       if (!('page' in data)) throw unexpectedAnswer(listDrawingsRoute.operationId, status);
       return data;
     },
   });
-  return { ...query, data: unlessRefused(query.data, query.error) };
+  return { ...result, data: unlessRefused(result.data, result.error) };
+}
+
+/** The first page of the drawing register, which lists the most recently updated first. */
+export function useLatestDrawings(scope: ProjectScope, projectId: string, enabled: boolean) {
+  return useDrawingPage(scope, projectId, 'register', { limit: '200' }, enabled);
+}
+
+/** The latest drawings of which the reader holds at least one revision. */
+export function useOpenableDrawings(scope: ProjectScope, projectId: string, enabled: boolean) {
+  // Not the archived: the server gives no file for a withdrawn revision.
+  const containers = DRAWING_CONTAINERS.filter((container) => container !== 'archived');
+  const query = { limit: '4', 'filter[container]': containers.join(',') };
+  return useDrawingPage(scope, projectId, 'openable', query, enabled);
 }
 
 export function useProgressOverview(scope: ProjectScope, projectId: string, enabled: boolean) {

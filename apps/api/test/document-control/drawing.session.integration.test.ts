@@ -37,13 +37,17 @@ interface SignedIn {
 }
 
 /** A new company on the project whose person is its document controller, signed in. */
-async function documentController(): Promise<SignedIn> {
-  const person = await people.seat(PROJECT);
+async function documentController(
+  as = { partyType: 'main_contractor', role: 'project_manager' },
+  extra = 'contractor_document_controller',
+): Promise<SignedIn> {
+  const person = await people.seat(PROJECT, as);
   await run(
     `insert into project_member_roles (tenant_id, project_member_id, role_key)
-     select tenant_id, id, 'contractor_document_controller' from project_members
-     where participant_id = $1`,
-    [person.participantId],
+     select tenant_id, id, $2 from project_members
+     where participant_id = $1
+     on conflict do nothing`,
+    [person.participantId, extra],
   );
   const browser = new Browser(app);
   await browser.signIn(person.subject);
@@ -197,5 +201,80 @@ describe('issuing a published drawing to a company that joined later', () => {
     expect(issued.statusCode, issued.body).toBe(200);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(await seenByLate()).toMatchObject([{ code: 'P01', container: 'published' }]);
+  });
+});
+
+describe('the drawings a reader can open', () => {
+  it('are all that the list of openable drawings holds, for each party', async () => {
+    const contractor = await documentController();
+    const consultant = await documentController(
+      { partyType: 'lead_consultant', role: 'consultant_document_controller' },
+      'consultant_document_controller',
+    );
+    const client = await documentController(
+      { partyType: 'developer', role: 'developer_representative' },
+      'developer_representative',
+    );
+    const kept = await drawingWithFile(contractor);
+    const sent = await drawingWithFile(contractor);
+    await post(
+      contractor,
+      `${sent.at}/share`,
+      { recipientOrgIds: [consultant.person.organisationId] },
+      { 'if-match': '"1"' },
+    );
+    const own = [kept.drawingId, sent.drawingId];
+    const listed = async (who: SignedIn, query: string) =>
+      (await who.browser.request('GET', `${base}?limit=200${query}`))
+        .json<{ data: { id: string }[] }>()
+        .data.map((row) => row.id)
+        .filter((id) => own.includes(id))
+        .sort();
+    const openable = '&filter%5Bcontainer%5D=wip,shared,published';
+
+    for (const [who, theirs] of [
+      [contractor, own],
+      [consultant, [sent.drawingId]],
+      [client, []],
+    ] as const) {
+      // The register itself stays open to the whole project.
+      expect(await listed(who, '')).toEqual([...own].sort());
+      expect(await listed(who, openable)).toEqual([...theirs].sort());
+    }
+  });
+});
+
+describe('a withdrawn drawing', () => {
+  it('has no file to give, so the list of openable drawings leaves it out', async () => {
+    const author = await documentController();
+    const reviewer = await documentController(
+      { partyType: 'lead_consultant', role: 'consultant_document_controller' },
+      'consultant_document_controller',
+    );
+    const withdrawn = await drawingWithFile(author);
+    const shared = await post(
+      author,
+      `${withdrawn.at}/share`,
+      { recipientOrgIds: [reviewer.person.organisationId] },
+      { 'if-match': '"1"' },
+    );
+    expect(shared.statusCode, shared.body).toBe(200);
+    await publish(author, withdrawn.drawingId, withdrawn.revisionId);
+    const done = await post(
+      author,
+      `${withdrawn.at}/withdraw`,
+      { reason: 'Superseded on site' },
+      { 'if-match': '"3"' },
+    );
+    expect(done.statusCode, done.body).toBe(200);
+    const listed = async (query: string) =>
+      (await author.browser.request('GET', `${base}?limit=200${query}`))
+        .json<{ data: { id: string }[] }>()
+        .data.filter((row) => row.id === withdrawn.drawingId).length;
+
+    expect(await listed('')).toBe(1);
+    expect(await listed('&filter%5Bcontainer%5D=wip,shared,published')).toBe(0);
+    const file = await author.browser.request('GET', `${withdrawn.at}/file`);
+    expect(file.statusCode, file.body).toBe(404);
   });
 });
