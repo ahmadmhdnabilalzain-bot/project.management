@@ -1,4 +1,4 @@
-import type { AttachmentResponse, SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
+import type { AttachmentResponse, SubmittalDetail } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -19,6 +19,7 @@ import { ConversionPanel } from '../document-control/conversion-panel';
 import { isRefusal } from '../document-control/file-access';
 import { useSaveAttachment } from './document-queries';
 import { useConfirmDrawing, useFileRole, useRevisionFiles } from './file-queries';
+import { fileRoleKey } from './file-roles';
 import { AddAs } from './add-as';
 import { UploadForm } from './upload-form';
 
@@ -123,7 +124,7 @@ export function FilesCard({
                 ({ attachmentId, role, copyState, copyFailureCode, drawing }) => (
                   <FileRow
                     key={attachmentId}
-                    role={role}
+                    roleName={t(fileRoleKey(submittal.kind, role))}
                     copy={{
                       state: copyState,
                       failureCode: copyFailureCode,
@@ -231,7 +232,7 @@ export function FilesCard({
         {settled
           .map(
             (file) =>
-              `${t(`submittals.files.roles.${file.role}`)}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
+              `${t(fileRoleKey(submittal.kind, file.role))}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
           )
           .join('. ')}
       </p>
@@ -242,7 +243,7 @@ export function FilesCard({
 }
 
 function FileRow({
-  role,
+  roleName,
   copy,
   file,
   isShown,
@@ -251,9 +252,10 @@ function FileRow({
   below,
   children,
 }: {
+  /** What the file is to the submittal; none for a file that is not part of it. */
+  readonly roleName?: string;
   /** What stands under the row, across its width. */
   readonly below?: React.ReactNode;
-  readonly role?: SubmittalFileRole;
   /** Only for a file of the submittal. */
   readonly copy?: Copy;
   /** Absent when the file the submittal names is no longer listed. */
@@ -268,7 +270,7 @@ function FileRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-col items-start gap-1">
-        {role && <span className="font-medium">{t(`submittals.files.roles.${role}`)}</span>}
+        {roleName && <span className="font-medium">{roleName}</span>}
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>

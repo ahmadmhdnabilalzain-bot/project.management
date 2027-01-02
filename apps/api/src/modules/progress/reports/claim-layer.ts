@@ -53,10 +53,13 @@ export function snapshotPoints(curves: ReadonlyMap<string, ScopeCurve>): Snapsho
   );
 }
 
-/** A certificate dated after the data date is not yet part of the period (design §3.6). */
+/**
+ * The milestones as they stood on the data date (design §3.6): a certificate dated later is not
+ * yet part of the period, and "overdue" is judged on that date, not on the day of the freeze.
+ */
 export function milestonesAt(milestones: readonly Milestone[], dataDate: string): Milestone[] {
   return milestones.map((item) =>
-    item.certifiedDate === null || item.certifiedDate <= dataDate
+    item.certifiedDate !== null && item.certifiedDate <= dataDate
       ? item
       : {
           ...item,

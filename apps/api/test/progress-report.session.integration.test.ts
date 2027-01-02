@@ -11,6 +11,7 @@ import {
 } from '@pm/contracts';
 import { addDays } from '@pm/progress';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ProgressReportRepository } from '../src/modules/progress/reports/report.repository.js';
 import { SeriesRepository } from '../src/modules/progress/series/series.repository.js';
 import { snapshotHash } from '../src/modules/progress/reports/snapshot.js';
 import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
@@ -374,6 +375,35 @@ describe('the limits of the list and the project', () => {
 
     expect(response.statusCode, response.body).toBe(400);
     await world.run(`delete from progress_report where number like 'FILL-%'`);
+  });
+
+  // Both counts are read before either freeze has written, unless the project is locked first.
+  it('keeps the limit when two freezes arrive together', async () => {
+    const count = Reflect.get<ProgressReportRepository, 'count'>(
+      ProgressReportRepository.prototype,
+      'count',
+    );
+    const [row] = await world.run('select count(*)::int as n from progress_report');
+    const room = 500 - (row as { n: number }).n - 1;
+    const counted = vi
+      .spyOn(ProgressReportRepository.prototype, 'count')
+      .mockImplementation(async function (this: ProgressReportRepository, ...args) {
+        const stored = await count.apply(this, args);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return stored + room;
+      });
+
+    const both = await Promise.all(
+      [-11, -13].map((start) =>
+        freeze('planner', {
+          profileKeys: ['generic.developer_monthly'],
+          periodStart: addDays(today, start),
+        }),
+      ),
+    );
+
+    counted.mockRestore();
+    expect(both.map((response) => response.statusCode).sort()).toEqual([201, 400]);
   });
 
   it('says so when the project has no main contractor', async () => {

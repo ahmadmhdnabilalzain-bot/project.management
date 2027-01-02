@@ -89,4 +89,15 @@ describe('a milestone certified after the data date', () => {
     expect(later).toMatchObject({ certifiedDate: null, status: 'overdue' });
     expect(onTheDay).toMatchObject({ certifiedDate: '2026-03-31', status: 'certified' });
   });
+
+  it('judges a milestone without a certificate on that date, not on the day of the freeze', () => {
+    const [due, past] = milestonesAt(
+      [milestone(null), { ...milestone(null), plannedDate: '2026-02-01' }],
+      '2026-02-15',
+    );
+
+    // Both were "overdue" on the day the report was made.
+    expect(due).toMatchObject({ plannedDate: '2026-03-01', status: 'upcoming' });
+    expect(past).toMatchObject({ status: 'overdue' });
+  });
 });
