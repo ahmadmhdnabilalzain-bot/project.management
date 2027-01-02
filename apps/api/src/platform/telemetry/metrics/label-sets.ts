@@ -11,6 +11,21 @@ import { CHAIN_CHECK_OUTCOMES } from '../../audit/chain-check.js';
  * matches a strict pattern, so a label can never carry free text.
  */
 
+/** What the verification of a chat chain can find. */
+export const CHAT_CHAIN_FAULTS = [
+  'gap',
+  'body',
+  'chain',
+  'head',
+  /** Messages are no longer numbered in the order they were sealed. */
+  'order',
+  /** A removal or an edit mark that the seal of the state does not carry. */
+  'state',
+  /** A message row that disagrees with, or stands beside, its chain. */
+  'message',
+  /** Sealed with a key the tenant does not hold. */
+  'key',
+] as const;
 export const ROUTE_CLASSES = ['read', 'write', 'search', 'file'] as const;
 export const EMAIL_OUTCOMES = [
   'accepted',
@@ -99,6 +114,7 @@ export const CLOSED_VALUES = {
   'pm.sweep.outcome': SWEEP_OUTCOMES,
   'pm.job.outcome': JOB_OUTCOMES,
   'pm.audit.outcome': CHAIN_CHECK_OUTCOMES,
+  'pm.chat.fault': CHAT_CHAIN_FAULTS,
   'pm.refresh.result': REFRESH_RESULTS,
   'pm.invitation.refusal': INVITATION_REFUSALS,
   'db.system.name': ['postgresql'],

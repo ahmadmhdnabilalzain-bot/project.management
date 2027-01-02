@@ -24,7 +24,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentParticipantId, currentUserId } from './current-scope.js';
-import { pmApp, tenantProjectScope } from './chat-policies.js';
+import { auditorRead, pmApp, tenantProjectScope } from './chat-policies.js';
 import { chatMacKeys } from './chat-messages.js';
 import { users } from './users.js';
 
@@ -113,6 +113,7 @@ function threadsTable<C extends ThreadClass>(threadClass: C) {
         name: `${name}_creator_fk`,
       }),
       tenantProjectScope(t),
+      auditorRead(t),
       ...onlyOwner(threadClass, t),
       pgPolicy('own_opening', {
         as: 'restrictive',
@@ -171,6 +172,7 @@ function messagesTable<C extends ThreadClass>(threadClass: C, threads: Threads<C
         name: `${name}_key_fk`,
       }),
       tenantProjectScope(t),
+      auditorRead(t),
       ...onlyOwner(threadClass, t),
       pgPolicy('own_writing', {
         as: 'restrictive',
@@ -209,6 +211,7 @@ function revisionsTable<C extends ThreadClass>(threadClass: C, messages: Message
         name: `${name}_message_fk`,
       }),
       tenantProjectScope(t),
+      auditorRead(t),
       ...onlyOwner(threadClass, t),
       /** Only the sender, and only the text the message was sent with: nothing edits one yet. */
       pgPolicy('own_text', {

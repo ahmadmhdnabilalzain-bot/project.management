@@ -9,6 +9,7 @@ export const tableClasses: AreaTableClasses = {
   chat_company_window: 'MBR',
   chat_mac_key: 'TEN',
   chat_rate_window: 'TEN',
+  chat_chain_check: 'TEN',
   // Record threads carry their record's class (ADR-0020 D3a); read state is its person's own.
   chat_thread_wsh: 'WSH',
   chat_thread_message_wsh: 'WSH',

@@ -3,6 +3,9 @@ import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
+import { createKeyPort } from '../platform/crypto/key-port.factory.js';
+import type { KeyPort } from '../platform/crypto/key-port.js';
+import { createKeyStore } from '../platform/crypto/key-store/key-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
@@ -90,6 +93,13 @@ function scanResources(config: WorkerConfig): ScanResources | undefined {
     maxAttempts: config.scan.maxAttempts,
     drawingConversion: config.drawingConverterPython !== null,
   };
+}
+
+/** The key port of the jobs that recompute keyed seals; `null` while no provider is set. */
+function jobKeys({ deploymentProfile, keys }: WorkerConfig): KeyPort | null {
+  return keys === null
+    ? null
+    : createKeyPort({ deploymentProfile, crypto: keys.crypto }, createKeyStore(keys.keyStore));
 }
 
 export async function startWorkerProcess(
@@ -227,6 +237,7 @@ export async function startWorkerProcess(
     {
       database,
       ...(scan && { scan }),
+      keys: jobKeys(config),
       storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
       orphanSweep: config.orphanSweep,
       logger,

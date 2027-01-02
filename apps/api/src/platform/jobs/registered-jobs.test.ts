@@ -77,8 +77,10 @@ describe('recurring jobs', () => {
     ]);
   });
 
-  it('gives the pm_auditor login to the audit verification alone', () => {
+  // Both recompute a hash chain. The login reads what each verifies and can change nothing.
+  it('gives the pm_auditor login to the verifications of the hash chains alone', () => {
     expect(REGISTERED_JOBS.filter((job) => job.usesAuditLogin).map((job) => job.name)).toEqual([
+      'chat.chain-verification',
       'tenancy.audit-chain-verification',
     ]);
   });

@@ -19,6 +19,8 @@ export interface MigratedPostgres {
   readonly adminPool: pg.Pool;
   /** The runtime role `pm_app` (no BYPASSRLS, not the owner), with `poolMax` connections. */
   createAppDatabase(poolMax: number): Database;
+  /** The read-only login of the verifications (`pm_auditor`). */
+  createAuditorDatabase(poolMax: number): Database;
   /** The abandoned-upload sweeper's role (`pm_attachment_sweeper`). */
   createSweeperDatabase(poolMax: number): Database;
   stop(): Promise<void>;
@@ -70,6 +72,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
   return {
     adminPool,
     createAppDatabase: (poolMax) => databaseFor('pm_app', 'pm_app_dev', poolMax),
+    createAuditorDatabase: (poolMax) => databaseFor('pm_auditor', 'pm_auditor_dev', poolMax),
     createSweeperDatabase: (poolMax) =>
       databaseFor('pm_attachment_sweeper', 'pm_attachment_sweeper_dev', poolMax),
     async stop() {

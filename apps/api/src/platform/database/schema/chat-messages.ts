@@ -20,6 +20,7 @@ import { tenantIdColumn, tenantPolicy } from './common.js';
 import { currentParticipantId, currentUserId } from './current-scope.js';
 import { chatConversations } from './chat.js';
 import {
+  auditorRead,
   definerRead,
   historyWindow,
   membershipPolicies,
@@ -119,6 +120,7 @@ export const chatMessages = pgTable(
     }),
     tenantProjectScope(t),
     definerRead('chat_message_pm_chat_read', t),
+    auditorRead(t),
     historyWindow(sql`chat_seq_shown(${t.conversationId}, ${t.seq})`),
     ...membershipPolicies(
       sql`chat_is_member(${t.conversationId})`,
@@ -160,6 +162,7 @@ export const chatMessageRevisions = pgTable(
     }),
     tenantProjectScope(t),
     definerRead('chat_message_revision_pm_chat_read', t),
+    auditorRead(t),
     historyWindow(
       sql`chat_chain_shown(${t.conversationId}, ${t.chainNo}) and exists (select 1 from ${chatMessages} where ${chatMessages.tenantId} = ${t.tenantId} and ${chatMessages.id} = ${t.messageId})`,
     ),

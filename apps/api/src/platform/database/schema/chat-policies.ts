@@ -7,6 +7,8 @@ import { currentTenantId } from './current-tenant.js';
 export const pmApp = pgRole('pm_app').existing();
 /** NOLOGIN owner of the chat definer functions (RULINGS section 3). */
 export const pmChat = pgRole('pm_chat').existing();
+/** The read-only login of the nightly verifications. */
+export const pmAuditor = pgRole('pm_auditor').existing();
 
 interface Scoped {
   readonly tenantId: AnyPgColumn;
@@ -23,6 +25,18 @@ export const tenantProjectScope = (table: Scoped) =>
     to: pmApp,
     using: inScope(table),
     withCheck: inScope(table),
+  });
+
+/**
+ * The nightly verification of the chain reads every chain of the installation, whoever is a member
+ * of it. Its login has no membership and no project, so the tenant is the only bound.
+ */
+export const auditorRead = (table: { readonly tenantId: AnyPgColumn }) =>
+  pgPolicy('chat_chain_auditor_read', {
+    as: 'permissive',
+    for: 'select',
+    to: pmAuditor,
+    using: sql`${table.tenantId} = ${currentTenantId}`,
   });
 
 export const definerRead = (name: string, table: Scoped) =>

@@ -21,6 +21,7 @@ export { auditEvents } from './audit-events.js';
 export * from './chat.js';
 export * from './chat-messages.js';
 export * from './chat-threads.js';
+export * from './chat-verify.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
