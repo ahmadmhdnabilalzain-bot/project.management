@@ -49,7 +49,7 @@ export const eotClaim = pgTable(
     causeParty: text('cause_party').notNull(),
     neutralCause: text('neutral_cause'),
     daysClaimed: integer('days_claimed'),
-    /** Written by the determination and the acceptance, which are the next slice. */
+    /** The consultant's figure, then what the owner's acceptance makes of it. */
     daysDetermined: integer('days_determined'),
     daysAccepted: integer('days_accepted'),
     noticeServedOn: date('notice_served_on'),
@@ -59,6 +59,7 @@ export const eotClaim = pgTable(
     climaticDataRef: text('climatic_data_ref'),
     hasCost: boolean('has_cost').notNull().default(false),
     ownerAcceptanceRequired: boolean('owner_acceptance_required'),
+    workflowInstanceId: uuid('workflow_instance_id'),
     raisedByOrgId: uuid('raised_by_org_id').notNull(),
     raisedByParticipantId: uuid('raised_by_participant_id').notNull(),
     /** From then on every party of the project reads the row. */

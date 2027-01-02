@@ -5,9 +5,11 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy } from 'drizzle-orm/pg-core';
 import { currentPartyOrgId } from '../../../../platform/database/schema/current-scope.js';
-import { activeContractorOf, pmApp } from '../../../contracts/index.js';
+import { activeContractorOf, activeReviewerOf, pmApp } from '../../../contracts/index.js';
+import { REVIEW_STATUSES } from '../domain/lifecycle.js';
 
 interface ClaimColumns {
+  readonly status: AnyPgColumn;
   readonly tenantId: AnyPgColumn;
   readonly contractId: AnyPgColumn;
   readonly raisedByOrgId: AnyPgColumn;
@@ -31,14 +33,24 @@ export const claimPolicies = (table: ClaimColumns) => [
     to: pmApp,
     withCheck: ownContractor(table),
   }),
-  pgPolicy('eot_claim_party_update', {
+  partyUpdate(table),
+];
+
+/**
+ * The contractor changes its own row. A reviewer's company on the contract changes only what the
+ * chain moves, which the `eot_claims_keep_history` trigger holds it to.
+ */
+const partyUpdate = (table: ClaimColumns) => {
+  const own = sql`${table.raisedByOrgId} = ${currentPartyOrgId}`;
+  const inReview = sql.raw(`(${REVIEW_STATUSES.map((status) => `'${status}'`).join(', ')})`);
+  return pgPolicy('eot_claim_party_update', {
     as: 'restrictive',
     for: 'update',
     to: pmApp,
-    using: ownContractor(table),
-    withCheck: ownContractor(table),
-  }),
-];
+    using: sql`case when ${own} then ${activeContractorOf(table)} else ${table.status} in ${inReview} and ${activeReviewerOf(table)} end`,
+    withCheck: sql`case when ${own} then ${activeContractorOf(table)} else ${activeReviewerOf(table)} end`,
+  });
+};
 
 interface LinkColumns {
   readonly tenantId: AnyPgColumn;
@@ -60,7 +72,7 @@ export const linkPolicies = (table: LinkColumns) => {
       as: 'restrictive',
       for: 'insert',
       to: pmApp,
-      withCheck: sql`${bothVisible} and exists (select 1 from eot_claims c where c.tenant_id = ${table.tenantId} and c.id = ${table.eotClaimId} and c.raised_by_org_id = ${currentPartyOrgId} and c.status in ('draft', 'notice_served'))`,
+      withCheck: sql`${bothVisible} and exists (select 1 from eot_claims c where c.tenant_id = ${table.tenantId} and c.id = ${table.eotClaimId} and c.raised_by_org_id = ${currentPartyOrgId} and c.status in ('draft', 'notice_served', 'returned', 'rejected'))`,
     }),
   ];
 };

@@ -22,12 +22,20 @@ export function toClaim(row: StoredClaim): EotClaim {
   };
 }
 
-/** `mayAct` says which of the status's steps the caller's company and role allow. */
+export interface ClaimViewer {
+  /** Which of the status's steps the caller's company and role allow. */
+  readonly mayAct: (action: EotAction) => boolean;
+  readonly openStep: EotClaimDetail['openStep'];
+}
+
 export function toClaimDetail(
   row: StoredClaim,
   links: readonly StoredLink[],
-  mayAct: (action: EotAction) => boolean,
+  { mayAct, openStep }: ClaimViewer,
 ): EotClaimDetail {
+  // Until the consultant decides, its figure is a working one: only the deciding people read it.
+  const determined =
+    row.status !== 'under_assessment' || openStep !== null ? row.daysDetermined : null;
   return {
     ...toClaim(row),
     noticeServedOn: row.noticeServedOn,
@@ -36,6 +44,10 @@ export function toClaimDetail(
     entitlementClauseRef: row.entitlementClauseRef,
     climaticDataRef: row.climaticDataRef,
     ownerAcceptanceRequired: row.ownerAcceptanceRequired,
+    daysDetermined: determined,
+    daysAccepted: row.daysAccepted,
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+    openStep,
     variationLinks: links.map(({ variationId, relation }) => ({
       variationId,
       relation: relation as EotClaimDetail['variationLinks'][number]['relation'],

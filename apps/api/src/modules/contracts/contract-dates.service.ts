@@ -92,74 +92,85 @@ export class ContractDates {
     const rowVersion = await this.deps.register.bump(tx, contractId, ifMatch());
     await lockContractDates(tx, contractId);
     const rows = await contractDateRows(tx, contractId);
-    await this.write(tx, caller, contractId, rows, entryFor(rows, input));
+    await write(tx, this.deps.records, caller, contractId, rows, entryFor(rows, input));
     return { dates: view(contractId, await contractDateRows(tx, contractId)), rowVersion };
   }
 
-  /**
-   * The port of the variations engine: moves the completion date by the days an accepted claim
-   * grants. It takes only the ledger's lock and leaves the contract's version alone: a correction
-   * made from an older reading is refused by `lastSeq`.
-   */
-  async appendAccepted(
+  /** The port of the variations engine: `appendAcceptedExtension`. */
+  appendAccepted(
     tx: TenantTransaction,
     caller: ContractCaller,
     contractId: string,
     extension: AcceptedExtension,
   ): Promise<ContractDatesView> {
-    const { daysAccepted, eotClaimId, reason } = extension;
-    if (!Number.isSafeInteger(daysAccepted) || daysAccepted < 1) {
-      throw new RangeError('An accepted extension is a whole number of days, at least one.');
-    }
-    this.deps.moneyGuard.checkAll({ reason });
-    await lockContractDates(tx, contractId);
-    const rows = await contractDateRows(tx, contractId);
-    const latest = rows.at(-1);
-    if (latest === undefined) throw dateNotSet();
-    if (daysBetween(latest.dateAfter, CONTRACT_DATE_MAX) < daysAccepted) throw outOfRange();
-    await this.write(tx, caller, contractId, rows, {
-      kind: 'eot_accepted',
-      dateAfter: addDays(latest.dateAfter, daysAccepted),
-      daysDelta: daysAccepted,
-      reason,
-      eotClaimId,
-    });
-    return view(contractId, await contractDateRows(tx, contractId));
+    return appendAcceptedExtension(tx, this.deps, caller, contractId, extension);
   }
+}
 
-  private async write(
-    tx: TenantTransaction,
-    caller: ContractCaller,
-    contractId: string,
-    rows: readonly ContractDateRow[],
-    entry: NewEntry,
-  ): Promise<void> {
-    const latest = rows.at(-1);
-    const seq = (latest?.seq ?? 0) + 1;
-    const dateBefore = latest?.dateAfter ?? null;
-    const { daysDelta } = entry;
-    try {
-      await insertContractDate(tx, {
-        tenantId: caller.principal.tenantId,
-        projectId: caller.projectId,
-        contractId,
-        seq,
-        dateBefore,
-        enteredByParticipantId: caller.participantId,
-        ...entry,
-      });
-    } catch (error) {
-      if (isMovedChain(error)) throw staleContractDates();
-      throw toContractError(error) ?? redactedDatabaseError(error);
-    }
-    await this.deps.records.dateAppended(tx, caller, {
+/**
+ * Moves the completion date by the days an accepted claim grants. It takes only the ledger's lock
+ * and leaves the contract's version alone: a correction made from an older reading is refused by
+ * `lastSeq`. The worker, which has no container, calls it with its own guard and records.
+ */
+export async function appendAcceptedExtension(
+  tx: TenantTransaction,
+  { moneyGuard, records }: Pick<ContractDatesDependencies, 'moneyGuard' | 'records'>,
+  caller: ContractCaller,
+  contractId: string,
+  { daysAccepted, eotClaimId, reason }: AcceptedExtension,
+): Promise<ContractDatesView> {
+  if (!Number.isSafeInteger(daysAccepted) || daysAccepted < 1) {
+    throw new RangeError('An accepted extension is a whole number of days, at least one.');
+  }
+  moneyGuard.checkAll({ reason });
+  await lockContractDates(tx, contractId);
+  const rows = await contractDateRows(tx, contractId);
+  const latest = rows.at(-1);
+  if (latest === undefined) throw dateNotSet();
+  if (daysBetween(latest.dateAfter, CONTRACT_DATE_MAX) < daysAccepted) throw outOfRange();
+  await write(tx, records, caller, contractId, rows, {
+    kind: 'eot_accepted',
+    dateAfter: addDays(latest.dateAfter, daysAccepted),
+    daysDelta: daysAccepted,
+    reason,
+    eotClaimId,
+  });
+  return view(contractId, await contractDateRows(tx, contractId));
+}
+
+async function write(
+  tx: TenantTransaction,
+  records: ContractRecords,
+  caller: ContractCaller,
+  contractId: string,
+  rows: readonly ContractDateRow[],
+  entry: NewEntry,
+): Promise<void> {
+  const latest = rows.at(-1);
+  const seq = (latest?.seq ?? 0) + 1;
+  const dateBefore = latest?.dateAfter ?? null;
+  const { daysDelta } = entry;
+  try {
+    await insertContractDate(tx, {
+      tenantId: caller.principal.tenantId,
+      projectId: caller.projectId,
       contractId,
       seq,
-      daysDelta,
-      dateAfter: entry.dateAfter,
-      eotClaimId: entry.eotClaimId ?? null,
+      dateBefore,
+      enteredByParticipantId: caller.participantId,
+      ...entry,
     });
+  } catch (error) {
+    if (isMovedChain(error)) throw staleContractDates();
+    throw toContractError(error) ?? redactedDatabaseError(error);
   }
+  await records.dateAppended(tx, caller, {
+    contractId,
+    seq,
+    daysDelta,
+    dateAfter: entry.dateAfter,
+    eotClaimId: entry.eotClaimId ?? null,
+  });
 }
 
 const dateNotSet = (): ContractError =>

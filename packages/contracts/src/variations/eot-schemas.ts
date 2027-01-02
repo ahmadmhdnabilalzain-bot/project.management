@@ -77,6 +77,9 @@ export const editEotClaimSchema = z
 
 export const linkEotVariationSchema = variationLink;
 
+/** The consultant's figure, before it approves the step. The range is `EOT_DAYS_INVALID`. */
+export const determineEotClaimSchema = z.strictObject({ daysDetermined: days });
+
 export const eotClaimSchema = z.strictObject({
   id: z.uuid(),
   contractId: z.uuid(),
@@ -103,6 +106,13 @@ export const eotClaimDetailSchema = eotClaimSchema.extend({
   climaticDataRef: z.string().nullable(),
   /** `null` until it is submitted. */
   ownerAcceptanceRequired: z.boolean().nullable(),
+  /** `null` until the consultant decides. Its own draft figure is shown to nobody else. */
+  daysDetermined: z.int().nullable(),
+  /** The days the completion date moved by, once accepted. */
+  daysAccepted: z.int().nullable(),
+  decidedAt: z.iso.datetime().nullable(),
+  /** The review step the caller may decide now. */
+  openStep: z.strictObject({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
   variationLinks: z.array(
     z.strictObject({ variationId: z.uuid(), relation: z.enum(EOT_LINK_RELATIONS) }),
   ),
@@ -124,6 +134,7 @@ export const eotClaimListSchema = z.strictObject({
 export type CreateEotClaim = z.infer<typeof createEotClaimSchema>;
 export type EditEotClaim = z.infer<typeof editEotClaimSchema>;
 export type LinkEotVariation = z.infer<typeof linkEotVariationSchema>;
+export type DetermineEotClaim = z.infer<typeof determineEotClaimSchema>;
 export type EotClaim = z.infer<typeof eotClaimSchema>;
 export type EotClaimDetail = z.infer<typeof eotClaimDetailSchema>;
 export type EotClaimList = z.infer<typeof eotClaimListSchema>;

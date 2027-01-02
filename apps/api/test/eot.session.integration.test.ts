@@ -231,7 +231,7 @@ describe('submission', () => {
     const sent = await act(who.surveyor, created.id, 'submit');
     expect(sent.statusCode, sent.body).toBe(200);
     expect(sent.json()).toMatchObject({
-      status: 'submitted',
+      status: 'under_assessment',
       ref: expect.stringMatching(/^EOT-/) as unknown,
       ownerAcceptanceRequired: true,
       actions: [],
@@ -288,10 +288,11 @@ describe('submission', () => {
     );
     expect(audit.rows.map((row: { action: string }) => row.action)).toEqual([
       'eot_claim.created',
+      'eot_claim.status_changed',
       'eot_claim.submitted',
     ]);
     const events = await run(`select * from outbox_event where aggregate_id = $1`, [created.id]);
-    expect(events.rows).toHaveLength(2);
+    expect(events.rows).toHaveLength(3);
     expect(JSON.stringify(events.rows)).not.toContain('substation');
   });
 });

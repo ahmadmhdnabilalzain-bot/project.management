@@ -89,6 +89,15 @@ export const withdrawEotClaimRoute = defineRoute({
   responses: { 200: detail, ...writeProblems },
 });
 
+export const determineEotClaimRoute = defineRoute({
+  operationId: 'determineEotClaim',
+  method: 'put',
+  path: `${ONE}/determination`,
+  summary: 'The consultant states the days it determines, then approves its step (`If-Match`)',
+  tags,
+  responses: { 200: detail, ...writeProblems },
+});
+
 /** Every route of the record, for the published document. */
 export const EOT_ROUTES = [
   listEotClaimsRoute,
@@ -98,4 +107,5 @@ export const EOT_ROUTES = [
   linkEotVariationRoute,
   submitEotClaimRoute,
   withdrawEotClaimRoute,
+  determineEotClaimRoute,
 ] as const;

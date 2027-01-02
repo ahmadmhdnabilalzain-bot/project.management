@@ -1,10 +1,11 @@
 /**
  * The extension of time record (design variations-and-deviations §6): draft, notice, basis,
- * submission and withdrawal. The consultant's determination and the owner's acceptance are the
- * approval chain, which is the next slice.
+ * submission, the consultant's figure and withdrawal. The decisions are the approval engine's;
+ * `EotWorkflow` writes what they do to the claim.
  */
 import type {
   CreateEotClaim,
+  DetermineEotClaim,
   EditEotClaim,
   EotAction,
   EotClaimDetail,
@@ -27,15 +28,18 @@ import {
   claimNotEditable,
   claimNotFound,
   daysInvalid,
+  determinationInvalid,
   neutralCauseMismatch,
   noticeInFuture,
   noticeIncomplete,
   noticeKept,
+  notUnderAssessment,
   staleClaim,
   unusableReference,
   weatherGroundNotConfigured,
 } from './eot.errors.js';
 import type { EotRecords } from './eot.records.js';
+import type { EotRounds } from './eot.rounds.js';
 import * as repository from './eot.repository.js';
 import type { StoredClaim } from './eot.repository.js';
 import { toClaimDetail } from './eot.views.js';
@@ -45,6 +49,7 @@ export interface EotServiceDependencies {
   readonly records: Pick<EotRecords, 'changed'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly rounds: Pick<EotRounds, 'start' | 'openStep'>;
   readonly clock: Clock;
 }
 
@@ -163,7 +168,7 @@ export class EotService {
     return this.detail(tx, caller, stored);
   }
 
-  /** Numbers the claim and shows it. Its basis must be readable by those who will judge it. */
+  /** Numbers the claim, shows it and sends it to the consultant. Its basis must be readable by those who will judge it. */
   async submit(
     tx: TenantTransaction,
     caller: ContractCaller,
@@ -182,11 +187,15 @@ export class EotService {
     if (!named.some((one) => one.sharedAt !== null && one.status !== 'withdrawn')) {
       throw basisRequired();
     }
-    // Numbered before the audit entry, as the allocator asks.
-    const { formatted: ref } = await this.deps.numbering.allocateNumber(tx, {
-      projectId: caller.projectId,
-      series: SERIES,
-    });
+    // Numbered once, and before the audit entry, as the allocator asks.
+    const ref =
+      row.ref ??
+      (
+        await this.deps.numbering.allocateNumber(tx, {
+          projectId: caller.projectId,
+          series: SERIES,
+        })
+      ).formatted;
     const now = this.deps.clock.now();
     const stored = await repository.updateClaim(tx, id, {
       status: 'submitted',
@@ -195,10 +204,42 @@ export class EotService {
       ownerAcceptanceRequired: true,
       sharedAt: row.sharedAt ?? now,
       submittedAt: now,
+      // A new round is judged afresh.
+      daysDetermined: null,
+      decidedAt: null,
     });
     await this.deps.records.changed(tx, caller, 'eot_claim.submitted', stored, {
       before: { status: row.status },
       after: { status: stored.status, ref, daysClaimed: stored.daysClaimed },
+    });
+    return this.detail(tx, caller, await this.deps.rounds.start(tx, caller, stored));
+  }
+
+  /**
+   * The consultant's figure, kept on the claim until it decides its step. Only a person that step
+   * opened for states it.
+   */
+  async determine(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    id: string,
+    { daysDetermined }: DetermineEotClaim,
+    ifMatch: number,
+  ): Promise<EotClaimDetail> {
+    await this.deps.decisions.require(tx, caller, 'eot_claim:view');
+    const seen = await repository.findClaim(tx, id);
+    if (seen === undefined) throw claimNotFound();
+    await this.deps.decisions.require(tx, caller, 'eot_claim:review');
+    if (seen.status !== 'under_assessment') throw notUnderAssessment();
+    if ((await this.deps.rounds.openStep(tx, caller, seen)) === null) throw claimForbidden();
+    const row = await repository.findClaim(tx, id, { lock: true });
+    if (row === undefined) throw claimForbidden();
+    assertVersion(row, ifMatch);
+    if (daysDetermined < 0 || daysDetermined > MAX_DAYS) throw determinationInvalid();
+    const stored = await repository.updateClaim(tx, id, { daysDetermined });
+    await this.deps.records.changed(tx, caller, 'eot_claim.determination_recorded', stored, {
+      before: { daysDetermined: row.daysDetermined },
+      after: { daysDetermined },
     });
     return this.detail(tx, caller, stored);
   }
@@ -302,11 +343,10 @@ export class EotService {
     row: StoredClaim,
   ): Promise<EotClaimDetail> {
     const own = row.raisedByOrgId === caller.principal.orgId;
-    return toClaimDetail(
-      row,
-      await repository.linksOf(tx, row.id),
-      (action) => own && this.deps.decisions.may(caller, PERMISSION_OF[action]),
-    );
+    return toClaimDetail(row, await repository.linksOf(tx, row.id), {
+      mayAct: (action) => own && this.deps.decisions.may(caller, PERMISSION_OF[action]),
+      openStep: await this.deps.rounds.openStep(tx, caller, row),
+    });
   }
 }
 

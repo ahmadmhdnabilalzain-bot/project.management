@@ -24,7 +24,7 @@ export const claimNotEditable = () =>
   refuse(
     VARIATION_PROBLEM_CODES.eotNotEditable,
     422,
-    'A submitted or withdrawn claim is not changed.',
+    'A claim in review, accepted or withdrawn is not changed.',
   );
 export const noticeKept = () =>
   refuse(
@@ -54,6 +54,22 @@ export const basisRequired = () =>
   );
 export const daysInvalid = () =>
   refuse(VARIATION_PROBLEM_CODES.eotDaysInvalid, 422, 'Claim between 1 and 3650 days.');
+export const determinationInvalid = () =>
+  refuse(VARIATION_PROBLEM_CODES.eotDaysInvalid, 422, 'Determine between 0 and 3650 days.');
+export const notUnderAssessment = () =>
+  refuse(VARIATION_PROBLEM_CODES.eotNotEditable, 422, 'The claim is not with the consultant.');
+export const determinationRequired = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.eotDeterminationRequired,
+    422,
+    'State the days you determine before you approve.',
+  );
+export const noClaimReviewer = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.eotReviewerMissing,
+    422,
+    'Nobody who can sign in may take the next step. Seat the reviewer on the contract first.',
+  );
 export const weatherGroundNotConfigured = () =>
   refuse(
     VARIATION_PROBLEM_CODES.weatherGroundNotConfigured,

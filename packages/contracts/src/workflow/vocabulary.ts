@@ -67,6 +67,7 @@ export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
   'submittal',
   'variation',
   'deviation',
+  'eot_claim',
   'wir',
   'ncr',
   'authority_requirement',

@@ -42,21 +42,30 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 - Once a price is submitted only the owner rejects: the consultant may send it
   back or pass it on.
 
-## Extension of time (`eot/`, slice M13-4a part 1)
+## Extension of time (`eot/`, slice M13-4a)
 
 The record of a claim for time: days, cause, notice and basis. Every party reads it once a notice
 is recorded or it is submitted; a draft is the raising company's alone. It holds no amount, only
 `has_cost`.
 
-`draft` → `notice_served` (shown from here) → `submitted`, or `withdrawn` before submission.
+`draft` → `notice_served` (shown from here) → `under_assessment` → `awaiting_owner` →
+`accepted`. It ends early as `withdrawn` (before submission), `returned` or `rejected`, and the
+last two are changed and sent again under the same number.
 
 - A submission needs days (1 to 3650) and a variation of the same contract that the other parties
   can read and that was not withdrawn. A link to a hidden variation is hidden from them too.
 - The owner's acceptance is always asked for (fail closed): no policy can drop it yet.
 - Weather is refused as a ground (`WEATHER_GROUND_NOT_CONFIGURED`): no approval policy can offer
   it yet (rule R-EOT-7).
-- Not built: delay event links (they need M04-5a), the determination and acceptance chain and the
-  entry in the contract-date ledger (part 2).
+- The chain `05.eot` (`eot/approval-chain.ts`) opens at submission. The consultant states the
+  days (`PUT …/determination`) and decides; the figure is shown to nobody else while it is a
+  draft. The owner accepts, with a signature.
+- The acceptance writes the contract-date ledger in the same transaction
+  (`eot.acceptance.ts`): no recorded completion date, no acceptance (`CONTRACT_DATE_NOT_SET`).
+  Zero days accepted moves no date.
+- The signature of a claim cannot be made in the product yet, so a claim stays at
+  `awaiting_owner`.
+- Not built: delay event links (they need M04-5a).
 
 ## The deviation register (`deviation/`)
 
@@ -105,7 +114,7 @@ and every response carries a request id that the logs repeat.
 
 ## Not here yet
 
-Prior approval and the emergency path, closing a deviation, extensions of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+Prior approval and the emergency path, closing a deviation, the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).
 
 ## The owner's signature

@@ -88,6 +88,7 @@ function editing(row: object = SERVED) {
     decisions: { require: vi.fn(() => Promise.resolve()), may: vi.fn(() => true) },
     moneyGuard: { checkAll: vi.fn() },
     records: { changed },
+    rounds: { openStep: () => Promise.resolve(null) },
     clock: { now: () => NOW },
   } as unknown as EotServiceDependencies;
   return { service: new EotService(deps), changed };
