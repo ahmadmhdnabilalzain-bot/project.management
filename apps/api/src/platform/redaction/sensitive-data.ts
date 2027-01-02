@@ -80,6 +80,8 @@ export const SENSITIVE_FIELDS = {
     'accountNumber',
     'bankDetails',
   ],
+  /** What people write to each other (ADR-0020 D7): logs carry ids, lengths and reasons. */
+  CONTENT: ['body', 'text'],
   /**
    * Key material and decrypted values (P-KEY, threat model T-35). A key id is loggable and is
    * not listed; the key itself, the wrapped key, the root key and a plaintext never are.
@@ -123,6 +125,7 @@ const ALL_SENSITIVE_FIELDS = [
   ...SENSITIVE_FIELDS.S3,
   ...SENSITIVE_FIELDS.S4,
   ...SENSITIVE_FIELDS.KEY,
+  ...SENSITIVE_FIELDS.CONTENT,
 ] as const;
 
 const normalise = (key: string): string => key.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
