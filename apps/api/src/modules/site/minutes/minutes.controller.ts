@@ -14,6 +14,9 @@ import {
   putMinutesDraftRequestSchema,
   putMinutesDraftRoute,
   startMinutesRoute,
+  type AssignActionNowRequest,
+  assignActionNowRequestSchema,
+  assignActionNowRoute,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -93,6 +96,35 @@ export class MinutesController {
         committed: 'Minutes started',
       },
       (tx) => this.minutes.start(tx, target),
+      (tx) => this.minutes.assertMayChange(tx, target),
+      this.pageAfter(target),
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
+  }
+
+  @Route(assignActionNowRoute)
+  @RequirePermission('minutes:create', meetingResource)
+  async assignNow(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('meetingId', idPipe) meetingId: string,
+    @Body(new ZodValidationPipe(assignActionNowRequestSchema)) body: AssignActionNowRequest,
+  ): Promise<MeetingMinutesResponse> {
+    const target = { principal: principalOf(request), projectId, meetingId };
+    const response = await this.commands.runOnMinutes(
+      {
+        principal: target.principal,
+        projectId,
+        routeTemplate: assignActionNowRoute.path,
+        pathParams: { projectId, meetingId },
+        headers: request.headers,
+        body,
+        status: 201,
+        committed: 'Action assigned now',
+      },
+      (tx) => this.minutes.assignNow(tx, target, body),
       (tx) => this.minutes.assertMayChange(tx, target),
       this.pageAfter(target),
     );

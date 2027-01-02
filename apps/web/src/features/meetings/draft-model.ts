@@ -23,6 +23,11 @@ export interface ItemForm {
   readonly dueOn: string;
   readonly checker: string;
   readonly checkOn: string;
+  /**
+   * The person named to check, which this editor does not offer: kept while the checking company
+   * stays the one they were named for, so that saving the draft does not drop them.
+   */
+  readonly namedChecker: { readonly company: string; readonly userId: string } | null;
 }
 
 export const blankItem = (kind: ItemKind, key: string): ItemForm => ({
@@ -40,6 +45,7 @@ export const blankItem = (kind: ItemKind, key: string): ItemForm => ({
   dueOn: '',
   checker: '',
   checkOn: '',
+  namedChecker: null,
 });
 
 export const formOf = (item: MinuteItemInput): ItemForm => ({
@@ -56,6 +62,9 @@ export const formOf = (item: MinuteItemInput): ItemForm => ({
   dueOn: item.action?.dueOn ?? '',
   checker: item.action?.checkOrganisationId ?? '',
   checkOn: item.action?.checkOn ?? '',
+  namedChecker: item.action?.checkerUserId
+    ? { company: item.action.checkOrganisationId ?? '', userId: item.action.checkerUserId }
+    : null,
 });
 
 export type Missing = 'text' | 'side' | 'company' | 'dueOn';
@@ -91,6 +100,8 @@ export const inputOf = (form: ItemForm): MinuteItemInput => ({
           userId: form.person === '' ? null : form.person,
           dueOn: form.dueOn,
           checkOrganisationId: form.checker === '' ? null : form.checker,
+          checkerUserId:
+            form.namedChecker?.company === form.checker ? form.namedChecker.userId : null,
           checkOn: form.checkOn === '' ? null : form.checkOn,
         }
       : null,

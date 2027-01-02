@@ -247,7 +247,9 @@
       "reported_done": "أُبلغ بإنجازه",
       "accepted": "قُبل",
       "sent_back": "أُعيد",
-      "flagged": "أُشير إلى أنه لم يُنجز"
+      "flagged": "أُشير إلى أنه لم يُنجز",
+      "cancelled": "أُلغي",
+      "changed": "عدّله المحضر"
     },
     "details": "التفاصيل",
     "one": "إجراء من اجتماع"
@@ -256,7 +258,8 @@
     "open": "مفتوح",
     "reported_done": "أُبلغ بإنجازه",
     "accepted": "مقبول",
-    "sent_back": "معاد"
+    "sent_back": "معاد",
+    "cancelled": "ملغى"
   },
   "files": {
     "title": "الملفات",

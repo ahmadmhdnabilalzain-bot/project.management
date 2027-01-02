@@ -76,13 +76,16 @@ const COMMANDS = {
   flag: flagActionRoute,
 } as const;
 
+/** A check needs a result and a day: these screens have no dialog for that yet. */
+export type StepCommand = Exclude<MeetingActionCommand, 'check'>;
+
 export function useActionCommand(scope: ProjectScope, projectId: string) {
   const client = useApiClient();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
   return useMutation({
     mutationFn: async (input: {
-      readonly command: MeetingActionCommand;
+      readonly command: StepCommand;
       readonly action: Pick<MeetingActionDetailResponse, 'id' | 'rowVersion'>;
       readonly note: string;
     }): Promise<void> => {

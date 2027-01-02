@@ -194,6 +194,28 @@ export class MinutesRepository {
     return new Set(rows.map((row) => row.id));
   }
 
+  /** `organisation user` of everyone seated on the project in one of these roles. */
+  async seatsWithRole(
+    tx: TenantTransaction,
+    projectId: string,
+    roleKeys: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .selectDistinct({ org: participants.organisationId, user: projectMembers.userId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .innerJoin(projectMemberRoles, eq(projectMemberRoles.projectMemberId, projectMembers.id))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          inArray(projectMemberRoles.roleKey, [...roleKeys]),
+          isNull(projectMembers.deletedAt),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => `${row.org} ${row.user}`));
+  }
+
   async personNames(
     tx: TenantTransaction,
     userIds: readonly string[],

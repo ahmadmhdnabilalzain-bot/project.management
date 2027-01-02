@@ -243,7 +243,9 @@
       "reported_done": "Reported done",
       "accepted": "Accepted",
       "sent_back": "Sent back",
-      "flagged": "Flagged as not done"
+      "flagged": "Flagged as not done",
+      "cancelled": "Cancelled",
+      "changed": "Changed by the minutes"
     },
     "details": "Details",
     "one": "Meeting action"
@@ -252,7 +254,8 @@
     "open": "Open",
     "reported_done": "Reported done",
     "accepted": "Accepted",
-    "sent_back": "Sent back"
+    "sent_back": "Sent back",
+    "cancelled": "Cancelled"
   },
   "files": {
     "title": "Files",

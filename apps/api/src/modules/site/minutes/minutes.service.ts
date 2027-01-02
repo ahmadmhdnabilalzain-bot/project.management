@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AssignActionNowRequest,
   IssuedMinutesResponse,
   LatestMinutesResponse,
   MeetingMinutesResponse,
@@ -9,6 +10,7 @@ import type {
 import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/index.js';
@@ -27,6 +29,8 @@ import { toAction } from '../actions/action.view.js';
 import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
+import { assignNow } from './assign-now.js';
+import { LiveActions } from './live-actions.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
@@ -43,7 +47,8 @@ export interface MinutesDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
-  readonly actions: Pick<ActionsRepository, 'carried'>;
+  readonly actions: Pick<ActionsRepository, 'carried' | 'liveOfMeeting' | 'update' | 'addEvent'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly now: () => Date;
 }
 
@@ -118,7 +123,34 @@ export class MinutesService {
     return { meeting, series };
   }
 
+  /** The chair's action, live before the minutes are issued. Starts the draft if there is none. */
+  async assignNow(
+    tx: TenantTransaction,
+    target: MinutesTarget,
+    line: AssignActionNowRequest,
+  ): Promise<void> {
+    const writable = await this.assertMayChange(tx, target);
+    const { meeting } = writable;
+    await this.assertNotIssued(tx, target);
+    const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
+    // Refuses a meeting that has not begun; a draft exists only for one that has.
+    const opened = draft === undefined ? await this.openDraft(tx, target) : undefined;
+    // Read again after the lock: a line assigned while the minutes were issued is refused.
+    await this.assertNotIssued(tx, target);
+    // Draft, number, audit: the order every writer keeps, so no two of them deadlock.
+    const writing = { principal: target.principal, ...writable };
+    const [ref] = await new LiveActions(this.deps).numbers(tx, writing, 1);
+    if (ref === undefined) throw new Error('An action has no number.');
+    if (opened !== undefined) await this.auditStarted(tx, target, opened);
+    await assignNow(this.deps, tx, writing, { line, ref });
+  }
+
   async start(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
+    await this.auditStarted(tx, target, await this.openDraft(tx, target));
+  }
+
+  /** The empty draft. It audits nothing, so that a number can still be taken after it. */
+  private async openDraft(tx: TenantTransaction, target: MinutesTarget): Promise<string> {
     const { meeting } = await this.assertMayChange(tx, target);
     if (!isWritableIn(meeting.status)) {
       throw new MeetingStateError(`The meeting is ${meeting.status}.`);
@@ -137,13 +169,21 @@ export class MinutesService {
       updatedBy: principal.userId,
     });
     if (!started) throw new MeetingConflictError('The minutes are already started.');
+    return id;
+  }
+
+  private async auditStarted(
+    tx: TenantTransaction,
+    { principal, meetingId }: MinutesTarget,
+    draftId: string,
+  ): Promise<void> {
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
       action: 'minutes.started',
       recordType: 'meeting',
-      recordId: meeting.id,
-      after: { draftId: id },
+      recordId: meetingId,
+      after: { draftId },
     });
   }
 
@@ -304,6 +344,10 @@ export class MinutesService {
     const page = draft && (await draftView(this.deps, tx, meeting, draft));
     const today = await this.today(tx, projectId);
     const carried = await this.deps.actions.carried(tx, principal.orgId, meeting);
+    const people = await this.deps.minutes.personNames(
+      tx,
+      carried.flatMap((action) => (action.checkerUserId === null ? [] : [action.checkerUserId])),
+    );
     const names = await this.deps.minutes.companyNames(
       tx,
       carried.flatMap((action) => [
@@ -314,7 +358,7 @@ export class MinutesService {
     );
     const actions: MinutesCommand[] = [];
     if (writes && taking.active && row === undefined && isWritableIn(meeting.status)) {
-      actions.push(draft === undefined ? 'startDraft' : 'editDraft');
+      actions.push(draft === undefined ? 'startDraft' : 'editDraft', 'assignNow');
       if (draft && meeting.status === 'held' && mayIssueMinutes(principal, projectId)) {
         actions.push('issue');
       }
@@ -323,7 +367,7 @@ export class MinutesService {
       meetingId,
       draft: page ?? null,
       issued: row === undefined ? null : await this.present(tx, principal, projectId, row),
-      carriedActions: carried.map((action) => toAction(action, names, today)),
+      carriedActions: carried.map((action) => toAction(action, names, people, today)),
       actions,
     };
   }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { actionCommands, type ActionPosition, isOverdue, isToCheck } from './action-state.js';
+import {
+  actionCommands,
+  type ActionPosition,
+  checkOutcome,
+  isOverdue,
+  isToCheck,
+} from './action-state.js';
 
 const open: ActionPosition = {
   status: 'open',
@@ -15,11 +21,15 @@ const at = (change: Partial<ActionPosition>) => ({ ...open, ...change });
 
 describe('an action of a meeting', () => {
   it.each([
-    ['open before the check', {}, ['reportDone', 'accept']],
-    ['on the day of the check', { today: '2026-12-22' }, ['reportDone', 'accept', 'flag']],
-    ['flagged once', { today: '2026-12-22', flagged: true }, ['reportDone', 'accept']],
-    ['reported done', { status: 'reported_done', today: '2026-12-25' }, ['accept', 'sendBack']],
-    ['sent back', { status: 'sent_back' }, ['reportDone', 'accept']],
+    ['open before the check', {}, ['reportDone', 'accept', 'check']],
+    ['on the day of the check', { today: '2026-12-22' }, ['reportDone', 'accept', 'flag', 'check']],
+    ['flagged once', { today: '2026-12-22', flagged: true }, ['reportDone', 'accept', 'check']],
+    [
+      'reported done',
+      { status: 'reported_done', today: '2026-12-25' },
+      ['accept', 'sendBack', 'check'],
+    ],
+    ['sent back', { status: 'sent_back' }, ['reportDone', 'accept', 'check']],
     ['accepted', { status: 'accepted', today: '2026-12-25' }, []],
   ] as const)('%s offers its steps', (_name, change, expected) => {
     expect(actionCommands(at(change))).toEqual(expected);
@@ -49,6 +59,29 @@ describe('a company that checks its own action', () => {
   it('does_not_offer_acceptance_to_the_one_who_leaves_it_to_a_colleague', () => {
     const commands = actionCommands(at({ status: 'reported_done', leftToAColleague: true }));
 
-    expect(commands).toEqual(['sendBack']);
+    // A check may still record that it is not done; "done" is refused where the step is taken.
+    expect(commands).toEqual(['sendBack', 'check']);
   });
+});
+
+describe('a recorded check', () => {
+  it.each([
+    ['open', false, 'done', 'accepted', false, 'accepted', true],
+    ['sent_back', true, 'done', 'accepted', false, 'accepted', true],
+    ['reported_done', false, 'done', 'accepted', false, 'accepted', false],
+    ['reported_done', false, 'not_done', 'sent_back', true, 'sent_back', true],
+    ['reported_done', false, 'partly', 'sent_back', true, 'sent_back', true],
+    ['open', false, 'partly', 'open', true, 'flagged', true],
+    ['sent_back', true, 'not_done', 'sent_back', true, null, true],
+  ] as const)(
+    'on an action %s (flagged %s) that is %s',
+    (status, flagged, result, after, flaggedAfter, event, needsNote) => {
+      expect(checkOutcome({ status, flagged }, result)).toEqual({
+        status: after,
+        flagged: flaggedAfter,
+        event,
+        needsNote,
+      });
+    },
+  );
 });

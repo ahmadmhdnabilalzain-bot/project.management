@@ -55,6 +55,8 @@ function actionOf(meeting: Meeting, side: Side): MeetingActionDetailResponse | n
     checkOrganisationId: SECOND_COMPANY.organisationId,
     checkOrganisationName: CONSULTANT,
     checkOn: item.action.checkOn ?? item.action.dueOn,
+    checker: null,
+    checks: [],
     hasCost: false,
     status: 'open',
     overdue: false,
@@ -68,6 +70,7 @@ function actionOf(meeting: Meeting, side: Side): MeetingActionDetailResponse | n
             organisationName: CONSULTANT,
             at: '2027-01-12T09:00:00.000Z',
             selfChecked: false,
+            changes: null,
           },
         ]
       : [],

@@ -5,7 +5,12 @@ import { defineRoute } from '../routes.js';
 import { MAX_MEETING_TEXT_LENGTH } from './meeting-values.js';
 import { meetingCompanyNameSchema, paging } from './meetings.js';
 import { meetingActionSchema } from './minutes.js';
-import { MEETING_ACTION_COMMANDS, MEETING_ACTION_EVENT_KINDS } from './minutes-values.js';
+import {
+  ACTION_CHECK_RESULTS,
+  MEETING_ACTION_COMMANDS,
+  MEETING_ACTION_CHANGE_FIELDS,
+  MEETING_ACTION_EVENT_KINDS,
+} from './minutes-values.js';
 
 const note = moneyFreeText(z.string().trim().min(1).max(MAX_MEETING_TEXT_LENGTH));
 
@@ -16,6 +21,31 @@ export type ActionNoteRequest = z.infer<typeof actionNoteRequestSchema>;
 /** A word that may come with accepting or flagging. */
 export const actionRemarkRequestSchema = z.strictObject({ note: note.nullable().default(null) });
 export type ActionRemarkRequest = z.infer<typeof actionRemarkRequestSchema>;
+
+/** What the checker found, with the next day to look when it is not done yet. */
+export const actionCheckRequestSchema = z
+  .strictObject({
+    result: z.enum(ACTION_CHECK_RESULTS),
+    note: note.nullable().default(null),
+    nextCheckOn: z.iso.date().nullable().default(null),
+    /** The meeting it was checked at, when it was. */
+    meetingId: z.uuid().nullable().default(null),
+  })
+  .refine((check) => check.result !== 'done' || check.nextCheckOn === null, {
+    path: ['nextCheckOn'],
+    error: 'What is done is not checked again.',
+  });
+export type ActionCheckRequest = z.infer<typeof actionCheckRequestSchema>;
+
+const actionCheckSchema = z.object({
+  result: z.enum(ACTION_CHECK_RESULTS),
+  note: z.string().nullable(),
+  checkDate: z.iso.date(),
+  nextCheckOn: z.iso.date().nullable(),
+  meetingId: z.uuid().nullable(),
+  organisationName: meetingCompanyNameSchema,
+  at: z.iso.datetime(),
+});
 
 export const meetingActionDetailSchema = meetingActionSchema.extend({
   /** The issued minutes that asked for it, readable by every company given the action. */
@@ -28,8 +58,20 @@ export const meetingActionDetailSchema = meetingActionSchema.extend({
       at: z.iso.datetime(),
       /** Accepted by the company that did it, by the person who reported it or without a report. */
       selfChecked: z.boolean(),
+      /** What the issued minutes changed, for a `changed` step. */
+      changes: z
+        .array(
+          z.object({
+            field: z.enum(MEETING_ACTION_CHANGE_FIELDS),
+            from: z.string().nullable(),
+            to: z.string().nullable(),
+          }),
+        )
+        .nullable(),
     }),
   ),
+  /** Each time the checker looked, oldest first. */
+  checks: z.array(actionCheckSchema),
   /** What the caller may do with the action now. */
   actions: z.array(z.enum(MEETING_ACTION_COMMANDS)),
 });
@@ -39,6 +81,13 @@ export const listMeetingActionsQuerySchema = z.strictObject({
   seriesId: z.uuid().optional(),
   /** Leave out the accepted ones. */
   open: z.stringbool().optional(),
+  /** Flagged and not accepted, or the others. */
+  flagged: z.stringbool().optional(),
+  /** The day of the check is before this one. */
+  checkDueBefore: z.iso.date().optional(),
+  checkerUserId: z.uuid().optional(),
+  /** Only what the caller's company has to do, or to check. */
+  side: z.enum(['do', 'check']).optional(),
   ...paging,
 });
 export type ListMeetingActionsQuery = z.infer<typeof listMeetingActionsQuerySchema>;
@@ -114,4 +163,9 @@ export const flagActionRoute = command(
   'flagAction',
   'flag',
   'The checking company flags it as not done',
+);
+export const recordActionCheckRoute = command(
+  'recordActionCheck',
+  'checks',
+  'The checking company records what it found',
 );

@@ -41,11 +41,29 @@ async function aColleagueMayAccept(
   return false;
 }
 
+/** Whether somebody else of the caller's company may accept on a project. */
+export type ColleagueLookup = (projectId: string) => Promise<boolean>;
+
+/** Asks once per project, however many actions of it are judged with this lookup. */
+export function colleagueLookup(
+  tx: TenantTransaction,
+  actions: Colleagues,
+  person: Pick<Principal, 'tenantId' | 'orgId' | 'userId'>,
+): ColleagueLookup {
+  const answers = new Map<string, Promise<boolean>>();
+  return (projectId) => {
+    const known = answers.get(projectId) ?? aColleagueMayAccept(tx, actions, person, projectId);
+    answers.set(projectId, known);
+    return known;
+  };
+}
+
 export async function selfCheckOf(
   tx: TenantTransaction,
   actions: Colleagues & Pick<ActionsRepository, 'reporter'>,
   person: Pick<Principal, 'tenantId' | 'orgId' | 'userId'>,
   action: Pick<ActionRow, 'id' | 'projectId' | 'status' | 'assigneeOrgId' | 'checkOrgId'>,
+  mayAColleague: ColleagueLookup = colleagueLookup(tx, actions, person),
 ): Promise<SelfCheck> {
   const { orgId, userId } = person;
   if (action.checkOrgId !== orgId || action.assigneeOrgId !== orgId) return NOT_ITS_OWN;
@@ -53,6 +71,6 @@ export async function selfCheckOf(
   // send back and then accept their own work.
   const reporter = await actions.reporter(tx, action.id);
   if (reporter !== undefined && reporter !== userId) return NOT_ITS_OWN;
-  const colleague = await aColleagueMayAccept(tx, actions, person, action.projectId);
+  const colleague = await mayAColleague(action.projectId);
   return { selfChecked: !colleague, leftToAColleague: colleague };
 }
