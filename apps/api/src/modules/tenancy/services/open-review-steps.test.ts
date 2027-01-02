@@ -26,7 +26,7 @@ describe('who alone can act on an open step', () => {
   it('is_read_once_for_each_kind_of_work_however_many_people_hold_steps', async () => {
     const holders = ['a', 'b', 'c'].map((userId) => ({ userId }));
     const { database, reads } = counting(holders);
-    const steps = new OpenReviewSteps(database, {} as CompanyPeopleRepository);
+    const steps = new OpenReviewSteps(database, {} as unknown as CompanyPeopleRepository);
 
     const alone = await steps.heldAlone('t', 'c', 'p', 'q', ['a', 'b', 'c']);
 
