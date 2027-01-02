@@ -38,6 +38,8 @@ export function ErrorState({
 }: ErrorStateProps) {
   const { t } = useTranslation(['common', 'errors']);
   const textKey = problemTextKey(error);
+  // Codes and names the server sends for the sentence's placeholders.
+  const params = error instanceof ApiError ? error.problem?.params : undefined;
   const reference = correlationId ?? (error instanceof ApiError ? error.requestId : undefined);
 
   return (
@@ -55,7 +57,7 @@ export function ErrorState({
         {title ?? t('error.title')}
       </Heading>
       <p>{description ?? t('error.body')}</p>
-      {textKey && <p className="text-sm">{t(textKey, { ns: 'errors' })}</p>}
+      {textKey && <p className="text-sm">{t(textKey, { ns: 'errors', replace: params })}</p>}
       {reference && (
         <p className="text-sm text-text-muted">{t('error.reference', { requestId: reference })}</p>
       )}

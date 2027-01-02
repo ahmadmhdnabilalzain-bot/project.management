@@ -66,6 +66,17 @@ describe('the time axis', () => {
     expect(monthTicks({ first: 20_820, days: 1500 }).length).toBeLessThanOrEqual(8);
   });
 
+  it('names the month the axis opens in, unless the next mark would run into it', () => {
+    const from = (first: string, days: number) =>
+      monthTicks({ first: Date.parse(first) / 86_400_000, days }).map((tick) => tick.date);
+
+    expect(from('2027-01-03', 46)).toEqual(['2027-01-03', '2027-02-01']);
+    // Four days before February there is no room for a second name.
+    expect(from('2027-01-28', 46)).toEqual(['2027-02-01', '2027-03-01']);
+    expect(from('2027-02-01', 20)).toEqual(['2027-02-01']);
+    expect(from('2027-01-10', 5)).toEqual(['2027-01-10']);
+  });
+
   it.each([
     ['FS', 60, 20],
     ['SS', 20, 20],
