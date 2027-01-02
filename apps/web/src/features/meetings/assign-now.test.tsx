@@ -64,7 +64,7 @@ const LINE = {
 async function open({
   answer = minutes(),
   meeting = page,
-  language = 'en' as Language,
+  language = 'en',
 }: {
   readonly answer?: MeetingMinutesResponse | Error;
   readonly meeting?: typeof page;
