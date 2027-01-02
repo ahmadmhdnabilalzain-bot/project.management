@@ -22,7 +22,7 @@ completes that record and nobody enters a person twice.
 | `PATCH /people/{projectPersonId}`        | `worker:edit`               | The changed assignment, ids only    |
 | `POST /people/{id}/end`                  | `worker:offboard`           | The person has left the site        |
 | `GET /trades`                            | `worker:view`               | Trades in use, by code              |
-| `GET /attendance/headcount`              | `attendance_headcount:view` | Deployed today by company and trade |
+| `GET /attendance/headcount`              | `attendance_headcount:view` | Deployed, on site and present today |
 
 Only the list carries names, so that no name is kept in the idempotency store. Audit events
 (`roster.person.added`, `roster.person.changed`, `roster.person.ended`) hold ids, dates and codes. Nothing deletes:

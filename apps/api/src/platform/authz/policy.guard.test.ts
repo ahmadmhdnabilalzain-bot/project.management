@@ -258,7 +258,7 @@ describe('PolicyGuard over HTTP', () => {
   });
 
   it('answers 404 MODULE_DISABLED for a permission of a module that is off', async () => {
-    const server = await start(auditor, ['quality', 'document-control', 'samples']);
+    const server = await start(auditor, ['quality', 'document-control', 'samples', 'tendering']);
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
     expect(response.statusCode).toBe(HTTP.notFound);
     expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
@@ -522,6 +522,7 @@ describe('a suspended party taking a copy of something', () => {
       'document-control',
       'quality',
       'samples',
+      'tendering',
     ]);
 
     expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
