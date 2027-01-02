@@ -155,6 +155,20 @@ export class PersonDocumentService {
     return this.submittedIf(tx, actor, draft, submit);
   }
 
+  /**
+   * A renewal draft for a paper that a PRO case names. The case is the permission (design 6.4), so
+   * the caller has checked it; nothing of the document is answered here.
+   */
+  async draftRenewalIn(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    source: Pick<DocumentRow, 'id' | 'personId' | 'documentTypeId'>,
+    input: Omit<RenewPersonDocument, 'submit'>,
+  ): Promise<string> {
+    const from = { documentTypeId: source.documentTypeId, supersedesId: source.id };
+    return this.insertRow(tx, actor, source.personId, from, input);
+  }
+
   private async submittedIf(
     tx: TenantTransaction,
     actor: CompanyActor,
@@ -308,8 +322,19 @@ export class PersonDocumentService {
     actor: CompanyActor,
     personId: string,
     source: { readonly documentTypeId: string; readonly supersedesId?: string },
-    { number, ...fields }: Omit<RenewPersonDocument, 'submit'>,
+    input: Omit<RenewPersonDocument, 'submit'>,
   ): Promise<PersonDocumentResponse> {
+    const id = await this.insertRow(tx, actor, personId, source, input);
+    return responseOf(await this.authorise(tx, actor, personId, id, 'view'));
+  }
+
+  private async insertRow(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    personId: string,
+    source: { readonly documentTypeId: string; readonly supersedesId?: string },
+    { number, ...fields }: Omit<RenewPersonDocument, 'submit'>,
+  ): Promise<string> {
     await this.assertPersonCurrent(tx, actor, personId);
     // The number is sealed to its row, so the id is made first.
     const id = randomUUID();
@@ -326,12 +351,11 @@ export class PersonDocumentService {
       createdBy: actor.userId,
       updatedBy: actor.userId,
     });
-    const created = responseOf(await this.authorise(tx, actor, personId, id, 'view'));
     await this.record(tx, actor, 'person_document.created', id, {
       personId,
       documentTypeId: source.documentTypeId,
     });
-    return created;
+    return id;
   }
 
   private async write(

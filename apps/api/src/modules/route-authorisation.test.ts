@@ -224,6 +224,7 @@ const LINKS_THAT_HAND_OUT_NOTHING: Readonly<Record<string, string>> = {
   'AttachmentController.create': 'An upload slot: the link only takes a file in.',
   'CompanyDocumentScanController.create': 'An upload slot: the link only takes a file in.',
   'PersonDocumentScanController.create': 'An upload slot: the link only takes a file in.',
+  'ProCaseScanController.create': 'An upload slot: the link only takes a file in.',
 };
 
 /** Whether the answer has a `url` field anywhere in it. */

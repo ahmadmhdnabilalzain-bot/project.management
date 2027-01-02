@@ -8,19 +8,18 @@
  * never what `describeDocuments` answers.
  */
 import { complianceExpiryAlertDueV1 } from '@pm/contracts';
-import { decideCompany, type Permission } from '@pm/policy';
+import type { Permission } from '@pm/policy';
 import { and, inArray, eq, isNull } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { companySeatFor, ParticipationRepository } from '../../auth-session/index.js';
 import { defineNotificationType } from '../../platform/notifications/domain/notification-type.js';
 import type {
   DescribeRecords,
-  NotificationViewer,
   RecipientResolver,
   RecordPresentation,
 } from '../../platform/notifications/ports.js';
 import { companyDocuments } from '../company-document.schema.js';
+import { companyRights } from '../company-rights.js';
 import { documentAccess } from '../document-access.js';
 import { personDocuments } from '../person.schema.js';
 import { paperKeepers } from './paper-keepers.js';
@@ -78,20 +77,6 @@ export const expiryNotifications = [
   }),
 ];
 
-/** What the person may do with the papers of the company they are told as, or `undefined`. */
-async function paperRights(
-  database: ScopedDatabase,
-  { tenantId, userId, organisationId }: NotificationViewer,
-): Promise<((permission: Permission) => boolean) | undefined> {
-  const grant = await database.withTenant(tenantId, (tx) =>
-    new ParticipationRepository().findCompanyGrant(tx, userId, organisationId),
-  );
-  if (grant === null || grant.awaitingAppointment === true) return undefined;
-  const seat = companySeatFor({ tenantId, userId, organisationId }, grant);
-  return (permission) =>
-    decideCompany(seat, permission, { tenantId, ownerOrgId: organisationId }).effect === 'allow';
-}
-
 /** The documents of `ids` this person may see, each with the name of its type. */
 async function visibleDocuments(
   tx: TenantTransaction,
@@ -121,7 +106,7 @@ async function visibleDocuments(
 export function describeDocuments(database: ScopedDatabase, kind: DocumentKind): DescribeRecords {
   return async (viewer, refs) => {
     const shown = new Map<string, RecordPresentation>();
-    const may = await paperRights(database, viewer);
+    const may = await companyRights(database, viewer);
     if (may === undefined) return shown;
     const { tenantId, organisationId, locale } = viewer;
     const rows = await database.withScope({ tenantId, partyOrgId: organisationId }, (tx) =>

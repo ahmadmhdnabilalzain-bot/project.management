@@ -6,6 +6,7 @@ import {
   projectSeatRemovedByHostV1,
   companyInvitationRenewedV1,
   compliancePapersUnkeptV1,
+  complianceProCaseChangedV1,
   complianceExpiryAlertDueV1,
   participantActivatedV1,
   workflowClosedV1,
@@ -56,6 +57,7 @@ describe('registeredConsumers', () => {
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
       complianceExpiryAlertDueV1.type,
+      complianceProCaseChangedV1.type,
       chatMessagePostedV1.type,
       progressAlertRunRecordedV1.type,
     ]);

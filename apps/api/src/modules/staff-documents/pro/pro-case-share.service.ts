@@ -1,7 +1,6 @@
 import type { ShareWithPro } from '@pm/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { memberships, organisationMemberRoles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { CompanyActor } from '../company-actor.js';
 import { assertCompanyCurrent } from '../company-currency.js';
@@ -13,6 +12,8 @@ import { documentTypes } from '../staff-documents.schema.js';
 import { proRoleRequired, typeNotApplicable } from '../staff-documents.errors.js';
 import { defaultAction, defaultTargetDate, LIVE_STATUSES } from './pro-case-rules.js';
 import { ProCaseLog } from './pro-case-log.js';
+import { ProCaseNotices } from './pro-case-notices.js';
+import { activePros } from './pro-pool.js';
 import type { ProCaseRow } from './pro-case.reads.js';
 import { proCaseItems, proCases } from './pro-case.schema.js';
 
@@ -41,6 +42,7 @@ export class ProCaseShareService {
     @Inject(PersonRecordService) private readonly people: PersonRecordService,
     @Inject(CompanyDocumentService) private readonly companyDocuments: CompanyDocumentService,
     @Inject(ProCaseLog) private readonly log: ProCaseLog,
+    @Inject(ProCaseNotices) private readonly notices: ProCaseNotices,
   ) {}
 
   /** The paper of a person the caller may read; for the routes' own check too. */
@@ -84,7 +86,8 @@ export class ProCaseShareService {
     input: ShareWithPro,
   ): Promise<Shared> {
     await assertCompanyCurrent(tx, actor, subject.companyOrgId);
-    await this.requireSomePro(tx, actor);
+    // A case nobody could work is not opened.
+    if ((await activePros(tx, actor.orgId)).length === 0) throw proRoleRequired();
     const [type] = await tx
       .select()
       .from(documentTypes)
@@ -120,8 +123,10 @@ export class ProCaseShareService {
       })
       .onConflictDoNothing()
       .returning({ id: proCaseItems.id });
-    if (made !== undefined) await this.log.changed(tx, actor, row, 'created', input.note);
-    else if (added.length > 0) await this.log.changed(tx, actor, row, 'item_added', input.note);
+    if (made !== undefined) {
+      const lineId = await this.log.changed(tx, actor, row, 'created', input.note);
+      await this.notices.tell(tx, actor, 'assigned', { caseId: row.id, lineId });
+    } else if (added.length > 0) await this.log.changed(tx, actor, row, 'item_added', input.note);
     return { row, created: made !== undefined };
   }
 
@@ -145,23 +150,5 @@ export class ProCaseShareService {
       .for('update');
     if (row === undefined) throw new Error('A case in the way of a new one is not there.');
     return row;
-  }
-
-  /** A case nobody could work is not opened. */
-  private async requireSomePro(tx: TenantTransaction, actor: CompanyActor): Promise<void> {
-    const [pro] = await tx
-      .select({ id: memberships.id })
-      .from(memberships)
-      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
-      .where(
-        and(
-          eq(memberships.organisationId, actor.orgId),
-          eq(memberships.status, 'active'),
-          isNull(memberships.deletedAt),
-          eq(organisationMemberRoles.roleKey, 'pro'),
-        ),
-      )
-      .limit(1);
-    if (pro === undefined) throw proRoleRequired();
   }
 }

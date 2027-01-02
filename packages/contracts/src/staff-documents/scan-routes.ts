@@ -71,7 +71,7 @@ const tags = ['staff-documents'];
 const missing = problem('No such document or file, or the caller may not know of it.');
 
 /** The routes of the files of one kind of document, under the document itself. */
-function scanRoutes(document: string, name: string, what: string) {
+export function scanRoutes(document: string, name: string, what: string) {
   const base = `${document}/scans`;
   const item = `${base}/{scanId}`;
   return {
