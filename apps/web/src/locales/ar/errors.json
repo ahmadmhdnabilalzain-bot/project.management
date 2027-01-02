@@ -234,7 +234,11 @@
     "CONTRACT_NOTICE_CLOSED": "هذا الإشعار مغلق بالفعل.",
     "CONTRACT_NOTICE_CLOSED_BEFORE_SERVED": "التاريخ يسبق يوم إرسال الإشعار.",
     "CONTRACT_NOTICE_RECIPIENT": "يُرسل الإشعار إلى الشركات الأخرى في العقد فقط.",
-    "CONTRACT_NOTICE_TERM_MISSING": "ليس في العقد هذه المدة يوم الإرسال. أضفها إلى الشروط أولًا."
+    "CONTRACT_NOTICE_TERM_MISSING": "ليس في العقد هذه المدة يوم الإرسال. أضفها إلى الشروط أولًا.",
+    "BACK_CHARGE_STEP_NOT_ALLOWED": "لا يمكن اتخاذ هذه الخطوة على الخصم الآن.",
+    "NOT_A_SUBCONTRACT": "هذا العقد ليس عقدًا من الباطن.",
+    "BACK_CHARGE_DATE_INVALID": "التاريخ يسبق الخطوة السابقة أو يتجاوز اليوم.",
+    "AGREED_ABOVE_CHARGED": "المبلغ المتفق عليه أكبر من المبلغ المخصوم."
   },
   "copy": {
     "SOURCE_UNREADABLE": "الملف ليس ملف PDF يمكن قراءته. صدّروه من جديد وارفعوه.",

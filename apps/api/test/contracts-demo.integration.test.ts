@@ -27,6 +27,9 @@ import {
 } from '../src/modules/commercial-terms/demo-terms.js';
 import { seedDemoCommercialTerms } from '../src/modules/commercial-terms/index.js';
 import { systemClock } from '../src/platform/events/clock.js';
+import { DEMO_SUBCONTRACTS } from '../src/modules/subcontracts/demo-records.js';
+import { seedDemoSubcontracts } from '../src/modules/subcontracts/demo-seed.js';
+import { NumberingService } from '../src/platform/numbering/index.js';
 
 /** Demo companies that have a participant in the fixtures already. */
 const FIXTURE: Readonly<Record<string, PartyKey>> = {
@@ -447,6 +450,41 @@ describe('the demo contract terms', () => {
       money: DEMO_MONEY_TERMS.length,
       events: DEMO_EVENTS.length,
       notices: DEMO_NOTICES.length,
+    });
+  });
+});
+
+describe('the demo subcontract records', () => {
+  it('are seeded once, by the main contractor, with notice where it was given', async () => {
+    const seedRecords = () =>
+      seedDemoSubcontracts(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          numbering: new NumberingService({ debug: () => undefined }),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedRecords();
+    await seedRecords();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from subcontract_term)::int as terms,
+              (select count(*) from back_charge)::int as charges,
+              (select count(*) from back_charge where status = 'notified')::int as notified`,
+    );
+    const charged = DEMO_SUBCONTRACTS.flatMap((one) => one.charge ?? []);
+    expect(counts).toEqual({
+      terms: DEMO_SUBCONTRACTS.length,
+      charges: charged.length,
+      notified: charged.filter((one) => one.notifiedDaysAgo !== undefined).length,
     });
   });
 });

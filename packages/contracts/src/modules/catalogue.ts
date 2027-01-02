@@ -224,6 +224,14 @@ export const PRODUCT_MODULES = {
     resources: ['contract_notice', 'contract_event'],
     recordTypes: ['contract_notice', 'contract_event'],
   },
+  subcontracts: {
+    kind: 'switchable',
+    requires: [
+      { module: 'contracts', because: 'its terms and back-charges hang on a subcontract' },
+    ],
+    resources: ['subcontract', 'back_charge'],
+    recordTypes: ['subcontract_term', 'back_charge'],
+  },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],

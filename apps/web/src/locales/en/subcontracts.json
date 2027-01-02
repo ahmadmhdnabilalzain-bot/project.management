@@ -1,0 +1,95 @@
+{
+  "title": "Subcontracts",
+  "intro": "The subcontracts your company employs, their terms and back-charges.",
+  "caption": "Subcontracts",
+  "errorTitle": "The subcontracts could not be loaded",
+  "emptyTitle": "No subcontracts",
+  "emptyBody": "A subcontract your company records in the contracts register appears here.",
+  "truncated": "The first {{count}} are shown.",
+  "openCount": "Open back-charges: {{count}}",
+  "yes": "Yes",
+  "no": "No",
+  "days_one": "{{count}} day",
+  "days_other": "{{count}} days",
+  "field": {
+    "reference": "Reference",
+    "title": "Title",
+    "terms": "Terms",
+    "openCharges": "Open back-charges",
+    "pricing": "Pricing",
+    "scope": "Scope of work",
+    "payWhenPaid": "Paid when the client pays",
+    "longStopDays": "Longest wait, in days",
+    "responseDays": "Days to answer a back-charge",
+    "recordedOn": "Recorded on",
+    "cause": "Cause",
+    "evidence": "Evidence",
+    "costedBasis": "How the cost was worked out",
+    "amount": "Amount charged",
+    "amountIn": "Amount ({{currency}})",
+    "agreed": "Amount agreed",
+    "agreedIn": "Amount agreed ({{currency}})",
+    "raisedOn": "Raised on",
+    "notifiedOn": "Notice given on",
+    "responseDueOn": "Answer due by",
+    "answeredOn": "Answered on",
+    "answer": "Their answer",
+    "answerNote": "What they said",
+    "reason": "Why it was withdrawn"
+  },
+  "pricing": {
+    "lump_sum": "Lump sum",
+    "re_measured": "Re-measured",
+    "labour_only": "Labour only"
+  },
+  "status": {
+    "raised": "Raised",
+    "notified": "Notified",
+    "agreed": "Agreed",
+    "disputed": "Disputed",
+    "withdrawn": "Withdrawn"
+  },
+  "terms": {
+    "record": "Record terms",
+    "change": "New terms",
+    "none": "No terms are recorded yet.",
+    "recorded": "Terms recorded",
+    "missing": "No terms yet",
+    "earlier": "Earlier versions ({{count}})",
+    "longStop": "Yes, waiting at most {{count}} days",
+    "noWindow": "Not agreed",
+    "windowHint": "Leave empty if the subcontract sets none. No clock then runs."
+  },
+  "charge": {
+    "list": "Back-charges",
+    "raise": "Raise a back-charge",
+    "change": "Correct",
+    "notify": "Record the notice",
+    "answer": "Record their answer",
+    "withdraw": "Withdraw",
+    "emptyTitle": "No back-charges",
+    "emptyBody": "Nothing has been charged to this subcontractor.",
+    "onlyYours": "Only your company sees this.",
+    "notifyFixes": "After the notice the cause, evidence and amount can no longer be changed."
+  },
+  "detail": {
+    "title": "Details",
+    "errorTitle": "This could not be loaded"
+  },
+  "form": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "choose": "Choose…",
+    "required": "This is required.",
+    "badDays": "Enter a whole number of days from 1 to 365.",
+    "badAmount": "Enter an amount above zero, such as 1,250.50.",
+    "preview": "{{amount}}"
+  },
+  "command": {
+    "failed": "Not saved",
+    "refused": "The server refused this change.",
+    "overtaken": "Somebody changed this record meanwhile. Close and look again.",
+    "unconfirmed": "Not confirmed",
+    "unconfirmedBody": "It is not known whether the change was made. Try again; it is made once."
+  }
+}

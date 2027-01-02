@@ -12,6 +12,7 @@ import {
   BOQ_PROBLEM_CODES,
   COMMERCIAL_TERMS_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  SUBCONTRACTS_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -57,6 +58,10 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [COMMERCIAL_TERMS_PROBLEM_CODES.noticeClosedBeforeServed]: 'Before It Was Served',
   [COMMERCIAL_TERMS_PROBLEM_CODES.noticeRecipient]: 'Not Another Party',
   [COMMERCIAL_TERMS_PROBLEM_CODES.noticeTermMissing]: 'No Such Period',
+  [SUBCONTRACTS_PROBLEM_CODES.backChargeStepNotAllowed]: 'Step Not Allowed',
+  [SUBCONTRACTS_PROBLEM_CODES.notASubcontract]: 'Not A Subcontract',
+  [SUBCONTRACTS_PROBLEM_CODES.backChargeDateInvalid]: 'Date Not Valid',
+  [SUBCONTRACTS_PROBLEM_CODES.agreedAboveCharged]: 'Above The Charge',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

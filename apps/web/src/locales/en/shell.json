@@ -35,7 +35,8 @@
     "progress": "Progress",
     "paymentClaims": "Payment claims",
     "setUp": "Set-up",
-    "contractNotices": "Notices"
+    "contractNotices": "Notices",
+    "subcontracts": "Subcontracts"
   },
   "projects": {
     "none": "No project selected",
@@ -75,7 +76,8 @@
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
     "paymentClaims": "Where each payment claim stands, and how late it is.",
-    "contractNotices": "Notices under your contracts, and replies due."
+    "contractNotices": "Notices under your contracts, and replies due.",
+    "subcontracts": "Subcontractor terms and back-charges."
   },
   "partyType": {
     "developer": "Developer",

@@ -234,7 +234,11 @@
     "CONTRACT_NOTICE_CLOSED": "This notice is already closed.",
     "CONTRACT_NOTICE_CLOSED_BEFORE_SERVED": "The date is before the day the notice was served.",
     "CONTRACT_NOTICE_RECIPIENT": "A notice is served on other companies of the contract only.",
-    "CONTRACT_NOTICE_TERM_MISSING": "The contract has no such period on the day served. Add it to the terms first."
+    "CONTRACT_NOTICE_TERM_MISSING": "The contract has no such period on the day served. Add it to the terms first.",
+    "BACK_CHARGE_STEP_NOT_ALLOWED": "This step cannot be taken on the back-charge now.",
+    "NOT_A_SUBCONTRACT": "This contract is not a subcontract.",
+    "BACK_CHARGE_DATE_INVALID": "The date is earlier than the step before it, or later than today.",
+    "AGREED_ABOVE_CHARGED": "The agreed amount is more than was charged."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

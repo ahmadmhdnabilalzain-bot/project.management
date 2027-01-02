@@ -35,7 +35,8 @@
     "progress": "التقدم",
     "paymentClaims": "مطالبات الدفع",
     "setUp": "الإعداد",
-    "contractNotices": "الإشعارات"
+    "contractNotices": "الإشعارات",
+    "subcontracts": "عقود الباطن"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",
@@ -75,7 +76,8 @@
     "responsibility": "من المسؤول عن كل تخصص وحزمة أعمال.",
     "progress": "التقدم المخطط مقابل الفعلي.",
     "paymentClaims": "أين تقف كل مطالبة دفع، ومدى تأخرها.",
-    "contractNotices": "إشعارات عقودك ومواعيد الرد."
+    "contractNotices": "إشعارات عقودك ومواعيد الرد.",
+    "subcontracts": "شروط مقاولي الباطن والخصومات عليهم."
   },
   "partyType": {
     "developer": "المطوّر",

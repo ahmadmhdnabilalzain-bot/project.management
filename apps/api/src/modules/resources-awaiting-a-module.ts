@@ -12,7 +12,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   approval_step
   approved_sample
   audit_log
-  back_charge
   bank_profile
   bid_decision
   bim_link
@@ -104,7 +103,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   site_stock
   soil_investigation
   stock
-  subcontract
   subcontract_payment
   taxinvoice
   tbt
