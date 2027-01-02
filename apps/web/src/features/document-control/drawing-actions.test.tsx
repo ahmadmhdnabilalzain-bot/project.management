@@ -145,3 +145,67 @@ describe('what the originator does with a drawing', () => {
     expect(screen.queryByRole('button', { name: /review|revision|Publish/ })).toBeNull();
   });
 });
+
+describe('issuing a design drawing for tender', () => {
+  const inReview = revision({
+    container: 'shared',
+    actions: ['publish'],
+    publishedAt: null,
+    rowVersion: 2,
+  });
+  const design = own({
+    drawingType: 'detailed_design',
+    revisions: [inReview],
+    currentRevision: null,
+  });
+  const MARK = /Issue for tender/;
+
+  const openPublish = async (server: ReturnType<typeof fakeServer>) => {
+    await open(server);
+    await userEvent.click(await button(/^Publish /));
+    return screen.findByRole('dialog');
+  };
+
+  const published = async (server: ReturnType<typeof fakeServer>, dialog: HTMLElement) => {
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() => {
+      expect(server.of(publishRevisionRoute)).toHaveLength(1);
+    });
+    return server.of(publishRevisionRoute)[0]?.body;
+  };
+
+  it('is a box in the publish dialog, not ticked until the person ticks it', async () => {
+    const server = fakeServer(design);
+    const dialog = await openPublish(server);
+
+    expect(within(dialog).getByRole('checkbox', { name: MARK })).not.toBeChecked();
+
+    expect(await published(server, dialog)).toEqual({});
+  });
+
+  it('is sent with the publish once ticked', async () => {
+    const server = fakeServer(design);
+    const dialog = await openPublish(server);
+
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: MARK }));
+
+    expect(await seriousViolations()).toEqual([]);
+    expect(await published(server, dialog)).toEqual({ issueForTender: true });
+  });
+
+  it('is not offered on a shop drawing', async () => {
+    const dialog = await openPublish(
+      fakeServer(own({ revisions: [inReview], currentRevision: null })),
+    );
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('is said beside the revision that carries the mark', async () => {
+    const marked = revision({ statusCode: 'IFT' });
+
+    await open(fakeServer(own({ revisions: [marked] })));
+
+    expect(await screen.findByText('Issued for tender', {}, { timeout: 5000 })).toBeVisible();
+  });
+});

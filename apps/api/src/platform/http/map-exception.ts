@@ -86,6 +86,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.bidIncomplete]: 'The bid is incomplete',
   [PROBLEM_CODES.bidSecurityMissing]: 'The bid security is missing',
   [PROBLEM_CODES.tenderPackageEmpty]: 'Tender Package Incomplete',
+  [PROBLEM_CODES.drawingNotForTender]: 'Drawing Not For Tender',
   [PROBLEM_CODES.itemNotIssuedForTender]: 'Item Not Issued for Tender',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',

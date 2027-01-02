@@ -31,6 +31,7 @@ export const PROBLEM_CODES = {
   tenderPackageEmpty: 'TENDER_PACKAGE_EMPTY',
   /** 422: a drawing revision that is not published as issued for tender. */
   itemNotIssuedForTender: 'ITEM_NOT_ISSUED_FOR_TENDER',
+  drawingNotForTender: 'DRAWING_NOT_FOR_TENDER',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */

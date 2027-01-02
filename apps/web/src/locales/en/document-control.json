@@ -53,6 +53,7 @@
     "archived": "Superseded"
   },
   "drawing": {
+    "forTender": "Issued for tender",
     "errorTitle": "The drawing could not be loaded",
     "superseded": "Superseded by {{code}}. Do not build from this.",
     "notCurrent": "This revision is not current. Do not build from this.",
@@ -941,6 +942,8 @@
     "title": "Publish {{code}}?",
     "replaces": "Everyone on the project will see it, and {{code}} will be marked as superseded.",
     "first": "Everyone on the project will see it.",
+    "forTender": "Issue for tender",
+    "forTenderHint": "Only a drawing issued for tender can be added to a tender package. This cannot be added later.",
     "confirm": "Publish",
     "failed": "The revision was not published"
   },

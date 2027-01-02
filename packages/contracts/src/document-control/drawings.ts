@@ -336,6 +336,23 @@ export const issueRequestSchema = z.strictObject({
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
 export type IssueRequest = z.infer<typeof issueRequestSchema>;
+/** The suitability code of a revision issued for tender (tender design 4.4). */
+export const ISSUED_FOR_TENDER = 'IFT';
+
+/**
+ * A shop or as-built drawing answers a design: it is published once approved, and is never what a
+ * tender asks a price for.
+ */
+export const answersADesign = (type: string): boolean =>
+  type === 'shop_drawing' || type === 'as_built';
+
+export const publishRequestSchema = z
+  .strictObject({
+    /** Marks the revision as issued for tender: only then may a tender package hold it. */
+    issueForTender: z.boolean().optional(),
+  })
+  .optional();
+export type PublishRequest = z.infer<typeof publishRequestSchema>;
 export const withdrawRequestSchema = z.strictObject({ reason: text(1000) });
 export const emptyRequestSchema = z.strictObject({}).optional();
 
@@ -398,6 +415,7 @@ export const publishRevisionRoute = moveRoute(
   'publish',
   'publishDrawingRevision',
   'Publish a revision to the project; the previous one is archived',
+  publishRequestSchema,
 );
 export const withdrawRevisionRoute = moveRoute(
   'withdraw',

@@ -1,4 +1,4 @@
-import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
+import { answersADesign, type DrawingDetail, type DrawingRevision } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
@@ -31,6 +31,7 @@ export function DrawingActions({
   const options = useDrawingOptions(user, projectId, mayAdd);
   const move = useMoveRevision(user, projectId, drawing.id);
   const [open, setOpen] = useState<Open>();
+  const [isForTender, setForTender] = useState(false);
 
   const inProgress = drawing.revisions.some(
     (entry) => entry.container === 'wip' || entry.container === 'shared',
@@ -43,6 +44,7 @@ export function DrawingActions({
   if (!mayRevise && !mayFile && !mayShare && !publishable) return null;
   const close = () => {
     setOpen(undefined);
+    setForTender(false);
     move.reset();
   };
 
@@ -125,7 +127,7 @@ export function DrawingActions({
               <Button
                 isLoading={move.isPending}
                 onClick={() => {
-                  move.mutate({ revision }, { onSuccess: close });
+                  move.mutate({ revision, issueForTender: isForTender }, { onSuccess: close });
                 }}
               >
                 {t('publish.confirm')}
@@ -133,6 +135,22 @@ export function DrawingActions({
             </>
           }
         >
+          {!answersADesign(drawing.drawingType) && (
+            <label className="flex min-h-11 items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-accent"
+                checked={isForTender}
+                onChange={(event) => {
+                  setForTender(event.target.checked);
+                }}
+              />
+              <span className="flex flex-col">
+                <span>{t('publish.forTender')}</span>
+                <span className="text-sm text-text-muted">{t('publish.forTenderHint')}</span>
+              </span>
+            </label>
+          )}
           {move.error && <ErrorState title={t('publish.failed')} error={move.error} />}
         </Dialog>
       )}

@@ -45,13 +45,20 @@ export function useMoveRevision(scope: ProjectScope, projectId: string, drawingI
     mutationFn: async ({
       revision,
       recipientOrgIds,
+      issueForTender,
     }: {
       readonly revision: DrawingRevision;
       /** Given: share with these companies. Left out: publish. */
       readonly recipientOrgIds?: readonly string[];
+      /** Publishing a design drawing: mark it as issued for tender. */
+      readonly issueForTender?: boolean;
     }): Promise<DrawingRevision> => {
       const route = recipientOrgIds ? shareRevisionRoute : publishRevisionRoute;
-      const body = recipientOrgIds ? { recipientOrgIds: [...recipientOrgIds] } : {};
+      const body = recipientOrgIds
+        ? { recipientOrgIds: [...recipientOrgIds] }
+        : issueForTender
+          ? { issueForTender }
+          : {};
       const { data, status } = await client.call(route, {
         params: { projectId, drawingId, revisionId: revision.id },
         body,

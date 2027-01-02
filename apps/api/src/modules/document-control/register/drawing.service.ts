@@ -10,7 +10,7 @@ import type {
   DrawingRevision,
   DrawingType,
 } from '@pm/contracts';
-import { DRAWING_TYPES } from '@pm/contracts';
+import { DRAWING_TYPES, ISSUED_FOR_TENDER } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   confirmDrawingConversion,
@@ -46,6 +46,7 @@ import {
   notTheOriginator,
   designByConsultantOnly,
   locationUnknown,
+  notForTender,
   notFound,
   recipientNotActive,
   referenceInvalid,
@@ -79,6 +80,7 @@ export interface ListQuery extends Omit<DrawingFilter, 'after'> {
 export interface MoveBody {
   readonly recipientOrgIds?: readonly string[] | undefined;
   readonly reason?: string | undefined;
+  readonly issueForTender?: boolean | undefined;
 }
 
 const TYPE_CODES: Record<DrawingType, string> = {
@@ -474,7 +476,13 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, now);
+          if (body.issueForTender === true && needsApproval(drawing.drawingType)) {
+            throw notForTender();
+          }
+          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, {
+            publishedAt: now,
+            ...(body.issueForTender === true ? { statusCode: ISSUED_FOR_TENDER } : {}),
+          });
           break;
         case 'withdraw':
           await repository.updateRevision(
@@ -498,6 +506,7 @@ export class DrawingService {
           from: revision.container,
           to: container,
           ...(body.reason ? { reason: body.reason } : {}),
+          ...(body.issueForTender === true ? { statusCode: ISSUED_FOR_TENDER } : {}),
         },
       );
       return this.revisionView(tx, caller, drawingId, revisionId);
@@ -576,8 +585,9 @@ export class DrawingService {
     revision: RevisionRow,
     revisions: readonly RevisionRow[],
     others: readonly string[],
-    now: Date,
+    issued: { readonly publishedAt: Date; readonly statusCode?: string },
   ): Promise<void> {
+    const now = issued.publishedAt;
     await this.requireStillClean(tx, revision);
     await this.requireMayPublish(tx, caller, drawingType, revision);
     const previous = revisions.find((row) => row.container === 'published');
@@ -597,7 +607,7 @@ export class DrawingService {
     await repository.updateRevision(
       tx,
       revision.id,
-      { container: 'published', publishedAt: now },
+      { container: 'published', ...issued },
       caller.userId,
     );
     await repository.setCurrentRevision(tx, revision.drawingId, revision.id, caller.userId);
