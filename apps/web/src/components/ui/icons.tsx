@@ -91,6 +91,15 @@ export function ContractIcon({ className = small }: IconProps) {
   );
 }
 
+export function CraneIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 21V3l15 5H3M6 21h5M6 21H3M17 8v5" />
+      <path d="M15 13h4v3h-4z" />
+    </Svg>
+  );
+}
+
 export function RfiIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
