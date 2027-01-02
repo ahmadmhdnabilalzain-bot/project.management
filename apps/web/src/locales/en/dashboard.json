@@ -106,6 +106,15 @@
     "untitled": "Meeting",
     "empty": "No meetings or open actions"
   },
+  "minutesCard": {
+    "meeting": "Meeting held {{date}}",
+    "version": "Issued for comment, version {{version}}",
+    "decisions_one": "{{count}} decision",
+    "decisions_other": "{{count}} decisions",
+    "noActions": "No open actions in these minutes",
+    "actions": "Open actions in these minutes",
+    "empty": "No issued minutes yet"
+  },
   "blockersCard": {
     "neededBy": "Needed by {{date}}",
     "holdsUp": "{{blocking}} is holding up {{blocked}}",

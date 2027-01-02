@@ -17,6 +17,7 @@ import { NotificationsModule } from './platform/notifications/notifications.modu
 import { inspectionsWidget } from './quality/index.js';
 import { claimStatusWidget } from './payment-claims/payment-claim.stats.js';
 import { meetingsWidget } from './site/meetings/meeting.stats.js';
+import { latestMinutesWidget } from './site/minutes/latest-minutes.stats.js';
 import { progressWidgetSources } from './progress/progress-widget-sources.js';
 
 /**
@@ -52,6 +53,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         ...workWidgets(work, feed, workGate(config.database.poolMax)),
         ...registerWidgets(database, systemClock),
         meetingsWidget(database, systemClock),
+        latestMinutesWidget(database, systemClock),
         claimStatusWidget(database, systemClock, policy),
         blockersWidget(database, systemClock),
         inspectionsWidget(database, policy),

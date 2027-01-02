@@ -1,8 +1,8 @@
 import { meetingsWidgetSchema, type DashboardWidget, type MeetingsWidget } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '../../components/ui';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
+import { ActionRow } from './action-row';
 import { BriefFooter, BriefRow, useEitherLanguage } from './brief-row';
 import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
@@ -56,31 +56,9 @@ export function MeetingsWidgetCard({ widget, projectId }: MeetingsWidgetCardProp
         <>
           <h3 className="text-sm font-medium text-text-muted">{t('meetingsCard.actions')}</h3>
           <ul>
-            {actions.map((action) => {
-              const due = format.date(new Date(action.dueOn));
-              return (
-                <BriefRow
-                  key={action.actionId}
-                  name={words(action.textEn, action.textAr)}
-                  link={action.link}
-                  late={action.overdue}
-                  details={
-                    <>
-                      <bdi>{action.reference}</bdi>
-                      {' · '}
-                      <bdi>{words(action.companyName, action.companyNameAr)}</bdi>
-                    </>
-                  }
-                  note={
-                    action.overdue ? (
-                      <Badge tone="danger">{t('work.overdue', { date: due })}</Badge>
-                    ) : (
-                      t('updates.due', { date: due })
-                    )
-                  }
-                />
-              );
-            })}
+            {actions.map((action) => (
+              <ActionRow key={action.actionId} action={action} />
+            ))}
           </ul>
         </>
       )}

@@ -20,6 +20,7 @@ const WIDGETS = [
   card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'ready'),
   card('W35', 'Blocking issues', 'المشكلات المعطِّلة', 'ready'),
   card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
+  card('W43', 'Latest weekly minutes', 'أحدث محضر أسبوعي', 'ready'),
   card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
 ];
 
@@ -96,6 +97,33 @@ const BRIEFS: Record<string, unknown> = {
       },
     ],
     hasMoreMeetings: false,
+    hasMoreActions: false,
+  },
+  W43: {
+    minutes: {
+      meetingId: uuid(15),
+      reference: 'MOM-WP-007',
+      titleEn: 'Weekly progress',
+      titleAr: 'اجتماع التقدم الأسبوعي',
+      heldOn: '2026-12-28',
+      versionNo: 1,
+      status: 'issued_for_comment',
+      decisions: 3,
+      link: `${AT}/meetings/${uuid(15)}`,
+    },
+    actions: [
+      {
+        actionId: uuid(16),
+        reference: 'MT1-ACT-0015',
+        textEn: 'Issue the revised ceiling layout',
+        textAr: 'إصدار مخطط السقف المعدل',
+        companyName: KEYSTONE.en,
+        companyNameAr: KEYSTONE.ar,
+        dueOn: '2099-01-09',
+        overdue: false,
+        link: `${AT}/meetings/${uuid(15)}`,
+      },
+    ],
     hasMoreActions: false,
   },
   W35: {

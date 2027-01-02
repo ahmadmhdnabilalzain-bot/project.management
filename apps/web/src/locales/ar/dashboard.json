@@ -106,6 +106,19 @@
     "untitled": "اجتماع",
     "empty": "لا اجتماعات ولا إجراءات مفتوحة"
   },
+  "minutesCard": {
+    "meeting": "اجتماع بتاريخ {{date}}",
+    "version": "صادر للتعليق، الإصدار {{version}}",
+    "decisions_zero": "لا قرارات",
+    "decisions_one": "قرار واحد",
+    "decisions_two": "قراران",
+    "decisions_few": "{{count}} قرارات",
+    "decisions_many": "{{count}} قرارًا",
+    "decisions_other": "{{count}} قرار",
+    "noActions": "لا إجراءات مفتوحة في هذا المحضر",
+    "actions": "الإجراءات المفتوحة في هذا المحضر",
+    "empty": "لا محاضر صادرة بعد"
+  },
   "blockersCard": {
     "neededBy": "مطلوب بحلول {{date}}",
     "holdsUp": "{{blocked}} معطَّلة بانتظار {{blocking}}",

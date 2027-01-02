@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { PAYMENT_CLAIM_STAGES } from '../payment-claims/index.js';
+import { MINUTES_STATUSES } from '../site/minutes-values.js';
 import { annotate } from './sensitivity.js';
 
 /**
- * The results of W22 (meetings and actions), W35 (blocking issues) and W14 (payment claim status).
+ * The results of W22 (meetings and actions), W35 (blocking issues), W14
+ * (payment claim status) and W43 (latest minutes).
  * Each is a short list of what the caller's own seat can read, and none carries a total. W14
  * carries no amount: its strict shape has no place for one (L-062).
  */
@@ -19,6 +21,20 @@ export const OVERSIGHT_WIDGET_ROWS = 5;
 
 const rows = <T extends z.ZodType>(row: T) => z.array(row).max(OVERSIGHT_WIDGET_ROWS);
 
+/** One action of a meeting, and the company that is to do it. */
+const actionRow = z.strictObject({
+  actionId: id(),
+  reference: words(),
+  textEn: optionalWords(),
+  textAr: optionalWords(),
+  companyName: words(),
+  companyNameAr: optionalWords(),
+  dueOn: day(),
+  overdue: flag(),
+  /** Null where the reader cannot open the meeting. */
+  link: annotate(z.string().nullable(), { sensitivity: 'S0' }),
+});
+
 export const meetingsWidgetSchema = z.strictObject({
   meetings: rows(
     z.strictObject({
@@ -30,19 +46,7 @@ export const meetingsWidgetSchema = z.strictObject({
       link: link(),
     }),
   ),
-  actions: rows(
-    z.strictObject({
-      actionId: id(),
-      reference: words(),
-      textEn: optionalWords(),
-      textAr: optionalWords(),
-      companyName: words(),
-      companyNameAr: optionalWords(),
-      dueOn: day(),
-      overdue: flag(),
-      link: link(),
-    }),
-  ),
+  actions: rows(actionRow),
   hasMoreMeetings: flag(),
   hasMoreActions: flag(),
 });
@@ -89,3 +93,24 @@ export const claimStatusWidgetSchema = z.strictObject({
   hasMore: flag(),
 });
 export type ClaimStatusWidget = z.infer<typeof claimStatusWidgetSchema>;
+
+export const latestMinutesWidgetSchema = z.strictObject({
+  /** The issued version of the meeting held last, if the reader's company was given any. */
+  minutes: z
+    .strictObject({
+      meetingId: id(),
+      reference: words(),
+      titleEn: optionalWords(),
+      titleAr: optionalWords(),
+      heldOn: day(),
+      versionNo: annotate(z.number().int().positive(), { sensitivity: 'S1' }),
+      status: annotate(z.enum(MINUTES_STATUSES), { sensitivity: 'S1' }),
+      /** The decisions the reader's company can read, which may be fewer than were taken. */
+      decisions: annotate(z.number().int().nonnegative(), { sensitivity: 'S1' }),
+      link: annotate(z.string().nullable(), { sensitivity: 'S0' }),
+    })
+    .nullable(),
+  actions: rows(actionRow),
+  hasMoreActions: flag(),
+});
+export type LatestMinutesWidget = z.infer<typeof latestMinutesWidgetSchema>;

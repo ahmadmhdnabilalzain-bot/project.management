@@ -14,7 +14,8 @@ export function useEitherLanguage() {
 export interface BriefRowProps {
   /** What the record is called, and what following it opens. */
   readonly name: ReactNode;
-  readonly link: string;
+  /** Null where the reader may read the row and not open the record. */
+  readonly link: string | null;
   /** What else the card says of it. */
   readonly details: ReactNode;
   /** By when, or how late. */
@@ -34,7 +35,7 @@ export function BriefRow({ name, link, details, note, late }: BriefRowProps) {
       }`}
     >
       <p className="font-medium text-ink">
-        {opensScreen(link) ? (
+        {link !== null && opensScreen(link) ? (
           <Link
             to={link}
             aria-describedby={detailsId}
