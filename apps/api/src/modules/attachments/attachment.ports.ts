@@ -10,6 +10,8 @@ export abstract class AttachmentAccessPolicy {
   abstract isGrantProtected(recordType: string): boolean;
   /** False when the record's own module serves the files of this type. */
   abstract allowsGeneralDownload(recordType: string): boolean;
+  /** Whether this record type takes an IFC model: only one whose module converts and shows it. */
+  abstract takesModels(recordType: string): boolean;
   /** May the caller attach a file to this record (and does the record exist for them)? */
   /** Whether the record still takes new files. Asked only of a caller who may attach. */
   abstract takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;

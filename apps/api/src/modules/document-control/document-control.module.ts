@@ -70,6 +70,8 @@ import { setDrawingResourceDatabase } from './register/drawing.resource.js';
 import { ParticipationRepository } from '../auth-session/index.js';
 import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
+import { DrawingModelController } from './register/drawing-model.controller.js';
+import { DrawingModelService } from './register/drawing-model.service.js';
 import { DrawingService } from './register/drawing.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
@@ -124,6 +126,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   controllers: [
     CloseoutController,
     DrawingController,
+    DrawingModelController,
     DrawingNotesController,
     LocationController,
     MarkupController,
@@ -176,6 +179,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           approval,
           pinHooks(sizes, outbox),
         ),
+    },
+    {
+      provide: DrawingModelService,
+      inject: [DrawingService, RecordFileLinks, Outbox],
+      useFactory: (drawings: DrawingService, links: RecordFileLinks, outbox: Outbox) =>
+        new DrawingModelService(drawings, links, outbox),
     },
     { provide: CLOCK, useValue: systemClock },
     { provide: RFI_CLOCK, useExisting: CLOCK },

@@ -13,6 +13,7 @@ import { WaitingFiles } from './attachment.waiting.js';
 import {
   CANONICAL_COPY_RECORD_TYPES,
   DRAWING_CONVERSION_RECORD_TYPES,
+  MODEL_CONVERSION_RECORD_TYPES,
 } from './canonical-copy-record-types.js';
 
 export const attachmentRescanJob = defineJob({
@@ -30,7 +31,7 @@ export const attachmentRescanJob = defineJob({
 
 export function rescanRun(
   database: Database,
-  { scanner, storage, maxAttempts, drawingConversion }: ScanResources,
+  { scanner, storage, maxAttempts, drawingConversion, modelConversion }: ScanResources,
   logger: EventLogger,
 ): JobRun {
   const repository = new DrizzleAttachmentRepository(database);
@@ -47,10 +48,12 @@ export function rescanRun(
         get: (type) => ({
           canonicalCopy: CANONICAL_COPY_RECORD_TYPES.includes(type),
           drawingConversion: DRAWING_CONVERSION_RECORD_TYPES.includes(type),
+          modelConversion: MODEL_CONVERSION_RECORD_TYPES.includes(type),
         }),
       },
       new Outbox(),
       drawingConversion,
+      modelConversion,
     ),
     {
       info: (fields: unknown, message?: string) => {

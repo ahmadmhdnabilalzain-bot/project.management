@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { addFiles, groupFiles } from './drawing-files';
+import { addFiles, groupFiles, type Accepts } from './drawing-files';
 import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
 import { NO_SHEET_FIELDS, SheetFieldInputs } from './sheet-fields';
@@ -20,14 +20,14 @@ export function RevisionUpload({
   projectId,
   drawing,
   revision,
-  acceptsDxf,
+  accepts,
   onDone,
 }: {
   readonly projectId: string;
   readonly drawing: DrawingDetail;
   /** Left out: start the next revision. */
   readonly revision?: DrawingRevision;
-  readonly acceptsDxf: boolean;
+  readonly accepts: Accepts;
   readonly onDone: () => void;
 }) {
   const { t } = useTranslation('document-control');
@@ -38,13 +38,12 @@ export function RevisionUpload({
   const [files, setFiles] = useState<readonly File[]>([]);
   const [isTried, setTried] = useState(false);
   const [sheet, setSheet] = useState(NO_SHEET_FIELDS);
-  const { groups, refused } = groupFiles(files, acceptsDxf);
-  // Every accepted file is of this drawing, whatever it is called: the DXF goes first.
+  const { groups, refused } = groupFiles(files, accepts);
+  // Every accepted file is of this drawing, whatever it is called. The newest is the one the
+  // revision goes out with, so a PDF goes last.
   const chosen = groups.flatMap((group) => group.files);
-  const ordered = [
-    ...chosen.filter((file) => /\.dxf$/i.test(file.name)),
-    ...chosen.filter((file) => !/\.dxf$/i.test(file.name)),
-  ];
+  const isPdf = (file: File) => /\.pdf$/i.test(file.name);
+  const ordered = [...chosen.filter((file) => !isPdf(file)), ...chosen.filter(isPdf)];
   const job: UploadJob = {
     id: revision?.id ?? 'next',
     title: drawing.ref,
@@ -96,7 +95,7 @@ export function RevisionUpload({
           </>
         )}
         <FilePicker
-          acceptsDxf={acceptsDxf}
+          accepts={accepts}
           refused={refused}
           isDisabled={isRunning}
           onChoose={(more) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DETAIL } from './drawing-data';
+import { answerNoModel, DETAIL } from './drawing-data';
 import { PLAIN_PAGES, plainSheet } from './sheet-fixtures';
 import { fakeServer, PROJECT } from './support';
 
@@ -43,6 +43,7 @@ async function openSheetOf(page: Page, pdf: Buffer): Promise<Locator> {
           : DETAIL,
       }),
   );
+  await answerNoModel(page);
   await page.goto(`/projects/${PROJECT.projectId}/document-control/drawings/${DETAIL.id}`);
   const sheet = page.getByRole('img', { name: /^Sheet of/ });
   await expect

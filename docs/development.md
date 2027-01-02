@@ -1105,6 +1105,7 @@ process reads only its own settings:
 | `S3_DOCUMENT_ACCESS_KEY_ID`, `..._SECRET_ACCESS_KEY`    | worker  | required       | The document jobs' identity (`infra/storage/document-policy.json`), while that module is on.        |
 | `RENDERER_URL`, `RENDERER_USERNAME`, `RENDERER_PASSWORD`| worker  | none           | The render instance. All three or none; without them documents stay queued.                         |
 | `DRAWING_CONVERSION_ENABLED`                            | worker  | `false`        | With `true` (set it on the API too) a DXF drawing may be uploaded and is converted to PDF.          |
+| `MODEL_CONVERSION_ENABLED`                              | worker  | `false`        | With `true` (set it on the API too) an IFC model may be uploaded to a drawing and is shown in 3D.   |
 | `DRAWING_CONVERTER_PYTHON`                              | worker  | see runbook    | The interpreter with `apps/api/cad-converter/requirements.txt`. Default `/opt/pm-cad/bin/python`.   |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):

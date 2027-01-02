@@ -81,6 +81,9 @@ RUN packages=qpdf \
 # base image) can read and execute the code but cannot change it.
 # Starts every program that reads an uploaded file with no more than it needs.
 COPY apps/api/confine/confine.pl ./confine/
+# IFC to 3D parts (src/platform/documents/model), used where MODEL_CONVERSION_ENABLED=true. Plain
+# scripts beside `node_modules`, where their one library is.
+COPY apps/api/model-converter ./model-converter
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./package.json
 COPY --from=build /repo/apps/api/dist ./dist

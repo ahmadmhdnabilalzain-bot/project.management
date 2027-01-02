@@ -7,6 +7,7 @@ import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
 import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
+import { createIfcConverter } from '../platform/documents/model/ifc-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -88,6 +89,7 @@ function scanResources(config: WorkerConfig): ScanResources | undefined {
     storage: remover,
     maxAttempts: config.scan.maxAttempts,
     drawingConversion: config.drawingConverterPython !== null,
+    modelConversion: config.modelConversion,
   };
 }
 
@@ -139,6 +141,9 @@ export async function startWorkerProcess(
         fontDirectory: fileURLToPath(FONT_DIRECTORY),
       }),
     );
+  }
+  if (config.modelConversion) {
+    documents?.bindModelConverter(createIfcConverter());
   }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));

@@ -85,6 +85,8 @@ const commaSeparatedList = z
 
 /** A DXF drawing, accepted only where the installation converts drawings. */
 const DXF_MEDIA_TYPE = 'image/vnd.dxf';
+/** An IFC model, accepted only where the installation converts models. */
+const IFC_MEDIA_TYPE = 'application/x-step';
 
 /** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
 const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
@@ -159,6 +161,8 @@ const baseEnvSchema = z.object({
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** A DXF drawing may be uploaded and is converted to PDF. Needs the converter in the worker. */
   DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** An IFC model may be uploaded and is converted for the viewer, by the worker. */
+  MODEL_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
@@ -671,6 +675,8 @@ export interface AttachmentConfig {
   readonly allowedContentTypes: readonly string[];
   /** `DRAWING_CONVERSION_ENABLED`: DXF uploads are accepted and converted. */
   readonly drawingConversion: boolean;
+  /** `MODEL_CONVERSION_ENABLED`: IFC uploads are accepted and converted. */
+  readonly modelConversion: boolean;
   /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
@@ -801,11 +807,13 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
 function toAttachments(env: Env): AttachmentConfig {
   return {
     maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-    allowedContentTypes:
-      env.DRAWING_CONVERSION_ENABLED === 'true'
-        ? [...env.ATTACHMENT_ALLOWED_CONTENT_TYPES, DXF_MEDIA_TYPE]
-        : env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    allowedContentTypes: [
+      ...env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+      ...(env.DRAWING_CONVERSION_ENABLED === 'true' ? [DXF_MEDIA_TYPE] : []),
+      ...(env.MODEL_CONVERSION_ENABLED === 'true' ? [IFC_MEDIA_TYPE] : []),
+    ],
     drawingConversion: env.DRAWING_CONVERSION_ENABLED === 'true',
+    modelConversion: env.MODEL_CONVERSION_ENABLED === 'true',
     urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     scan: toScanConfig(env, effectiveProfile(env)),

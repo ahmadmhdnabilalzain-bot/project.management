@@ -98,6 +98,7 @@ describe('the choices of the add-drawing form', () => {
     // A contractor registers what answers an approval, not design drawings.
     expect(options.drawingTypes).toEqual(['shop_drawing', 'as_built']);
     expect(options.acceptsDxf).toBe(false);
+    expect(options.acceptsIfc).toBe(false);
   });
 
   it('is refused to a person who may not register drawings, and after the role is lost', async () => {

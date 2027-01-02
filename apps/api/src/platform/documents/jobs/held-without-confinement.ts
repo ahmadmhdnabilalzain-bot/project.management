@@ -3,6 +3,7 @@ import { confinementProblem } from '../../process/confine.js';
 import { CANONICAL_COPY_CONSUMER } from './canonical-copy.consumer.js';
 import { DOCUMENT_RENDER_CONSUMER } from './document-render.consumer.js';
 import { DXF_CONVERSION_CONSUMER } from './dxf-conversion.consumer.js';
+import { MODEL_CONVERSION_CONSUMER } from './model-conversion.consumer.js';
 
 /**
  * The jobs that start a program on an uploaded file. A rendering is one of them: a stamped copy
@@ -12,6 +13,7 @@ const READS_UPLOADS: ReadonlySet<string> = new Set([
   CANONICAL_COPY_CONSUMER,
   DOCUMENT_RENDER_CONSUMER,
   DXF_CONVERSION_CONSUMER,
+  MODEL_CONVERSION_CONSUMER,
 ]);
 
 export interface Runnable {

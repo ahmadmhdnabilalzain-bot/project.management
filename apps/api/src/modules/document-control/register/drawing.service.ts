@@ -17,6 +17,7 @@ import {
   DXF_CONTENT_TYPE,
   readDrawingConversion,
 } from '../../../platform/documents/jobs/request-drawing-conversion.js';
+import { IFC_CONTENT_TYPE } from '../../../platform/documents/jobs/request-model-conversion.js';
 import { assertRowVersionMatches, StaleVersionError } from '../../../platform/concurrency/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -112,7 +113,10 @@ export class DrawingService {
   ) {}
 
   /** What the form that adds or sends a drawing offers this caller. */
-  async options(caller: DrawingCaller, acceptsDxf: boolean): Promise<DrawingOptions> {
+  async options(
+    caller: DrawingCaller,
+    accepts: Pick<DrawingOptions, 'acceptsDxf' | 'acceptsIfc'>,
+  ): Promise<DrawingOptions> {
     return this.inProject(caller, undefined, async (tx) => {
       const designs = await this.isConsultant(tx, caller);
       const others = (await repository.companiesWithLogin(tx, caller.projectId)).filter(
@@ -122,7 +126,7 @@ export class DrawingService {
         drawingTypes: DRAWING_TYPES.filter((type) => designs || needsApproval(type)),
         locations: await repository.listLocations(tx, caller.projectId),
         recipients: await repository.companyNames(tx, others),
-        acceptsDxf,
+        ...accepts,
       };
     });
   }
@@ -228,6 +232,11 @@ export class DrawingService {
       const revision = revisions.find((row) => row.id === revisionId);
       if (revision === undefined || revision.container === 'archived') throw notFound();
       const file = await this.shownFile(tx, await this.currentFile(tx, revision));
+      // A model file carries more than its shape: property sets with rates and people's names.
+      // Others see it through the viewer's parts, which hold none of that (design model-viewer).
+      if (file.contentType === IFC_CONTENT_TYPE && revision.ownerOrgId !== caller.orgId) {
+        throw saveNotPermitted();
+      }
       const saved = disposition === 'attachment' || !isViewable(file.contentType);
       if (saved) {
         const context = await revisionContext(tx, caller, revision.id);
@@ -252,6 +261,26 @@ export class DrawingService {
         );
       }
       return link;
+    });
+  }
+
+  /**
+   * Runs `use` with the file a revision shows to this company now (`undefined` while there is none
+   * ready), in the same transaction as the checks that let the company see the revision.
+   */
+  async withShownFile<T>(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+    use: (
+      tx: TenantTransaction,
+      file: RecordFile | undefined,
+      revision: { readonly ownerOrgId: string },
+    ) => Promise<T>,
+  ): Promise<T> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const revision = await this.visibleRevision(tx, drawingId, revisionId);
+      return use(tx, await this.drawingFile(tx, revision), revision);
     });
   }
 

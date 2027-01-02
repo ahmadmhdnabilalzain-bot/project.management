@@ -1,6 +1,6 @@
 import type { BlockerResponse, CreatePin, Pin, PlacePin, SheetPinPage } from '@pm/contracts';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { DETAIL, ISSUED, id, sheetPdf } from './drawing-data';
+import { answerNoModel, DETAIL, ISSUED, id, sheetPdf } from './drawing-data';
 import {
   COMPANY,
   fakeServer,
@@ -132,6 +132,7 @@ async function serve(page: Page) {
       /\/(drawings|blockers|pins)(\/|$)/.test(url.pathname),
     answer,
   );
+  await answerNoModel(page);
   return saved;
 }
 

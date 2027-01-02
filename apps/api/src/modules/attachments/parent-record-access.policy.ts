@@ -26,6 +26,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.recordClass === 'GRT';
   }
 
+  takesModels(recordType: string): boolean {
+    return this.registry.get(recordType)?.modelConversion === true;
+  }
+
   allowsGeneralDownload(recordType: string): boolean {
     return this.registry.get(recordType)?.generalDownload !== 'refused';
   }

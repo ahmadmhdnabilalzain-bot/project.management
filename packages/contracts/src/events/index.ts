@@ -7,6 +7,7 @@ import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 import { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 import { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
+import { documentModelConversionRequestedV1 } from './documents/document-model-conversion-requested.v1.js';
 import { documentExportRequestedV1 } from './documents/document-export-requested.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
@@ -64,6 +65,7 @@ export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js'
 export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 export { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
+export { documentModelConversionRequestedV1 } from './documents/document-model-conversion-requested.v1.js';
 export { documentExportRequestedV1 } from './documents/document-export-requested.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
@@ -114,6 +116,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,
+  documentModelConversionRequestedV1,
   documentGeneratedV1,
   documentExportRequestedV1,
   rfiChangedV1,

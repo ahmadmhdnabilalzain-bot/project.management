@@ -26,4 +26,11 @@ export const routeEntry: readonly RouteEntry[] = [
     path: 'document-control/drawings/$drawingId',
     load: async () => (await import('./drawing-route.lazy')).lazyRoute,
   },
+  {
+    id: 'document-control-model',
+    moduleId: 'document-control',
+    scope: 'project',
+    path: 'document-control/drawings/$drawingId/model/$revisionId',
+    load: async () => (await import('./model-route.lazy')).lazyRoute,
+  },
 ];

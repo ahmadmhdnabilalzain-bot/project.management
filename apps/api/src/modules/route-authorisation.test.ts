@@ -214,6 +214,12 @@ const LINKS_THAT_HAND_OUT_NOTHING: Readonly<Record<string, string>> = {
   'AttachmentController.create': 'An upload slot: the link only takes a file in.',
 };
 
+/** Links to what is only drawn on screen: nothing made from them is a file of the record. */
+const LINKS_FOR_THE_SCREEN: Readonly<Record<string, string>> = {
+  'DrawingModelController.part':
+    'Converted shapes of a revision the caller holds: not the uploaded file, no property set.',
+};
+
 /** Whether the answer has a `url` field anywhere in it. */
 function holdsAUrl(schema: z.ZodType | undefined): boolean {
   if (schema === undefined) return false;
@@ -403,6 +409,7 @@ describe('route authorisation', () => {
         return (
           !(name in LINKS_THAT_HAND_OUT_NOTHING) &&
           !(name in COPIES_RECORDED_IN_SERVICE) &&
+          !(name in LINKS_FOR_THE_SCREEN) &&
           Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
           !/:(download|export)$/.test(requirement?.permission ?? '')
         );
@@ -460,6 +467,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // The parts of a model are made again for its drawing: the same stages as the drawing.
+  'DrawingModelController.prepareAgain',
   // A note is written on a drawing: the same stages as the drawing.
   'DrawingNotesController.remove',
   'DrawingNotesController.save',

@@ -289,6 +289,11 @@ export class StubPolicy extends AttachmentAccessPolicy {
     return false;
   }
 
+  takesModelsResult = false;
+  takesModels(): boolean {
+    return this.takesModelsResult;
+  }
+
   assertAdmits(): Promise<void> {
     return Promise.resolve();
   }

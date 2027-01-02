@@ -97,6 +97,13 @@ export const notTheOriginator = (): DomainError =>
     'Only the company that uploaded the drawing confirms it.',
   );
 
+export const notTheModelOriginator = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only the company that uploaded the model asks for it to be prepared again.',
+  );
+
 export const saveNotPermitted = (): DomainError =>
   new DomainError(PROBLEM_CODES.forbidden, 403, 'You may open this file on screen, not save it.');
 

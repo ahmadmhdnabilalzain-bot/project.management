@@ -4,6 +4,7 @@ import { ReasonCode } from '@pm/policy';
 import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { IFC_CONTENT_TYPE } from '../../platform/documents/jobs/request-model-conversion.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
@@ -126,7 +127,9 @@ export class AttachmentService {
     const contentType = normaliseContentType(request.contentType);
     if (
       contentType === undefined ||
-      !this.config.attachments.allowedContentTypes.includes(contentType)
+      !this.config.attachments.allowedContentTypes.includes(contentType) ||
+      // A model anywhere else would be stored with its property sets and never shown.
+      (contentType === IFC_CONTENT_TYPE && !this.policy.takesModels(request.recordType))
     ) {
       throw new AttachmentContentTypeNotAllowedError(request.contentType.slice(0, 100));
     }

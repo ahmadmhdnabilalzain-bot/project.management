@@ -57,6 +57,7 @@ function fakeServer(options: { dxf?: boolean; file?: object; register?: object[]
           locations: [{ id: ID, code: 'L1', nameEn: 'Level 1', nameAr: null, path: '/T/L1' }],
           recipients: [],
           acceptsDxf: options.dxf ?? true,
+          acceptsIfc: false,
         });
       case listDrawingsRoute.operationId:
         return ok({ data: options.register ?? [], page: { limit: 50, nextCursor: null } });

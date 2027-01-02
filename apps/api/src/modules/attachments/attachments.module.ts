@@ -6,7 +6,11 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
-import { CanonicalCopyOnClean, DRAWING_CONVERSION_ENABLED } from './attachment.canonical-copy.js';
+import {
+  CanonicalCopyOnClean,
+  DRAWING_CONVERSION_ENABLED,
+  MODEL_CONVERSION_ENABLED,
+} from './attachment.canonical-copy.js';
 import { AttachmentController } from './attachment.controller.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository, DrizzleAttachmentRepository } from './attachment.repository.js';
@@ -17,6 +21,7 @@ import { AttachmentTransitions } from './attachment-transitions.js';
 import {
   CANONICAL_COPY_RECORD_TYPES,
   DRAWING_CONVERSION_RECORD_TYPES,
+  MODEL_CONVERSION_RECORD_TYPES,
 } from './canonical-copy-record-types.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
@@ -57,6 +62,11 @@ import { RetiredObjects } from './retired-objects.js';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => config.attachments.drawingConversion,
     },
+    {
+      provide: MODEL_CONVERSION_ENABLED,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => config.attachments.modelConversion,
+    },
     CanonicalCopyOnClean,
     Outbox,
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
@@ -86,6 +96,14 @@ export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
       ) {
         throw new Error(
           `Record type "${recordType}" converts drawings: add it to DRAWING_CONVERSION_RECORD_TYPES.`,
+        );
+      }
+      if (
+        this.attachable.get(recordType)?.modelConversion === true &&
+        !MODEL_CONVERSION_RECORD_TYPES.includes(recordType)
+      ) {
+        throw new Error(
+          `Record type "${recordType}" converts models: add it to MODEL_CONVERSION_RECORD_TYPES.`,
         );
       }
       if (

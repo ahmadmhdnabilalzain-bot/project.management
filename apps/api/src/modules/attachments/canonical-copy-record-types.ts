@@ -14,3 +14,6 @@ export const DRAWING_CONVERSION_RECORD_TYPES: readonly string[] = [
   'submittal_revision',
   'drawing_revision',
 ];
+
+/** The record types whose IFC files are converted (`modelConversion` in the registry). */
+export const MODEL_CONVERSION_RECORD_TYPES: readonly string[] = ['drawing_revision'];

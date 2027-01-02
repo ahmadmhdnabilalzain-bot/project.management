@@ -13,6 +13,9 @@ import { useDrawing, useDrawingFile, useRefusedFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
+import { ModelLink } from './model/model-link';
+import { ModelLookupFailed } from './model/model-lookup-failed';
+import { useModel } from './model/use-model';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
@@ -74,11 +77,18 @@ function Drawing({
   const lacksFile = refused !== undefined && refused.fileLeft !== 'ready';
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
+  const modelOf = { projectId, drawingId: drawing.id, revisionId: revision?.id ?? '' };
+  const lookup = useModel(user, modelOf);
+  const { model, isPending: isModelUnknown, isError } = lookup;
+  // An answer already had stands when a later look fails.
+  const isModelLookupFailed = isError && model === undefined;
+  // A model is not a sheet: it is not drawn, printed or pinned on here.
+  const isModel = Boolean(model);
   const pins = usePins({
     scope: user,
     projectId,
     drawing,
-    revision: isUnmade ? undefined : revision,
+    revision: isUnmade || isModel ? undefined : revision,
   });
   // The register is open to the whole project; a revision is open only to those it was granted to.
   const current = drawing.currentRevision;
@@ -131,8 +141,9 @@ function Drawing({
               actions: (
                 // What one revision's download said is not said of another.
                 <Fragment key={revision.id}>
+                  {isModel && <ModelLink of={modelOf} />}
                   <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
-                  {can(DOWNLOAD_PERMISSION) && (
+                  {can(DOWNLOAD_PERMISSION) && !isModel && (
                     <PrintAction projectId={projectId} drawingId={drawing.id} revision={revision} />
                   )}
                 </Fragment>
@@ -176,7 +187,14 @@ function Drawing({
         <div
           className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
         >
-          {revision && !isUnmade && !lacksFile ? (
+          {revision && isModel ? (
+            <Statement>{t('model.isModel')}</Statement>
+          ) : revision && isModelUnknown ? (
+            // Until it is known, a model must not be asked for as a sheet.
+            <Skeleton />
+          ) : revision && !isUnmade && !lacksFile && isModelLookupFailed ? (
+            <ModelLookupFailed onRetry={() => void lookup.refetch()} />
+          ) : revision && !isUnmade && !lacksFile ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.
               key={`${revision.id}:${revision.container}`}

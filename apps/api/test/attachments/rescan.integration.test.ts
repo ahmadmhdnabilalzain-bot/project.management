@@ -34,7 +34,11 @@ import {
 // The sample records stand in for a type whose PDFs get a canonical copy (submittal revisions).
 vi.mock('../../src/modules/attachments/canonical-copy-record-types.js', async () => {
   const { SAMPLE_RECORD_TYPE: type } = await import('../grants/sample-grt-table.js');
-  return { CANONICAL_COPY_RECORD_TYPES: [type], DRAWING_CONVERSION_RECORD_TYPES: [] };
+  return {
+    CANONICAL_COPY_RECORD_TYPES: [type],
+    DRAWING_CONVERSION_RECORD_TYPES: [],
+    MODEL_CONVERSION_RECORD_TYPES: [],
+  };
 });
 
 const SIZE = 2048;
@@ -197,7 +201,7 @@ function run() {
   };
   return rescanRun(
     fixture.database,
-    { scanner, storage, maxAttempts: 3, drawingConversion: false },
+    { scanner, storage, maxAttempts: 3, drawingConversion: false, modelConversion: false },
     logger,
   )(context);
 }
