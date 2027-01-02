@@ -4,7 +4,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { MatrixChange, MatrixScope } from './matrix-version.js';
 import { documentTypeResponse, requirementResponse, type RequirementRow } from './responses.js';
 import { documentRequirements, documentTypes } from './staff-documents.schema.js';
-import { SEVERITIES } from './vocabulary.js';
+import { SEVERITIES } from '@pm/contracts';
 
 /**
  * What a later catalogue version does when it states a law over what a tenant already has, a law
