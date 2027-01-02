@@ -81,6 +81,15 @@ describe('who hears, guard by guard', () => {
     expect(await recipients(blockerId, blocking)).toEqual([here, atTower].sort());
   });
 
+  it('tells a holder whose role may take it on without editing it', async () => {
+    const blocking = await f.company('developer');
+    const representative = await seatPerson(f, blocking, [{ roleKey: 'developer_representative' }]);
+
+    const blockerId = await raise(blocking);
+
+    expect(await recipients(blockerId, blocking)).toEqual([representative]);
+  });
+
   it('still tells a place-limited role about a blocker on a removed location', async () => {
     const blocking = await f.company('enabling_contractor');
     const atTower = await seatPerson(f, blocking, actsWithin({ locations: [f.towerA] }));
