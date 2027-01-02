@@ -1,6 +1,7 @@
 -- The closing of a tender at its deadline (design tender.md 4.6 step 1): the last part of M14-3a,
 -- named 4b because the draft names of 3 are taken. Restore: drop the function and the four policies,
 -- then put the status constraint, the trigger function and "seal_lock" back as before.
+ALTER TABLE "tender_invitations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "tenders" DROP CONSTRAINT "tenders_status_valid";--> statement-breakpoint
 ALTER TABLE "tenders" ADD CONSTRAINT "tenders_status_valid" CHECK ("tenders"."status" in ('draft', 'issued', 'closed'));--> statement-breakpoint
 ALTER POLICY "seal_lock" ON "tenders" TO "pm_seal" USING ("tenders"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tenders"."id" = nullif(current_setting('app.tender_id', true), '')::uuid) WITH CHECK ("tenders"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tenders"."status" = 'closed');--> statement-breakpoint
