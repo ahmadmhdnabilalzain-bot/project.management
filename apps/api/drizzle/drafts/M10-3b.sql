@@ -12,6 +12,9 @@
 -- "attendance_event_decision"; revoke the column grants below from "pm_grant_definer".
 CREATE INDEX "attendance_event_worker_idx" ON "attendance_event" USING btree ("tenant_id","project_id","worker_id","id");--> statement-breakpoint
 CREATE INDEX "attendance_event_waiting_idx" ON "attendance_event" USING btree ("tenant_id","project_id","worker_id","id") WHERE "attendance_event"."verification" = 'unverified' and "attendance_event"."direction" = 'in';--> statement-breakpoint
+-- Row security is on already. The statement tells the schema check that this draft changes the
+-- table (drizzle/drafts/README.md, RULINGS section 11): a policy alone does not.
+ALTER TABLE "attendance_event_decision" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "attendance_definer_read" ON "attendance_event_decision" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("attendance_event_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event_decision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "event_id", "decision") ON "attendance_event_decision" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("employer_org_id", "direction", "device_time", "verification", "unverified_reason", "corrects_event_id") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
