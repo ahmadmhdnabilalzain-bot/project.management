@@ -78,7 +78,8 @@
     "askedNotOpen": "The revision you asked for is not open to your company. Ask {{originator}} for it.",
     "downloadRefused": "This file is not available to your company or your role.",
     "wip": "In progress, only your company",
-    "shared": "Shared for review"
+    "shared": "Shared for review",
+    "forTender": "Issued for tender"
   },
   "state": {
     "preliminary": "Preliminary",
@@ -986,7 +987,8 @@
     "upload": "Upload",
     "cancel": "Cancel",
     "show": "Show the revision",
-    "fileNeeded": "Choose the file of this revision."
+    "fileNeeded": "Choose the file of this revision.",
+    "forTender": "Issued for tender"
   },
   "late": {
     "notice": "{{code}} has not been given to every company on the project.",

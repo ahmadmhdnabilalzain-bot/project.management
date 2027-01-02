@@ -451,3 +451,59 @@ describe('between the issue for construction and the first contract revision', (
     expect(await pending(author, id)).toBe(true);
   });
 });
+
+describe('issued for tender', () => {
+  const forTender = (who: SignedIn, drawingId: string) =>
+    post(who, `${base}/${drawingId}/revisions`, { reasonForIssue: 'Tender', statusCode: 'IFT' });
+
+  it('offers it on a design drawing and keeps the code on the revision', async () => {
+    const author = await consultant();
+    const drawingId = await register(author, 'detailed_design');
+    expect((await read(author, drawingId)).actions).toContain('issue-for-tender');
+
+    const answer = await forTender(author, drawingId);
+
+    expect(answer.statusCode, answer.body).toBe(201);
+    expect(answer.json<{ statusCode: string }>().statusCode).toBe('IFT');
+    // Not while a revision is on its way.
+    expect((await read(author, drawingId)).actions).not.toContain('issue-for-tender');
+  });
+
+  it.each(['shop_drawing', 'as_built'])('never for a %s', async (drawingType) => {
+    const author = await consultant();
+    const drawingId = await register(author, drawingType);
+    expect((await read(author, drawingId)).actions).not.toContain('issue-for-tender');
+
+    const answer = await forTender(author, drawingId);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json<{ code: string }>().code).toBe('REVISION_STATE_INVALID');
+    expect((await read(author, drawingId)).revisions).toEqual([]);
+  });
+
+  it('not once the current published revision is issued for construction', async () => {
+    const author = await consultant();
+    const drawingId = await register(author, 'ifc');
+    await publishRevision(author, drawingId, await consultant());
+    expect((await read(author, drawingId)).actions).not.toContain('issue-for-tender');
+
+    const answer = await forTender(author, drawingId);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect((await read(author, drawingId)).revisions).toHaveLength(1);
+  });
+
+  it('not after a revision published with the code for construction', async () => {
+    const author = await consultant();
+    const drawingId = await register(author, 'detailed_design');
+    const revision = await publishRevision(author, drawingId, await consultant());
+    await pastTheChecks(`update drawing_revisions set status_code = 'IFC' where id = $1`, [
+      revision.id,
+    ]);
+    expect((await read(author, drawingId)).actions).not.toContain('issue-for-tender');
+
+    const answer = await forTender(author, drawingId);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+  });
+});

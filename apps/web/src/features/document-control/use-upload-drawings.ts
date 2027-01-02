@@ -25,7 +25,13 @@ export interface NewDrawingFields {
 }
 
 /** For a drawing that exists, only the revision is new. */
-export type UploadFields = NewDrawingFields | Pick<NewDrawingFields, 'reasonForIssue'>;
+export interface RevisionFields {
+  readonly reasonForIssue: string;
+  /** The suitability code; set when the person says what the revision is issued for. */
+  readonly statusCode?: string;
+}
+
+export type UploadFields = NewDrawingFields | RevisionFields;
 
 /** One drawing to make, or one revision to give files to. */
 export interface UploadJob {
@@ -150,7 +156,11 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
       if (at.revisionId === undefined) {
         const { data, status } = await client.call(createRevisionRoute, {
           params: { projectId, drawingId },
-          body: { reasonForIssue: fields.reasonForIssue, ...printed(job.sheet) },
+          body: {
+            reasonForIssue: fields.reasonForIssue,
+            ...('statusCode' in fields ? { statusCode: fields.statusCode } : {}),
+            ...printed(job.sheet),
+          },
           idempotencyKey: at.revisionKey,
         });
         if (!('container' in data)) {
