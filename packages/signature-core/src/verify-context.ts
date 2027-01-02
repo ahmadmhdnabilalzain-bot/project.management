@@ -88,12 +88,24 @@ function checkCompromise(
   }
 }
 
+const isWithheld = (link: unknown): boolean =>
+  typeof link === 'object' && link !== null && 'withheld' in link;
+
+/** A withheld link says its place; one that does not fit shows links added or taken away. */
+const outOfPlace = (link: ChainLink | null, place: number): boolean =>
+  link !== null && 'withheld' in link && link.withheld.position !== place;
+
 /** What one earlier envelope proves: its own hash, and the hash it points back to. */
 function readLink(
   link: ChainLink | null,
-): { readonly sha256: string; readonly prev: string | null } | undefined {
-  const bytes = canonicalOrUndefined(link?.envelope);
-  const parsed = safeParseEnvelope(link?.envelope);
+): { readonly sha256: string; readonly prev: string | null | undefined } | undefined {
+  if (link !== null && 'withheld' in link) {
+    // The predecessor is sealed inside the envelope that was kept back: it is not known here.
+    return { sha256: link.withheld.evidenceSha256, prev: undefined };
+  }
+  if (link === null || !('envelope' in link)) return undefined;
+  const bytes = canonicalOrUndefined(link.envelope);
+  const parsed = safeParseEnvelope(link.envelope);
   if (bytes === undefined || !parsed.ok) return undefined;
   return { sha256: sha256Hex(bytes), prev: parsed.envelope.prevEvidenceSha256 };
 }
@@ -108,14 +120,19 @@ export function checkChain(input: VerifyInput, report: Report, out: Verified): v
   if (chain === undefined) return;
   assertLookupValue('chain', chainValue, chain.value);
   if (out.envelope === undefined) return;
-  let expected = out.envelope.prevEvidenceSha256;
+  // `undefined` behind a withheld link: nothing says what the next one has to hash to.
+  let expected: string | null | undefined = out.envelope.prevEvidenceSha256;
   for (const [index, link] of chain.value.entries()) {
+    if (outOfPlace(link, chain.value.length - index)) {
+      report.integrity('CHAIN_BROKEN', `chain link ${String(index)} is not at the place it names`);
+      return;
+    }
     const proven = readLink(link);
     if (proven === undefined) {
       report.integrity('CHAIN_BROKEN', `chain link ${String(index)} holds no valid envelope`);
       return;
     }
-    if (proven.sha256 !== expected) {
+    if (expected !== undefined && proven.sha256 !== expected) {
       report.integrity(
         'CHAIN_BROKEN',
         `chain link ${String(index)} does not match the hash its successor points to`,
@@ -124,7 +141,13 @@ export function checkChain(input: VerifyInput, report: Report, out: Verified): v
     }
     expected = proven.prev;
   }
-  if (expected !== null) {
+  if (chain.value.some(isWithheld)) {
+    report.informational(
+      'CHAIN_LINK_WITHHELD',
+      'another company holds an earlier signature: its name, time and place, and everything behind it, are the exporter’s claims',
+    );
+  }
+  if (typeof expected === 'string') {
     report.integrity('CHAIN_BROKEN', 'the chain ends before the first signature of the record');
   }
 }
