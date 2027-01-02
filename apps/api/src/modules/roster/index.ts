@@ -10,4 +10,5 @@ export {
   rosterEmployers,
   workerNames,
 } from './roster.port.js';
+export { mayReadRoster } from './roster.access.js';
 export { workers } from './roster.schema.js';

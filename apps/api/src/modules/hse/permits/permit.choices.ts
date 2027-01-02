@@ -3,7 +3,7 @@ import { PTW_LIMITS, type PermitChoices } from '@pm/contracts';
 import { projectNodes } from '../../../platform/database/project-nodes.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
-import { expectedWorkers } from '../../roster/index.js';
+import { expectedWorkers, mayReadRoster } from '../../roster/index.js';
 import { may, mayAnywhere } from '../hse.access.js';
 import { companyPeople } from './permit.people.js';
 import type { Caller } from './permit.read.js';
@@ -22,10 +22,9 @@ export async function permitChoices(
   const namable = (list: typeof nodes.locations) =>
     list.filter((one) => one.isNamable).slice(0, PTW_LIMITS.choices);
   const users = await companyPeople(tx, projectId, principal.orgId);
-  // A worker's name is the roster's: only who may read the roster reads it here, by the rule of the
-  // roster's own routes. Row security then gives the caller's own workers and nobody else's.
-  const roster = { ownerOrgId: principal.orgId, locationPath: null };
-  const workers = may(principal, projectId, 'worker:view', roster)
+  // A worker's name is the roster's, so the roster decides who reads it here. Row security then
+  // gives the caller's own workers and nobody else's.
+  const workers = mayReadRoster(principal, projectId)
     ? await expectedWorkers(tx, projectId, dubaiDateOf(now))
     : [];
   const people = [

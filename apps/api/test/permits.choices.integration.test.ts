@@ -95,6 +95,18 @@ describe('what a new permit may name', () => {
     const offered = await choices(manager);
     expect(offered.canCreate).toBe(true);
     expect(offered.people.filter((one) => one.workerId !== null)).toEqual([]);
+
+    // Limited to one trade: the roster's routes decide with no trade, and so does this.
+    const limited = await colleague(holder, 'hse_officer');
+    await run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [limited.userId, { disciplines: ['civil'], locations: 'all' }],
+    );
+    const roster = await get(limited, '/people');
+    const asLimited = await choices(limited);
+    expect(asLimited.canCreate).toBe(true);
+    expect(asLimited.people.some((one) => one.workerId !== null)).toBe(roster.statusCode === 200);
   });
 
   it('is only the places a person limited to some may ask in', async () => {
