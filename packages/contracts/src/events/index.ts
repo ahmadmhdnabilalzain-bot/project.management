@@ -1,4 +1,5 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
+import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
@@ -91,6 +92,7 @@ export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-remind
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
+export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -126,6 +128,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressAlertClearedV1,
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,
+  authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,

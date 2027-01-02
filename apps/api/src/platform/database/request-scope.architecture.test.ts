@@ -65,6 +65,12 @@ const WITH_SCOPE_CALLERS = [
   // companies for that company's own waiting files. It reads ids only.
   'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register: the scope of the request's own project, as the controller resolved it.
+  'modules/authority-approvals/register/authority-profile.service.ts',
+  'modules/authority-approvals/register/authority.attachments.ts',
+  'modules/authority-approvals/register/authority.controller.ts',
+  // A reader's own seat, as every notification describer binds it.
+  'modules/authority-approvals/register/authority.describe.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
@@ -338,6 +344,8 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Files of an authority requirement: the company the attachment layer took from the principal.
+  'modules/authority-approvals/register/authority.attachments.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
   // request value.
   'modules/blockers/blocker.attachments.ts',

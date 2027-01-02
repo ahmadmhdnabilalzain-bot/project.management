@@ -13,6 +13,7 @@ export * from './typed-text.js';
 export * from './assistant/index.js';
 export * from './attachments/index.js';
 export * from './auth/index.js';
+export * from './authority/index.js';
 export * from './blockers/index.js';
 export * from './chat/index.js';
 export * from './contract/index.js';
