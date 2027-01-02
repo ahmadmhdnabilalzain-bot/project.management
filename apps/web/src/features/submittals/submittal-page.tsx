@@ -20,6 +20,7 @@ import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
+import { PrecheckCard } from './precheck-card';
 import { ReviewNotes } from './markup/notes';
 import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
@@ -102,6 +103,7 @@ function Submittal({
     ],
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
+    [t('submittals.field.sampleDescription'), submittal.sampleDescription],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
     // A path of codes and names reads in the reader's direction, not in that of its first code.
     [
@@ -181,6 +183,11 @@ function Submittal({
             submittal={submittal}
             shownId={chosenId}
             onShow={show}
+          />
+          <PrecheckCard
+            key={`checks-${submittal.revisionId}`}
+            projectId={projectId}
+            submittal={submittal}
           />
           <SentCard projectId={projectId} submittal={submittal} />
           <DatesCard submittal={submittal} />

@@ -299,12 +299,14 @@ const text = (max: number) =>
       .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed.'),
   );
 
+export const drawingDisciplineCodeSchema = moneyFreeText(z.string().max(32).regex(CODE));
+
 export const createDrawingRequestSchema = z
   .strictObject({
     titleEn: text(300).optional(),
     titleAr: text(300).optional(),
     /** The same code the discipline conditions of a role use (A3). */
-    disciplineCode: moneyFreeText(z.string().max(32).regex(CODE)),
+    disciplineCode: drawingDisciplineCodeSchema,
     drawingType: z.enum(DRAWING_TYPES),
     phase: text(100).optional(),
     locationNodeId: z.uuid().optional(),

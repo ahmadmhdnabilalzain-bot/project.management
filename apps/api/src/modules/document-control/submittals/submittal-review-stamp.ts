@@ -23,6 +23,8 @@ export interface StampRequest extends Pick<
 > {
   readonly locale: DocumentRenderRequest['locale'];
   readonly theme: DocumentRenderRequest['theme'];
+  /** The company whose seal is drawn, which need not be the one that asks for the file. */
+  readonly sealOrgId: string;
   readonly stamp: Omit<ReviewStampData, 'sourceSha256' | 'page' | 'seal'>;
 }
 
@@ -56,11 +58,11 @@ async function filesToStamp(tx: TenantTransaction, revisionId: string) {
 export async function requestStampedFiles(
   tx: TenantTransaction,
   dependencies: { readonly outbox: Outbox; readonly stamps: OrganisationStamps },
-  { stamp, recordId, ...request }: StampRequest,
+  { stamp, recordId, sealOrgId, ...request }: StampRequest,
 ): Promise<void> {
   const copies = await filesToStamp(tx, recordId);
   if (copies.length === 0) return;
-  const seal = await dependencies.stamps.sealOf(tx, request.orgId);
+  const seal = await dependencies.stamps.sealOf(tx, sealOrgId);
   for (const copy of copies) {
     await requestDocumentRender(tx, dependencies.outbox, {
       ...request,
