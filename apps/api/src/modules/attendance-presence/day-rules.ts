@@ -1,4 +1,4 @@
-import type { CivilDate } from '../../platform/calendar/index.js';
+import { type CivilDate, dubaiDateOf } from '../../platform/calendar/index.js';
 import type { Assurance } from '../attendance-events/index.js';
 
 /**
@@ -21,6 +21,17 @@ export const DAY_RULES = {
 
 const MINUTE = 60_000;
 export const LOOKBACK_MILLISECONDS = DAY_RULES.maxShiftHours * 60 * MINUTE;
+
+const isOlderThanAShift = (arrival: Date, now: Date) =>
+  now.getTime() - arrival.getTime() > LOOKBACK_MILLISECONDS;
+
+/**
+ * True for whoever came in on an earlier day of the UAE calendar and should have left by now. A
+ * night shift that crossed midnight is still at work, and stays with the people of today.
+ */
+export function hasNoExitRecorded(arrival: Date, now: Date): boolean {
+  return isOlderThanAShift(arrival, now) && dubaiDateOf(arrival) < dubaiDateOf(now);
+}
 
 export interface SwipeFact {
   readonly eventId: string;
@@ -103,8 +114,9 @@ const KNOWS_WHO: ReadonlySet<Assurance | null> = new Set(['device_verified', 'at
 export function musterOf<Swipe extends SwipeFact>(
   swipes: readonly Swipe[],
   now: Date,
+  lookback: number = LOOKBACK_MILLISECONDS,
 ): Muster<Swipe> {
-  const earliest = now.getTime() - LOOKBACK_MILLISECONDS;
+  const earliest = now.getTime() - lookback;
   const latest = now.getTime() + DAY_RULES.clockAheadMinutes * MINUTE;
   const recent = swipes.filter(
     (swipe) =>
@@ -116,15 +128,17 @@ export function musterOf<Swipe extends SwipeFact>(
   const muster: Muster<Swipe> = { accountedFor: [], lowAssurance: [], unconfirmed: [] };
   for (const own of byPerson(recent).values()) {
     const last = lastVerified(own);
-    if (last?.direction === 'in') {
-      (KNOWS_WHO.has(last.assurance) ? muster.accountedFor : muster.lowAssurance).push(last);
-      continue;
-    }
     // A waiting departure never takes anyone off an evacuation list, so only arrivals are looked at.
     const waiting = own.findLast(
       (swipe) => swipe.state === 'unverified' && swipe.direction === 'in',
     );
-    if (waiting !== undefined && (last === undefined || inOrder(last, waiting) < 0)) {
+    const isNewerArrival =
+      waiting !== undefined && (last === undefined || inOrder(last, waiting) < 0);
+    // An arrival older than a shift says less than a waiting one that came after it.
+    const isOutdated = last !== undefined && isNewerArrival && isOlderThanAShift(last.time, now);
+    if (last?.direction === 'in' && !isOutdated) {
+      (KNOWS_WHO.has(last.assurance) ? muster.accountedFor : muster.lowAssurance).push(last);
+    } else if (isNewerArrival) {
       muster.unconfirmed.push(waiting);
     }
   }

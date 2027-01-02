@@ -177,6 +177,7 @@ export function fakeAttendance(server: FakeAttendance = {}): {
       accountedFor: [present()],
       lowAssurance: [],
       unconfirmed: [{ ...stranger, reason: 'SEQ_GAP' }],
+      noExit: [],
       gates: [gate()],
       otherSilentGates: 0,
       complete: true,

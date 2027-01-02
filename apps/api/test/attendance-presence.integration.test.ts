@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttendanceEntryService } from '../src/modules/attendance-events/attendance-entry.service.js';
 import type { RecordEntryRequest, CosignRequest } from '@pm/contracts';
+import { readLastSwipes } from '../src/modules/attendance-events/index.js';
 import { PresenceReads } from '../src/modules/attendance-presence/index.js';
 import { expectedWorkers } from '../src/modules/roster/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -15,8 +16,8 @@ import {
   SPECIALIST,
   SUB,
   WORKERS,
-  activeDevice,
   onRoster,
+  activeDevice,
   post,
   startAttendanceScene,
   swipe,
@@ -118,6 +119,50 @@ describe('the muster', () => {
     const seen = await readsAt(dubai('12', '08:00')).muster(as(CONSULTANT), PROJECT_A1);
 
     expect(workersOn(seen.accountedFor)).toEqual([WORKERS.consultant]);
+    // The gate is the main contractor's; its holder still reads which gate it was.
+    expect(seen.accountedFor[0]).toMatchObject({ deviceName: 'Gate turnstile' });
+    expect(seen.gates).toEqual([]);
+  });
+
+  it('moves whoever never swiped out to a group of their own, and keeps them for good', async () => {
+    const at = async (day: string, time: string) =>
+      readsAt(dubai(day, time)).muster(as(MAIN), PROJECT_A1);
+
+    // In since 07:30 on the 12th: over a shift at 23:31, an earlier day from midnight.
+    const lateThatDay = await at('12', '23:31');
+    expect(workersOn(lateThatDay.accountedFor)).toContain(WORKERS.main);
+    expect(lateThatDay.noExit.map((each) => each.workerReference)).not.toContain(WORKERS.main);
+
+    const nextDay = await at('13', '00:01');
+    expect(nextDay.accountedFor).toEqual([]);
+    expect(workersOn(nextDay.noExit)).toEqual(
+      [WORKERS.main, WORKERS.specialist, WORKERS.sub].sort(),
+    );
+
+    const muchLater = await readsAt(new Date('2026-06-01T08:00:00+04:00')).muster(
+      as(MAIN),
+      PROJECT_A1,
+    );
+    expect(workersOn(muchLater.noExit)).toContain(WORKERS.main);
+    // The live list keeps the shift's rule.
+    const live = await readsAt(dubai('13', '07:00')).presence(as(MAIN), PROJECT_A1, { limit: 50 });
+    expect(live.data).toEqual([]);
+  });
+
+  it('keeps a night shift that crossed midnight with the people of today', async () => {
+    const night = await readsAt(dubai('12', '13:59')).muster(as(MAIN), PROJECT_A1);
+    const over = await readsAt(dubai('12', '14:01')).muster(as(MAIN), PROJECT_A1);
+
+    expect(workersOn(night.accountedFor)).toContain(WORKERS.specialist);
+    expect(workersOn(over.noExit)).toEqual([WORKERS.specialist]);
+  });
+
+  it('leaves another company’s worker to its holder after a shift', async () => {
+    const owner = await readsAt(dubai('13', '00:01')).muster(as(MAIN), PROJECT_A1);
+    const holder = await readsAt(dubai('13', '00:01')).muster(as(CONSULTANT), PROJECT_A1);
+
+    expect(owner.noExit.map((each) => each.workerReference)).not.toContain(WORKERS.consultant);
+    expect(workersOn(holder.noExit)).toEqual([WORKERS.consultant]);
   });
 
   it('counts as the gate owner’s own only the people it holds', async () => {
@@ -130,12 +175,6 @@ describe('the muster', () => {
       onSiteNow: 3,
       presentToday: 2,
     });
-  });
-
-  it('drops an arrival after the longest shift', async () => {
-    const muster = await readsAt(dubai('12', '14:01')).muster(as(MAIN), PROJECT_A1);
-
-    expect(workersOn(muster.accountedFor)).not.toContain(WORKERS.specialist);
   });
 
   it('says when it could not read every swipe', async () => {
@@ -267,10 +306,14 @@ describe('entries typed by hand', () => {
 
     const muster = await musterAt(dubai('18', '09:00'));
 
-    expect(muster.unconfirmed.map((each) => each.eventId)).toEqual([waiting.id]);
-    expect(muster.unconfirmed[0]).toMatchObject({ reason: 'MANUAL_PENDING_COSIGN' });
+    const unconfirmed = muster.unconfirmed;
+    expect(unconfirmed.map((each) => each.eventId)).toEqual([waiting.id]);
+    expect(unconfirmed[0]).toMatchObject({ reason: 'MANUAL_PENDING_COSIGN' });
     expect(muster.lowAssurance.map((each) => each.eventId)).toEqual([confirmed.id]);
     expect(muster.accountedFor).toEqual([]);
+    // The main contractor's worker never left on the 12th: today's arrival replaces that entry.
+    const everywhere = [...muster.accountedFor, ...muster.lowAssurance, ...muster.unconfirmed];
+    expect(workersOn(everywhere).filter((worker) => worker === WORKERS.main)).toHaveLength(1);
   });
 
   it('stop counting the event a confirmed correction replaces', async () => {
@@ -279,7 +322,7 @@ describe('entries typed by hand', () => {
       swipe(1, WORKERS.main, { deviceTime: dubai('20', '07:00').toISOString() }),
     ]);
     const before = await musterAt(dubai('20', '09:00'));
-    const original = [...before.lowAssurance, ...before.accountedFor][0];
+    const [original] = [...before.lowAssurance, ...before.accountedFor];
     const correction = await type({
       workerId: WORKERS.main,
       occurredAt: dubai('20', '08:00').toISOString(),
@@ -292,6 +335,95 @@ describe('entries typed by hand', () => {
     const after = await musterAt(dubai('20', '09:00'));
 
     expect([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]).toEqual([]);
+  });
+
+  it('take somebody off the group only once an exit is confirmed', async () => {
+    const held = async () => workersOn((await musterAt(dubai('22', '09:00'))).noExit);
+    expect(await held()).toContain(WORKERS.specialist);
+
+    const exit = await type({
+      workerId: WORKERS.specialist,
+      occurredAt: dubai('21', '17:00').toISOString(),
+      direction: 'out',
+      reason: 'FORGOT_TO_SWIPE',
+    });
+    expect(await held()).toContain(WORKERS.specialist);
+    await decide(exit.id, { decision: 'confirmed' });
+
+    expect(await held()).not.toContain(WORKERS.specialist);
+  });
+
+  it('take somebody off the group when a gate records their exit', async () => {
+    const held = async () => workersOn((await musterAt(dubai('23', '09:00'))).noExit);
+    expect(await held()).toContain(WORKERS.sub);
+
+    await post(gate, [scan(WORKERS.sub, 'out', dubai('22', '17:00'))]);
+
+    expect(await held()).not.toContain(WORKERS.sub);
+  });
+
+  it('keep an old arrival that nobody decided, behind a newer one that was refused', async () => {
+    const arrival = (day: string) =>
+      type({
+        workerId: WORKERS.main,
+        occurredAt: dubai(day, '08:00').toISOString(),
+        direction: 'in',
+        reason: 'FORGOT_TO_SWIPE',
+      });
+    const held = async () => (await musterAt(dubai('27', '09:00'))).noExit;
+    const waiting = await arrival('24');
+    const refused = await arrival('25');
+    await decide(refused.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+
+    expect((await held()).find((each) => each.eventId === waiting.id)).toMatchObject({
+      reason: 'MANUAL_PENDING_COSIGN',
+    });
+    await decide(waiting.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+    expect(workersOn(await held())).not.toContain(WORKERS.main);
+  });
+
+  it('keep an old arrival behind a newer row of a refused file', async () => {
+    const arrival = (day: string) =>
+      type({
+        workerId: WORKERS.main,
+        occurredAt: dubai(day, '08:00').toISOString(),
+        direction: 'in',
+        reason: 'FORGOT_TO_SWIPE',
+      });
+    const waiting = await arrival('22');
+    const ofRefusedFile = await arrival('23');
+    // As `decide_attendance_import` leaves the rows of a file that was refused.
+    await fixture.adminExec(
+      `update attendance_event set unverified_reason = 'IMPORT_REJECTED' where id = $1`,
+      [ofRefusedFile.id],
+    );
+
+    const { noExit } = await musterAt(dubai('27', '09:00'));
+
+    expect(noExit.map((each) => each.eventId)).toContain(waiting.id);
+    expect(noExit.map((each) => each.eventId)).not.toContain(ofRefusedFile.id);
+    await decide(waiting.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+  });
+
+  it('keep somebody whose old arrival was corrected to an earlier hour', async () => {
+    await post(gate, [scan(WORKERS.sub, 'in', dubai('28', '17:00'))]);
+    const held = async () =>
+      (await musterAt(dubai('30', '09:00'))).noExit.filter(
+        (each) => each.workerReference === WORKERS.sub || each.person !== null,
+      );
+    const wrong = (await held()).find((each) => each.since === dubai('28', '17:00').toISOString());
+    const correction = await type({
+      workerId: WORKERS.sub,
+      occurredAt: dubai('28', '07:00').toISOString(),
+      direction: 'in',
+      reason: 'WRONG_RECORD',
+      correctsEventId: wrong?.eventId ?? '',
+    });
+    await decide(correction.id, { decision: 'confirmed' });
+
+    expect((await held()).find((each) => each.eventId === correction.id)).toMatchObject({
+      since: dubai('28', '07:00').toISOString(),
+    });
   });
 });
 
@@ -512,5 +644,107 @@ describe('what only some rows may reach', () => {
     expect(saturday).toMatchObject({ workingDay: false, data: [] });
     expect(working.data.length).toBeGreaterThan(0);
     expect(holiday).toMatchObject({ workingDay: false, data: [] });
+  });
+});
+
+describe('the last swipes of a worker', () => {
+  const NIGHT = 'b9000000-0000-4000-8000-000000000061';
+  const GONE = 'b9000000-0000-4000-8000-000000000062';
+  const inScope = <T>(work: Parameters<ProjectStructureFixture['database']['withScope']>[1]) =>
+    fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: MAIN },
+      work,
+    ) as Promise<T>;
+  const typed = (workerId: string, direction: 'in' | 'out', at: Date) =>
+    inScope<{ id: string }>((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: ACTOR },
+        PROJECT_A1,
+        { workerId, direction, occurredAt: at.toISOString(), reason: 'FORGOT_TO_SWIPE' },
+      ),
+    );
+  const notDeployed = { reason: 'WORKER_UNKNOWN' };
+
+  beforeAll(async () => {
+    // Both were assigned until the 23rd.
+    await onRoster(NIGHT, MAIN, MAIN, '2025-03-23');
+    await onRoster(GONE, MAIN, MAIN, '2025-03-23');
+  });
+
+  it('believe no swipe dated at or after the instant asked about', async () => {
+    await post(gate, [
+      scan(GONE, 'in', dubai('02', '07:00')),
+      scan(GONE, 'out', dubai('03', '07:00')),
+    ]);
+    const lastBefore = (before: Date) =>
+      inScope<{ direction: string }[]>((tx) =>
+        readLastSwipes(tx, {
+          tenantId: TENANT_A,
+          projectId: PROJECT_A1,
+          workerIds: [GONE],
+          before,
+        }),
+      ).then((swipes) => swipes.map((swipe) => swipe.direction));
+
+    expect(await lastBefore(dubai('02', '12:00'))).toEqual(['in']);
+    expect(await lastBefore(dubai('03', '07:00'))).toEqual(['in']);
+    expect(await lastBefore(dubai('03', '12:00'))).toEqual(['out']);
+  });
+
+  it('take a typed exit after the assignment ended, for an open arrival only', async () => {
+    // GONE left on the 3rd: nothing is open.
+    await expect(typed(GONE, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // A refused arrival opens nothing.
+    const refused = await typed(GONE, 'in', dubai('23', '08:00'));
+    await inScope((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).cosignIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: SECOND_USER },
+        PROJECT_A1,
+        refused.id,
+        { decision: 'rejected', reason: 'NOT_ON_SITE' },
+      ),
+    );
+    await expect(typed(GONE, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // A night shift of the last day of the assignment.
+    await post(gate, [scan(NIGHT, 'in', dubai('23', '22:00'))]);
+    await expect(typed(NIGHT, 'in', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // Only the company that holds the worker closes the shift.
+    await fixture.adminExec(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)
+       on conflict do nothing`,
+      [TENANT_A, ACTOR, CONSULTANT],
+    );
+    const byAnother = fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: CONSULTANT },
+      (tx) =>
+        new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+          tx,
+          { tenantId: TENANT_A, orgId: CONSULTANT, userId: ACTOR },
+          PROJECT_A1,
+          {
+            workerId: NIGHT,
+            direction: 'out',
+            occurredAt: dubai('24', '06:00').toISOString(),
+            reason: 'FORGOT_TO_SWIPE',
+          },
+        ),
+    );
+    await expect(byAnother).rejects.toMatchObject(notDeployed);
+
+    const exit = await typed(NIGHT, 'out', dubai('24', '06:00'));
+    await inScope((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).cosignIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: SECOND_USER },
+        PROJECT_A1,
+        exit.id,
+        { decision: 'confirmed' },
+      ),
+    );
+
+    // Once the exit counts, the arrival is closed.
+    await expect(typed(NIGHT, 'out', dubai('24', '07:00'))).rejects.toMatchObject(notDeployed);
   });
 });

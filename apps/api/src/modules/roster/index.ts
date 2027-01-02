@@ -10,6 +10,7 @@ export {
   createWorker,
   type ExpectedWorker,
   expectedWorkers,
+  heldWorkerIds,
   type NewWorker,
   workerNames,
 } from './roster.port.js';

@@ -8,14 +8,16 @@ import { activeGates } from '../attendance-devices/index.js';
 import {
   type EffectiveSwipe,
   readEffectiveSwipes,
+  readLastSwipes,
   type Swipes,
 } from '../attendance-events/index.js';
-import { type ExpectedWorker, expectedWorkers } from '../roster/index.js';
+import { type ExpectedWorker, expectedWorkers, heldWorkerIds } from '../roster/index.js';
 import {
   absentWorkers,
   dayWindow,
   type DayWindow,
   gateIsSilent,
+  hasNoExitRecorded,
   lateArrivals,
   DAY_RULES,
   LOOKBACK_MILLISECONDS,
@@ -127,7 +129,24 @@ export class PresenceReads {
     const active = await this.inScope(reader, projectId, (tx) =>
       activeGates(tx, projectId, reader.orgId),
     );
-    const { readAll, now, ...lists } = await this.lists(reader, projectId);
+    const { readAll, now, ...found } = await this.lists(reader, projectId, 'sinceArrival');
+    const everyone = [...found.accountedFor, ...found.lowAssurance, ...found.unconfirmed];
+    const isEarlier = (entry: Present) => hasNoExitRecorded(new Date(entry.since), now);
+    const today = <Entry extends Present>(entries: readonly Entry[]) =>
+      entries.filter((entry) => !isEarlier(entry));
+    const lists = {
+      at: found.at,
+      accountedFor: today(found.accountedFor),
+      lowAssurance: today(found.lowAssurance),
+      unconfirmed: today(found.unconfirmed),
+      noExit: everyone
+        .filter(isEarlier)
+        .map((entry) => ({
+          ...entry,
+          reason: 'reason' in entry ? (entry.reason as UnverifiedReason | null) : null,
+        }))
+        .sort(newestFirst),
+    };
     const gates = active
       .filter((gate) => gate.run)
       .map(({ deviceId, name, lastReceivedAt }) => ({
@@ -143,13 +162,34 @@ export class PresenceReads {
     return { ...lists, gates, otherSilentGates, complete };
   }
 
-  /** Who is inside now; `readAll` is false when there were more swipes than one answer reads. */
-  private async lists(reader: PresenceReader, projectId: string) {
+  /**
+   * Who is inside now; `readAll` is false when there were more swipes than one answer reads.
+   * `shift` looks one shift back. `sinceArrival` adds, for every worker the caller holds, the last
+   * swipe however old: nobody leaves the emergency list until an exit is recorded.
+   */
+  private async lists(
+    reader: PresenceReader,
+    projectId: string,
+    span: 'shift' | 'sinceArrival' = 'shift',
+  ) {
     const now = this.deps.clock.now();
-    const { swipes, complete } = await this.inScope(reader, projectId, (tx) =>
-      this.swipes(tx, reader, projectId, new Date(now.getTime() - LOOKBACK_MILLISECONDS)),
-    );
-    const lists = musterOf(swipes, now);
+    const shiftStart = new Date(now.getTime() - LOOKBACK_MILLISECONDS);
+    const { swipes, complete } = await this.inScope(reader, projectId, async (tx) => {
+      const recent = await this.swipes(tx, reader, projectId, shiftStart);
+      if (span === 'shift') return recent;
+      const last = await readLastSwipes(tx, {
+        tenantId: reader.tenantId,
+        projectId,
+        workerIds: await heldWorkerIds(tx, projectId),
+        before: new Date(now.getTime() + DAY_RULES.clockAheadMinutes * 60_000 + 1),
+      });
+      const seen = new Set(recent.swipes.map((swipe) => swipe.eventId));
+      return {
+        swipes: [...recent.swipes, ...last.filter((swipe) => !seen.has(swipe.eventId))],
+        complete: recent.complete,
+      };
+    });
+    const lists = musterOf(swipes, now, span === 'shift' ? LOOKBACK_MILLISECONDS : Infinity);
     return {
       now,
       at: now.toISOString(),

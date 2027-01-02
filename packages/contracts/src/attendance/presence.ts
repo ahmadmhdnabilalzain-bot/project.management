@@ -6,7 +6,8 @@ import { EARLIEST_ATTENDANCE_YEAR, UNVERIFIED_REASONS } from './constants.js';
 /**
  * Who is on site, late or absent, as the caller's own company may see it (design
  * `docs/design/06-site-attendance.md` section 9). A name is given only for a worker the company
- * holds; another company's worker recorded at its gate has `person: null`.
+ * holds; another company's worker recorded at its gate has `person: null`. `deviceName` is the gate
+ * of that swipe, also another company's: the holder of a worker needs it in an emergency.
  */
 
 export const PRESENCE_PATH = '/v1/projects/{projectId}/attendance/presence';
@@ -69,6 +70,11 @@ export const musterSchema = z.strictObject({
   lowAssurance: z.array(presentSchema),
   /** Possibly on site: an arrival nobody has confirmed. */
   unconfirmed: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
+  /**
+   * Came in on an earlier day and no exit followed: still to be found, and in none of the lists
+   * above. They leave only when an exit is recorded, by a gate or by hand.
+   */
+  noExit: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
   /** The active gates the caller's company runs, with when a new swipe last came from each. */
   gates: z.array(
     z.strictObject({

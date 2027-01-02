@@ -63,6 +63,7 @@ describe('the real schema, before any GRT table exists', () => {
       // The named-person grant guard is a trigger; the event function is called by the ingest.
       guard_named_person_grant: false,
       attendance_event_id: false,
+      decide_attendance_import: true,
       record_attendance_event: true,
       record_manual_attendance: true,
       revoke_grants_of_removed_party: false,
@@ -342,6 +343,8 @@ describe('the grant functions in the definer registry', () => {
       'pm_grants.grant_record_access(text, uuid, uuid, text)': 'boolean',
       // Whether the event made was granted, or null; never a row of anybody.
       'pm_grants.record_attendance_event(uuid, bigint)': 'boolean',
+      // Nothing: it decides one file of the caller's own company.
+      'pm_grants.decide_attendance_import(uuid, text, uuid)': 'void',
       // The id of the entry just made for the caller's own company.
       'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)':
         'uuid',

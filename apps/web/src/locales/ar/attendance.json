@@ -9,7 +9,8 @@
     "otherTrades": "مهن أخرى",
     "byHand": "إدخال يدوي",
     "since": "منذ {{time}}",
-    "arrived": "وصل {{time}}"
+    "arrived": "وصل {{time}}",
+    "noExitSince": "لم يُسجَّل خروج منذ {{time}}"
   },
   "headcount": {
     "title": "أعداد العاملين",
@@ -42,7 +43,9 @@
     "lowAssurance": "للتأكد",
     "lowAssuranceHint": "بطاقة، أو رمز دون موظف، أو إدخال يدوي.",
     "unconfirmed": "ربما في الموقع",
-    "unconfirmedHint": "وصول لم يؤكده أحد."
+    "unconfirmedHint": "وصول لم يؤكده أحد.",
+    "noExit": "لم يُسجَّل خروج",
+    "noExitHint": "دخلوا في يوم سابق. يبقى كل منهم إلى أن يُسجَّل خروجه على بوابة أو يدويًا."
   },
   "day": {
     "title": "المتأخرون والغائبون",
@@ -172,6 +175,8 @@
     "CLOCK_SKEW": "ساعة البوابة كانت غير صحيحة",
     "TIME_AFTER_SEND": "سُجّل بوقت لاحق لوقت إرساله",
     "SEQ_GAP": "تنقص سجلات تسبق هذا السجل",
-    "EMPLOYER_INACTIVE": "صاحب العمل غير نشط في المشروع"
+    "EMPLOYER_INACTIVE": "صاحب العمل غير نشط في المشروع",
+    "IMPORT_PENDING_COSIGN": "من ملف مستورد لم يُعتمد بعد",
+    "IMPORT_REJECTED": "من ملف مستورد رُفض"
   }
 }

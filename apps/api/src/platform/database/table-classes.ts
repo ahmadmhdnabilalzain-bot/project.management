@@ -1,6 +1,7 @@
 import { tableClasses as assistant } from '../../modules/assistant/assistant.table-classes.js';
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
+import { tableClasses as attendanceImports } from '../../modules/attendance-imports/attendance-imports.table-classes.js';
 import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
 import { tableClasses as authz } from '../authz/authz.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
@@ -8,6 +9,7 @@ import { tableClasses as blockers } from '../../modules/blockers/blockers.table-
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as chat } from '../../modules/chat/chat.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
+import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
@@ -76,6 +78,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'attendance-events', tableClasses: attendanceEvents },
+  { area: 'attendance-imports', tableClasses: attendanceImports },
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
@@ -101,6 +104,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
+  { area: 'tenancy', tableClasses: tenancy },
   { area: 'tendering', tableClasses: tendering },
   { area: 'variations', tableClasses: variations },
   { area: 'workflow', tableClasses: workflow },

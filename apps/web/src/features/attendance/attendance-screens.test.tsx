@@ -166,6 +166,29 @@ describe('the emergency list', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('lists_whoever_has_no_exit_recorded_below_the_people_of_today', async () => {
+    await open(`${TODAY}/muster`, {
+      muster: {
+        at: '2026-03-04T05:20:00.000Z',
+        accountedFor: [],
+        lowAssurance: [],
+        unconfirmed: [],
+        noExit: [{ ...present(), reason: null }],
+        gates: [gate()],
+        otherSilentGates: 0,
+        complete: true,
+      },
+    });
+
+    const list = await screen.findByRole('list', { name: 'No exit recorded' });
+    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    expect(headings.indexOf('No exit recorded (1)')).toBeGreaterThan(
+      headings.indexOf('Possibly on site (0)'),
+    );
+    expect(list).toHaveTextContent(/No exit recorded since 2 Mar(ch)? 2026, 7:00/);
+    expect(list).toHaveTextContent('Synthetic Person One');
+  });
+
   it('names_each_gate_that_is_silent_and_when_it_was_last_heard', async () => {
     await open(`${TODAY}/muster`, {
       muster: {
@@ -173,6 +196,7 @@ describe('the emergency list', () => {
         accountedFor: [],
         lowAssurance: [],
         unconfirmed: [],
+        noExit: [],
         gates: [
           gate({ lastReceivedAt: '2026-03-02T04:00:00.000Z', silent: true }),
           gate({ deviceId: '0190c7a1-0000-7000-8000-00000000d002', name: 'East gate' }),
@@ -206,6 +230,7 @@ describe('the emergency list', () => {
         accountedFor: [],
         lowAssurance: [],
         unconfirmed: [],
+        noExit: [],
         gates: [gate()],
         otherSilentGates: 0,
         complete: false,
@@ -222,6 +247,7 @@ describe('the emergency list', () => {
         accountedFor: [],
         lowAssurance: [],
         unconfirmed: [],
+        noExit: [],
         gates: [gate()],
         otherSilentGates: 2,
         complete: false,
@@ -253,6 +279,7 @@ describe('why an arrival is not counted', () => {
           accountedFor: [],
           lowAssurance: [],
           unconfirmed: [{ ...present(), reason: 'CLOCK_SKEW' }],
+          noExit: [],
           gates: [gate()],
           otherSilentGates: 0,
           complete: true,

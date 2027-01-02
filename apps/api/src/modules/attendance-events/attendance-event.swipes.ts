@@ -69,6 +69,77 @@ export async function readEffectiveSwipes(
     .limit(limit + 1);
   const complete = granted.length <= limit;
   const ids = granted.slice(0, limit).map(({ id }) => id);
+  return { swipes: await swipesOf(tx, { tenantId, projectId }, ids), complete };
+}
+
+export interface LastSwipeQuery {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly workerIds: readonly string[];
+  /** Exclusive: a verified swipe dated later is not believed. */
+  readonly before: Date;
+}
+
+/**
+ * For each of these workers, the last swipe that counts and the last arrival that still waits for a
+ * decision, however old. One index probe each, newest first, so the cost grows with the number of
+ * workers and not with their history (`attendance-events.cost.integration.test.ts`). The literals
+ * let the partial index apply.
+ */
+export async function readLastSwipes(
+  tx: TenantTransaction,
+  { tenantId, projectId, workerIds, before }: LastSwipeQuery,
+): Promise<EffectiveSwipe[]> {
+  if (workerIds.length === 0) return [];
+  // Row security makes the planner overrate this query, so it compiled it just in time: 2.6 s of
+  // compiling for 0.1 s of reading at 5,000 workers. For this transaction only.
+  await tx.execute(sql`set local jit = off`);
+  const { rows } = await tx.execute<{ id: string }>(
+    lastSwipeIds({ tenantId, projectId, workerIds, before }),
+  );
+  return swipesOf(
+    tx,
+    { tenantId, projectId },
+    rows.map(({ id }) => id),
+  );
+}
+
+/** Exported for the cost test, which explains it. */
+export function lastSwipeIds({ tenantId, projectId, workerIds, before }: LastSwipeQuery) {
+  const ofWorker = sql`event.tenant_id = ${tenantId} and event.project_id = ${projectId}
+    and event.worker_id = held.worker_id
+    and not exists (
+      select 1 from attendance_event correction
+      join attendance_event_decision confirmation
+        on confirmation.tenant_id = correction.tenant_id and confirmation.event_id = correction.id
+      where correction.tenant_id = event.tenant_id and correction.corrects_event_id = event.id
+        and confirmation.decision = 'confirmed')`;
+  const decisionOn = sql`attendance_event_decision decision
+    on decision.tenant_id = event.tenant_id and decision.event_id = event.id`;
+  return sql`
+    select last.id from unnest(${sql.param(workerIds)}::uuid[]) as held(worker_id)
+    cross join lateral (
+      (select event.id from attendance_event event left join ${decisionOn}
+        where ${ofWorker} and event.id < ${lowestIdAt(before.getTime())}
+          and (decision.decision = 'confirmed'
+            or (decision.decision is null and event.verification = 'verified'))
+        order by event.id desc limit 1)
+      union all
+      (select event.id from attendance_event event left join ${decisionOn}
+        where ${ofWorker} and event.verification = 'unverified' and event.direction = 'in'
+          and decision.decision is null
+          -- A row of a refused file is no arrival, and must not hide an older one.
+          and event.unverified_reason is distinct from 'IMPORT_REJECTED'
+        order by event.id desc limit 1)
+    ) last`;
+}
+
+/** These events as they count now: a refused one is left out, a corrected one gives way. */
+async function swipesOf(
+  tx: TenantTransaction,
+  { tenantId, projectId }: { readonly tenantId: string; readonly projectId: string },
+  ids: readonly string[],
+): Promise<EffectiveSwipe[]> {
   const rows = await tx
     .select({
       eventId: attendanceEvents.id,
@@ -110,6 +181,7 @@ export async function readEffectiveSwipes(
     )
     .where(
       and(
+        eq(attendanceEvents.tenantId, tenantId),
         eq(attendanceEvents.projectId, projectId),
         // One array parameter: the planner cannot start from the events, and any number of ids fits.
         sql`${attendanceEvents.id} = any(${sql.param(ids)}::uuid[])`,
@@ -118,7 +190,8 @@ export async function readEffectiveSwipes(
     .orderBy(desc(attendanceEvents.id));
   const superseded = await readSuperseded(tx, ids);
   const swipes = rows.flatMap<EffectiveSwipe>(({ verification, decision, ...row }) => {
-    if (decision === 'rejected') return [];
+    // A refused entry and a row of a refused file say nothing about where anybody is.
+    if (decision === 'rejected' || row.unverifiedReason === 'IMPORT_REJECTED') return [];
     const swipe: EffectiveSwipe = {
       ...row,
       direction: row.direction as EffectiveSwipe['direction'],
@@ -143,7 +216,7 @@ export async function readEffectiveSwipes(
           },
         ];
   });
-  return { swipes, complete };
+  return swipes;
 }
 
 interface Correction {

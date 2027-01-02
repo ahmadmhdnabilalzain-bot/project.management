@@ -63,7 +63,7 @@ export const PRODUCT_MODULES = {
       'attendance_headcount',
       'attendance_review',
     ],
-    recordTypes: ['attendance_device'],
+    recordTypes: ['attendance_device', 'attendance_import'],
   },
   'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {
@@ -232,7 +232,7 @@ export const PRODUCT_MODULES = {
     ],
   },
   search: core('One search over every module; it reads only what those that are on give it.'),
-  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
+  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature', 'stamp']),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

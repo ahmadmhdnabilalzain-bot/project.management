@@ -32,6 +32,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "M10-2a slice B: makes an attendance entry typed by hand and its originator grant, for the company of the transaction's scope and a worker that company holds on the day. Returns an id.",
   },
   {
+    signature: 'pm_grants.decide_attendance_import(uuid, text, uuid)',
+    owner: 'pm_grant_definer',
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-4a: approves or refuses one pending imported file of the company in the transaction's scope, by a member who did not upload it, and sets the verification of that file's rows. Returns nothing.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],
@@ -67,6 +74,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_app', 'pm_migrator'],
     reason:
       "ADR-0011 D7: creates the identity of a verified sign-in only for a live invitation of the transaction's tenant and that address; returns an identity id or why not.",
+  },
+  {
+    signature: 'public.second_factor_reset_subject(uuid, text)',
+    owner: 'pm_identity',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-MFA: the worker asks the provider's subject of one user of the transaction's tenant, to reset their lost second factor. Answers nothing to a request, which has a person.",
   },
   {
     signature:
