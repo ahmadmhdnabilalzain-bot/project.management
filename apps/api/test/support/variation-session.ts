@@ -59,6 +59,25 @@ export let contractId: string;
 
 export const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
+/** Signs the person in again with a second factor, as a signature asks. */
+export async function stepUp(person: Person): Promise<void> {
+  const browser = await browserOf(person);
+  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/sign');
+  expect(start.statusCode, start.body).toBe(302);
+  const target = new URL(String(start.headers.location));
+  const code = app.idp.issueCode({
+    sub: person.subject,
+    nonce: target.searchParams.get('nonce') ?? '',
+    challenge: target.searchParams.get('code_challenge') ?? '',
+    acr: 'pm-mfa',
+  });
+  const back = await browser.request(
+    'GET',
+    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
+  );
+  expect(back.statusCode, back.body).toBe(302);
+}
+
 export async function browserOf(person: Person): Promise<Browser> {
   const known = browsers.get(person);
   if (known !== undefined) return known;
@@ -189,7 +208,10 @@ export async function mainContract(contractor: Person, reference: string): Promi
 }
 
 /** Starts the world in `beforeAll` and stops it afterwards. `override` stands in for providers. */
-export function useVariationWorld(override?: (builder: TestingModuleBuilder) => void): void {
+export function useVariationWorld(
+  override?: (builder: TestingModuleBuilder) => void,
+  env: Readonly<Record<string, string>> = {},
+): void {
   beforeAll(async () => {
     fixture = await startWorkflowPostgres();
     await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
@@ -231,7 +253,7 @@ export function useVariationWorld(override?: (builder: TestingModuleBuilder) => 
 
     database = fixture.createAppDatabase(6);
     app = await startAuthApp(
-      { LOG_LEVEL: 'trace' },
+      { LOG_LEVEL: 'trace', ...env },
       { write: (line) => logLines.push(line) },
       database,
       [],
