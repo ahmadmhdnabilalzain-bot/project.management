@@ -13,7 +13,10 @@ import type {
   SubmittalSignatureList,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  DEFAULT_SUBMITTAL_CHAIN,
+  DEFAULT_SUBMITTAL_HSE_CHAIN,
+} from '../src/modules/document-control/submittals/domain/review-chain.js';
 import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
 import { TemplateRepository } from '../src/modules/platform/workflow/index.js';
 import { verifyStored } from '../src/modules/signatures/domain/verify-stored.js';
@@ -32,14 +35,20 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { makeCopy } from './support/made-copies.js';
+import { seedWorkPackage } from './support/work-package.js';
 
 /** A second contractor on the project, with no part in the first one's records. */
 const RIVAL = randomUUID();
+/** A second consultant, which reviews a discipline routed to it. */
+const MEP = randomUUID();
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   rival: { org: RIVAL, role: 'contractor_document_controller' },
+  librarian: { org: IDS.consultant, role: 'consultant_document_controller' },
+  hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  mepResident: { org: MEP, role: 'resident_engineer' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -117,14 +126,30 @@ beforeAll(async () => {
      values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
     [IDS.tenantA, IDS.projectA1, RIVAL],
   );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
-    }),
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'MEP consultant', '{mep_consultant}')`,
+    [MEP, IDS.tenantA],
   );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'mep_consultant', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, MEP],
+  );
+  for (const [templateKey, definition] of [
+    ['02.submittal_review', DEFAULT_SUBMITTAL_CHAIN],
+    ['02.submittal_review_hse', DEFAULT_SUBMITTAL_HSE_CHAIN],
+  ] as const) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey,
+        definition,
+        publishedBy: null,
+      }),
+    );
+  }
   app = await startAuthApp(
     {
       CRYPTO_KEY_PROVIDER: 'development',
@@ -668,6 +693,109 @@ async function changeBehindTheApi(table: string, change: string, values: unknown
   await run(change, values);
   await run(`alter table ${table} enable trigger all`, []);
 }
+
+/** A method statement of a routed discipline, past the contractor's own check. */
+async function routedMethodStatement(): Promise<string> {
+  const owner = {
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    userId: users.get('engineer') ?? '',
+  };
+  const activityNodeId = await seedWorkPackage(run, owner, { nodeType: 'activity' });
+  const created = await call('engineer', 'POST', '/submittals', {
+    body: {
+      kind: 'method_statement',
+      titleEn: 'Facade access',
+      disciplineCode: 'ARC',
+      specSection: '01 35 00',
+      activityNodeId,
+    },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  const { id, revisionId } = created.json<SubmittalDetail>();
+  for (const role of ['primary', 'hazard_summary']) {
+    const { rowVersion } = await read('engineer', id);
+    const named = await call(
+      'engineer',
+      'PUT',
+      `/submittals/${id}/files/${await uploaded(revisionId)}`,
+      { body: { role }, version: rowVersion },
+    );
+    expect(named.statusCode, named.body).toBe(200);
+  }
+  await makeCopies(revisionId);
+  const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
+    version: (await read('engineer', id)).rowVersion,
+  });
+  expect(sent.statusCode, sent.body).toBe(200);
+  const open = await openStep('checker', id);
+  const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+    body: { outcome: 'approved' },
+    version: open.rowVersion,
+  });
+  expect(checked.statusCode, checked.body).toBe(200);
+  return id;
+}
+
+/** Signs and approves the step that is this person's, through step-up and a challenge. */
+async function signsApproval(who: Person, id: string): Promise<void> {
+  const detail = await read(who, id);
+  const step = detail.reviewSteps.find((each) => each.choices.length > 0);
+  if (step === undefined) throw new Error(`${who} has no step to decide.`);
+  await stepUp(who);
+  const issued = await call(who, 'POST', '/signatures/challenges', {
+    body: {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: step.stepId,
+      intentCode: 'approve_record',
+      outcome: 'approved',
+    },
+    version: detail.rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(201);
+  const { challengeId } = issued.json<SignatureChallengeResponse>();
+  const decided = await call(who, 'POST', `/workflow/steps/${step.stepId}/decisions`, {
+    body: { outcome: 'approved', signature: signatureBody(challengeId) },
+    version: step.rowVersion,
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+}
+
+describe('two companies sign a routed method statement side by side', () => {
+  it.each([
+    ['the safety adviser first', 'hse', 'mepResident'],
+    ['the routed consultant first', 'mepResident', 'hse'],
+  ] as const)('keeps both signatures on the sheets, with %s', async (_, first, second) => {
+    const routed = await call('librarian', 'PUT', '/review-routing-rules', {
+      body: { disciplineCode: 'ARC', consultantOrganisationId: MEP },
+    });
+    expect(routed.statusCode, routed.body).toBe(200);
+    const id = await routedMethodStatement();
+
+    await signsApproval(first, id);
+    await signsApproval(second, id);
+
+    expect((await read('engineer', id)).state).toBe('approved');
+    const { rows } = await run(
+      `select s.content -> 'data' -> 'signature' ->> 'signerName' as signed
+         from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+         join submittal_revisions r on r.id = j.record_id
+        where r.submittal_id = $1 and j.template = 'review-sheet'`,
+      [id],
+    );
+    expect((rows as { signed: string | null }[]).map((row) => row.signed).sort()).toEqual([
+      'hse',
+      'mepResident',
+    ]);
+    // The other sessions of this file submit the same discipline.
+    const unrouted = await call('librarian', 'PUT', '/review-routing-rules', {
+      body: { disciplineCode: 'ARC', consultantOrganisationId: null },
+    });
+    expect(unrouted.statusCode, unrouted.body).toBe(200);
+  });
+});
 
 describe('the verdict compares what was signed with what the platform records', () => {
   it('is invalid once the recorded hash of a review copy has changed', async () => {
