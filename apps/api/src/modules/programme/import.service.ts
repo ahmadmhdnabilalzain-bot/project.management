@@ -22,7 +22,7 @@ import {
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { fromFileProgramme, REPORT_LIMITS, shownRef } from './import.from-file.js';
-import { byCode, lossesOf } from './import.kept.js';
+import { keeping, lossesOf } from './import.kept.js';
 import { datesOf, type ImportMapping } from './import.mapping.js';
 import type { ProgrammeImportRepository, ProgrammeImportRow } from './import.repository.js';
 import { toImportedProgramme } from './import.to-file.js';
@@ -192,12 +192,12 @@ export class ProgrammeImportService {
       nodes,
       input.defaultWbsNodeId,
       randomUUID,
-      byCode(current),
+      keeping(current, formatOf(row)),
     );
     const { faults } = imported;
     const lost = lossesOf(current, imported.activities);
-    // Losses first: the cap of the report must not hide them.
-    const warnings = [...lost, ...imported.warnings].slice(0, REPORT_LIMITS.warnings);
+    // Every loss, first and whole: nobody accepts what the report did not show.
+    const warnings = [...lost, ...imported.warnings];
     if (faults.length > 0) return unchanged(refused({ faults, warnings }));
     if (lost.length > 0 && input.discardUnmatched !== true) {
       return unchanged(refused({ refusal: 'PROGRAMME_IMPORT_WOULD_LOSE', warnings }));

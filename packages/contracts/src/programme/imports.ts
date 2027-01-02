@@ -25,8 +25,9 @@ export const applyProgrammeImportSchema = z.strictObject({
   /** For an XER whose code page cannot be told (`FILE_ENCODING_UNKNOWN` in the report). */
   codePage: z.enum(PROGRAMME_CODE_PAGES).optional(),
   /**
-   * Applies although activities that hold an Arabic name or a responsible company have no match by
-   * code in the file. Without it the report lists them and nothing changes.
+   * Applies although activities that hold an Arabic name or a responsible company have no match in
+   * the file: by code, and in Project XML by code and name. Without it the report lists them all
+   * and nothing changes.
    */
   discardUnmatched: z.boolean().optional(),
 });
