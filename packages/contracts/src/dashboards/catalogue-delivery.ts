@@ -1,12 +1,13 @@
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
+import { claimStatusWidgetSchema } from './oversight-widgets.js';
 import { rfiStatusWidgetSchema, submittalStatusWidgetSchema } from './register-widgets.js';
 import { ballInCourtWidgetSchema, workListWidgetSchema } from './work-widgets.js';
 
 const WORK_LIST = { version: 2, schema: workListWidgetSchema };
 const BALL_IN_COURT = { version: 2, schema: ballInCourtWidgetSchema };
 
-/** W01 to W12: the user's own work, progress, RFIs, inspections, HSE, permits and NOCs (WSH and USER). See `catalogue.ts` for the reading rules. */
+/** W01 to W12 and W14: the user's own work, progress, RFIs, inspections, HSE, permits, NOCs and claim status. See `catalogue.ts` for the reading rules. */
 export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
   widget(
     'W01',
@@ -143,5 +144,18 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['noc:view'] },
     { module: 'authority-approvals', port: 'NocStats' },
     { en: 'NOC and permit tracker', ar: 'متابعة شهادات عدم الممانعة والتصاريح' },
+  ),
+  // Status only: no amount (L-062), so not a money widget. The certificates of R2 are another.
+  widget(
+    'W14',
+    'table',
+    'L',
+    'USER',
+    'per_user',
+    'R1',
+    { allOf: ['ipc:view'] },
+    { module: 'contracts', port: 'PaymentStats' },
+    { en: 'Payment claim status', ar: 'حالة طلبات الدفع' },
+    { version: 2, schema: claimStatusWidgetSchema },
   ),
 ];

@@ -13,8 +13,6 @@ export type DashboardTemplates = Readonly<Partial<Record<DashboardPartyType, rea
  *
  * Left out of §2.4, on purpose:
  * - W46 and W47 are not in the catalogue yet. The slice that adds one adds it here.
- * - W14 for the lead and supervision consultants: it is registered as a money widget, which
- *   they never see. The slice that makes it show status only (L-062) adds it.
  */
 export const DASHBOARD_TEMPLATES: DashboardTemplates = {
   developer: [
@@ -80,6 +78,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplates = {
     'W33',
     'W35',
     'W40',
+    'W14',
     'W19',
   ],
   mep_consultant: ['W01', 'W02', 'W27', 'W06', 'W05', 'W07', 'W08', 'W22', 'W33'],
@@ -96,6 +95,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplates = {
     'W35',
     'W36',
     'W40',
+    'W14',
     'W19',
   ],
   design_subconsultant: ['W01', 'W02', 'W27', 'W06', 'W05', 'W07', 'W40'],

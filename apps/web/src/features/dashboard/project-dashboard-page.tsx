@@ -6,6 +6,7 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../compon
 import { useLanguage } from '../../i18n/use-language';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useSignedInUser } from '../auth/session-context';
+import { briefCardOf } from './brief-widgets';
 import { isRegisterWidget, RegisterWidgetCard } from './register-widget-card';
 import { useDashboard } from './widget-queries';
 import { isWorkList, WorkListWidgetCard } from './work-list-widget';
@@ -66,6 +67,8 @@ function Widgets({
         if (isRegisterWidget(id)) {
           return <RegisterWidgetCard key={id} widget={{ ...widget, id }} projectId={projectId} />;
         }
+        const BriefCard = briefCardOf(id);
+        if (BriefCard) return <BriefCard key={id} widget={widget} projectId={projectId} />;
         return <UnknownWidget key={id} widget={widget} />;
       })}
     </div>

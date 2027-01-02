@@ -1,5 +1,5 @@
 /** The statements of the tracker. Row security decides what each company is given. */
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { contract, contractParty } from '../contracts/persistence/schema.js';
 import { organisations } from '../../platform/database/schema/organisations.js';
 import { participants } from '../../platform/database/schema/participants.js';
@@ -195,4 +195,21 @@ export async function seatedUsers(
       ),
     );
   return rows.map((row) => row.userId);
+}
+
+/**
+ * The unpaid claims, the one due longest ago first and so the latest one first; a claim nobody has
+ * to act on by a day yet, last.
+ */
+export function unpaidByDueDate(tx: TenantTransaction, limit: number): Promise<StoredClaim[]> {
+  return tx
+    .select()
+    .from(paymentClaim)
+    .where(ne(paymentClaim.stage, 'paid'))
+    .orderBy(
+      sql`case when ${paymentClaim.stage} <> 'draft' then ${paymentClaim.dueOn} end asc nulls last`,
+      desc(paymentClaim.periodTo),
+      asc(paymentClaim.id),
+    )
+    .limit(limit);
 }

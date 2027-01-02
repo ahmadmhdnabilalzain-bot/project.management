@@ -20,6 +20,18 @@ export interface ClaimDecisionLogger {
   error(fields: object, message: string): void;
 }
 
+/** Whether the roles give `permission` on a claim record of `ownerOrgId`. */
+export function claimPermitted(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+  ownerOrgId: string,
+  options: DecideOptions,
+): boolean {
+  const resource = { tenantId: principal.tenantId, projectId, ownerOrgId };
+  return decide({ principal, permission, resource, options }).effect === 'allow';
+}
+
 export class ClaimDecisions {
   constructor(
     private readonly policy: DecideOptions,
@@ -29,8 +41,7 @@ export class ClaimDecisions {
   /** Whether the roles give `permission`, on a record of `ownerOrgId` (their own unless named). */
   may(caller: ClaimCaller, permission: Permission, ownerOrgId = caller.principal.orgId): boolean {
     const { principal, projectId } = caller;
-    const resource = { tenantId: principal.tenantId, projectId, ownerOrgId };
-    return decide({ principal, permission, resource, options: this.policy }).effect === 'allow';
+    return claimPermitted(principal, projectId, permission, ownerOrgId, this.policy);
   }
 
   /** `403` unless the roles give `permission` and the project's stage lets it be used. */

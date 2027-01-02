@@ -62,6 +62,7 @@ export class DashboardQueryService {
     const widgets = (templates[principal.partyTypeId ?? ''] ?? [])
       .flatMap((id) => this.registry.get(id) ?? [])
       .filter((widget) => mayOpen(widget, viewer, this.deps.switches))
+      .filter((widget) => this.admitted(widget.id, principal, projectId))
       .map(({ id, version, class: widgetClass, title }): DashboardWidget => ({
         id,
         version,
@@ -82,6 +83,7 @@ export class DashboardQueryService {
     const definition = this.registry.get(widgetId);
     // One answer for an unknown widget and for one that is not the caller's (D-04).
     if (!definition || !mayOpen(definition, viewer, this.deps.switches)) throw notFound();
+    if (!this.admitted(definition.id, principal, projectId)) throw notFound();
     const identity = { widgetId: definition.id, widgetVersion: definition.version };
     const provider = this.providers.get(definition.id);
     if (!provider) return { ...identity, status: 'not_built' };
@@ -109,6 +111,10 @@ export class DashboardQueryService {
       data,
       meta: { source: 'live', computedAt: computedAt.toISOString(), durationMs },
     };
+  }
+
+  private admitted(widgetId: string, principal: RequestPrincipal, projectId: string): boolean {
+    return this.providers.get(widgetId)?.admits?.(principal, projectId) ?? true;
   }
 
   private paramsFor(

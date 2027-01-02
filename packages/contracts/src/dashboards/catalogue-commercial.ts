@@ -15,17 +15,6 @@ export const COMMERCIAL_WIDGETS: readonly WidgetDefinition[] = [
     { en: 'Contract summary', ar: 'ملخص العقد' },
   ),
   widget(
-    'W14',
-    'table',
-    'L',
-    'CON',
-    'per_user',
-    'R2',
-    { allOf: [], anyOf: ['ipc:view', 'subcontract_payment:view'] },
-    { module: 'contracts', port: 'PaymentStats' },
-    { en: 'Payment applications and IPCs', ar: 'طلبات الدفع وشهادات الدفع المرحلية' },
-  ),
-  widget(
     'W15',
     'table',
     'L',

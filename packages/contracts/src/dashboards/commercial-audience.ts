@@ -12,15 +12,6 @@ export type CommercialAudience = Readonly<Record<string, readonly DashboardParty
 
 export const COMMERCIAL_AUDIENCE: CommercialAudience = {
   W13: ['developer'],
-  W14: [
-    'developer',
-    'pmc',
-    'cost_consultant',
-    'enabling_contractor',
-    'main_contractor',
-    'nominated_subcontractor',
-    'domestic_subcontractor',
-  ],
   W15: ['developer', 'pmc', 'cost_consultant', 'main_contractor'],
   W17: ['cost_consultant', 'main_contractor'],
   W18: ['main_contractor', 'nominated_subcontractor'],

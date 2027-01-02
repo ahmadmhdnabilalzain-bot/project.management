@@ -12,10 +12,12 @@ export function scopedWidget(
   widgetId: WidgetId,
   database: ScopedDatabase,
   read: (tx: TenantTransaction, request: WidgetRequest) => Promise<object>,
+  { admits }: Pick<WidgetProvider, 'admits'> = {},
 ): WidgetProvider {
   return {
     widgetId,
     accepts: [],
+    ...(admits === undefined ? {} : { admits }),
     read: (request) => {
       const { tenantId, orgId } = request.principal;
       const scope = { tenantId, projectId: request.projectId, partyOrgId: orgId };

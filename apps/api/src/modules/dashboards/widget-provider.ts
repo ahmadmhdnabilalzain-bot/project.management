@@ -22,6 +22,11 @@ export interface WidgetProvider {
   readonly widgetId: WidgetId;
   /** The filters it applies. Any other one is refused. */
   readonly accepts: readonly (keyof WidgetParams)[];
+  /**
+   * The decision of the screen that lists these records, where holding the permission is not
+   * enough for it: a caller it refuses is not offered the widget. Absent: the permission decides.
+   */
+  readonly admits?: (principal: RequestPrincipal, projectId: string) => boolean;
   /** The shape of the widget's `resultSchema`. It is checked before it leaves. */
   read(request: WidgetRequest): Promise<unknown>;
 }

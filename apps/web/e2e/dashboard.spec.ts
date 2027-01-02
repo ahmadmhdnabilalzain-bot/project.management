@@ -23,7 +23,15 @@ test('the dashboard is reached from the menu and leads to a record by keyboard',
   const [left, right] = [await mine.boundingBox(), await court.boundingBox()];
   expect(right?.x).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
   // A widget that is not built is not on the page.
-  await expect(page.getByText('Meetings and actions')).toHaveCount(0);
+  await expect(page.getByText('Authority approvals')).toHaveCount(0);
+  const blocked = page.getByRole('region', { name: 'Blocking issues' });
+  await expect(blocked.getByText(/Keystone .* is holding up Ironbark/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Payment claim status' })).toContainText(
+    '12 days late',
+  );
+  await expect(page.getByRole('region', { name: 'Meetings and actions' })).toContainText(
+    'Weekly progress',
+  );
   const drawings = page.getByRole('region', { name: 'Drawing register status' });
   await expect(drawings.getByText('1,284')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);

@@ -3,6 +3,7 @@ export * from './commercial-audience.js';
 export * from './lint.js';
 export * from './parties.js';
 export * from './registry.js';
+export * from './oversight-widgets.js';
 export * from './register-widgets.js';
 export * from './result-shapes.js';
 export * from './routes.js';

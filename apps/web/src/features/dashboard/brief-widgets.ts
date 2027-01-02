@@ -1,0 +1,13 @@
+import { BlockersWidgetCard } from './blockers-widget-card';
+import { ClaimStatusWidgetCard } from './claim-status-widget-card';
+import { MeetingsWidgetCard } from './meetings-widget-card';
+
+/** The cards that are a short list of records, by widget id. */
+const BRIEF_CARDS = {
+  W14: ClaimStatusWidgetCard,
+  W22: MeetingsWidgetCard,
+  W35: BlockersWidgetCard,
+} as const;
+
+export const briefCardOf = (id: string) =>
+  Object.hasOwn(BRIEF_CARDS, id) ? BRIEF_CARDS[id as keyof typeof BRIEF_CARDS] : undefined;
