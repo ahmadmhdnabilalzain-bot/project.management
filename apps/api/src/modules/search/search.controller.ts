@@ -50,6 +50,8 @@ export class SearchController {
         'The query holds a NUL character.',
       );
     }
+    // What a person may read can be taken away: no copy of an answer is kept anywhere.
+    void reply.header('cache-control', 'no-store');
     try {
       return await this.service.search({ principal, projectId }, scope, query);
     } catch (error) {

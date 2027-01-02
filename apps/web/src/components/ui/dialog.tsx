@@ -18,7 +18,7 @@ export interface DialogProps {
   /**
    * Buttons for the dialog's actions, the main one last: at the inline end, or stacked at full
    * width with the main one on top on a narrow screen. `data-autofocus` marks where focus starts.
-   * A button that only closes takes `dismiss`, which asks before entries are thrown away.
+   * As a function it is given `dismiss`, for a Cancel that asks as the close button does.
    */
   readonly footer?: ReactNode | ((dismiss: () => void) => ReactNode);
   /**
@@ -72,7 +72,6 @@ export function Dialog({
   const descriptionId = useId();
   const guard = useDiscardGuard({ isOpen, isOn: !appliesAtOnce, hasEntries, onClose });
   const wasAsking = useRef(false);
-  const buttons = typeof footer === 'function' ? footer(guard.dismiss) : footer;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -153,9 +152,9 @@ export function Dialog({
           {guard.isAsking && isDismissible ? (
             <DiscardQuestion onKeep={guard.keep} onDiscard={guard.discard} />
           ) : (
-            buttons && (
+            footer && (
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                {buttons}
+                {typeof footer === 'function' ? footer(guard.dismiss) : footer}
               </div>
             )
           )}
