@@ -65,6 +65,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
             projectId,
             recordId,
             userId,
+            principal,
             partyOrgId: principal.orgId,
           })
         : undefined;

@@ -47,6 +47,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'weather.observed.v1': 'WSH',
   // Meetings are reached by record grants.
   'meeting_action.flagged.v1': 'GRT',
+  'meeting_action.sent_back.v1': 'GRT',
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
   'meeting_series.invited.v1': 'GRT',

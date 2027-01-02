@@ -26,6 +26,8 @@ export const meetingActionDetailSchema = meetingActionSchema.extend({
       note: z.string().nullable(),
       organisationName: meetingCompanyNameSchema,
       at: z.iso.datetime(),
+      /** Accepted by the company that did it, by the person who reported it or without a report. */
+      selfChecked: z.boolean(),
     }),
   ),
   /** What the caller may do with the action now. */

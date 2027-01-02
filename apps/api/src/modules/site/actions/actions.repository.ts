@@ -1,8 +1,11 @@
-import { and, asc, eq, getTableColumns, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import {
   meetingActionEvents,
   meetingActions,
   meetings,
+  participants,
+  projectMemberRoles,
+  projectMembers,
   recordPartyGrant,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -107,6 +110,47 @@ export class ActionsRepository {
       .update(meetingActions)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(meetingActions.id, actionId));
+  }
+
+  /** Who said it was done, while it waits for the check. */
+  async reporter(tx: TenantTransaction, actionId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ userId: meetingActionEvents.byUserId })
+      .from(meetingActionEvents)
+      .where(
+        and(
+          eq(meetingActionEvents.actionId, actionId),
+          eq(meetingActionEvents.kind, 'reported_done'),
+        ),
+      )
+      .orderBy(desc(meetingActionEvents.at), desc(meetingActionEvents.id))
+      .limit(1);
+    return row?.userId;
+  }
+
+  /** Whether the company has somebody else, seated on the project, in one of these roles. */
+  async hasOtherSeated(
+    tx: TenantTransaction,
+    projectId: string,
+    { orgId, userId, roles }: { orgId: string; userId: string; roles: readonly string[] },
+  ): Promise<boolean> {
+    const found = await tx
+      .select({ userId: projectMembers.userId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .innerJoin(projectMemberRoles, eq(projectMemberRoles.projectMemberId, projectMembers.id))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          ne(projectMembers.userId, userId),
+          inArray(projectMemberRoles.roleKey, [...roles]),
+          isNull(projectMembers.deletedAt),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .limit(1);
+    return found.length > 0;
   }
 
   async addEvent(tx: TenantTransaction, values: typeof meetingActionEvents.$inferInsert) {

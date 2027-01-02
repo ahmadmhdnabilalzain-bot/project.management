@@ -9,17 +9,23 @@ import {
   asCompany,
   BASE,
   client,
+  colleagueOf,
   consultant,
   contractor,
   deliverNotices,
   drafted,
   fixtureRun,
+  holding,
+  limitTo,
+  note,
   inDays,
   issue,
   meeting,
+  setStanding,
   minutesUrl,
   outsider,
   parsed,
+  party,
   read,
   task,
   write,
@@ -57,7 +63,7 @@ const taken = async (who: Party, id: string, path: string, body: object = {}) =>
 const myWork = async (who: Party) => {
   const answer = await read(who, '/api/v1/me/work-items?limit=100');
   expect(answer.statusCode, answer.body).toBe(200);
-  return (answer.json() as { data: { kind: string; record: { id: string } }[] }).data;
+  return answer.json<{ data: { kind: string; record: { id: string } }[] }>().data;
 };
 const kindsFor = async (who: Party, id: string) =>
   (await myWork(who)).filter((item) => item.record.id === id).map((item) => item.kind);
@@ -155,7 +161,7 @@ describe('an action of a meeting', () => {
     const notices = async (who: Party) => {
       const answer = await read(who, '/api/v1/me/notifications?limit=100');
       expect(answer.statusCode, answer.body).toBe(200);
-      const { data } = answer.json() as { data: { title: string; record: { id: string } }[] };
+      const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
       return data.filter((notice) => notice.record.id === action.id).length;
     };
     expect(await notices(contractor)).toBe(1);
@@ -189,7 +195,7 @@ describe('an action of a meeting', () => {
     const first = parsed(await read(consultant, minutesUrl(held.id)));
     expect(first.carriedActions).toEqual([]);
     const next = await read(consultant, `${BASE}/meetings?limit=200`);
-    const items = (next.json() as { items: { id: string; seriesId: string }[] }).items;
+    const items = next.json<{ items: { id: string; seriesId: string }[] }>().items;
     const following = items.find((m) => m.seriesId === held.seriesId && m.id !== held.id);
     if (!following) throw new Error('The series has no next meeting.');
 
@@ -224,5 +230,239 @@ describe('an action of a meeting', () => {
     await expect(asCompany(contractor, forged)).rejects.toMatchObject({
       cause: { code: '42501' },
     });
+  });
+});
+
+const noticesOf = async (who: Party, id: string) => {
+  const answer = await read(who, '/api/v1/me/notifications?limit=100');
+  expect(answer.statusCode, answer.body).toBe(200);
+  const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
+  return data.filter((notice) => notice.record.id === id).map((notice) => notice.title);
+};
+
+const addFile = (who: Party, id: string) =>
+  write(who, 'POST', `${BASE}/attachments`, {
+    recordType: 'meeting_action',
+    recordId: id,
+    filename: 'evidence.pdf',
+    contentType: 'application/pdf',
+    sizeBytes: 1000,
+  });
+const filesOf = async (who: Party, id: string) =>
+  (await read(who, `${BASE}/attachments?recordType=meeting_action&recordId=${id}`)).statusCode;
+
+/** A contractor with a manager, an engineer held to one trade, and a second of each. */
+const contractorTeam = async () => {
+  const manager = await party('main_contractor', 'project_manager');
+  const engineer = await colleagueOf(manager, 'site_engineer');
+  await limitTo(engineer, 'site_engineer', 'MEP');
+  return { manager, engineer };
+};
+
+const askedOf = async (code: string, who: Party, action: object = {}) => {
+  const held = await meeting(code, { alsoInvite: [who] });
+  const page = await drafted(held.id, [
+    task('Send the shop drawing', { organisationId: who.person.organisationId, ...action }),
+  ]);
+  const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+  const found = issued.issued?.items[0]?.action;
+  if (!found) throw new Error('The item carries no action.');
+  return found;
+};
+
+describe('the evidence of an action', () => {
+  it('is_added_and_read_by_people_held_to_a_trade', async () => {
+    const { manager, engineer } = await contractorTeam();
+    const checker = await colleagueOf(consultant, 'resident_engineer');
+    await limitTo(checker, 'resident_engineer', 'STR');
+    const action = await askedOf('TRADE', manager);
+
+    const added = await addFile(engineer, action.id);
+    expect(added.statusCode, added.body).toBe(201);
+    expect(await filesOf(engineer, action.id)).toBe(200);
+    expect(await filesOf(checker, action.id)).toBe(200);
+  });
+
+  it('is_not_reached_by_a_company_that_may_not_read_the_meeting', async () => {
+    const held = await meeting('SEALED');
+    const page = await drafted(held.id, [
+      { ...task('Send it'), visibility: 'restricted' },
+      note('For everybody'),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    const held2 = await colleagueOf(client, 'developer_representative');
+
+    for (const who of [client, held2, outsider]) {
+      expect(await filesOf(who, id)).toBe(404);
+      expect([403, 404, 422]).toContain((await addFile(who, id)).statusCode);
+    }
+    expect(await filesOf(contractor, id)).toBe(200);
+  });
+
+  it('is_added_to_a_named_action_by_who_may_report_it_only', async () => {
+    const { manager, engineer } = await contractorTeam();
+    const action = await askedOf('NAMED', manager, { userId: manager.person.userId });
+
+    expect((await step(engineer, action.id, 'report-done', { note: 'Done' })).statusCode).toBe(403);
+    const refused = await addFile(engineer, action.id);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect((await addFile(manager, action.id)).statusCode).toBe(201);
+  });
+});
+
+describe('the notices of an action', () => {
+  const late = async (code: string, who: Party, action: object = {}) => {
+    const found = await askedOf(code, who, action);
+    await backdate(found.id);
+    return found;
+  };
+
+  it('tell_of_a_flag_only_who_may_report_and_of_a_named_action_the_named_person', async () => {
+    const { manager, engineer } = await contractorTeam();
+    const reader = await colleagueOf(manager, 'planner');
+    const open = await late('OPEN', manager);
+    const named = await late('MINE', manager, { userId: manager.person.userId });
+    await taken(consultant, open.id, 'flag');
+    await taken(consultant, named.id, 'flag');
+    await deliverNotices();
+
+    expect(await noticesOf(manager, open.id)).toHaveLength(1);
+    expect(await noticesOf(engineer, open.id)).toHaveLength(1);
+    expect(await noticesOf(reader, open.id)).toEqual([]);
+    expect(await noticesOf(manager, named.id)).toHaveLength(1);
+    expect(await noticesOf(engineer, named.id)).toEqual([]);
+  });
+
+  it('do_not_tell_of_a_flag_that_a_report_has_since_answered', async () => {
+    const { manager } = await contractorTeam();
+    const action = await late('STALE', manager);
+    await taken(consultant, action.id, 'flag');
+    const done = await taken(manager, action.id, 'report-done', { note: 'Done now' });
+    await deliverNotices();
+
+    expect(done.flagged).toBe(false);
+    expect(await noticesOf(manager, action.id)).toEqual([]);
+    // A new round: it may be flagged again once it comes back.
+    const back = await taken(consultant, action.id, 'send-back', { note: 'Not complete' });
+    expect(back.actions).toContain('flag');
+  });
+
+  it('go_to_who_answers_for_the_company_when_the_named_person_has_left', async () => {
+    const { manager, engineer } = await contractorTeam();
+    const action = await late('GONE', manager, { userId: manager.person.userId });
+    const successor = await colleagueOf(manager, 'project_manager');
+    await fixtureRun(`update project_members set deleted_at = now() where user_id = $1`, [
+      manager.person.userId,
+    ]);
+    await taken(consultant, action.id, 'flag');
+    await deliverNotices();
+
+    expect(await noticesOf(successor, action.id)).toHaveLength(1);
+    expect(await noticesOf(engineer, action.id)).toEqual([]);
+  });
+
+  it('tell_the_named_person_or_the_manager_that_it_was_sent_back', async () => {
+    const { manager, engineer } = await contractorTeam();
+    const named = await askedOf('BACKN', manager, { userId: manager.person.userId });
+    const open = await askedOf('BACKO', manager);
+    const other = await colleagueOf(manager, 'project_manager');
+    for (const action of [named, open]) {
+      await taken(manager, action.id, 'report-done', { note: 'Done' });
+      await deliverNotices();
+      // Reporting done stays in My Work: nobody is notified of it.
+      expect(await noticesOf(manager, action.id)).toEqual([]);
+      expect(await noticesOf(consultant, action.id)).toEqual([]);
+      await taken(consultant, action.id, 'send-back', { note: 'Page 2 is missing' });
+    }
+    await deliverNotices();
+
+    expect(await noticesOf(manager, named.id)).toHaveLength(1);
+    expect(await noticesOf(other, named.id)).toEqual([]);
+    expect(await noticesOf(other, open.id)).toHaveLength(1);
+    expect(await noticesOf(engineer, open.id)).toEqual([]);
+  });
+});
+
+describe('a company that asks itself', () => {
+  const own = async (code: string) => {
+    const held = await meeting(code);
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    return issued.issued?.items[0]?.action?.id ?? '';
+  };
+
+  it('sees_it_once_in_my_work', async () => {
+    const id = await own('SELFW');
+    await backdate(id);
+
+    expect(await kindsFor(consultant, id)).toEqual(['actionDo']);
+  });
+
+  it('has_a_colleague_accept_what_one_person_reported', async () => {
+    const id = await own('TWOS');
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+
+    expect((await seen(consultant, id)).actions).not.toContain('accept');
+    const refused = await step(consultant, id, 'accept', {});
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(await kindsFor(consultant, id)).toEqual([]);
+    expect(await kindsFor(second, id)).toEqual(['actionCheck']);
+    const closed = await taken(second, id, 'accept');
+    expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: false });
+  });
+
+  it('writes_it_as_self_checked_when_nobody_else_may_accept', async () => {
+    const id = await own('ONE');
+    // The chair is now the only person of the company who may accept.
+    await fixtureRun(
+      `update project_members set deleted_at = now() where participant_id = $1 and user_id <> $2`,
+      [consultant.person.participantId, consultant.person.userId],
+    );
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+    const closed = await taken(consultant, id, 'accept');
+
+    expect(closed.history.map((entry) => entry.selfChecked)).toEqual([false, true]);
+  });
+});
+
+describe('the steps of an action', () => {
+  it('are_refused_to_a_suspended_company', async () => {
+    const { manager } = await contractorTeam();
+    const action = await askedOf('STOPD', manager);
+    await setStanding(manager, 'suspended');
+
+    const answer = await step(manager, action.id, 'report-done', { note: 'Done' });
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect((await seen(manager, action.id)).actions).toEqual([]);
+  });
+
+  it('are_taken_one_at_a_time_when_two_people_act_at_once', async () => {
+    const { manager } = await contractorTeam();
+    const action = await askedOf('RACEA', manager);
+    const { running, waiting } = await holding(
+      `select 1 from meeting_actions where id = $1 for update`,
+      [action.id],
+      async (waiters) => {
+        const running = step(
+          manager,
+          action.id,
+          'report-done',
+          { note: 'Done' },
+          action.rowVersion,
+        );
+        await waiters(1);
+        const waiting = step(consultant, action.id, 'accept', {}, action.rowVersion);
+        await waiters(2);
+        return { running, waiting };
+      },
+    );
+
+    expect((await running).statusCode).toBe(200);
+    expect((await waiting).statusCode).toBe(409);
+    expect((await seen(manager, action.id)).status).toBe('reported_done');
   });
 });

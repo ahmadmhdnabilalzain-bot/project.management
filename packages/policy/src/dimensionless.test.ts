@@ -27,6 +27,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_register',
       'form_template',
       'meeting',
+      'meeting_action_file',
       'progress_plan',
       'project_position',
       'responsibility_row',
@@ -51,6 +52,7 @@ describe('the list of record types without dimensions', () => {
       'meeting_action:close',
       'meeting_action:assign',
     ],
+    meeting_action_file: ['meeting_action:edit', 'attachment:add'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',

@@ -31,6 +31,8 @@ export interface FileAdmissionRequest {
   /** The acting company, from the authenticated principal. */
   readonly partyOrgId: string;
   readonly userId: string;
+  /** For a record that only some people of a company may add to. */
+  readonly principal: Principal;
 }
 
 /** What the parent's module says about adding a file now. */
