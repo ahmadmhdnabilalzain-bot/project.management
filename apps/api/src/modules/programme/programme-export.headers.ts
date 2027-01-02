@@ -2,11 +2,9 @@
  * A download has no report of its own, so what the file could not hold is named in a header
  * (design programme.md §3.6): the activity codes, percent-encoded.
  */
-import type { Programme } from '@pm/contracts';
+import { CONSTRAINTS_NOT_KEPT_HEADER, NOT_KEPT_HEADER, type Programme } from '@pm/contracts';
 import type { FileWarning } from '@pm/schedule-files';
 import { constraintsNotKept, type ProgrammeFileFormat } from './programme.file.js';
-
-export const CONSTRAINTS_NOT_KEPT_HEADER = 'x-pm-constraints-not-kept';
 
 export function constraintsNotKeptHeader(
   format: ProgrammeFileFormat,
@@ -18,9 +16,7 @@ export function constraintsNotKeptHeader(
     : { [CONSTRAINTS_NOT_KEPT_HEADER]: codes.map(encodeURIComponent).join(',') };
 }
 
-/** What else the written file does not hold, as counts by kind: `CODE_NOT_KEPT=12`. */
-export const NOT_KEPT_HEADER = 'x-pm-not-kept';
-
+/** What else the written file does not hold. */
 export function notKeptHeader(notKept: readonly FileWarning[]): Record<string, string> {
   const counts = new Map<string, number>();
   for (const { code } of notKept) counts.set(code, (counts.get(code) ?? 0) + 1);

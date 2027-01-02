@@ -291,6 +291,15 @@ export class ProgrammeService {
     return row;
   }
 
+  /** The breakdown of the project, closed to whoever may not read its programme. */
+  async nodesFor(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string) {
+    const row = await this.deps.repository.find(tx, projectId, 'share');
+    if (row !== null) {
+      await this.assertNotAnotherContractor(tx, caller, projectId, row.ownerOrgId);
+    }
+    return this.nodes(tx, projectId);
+  }
+
   /** A consultant or the developer reads it; a main contractor that does not own it may not. */
   private async assertNotAnotherContractor(
     tx: TenantTransaction,
@@ -300,7 +309,9 @@ export class ProgrammeService {
   ): Promise<void> {
     if (caller.orgId === ownerOrgId) return;
     const contractors = await this.deps.participants.mainContractors(tx, projectId);
-    if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
+    if (contractors.includes(caller.orgId)) {
+      throw new ProgrammeError('ofAnotherContractor', 'Another main contractor keeps it.');
+    }
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */

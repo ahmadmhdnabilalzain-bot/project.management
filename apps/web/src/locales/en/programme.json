@@ -1,0 +1,206 @@
+{
+  "title": "Programme",
+  "loadFailed": "The programme could not be loaded",
+  "saveFailed": "The change was not saved",
+  "cancel": "Cancel",
+  "save": "Save",
+  "notStarted": {
+    "title": "No programme yet",
+    "body": "Choose the day the project starts. Activities and links are added after that.",
+    "readerBody": "The main contractor has not started the programme of this project.",
+    "start": "Start the programme"
+  },
+  "empty": {
+    "title": "No activities yet",
+    "body": "Add an activity, or bring in a Primavera or Microsoft Project file."
+  },
+  "summary": {
+    "finish": "Finishes {{date}}.",
+    "critical_one": "{{count}} activity is critical.",
+    "critical_other": "{{count}} activities are critical.",
+    "showing": "{{shown}} of {{count}} activities shown",
+    "more": "Show more"
+  },
+  "grid": {
+    "caption": "Activities of the programme",
+    "days": "Days",
+    "start": "Early start",
+    "finish": "Early finish",
+    "float": "Float (days)",
+    "predecessors": "Predecessors",
+    "critical": "Critical"
+  },
+  "field": {
+    "code": "Code",
+    "name": "Activity",
+    "nameEn": "Name in English",
+    "nameAr": "Name in Arabic",
+    "kind": "Kind",
+    "wbs": "Work breakdown node",
+    "wbsChoose": "Choose a node",
+    "calendar": "Calendar",
+    "durationDays": "Duration (working days)",
+    "actualStart": "Actual start",
+    "actualFinish": "Actual finish",
+    "remainingDays": "Remaining working days",
+    "constraintType": "Date limit",
+    "constraintDate": "Date of the limit",
+    "constraint2Type": "Second date limit",
+    "constraint2Date": "Date of the second limit"
+  },
+  "kind": {
+    "task": "Task",
+    "start_milestone": "Start milestone",
+    "finish_milestone": "Finish milestone"
+  },
+  "link": {
+    "FS": "Finish to start",
+    "SS": "Start to start",
+    "FF": "Finish to finish",
+    "SF": "Start to finish"
+  },
+  "activity": {
+    "new": "Add activity",
+    "edit": "Edit activity",
+    "remove": "Delete activity",
+    "confirmRemove": "Delete it and its links",
+    "constraints": "Date limits",
+    "progress": "Progress",
+    "predecessors": "Predecessors",
+    "predecessor": "Predecessor {{number}}",
+    "choose": "Choose an activity",
+    "linkType": "Link",
+    "lag": "Lag (days)",
+    "removeLink": "Remove predecessor {{number}}",
+    "addPredecessor": "Add predecessor",
+    "find": "Find: {{label}}",
+    "found": "{{shown}} of {{count}} shown"
+  },
+  "invalid": {
+    "required": "This is needed.",
+    "code": "Use up to 40 letters, digits, dots, slashes, hyphens or underscores.",
+    "number": "Enter a whole number of days."
+  },
+  "settings": {
+    "title": "Dates",
+    "projectStart": "Project start",
+    "dataDate": "Data date",
+    "dataDateHint": "Work not done is scheduled from this day.",
+    "mustFinishBy": "Must finish by"
+  },
+  "calendar": {
+    "title": "Calendars",
+    "which": "Calendar",
+    "new": "New calendar",
+    "name": "Calendar name",
+    "weekdaysOff": "Days not worked",
+    "holidays": "Holidays",
+    "holiday": "Holiday date",
+    "addHoliday": "Add holiday",
+    "removeHoliday": "Remove {{date}}",
+    "noWorkingDay": "Leave at least one day worked."
+  },
+  "files": {
+    "title": "Files",
+    "export": "Download",
+    "exportHint": "The programme as it stands, for Primavera or Microsoft Project. A Microsoft Project file does not keep activity codes.",
+    "xer": "Primavera (XER)",
+    "xml": "Microsoft Project (XML)",
+    "downloadFailed": "The file was not downloaded",
+    "import": "Import a file",
+    "importHint": "The file replaces all activities, links and calendars of this programme. An activity the file also holds keeps its Arabic name and responsible company.",
+    "file": "Primavera XER or Project XML file",
+    "defaultNode": "Node for unmatched activities",
+    "defaultNodeHint": "Used when a node code in the file matches no node of the project.",
+    "replace": "Replace the programme",
+    "importFailed": "The file was not imported",
+    "step": {
+      "sending": "Sending the file…",
+      "scanning": "Scanning the file for viruses…",
+      "applying": "Reading the file and calculating…"
+    },
+    "scan": {
+      "rejected": "The file did not pass the virus scan",
+      "timedOut": "The virus scan is taking too long. Try again later."
+    },
+    "writtenBack": "Your imported file, with changes",
+    "writtenBackHint": "The last imported file with the changes made here since. Everything else in it stays as it came. A file whose text is not Arabic cannot take an Arabic name; the download is then refused.",
+    "writtenBackGet": "Download the imported file",
+    "codePage": "Text encoding",
+    "codePageHint": "The file does not say how its text is written.",
+    "codePageChoose": "Choose an encoding",
+    "codePages": {
+      "utf-8": "Unicode (UTF-8)",
+      "windows-1250": "Central European (Windows-1250)",
+      "windows-1251": "Cyrillic (Windows-1251)",
+      "windows-1252": "Western European (Windows-1252)",
+      "windows-1256": "Arabic (Windows-1256)"
+    },
+    "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}",
+    "discard": "Import and accept these losses",
+    "alsoNotKept": "The file does not hold everything:"
+  },
+  "report": {
+    "applied": "Imported. Activities: {{activities}}. Links: {{links}}.",
+    "invalid": "The programme was not changed. The file has faults.",
+    "refusal": "Reason:",
+    "showing": "Showing {{shown}} of {{total}} warnings",
+    "showMore": "Show more warnings",
+    "leftOut_one": "{{count}} more warning is not listed.",
+    "leftOut_other": "{{count}} more warnings are not listed.",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "reason": {
+      "FILE_TOO_LARGE": "The file is too large.",
+      "FILE_NOT_RECOGNISED": "This is not a Primavera XER or a Project XML file.",
+      "FILE_UNSAFE": "The file asks the reader to do something unsafe, so it was not read.",
+      "FILE_MALFORMED": "The file is damaged or incomplete.",
+      "FILE_ROW_INVALID": "Some rows of the file cannot be read.",
+      "FILE_NO_PROJECT": "The file holds no project.",
+      "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time.",
+      "FILE_ENCODING_UNKNOWN": "The text encoding of the file could not be told. Choose it and try again.",
+      "PROGRAMME_IMPORT_WOULD_LOSE": "This import would remove activities or leave out links. They are listed below."
+    },
+    "warning": {
+      "NOT_UTF8": "The file was not in UTF-8.",
+      "ACTIVITY_SKIPPED": "An activity was left out:",
+      "LINK_SKIPPED": "A link was left out:",
+      "DURATION_ROUNDED": "A duration was rounded to whole days:",
+      "DURATION_ELAPSED": "A duration in calendar days was read as working days:",
+      "LAG_ROUNDED": "A lag was rounded to whole days:",
+      "CONSTRAINT_UNSUPPORTED": "A date limit cannot be kept:",
+      "CONSTRAINT_SOFTENED": "A mandatory date was read as a softer limit:",
+      "CALENDAR_DEFAULTED": "A calendar was read as the standard week:",
+      "CODE_NOT_KEPT": "Activity codes are not kept in this format.",
+      "MUST_FINISH_NOT_KEPT": "The must-finish date is not kept in this format.",
+      "WBS_NOT_MATCHED": "No node of the project matches:",
+      "ACTIVITY_REMOVED": "The activity is not in the file and would be removed:",
+      "ARABIC_NAME_LOST": "The Arabic name would be lost:",
+      "RESPONSIBLE_COMPANY_LOST": "The responsible company would be lost:"
+    },
+    "lines": "Faults and warnings",
+    "done": {
+      "ACTIVITY_REMOVED": "The activity was not in the file and was removed:",
+      "ARABIC_NAME_LOST": "The Arabic name was not kept:",
+      "RESPONSIBLE_COMPANY_LOST": "The responsible company was not kept:"
+    }
+  },
+  "saveFailedBody": "Check the programme as it now stands, then try again.",
+  "noAccess": {
+    "title": "The programme is not open to you",
+    "body": "Your role on this project does not include the programme. Ask your company's administrator."
+  },
+  "constraint": {
+    "none": "None",
+    "startNoEarlierThan": "Start no earlier than",
+    "startNoLaterThan": "Start no later than",
+    "finishNoEarlierThan": "Finish no earlier than",
+    "finishNoLaterThan": "Finish no later than",
+    "startOn": "Start on",
+    "finishOn": "Finish on"
+  },
+  "anothers": {
+    "title": "Another contractor keeps the programme",
+    "body": "One programme is kept per project, by the main contractor that started it. Yours does not read it."
+  }
+}

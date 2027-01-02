@@ -1,7 +1,12 @@
 /** Import and write-back of a programme file through real sessions (design programme.md §7). */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { Programme, ProgrammeActivity } from '@pm/contracts';
+import type {
+  Programme,
+  ProgrammeActivity,
+  ProgrammeImportList,
+  ProgrammeNodes,
+} from '@pm/contracts';
 import { readMspXml, readXer } from '@pm/schedule-files';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from './support/auth-session-harness.js';
@@ -84,6 +89,11 @@ describe('a programme file through a real session', () => {
       ]);
       expect(programme.activities.map((a) => a.wbsNodeId)).toEqual([NODE, NODE]);
       expect(programme.calendars).toHaveLength(1);
+
+      const listed = await main.request('GET', IMPORTS);
+      expect(listed.json<ProgrammeImportList>().imports.map((one) => one.id)).toEqual([done.id]);
+      const nodes = await main.request('GET', `${BASE}/nodes`);
+      expect(nodes.json<ProgrammeNodes>().nodes.map((n) => n.id)).toEqual([NODE]);
 
       const back = await exported(main, done.id);
       expect(back.statusCode, back.body).toBe(200);
@@ -193,6 +203,7 @@ describe('a programme file through a real session', () => {
     const second = await signedIn('secondMain');
     const answers = [
       await send(second, IMPORTS, { format: 'xer' }),
+      await second.request('GET', IMPORTS),
       await second.request('GET', `${IMPORTS}/${done.id}`),
       await send(
         second,
@@ -202,7 +213,7 @@ describe('a programme file through a real session', () => {
       ),
       await exported(second, done.id),
     ];
-    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 404, 404]);
+    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 404, 404, 404]);
     const slot = (browser: Browser) =>
       send(browser, `/api/v1/projects/${PROJECT}/attachments`, {
         recordType: 'programme_import',
@@ -253,7 +264,8 @@ describe('a programme file through a real session', () => {
         { ifMatch: 1 },
       ),
       await exported(session, done.id),
+      await session.request('GET', IMPORTS),
     ];
-    expect(answers.map((a) => a.statusCode)).toEqual([status, status, status, status]);
+    expect(answers.map((a) => a.statusCode)).toEqual(Array<number>(5).fill(status));
   });
 });

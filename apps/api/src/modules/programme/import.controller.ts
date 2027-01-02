@@ -9,7 +9,9 @@ import {
   createProgrammeImportSchema,
   exportImportedProgrammeRoute,
   getProgrammeImportRoute,
+  listProgrammeImportsRoute,
   type ProgrammeImport,
+  type ProgrammeImportList,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -56,6 +58,18 @@ export class ProgrammeImportController {
         body: await this.service.create(tx, caller, projectId, body),
       }),
     });
+  }
+
+  @Route(listProgrammeImportsRoute)
+  @RequirePermission('schedule:import', planResource)
+  async list(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<ProgrammeImportList> {
+    const caller = callerOf(request);
+    return this.database.withScope(partyScope(caller, projectId), (tx) =>
+      this.service.list(tx, caller, projectId),
+    );
   }
 
   @Route(getProgrammeImportRoute)

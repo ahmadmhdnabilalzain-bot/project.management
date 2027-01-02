@@ -1,7 +1,7 @@
 /** Bringing a Primavera or Project file into the programme, and taking it out again. */
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 
 export const PROGRAMME_FILE_FORMATS = ['xer', 'xml'] as const;
 
@@ -13,6 +13,13 @@ export const PROGRAMME_CODE_PAGES = [
   'windows-1252',
   'windows-1256',
 ] as const;
+
+export type ProgrammeCodePage = (typeof PROGRAMME_CODE_PAGES)[number];
+
+/** Names, on a download, the activities whose second constraint the file could not hold. */
+export const CONSTRAINTS_NOT_KEPT_HEADER = 'x-pm-constraints-not-kept';
+/** What else a written file does not hold, as counts by kind: `CODE_NOT_KEPT=12`. */
+export const NOT_KEPT_HEADER = 'x-pm-not-kept';
 
 export const createProgrammeImportSchema = z.strictObject({
   format: z.enum(PROGRAMME_FILE_FORMATS),
@@ -54,13 +61,18 @@ export const programmeImportSchema = z.object({
   report: programmeImportReportSchema.nullable(),
 });
 
+export const programmeImportListSchema = z.object({
+  imports: z.array(programmeImportSchema).max(1),
+});
+export type ProgrammeImportList = z.infer<typeof programmeImportListSchema>;
+
 export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
 export type ApplyProgrammeImport = z.infer<typeof applyProgrammeImportSchema>;
 export type ProgrammeImportReport = z.infer<typeof programmeImportReportSchema>;
 export type ProgrammeImport = z.infer<typeof programmeImportSchema>;
 
 const BASE = '/v1/projects/{projectId}/programme/imports';
-const problem = (description: string): ResponseContract => ({
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -80,6 +92,18 @@ export const createProgrammeImportRoute = defineRoute({
   summary: 'Open an import; the file is then attached to it as `text/plain`',
   tags: ['programme'],
   responses: { 201: stored, ...problems },
+});
+
+export const listProgrammeImportsRoute = defineRoute({
+  operationId: 'listProgrammeImports',
+  method: 'get',
+  path: BASE,
+  summary: 'The import the programme came from; only its file can be written back',
+  tags: ['programme'],
+  responses: {
+    200: { description: 'That import, or none.', schema: programmeImportListSchema },
+    ...problems,
+  },
 });
 
 export const getProgrammeImportRoute = defineRoute({
@@ -124,6 +148,7 @@ export const exportImportedProgrammeRoute = defineRoute({
 
 export const PROGRAMME_IMPORT_ROUTES = [
   createProgrammeImportRoute,
+  listProgrammeImportsRoute,
   getProgrammeImportRoute,
   applyProgrammeImportRoute,
   exportImportedProgrammeRoute,

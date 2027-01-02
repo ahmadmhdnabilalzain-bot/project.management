@@ -647,7 +647,7 @@ def tidy_bell(person: Person) -> None:
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
-    total = len(drawings) + len(submittals) + len(MEETINGS)
+    total = len(drawings) + len(submittals) + len(MEETINGS) + 1
     started = time.monotonic()
     done = 0
 
@@ -681,12 +681,21 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
 
     for row in MEETINGS:
         step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
+    step("programme", lambda: programme_program().add(people["manager"], DataError))
     for who, person in people.items():
         try:
             tidy_bell(person)
         except (DataError, urllib.error.URLError, TimeoutError, ConnectionError, KeyError) as error:
             failed.append(f"updates of the {who}: {error}")
     return failed
+
+
+def programme_program():
+    """scripts/demo/programme.py."""
+    spec = importlib.util.spec_from_file_location("demo_programme", Path(__file__).with_name("programme.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def progress_program():

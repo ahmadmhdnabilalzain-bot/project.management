@@ -7,6 +7,7 @@ import type {
   ApplyProgrammeImport,
   CreateProgrammeImport,
   ProgrammeImport,
+  ProgrammeImportList,
   ProgrammeImportReport,
 } from '@pm/contracts';
 import {
@@ -98,6 +99,18 @@ export class ProgrammeImportService {
       createdBy: caller.userId,
     });
     return toImport(row);
+  }
+
+  async list(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+  ): Promise<ProgrammeImportList> {
+    await this.deps.programmes.assertOwns(tx, caller, projectId);
+    // Only the import the programme came from can be written back, so only it is listed.
+    const id = await this.deps.imports.appliedImportId(tx, projectId);
+    const row = id === null ? null : await this.deps.imports.find(tx, projectId, id);
+    return { imports: row === null ? [] : [toImport(row)] };
   }
 
   async get(tx: TenantTransaction, projectId: string, id: string): Promise<ProgrammeImport> {

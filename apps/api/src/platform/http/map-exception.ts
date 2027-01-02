@@ -292,6 +292,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.programmeFileCannotHold]: 'Programme File Cannot Hold',
   [PROBLEM_CODES.programmeFileUnusable]: 'Programme File Unusable',
   [PROBLEM_CODES.programmeOwnerStands]: 'Programme Owner Still Stands',
+  [PROBLEM_CODES.programmeOfAnotherContractor]: 'Programme Of Another Contractor',
   [PROBLEM_CODES.baselineImportInvalid]: 'Programme File Has Faults',
   [PROBLEM_CODES.baselineImportFileUnusable]: 'Programme File Cannot Be Read',
   [PROBLEM_CODES.baselineImportCommitted]: 'Import Already Committed',

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
-import { programmeReceiptSchema, programmeSchema } from './schemas.js';
+import { defineRoute } from '../route-contract.js';
+import { programmeNodesSchema, programmeReceiptSchema, programmeSchema } from './schemas.js';
 
-const problem = (description: string): ResponseContract => ({
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -95,6 +95,18 @@ export const exportProgrammeMspRoute = fileRoute(
   'application/xml',
 );
 
+export const listProgrammeNodesRoute = defineRoute({
+  operationId: 'listProgrammeNodes',
+  method: 'get',
+  path: '/v1/projects/{projectId}/programme/nodes',
+  summary: 'The work breakdown of the project, for placing activities',
+  tags: ['programme'],
+  responses: {
+    200: { description: 'The nodes, parents before children.', schema: programmeNodesSchema },
+    ...readProblems,
+  },
+});
+
 const ownerChange = {
   method: 'post',
   tags: ['programme'],
@@ -124,6 +136,7 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 });
 
 export const PROGRAMME_ROUTES = [
+  listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
   changeProgrammeOwnerRoute,

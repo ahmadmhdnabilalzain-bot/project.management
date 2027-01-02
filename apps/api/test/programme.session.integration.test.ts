@@ -248,6 +248,20 @@ describe('the programme through a real session', () => {
     }
   });
 
+  it('gives a second main contractor neither the breakdown nor the programme, and says why', async () => {
+    const second = await signedIn('secondMain');
+    const answers = [
+      await second.request('GET', BASE),
+      await second.request('GET', `${BASE}/nodes`),
+      await second.request('GET', `${BASE}/export.xer`),
+    ];
+
+    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 404]);
+    expect(answers.map((a) => a.json<{ code: string }>().code)).toEqual(
+      Array<string>(3).fill('PROGRAMME_OF_ANOTHER_CONTRACTOR'),
+    );
+  });
+
   it.each([
     ['main', 200],
     ['consultant', 200],
@@ -258,6 +272,7 @@ describe('the programme through a real session', () => {
     const session = await signedIn(party);
     const xer = await session.request('GET', `${BASE}/export.xer`);
     const xml = await session.request('GET', `${BASE}/export.xml`);
+    expect((await session.request('GET', `${BASE}/nodes`)).statusCode).toBe(status);
     expect([xer.statusCode, xml.statusCode], xer.body).toEqual([status, status]);
     if (status !== 200) return;
     expect(xer.headers['content-disposition']).toBe('attachment; filename="programme.xer"');

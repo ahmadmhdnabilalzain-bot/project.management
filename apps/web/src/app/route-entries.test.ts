@@ -109,6 +109,7 @@ describe('route entries', () => {
       'org-chart',
       'payment-claim',
       'payment-claims',
+      'programme',
       'progress',
       'progress-import',
       'quality',

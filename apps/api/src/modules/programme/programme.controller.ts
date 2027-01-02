@@ -8,6 +8,8 @@ import {
   createProgrammeSchema,
   getProgrammeRoute,
   type Programme,
+  listProgrammeNodesRoute,
+  type ProgrammeNodes,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -35,6 +37,18 @@ export class ProgrammeController {
     @Inject(Database) private readonly database: Database,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
+
+  @Route(listProgrammeNodesRoute)
+  @RequirePermission('schedule:view', planResource)
+  async nodes(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<ProgrammeNodes> {
+    const caller = callerOf(request);
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => ({
+      nodes: await this.service.nodesFor(tx, caller, projectId),
+    }));
+  }
 
   @Route(getProgrammeRoute)
   @RequirePermission('schedule:view', planResource)
