@@ -3,7 +3,7 @@ import type {
   WorkflowRecordClass,
   ReviewDrafts,
   WorkflowDecisionOutcome,
-  StepDecisionBody,
+  ClauseReason,
 } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
@@ -102,8 +102,11 @@ export interface DraftsSeenContext {
 }
 
 /** A cycle ended in a return: the record waits for its author. */
-/** The fields of a decision only a submittal with an offer asks for (design M23 2.4). */
-export type DecisionAnswers = Pick<StepDecisionBody, 'clauseReasons' | 'acceptEqual'>;
+/** What only a submittal with an offer asks of a decision (design M23 2.4), as it is signed. */
+export interface DecisionAnswers {
+  readonly clauseReasons: readonly ClauseReason[];
+  readonly acceptEqual: boolean;
+}
 
 export interface DecisionTerms {
   readonly instanceId: string;

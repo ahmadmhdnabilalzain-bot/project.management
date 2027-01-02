@@ -164,9 +164,11 @@ export class StepDecisionService {
     const { outcome, resubmissionDueOn, stepId, actor, answers } = request;
     const module = this.dependencies.modules.forRecordType(state.recordType);
     if (module.recordTerms === undefined) {
-      const sent = Object.entries({ resubmissionDueOn, ...answers }).filter(
-        ([, value]) => value !== undefined,
-      );
+      const sent = Object.entries({
+        resubmissionDueOn: resubmissionDueOn !== undefined,
+        clauseReasons: answers !== undefined && answers.clauseReasons.length > 0,
+        acceptEqual: answers?.acceptEqual === true,
+      }).filter(([, given]) => given);
       if (sent.length === 0) return;
       throw new RequestValidationError(
         sent.map(([path]) => ({ path, message: 'NOT_ASKED_FOR_THIS_RECORD' })),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clauseReasonsSchema } from '../document-control/offers.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 import { decisionCommentSchema } from '../workflow/decision.js';
@@ -31,6 +32,9 @@ export const signatureChallengeRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
   resubmissionDueOn: z.iso.date().optional(),
+  /** What is answered about an offer, which the decision must then repeat. */
+  clauseReasons: clauseReasonsSchema.optional(),
+  acceptEqual: z.boolean().optional(),
 });
 export type SignatureChallengeRequest = z.infer<typeof signatureChallengeRequestSchema>;
 
@@ -49,6 +53,9 @@ export const signatureChallengeResponseSchema = z.object({
   comment: z.string().nullable(),
   /** The date fixed for sending the record again, which is part of what is signed. */
   resubmissionDueOn: z.iso.date().nullable(),
+  /** Present when answers about an offer are part of what is signed. */
+  clauseReasons: clauseReasonsSchema.optional(),
+  acceptEqual: z.boolean().optional(),
   /** The revision signed, for a record that has revisions. */
   revisionNo: z.int().nullable(),
   /** The record's title as signed, for a record that has one. */

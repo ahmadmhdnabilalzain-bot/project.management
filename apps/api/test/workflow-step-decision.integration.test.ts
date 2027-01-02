@@ -197,7 +197,10 @@ describe('deciding a step', () => {
     const open = await openStep();
 
     await expect(
-      approve(open.id, { rowVersion: open.rowVersion, answers: { acceptEqual: true } }),
+      approve(open.id, {
+        rowVersion: open.rowVersion,
+        answers: { clauseReasons: [], acceptEqual: true },
+      }),
     ).rejects.toMatchObject({ fieldErrors: [{ path: 'acceptEqual' }] });
     await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
       status: 'decided',

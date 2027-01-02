@@ -64,6 +64,7 @@ export class DecisionSigning {
         outcome: decision.outcome,
         commentSha256: decision.commentSha256,
         resubmissionDueOn: decision.resubmissionDueOn,
+        answers: decision.answers,
         permission: decision.permission,
         client: {
           // Only the browser session has a sign-in that can be raised (ADR-0011 D8).

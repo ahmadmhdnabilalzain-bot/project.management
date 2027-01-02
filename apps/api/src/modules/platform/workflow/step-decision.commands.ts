@@ -1,3 +1,4 @@
+import { decisionAnswers } from './decision-answers.js';
 import {
   decideWorkflowStepRoute,
   type DecisionSignature,
@@ -100,12 +101,10 @@ export class StepDecisionCommands {
     const actor = actorOf(principal, scope);
     const { decisions, idempotency, logger, signing } = this.dependencies;
     const { outcome, comment, signature, reviewDrafts, resubmissionDueOn } = parsed.data;
-    const { clauseReasons, acceptEqual } = parsed.data;
+    const answers = decisionAnswers(parsed.data);
     const terms = {
       ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
-      ...(clauseReasons === undefined && acceptEqual === undefined
-        ? {}
-        : { answers: { clauseReasons, acceptEqual } }),
+      ...(answers === undefined ? {} : { answers }),
     };
     const decision = {
       principal,
@@ -209,6 +208,7 @@ export class StepDecisionCommands {
         outcome,
         commentSha256: comment === undefined ? null : decisionComment(comment).sha256,
         resubmissionDueOn: decision.resubmissionDueOn,
+        answers: decision.answers,
         address: request.ip,
       },
       authentication,
