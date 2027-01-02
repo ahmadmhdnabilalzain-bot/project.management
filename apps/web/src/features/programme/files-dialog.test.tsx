@@ -23,6 +23,7 @@ const UNKNOWN_ENCODING: ProgrammeImport = {
     links: 0,
     refusal: 'FILE_ENCODING_UNKNOWN',
     faults: [],
+    warningsLeftOut: 0,
     warnings: [],
   },
 };
@@ -38,11 +39,12 @@ async function openFiles(
     apiClient: fake.client,
   });
   await userEvent.click(await screen.findByRole('button', { name: 'Files' }));
-  const applied = () =>
+  const options = () =>
     fake.call.mock.calls
       .filter(([route]) => route.operationId === applyProgrammeImportRoute.operationId)
-      .map(([, options]) => options?.body);
-  return { dialog: within(screen.getByRole('dialog', { name: 'Files' })), applied };
+      .map(([, sent]) => sent);
+  const applied = () => options().map((sent) => sent?.body);
+  return { dialog: within(screen.getByRole('dialog', { name: 'Files' })), applied, options };
 }
 
 afterEach(() => {
@@ -74,7 +76,14 @@ describe('the files of a programme', () => {
       importResult: {
         ...UNKNOWN_ENCODING,
         status: 'applied',
-        report: { activities: 2, links: 1, refusal: null, faults: [], warnings: [] },
+        report: {
+          activities: 2,
+          links: 1,
+          refusal: null,
+          faults: [],
+          warningsLeftOut: 0,
+          warnings: [],
+        },
       },
     });
     await userEvent.upload(
@@ -139,13 +148,21 @@ describe('the files of a programme', () => {
         links: 0,
         refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
         faults: [],
+        warningsLeftOut: 0,
         warnings: [{ code: 'ARABIC_NAME_LOST', ref: 'A10' }],
       },
     };
     const done: ProgrammeImport = {
       ...UNKNOWN_ENCODING,
       status: 'applied',
-      report: { activities: 2, links: 0, refusal: null, faults: [], warnings: [] },
+      report: {
+        activities: 2,
+        links: 0,
+        refusal: null,
+        faults: [],
+        warningsLeftOut: 0,
+        warnings: [],
+      },
     };
     const { dialog, applied } = await openFiles({ importResult: lost, discardResult: done });
     await userEvent.upload(
@@ -156,9 +173,9 @@ describe('the files of a programme', () => {
     expect(await dialog.findByRole('region', { name: 'Faults and warnings' })).toHaveTextContent(
       'The Arabic name would be lost: A10',
     );
-    expect(dialog.getByText(/would lose/)).toBeInTheDocument();
+    expect(dialog.getByText(/would remove activities/)).toBeInTheDocument();
 
-    await userEvent.click(dialog.getByRole('button', { name: 'Import and drop these values' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Import and accept these losses' }));
 
     await waitFor(() => {
       expect(
@@ -180,6 +197,7 @@ describe('the files of a programme', () => {
           links: 0,
           refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
           faults: [],
+          warningsLeftOut: 0,
           warnings,
         },
       },
@@ -195,6 +213,84 @@ describe('the files of a programme', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(40);
     expect(list).toHaveTextContent('The Arabic name would be lost: A39');
     expect(list).toHaveAttribute('tabindex', '0');
-    expect(dialog.getByRole('button', { name: 'Import and drop these values' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: 'Import and accept these losses' })).toBeVisible();
+  });
+
+  it('gives applying a file longer than an ordinary call', async () => {
+    const { dialog, options } = await openFiles({ importResult: UNKNOWN_ENCODING });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    await waitFor(() => {
+      expect(options().map((one) => one?.timeoutMs)).toEqual([120_000]);
+    });
+  });
+
+  it('says how many warnings it does not list', async () => {
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        report: {
+          activities: 0,
+          links: 0,
+          refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+          faults: [],
+          warnings: [{ code: 'ACTIVITY_REMOVED', ref: 'A10' }],
+          warningsLeftOut: 101,
+        },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    expect(await dialog.findByText('101 more warnings are not listed.')).toBeVisible();
+    expect(dialog.getByRole('region', { name: 'Faults and warnings' })).toHaveTextContent(
+      'The activity is not in the file and would be removed: A10',
+    );
+  });
+
+  it('draws a long list of warnings a part at a time, and all of it on request', async () => {
+    const warnings = Array.from({ length: 1201 }, (_, i) => ({
+      code: 'ARABIC_NAME_LOST' as const,
+      ref: `A${i}`,
+    }));
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        report: {
+          activities: 0,
+          links: 0,
+          refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+          faults: [],
+          warningsLeftOut: 0,
+          warnings,
+        },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    const list = await dialog.findByRole('region', { name: 'Faults and warnings' });
+    // Queried by tag: finding a thousand by role is slow.
+    const drawn = () => list.querySelectorAll('li').length;
+    expect(drawn()).toBe(500);
+    expect(dialog.getByText('Showing 500 of 1201 warnings')).toBeVisible();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Show more warnings' }));
+    expect(drawn()).toBe(1000);
+    await userEvent.click(dialog.getByRole('button', { name: 'Show more warnings' }));
+
+    expect(drawn()).toBe(1201);
+    expect(dialog.queryByRole('button', { name: 'Show more warnings' })).not.toBeInTheDocument();
+    expect(dialog.queryByText(/^Showing /)).not.toBeInTheDocument();
   });
 });
