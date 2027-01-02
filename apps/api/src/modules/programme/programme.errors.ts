@@ -30,6 +30,8 @@ export const PROGRAMME_REFUSALS = {
   ownerStands: { code: PROBLEM_CODES.programmeOwnerStands, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: 403 },
   notFound: { code: PROBLEM_CODES.notFound, status: 404 },
+  /** Still "not found": the code lets the screen say why instead of offering to start one. */
+  ofAnotherContractor: { code: PROBLEM_CODES.programmeOfAnotherContractor, status: 404 },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
 
 export type ProgrammeRefusal = keyof typeof PROGRAMME_REFUSALS;

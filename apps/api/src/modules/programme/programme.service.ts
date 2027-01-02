@@ -197,8 +197,28 @@ export class ProgrammeService {
     assertOwner(caller, row.ownerOrgId);
   }
 
+  /**
+   * Held to commit: the caller's company still owns the programme and it is the version the caller
+   * saw. Asked before stored content is compared with anything, so that no report can name it.
+   */
+  async assertCurrent(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    expectedVersion: number,
+  ): Promise<void> {
+    const row = await this.require(tx, projectId, 'update');
+    assertOwner(caller, row.ownerOrgId);
+    assertRowVersionMatches(expectedVersion, row.rowVersion);
+  }
+
   async nodes(tx: TenantTransaction, projectId: string) {
     return this.deps.repository.nodeNames(tx, projectId);
+  }
+
+  /** The activities as stored, for a caller that has already asserted who is asking. */
+  async activities(tx: TenantTransaction, projectId: string) {
+    return this.deps.repository.activities(tx, projectId);
   }
 
   async assertNode(tx: TenantTransaction, projectId: string, nodeId: string): Promise<void> {
@@ -288,6 +308,15 @@ export class ProgrammeService {
     return row;
   }
 
+  /** The breakdown of the project, closed to whoever may not read its programme. */
+  async nodesFor(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string) {
+    const row = await this.deps.repository.find(tx, projectId, 'share');
+    if (row !== null) {
+      await this.assertNotAnotherContractor(tx, caller, projectId, row.ownerOrgId);
+    }
+    return this.nodes(tx, projectId);
+  }
+
   /** A consultant or the developer reads it; a main contractor that does not own it may not. */
   private async assertNotAnotherContractor(
     tx: TenantTransaction,
@@ -297,7 +326,9 @@ export class ProgrammeService {
   ): Promise<void> {
     if (caller.orgId === ownerOrgId) return;
     const contractors = await this.deps.participants.mainContractors(tx, projectId);
-    if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
+    if (contractors.includes(caller.orgId)) {
+      throw new ProgrammeError('ofAnotherContractor', 'Another main contractor keeps it.');
+    }
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */

@@ -63,8 +63,10 @@ export function useImportFile(scope: ProjectScope, projectId: string) {
       readonly version: number;
       /** For an XER whose encoding the server could not tell. */
       readonly codePage?: ProgrammeCodePage | undefined;
+      /** The planner has seen what would be lost and accepts it. */
+      readonly discardUnmatched?: boolean;
     }): Promise<ProgrammeImport> => {
-      const { file, defaultWbsNodeId, version, codePage } = input;
+      const { file, defaultWbsNodeId, version, codePage, discardUnmatched } = input;
       const format = /\.xml$/i.test(file.name) ? 'xml' : 'xer';
       const operation = [file.name, file.size, file.lastModified, version, codePage ?? ''];
       setStep('sending');
@@ -101,9 +103,15 @@ export function useImportFile(scope: ProjectScope, projectId: string) {
           attachmentId: attached.id,
           defaultWbsNodeId,
           ...(codePage === undefined ? {} : { codePage }),
+          ...(discardUnmatched === true ? { discardUnmatched } : {}),
         },
         ifMatch: version,
-        idempotencyKey: keyFor(['apply', ...operation, defaultWbsNodeId]),
+        idempotencyKey: keyFor([
+          'apply',
+          ...operation,
+          defaultWbsNodeId,
+          discardUnmatched === true,
+        ]),
       });
       if (!('status' in applied.data && 'format' in applied.data)) {
         throw unexpectedAnswer(applyProgrammeImportRoute.operationId, applied.status);

@@ -40,6 +40,8 @@ export const programme = pgTable(
     lagCalendar: text('lag_calendar').notNull().default('predecessor'),
     projectFinish: date('project_finish'),
     rowVersion: integer('row_version').notNull().default(1),
+    /** The import that last replaced the content. */
+    appliedImportId: uuid('applied_import_id'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
