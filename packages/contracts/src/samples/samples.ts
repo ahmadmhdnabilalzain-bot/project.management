@@ -56,6 +56,8 @@ const sampleFields = z
     /** The sender says no photo shows a price. Needed to submit. */
     photosPriceFreeConfirmed: z.boolean().default(false),
     relatedMasSubmittalId: z.uuid().nullable().default(null),
+    /** The approved sample this one takes the place of, by its submittal. */
+    replacesSubmittalId: z.uuid().nullable().default(null),
     appliesProjectWide: z.boolean().default(false),
     usageLocationNodeIds: z.array(z.uuid()).max(MAX_SAMPLE_LOCATIONS).default([]),
   })
@@ -123,6 +125,7 @@ export const materialSampleSchema = z.object({
     testCertificateExpected: z.boolean(),
     photosPriceFreeConfirmed: z.boolean(),
     relatedMasSubmittalId: z.uuid().nullable(),
+    replacesSubmittalId: z.uuid().nullable(),
     appliesProjectWide: z.boolean(),
     usageLocationNodeIds: z.array(z.uuid()),
   }),
@@ -130,6 +133,8 @@ export const materialSampleSchema = z.object({
   names: z.object({
     responsibleOrganisation: nameSchema,
     usageLocations: z.array(placeSchema),
+    /** The reference of the approved sample this one is to replace. */
+    replaces: z.string().nullable(),
   }),
   actions: z.array(z.enum(SAMPLE_ACTIONS)),
   /** Oldest first. */
@@ -137,7 +142,7 @@ export const materialSampleSchema = z.object({
 });
 export type MaterialSample = z.infer<typeof materialSampleSchema>;
 
-const problem = (description: string) => ({
+export const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,

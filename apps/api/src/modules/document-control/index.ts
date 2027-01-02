@@ -16,7 +16,8 @@ export {
 } from './submittals/material-samples.port.js';
 export { SubmittalRepository, workingPartiesOf } from './submittals/submittal.repository.js';
 export { contextOf } from './submittals/submittal.controller.js';
-export { submittals } from './submittals/submittal.schema.js';
+export { submittalRevisions, submittals } from './submittals/submittal.schema.js';
+export { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 export { submittalAccess } from './submittals/submittal.access.js';
 export { submittalRouteResource } from './submittals/submittal.resource.js';
 export type { Submittal, SubmittalAccess, SubmittalCaller } from './submittals/submittal.model.js';

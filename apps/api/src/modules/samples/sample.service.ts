@@ -19,6 +19,13 @@ import {
   type SubmittalDraftService,
   type SubmittalRepository,
 } from '../document-control/index.js';
+import { approvedSampleNotCurrent } from './register/register.errors.js';
+import {
+  hasTaken,
+  lineOfDraft,
+  lineOfEntry,
+  type ReplacementReader,
+} from './register/replacement.js';
 import {
   badSampleReference,
   sampleClosed,
@@ -29,6 +36,7 @@ import {
 } from './sample.errors.js';
 import type { PartKey, SampleRepository } from './sample.repository.js';
 import { MAX_SAMPLE_LOG_ENTRIES } from '@pm/contracts';
+import { mayTakeThePlaceOf } from './domain/sample-rules.js';
 
 /** The states in which the physical sample may still be handed in. */
 const TAKES_LOG: ReadonlySet<Submittal['state']> = new Set(['draft', 'submitted', 'in_review']);
@@ -47,6 +55,7 @@ export interface SampleServiceDependencies {
   readonly drafts: Pick<SubmittalDraftService, 'createIn' | 'changeDraft' | 'viewIn'>;
   readonly submittals: Pick<SubmittalRepository, 'locationPath' | 'isWorkingParty' | 'find'>;
   readonly samples: SampleRepository;
+  readonly register: ReplacementReader;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
@@ -186,7 +195,7 @@ export class SampleService {
     fields: MaterialSampleFields,
     before: MaterialSample['sample'] | null,
   ): Promise<void> {
-    await this.checkReferences(tx, request, fields);
+    await this.checkReferences(tx, request, submittal, fields);
     const { samples, audit, clock } = this.dependencies;
     await samples.save(tx, this.key(request, submittal), fields, clock.now());
     await audit.record(tx, {
@@ -203,6 +212,7 @@ export class SampleService {
   private async checkReferences(
     tx: TenantTransaction,
     { projectId, access }: SampleRequest,
+    submittal: Submittal,
     fields: MaterialSampleFields,
   ): Promise<void> {
     const { submittals } = this.dependencies;
@@ -214,10 +224,40 @@ export class SampleService {
         throw badSampleReference('usageLocationNodeIds', 'location');
       }
     }
+    await this.checkReplaced(tx, access, submittal, fields);
     if (fields.relatedMasSubmittalId === null) return;
     const related = await submittals.find(tx, projectId, fields.relatedMasSubmittalId);
     if (related?.kind !== 'mas' || !access.mayView(related)) {
       throw badSampleReference('relatedMasSubmittalId', 'material submittal');
+    }
+  }
+
+  /** The approval this sample is to replace: one the caller can read, that stands, of its line. */
+  private async checkReplaced(
+    tx: TenantTransaction,
+    access: SubmittalAccess,
+    submittal: Submittal,
+    fields: MaterialSampleFields,
+  ): Promise<void> {
+    const { replacesSubmittalId } = fields;
+    if (replacesSubmittalId === null) return;
+    const own = await this.dependencies.register.findBySubmittal(tx, submittal.id);
+    if (await hasTaken(this.dependencies.register, tx, own, fields)) return;
+    const replaced = await this.dependencies.submittals.find(
+      tx,
+      submittal.projectId,
+      replacesSubmittalId,
+    );
+    const entry =
+      replaced?.kind === SAMPLE_KIND && access.mayView(replaced)
+        ? await this.dependencies.register.findBySubmittal(tx, replacesSubmittalId)
+        : null;
+    if (entry === null) throw badSampleReference('replacesSubmittalId', 'approved sample');
+    if (entry.status !== 'current') throw approvedSampleNotCurrent();
+    const { register } = this.dependencies;
+    const replacedLine = await lineOfEntry(register, tx, entry);
+    if (!mayTakeThePlaceOf(replacedLine, await lineOfDraft(register, tx, submittal, fields))) {
+      throw badSampleReference('replacesSubmittalId', 'approved sample');
     }
   }
 
@@ -235,10 +275,18 @@ export class SampleService {
       revisionNo: submittal.revisionNo,
       rowVersion: submittal.rowVersion,
       sample,
-      names: await samples.names(tx, sample),
+      names: {
+        ...(await samples.names(tx, sample)),
+        replaces: await this.replacedRef(tx, sample.replacesSubmittalId),
+      },
       actions: actionsOn(submittal, access),
       log: await samples.log(tx, submittal.revisionId),
     };
+  }
+
+  private async replacedRef(tx: TenantTransaction, id: string | null): Promise<string | null> {
+    if (id === null) return null;
+    return (await this.dependencies.register.findBySubmittal(tx, id))?.ref ?? null;
   }
 
   private inScope<T>(

@@ -317,6 +317,7 @@ export class SubmittalSubmitService {
       submittalId: draft.id,
       revisionId: draft.revisionId,
       ownerOrgId: draft.ownerOrgId,
+      disciplineCode: draft.disciplineCode,
       fileRoles: files.map((file) => file.role),
     });
   }

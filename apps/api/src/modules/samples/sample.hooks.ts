@@ -1,11 +1,25 @@
-/** What a sample adds to the steps of its submittal: the submit rules and the next revision. */
+/** What a sample adds to the steps of its submittal: the submit rules, the register, the next revision. */
 import { type MaterialSamples, noMaterialSamples } from '../document-control/index.js';
-import { mayAnswerFor, missingForSample } from './domain/sample-rules.js';
-import { submitterNotResponsible } from './sample.errors.js';
+import { mayAnswerFor, mayTakeThePlaceOf, missingForSample } from './domain/sample-rules.js';
+import { approvedSampleNotCurrent } from './register/register.errors.js';
+import {
+  hasTaken,
+  lineOfDraft,
+  lineOfEntry,
+  type ReplacementReader,
+  takesANewVersion,
+} from './register/replacement.js';
+import { badSampleReference, submitterNotResponsible } from './sample.errors.js';
+import type { SamplePublication } from './register/publication.js';
 import type { SampleRepository } from './sample.repository.js';
 import type { Clock } from '../../platform/events/clock.js';
 
-export function sampleHooks(samples: SampleRepository, clock: Clock): MaterialSamples {
+export function sampleHooks(
+  samples: SampleRepository,
+  publication: Pick<SamplePublication, 'publish' | 'endOnRejection'>,
+  register: ReplacementReader,
+  clock: Clock,
+): MaterialSamples {
   return {
     ...noMaterialSamples,
     async missingForSubmit(tx, draft) {
@@ -16,12 +30,24 @@ export function sampleHooks(samples: SampleRepository, clock: Clock): MaterialSa
       if (!mayAnswerFor(draft.ownerOrgId, { organisationId, recordOnly })) {
         throw submitterNotResponsible();
       }
+      const own = await register.findBySubmittal(tx, draft.submittalId);
+      if (own !== null && !takesANewVersion(own)) throw approvedSampleNotCurrent();
+      if (sample.replacesSubmittalId !== null && !(await hasTaken(register, tx, own, sample))) {
+        const replaced = await register.findBySubmittal(tx, sample.replacesSubmittalId);
+        if (replaced?.status !== 'current') throw approvedSampleNotCurrent();
+        const replacedLine = await lineOfEntry(register, tx, replaced);
+        if (!mayTakeThePlaceOf(replacedLine, await lineOfDraft(register, tx, draft, sample))) {
+          throw badSampleReference('replacesSubmittalId', 'approved sample');
+        }
+      }
       return missingForSample({
         ...sample,
         usageLocationCount: sample.usageLocationNodeIds.length,
         fileRoles: draft.fileRoles,
       });
     },
+    publishApproved: (tx, { submittalId }) => publication.publish(tx, submittalId),
+    approvalRejected: (tx, rejected) => publication.endOnRejection(tx, rejected),
     async revisionStarted(tx, started) {
       const previous = await samples.find(tx, started.previousRevisionId);
       if (previous === null) return;

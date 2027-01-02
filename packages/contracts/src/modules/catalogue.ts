@@ -225,7 +225,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     resources: ['approved_sample', 'material_check'],
-    recordTypes: [],
+    recordTypes: ['approved_sample'],
   },
   site: {
     kind: 'switchable',

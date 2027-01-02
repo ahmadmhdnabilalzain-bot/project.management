@@ -312,6 +312,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.sessionKeyUnavailable]: 'Session Key Unavailable',
   [PROBLEM_CODES.loginBusy]: 'Login Busy',
   SAMPLE_SUBMITTER_NOT_RESPONSIBLE: 'The sender does not answer for this material',
+  APPROVED_SAMPLE_NOT_CURRENT: 'The approval no longer stands',
 };
 
 const GENERIC_SERVER_DETAIL =

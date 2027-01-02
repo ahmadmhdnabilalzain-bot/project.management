@@ -279,15 +279,22 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
-    await this.settle(
-      tx,
-      event,
-      stateAfterEngine({
-        status: 'awaiting_resubmission',
-        closeOutcome: null,
-        decisiveOutcome: event.outcome,
-      }),
-    );
+    const state = stateAfterEngine({
+      status: 'awaiting_resubmission',
+      closeOutcome: null,
+      decisiveOutcome: event.outcome,
+    });
+    await this.settle(tx, event, state);
+    if (state === 'rejected') await this.endSampleApproval(tx, event);
+  }
+
+  private async endSampleApproval(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
+    const submittalId = event.record.id;
+    if ((await this.current(tx, submittalId)).kind !== SAMPLE) return;
+    const userId = event.decisions.findLast((decision) => decision.outcome === 'rejected')?.actorId;
+    if (userId == null)
+      throw new Error(`Nobody is named as rejecting the submittal ${submittalId}.`);
+    await this.samples.approvalRejected(tx, { submittalId, userId });
   }
 
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {

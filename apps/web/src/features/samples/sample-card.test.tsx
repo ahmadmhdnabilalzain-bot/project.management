@@ -54,12 +54,14 @@ const SAMPLE: MaterialSample = {
     testCertificateExpected: false,
     photosPriceFreeConfirmed: true,
     relatedMasSubmittalId: null,
+    replacesSubmittalId: null,
     appliesProjectWide: false,
     usageLocationNodeIds: [PLACE],
   },
   names: {
     responsibleOrganisation: { nameEn: 'Gulf Build', nameAr: null },
     usageLocations: [{ id: PLACE, code: 'TA', nameEn: 'Tower A', nameAr: null }],
+    replaces: null,
   },
   actions: ['edit', 'log'],
   log: [],
@@ -100,6 +102,17 @@ describe('the sample on a submittal', () => {
     expect(within(shown).getByText('Tower A')).toBeInTheDocument();
     expect(within(shown).getByText('Confirmed free of prices')).toBeInTheDocument();
     expect(within(shown).getByText('Nothing handed in yet.')).toBeInTheDocument();
+  });
+
+  it('tells_the_reviewer_which_approval_it_replaces', async () => {
+    await open({
+      records: [DRAFT],
+      sample: { ...SAMPLE, names: { ...SAMPLE.names, replaces: 'SUB-AAA1-0003' } },
+    });
+    const shown = await card();
+
+    expect(await within(shown).findByText('Replaces approval')).toBeInTheDocument();
+    expect(within(shown).getByText('SUB-AAA1-0003')).toBeInTheDocument();
   });
 
   it('offers_a_reviewer_nothing_to_change', async () => {

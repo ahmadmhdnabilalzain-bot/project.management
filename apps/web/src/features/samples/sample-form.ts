@@ -44,6 +44,7 @@ export type SampleValues = Readonly<Record<SampleTextField, string>> & {
   readonly usageLocationNodeIds: readonly string[];
   /** Kept as the record has it: this form does not offer it. */
   readonly relatedMasSubmittalId: string | null;
+  readonly replacesSubmittalId: string | null;
 };
 
 export function valuesOf(saved: MaterialSample['sample'] | undefined): SampleValues {
@@ -65,6 +66,7 @@ export function valuesOf(saved: MaterialSample['sample'] | undefined): SampleVal
     appliesProjectWide: saved?.appliesProjectWide ?? false,
     usageLocationNodeIds: saved?.usageLocationNodeIds ?? [],
     relatedMasSubmittalId: saved?.relatedMasSubmittalId ?? null,
+    replacesSubmittalId: saved?.replacesSubmittalId ?? null,
   };
 }
 
@@ -109,6 +111,7 @@ export function checkSample(
     // Places are not kept beside "the whole project".
     usageLocationNodeIds: values.appliesProjectWide ? [] : values.usageLocationNodeIds,
     relatedMasSubmittalId: values.relatedMasSubmittalId,
+    replacesSubmittalId: values.replacesSubmittalId,
   });
   if (result.success) return { body: result.data };
   const errors: SampleErrors = {};

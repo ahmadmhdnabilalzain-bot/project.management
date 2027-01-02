@@ -23,7 +23,7 @@ import {
 import { makeCopy } from '../support/made-copies.js';
 
 /** A second contractor on the project, which holds nothing of the first. */
-const OTHER_CONTRACTOR = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
+export const OTHER_CONTRACTOR = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
@@ -185,7 +185,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-export type Command = 'submit' | 'recall' | 'withdraw' | 'revisions';
+export type Command = 'submit' | 'recall' | 'withdraw' | 'revisions' | 'discard-revision';
 
 /** Runs a command on the version this person reads now, unless another is given. */
 export async function command(who: Person, id: string, verb: Command, options: Sent = {}) {

@@ -6,6 +6,7 @@ import {
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
   recallSubmittalRoute,
+  discardSubmittalRevisionRoute,
   startSubmittalRevisionRoute,
   submitSubmittalRoute,
   updateSubmittalRoute,
@@ -179,6 +180,7 @@ const COMMANDS = {
   recall: recallSubmittalRoute,
   withdraw: withdrawSubmittalRoute,
   startRevision: startSubmittalRevisionRoute,
+  discardRevision: discardSubmittalRevisionRoute,
 } as const;
 export type SubmittalCommand = keyof typeof COMMANDS;
 

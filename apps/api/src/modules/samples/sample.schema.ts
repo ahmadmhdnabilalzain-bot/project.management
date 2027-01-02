@@ -94,6 +94,7 @@ export const sampleRevisionDetails = pgTable(
     testCertificateExpected: boolean('test_certificate_expected').notNull(),
     photosPriceFreeConfirmed: boolean('photos_price_free_confirmed').notNull(),
     relatedMasSubmittalId: uuid('related_mas_submittal_id'),
+    replacesSubmittalId: uuid('replaces_submittal_id'),
     appliesProjectWide: boolean('applies_project_wide').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -107,6 +108,11 @@ export const sampleRevisionDetails = pgTable(
     foreignKey({
       name: 'sample_revision_details_mas_fk',
       columns: [table.tenantId, table.projectId, table.relatedMasSubmittalId],
+      foreignColumns: [submittals.tenantId, submittals.projectId, submittals.id],
+    }),
+    foreignKey({
+      name: 'sample_revision_details_replaces_fk',
+      columns: [table.tenantId, table.projectId, table.replacesSubmittalId],
       foreignColumns: [submittals.tenantId, submittals.projectId, submittals.id],
     }),
     check(

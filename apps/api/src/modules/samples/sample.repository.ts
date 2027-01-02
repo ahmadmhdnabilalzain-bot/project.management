@@ -51,6 +51,7 @@ const detailsOf = (fields: MaterialSampleFields) => ({
   testCertificateExpected: fields.testCertificateExpected,
   photosPriceFreeConfirmed: fields.photosPriceFreeConfirmed,
   relatedMasSubmittalId: fields.relatedMasSubmittalId,
+  replacesSubmittalId: fields.replacesSubmittalId,
   appliesProjectWide: fields.appliesProjectWide,
 });
 
@@ -73,6 +74,7 @@ const fieldsOf = (
   testCertificateExpected: row.testCertificateExpected,
   photosPriceFreeConfirmed: row.photosPriceFreeConfirmed,
   relatedMasSubmittalId: row.relatedMasSubmittalId,
+  replacesSubmittalId: row.replacesSubmittalId,
   appliesProjectWide: row.appliesProjectWide,
   usageLocationNodeIds,
 });
@@ -165,7 +167,7 @@ export class SampleRepository {
   async names(
     tx: TenantTransaction,
     sample: MaterialSample['sample'],
-  ): Promise<MaterialSample['names']> {
+  ): Promise<Omit<MaterialSample['names'], 'replaces'>> {
     const [company] = await tx
       .select(companyColumns)
       .from(organisations)

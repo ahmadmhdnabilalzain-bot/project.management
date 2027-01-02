@@ -16,6 +16,7 @@ import {
   removeSubmittalFileRoute,
   setSubmittalFileRequestSchema,
   setSubmittalFileRoute,
+  discardSubmittalRevisionRoute,
   startSubmittalRevisionRoute,
   submitSubmittalRoute,
   type SetSubmittalFileRequest,
@@ -315,6 +316,20 @@ export class SubmittalController {
   ): Promise<SubmittalDetail> {
     const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
     return answer(reply, await this.commands.withdraw(target));
+  }
+
+  @Route(discardSubmittalRevisionRoute)
+  @RequirePermission('submittal:edit', submittalRouteResource('submittal:edit'))
+  async discardRevision(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
+    return answer(reply, await this.commands.discardRevision(target));
   }
 
   @Route(askForSubmittalDocumentsAgainRoute)

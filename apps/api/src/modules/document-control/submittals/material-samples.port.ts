@@ -7,6 +7,7 @@ export interface SampleUnderSubmit {
   readonly submittalId: string;
   readonly revisionId: string;
   readonly ownerOrgId: string;
+  readonly disciplineCode: string | null;
   /** The roles of the uploaded, named files of the revision. */
   readonly fileRoles: readonly string[];
 }
@@ -40,6 +41,15 @@ export interface MaterialSamples {
     tx: TenantTransaction,
     sample: { readonly submittalId: string; readonly instanceId: string; readonly cycle: number },
   ): Promise<void>;
+
+  /**
+   * Called in the decision's transaction when a `material_sample` is rejected: an approval given to
+   * an earlier revision ends with it. Nothing happens to a sample never approved.
+   */
+  approvalRejected(
+    tx: TenantTransaction,
+    rejected: { readonly submittalId: string; readonly userId: string },
+  ): Promise<void>;
 }
 
 /** With the module off, or nothing registered, a sample is an ordinary submittal. */
@@ -47,6 +57,7 @@ export const noMaterialSamples: MaterialSamples = {
   missingForSubmit: () => Promise.resolve([]),
   revisionStarted: () => Promise.resolve(),
   publishApproved: () => Promise.resolve(),
+  approvalRejected: () => Promise.resolve(),
 };
 
 /** Where the samples module plugs itself in; document control never imports it. */
@@ -73,6 +84,13 @@ export class MaterialSamplesRegistry implements MaterialSamples {
     sample: { readonly submittalId: string; readonly instanceId: string; readonly cycle: number },
   ): Promise<void> {
     return this.registered.publishApproved(tx, sample);
+  }
+
+  approvalRejected(
+    tx: TenantTransaction,
+    rejected: { readonly submittalId: string; readonly userId: string },
+  ): Promise<void> {
+    return this.registered.approvalRejected(tx, rejected);
   }
 }
 

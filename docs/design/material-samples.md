@@ -232,6 +232,8 @@ Photos are attachment links on this row (a WSH parent, so an ordinary link), rol
 | Everyone else, **including the client side, before approval and for anything unpublished** | Nothing of the submittal. `404 NOT_FOUND` for `/material-samples/{submittalId}`, its revisions and its files |
 | Record-only parties | Nothing (L-040) |
 
+**Ruling (leader).** The register is readable by every company active on the project, without limit by trade or place; the sample's submittal keeps its own walls. A suspended company reads and writes nothing.
+
 Because the register is WSH, the isolation inside one project is the policy service and one shared predicate per table (`visibleApprovedSamples`, `visibleMaterialChecks`), used by every list, detail, facet, search, export and widget path, with a generated test per route (the pattern of the quality design §2.2). The predicate here is the permission and the project: the register is meant to be seen by the whole project.
 
 ### 2.8 Policies (sketch, the tenancy slice owns the exact text)
@@ -276,7 +278,7 @@ The kind-flagged `onClosed` hook of document control (§4.4) calls `MaterialSamp
 6. If the submittal has `replaces_submittal_id`, applies the supersession of section 3.3 in the same transaction.
 7. Opens the work items of section 6.4, writes the audit events, and publishes `approved_sample.published.v1` (E-11 `submittal.approved.v1` with `kind = 'material_sample'` is produced by document control as usual).
 
-For a **rejected (D)**, **returned (C)** or **withdrawn** outcome nothing is published, and the register is unchanged. A rejected later revision of an already approved sample does **not** unapprove it: the earlier version stays current until the consultant withdraws it. If any step fails, the engine decision rolls back (ADR-0014).
+For a **rejected (D)**, **returned (C)** or **withdrawn** outcome nothing is published, and the register is unchanged. **A later rejection ends the approval** (leader's ruling). After A or B a material sample takes a new revision. Until that revision is answered, and when it is sent back (C), the earlier approval stands. When it is approved, it becomes the next version, and its places, system, category and responsible company replace those of the entry. When it is rejected (D), the entry becomes `withdrawn` with no typed reason (`ended_by_revision_id` names the rejected revision, and the API says `endedByRejection`); a still later approval makes it `current` again. A draft opened after an approval is thrown away with `POST /submittals/{id}/discard-revision`; a submittal once approved is never withdrawn. A sample superseded by another, or withdrawn by the consultant, takes no further revision into review. If any step fails, the engine decision rolls back (ADR-0014).
 
 ### 3.3 Register status, replacement and withdrawal
 
@@ -551,7 +553,7 @@ Every slice runs T-common of document control §8: the registry lists each new t
 | AC-MS-5 | **Client sees approved.** After approval, the developer representative, PMC and cost consultant see the sample through the register: facts, specification section, approval date, outcome and letter, conditions, seal tag, custody, areas and the published photos. A rejected or returned revision publishes nothing |
 | AC-MS-6 | **Stable reference.** A sample approved at revision 0 and again at revision 1 keeps its `ref` and label. The card shows two versions, each with its facts, conditions and published photos, and version 1's publication links are unchanged |
 | AC-MS-7 | **Replacement.** A new sample with `replacesSubmittalId` leaves the old register row `current` until the new one is approved, then `superseded` in the same transaction, written only by the port. A replacement of a non-current sample is `APPROVED_SAMPLE_NOT_CURRENT`. A rejected or withdrawn replacement leaves the old sample `current`. Scanning the old label shows "Superseded by" |
-| AC-MS-8 | **Later rejection does not unapprove.** A rejected revision 1 of an approved sample leaves version 1 current and publishes nothing |
+| AC-MS-8 | **A later rejection ends the approval.** A rejected later revision of an approved sample leaves the entry no longer current and publishes nothing. Owed: built with revising after an approval (section 12.5) |
 | AC-MS-9 | **Seal tag.** The consultant records the tag once per version. A second attempt is `SEAL_TAG_ALREADY_RECORDED`. A contractor gets `403` |
 | AC-MS-10 | **Custody.** Events append with a place. Concurrent events get distinct `seq`. The cache equals the last event (drift test, and a mutation check that removes the cache update). An event after `disposed` is `CUSTODY_CLOSED`. UPDATE and DELETE are refused for every role |
 | AC-MS-11 | **Gallery filters and facets.** Filters return the right rows. Facet counts equal the rows the caller may see, and no unpublished sample is counted (aggregate-leak test with a pending sample in the project) |
@@ -766,3 +768,10 @@ MS-3 and MS-4 can run in parallel after MS-2. MS-5 cannot ship before the deviat
 - **Practice is not independently verified.** The workflow (sample submitted, approved, tagged, kept on a board, later compared on site) follows the owner's words in L-050 and L-045, spec 02 §5.3 and PR #69 and #83. This design makes no regulatory claim and cites no UAE standard.
 - **Changes since the first revision of this PR.** (1) Uses PR #69's kind `material_sample` and photo roles, and the submittal's own `ref`, instead of kind `sample`, its own scheme and its own roles. (2) The WSH register is kept as a **deliberate publication** with an allow-list and insert-only, audited publication links, and the generic grant hook is not used. (3) A mismatch is PR #83's `sample_mismatch` deviation raised at once, and consultant triage, the no-action dismissal, the void, the fallback, `Ncrs.raiseFromObservation`, `MIR_SAMPLE_MISMATCH`, `sample_delivery_checks` and widget W43 are removed.
 - **Names.** Event ids, the `MCK` prefix and W42 are proposals to confirm against the integration map and PARTIES. W42 does not collide with PR #76 (W01 to W39) or PR #83 (W40, W41).
+
+### 12.5 Owed after the register slice
+
+- **An ended approval that had replaced another.** The replaced entry stays `superseded`; the rejection does not bring it back.
+- **Saying so on the screen.** The register screens show the withdrawal without the words "a later revision was rejected" until they read `endedByRejection`.
+- **Overlap warning** (section 3.3). Submit does not yet name the current approvals that overlap.
+- **A narrower later replacement.** Two replacements of one approval, approved one after the other, leave only the later one current. If the later one applies to fewer places than the one then standing, both stay current, because no place may lose its approval.

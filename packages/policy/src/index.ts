@@ -73,6 +73,7 @@ export {
   type StageFamily,
   stageAllows,
 } from './stage-gate.js';
+export { isWithinPrefix } from './location.js';
 export {
   CHAT_CLIENT_PARTY_TYPES,
   CHAT_CONSULTANT_PARTY_TYPES,
