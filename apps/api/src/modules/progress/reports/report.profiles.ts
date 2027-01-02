@@ -68,7 +68,8 @@ const PROFILES: readonly ReportProfile[] = [
       ...PROGRESS,
       ...SITE,
     ],
-    requiredFields: [...ALWAYS_REQUIRED, 'project.plot_number', 'project.permit_reference'],
+    // Plot number and permit reference join when a project can hold them (M04-9a).
+    requiredFields: ALWAYS_REQUIRED,
   },
 ];
 

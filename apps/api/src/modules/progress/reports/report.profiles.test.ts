@@ -67,14 +67,22 @@ describe('what a profile cannot fill from the sealed snapshot', () => {
     );
   });
 
-  it('requires of the Dubai Municipality report a plot and a permit the platform does not hold', () => {
-    const dubai = profileOf('dxb.dm.periodic_inspection', 1);
+  it('requires of no profile a field the platform has no way to fill', () => {
+    for (const key of REPORT_PROFILES) {
+      const missing = missingFields(profileOf(key), snapshot());
 
-    expect(missingFields(dubai, snapshot())).toEqual(
-      expect.arrayContaining([
-        { field: 'project.plot_number', required: true },
-        { field: 'project.permit_reference', required: true },
-      ]),
+      expect(
+        missing.filter(({ required }) => required),
+        key,
+      ).toEqual([]);
+    }
+  });
+
+  it('lists the plot and permit the Dubai Municipality report cannot fill yet', () => {
+    const dubai = profileOf('dxb.dm.periodic_inspection');
+
+    expect(keys(missingFields(dubai, snapshot()))).toEqual(
+      expect.arrayContaining(['project.plot_number', 'project.permit_reference']),
     );
   });
 

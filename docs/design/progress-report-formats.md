@@ -24,9 +24,8 @@ third entry, never a code branch.
 | `sections` | Ordered list of sections, each an ordered list of field keys from one fixed union |
 | `requiredFields` | Field keys that must have a value before the report can be issued (AC-17) |
 
-`signers` and `frequencyDays` join a profile with the slices that read them (M04-8c and the
-reminder of §6.1); M04-8a holds nothing that no code reads. A profile's layout is a flat ordered
-list of field keys until a writer needs sections.
+M04-8a holds nothing that no code reads. A profile's layout is a flat ordered list of field keys
+until a writer needs sections.
 
 Profiles are constants beside the module until they move into a rule pack (ADR-0006). The field
 union is a contract type, so a profile cannot name a field the loader does not know.
