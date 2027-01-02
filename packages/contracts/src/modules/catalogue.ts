@@ -64,6 +64,7 @@ export const PRODUCT_MODULES = {
     requires: [],
     resources: ['authority_inspection', 'noc'],
     recordTypes: [
+      'authority_charge',
       'authority_inspection',
       'authority_inspection_action',
       'authority_penalty',

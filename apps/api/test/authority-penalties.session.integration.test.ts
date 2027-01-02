@@ -4,6 +4,8 @@
  * and its amount answers only the client, the host and the penalised company.
  */
 import {
+  authorityChargeListSchema,
+  type AuthorityChargeList,
   authorityPenaltyAmountSchema,
   authorityPenaltyListSchema,
   type AuthorityPenalty,
@@ -16,7 +18,8 @@ import {
   participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuthorityChargeRepository } from '../src/modules/authority-approvals/charges/charge.repository.js';
 import { amountParties } from '../src/modules/authority-approvals/domain/penalty-parties.js';
 import { penaltyAmountReadersConsumer } from '../src/modules/authority-approvals/penalties/amount-readers.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -129,6 +132,17 @@ const headers = (version?: number) => ({
   ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
 });
 
+/** One session for each person, as a browser keeps it: every new sign-in counts against the limit. */
+const sessions = new Map<string, Promise<Browser>>();
+function signedIn({ subject }: Person): Promise<Browser> {
+  const held = sessions.get(subject);
+  if (held !== undefined) return held;
+  const browser = new Browser(app);
+  const opened = browser.signIn(subject).then(() => browser);
+  sessions.set(subject, opened);
+  return opened;
+}
+
 async function send(
   person: Person,
   method: 'POST' | 'PUT' | 'GET',
@@ -136,8 +150,7 @@ async function send(
   body?: object,
   version?: number,
 ) {
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
+  const browser = await signedIn(person);
   return method === 'GET'
     ? browser.request('GET', `${BASE}${url}`)
     : browser.request(method, `${BASE}${url}`, headers(version), undefined, body);
@@ -696,6 +709,203 @@ describe('a company that becomes active after the amount was typed', () => {
 
     await activate(enabling);
     expect(await status(amountOf(client, penalty.id))).toBe(200);
+  });
+});
+
+describe('the fees a company paid for a visit', () => {
+  const url = (visitId: string) => `/authority-inspections/${visitId}/charges`;
+  const put = (
+    person: Person,
+    visitId: string,
+    body: object,
+    kind = 'inspection_fee',
+    version?: number,
+  ) => send(person, 'PUT', `${url(visitId)}/${kind}`, body, version);
+  const fee = (overrides: object = {}) => ({ amountMinor: AMOUNT, currency: 'AED', ...overrides });
+
+  async function listed(person: Person, visitId: string): Promise<AuthorityChargeList> {
+    const got = await send(person, 'GET', url(visitId));
+    expect(got.statusCode, got.body).toBe(200);
+    return authorityChargeListSchema.parse(JSON.parse(got.body));
+  }
+
+  it('is typed and read by the company that paid, and by nobody else', async () => {
+    const visitId = await decidedVisit();
+    expect(await status(put(liaison, visitId, fee({ receiptNo: 'R-1' })))).toBe(200);
+
+    expect((await listed(manager, visitId)).items).toMatchObject([
+      { kind: 'inspection_fee', amountMinor: AMOUNT, receiptNo: 'R-1', reimbursable: false },
+    ]);
+    // Another company with the same permission learns nothing, and keeps its own beside it.
+    for (const other of [rival, client, consultant]) {
+      const got = await listed(other, visitId);
+      expect(got.items, nameOf(other)).toEqual([]);
+    }
+    expect(await status(put(rival, visitId, fee({ amountMinor: 100, receiptNo: 'R-1' })))).toBe(
+      200,
+    );
+    expect((await listed(rival, visitId)).items).toHaveLength(1);
+    expect((await listed(liaison, visitId)).items[0]?.amountMinor).toBe(AMOUNT);
+  });
+
+  it('is corrected by typing it again', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    await ok(
+      put(manager, visitId, fee({ amountMinor: 500, reimbursable: true }), 'inspection_fee', 1),
+    );
+    expect((await listed(liaison, visitId)).items).toMatchObject([
+      { amountMinor: 500, reimbursable: true },
+    ]);
+  });
+
+  it('is not overwritten by a colleague who has not seen it', async () => {
+    const visitId = await decidedVisit();
+    expect(await code(put(liaison, visitId, fee(), 'inspection_fee', 1))).toEqual([
+      409,
+      'STALE_VERSION',
+    ]);
+    await ok(put(liaison, visitId, fee()));
+    expect(await status(put(manager, visitId, fee({ amountMinor: 500 })))).toBe(428);
+    await ok(put(manager, visitId, fee({ amountMinor: 500 }), 'inspection_fee', 1));
+    expect(
+      await code(put(liaison, visitId, fee({ amountMinor: 900 }), 'inspection_fee', 1)),
+    ).toEqual([409, 'STALE_VERSION']);
+    expect((await listed(liaison, visitId)).items).toMatchObject([
+      { amountMinor: 500, rowVersion: 2 },
+    ]);
+  });
+
+  /** Runs both writes so that each has read the fees before either of them writes. */
+  async function atOnce<T>(writes: () => Promise<T>[]): Promise<T[]> {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own instance below
+    const read = AuthorityChargeRepository.prototype.list;
+    let waiting = 2;
+    let release = (): void => undefined;
+    const bothHaveRead = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi
+      .spyOn(AuthorityChargeRepository.prototype, 'list')
+      .mockImplementation(async function (this: AuthorityChargeRepository, ...args) {
+        const rows = await read.apply(this, args);
+        if (waiting > 0) {
+          waiting -= 1;
+          if (waiting === 0) release();
+          await bothHaveRead;
+        }
+        return rows;
+      });
+    try {
+      return await Promise.all(writes());
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('takes one of two corrections made at once, and refuses the other as stale', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    const both = await atOnce(() =>
+      [500, 900].map((amountMinor) =>
+        code(put(liaison, visitId, fee({ amountMinor }), 'inspection_fee', 1)),
+      ),
+    );
+    expect(both.map(([answer]) => answer).sort()).toEqual([200, 409]);
+    expect(both.find(([answer]) => answer === 409)?.[1]).toBe('STALE_VERSION');
+    expect((await listed(liaison, visitId)).items).toMatchObject([{ rowVersion: 2 }]);
+  });
+
+  it('takes one of two first entries made at once, and refuses the other as stale', async () => {
+    const visitId = await decidedVisit();
+    const both = await atOnce(() =>
+      [liaison, manager].map((person) => code(put(person, visitId, fee()))),
+    );
+    expect(both.map(([answer]) => answer).sort()).toEqual([200, 409]);
+    expect(both.find(([answer]) => answer === 409)?.[1]).toBe('STALE_VERSION');
+    expect((await listed(liaison, visitId)).items).toHaveLength(1);
+  });
+
+  it('says who may type one, and refuses everybody else', async () => {
+    const visitId = await decidedVisit();
+    expect((await listed(liaison, visitId)).mayRecord).toBe(true);
+    // Reads fees but does not edit the register.
+    expect((await listed(client, visitId)).mayRecord).toBe(false);
+    expect(await status(put(client, visitId, fee()))).toBe(403);
+    expect(await status(put(consultant, visitId, fee()))).toBe(403);
+    // No `noc:view_fee` at all: the fees are not there for them.
+    const engineer = await seatsOn(run, TENANT).colleague(PROJECT, liaison, 'site_engineer');
+    await seatAs(engineer, 'site_engineer');
+    expect(await status(send(engineer, 'GET', url(visitId)))).toBe(404);
+    expect(await status(put(engineer, visitId, fee()))).toBe(404);
+  });
+
+  it('is not shown to somebody who reads the register but not its fees', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    // A document controller holds `noc:view` and no `noc:view_fee`.
+    const controller = await seatsOn(run, TENANT).colleague(PROJECT, liaison, 'site_engineer');
+    await seatAs(controller, 'contractor_document_controller');
+    expect(await status(send(controller, 'GET', '/authority-requirements'))).toBe(200);
+    expect(await status(send(controller, 'GET', url(visitId)))).toBe(403);
+    expect(await status(put(controller, visitId, fee()))).toBe(403);
+  });
+
+  it('may be corrected in the database, column by column, and never deleted', async () => {
+    const { rows } = await run(
+      `select has_table_privilege('pm_app', 'authority_charges', 'DELETE') as deletes,
+              has_table_privilege('pm_app', 'authority_charges', 'UPDATE') as updates,
+              (select array_agg(attname::text order by attname::text) from pg_attribute
+                where attrelid = 'authority_charges'::regclass and attnum > 0 and not attisdropped
+                  and has_column_privilege('pm_app', attrelid, attnum, 'UPDATE')) as columns`,
+    );
+    expect(rows).toEqual([
+      {
+        deletes: false,
+        updates: false,
+        columns: [
+          'amount_minor',
+          'currency',
+          'paid_on',
+          'receipt_no',
+          'reimbursable',
+          'updated_at',
+          'updated_by',
+        ],
+      },
+    ]);
+  });
+
+  it('refuses a visit that is not there, a date to come and a receipt used before', async () => {
+    const visitId = await decidedVisit();
+    expect(await status(put(liaison, randomUUID(), fee()))).toBe(404);
+    expect(await status(send(liaison, 'GET', url(randomUUID())))).toBe(404);
+    expect(await status(put(stranger, visitId, fee()))).toBe(404);
+    expect(await status(put(liaison, visitId, fee(), 'fine'))).toBe(400);
+    expect(await status(put(liaison, visitId, fee({ paidOn: '2099-01-01' })))).toBe(400);
+    await ok(put(liaison, visitId, fee({ receiptNo: 'R-TWICE' })));
+    const again = await put(liaison, visitId, fee({ receiptNo: 'R-TWICE' }), 'late_request_fee');
+    expect(again.statusCode, again.body).toBe(422);
+  });
+
+  it('keeps the amount out of the audit log', async () => {
+    const visitId = await decidedVisit();
+    // The log stores a hash only, so what it is handed is what has to be clean.
+    const record = vi.spyOn(AuditWriter.prototype, 'record');
+    await ok(put(liaison, visitId, fee()));
+    await ok(put(liaison, visitId, fee({ amountMinor: AMOUNT + 1 }), 'inspection_fee', 1));
+    const handed = record.mock.calls
+      .map(([, entry]) => entry)
+      .filter((e) => e.recordId === visitId);
+    record.mockRestore();
+    expect(handed.map((entry) => entry.action)).toContain('authority_charge.recorded');
+    expect(JSON.stringify(handed)).not.toContain(String(AMOUNT));
+    expect(JSON.stringify(handed)).not.toContain(String(AMOUNT + 1));
+    const { rows } = await run(
+      `select row_to_json(a)::text as line from audit_event a where record_id = $1`,
+      [visitId],
+    );
+    const lines = (rows as { line: string }[]).map((row) => row.line).join('\n');
+    expect(lines).toContain('authority_charge.recorded');
+    expect(lines).not.toContain(String(AMOUNT));
   });
 });
 
