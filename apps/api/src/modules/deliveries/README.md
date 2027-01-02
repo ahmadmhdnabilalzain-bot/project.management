@@ -10,18 +10,18 @@ recording company, holder and approved material.
 
 ## Where to look
 
-| File                      | Holds                                                    |
-| ------------------------- | -------------------------------------------------------- |
-| `delivery.access.ts`      | Who reads which deliveries, and who writes               |
-| `delivery.service.ts`     | The rules of recording, receiving and cancelling         |
-| `delivery.views.ts`       | The shapes a screen reads and the rows a request becomes |
-| `delivery.repository.ts`  | Storage, narrowed by the reader's scope                  |
-| `delivery.controller.ts`  | The routes, idempotency and versions                     |
-| `delivery.attachments.ts` | The photo of the note and of the goods                   |
-| `line-inspection.service.ts` | Linking an inspection, applying its result, disposal  |
-| `stock-keeper.ts`         | The only code that changes stock on hand                 |
-| `stock.service.ts`        | Reading stock, issues and corrections                    |
-| `stock.repository.ts`     | Balances and ledger, narrowed by the reader's scope      |
+| File                         | Holds                                                    |
+| ---------------------------- | -------------------------------------------------------- |
+| `delivery.access.ts`         | Who reads which deliveries, and who writes               |
+| `delivery.service.ts`        | The rules of recording, receiving and cancelling         |
+| `delivery.views.ts`          | The shapes a screen reads and the rows a request becomes |
+| `delivery.repository.ts`     | Storage, narrowed by the reader's scope                  |
+| `delivery.controller.ts`     | The routes, idempotency and versions                     |
+| `delivery.attachments.ts`    | The photo of the note and of the goods                   |
+| `line-inspection.service.ts` | Linking an inspection, applying its result, disposal     |
+| `stock-keeper.ts`            | The only code that changes stock on hand                 |
+| `stock.service.ts`           | Reading stock, issues and corrections                    |
+| `stock.repository.ts`        | Balances and ledger, narrowed by the reader's scope      |
 
 Approved materials come through `platform/materials/approved-materials.ts`. The quality module
 registers the source; with inspections switched off there is nothing to name, and the log works.
