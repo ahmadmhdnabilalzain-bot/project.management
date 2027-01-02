@@ -250,6 +250,10 @@ export async function markRead(
     .update(chatMembers)
     .set({ lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})` })
     .where(
-      and(eq(chatMembers.conversationId, conversationId), eq(chatMembers.userId, viewer.userId)),
+      and(
+        eq(chatMembers.conversationId, conversationId),
+        eq(chatMembers.userId, viewer.userId),
+        isNull(chatMembers.leftAt),
+      ),
     );
 }
