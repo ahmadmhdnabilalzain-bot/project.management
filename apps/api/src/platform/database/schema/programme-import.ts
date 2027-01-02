@@ -58,7 +58,7 @@ export const programmeImport = pgTable(
       'programme_import_status',
       sql`${table.status} in ('awaiting_file', 'invalid', 'applied')`,
     ),
-    check('programme_import_report_size', sql`octet_length(${table.report}::text) <= 8388608`),
+    check('programme_import_report_size', sql`octet_length(${table.report}::text) <= 16777216`),
     foreignKey({
       name: 'programme_import_owner_org_fk',
       columns: [table.tenantId, table.ownerOrgId],
