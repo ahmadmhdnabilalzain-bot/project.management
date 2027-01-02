@@ -33232,6 +33232,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "removal_factor_ids": {
+          "name": "removal_factor_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "removal_started": {
           "name": "removal_started",
           "type": "boolean",
