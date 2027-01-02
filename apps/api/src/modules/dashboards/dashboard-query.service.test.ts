@@ -32,12 +32,14 @@ const service = (providers: readonly WidgetProvider[], logger = recordingLogger(
     clock: { now: () => new Date('2026-03-01T08:00:00Z') },
   });
 
+const CALLER = { principal, participantId: undefined };
+
 describe('the dashboard query service', () => {
   it('sends nothing that the widget does not name, and logs no value', async () => {
     const logger = recordingLogger();
     const leaking = source('W01', { items: [], hasMore: false, amountMinor: 987654 });
 
-    await expect(service([leaking], logger).widget(principal, PROJECT, 'W01', {})).rejects.toThrow(
+    await expect(service([leaking], logger).widget(CALLER, PROJECT, 'W01', {})).rejects.toThrow(
       'outside its shape',
     );
     expect(JSON.stringify(logger.lines)).toContain('WIDGET_RESULT_INVALID');
@@ -48,7 +50,7 @@ describe('the dashboard query service', () => {
     const answer = { items: [], hasMore: false };
 
     await expect(
-      service([source('W01', answer)]).widget(principal, PROJECT, 'W01', {}),
+      service([source('W01', answer)]).widget(CALLER, PROJECT, 'W01', {}),
     ).resolves.toEqual({
       widgetId: 'W01',
       widgetVersion: 2,
