@@ -27,7 +27,11 @@ interface Case {
   readonly targetDate: string | null;
   readonly personName: string | null;
   readonly assignedProUserId: string | null;
-  readonly items: readonly { readonly documentId: string; readonly role: string }[];
+  readonly items: readonly {
+    readonly id: string;
+    readonly documentId: string;
+    readonly role: string;
+  }[];
   readonly timeline: readonly { readonly kind: string; readonly note: string | null }[];
   readonly data: readonly Case[];
 }
@@ -366,6 +370,157 @@ describe('with a PRO in the company', () => {
     ]);
   });
 
+  const takeOff = (
+    by: Company,
+    of: Pick<Case, 'id' | 'rowVersion'>,
+    itemId: string,
+    reason: string,
+  ) =>
+    by.call(
+      'POST',
+      by.path(`pro-cases/${of.id}/items/${itemId}/removal`),
+      { 'idempotency-key': `"${randomUUID()}"`, 'if-match': `"${String(of.rowVersion)}"` },
+      { reason },
+    );
+
+  const itemOf = (detail: Case, documentId: string) => {
+    const found = detail.items.find((item) => item.documentId === documentId);
+    if (found === undefined) throw new Error('The paper is not on the case.');
+    return found.id;
+  };
+
+  /** HR renews a paper and submits the renewal. */
+  const renewed = async (paper: Pick<Paper, 'base' | 'documentId'>) => {
+    const renewal = await hr.command(`${paper.base}/${paper.documentId}/renewals`, 2);
+    expect(renewal.status, renewal.text).toBe(201);
+    const patched = await hr.patch(`${paper.base}/${renewal.body.id}`, 1, {
+      number: NUMBER,
+      issueDate: '2026-12-01',
+      expiryDate: '2033-01-01',
+    });
+    expect(patched.status, patched.text).toBe(200);
+    const submitted = await hr.command(`${paper.base}/${renewal.body.id}/submit`, 2);
+    expect(submitted.status, submitted.text).toBe(200);
+    return renewal.body.id;
+  };
+
+  /** A started case of one person that names two papers. */
+  const twoPapers = async () => {
+    const eid = await newPaper();
+    const visa = await addPaper(eid.personId, 'P-RESVISA');
+    const made = await opened(eid);
+    const joined = await share(visa, { requestedAction: 'renew_emirates_id' });
+    expect(joined.status, joined.text).toBe(200);
+    const started = await move(pro, made, 'start');
+    expect(started.status, started.text).toBe(200);
+    return { eid, visa, row: asCase(started) };
+  };
+
+  it('completes a case of two papers only when each has a submitted renewal', async () => {
+    const { eid, visa, row } = await twoPapers();
+    await renewed(eid);
+
+    const early = await move(pro, row, 'complete');
+    expect(early.body.code, early.text).toBe('PRO_RENEWAL_MISSING');
+    expect((await read(hr, row.id)).items.map((item) => item.role)).toEqual(['subject', 'subject']);
+
+    await renewed(visa);
+    const done = await move(pro, row, 'complete');
+    expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
+  });
+
+  it('lets HR take a paper off a case, with a reason, and completes on what is left', async () => {
+    const { eid, visa, row } = await twoPapers();
+    await renewed(eid);
+    const itemId = itemOf(await read(hr, row.id), visa.documentId);
+    const files = `pro-cases/${row.id}/items/${itemId}/scans`;
+    expect((await pro.get(files)).status).toBe(200);
+
+    const noReason = await takeOff(hr, row, itemId, ' ');
+    expect(noReason.status, noReason.text).toBe(400);
+    const byPro = await takeOff(pro, row, itemId, 'Not mine to decide');
+    expect(byPro.status, byPro.text).toBe(403);
+    const stale = await takeOff(hr, { id: row.id, rowVersion: 1 }, itemId, 'Old page');
+    expect(stale.body.code, stale.text).toBe('STALE_VERSION');
+
+    const taken = await takeOff(hr, row, itemId, 'The visa is being cancelled');
+    expect([taken.status, asCase(taken).rowVersion], taken.text).toEqual([200, row.rowVersion + 1]);
+    const detail = await read(hr, row.id);
+    expect(detail.items.map((item) => item.documentId)).toEqual([eid.documentId]);
+    expect(detail.timeline.at(-1)).toMatchObject({
+      kind: 'paper_removed',
+      note: 'The visa is being cancelled',
+    });
+    // The case was the PRO's only permission on the paper.
+    expect((await pro.get(files)).status).toBe(404);
+
+    const done = await move(pro, asCase(taken), 'complete');
+    expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
+  });
+
+  it('takes the renewal of a removed paper off with it, and lets the paper back', async () => {
+    const { visa, row } = await twoPapers();
+    const itemId = itemOf(await read(hr, row.id), visa.documentId);
+    const upload = await pro.post(`pro-cases/${row.id}/items/${itemId}/person-renewal`, {
+      number: NUMBER,
+      issueDate: '2026-12-01',
+      expiryDate: '2033-01-01',
+    });
+    expect(upload.status, upload.text).toBe(201);
+
+    const renewalId = (await read(hr, row.id)).items.find((item) => item.role === 'renewal')?.id;
+    const alone = await takeOff(hr, await read(hr, row.id), renewalId ?? '', 'Only the renewal');
+    expect(alone.body.code, alone.text).toBe('PRO_CASE_STATE_INVALID');
+
+    const taken = await takeOff(hr, await read(hr, row.id), itemId, 'Wrong paper');
+    expect(taken.status, taken.text).toBe(200);
+    expect((await read(hr, row.id)).items.map((item) => item.role)).toEqual(['subject']);
+
+    const back = await share(visa, { requestedAction: 'renew_emirates_id' });
+    expect([back.status, back.body.id], back.text).toEqual([200, row.id]);
+    expect((await read(hr, row.id)).items.map((item) => item.documentId)).toContain(
+      visa.documentId,
+    );
+  });
+
+  it('keeps the last paper on its case, and takes nothing off a closed one', async () => {
+    const { eid, visa, row } = await twoPapers();
+    const detail = await read(hr, row.id);
+    const [first, last] = [itemOf(detail, visa.documentId), itemOf(detail, eid.documentId)];
+    const taken = await takeOff(hr, row, first, 'Not needed');
+    expect(taken.status, taken.text).toBe(200);
+
+    const emptied = await takeOff(hr, asCase(taken), last, 'Nothing left');
+    expect(emptied.body.code, emptied.text).toBe('PRO_CASE_STATE_INVALID');
+    const closing = await twoPapers();
+    const itemId = itemOf(await read(hr, closing.row.id), closing.visa.documentId);
+    const cancelled = await move(hr, closing.row, 'cancel', 'Not needed');
+    expect(cancelled.status, cancelled.text).toBe(200);
+    const late = await takeOff(hr, asCase(cancelled), itemId, 'Too late');
+    expect(late.body.code, late.text).toBe('PRO_CASE_STATE_INVALID');
+  });
+
+  it('does not count a draft company renewal as the renewed paper', async () => {
+    const documentId = await world.submitted(hr, 'company-documents', {
+      companyOrganisationId: hr.who.organisationId,
+      documentTypeId: await world.typeId('O-DCD'),
+      referenceNo: '999-DCD-009',
+      issueDate: '2026-01-01',
+      expiryDate: '2031-01-01',
+    });
+    const made = await opened(
+      { base: 'company-documents', documentId, personId: '' },
+      { requestedAction: 'renew_trade_licence' },
+    );
+    const started = await move(pro, made, 'start');
+    const draft = await hr.command(`company-documents/${documentId}/renewals`, 2);
+    expect(draft.status, draft.text).toBe(201);
+
+    const reply = await move(pro, asCase(started), 'complete');
+
+    expect(reply.body.code, reply.text).toBe('PRO_RENEWAL_MISSING');
+  });
+
   it('takes no draft of a company paper', async () => {
     const draft = await hr.post('company-documents', {
       companyOrganisationId: hr.who.organisationId,
@@ -437,12 +592,17 @@ describe('with a PRO in the company', () => {
         ['GET', `pro-cases/${row.id}`],
         ['POST', `pro-cases/${row.id}/commands/cancel`],
         ['POST', `${paper.base}/${paper.documentId}/share-with-pro`],
+        ['POST', `pro-cases/${row.id}/items/${randomUUID()}/removal`],
       ] as const) {
         const reply = await reader.call(
           method,
           reader.path(rest, organisationId),
           { 'idempotency-key': `"${randomUUID()}"`, 'if-match': '"1"' },
-          method === 'POST' ? { note: 'x' } : undefined,
+          method !== 'POST'
+            ? undefined
+            : rest.endsWith('removal')
+              ? { reason: 'x' }
+              : { note: 'x' },
         );
         expect([rest, reply.status], reply.text).toEqual([rest, 404]);
         // The refusal repeats the path that was asked for, and may say nothing else about the paper.

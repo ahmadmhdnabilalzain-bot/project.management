@@ -162,7 +162,7 @@
     "DOCUMENT_NUMBER_REQUIRED": "Enter the document number before you submit it.",
     "PERSON_OFFBOARDED": "This person has left the company.",
     "PRO_CASE_STATE_INVALID": "The case is not at a step that allows this. Reload it and try again.",
-    "PRO_RENEWAL_MISSING": "The renewed document is not on record yet. Submit it, then complete the case.",
+    "PRO_RENEWAL_MISSING": "A renewed document is not on record yet. Submit one for each paper of the case, or take the paper off the case.",
     "PRO_ROLE_REQUIRED": "Nobody in your company holds the PRO role yet. Ask your company administrator to appoint one.",
     "PERSON_LAST_DAY_NOT_ALLOWED": "The last day must be today or earlier, not before the first day on record, and not more than one year back.",
     "DOCUMENT_TYPE_CODE_DUPLICATE": "A document type with this code already exists.",

@@ -115,13 +115,22 @@ export const proCaseItems = pgTable(
     itemRole: text('item_role').notNull(),
     addedBy: uuid('added_by_user_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when HR takes the paper off the case: the case no longer names it. */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: uuid('removed_by_user_id'),
   },
   (table) => [
-    uniqueIndex('pro_case_item_once').on(
-      table.tenantId,
-      table.ownerOrgId,
-      table.caseId,
-      sql`coalesce(${table.personDocumentId}, ${table.companyDocumentId})`,
+    uniqueIndex('pro_case_item_once')
+      .on(
+        table.tenantId,
+        table.ownerOrgId,
+        table.caseId,
+        sql`coalesce(${table.personDocumentId}, ${table.companyDocumentId})`,
+      )
+      .where(sql`${table.removedAt} is null`),
+    check(
+      'pro_case_item_removal_whole',
+      sql`(${table.removedAt} is null) = (${table.removedBy} is null)`,
     ),
     foreignKey({
       name: 'pro_case_item_case_fk',

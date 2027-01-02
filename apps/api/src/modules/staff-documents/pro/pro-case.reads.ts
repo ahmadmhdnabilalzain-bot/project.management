@@ -100,6 +100,10 @@ export async function caseResponse(
   return response;
 }
 
+/** What a case names now: a paper HR took off it is no longer there. */
+export const namedBy = (caseId: string): SQL | undefined =>
+  and(eq(proCaseItems.caseId, caseId), isNull(proCaseItems.removedAt));
+
 /** The papers a case names, as the PRO may read them: a mask or a reference, never a number. */
 export async function itemsOf(
   tx: TenantTransaction,
@@ -120,7 +124,7 @@ export async function itemsOf(
     .innerJoin(personDocuments, eq(personDocuments.id, proCaseItems.personDocumentId))
     .innerJoin(documentTypes, eq(documentTypes.id, personDocuments.documentTypeId))
     // A draft renewal that HR removed is gone from the case as well.
-    .where(and(eq(proCaseItems.caseId, caseId), isNull(personDocuments.deletedAt)))
+    .where(and(namedBy(caseId), isNull(personDocuments.deletedAt)))
     .orderBy(asc(proCaseItems.createdAt), asc(proCaseItems.id));
   const ofCompany = await tx
     .select({
@@ -136,7 +140,7 @@ export async function itemsOf(
     .from(proCaseItems)
     .innerJoin(companyDocuments, eq(companyDocuments.id, proCaseItems.companyDocumentId))
     .innerJoin(documentTypes, eq(documentTypes.id, companyDocuments.documentTypeId))
-    .where(and(eq(proCaseItems.caseId, caseId), isNull(companyDocuments.deletedAt)))
+    .where(and(namedBy(caseId), isNull(companyDocuments.deletedAt)))
     .orderBy(asc(proCaseItems.createdAt), asc(proCaseItems.id));
   return [...ofPeople, ...ofCompany].map((item) => ({
     ...item,

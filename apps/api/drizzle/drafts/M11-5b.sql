@@ -4,6 +4,7 @@
 --
 -- The three tables are PRV with no project line: only the company in owner_org_id reads or writes
 -- a row. pm_app has no DELETE. A case is closed once; its items name papers of its own subject.
+-- HR may take a paper off a live case: the row stays, marked, and no longer names the paper.
 -- Rollback: DROP TABLE "pro_case_event", "pro_case_item", "pro_case" and the two functions below,
 -- delete the rows of the role 'pro', and restore the two role checks and the function of 0073.
 CREATE TABLE "pro_case_event" (
@@ -30,6 +31,9 @@ CREATE TABLE "pro_case_item" (
 	"item_role" text NOT NULL,
 	"added_by_user_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"removed_at" timestamp with time zone,
+	"removed_by_user_id" uuid,
+	CONSTRAINT "pro_case_item_removal_whole" CHECK (("pro_case_item"."removed_at" is null) = ("pro_case_item"."removed_by_user_id" is null)),
 	CONSTRAINT "pro_case_item_one_paper" CHECK (num_nonnulls("pro_case_item"."person_document_id", "pro_case_item"."company_document_id") = 1),
 	CONSTRAINT "pro_case_item_role_valid" CHECK ("pro_case_item"."item_role" in ('subject', 'renewal'))
 );
@@ -71,7 +75,7 @@ ALTER TABLE "pro_case" ADD CONSTRAINT "pro_case_tenant_id_tenants_id_fk" FOREIGN
 ALTER TABLE "pro_case" ADD CONSTRAINT "pro_case_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pro_case" ADD CONSTRAINT "pro_case_company_fk" FOREIGN KEY ("tenant_id","company_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "pro_case_event_case_idx" ON "pro_case_event" USING btree ("tenant_id","owner_org_id","case_id","created_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "pro_case_item_once" ON "pro_case_item" USING btree ("tenant_id","owner_org_id","case_id",coalesce("person_document_id", "company_document_id"));--> statement-breakpoint
+CREATE UNIQUE INDEX "pro_case_item_once" ON "pro_case_item" USING btree ("tenant_id","owner_org_id","case_id",coalesce("person_document_id", "company_document_id")) WHERE "pro_case_item"."removed_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "pro_case_one_live_person" ON "pro_case" USING btree ("tenant_id","owner_org_id","person_id","requested_action") WHERE "pro_case"."person_id" is not null and status in ('open', 'in_progress', 'submitted_to_authority', 'blocked');--> statement-breakpoint
 CREATE UNIQUE INDEX "pro_case_one_live_company" ON "pro_case" USING btree ("tenant_id","owner_org_id","company_org_id","requested_action") WHERE "pro_case"."person_id" is null and status in ('open', 'in_progress', 'submitted_to_authority', 'blocked');--> statement-breakpoint
 CREATE INDEX "pro_case_target_idx" ON "pro_case" USING btree ("tenant_id","owner_org_id","target_date","id");--> statement-breakpoint
@@ -87,6 +91,7 @@ ALTER TABLE "pro_case" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "pro_case_item" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "pro_case_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT ON "pro_case", "pro_case_item", "pro_case_event" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("removed_at", "removed_by_user_id") ON "pro_case_item" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status", "target_date", "assigned_pro_user_id", "closed_at", "updated_at", "updated_by", "row_version") ON "pro_case" TO "pm_app";--> statement-breakpoint
 CREATE FUNCTION "public"."pro_case_rules"() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$

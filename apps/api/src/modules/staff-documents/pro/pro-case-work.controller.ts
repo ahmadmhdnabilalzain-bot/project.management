@@ -12,6 +12,8 @@ import {
   type ProList,
   type ProPersonRenewal,
   proPersonRenewalSchema,
+  type RemoveProCaseItem,
+  removeProCaseItemSchema,
   recordParamSchema,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -26,6 +28,7 @@ import { companyPapers } from '../documents.resources.js';
 import { withMaskedNumber } from '../person-document-number.js';
 import { ProCaseAssignmentService } from './pro-case-assignment.service.js';
 import { ProCasePapersService } from './pro-case-papers.service.js';
+import { ProCaseRemovalService } from './pro-case-removal.service.js';
 import { ProCaseService } from './pro-case.service.js';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
@@ -39,6 +42,7 @@ export class ProCaseWorkController {
     @Inject(ProCaseService) private readonly cases: ProCaseService,
     @Inject(ProCasePapersService) private readonly papers: ProCasePapersService,
     @Inject(ProCaseAssignmentService) private readonly assignment: ProCaseAssignmentService,
+    @Inject(ProCaseRemovalService) private readonly removal: ProCaseRemovalService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -76,6 +80,37 @@ export class ProCaseWorkController {
       },
       (tx) => this.cases.find(tx, actor, caseId),
       (tx) => this.assignment.assignIn(tx, actor, caseId, body.proUserId, expected),
+    );
+  }
+
+  @Route(routes.removeItem)
+  @HttpCode(200)
+  @CompanyRoute()
+  @RequirePermission('pro_case:assign', companyPapers)
+  removeItem(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('organisationId', organisation) organisationId: string,
+    @Param('caseId', caseParam) caseId: string,
+    @Param('itemId', record) itemId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(removeProCaseItemSchema)) body: RemoveProCaseItem,
+  ): Promise<ProCaseResponse> {
+    const actor = companyActorOf(request);
+    const expected = parseIfMatch(ifMatch);
+    return runOnce(
+      this.idempotency,
+      actor,
+      request,
+      reply,
+      {
+        route: routes.removeItem,
+        pathParams: { organisationId, caseId, itemId },
+        body: { ...body, expected },
+        status: 200,
+      },
+      (tx) => this.cases.find(tx, actor, caseId),
+      (tx) => this.removal.removeIn(tx, actor, caseId, itemId, expected, body.reason),
     );
   }
 

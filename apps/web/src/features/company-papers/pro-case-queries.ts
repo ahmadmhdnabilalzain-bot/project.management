@@ -77,6 +77,15 @@ export function useCaseChanges(found: ProCaseDetailResponse) {
         idempotencyKey: keyOf(['assign', found.id, found.rowVersion, proUserId]),
       }),
     ),
+    /** HR takes a paper off the case, with a reason. */
+    remove: useChange(({ itemId, reason }: { itemId: string; reason: string }) =>
+      ask(proCaseWorkRoutes.removeItem, 200, {
+        params: { ...params, itemId },
+        body: { reason },
+        ifMatch: found.rowVersion,
+        idempotencyKey: keyOf(['remove', found.id, found.rowVersion, itemId, reason]),
+      }),
+    ),
     /** The renewed paper the PRO uploads: a draft for HR to submit. */
     renew: useChange(({ itemId, body }: { itemId: string; body: object }) => {
       const route =
