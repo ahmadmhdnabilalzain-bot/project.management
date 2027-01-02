@@ -9,7 +9,7 @@ import { type LifecycleDependencies, PermitLifecycle } from './permit.lifecycle.
 import { PermitRenewal, type RenewalDependencies } from './permit.renewal.service.js';
 import { PermitWorkflow, type WorkflowDependencies } from './permit.workflow.js';
 
-vi.mock('./permit.access.js', async (original) => ({
+vi.mock('../hse.access.js', async (original) => ({
   ...(await original<object>()),
   may: () => true,
 }));
