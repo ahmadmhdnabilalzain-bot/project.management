@@ -1,3 +1,5 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { blockerListTool } from './blocker.assistant-tool.js';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
@@ -140,15 +142,17 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(WorkBlockers) private readonly onWork: WorkBlockers,
-    @Inject(BlockerService) private readonly service: BlockerService,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(BlockerService) private readonly blockers: BlockerService,
   ) {}
 
   onModuleInit(): void {
+    this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
     this.onWork.register((tx, viewer, wbsNodeIds) =>
-      this.service.openOnWork(tx, viewer, wbsNodeIds),
+      this.blockers.openOnWork(tx, viewer, wbsNodeIds),
     );
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
