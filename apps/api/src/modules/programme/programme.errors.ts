@@ -26,6 +26,7 @@ export const PROGRAMME_REFUSALS = {
   baselineCompany: { code: PROBLEM_CODES.programmeBaselineCompany, status: UNPROCESSABLE },
   baselineText: { code: PROBLEM_CODES.programmeBaselineText, status: UNPROCESSABLE },
   baselineTooLarge: { code: PROBLEM_CODES.programmeBaselineTooLarge, status: UNPROCESSABLE },
+  baselineNodeGone: { code: PROBLEM_CODES.programmeBaselineNodeGone, status: UNPROCESSABLE },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
   ownerStands: { code: PROBLEM_CODES.programmeOwnerStands, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: 403 },

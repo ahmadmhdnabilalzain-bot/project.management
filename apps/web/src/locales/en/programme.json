@@ -106,7 +106,7 @@
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
     "baseline": "Baseline",
-    "baselineHint": "The dates of this programme, one row for each node of the work breakdown, as the file the progress baseline import reads. Nothing is locked by downloading it.",
+    "baselineHint": "The dates of this programme, one row for each node of the work breakdown, as the file the progress baseline import reads. Nothing is locked by downloading it. The file carries no weights: the import drafts equal shares, and the weights in force stay until somebody approves the draft.",
     "baselineGet": "Download the baseline file",
     "import": "Import a file",
     "importHint": "The file replaces all activities, links and calendars of this programme. Arabic names and responsible companies are not in these files, so they are cleared.",

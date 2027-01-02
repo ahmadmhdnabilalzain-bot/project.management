@@ -189,6 +189,7 @@
     "PROGRAMME_BASELINE_TWO_COMPANIES": "A node of the baseline has one responsible company. These nodes have activities of two: {{nodes}}.",
     "PROGRAMME_BASELINE_COMPANY": "A company named for these nodes is no longer on the project: {{nodes}}.",
     "PROGRAMME_BASELINE_TEXT": "A name begins like a spreadsheet formula. Rename these nodes or their company: {{nodes}}.",
+    "PROGRAMME_BASELINE_NODE_GONE": "These activities are under a node that was removed from the work breakdown. Move them first: {{activities}}.",
     "PROGRAMME_BASELINE_TOO_LARGE": "The baseline file holds 5000 nodes at most, and this programme needs more.",
     "PROGRAMME_OF_ANOTHER_CONTRACTOR": "Another main contractor of this project keeps the programme.",
     "BASELINE_IMPORT_INVALID": "The programme file has faults. Read the report, correct the file and upload it again.",
