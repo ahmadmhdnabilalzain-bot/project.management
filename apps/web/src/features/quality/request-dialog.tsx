@@ -154,7 +154,7 @@ export function RequestDialog({
         {isMaterial && canMove && (
           <MaterialFields
             values={values.material}
-            submittals={choices.materialSubmittals ?? []}
+            submittals={choices.materialSubmittals}
             isTried={isTried}
             onChange={(material) => {
               setValues((now) => ({ ...now, material }));

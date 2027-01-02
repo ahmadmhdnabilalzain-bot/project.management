@@ -13,6 +13,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { actionsFor, outcomesFor } from './inspection.actions.js';
 import {
   anywhereResource,
+  offeredMaterials,
   type InspectionKind,
   may,
   disciplinesAt,
@@ -202,9 +203,13 @@ export class InspectionReads {
     });
     const materials =
       kind === 'material'
-        ? await this.repository.approvedMaterials(tx, projectId, {
-            limit: INSPECTION_LIMITS.choices,
-          })
+        ? offeredMaterials(
+            principal,
+            projectId,
+            await this.repository.approvedMaterials(tx, projectId, {
+              limit: INSPECTION_LIMITS.choices,
+            }),
+          )
         : undefined;
     return {
       canCreate,

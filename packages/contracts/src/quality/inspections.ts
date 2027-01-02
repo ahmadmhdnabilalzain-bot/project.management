@@ -168,7 +168,10 @@ export const inspectionChoicesSchema = z.object({
     }),
   ),
   workPackages: z.array(inspectionNodeSchema),
-  /** Material inspections only: the approved material submittals the caller reads. */
+  /**
+   * Material inspections only: the approved material submittals the caller may view. Absent for a
+   * caller whose role views no submittal, which is not the same as none being approved.
+   */
   materialSubmittals: z
     .array(
       z.object({

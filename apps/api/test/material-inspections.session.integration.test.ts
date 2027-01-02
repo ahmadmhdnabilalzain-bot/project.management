@@ -87,7 +87,11 @@ async function node(table: 'wbs_nodes' | 'location_nodes', type: string, code: s
 }
 
 /** A material submittal of the contractor, in the given state and held by it. */
-async function submittal(state: string, holder: Person = engineer): Promise<string> {
+async function submittal(
+  state: string,
+  holder: Person = engineer,
+  discipline: string | null = null,
+): Promise<string> {
   const id = randomUUID();
   const revision = randomUUID();
   const by = [TENANT, PROJECT, holder.organisationId, holder.userId];
@@ -102,8 +106,9 @@ async function submittal(state: string, holder: Person = engineer): Promise<stri
     );
     await client.query(
       `insert into submittal_revisions (tenant_id, project_id, owner_org_id, created_by, updated_by,
-         id, submittal_id, revision_no, state, title_en) values ($1, $2, $3, $4, $4, $5, $6, 1, $7, 'Stone')`,
-      [...by, revision, id, state],
+         id, submittal_id, revision_no, state, title_en, discipline_code)
+       values ($1, $2, $3, $4, $4, $5, $6, 1, $7, 'Stone', $8)`,
+      [...by, revision, id, state, discipline],
     );
     for (const [type, record] of [
       ['submittal', id],
@@ -291,11 +296,26 @@ describe('a material inspection', () => {
       inspectionChoicesSchema
         .strict()
         .parse((await get(who, '/material-inspection-choices')).json()).materialSubmittals;
-    // The form offers what the server takes: approved, and read by the caller.
-    const names = (await offered(storekeeper))?.map((one) => one.id);
+    const idsFor = async (who: Person) => (await offered(who))?.map((one) => one.id);
+    // The form offers only what the caller may view: approved, and of its own company.
+    const names = await idsFor(engineer);
     expect(names).toContain(approved);
     expect(names).not.toContain(waiting);
     expect(names).not.toContain(others);
+    // A storekeeper raises material requests and holds no right on submittals.
+    expect(await offered(storekeeper)).toBeUndefined();
+    // A discipline limit narrows the list as it narrows the submittals.
+    const civil = await submittal('approved', engineer, 'CIVIL');
+    const electrical = await submittal('approved', engineer, 'ELEC');
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
+    await run(
+      `update project_member_roles set role_key = 'site_engineer',
+         abac_conditions = '{"disciplines":["CIVIL"],"locations":"all"}' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    expect(await idsFor(limited)).toContain(civil);
+    expect(await idsFor(limited)).not.toContain(electrical);
     // A company that raises nothing is told of none.
     expect(await offered(inspector)).toBeUndefined();
     expect(await offered(developer)).toBeUndefined();

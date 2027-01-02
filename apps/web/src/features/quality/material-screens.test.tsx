@@ -7,7 +7,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { DELIVERY, MATERIAL_CHOICES, materialInspection } from '../../test/fake-inspections';
+import {
+  CHOICES,
+  DELIVERY,
+  MATERIAL_CHOICES,
+  materialInspection,
+} from '../../test/fake-inspections';
 import { materialServer, sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
@@ -125,6 +130,28 @@ describe('the material inspections', () => {
     await save();
     expect(sent(call, 'createMaterialInspectionRequest')).toHaveLength(0);
     expect(dialog.getByText(/Give a number above zero/)).toBeInTheDocument();
+  });
+});
+
+describe('a role that views no submittal', () => {
+  it('is_offered_no_list_and_told_why', async () => {
+    const user = userEvent.setup();
+    const { client, call } = materialServer(materialInspection(), []);
+    // The server names no list for such a role, as its choices for work requests name none.
+    call.mockImplementation((route) =>
+      Promise.resolve({
+        status: 200,
+        data:
+          route.operationId === 'getMaterialInspectionChoices'
+            ? CHOICES
+            : { items: [], nextCursor: null },
+      }),
+    );
+    await renderApp({ path: LIST, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'New request' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByLabelText('Approved material submittal')).not.toBeInTheDocument();
+    expect(dialog.getByText(/Your role does not open submittals/)).toBeInTheDocument();
   });
 });
 

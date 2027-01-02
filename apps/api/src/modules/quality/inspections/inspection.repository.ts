@@ -1,4 +1,4 @@
-import type { InspectionChoices, InspectionMaterial, MaterialRequest } from '@pm/contracts';
+import type { InspectionMaterial, MaterialRequest } from '@pm/contracts';
 import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
@@ -23,7 +23,7 @@ import {
   storedWords,
 } from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
-import type { InspectionReach } from './inspection.access.js';
+import type { ApprovedMaterial, InspectionReach } from './inspection.access.js';
 import { notInDisciplines, sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
 
 export type RequestRow = typeof inspectionRequests.$inferSelect;
@@ -469,25 +469,32 @@ export class InspectionRepository {
   }
 
   /**
-   * The approved material submittals of this project that the caller reads, newest reference first.
-   * Row security answers for the caller's company, so one it holds no grant on is not there. Read
-   * only, by name: the tables belong to document control.
+   * The approved material submittals of this project that the caller's company reads, newest
+   * reference first. Row security answers for the company only: what this person may view of them
+   * is for the caller to narrow. Read only, by name: the tables belong to document control.
    */
   async approvedMaterials(
     tx: TenantTransaction,
     projectId: string,
     { id, limit }: { readonly id?: string; readonly limit: number },
-  ): Promise<NonNullable<InspectionChoices['materialSubmittals']>> {
+  ): Promise<readonly ApprovedMaterial[]> {
     const found = await tx.execute<{
       id: string;
       ref: string | null;
       title_en: string | null;
       title_ar: string | null;
+      owner_org_id: string;
+      created_by: string;
+      discipline_code: string | null;
+      location_path: string | null;
     }>(sql`
       select * from (
-        select distinct on (s.id) s.id, s.ref, r.title_en, r.title_ar
+        select distinct on (s.id) s.id, s.ref, r.title_en, r.title_ar, s.owner_org_id,
+               s.created_by, r.discipline_code, l.path as location_path
           from submittals s
           join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+          left join location_nodes l
+            on l.tenant_id = r.tenant_id and l.id = r.location_node_id
          where s.project_id = ${projectId} and s.kind = 'mas'
            and r.state in ('approved', 'approved_with_comments')
            ${id === undefined ? sql`` : sql`and s.id = ${id}`}
@@ -500,6 +507,10 @@ export class InspectionRepository {
       ref: row.ref,
       titleEn: row.title_en,
       titleAr: row.title_ar,
+      ownerOrgId: row.owner_org_id,
+      createdBy: row.created_by,
+      disciplineCode: row.discipline_code,
+      locationPath: row.location_path,
     }));
   }
 }

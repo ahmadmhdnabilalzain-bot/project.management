@@ -160,6 +160,7 @@
       "yes": "Damage found"
     },
     "damageNotes": "The damage",
-    "openSubmittal": "Open the submittal"
+    "openSubmittal": "Open the submittal",
+    "submittalHidden": "Your role does not open submittals. Give the reference of the material approval here, if you know it."
   }
 }

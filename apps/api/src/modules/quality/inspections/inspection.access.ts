@@ -1,4 +1,4 @@
-import { createInspectionRequestSchema } from '@pm/contracts';
+import { createInspectionRequestSchema, type InspectionChoices } from '@pm/contracts';
 import {
   decide,
   disciplineKey,
@@ -231,4 +231,46 @@ export function raisableDisciplines(
     disciplines: distinctDisciplines(codes.map(disciplineKey).filter(isSendable)).sort(),
     anyDiscipline,
   };
+}
+
+/** An approved material submittal, with what the right to view it is decided on. */
+export interface ApprovedMaterial {
+  readonly id: string;
+  readonly ref: string | null;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly ownerOrgId: string;
+  readonly createdBy: string;
+  readonly disciplineCode: string | null;
+  readonly locationPath: string | null;
+}
+
+/**
+ * The approved materials a person may be offered: those they may view as submittals, so a role
+ * without `submittal:view` gets `undefined` and a limit of discipline or place narrows the list.
+ * A company reads a submittal through a grant, which row security has already asked about, so for
+ * reading the caller's organisation is an assigned one.
+ */
+export function offeredMaterials(
+  principal: Principal,
+  projectId: string,
+  materials: readonly ApprovedMaterial[],
+): InspectionChoices['materialSubmittals'] {
+  const mayView = (resource: ResourceContext): boolean =>
+    decide({ principal, permission: 'submittal:view', resource }).effect === 'allow';
+  if (!mayView(anywhereResource(principal, projectId, 'submittal:view'))) return undefined;
+  return materials
+    .filter((one) =>
+      mayView({
+        tenantId: principal.tenantId,
+        projectId,
+        id: one.id,
+        ownerOrgId: one.ownerOrgId,
+        assignedOrgId: principal.orgId,
+        createdBy: one.createdBy,
+        ...(one.disciplineCode === null ? {} : { discipline: one.disciplineCode }),
+        ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
+      }),
+    )
+    .map(({ id, ref, titleEn, titleAr }) => ({ id, ref, titleEn, titleAr }));
 }

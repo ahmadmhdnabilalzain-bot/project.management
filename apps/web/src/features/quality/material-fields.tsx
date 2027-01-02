@@ -66,7 +66,8 @@ export function MaterialFields({
   onChange,
 }: {
   readonly values: MaterialValues;
-  readonly submittals: NonNullable<InspectionChoices['materialSubmittals']>;
+  /** Absent for a person whose role views no submittal. */
+  readonly submittals: InspectionChoices['materialSubmittals'];
   readonly isTried: boolean;
   readonly onChange: (values: MaterialValues) => void;
 }) {
@@ -93,24 +94,27 @@ export function MaterialFields({
       onChange={set(field)}
     />
   );
-  const title = (one: (typeof submittals)[number]) =>
+  const title = (one: NonNullable<typeof submittals>[number]) =>
     (i18n.resolvedLanguage === 'ar' ? one.titleAr : one.titleEn) ?? one.titleEn ?? one.titleAr;
 
   return (
     <>
-      <Select
-        label={t('material.submittal')}
-        value={values.materialSubmittalId}
-        placeholder={t('material.noSubmittal')}
-        options={submittals.map((one) => ({
-          value: one.id,
-          label: [one.ref, title(one)].filter(Boolean).join(' · '),
-        }))}
-        onChange={set('materialSubmittalId')}
-      />
+      {submittals && (
+        <Select
+          label={t('material.submittal')}
+          value={values.materialSubmittalId}
+          placeholder={t('material.noSubmittal')}
+          options={submittals.map((one) => ({
+            value: one.id,
+            label: [one.ref, title(one)].filter(Boolean).join(' · '),
+          }))}
+          onChange={set('materialSubmittalId')}
+        />
+      )}
       {values.materialSubmittalId === '' && (
         <TextArea
           label={t('material.noMasReason')}
+          hint={submittals ? undefined : t('material.submittalHidden')}
           value={values.noMasReason}
           error={missing('noMasReason')}
           onChange={set('noMasReason')}
