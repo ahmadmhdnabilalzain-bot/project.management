@@ -18,6 +18,10 @@ export const QUALITY_PROBLEM_CODES = {
   authorityActionNotOpen: 'AUTHORITY_ACTION_NOT_OPEN',
   /** A cost decision on an NCR whose responsible organisation has no contract. */
   ncrHasNoContract: 'NCR_HAS_NO_CONTRACT',
+  /** A no-contract decision on an NCR whose responsible organisation has a contract. */
+  ncrHasContract: 'NCR_HAS_CONTRACT',
+  /** The caller holds several contracts with the responsible organisation and named none. */
+  ncrContractAmbiguous: 'NCR_CONTRACT_AMBIGUOUS',
   /** A change to an NCR that is `Closed`, `EffectivenessChecked` or `Void`, including `PUT .../cost`. */
   ncrNotOpen: 'NCR_NOT_OPEN',
   /** Issuing an NCR that is not a draft. */
