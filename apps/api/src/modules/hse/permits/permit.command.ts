@@ -7,7 +7,7 @@ import type { Permission } from '@pm/policy';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
-import { may } from './permit.access.js';
+import { may } from '../hse.access.js';
 import { pastValidity, permitForbidden } from './permit.errors.js';
 import type { PermitReads } from './permit.read.js';
 import { statusOf } from './permit.status.js';

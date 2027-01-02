@@ -282,6 +282,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'ADR-0005 Amendment 4: the deferred trigger that refuses a contract without an employer and a contractor, whatever the writer may see.',
   },
   {
+    signature: 'public.hse_record_incident_person(uuid, text, jsonb)',
+    owner: 'pm_hse',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'M08-3a, design 04-hse-incidents §3.4: writes who was hurt, or the injury, and the holder’s access row. Takes no tenant, project or company: all come from the transaction and the case. Returns the id of the row written.',
+  },
+  {
     signature: 'public.roster_deployed_headcount()',
     owner: 'pm_roster_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

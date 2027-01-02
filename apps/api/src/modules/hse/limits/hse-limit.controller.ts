@@ -18,7 +18,7 @@ import { Database } from '../../../platform/database/database.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { permitForbidden } from '../permits/permit.errors.js';
-import { permitRoute } from '../permits/permit.resource.js';
+import { anywhereRoute } from '../hse.resource.js';
 import { HseLimitService } from './hse-limit.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -31,7 +31,7 @@ export class HseLimitController {
   ) {}
 
   @Route(listHseLimitsRoute)
-  @RequirePermission('ptw:view', permitRoute('ptw:view'))
+  @RequirePermission('ptw:view', anywhereRoute('ptw:view'))
   list(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -41,7 +41,7 @@ export class HseLimitController {
   }
 
   @Route(putHseLimitsRoute)
-  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
+  @RequirePermission('ptw:suspend', anywhereRoute('ptw:suspend'))
   put(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -52,7 +52,7 @@ export class HseLimitController {
   }
 
   @Route(putOwnHseLimitsRoute)
-  @RequirePermission('ptw:authorise', permitRoute('ptw:authorise'))
+  @RequirePermission('ptw:authorise', anywhereRoute('ptw:authorise'))
   putOwn(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,

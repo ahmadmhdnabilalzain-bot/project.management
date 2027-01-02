@@ -21,6 +21,7 @@ export const NO_LOGIN_ROLES = [
   'pm_notification_definer',
   'pm_contract_definer',
   'pm_roster_definer',
+  'pm_hse',
   'pm_tender_party',
   'pm_chat',
   'pm_assistant_purge',

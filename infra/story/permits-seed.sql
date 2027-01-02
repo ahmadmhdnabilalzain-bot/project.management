@@ -42,7 +42,9 @@ INSERT INTO story_person VALUES
   ('70000000-0000-4000-8000-000000000037', 'Rami Aziz',
    '30000000-0000-4000-8000-000000000004', 'hse_officer'),
   ('70000000-0000-4000-8000-000000000035', 'Dana Khalil',
-   '30000000-0000-4000-8000-000000000002', 'consultant_hse_adviser');
+   '30000000-0000-4000-8000-000000000002', 'consultant_hse_adviser'),
+  ('70000000-0000-4000-8000-000000000038', 'Sami Haddad',
+   '30000000-0000-4000-8000-000000000001', 'hse_manager');
 
 INSERT INTO identity (identity_id, issuer, subject)
 SELECT subject::uuid, 'https://127.0.0.1:8443/realms/pm-story', subject FROM story_person;

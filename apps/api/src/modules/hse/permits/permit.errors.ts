@@ -1,20 +1,10 @@
 import { HSE_PROBLEM_CODES, PROBLEM_CODES, type HseProblemCode } from '@pm/contracts';
 import type { ProblemParams } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { hseForbidden, hseNotFound, referenceInvalid } from '../hse.errors.js';
 
-/** A missing permit and a hidden one are the same answer. */
-export const permitNotFound = (): DomainError =>
-  new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
-
-export const permitForbidden = (): DomainError =>
-  new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not permitted to perform this action.');
-
-export const referenceInvalid = (field: string): DomainError =>
-  new DomainError(
-    PROBLEM_CODES.referenceInvalid,
-    422,
-    `The value of "${field}" does not name a record you can use.`,
-  );
+export { referenceInvalid };
+export { hseNotFound as permitNotFound, hseForbidden as permitForbidden };
 
 export const noIssuer = (): DomainError =>
   new DomainError(

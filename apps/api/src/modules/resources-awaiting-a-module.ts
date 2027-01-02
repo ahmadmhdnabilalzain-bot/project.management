@@ -51,9 +51,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   hse_observation
   hsekpi
   import_job
-  incident
-  incident_access
-  incident_action
   incident_cost
   insurance_policy
   journal

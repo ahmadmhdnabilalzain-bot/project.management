@@ -6,7 +6,8 @@ import type { Database } from '../../../platform/database/database.js';
 import { systemClock } from '../../../platform/events/clock.js';
 import type { AttachableRecordType } from '../../attachments/attachable-record-registry.js';
 import { seesWhole } from './domain/parties.js';
-import { canSee, readingFor } from './permit.access.js';
+import { readingFor } from '../hse.access.js';
+import { canSee } from './permit.access.js';
 import type { PermitRepository } from './permit.repository.js';
 import { PERMIT_RECORD_TYPE } from './permit.transitions.js';
 

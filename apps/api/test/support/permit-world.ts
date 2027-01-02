@@ -1,6 +1,6 @@
 /** People, places and permits of one project, made through the API, for the permit tests. */
 import { permitDetailSchema, type PermitDetail, type PtwTypeKey } from '@pm/contracts';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
 import type { Database } from '../../src/platform/database/database.js';
@@ -311,7 +311,13 @@ export function usePermitWorld(): void {
     await asTime(`update participants set is_host = true where id = '${adviser.participantId}'`);
     developer = await company('developer', 'developer_representative');
     rival = await company('enabling_contractor', 'hse_officer');
-    app = await startAuthApp({}, undefined, database);
+    // A key of this run's own, for the records that are stored sealed.
+    const keys = {
+      CRYPTO_KEY_PROVIDER: 'development',
+      CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
+      CRYPTO_ESCROW_KEY_FILE: '',
+    };
+    app = await startAuthApp(keys, undefined, database);
     activity = await node('wbs_nodes', 'project', 'P');
   });
 

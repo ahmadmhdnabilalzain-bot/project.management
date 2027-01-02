@@ -51,7 +51,7 @@ import { PermitLifecycle } from './permit.lifecycle.service.js';
 import { PermitRenewal } from './permit.renewal.service.js';
 import { PermitReads } from './permit.read.js';
 import { keyOf, PermitRequests } from './permit.requests.js';
-import { permitRoute } from './permit.resource.js';
+import { anywhereRoute } from '../hse.resource.js';
 import { PermitService } from './permit.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -72,7 +72,7 @@ export class PermitController {
   ) {}
 
   @Route(listPermitsRoute)
-  @RequirePermission('ptw:view', permitRoute('ptw:view'))
+  @RequirePermission('ptw:view', anywhereRoute('ptw:view'))
   async list(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -92,7 +92,7 @@ export class PermitController {
   }
 
   @Route(getPermitRoute)
-  @RequirePermission('ptw:view', permitRoute('ptw:view'))
+  @RequirePermission('ptw:view', anywhereRoute('ptw:view'))
   async get(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -108,7 +108,7 @@ export class PermitController {
   }
 
   @Route(createPermitRoute)
-  @RequirePermission('ptw:create', permitRoute('ptw:create'))
+  @RequirePermission('ptw:create', anywhereRoute('ptw:create'))
   async create(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -135,7 +135,7 @@ export class PermitController {
   }
 
   @Route(editPermitRoute)
-  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
   edit(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -149,7 +149,7 @@ export class PermitController {
   }
 
   @Route(putPermitTeamRoute)
-  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
   team(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -163,7 +163,7 @@ export class PermitController {
   }
 
   @Route(addPermitReadingRoute)
-  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
   reading(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -178,7 +178,7 @@ export class PermitController {
   }
 
   @Route(submitPermitRoute)
-  @RequirePermission('ptw:submit', permitRoute('ptw:submit'))
+  @RequirePermission('ptw:submit', anywhereRoute('ptw:submit'))
   submit(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -199,7 +199,7 @@ export class PermitController {
   }
 
   @Route(acknowledgeConflictRoute)
-  @RequirePermission('ptw:issue', permitRoute('ptw:issue'))
+  @RequirePermission('ptw:issue', anywhereRoute('ptw:issue'))
   acknowledge(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -214,7 +214,7 @@ export class PermitController {
   }
 
   @Route(acceptPermitRoute)
-  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
   accept(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -228,7 +228,7 @@ export class PermitController {
   }
 
   @Route(requestPermitRenewalRoute)
-  @RequirePermission('ptw:edit', permitRoute('ptw:edit'))
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
   requestRenewal(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -243,7 +243,7 @@ export class PermitController {
   }
 
   @Route(renewPermitRoute)
-  @RequirePermission('ptw:renew', permitRoute('ptw:renew'))
+  @RequirePermission('ptw:renew', anywhereRoute('ptw:renew'))
   renew(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -258,7 +258,7 @@ export class PermitController {
   }
 
   @Route(suspendPermitRoute)
-  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
+  @RequirePermission('ptw:suspend', anywhereRoute('ptw:suspend'))
   suspend(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -273,7 +273,7 @@ export class PermitController {
   }
 
   @Route(liftPermitSuspensionRoute)
-  @RequirePermission('ptw:suspend', permitRoute('ptw:suspend'))
+  @RequirePermission('ptw:suspend', anywhereRoute('ptw:suspend'))
   lift(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -287,7 +287,7 @@ export class PermitController {
   }
 
   @Route(closePermitRoute)
-  @RequirePermission('ptw:close', permitRoute('ptw:close'))
+  @RequirePermission('ptw:close', anywhereRoute('ptw:close'))
   close(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

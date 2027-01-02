@@ -273,6 +273,10 @@ export {
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { incidentCases, incidentClassHistory, incidents } from './incidents.js';
+export { incidentMedical, incidentPersons, incidentPrivateAccess } from './incident-private.js';
+export { incidentAuthorityNotices } from './incident-notices.js';
+export { incidentActions, incidentCauses, incidentInvestigations } from './incident-followup.js';
 export { documentExportJobs } from '../../../modules/exports/export.schema.js';
 export {
   drawingNoteDrafts,

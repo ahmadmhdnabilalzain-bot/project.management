@@ -85,8 +85,6 @@ incident:resume_work	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 incident:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 incident:view_medical	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 incident:view_person	.	.	.	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
-incident_access:grant	.	.	.	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
-incident_access:revoke	.	.	.	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 incident_cost:edit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 incident_cost:view	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ipc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.

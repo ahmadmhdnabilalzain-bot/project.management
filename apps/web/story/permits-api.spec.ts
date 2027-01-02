@@ -1,21 +1,17 @@
-import { expect, test, type APIResponse, type Browser, type Page } from '@playwright/test';
-import { createHash, randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { API, BLOCK, expectStatus, type Method, ORIGIN, seats, seen } from './api-seats.js';
 
 // Permits to work on the real stack (M08-1a): real sign-ins, the real API, worker, database, file
 // store and scanner. Nothing is simulated and no permit is written into the database. There are no
 // screens for permits yet, so each party's acts go through its own signed-in browser to the routes.
 // The people, the place and the work are those of infra/story/permits-seed.sql.
 
-const ORIGIN = 'https://127.0.0.1:10443';
-const PROJECT = '20000000-0000-4000-8000-000000000003';
-const API = `/api/v1/projects/${PROJECT}`;
 const ACTIVITY = '80000000-0000-4000-8000-000000000001';
-const BLOCK = (n: number) => `80000000-0000-4000-8000-00000000001${String(n)}`;
 const ISSUER = {
   userId: '70000000-0000-4000-8000-000000000022',
   employerOrgId: '30000000-0000-4000-8000-000000000001',
 };
-const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const HOUR = 3_600_000;
 
 const PARTIES = [
@@ -28,7 +24,6 @@ const PARTIES = [
   'rival',
 ] as const;
 type Party = (typeof PARTIES)[number];
-type Method = 'POST' | 'PATCH' | 'PUT';
 interface Permit {
   readonly id: string;
   readonly ref: string;
@@ -41,48 +36,8 @@ interface Permit {
   readonly history: readonly { readonly to: string; readonly cause: string }[];
 }
 
-const seats = new Map<Party, Page>();
-
-/** What was done and what was seen, for the pull request. */
-const seen = (line: string) => process.stdout.write(`SEEN ${line}\n`);
-
-async function signIn(browser: Browser, party: Party): Promise<Page> {
-  const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
-  await page.goto(`${ORIGIN}/my-work`);
-  const field = page.locator('#password');
-  await expect(field).toBeVisible();
-  await page.locator('#username').fill(`permits.${party}`);
-  try {
-    await field.fill(PASSWORD);
-    await page.locator('#kc-login').click();
-    await expect(field).toBeHidden();
-  } catch {
-    await field.fill('').catch(() => undefined);
-    throw new Error(`The identity provider did not sign permits.${party} in.`);
-  }
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  return page;
-}
-
-const of = (party: Party): Page => {
-  const page = seats.get(party);
-  if (page === undefined) throw new Error(`Nobody signed in as ${party}.`);
-  return page;
-};
-
-const headers = (version?: number) => ({
-  'x-pm-csrf': '1',
-  origin: ORIGIN,
-  'idempotency-key': `"${randomUUID()}"`,
-  ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
-});
-
-const send = (party: Party, method: Method, url: string, data: object, version?: number) =>
-  of(party).request.fetch(`${API}${url}`, { method, data, headers: headers(version) });
-
-async function expectStatus(response: APIResponse, status: number, what: string) {
-  expect(response.status(), `${what}: ${await response.text()}`).toBe(status);
-}
+const walk = seats(PARTIES);
+const { of, send } = walk;
 
 async function read(party: Party, id: string): Promise<Permit> {
   const response = await of(party).request.get(`${API}/permits/${id}`);
@@ -171,10 +126,8 @@ async function decide(party: Party, id: string) {
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ browser }) => {
-  for (const party of PARTIES) {
-    seats.set(party, await signIn(browser, party));
-    seen(`permits.${party} signed in at the identity provider`);
-  }
+  await walk.signInAll(browser);
+  for (const party of PARTIES) seen(`permits.${party} signed in at the identity provider`);
 });
 
 test('a_hot_works_permit_from_request_to_closing', async () => {

@@ -33,6 +33,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_contract_definer` | owner of the functions that write contract parties | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_roster_definer` | owner of the function that counts the people deployed on a project | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_hse` | owner of the function that records who an injured person is | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_tender_party` | owner of the functions that write and read tender membership | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_chat` | owner of the functions that say who is a member of a conversation and who may be admitted | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_assistant_purge` | owner of the function that removes assistant conversations past their retention | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
