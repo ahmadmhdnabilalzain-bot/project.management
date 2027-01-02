@@ -6,6 +6,7 @@ import {
   grtDocumentRenderJobs,
   organisations,
 } from '../../../platform/database/schema/index.js';
+import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   flattenSteps,
@@ -120,7 +121,9 @@ export class SubmittalReviewRepository {
         stepId: grtDocumentRenderJobs.causeStepId,
         template: grtDocumentRenderJobs.template,
         /** The uploaded file whose canonical copy the document is drawn on. */
-        sourceAttachmentId: grtDocumentJobs.attachmentId,
+        sourceAttachmentId: sql<
+          string | null
+        >`coalesce(${grtDocumentJobs.attachmentId}, ${grtConversionJobs.attachmentId})`,
         jobStatus: grtDocumentRenderJobs.status,
         jobId: grtDocumentRenderJobs.id,
         requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
@@ -143,6 +146,11 @@ export class SubmittalReviewRepository {
       .leftJoin(
         grtDocumentJobs,
         eq(grtDocumentJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
+      )
+      // The stamp of a drawing file is drawn on the PDF made of it.
+      .leftJoin(
+        grtConversionJobs,
+        eq(grtConversionJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
       )
       .where(
         and(

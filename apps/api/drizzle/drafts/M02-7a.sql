@@ -28,6 +28,12 @@ ALTER TABLE "review_routing_rules" ADD CONSTRAINT "review_routing_rules_updated_
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "review_routing_rules" AS PERMISSIVE FOR ALL TO "pm_app" USING ("review_routing_rules"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_routing_rules"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("review_routing_rules"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_routing_rules"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "review_routing_rules" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "review_routing_rules" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "review_routing_rules" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
 ALTER TABLE "review_routing_rules" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "review_routing_rules" TO "pm_app";
