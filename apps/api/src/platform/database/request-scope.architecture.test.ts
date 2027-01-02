@@ -110,6 +110,8 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
+  // A company's stamps: tenant and the principal's organisation, no project.
+  'modules/signatures/stamps/stamp.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -119,6 +121,11 @@ const WITH_SCOPE_CALLERS = [
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  // The specification index: party scope from the caller; who may write is `maintainers.ts`.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
@@ -301,7 +308,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  // Acts as each filling company, read from the project's participants, to grant its own forms.
+  'modules/forms/submissions/share-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
+  'modules/forms/submissions/submission.attachments.ts',
+  'modules/forms/submissions/submission.service.ts',
+  'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
   // The dashboard widgets that read tables: the principal's organisation on the route's project, as
   // the screens of those records bind it; it reads, and writes nothing.
@@ -355,6 +367,10 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
@@ -411,6 +427,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',
+  // Binds the organisation of the authenticated principal to its own stamps.
+  'modules/signatures/stamps/stamp.actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
@@ -474,6 +492,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.notifications.ts',
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  'modules/forms/submissions/share-on-activation.consumer.ts',
+  'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
   // Binds the organisation of the principal for a dashboard widget, never one from the request.
   'modules/dashboards/scoped-widget.ts',

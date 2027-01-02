@@ -43,6 +43,7 @@ export const audit = new AuditWriter();
 export const records = new SignableRecords();
 records.register({
   recordType: 'submittal',
+  recordClass: 'GRT',
   load: (_tx, { recordId }) => Promise.resolve(stored.get(recordId)),
 });
 

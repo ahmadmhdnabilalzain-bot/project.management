@@ -4,9 +4,9 @@ import { eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SignatureCheck } from '../../platform/workflow/domain/state.js';
 import type { SignatureVerifier } from '../../platform/workflow/ports.js';
+import { findInEither } from '../evidence-tables.js';
 import { FRESHNESS_SECONDS } from '../domain/commit-checks.js';
 import { databaseNow } from '../signature-commit.repository.js';
-import { grtSignatureEvent } from '../signature-evidence.schema.js';
 import { SignatureRefusedError } from '../signature.errors.js';
 
 /** What a person may have confirmed for each outcome they can decide. */
@@ -28,15 +28,19 @@ export const INTENTS_FOR: Readonly<Record<WorkflowDecisionOutcome, readonly Inte
  */
 export class StepSignatureVerifier implements SignatureVerifier {
   async verify(tx: TenantTransaction, check: SignatureCheck): Promise<void> {
-    const [event] = await tx
-      .select({
-        signerUserId: grtSignatureEvent.signerUserId,
-        signerOrganisationId: grtSignatureEvent.signerOrganisationId,
-        signedAt: grtSignatureEvent.signedAt,
-        statement: grtSignatureEvent.statement,
-      })
-      .from(grtSignatureEvent)
-      .where(eq(grtSignatureEvent.id, check.signatureEventId));
+    const found = await findInEither(async ({ event: events }) => {
+      const [row] = await tx
+        .select({
+          signerUserId: events.signerUserId,
+          signerOrganisationId: events.signerOrganisationId,
+          signedAt: events.signedAt,
+          statement: events.statement,
+        })
+        .from(events)
+        .where(eq(events.id, check.signatureEventId));
+      return row;
+    });
+    const event = found?.row;
     if (
       event?.signerUserId !== check.actorId ||
       event.signerOrganisationId !== check.actorOrganisationId

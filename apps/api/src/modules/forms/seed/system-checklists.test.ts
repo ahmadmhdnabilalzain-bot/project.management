@@ -67,18 +67,23 @@ describe('the shipped checklists', () => {
       [
         [
           "hse.housekeeping_weekly",
-          1,
-          "4f90e45a3df6c2f4",
+          2,
+          "c59ed3099668087e",
         ],
         [
           "hse.scaffold_weekly",
-          1,
-          "cdf782d4c859948a",
+          2,
+          "c48f558448f9a5bb",
         ],
         [
           "hse.plant_prestart",
+          2,
+          "1a4ba0ad6f4df20d",
+        ],
+        [
+          "consultant.site_inspection",
           1,
-          "c5670ef9fc407508",
+          "4e7e0c1099d4efec",
         ],
       ]
     `);
