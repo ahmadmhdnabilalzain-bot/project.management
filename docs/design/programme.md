@@ -223,6 +223,17 @@ reads the tables directly in that scope.
   programme, and the planner loads it through the existing import, review and
   lock. This module does not write `baseline_programme`. A revised baseline
   after an extension of time (R-21) waits for that record of spec 05.
+- **Refused, with the nodes named:** activities above the lowest level, two
+  companies on one node, a company no longer on the project, a name a
+  spreadsheet would run as a formula; also an empty programme and one over the
+  row limit. The file is made by `GET …/programme/baseline.csv`, for a holder of
+  `schedule:import` of the owning company.
+- **An activity under a removed node** has no row, so the file is refused and
+  names it. The text starts with a byte-order mark, for Excel; the import drops
+  it.
+- **Weights.** `weight_pct` and `effort_hours` are left empty. M04 then drafts a
+  new weight set with equal shares in each group; the weights in force stay until
+  that draft is approved, so the planner sets them there.
 - **Roll-up.** The file has one row per **WBS node**, never per activity: each
   node that holds activities, and its ancestors below the project root. Rows are
   capped at 5 000 by the import, activities at 20 000, so a project whose WBS

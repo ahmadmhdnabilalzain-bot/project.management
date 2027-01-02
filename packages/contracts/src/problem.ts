@@ -306,6 +306,13 @@ export const PROBLEM_CODES = {
   programmeFileCannotHold: 'PROGRAMME_FILE_CANNOT_HOLD',
   programmeFileUnusable: 'PROGRAMME_FILE_UNUSABLE',
   programmeOwnerStands: 'PROGRAMME_OWNER_STANDS',
+  programmeBaselineEmpty: 'PROGRAMME_BASELINE_EMPTY',
+  programmeBaselineNotLeaf: 'PROGRAMME_BASELINE_NOT_LEAF',
+  programmeBaselineTwoCompanies: 'PROGRAMME_BASELINE_TWO_COMPANIES',
+  programmeBaselineCompany: 'PROGRAMME_BASELINE_COMPANY',
+  programmeBaselineText: 'PROGRAMME_BASELINE_TEXT',
+  programmeBaselineTooLarge: 'PROGRAMME_BASELINE_TOO_LARGE',
+  programmeBaselineNodeGone: 'PROGRAMME_BASELINE_NODE_GONE',
   programmeOfAnotherContractor: 'PROGRAMME_OF_ANOTHER_CONTRACTOR',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',

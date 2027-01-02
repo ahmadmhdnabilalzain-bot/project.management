@@ -95,6 +95,13 @@ export const exportProgrammeMspRoute = fileRoute(
   'application/xml',
 );
 
+export const exportProgrammeBaselineRoute = fileRoute(
+  'exportProgrammeBaseline',
+  '/v1/projects/{projectId}/programme/baseline.csv',
+  'The programme rolled up to the baseline file that the progress import reads',
+  'text/csv',
+);
+
 export const listProgrammeNodesRoute = defineRoute({
   operationId: 'listProgrammeNodes',
   method: 'get',
@@ -139,6 +146,7 @@ export const PROGRAMME_ROUTES = [
   listProgrammeNodesRoute,
   exportProgrammeXerRoute,
   exportProgrammeMspRoute,
+  exportProgrammeBaselineRoute,
   changeProgrammeOwnerRoute,
   changeProgrammeOwnerAsHostRoute,
   getProgrammeRoute,

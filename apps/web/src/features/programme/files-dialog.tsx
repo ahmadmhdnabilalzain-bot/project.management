@@ -1,5 +1,6 @@
 import {
   exportImportedProgrammeRoute,
+  exportProgrammeBaselineRoute,
   exportProgrammeMspRoute,
   exportProgrammeXerRoute,
   PROGRAMME_CODE_PAGES,
@@ -35,7 +36,12 @@ export function FilesDialog({
     <Dialog isOpen onClose={onClose} title={t('files.title')}>
       <div className="grid gap-6">
         {download.error && (
-          <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
+          <ErrorState
+            title={t('files.downloadFailed')}
+            description={t('files.downloadFailedBody')}
+            error={download.error}
+            headingLevel={3}
+          />
         )}
         {download.data !== undefined && download.data.alsoNotKept.length > 0 && (
           <p role="status" className="text-sm">
@@ -77,10 +83,35 @@ export function FilesDialog({
             </Button>
           </div>
         </section>
+        {mayImport && <Baseline download={download} />}
         {mayImport && <Import programme={programme} />}
         {mayImport && <Previous projectId={programme.projectId} download={download} />}
       </div>
     </Dialog>
+  );
+}
+
+/** The file the planner loads in the progress import, for the consultant's response. */
+function Baseline({ download }: { readonly download: ReturnType<typeof useDownload> }) {
+  const { t } = useTranslation('programme');
+  return (
+    <section aria-labelledby="programme-baseline">
+      <h3 id="programme-baseline" className="mb-1 font-semibold">
+        {t('files.baseline')}
+      </h3>
+      <p className="mb-2 text-sm text-text-muted">{t('files.baselineHint')}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          download.mutate({
+            route: exportProgrammeBaselineRoute,
+            filename: 'baseline-programme.csv',
+          });
+        }}
+      >
+        {t('files.baselineGet')}
+      </Button>
+    </section>
   );
 }
 
