@@ -52,5 +52,12 @@
   "add": "Add",
   "makeAdmin": "Make administrator",
   "removeMember": "Remove from channel",
-  "leave": "Leave channel"
+  "leave": "Leave channel",
+  "discussion": "Discussion",
+  "thread": {
+    "shared": "Everyone",
+    "internal": "Your company only",
+    "sharedHint": "Everyone who can see this record reads this. Amounts are not accepted.",
+    "internalHint": "Only your company reads this."
+  }
 }

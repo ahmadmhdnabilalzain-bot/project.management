@@ -23,8 +23,7 @@ import { useMarkRead } from './queries';
 import { threadRows } from './thread-model';
 import { useThread, type Outgoing } from './thread-queries';
 import { ThreadRowItem } from './thread-row-item';
-
-type Pending = Outgoing & { readonly hasFailed: boolean };
+import { useOutbox } from './use-outbox';
 
 /** This close to the end, the reader is following the conversation and stays at the end. */
 const FOLLOWING_PX = 80;
@@ -47,7 +46,8 @@ export function ConversationView({
   const markRead = useMarkRead(scope, projectId);
   // Where the unread messages began when the conversation was opened.
   const [readTo] = useState(() => (conversation.unread > 0 ? conversation.lastReadSeq : null));
-  const [pending, setPending] = useState<readonly Pending[]>([]);
+  const outbox = useOutbox(post.mutateAsync);
+  const { pending } = outbox;
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [removing, setRemoving] = useState<ChatMessage | null>(null);
   const [showsMembers, setShowsMembers] = useState(false);
@@ -76,26 +76,7 @@ export function ConversationView({
 
   const send = (message: Outgoing) => {
     isFollowing.current = true;
-    const set = (next: Pending | null) => {
-      setPending((held) =>
-        held.flatMap((one) =>
-          one.clientMsgId !== message.clientMsgId ? [one] : next === null ? [] : [next],
-        ),
-      );
-    };
-    setPending((held) => [
-      ...held.filter((one) => one.clientMsgId !== message.clientMsgId),
-      { ...message, hasFailed: false },
-    ]);
-    // The failure is shown on the message itself, with the reason under the thread.
-    post.mutateAsync(message).then(
-      () => {
-        set(null);
-      },
-      () => {
-        set({ ...message, hasFailed: true });
-      },
-    );
+    outbox.send(message);
   };
 
   const canWrite = !conversation.readOnly && can(CHAT_PERMISSIONS.write);
@@ -196,7 +177,7 @@ export function ConversationView({
                 send(one);
               }}
               onDiscard={() => {
-                setPending((held) => held.filter((it) => it.clientMsgId !== one.clientMsgId));
+                outbox.drop(one.clientMsgId);
               }}
             />
           ))}
