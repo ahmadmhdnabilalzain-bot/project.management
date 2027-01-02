@@ -8,6 +8,7 @@ import {
   check,
   date,
   foreignKey,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -43,6 +44,8 @@ export const programmeCommitment = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     markedBy: uuid('marked_by'),
     markedAt: timestamp('marked_at', { withTimezone: true }),
+    /** The answers given before the present one: the audit chain holds their hashes only. */
+    earlierAnswers: jsonb('earlier_answers').notNull().default([]),
   },
   (table) => [
     primaryKey({

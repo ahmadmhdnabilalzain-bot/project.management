@@ -9,12 +9,14 @@ import {
   activity,
   BASE,
   people,
+  PROJECT,
   read,
   run,
   send,
   signedIn,
   startProgrammeApp,
   stopProgrammeApp,
+  TENANT,
 } from './support/programme-app.js';
 
 const PLAN = `${BASE}/weekly-plan`;
@@ -62,6 +64,23 @@ const answer = async (party: Party, id: string, body: Record<string, unknown>) =
 
 const remove = async (party: Party, id: string) =>
   (await signedIn(party)).csrf('DELETE', `${COMMITMENTS}/${id}`);
+
+/** A subcontractor of the main contractor: on record, without a login (L-061). */
+async function domesticSubcontractor(): Promise<string> {
+  const orgId = randomUUID();
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Blockwork LLC', '{domestic_subcontractor}')`,
+    [orgId, TENANT],
+  );
+  await run(
+    `insert into participants
+       (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+     values ($1, $2, $3, $4, 'domestic_subcontractor', 'active', 'record_only')`,
+    [randomUUID(), TENANT, PROJECT, orgId],
+  );
+  return orgId;
+}
 
 const codeOf = (response: Awaited<ReturnType<typeof send>>) =>
   response.json<{ code: string }>().code;
@@ -218,6 +237,117 @@ describe('the weekly plan', () => {
     }
     expect((await plan('main')).total).toMatchObject({ committed: 3, done: 1 });
   });
+
+  it('keeps_the_earlier_answer_when_one_is_changed', async () => {
+    const [, second] = (await plan('main')).commitments;
+
+    const response = await answer('main', second?.id ?? '', { isDone: true });
+
+    expect(response.statusCode, response.body).toBe(200);
+    const { rows } = await run('select earlier_answers from programme_commitment where id = $1', [
+      second?.id,
+    ]);
+    expect(rows).toMatchObject([
+      { earlier_answers: [{ isDone: false, reason: 'No steel on site' }] },
+    ]);
+  });
+
+  it('closes_the_answers_fourteen_days_after_the_week', async () => {
+    const old = await committed(ACTIVITIES[2], NEXT_WEEK);
+    await run('update programme_commitment set week_start = $1 where id = $2', [
+      shifted(-21),
+      old.id,
+    ]);
+
+    const response = await answer('main', old.id, { isDone: true });
+
+    expect(codeOf(response)).toBe('PROGRAMME_WEEK_CLOSED');
+  });
+
+  it.each(['9999-12-31', '1999-12-31'])('refuses_the_week_of_%s', async (week) => {
+    const read_ = await (await signedIn('main')).request('GET', `${PLAN}?week=${week}`);
+    const write = await commit('main', ACTIVITIES[0], week);
+
+    expect([read_.statusCode, write.statusCode]).toEqual([400, 400]);
+  });
+
+  it('refuses_the_commitment_after_the_last_one_a_week_may_hold', async () => {
+    const week = shifted(70);
+    await run(
+      `insert into programme_commitment (tenant_id, project_id, id, week_start, activity_id,
+         code, name_en, company_org_id, created_by)
+       select tenant_id, project_id, gen_random_uuid(), $1, gen_random_uuid(),
+              'X', 'X', company_org_id, created_by
+         from programme_commitment, generate_series(1, 500)
+        where id = (select id from programme_commitment limit 1)`,
+      [week],
+    );
+
+    const response = await commit('main', ACTIVITIES[0], week);
+
+    expect(codeOf(response)).toBe('PROGRAMME_WEEK_FULL');
+  });
+
+  it.each([
+    ['suspended', `status = 'suspended'`],
+    ['removed', `deleted_at = now()`],
+  ])('commits_nothing_for_a_%s_company', async (_, change) => {
+    const { organisationId, participantId } = people.otherContractor;
+    const set = (to: string) => run(`update participants set ${to} where id = $1`, [participantId]);
+    await set(change);
+    try {
+      const response = await commit('main', ACTIVITIES[0], shifted(14), {
+        companyOrgId: organisationId,
+      });
+
+      expect(codeOf(response)).toBe('REFERENCE_INVALID');
+      expect((await plan('main')).contractors.map((c) => c.orgId)).not.toContain(organisationId);
+    } finally {
+      await set(`status = 'active', deleted_at = null`);
+    }
+  });
+
+  it('names_the_main_contractor_in_place_of_its_domestic_subcontractor', async () => {
+    const organisationId = await domesticSubcontractor();
+    const week = shifted(21);
+    const made = await commit('main', ACTIVITIES[0], week, { companyOrgId: organisationId });
+    expect(made.statusCode, made.body).toBe(201);
+
+    const kept = await plan('main', week);
+    const read_ = await plan('developer', week);
+
+    expect(kept.commitments.map((c) => c.company.orgId)).toEqual([organisationId]);
+    expect(read_.commitments.map((c) => c.company.orgId)).toEqual([company()]);
+    expect(read_.companies.map((c) => c.orgId)).toEqual([company()]);
+    expect(read_.contractors.map((c) => c.orgId)).not.toContain(organisationId);
+  });
+
+  it.each(['main', 'consultant', 'developer'] as const)(
+    'takes_no_commitment_or_answer_from_the_%s_while_suspended',
+    async (party) => {
+      const [first] = (await plan('main')).commitments;
+      const set = (status: string) =>
+        run(`update participants set status = $2 where id = $1`, [
+          people[party].participantId,
+          status,
+        ]);
+      await set('suspended');
+      try {
+        const responses = [
+          await commit(party, ACTIVITIES[0], shifted(28)),
+          await answer(party, first?.id ?? '', { isDone: true }),
+          await remove(party, first?.id ?? ''),
+        ];
+
+        for (const response of responses) {
+          expect([403, 404], response.body).toContain(response.statusCode);
+        }
+      } finally {
+        await set('active');
+      }
+      expect((await plan('main', shifted(28))).commitments).toEqual([]);
+    },
+  );
 
   it.each(['otherContractor', 'outsider'] as const)('is_not_there_for_the_%s', async (party) => {
     const [first] = (await plan('main')).commitments;

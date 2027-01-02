@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ProgrammeComparison, ProgrammeVersion, ProgrammeVersions } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   activity,
   BASE,
@@ -59,6 +59,41 @@ afterAll(stopProgrammeApp);
 
 describe('saved versions of the programme', () => {
   let first: ProgrammeVersion;
+
+  it('waits_for_the_change_in_progress_before_it_saves_a_version', async () => {
+    const holder = await fixture.adminPool.connect();
+    await holder.query('begin');
+    // A share lock lets readers through: only a save that takes the row for itself waits.
+    await holder.query('select 1 from programme where project_id = $1 for share', [PROJECT]);
+    const main = await signedIn('main');
+    let isSaved = false;
+    const saving = send(main, VERSIONS, { name: 'Held' }).then((response) => {
+      isSaved = true;
+      return response;
+    });
+    try {
+      await vi.waitFor(async () => {
+        const blocked = await run(
+          `select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+          [],
+        );
+        expect(blocked.rows).toEqual([{ n: 1 }]);
+      });
+      expect(isSaved).toBe(false);
+    } finally {
+      await holder.query('rollback');
+      holder.release();
+    }
+    const response = await saving;
+    expect(response.statusCode, response.body).toBe(201);
+    await run('delete from programme_version_activity where version_id = $1', [
+      response.json<ProgrammeVersion>().id,
+    ]);
+    await run('delete from programme_version where id = $1', [
+      response.json<ProgrammeVersion>().id,
+    ]);
+  });
 
   it('numbers_each_saved_version_and_saves_once_for_one_key', async () => {
     const key = randomUUID();

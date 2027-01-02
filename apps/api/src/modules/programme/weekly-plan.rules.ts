@@ -4,6 +4,8 @@ import { fromEpochDay, toEpochDay } from '@pm/progress';
 const DAYS_IN_WEEK = 7;
 /** 1 January 1970 was a Thursday: three days after a Monday. */
 const EPOCH_AFTER_MONDAY = 3;
+/** An answer may be given or changed this long after its week has ended; then it is closed. */
+const ANSWER_WINDOW_DAYS = 14;
 
 export interface Week {
   /** A Monday. */
@@ -24,7 +26,8 @@ export function weekOf(day: string, today: string): Week {
     weekStart,
     weekEnd,
     isOpenForCommitments: weekEnd >= today,
-    isOpenForResults: weekStart <= today,
+    isOpenForResults:
+      weekStart <= today && today <= fromEpochDay(monday + DAYS_IN_WEEK - 1 + ANSWER_WINDOW_DAYS),
   };
 }
 
@@ -35,4 +38,24 @@ export function score(commitments: readonly { readonly isDone: boolean | null }[
   // Rounded down, so that 100 % means every one.
   const percent = committed === 0 ? null : Math.floor((done * 100) / committed);
   return { committed, done, percent };
+}
+
+interface Named {
+  readonly orgId: string;
+  readonly nameEn: string;
+  readonly nameAr: string | null;
+}
+
+/**
+ * Who reads the plan without keeping it sees the main contractor, not its domestic subcontractors:
+ * their commitments stand under its name, as the blocker register names no company without a login.
+ */
+export function underMainContractor<T extends { readonly company: Named }>(
+  commitments: readonly T[],
+  domestic: ReadonlySet<string>,
+  main: Named,
+): T[] {
+  return commitments.map((item) =>
+    domestic.has(item.company.orgId) ? { ...item, company: main } : item,
+  );
 }
