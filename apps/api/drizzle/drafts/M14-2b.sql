@@ -2,6 +2,12 @@
 -- Needs M14-2a. The grants below are the whole list of what a bidder reaches in this database:
 -- named columns of five tender tables, its own invitation only, and never who else was invited.
 -- Additive. Rollback: drop the policies and revoke the grants.
+-- A draft names each table it changes with ALTER TABLE (RULINGS §11); all five already had it on.
+ALTER TABLE "tenders" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tender_boq_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tender_criteria" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tender_invitations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "tender_issues" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Asked by the policy of a bidder's invitation. SECURITY DEFINER because the policy of "tenders"
 -- reads invitations, so a plain subquery back would recurse. Tenant and project come from the
 -- transaction; the answer is yes or no about one tender.

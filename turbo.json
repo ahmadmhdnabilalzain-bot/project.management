@@ -7,6 +7,11 @@
       "inputs": ["src/**", "tsconfig*.json", "package.json"],
       "outputs": ["dist/**"]
     },
+    "@pm/regulations#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/product/source/regulations/**"],
+      "outputs": ["dist/**"]
+    },
     "@pm/web#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/client/**"],
