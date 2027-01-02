@@ -2,6 +2,7 @@ import { AssistantTools } from '../../platform/assistant-tools/registry.js';
 import { Database } from '../../platform/database/database.js';
 import { inspectionListTool } from './inspections/inspection.assistant-tool.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { BriefSections } from '../../platform/briefs/brief-sections.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -15,6 +16,7 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist.port.js';
+import { inspectionBriefSection } from './inspections/inspection.brief-section.js';
 import { InspectionBookingService } from './inspections/inspection-booking.service.js';
 import { InspectionCommands } from './inspections/inspection.commands.js';
 import { InspectionController } from './inspections/inspection.controller.js';
@@ -142,16 +144,18 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(Database) private readonly database: Database,
+    @Inject(InspectionReads) private readonly reads: InspectionReads,
+    @Inject(BriefSections) private readonly briefs: BriefSections,
     @Inject(InspectionRepository) private readonly repository: InspectionRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
-    @Inject(InspectionReads) private readonly reads: InspectionReads,
-    @Inject(Database) private readonly database: Database,
   ) {}
 
   onModuleInit(): void {
     this.tools.register(inspectionListTool(this.reads, this.database));
     this.workflows.register(inspectionRegistration(this.inspections));
+    this.briefs.register(inspectionBriefSection(this.database, this.reads));
     this.search.register(inspectionSearchSource(this.repository));
   }
 }

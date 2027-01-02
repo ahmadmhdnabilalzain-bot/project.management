@@ -5,6 +5,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { BriefSections } from '../../platform/briefs/brief-sections.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -25,6 +26,7 @@ import { BlockerController } from './blocker.controller.js';
 import { BlockerEditing } from './blocker.editing.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import { BlockerReading } from './blocker.reading.js';
+import { blockerBriefSections } from './blocker.brief-sections.js';
 import { BlockerRepository } from './blocker.repository.js';
 import { setLocationLoader } from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
@@ -138,6 +140,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
+    @Inject(BriefSections) private readonly briefs: BriefSections,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(BlockerService) private readonly blockers: BlockerService,
@@ -146,6 +149,9 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
+    for (const section of blockerBriefSections(this.database, this.repository)) {
+      this.briefs.register(section);
+    }
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>

@@ -13,8 +13,8 @@ M17-2a.
   by the rule of the module that owns it (`decision.references.ts`).
 - The due date is typed with a reason. Deriving it from the programme is M17-2a.
 
-| Symptom | Where to look |
-| --- | --- |
-| `404` for a colleague of another company | Expected: they hold no grant on it. |
-| `422 DECISION_NOT_OPEN` | The decision is no longer a draft or returned. |
-| `422 REFERENCE_INVALID` on a link | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+| Symptom                                  | Where to look                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
+| `422 DECISION_NOT_OPEN`                  | The decision is no longer a draft or returned.                                                                 |
+| `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
