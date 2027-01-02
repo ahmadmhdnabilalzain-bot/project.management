@@ -145,6 +145,13 @@ describe('advance recovery, linear between two thresholds', () => {
     expect(linear(9_999_999)).toBe(aed(1_000_000));
   });
 
+  it('rounds the recovered share half-up to a whole fils', () => {
+    // 1,000,000 x (2,000,000 - 1,030,000) / 7,210,000 = 134,535.3675...
+    expect(linear(2_000_000)).toBe(aed(134_535.37));
+    // 1,000,000 x (3,000,000 - 1,030,000) / 7,210,000 = 273,231.6227...
+    expect(linear(3_000_000)).toBe(aed(273_231.62));
+  });
+
   it('is refused unless the end is above the start', () => {
     for (const endBp of [1000, 999]) {
       const recovery = { method: 'linear', startBp: 1000, endBp } as const;
@@ -154,6 +161,26 @@ describe('advance recovery, linear between two thresholds', () => {
 
   it('is nothing where no advance was paid', () => {
     expect(valueCertificate(bare(5_000_000, { advance: null })).advanceRecoveredMinor).toBe(0n);
+  });
+});
+
+describe('a certificate after one that came out below nothing', () => {
+  const figures = (gross: number, previouslyCertifiedMinor: bigint) =>
+    valueCertificate(
+      bare(gross, {
+        retention: null,
+        advance: null,
+        backChargesMinor: aed(100_200),
+        previouslyCertifiedMinor,
+      }),
+    );
+
+  it('carries the negative total forward and pays it back', () => {
+    const first = figures(100_000, 0n);
+    expect(first.netValuationMinor).toBe(aed(-200));
+    const next = figures(500_000, first.netValuationMinor);
+    expect(next.netValuationMinor).toBe(aed(399_800));
+    expect(next.netThisPeriodMinor).toBe(aed(400_000));
   });
 });
 
@@ -167,7 +194,6 @@ describe('what is refused', () => {
     ['NEGATIVE', { retention: { rateBp: 1, capBp: null, baseMinor: -1n } }],
     ['NEGATIVE', { backChargesMinor: -1n }],
     ['NEGATIVE', { otherDeductionsMinor: -1n }],
-    ['NEGATIVE', { previouslyCertifiedMinor: -1n }],
     ['RATE', { lumpSums: [{ valueMinor: 1n, completeBp: 10_001 }] }],
     ['RATE', { retention: { rateBp: 10_001, capBp: null } }],
     ['RATE', { retention: { rateBp: 1, capBp: -1 } }],
