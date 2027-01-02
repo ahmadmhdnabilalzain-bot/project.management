@@ -64,26 +64,7 @@ describe('the direct messages written before channels', () => {
       await client.query(`set session_replication_role = origin`);
       client.release();
     }
-    await run(`update project_members set deleted_at = now() where user_id = $1`, [gone.userId]);
-
-    await applyUnit(owner, channels);
-
-    const windows = async (participantId: string): Promise<unknown[]> =>
-      (
-        await run(
-          `select from_seq::int, from_chain_no::int, to_seq::int, to_chain_no::int
-             from chat_company_window where participant_id = $1 order by from_at`,
-          [participantId],
-        )
-      ).rows as unknown[];
-    const whole = { from_seq: 1, from_chain_no: 1 };
-    const closed = { ...whole, to_seq: 5, to_chain_no: 7 };
-    expect(await windows(here.participantId)).toEqual([
-      { ...whole, to_seq: null, to_chain_no: null },
-    ]);
-    expect(await windows(gone.participantId)).toEqual([closed]);
-
-    // Messages 1 to 4 were written while both were seated, 5 and 6 after one seat had ended.
+    /** Messages by number, as rows that already stand in the table. */
     const write = async (from: number, to: number): Promise<void> => {
       const writer = await superuser.connect();
       try {
@@ -113,7 +94,29 @@ describe('the direct messages written before channels', () => {
         writer.release();
       }
     };
-    await write(1, 6);
+    // Messages 1 to 4 stand before the migration, as on an installation in use.
+    await write(1, 4);
+    await run(`update project_members set deleted_at = now() where user_id = $1`, [gone.userId]);
+
+    await applyUnit(owner, channels);
+
+    const windows = async (participantId: string): Promise<unknown[]> =>
+      (
+        await run(
+          `select from_seq::int, from_chain_no::int, to_seq::int, to_chain_no::int
+             from chat_company_window where participant_id = $1 order by from_at`,
+          [participantId],
+        )
+      ).rows as unknown[];
+    const whole = { from_seq: 1, from_chain_no: 1 };
+    const closed = { ...whole, to_seq: 5, to_chain_no: 7 };
+    expect(await windows(here.participantId)).toEqual([
+      { ...whole, to_seq: null, to_chain_no: null },
+    ]);
+    expect(await windows(gone.participantId)).toEqual([closed]);
+
+    // Written after one seat had ended.
+    await write(5, 6);
     await run(`update chat_conversation set next_seq = 7, next_chain_no = 9 where id = $1`, [
       conversation,
     ]);
