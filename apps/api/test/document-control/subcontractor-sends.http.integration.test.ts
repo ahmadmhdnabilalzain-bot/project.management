@@ -4,7 +4,7 @@
  * The mail server and the file store are fakes; no address is real.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import type { Contact, Send, SubmittalDetail } from '@pm/contracts';
+import type { Contact, Print, Send, SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContactSealingConfig } from '../../src/config/mail-config.js';
 import { eraseRetiredContacts } from '../../src/modules/document-control/sends/contact-erasure.js';
@@ -189,11 +189,12 @@ async function sendIt(
   contactId: string,
   attachmentIds: string[],
   who: Person = 'checker',
-  asked?: number,
+  { asked, key }: { asked?: number; key?: string } = {},
 ) {
   const revisionNo = asked ?? (await read('checker', id)).revisionNo;
   return call(who, 'POST', `${BASE}/submittals/${id}/sends`, {
     body: { revisionNo, contactId, attachmentIds, note: 'Please revise before Sunday.' },
+    ...(key === undefined ? {} : { key }),
   });
 }
 
@@ -465,26 +466,63 @@ const asAdmin = async (statement: string, values: unknown[]) => {
   }
 };
 
+/** Runs `during` with the person's role changed, and gives the role back. */
+async function withRole(who: Person, role: string, during: () => Promise<void>): Promise<void> {
+  const { rows } = await run<{ id: string; role_key: string }>(
+    `select r.project_member_id as id, r.role_key from project_member_roles r
+       join project_members m on m.id = r.project_member_id where m.user_id = $1`,
+    [userOf(who)],
+  );
+  const set = (key: string | undefined) =>
+    run(`update project_member_roles set role_key = $2 where project_member_id = $1`, [
+      rows[0]?.id,
+      key,
+    ]);
+  await set(role);
+  try {
+    await during();
+  } finally {
+    await set(rows[0]?.role_key);
+  }
+}
+
+/** Runs `during` with the person's own role limited to the given trades, then lifts the limit. */
+async function withDisciplines(who: Person, disciplines: string[], during: () => Promise<void>) {
+  const limit = (to: string[] | 'all') =>
+    run(
+      `update project_member_roles r
+         set abac_conditions = jsonb_set(r.abac_conditions, '{disciplines}', $2::jsonb)
+         from project_members m where m.id = r.project_member_id and m.user_id = $1`,
+      [userOf(who), JSON.stringify(to)],
+    );
+  await limit(disciplines);
+  // A second role for every trade that reads and may not send: the record stays in sight.
+  await run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+     select r.tenant_id, r.project_member_id, 'site_engineer', $2::jsonb from project_member_roles r
+       join project_members m on m.id = r.project_member_id where m.user_id = $1`,
+    [userOf(who), JSON.stringify({ disciplines: 'all', locations: 'all' })],
+  );
+  try {
+    await during();
+  } finally {
+    await run(
+      `delete from project_member_roles r using project_members m
+         where m.id = r.project_member_id and m.user_id = $1 and r.role_key = 'site_engineer'`,
+      [userOf(who)],
+    );
+    await limit('all');
+  }
+}
+
 describe('what the worker checks again before anything leaves', () => {
   it('stops a send whose sender may no longer send', async () => {
     const { id, send } = await waitingSend('rights-lost@subcontractor.example.com');
-    const { rows } = await run<{ id: string; role_key: string }>(
-      `select r.project_member_id as id, r.role_key from project_member_roles r
-         join project_members m on m.id = r.project_member_id where m.user_id = $1`,
-      [userOf('checker')],
-    );
-    await run(
-      `update project_member_roles set role_key = 'site_engineer'
-                where project_member_id = $1`,
-      [rows[0]?.id],
-    );
     const before = offered;
     serverAnswer = 'accepted';
-    await expect(work(send.id)).rejects.toThrow();
-    await run(`update project_member_roles set role_key = $2 where project_member_id = $1`, [
-      rows[0]?.id,
-      rows[0]?.role_key,
-    ]);
+    await withRole('checker', 'site_engineer', async () => {
+      await expect(work(send.id)).rejects.toThrow();
+    });
 
     expect(offered).toBe(before);
     expect(await outcomeOf(id)).toEqual([['suppressed', 'SEND_SENDER_INACTIVE']]);
@@ -659,7 +697,7 @@ describe('an answer that a later one replaced', () => {
     await answeredAgain(id);
 
     // The first revision, which was returned; the second is approved by now.
-    const refused = await sendIt(id, contact.id, [sheet.attachmentId], 'checker', 1);
+    const refused = await sendIt(id, contact.id, [sheet.attachmentId], 'checker', { asked: 1 });
 
     expect([refused.statusCode, code(refused)]).toEqual([422, 'ANSWER_SUPERSEDED']);
   });
@@ -733,5 +771,151 @@ describe('a mail server that stays away', () => {
       ['sent', null],
       ['suppressed', 'SEND_REPLACED'],
     ]);
+  });
+});
+
+const print = async (
+  id: string,
+  attachmentIds: string[],
+  who: Person = 'checker',
+  { key, asked }: { key?: string; asked?: number } = {},
+) => {
+  const revisionNo = asked ?? (await read('checker', id)).revisionNo;
+  return call(who, 'POST', `${BASE}/submittals/${id}/prints`, {
+    body: { revisionNo, attachmentIds },
+    ...(key === undefined ? {} : { key }),
+  });
+};
+
+/** What the register holds of one transmittal, and who was let read it. */
+async function registered(ref: string) {
+  const { rows } = await run<Record<string, unknown>>(
+    `select t.origin, t.purpose, t.state,
+       (select count(*)::int from transmittal_items i where i.transmittal_id = t.id) as items,
+       (select array_agg(r.org_id::text) from transmittal_recipients r
+         where r.transmittal_id = t.id) as recipients,
+       (select array_agg(r.delivered_at is not null) from transmittal_recipients r
+         where r.transmittal_id = t.id) as delivered,
+       (select array_agg(g.org_id::text || ' ' || g.grant_role) from record_party_grant g
+         where g.record_type = 'transmittal' and g.record_id = t.id) as grants,
+       (select s.content -> 'data' ->> 'method' from grt_document_render_snapshots s
+         where s.record_id = t.id) as method
+     from transmittals t where t.ref = $1`,
+    [ref],
+  );
+  return rows;
+}
+
+describe('the transmittal of what leaves', () => {
+  it('is written with each email, numbered in its subject, and read by the sender alone', async () => {
+    const contact = await confirmedContact('register@subcontractor.example.com');
+    const { id, sheet, stamp } = await answered();
+    const send = (
+      await sendIt(id, contact.id, [stamp.attachmentId, sheet.attachmentId])
+    ).json<Send>();
+    const ref = send.transmittalRef ?? '';
+
+    expect(await registered(ref)).toEqual([
+      {
+        origin: 'manual',
+        purpose: 'for_information',
+        state: 'issued',
+        items: 2,
+        recipients: [SUBCONTRACTOR],
+        // Nothing has arrived yet: the send says what became of the email.
+        delivered: [false],
+        // A company with no login is listed, and is given nothing to read.
+        grants: [`${IDS.contractor} originator`],
+        method: 'email',
+      },
+    ]);
+    serverAnswer = 'accepted';
+    await work(send.id);
+    expect(outbox.at(-1)?.subject.startsWith(`${ref} | `)).toBe(true);
+  });
+
+  it('records a hand-over on paper once, with no email', async () => {
+    const { id, sheet } = await answered();
+    const before = offered;
+    const key = randomUUID();
+
+    const first = await print(id, [sheet.attachmentId], 'checker', { key });
+    expect(first.statusCode, first.body).toBe(201);
+    const again = await print(id, [sheet.attachmentId], 'checker', { key });
+    expect(again.json()).toEqual(first.json());
+
+    const { transmittalRef } = first.json<Print>();
+    expect(await registered(transmittalRef)).toMatchObject([
+      { items: 1, recipients: [SUBCONTRACTOR], delivered: [true], method: 'hand' },
+    ]);
+    expect(await sendsOf(id)).toEqual([]);
+    expect(offered).toBe(before);
+    expect(await everythingWritten()).toContain('submittal.printed_for_subcontractor');
+  });
+
+  it('is not written where the rules of a send do not hold', async () => {
+    const early = await submittalForSubcontractor();
+    const { id, sheet } = await answered();
+    // Those a person's act wrote: submitting and returning write automatic ones of their own.
+    const byHand = `select count(*)::int as n from transmittals where origin = 'manual'`;
+    const count = async () => (await run<{ n: number }>(byHand)).rows[0]?.n;
+    const before = await count();
+
+    expect(code(await print(early, [randomUUID()]))).toBe('ANSWER_NOT_RETURNED');
+    expect(code(await print(id, [randomUUID()]))).toBe('FILE_NOT_SENDABLE');
+    for (const who of ['engineer', 'resident', 'developer'] as const) {
+      expect((await print(id, [sheet.attachmentId], who)).statusCode, who).toBe(403);
+    }
+    expect((await print(id, [sheet.attachmentId], 'rival')).statusCode).toBe(404);
+    await answeredAgain(id);
+    expect(code(await print(id, [sheet.attachmentId], 'checker', { asked: 1 }))).toBe(
+      'ANSWER_SUPERSEDED',
+    );
+    expect(await count()).toBe(before);
+  });
+
+  it('is_not_written_once_the_subcontractor_left_the_project', async () => {
+    const contact = await confirmedContact('left@subcontractor.example.com');
+    const { id, sheet } = await answered();
+    const byHand = `select count(*)::int as n from transmittals where origin = 'manual'`;
+    const count = async () => (await run<{ n: number }>(byHand)).rows[0]?.n;
+    const before = await count();
+    const leave = (status: 'removed' | 'active') =>
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        SUBCONTRACTOR,
+        status,
+      ]);
+
+    await leave('removed');
+    try {
+      expect(code(await print(id, [sheet.attachmentId]))).toBe('NOT_SUBCONTRACTOR_WORK');
+      expect(code(await sendIt(id, contact.id, [sheet.attachmentId]))).toBe(
+        'NOT_SUBCONTRACTOR_WORK',
+      );
+    } finally {
+      await leave('active');
+    }
+    expect(await count()).toBe(before);
+    expect(await sendsOf(id)).toEqual([]);
+  });
+
+  it('does_not_repeat_an_answer_to_who_lost_the_right_meanwhile', async () => {
+    const contact = await confirmedContact('replay@subcontractor.example.com');
+    const { id, sheet } = await answered();
+    const keys = { print: randomUUID(), send: randomUUID() };
+    // Read beforehand: the limited caller no longer sees the record.
+    const asked = (await read('checker', id)).revisionNo;
+    const printAgain = () => print(id, [sheet.attachmentId], 'checker', { key: keys.print, asked });
+    const sendAgain = () =>
+      sendIt(id, contact.id, [sheet.attachmentId], 'checker', { key: keys.send, asked });
+    expect((await printAgain()).statusCode).toBe(201);
+    expect((await sendAgain()).statusCode).toBe(202);
+
+    // The right stays, and with it the route: only its reach no longer takes in this record.
+    await withDisciplines('checker', ['MEP'], async () => {
+      for (const again of [await printAgain(), await sendAgain()]) {
+        expect(again.statusCode, again.body).toBe(403);
+      }
+    });
   });
 });

@@ -147,6 +147,7 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
         content: {
           projectName: row.projectName,
           reference: row.reference ?? '',
+          transmittalRef: row.transmittalRef,
           titleEn: row.titleEn,
           titleAr: row.titleAr,
           revisionNo: row.revisionNo,

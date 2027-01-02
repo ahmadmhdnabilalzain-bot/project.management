@@ -27,6 +27,9 @@ const ALLOWED = new Set([
   'register/drawings.schema.ts',
   // Stores the number NumberingService allocated, and copies it into the response.
   'register/drawing.service.ts',
+  // Copy the stored value into what the assistant cites, and never write one.
+  'rfis/rfi.assistant-tool.ts',
+  'submittals/submittal.assistant-tool.ts',
   // Describes the response field.
   'register/drawing.contract.ts',
   // Declares the column; it writes nothing.
@@ -38,6 +41,8 @@ const ALLOWED = new Set([
   'transmittals/transmittal.repository.ts',
   // Copies the numbers of the listed records onto the sheet, and writes none.
   'transmittals/transmittal-sheet.ts',
+  // Reads the number of the transmittal of a send into the response, and writes none.
+  'sends/send.repository.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

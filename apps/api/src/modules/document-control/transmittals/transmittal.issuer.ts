@@ -34,6 +34,8 @@ export interface TransmittalRecipient {
   readonly participantId: string;
   readonly orgId: string;
   readonly kind: 'to' | 'cc';
+  /** A company with no login (L-061): listed, but nobody could read a grant of it. */
+  readonly recordOnly?: boolean;
 }
 
 /** One document passing from one company to another. The module that hands it over fills this. */
@@ -64,6 +66,8 @@ export interface SendByHand {
   readonly purpose: TransmittalPurpose;
   readonly responseRequiredBy?: string | undefined;
   readonly correctsTransmittalId?: string | undefined;
+  /** How it reaches the company, as the sheet says it; the platform when not named. */
+  readonly method?: 'platform' | 'email' | 'hand' | undefined;
   readonly items: readonly TransmittalItem[];
   readonly recipients: readonly TransmittalRecipient[];
 }
@@ -181,9 +185,12 @@ export class TransmittalIssuer {
       createdBy: userId,
     });
     const addressed = [...new Set(recipients.map((recipient) => recipient.orgId))];
+    const granted = new Set(
+      recipients.filter((recipient) => !recipient.recordOnly).map((recipient) => recipient.orgId),
+    );
     for (const [orgId, grantRole] of [
       [fromOrgId, 'originator'] as const,
-      ...addressed.map((orgId) => [orgId, 'addressee'] as const),
+      ...[...granted].map((orgId) => [orgId, 'addressee'] as const),
     ]) {
       await grants.grant(tx, actor, {
         recordType: TRANSMITTAL_RECORD_TYPE,
@@ -195,12 +202,11 @@ export class TransmittalIssuer {
     const part = { tenantId, projectId, transmittalId: id };
     await tx.insert(transmittalItems).values(items.map((item) => ({ ...item, ...part })));
     await tx.insert(transmittalRecipients).values(
-      recipients.map((recipient) => ({
-        ...recipient,
-        ...part,
-        sentAt: now,
-        deliveredAt: now,
-      })),
+      recipients.map(({ recordOnly, ...recipient }) => {
+        // By email the send records what became of it; the platform delivers to nobody here.
+        const at = recordOnly && written.method === 'email' ? null : now;
+        return { ...recipient, ...part, sentAt: at, deliveredAt: at };
+      }),
     );
     // A sheet names who issued it: one the system issues alone has none.
     if (actor !== 'system') {
@@ -214,6 +220,7 @@ export class TransmittalIssuer {
         purpose: written.purpose,
         issuedAt: now,
         responseRequiredBy: written.responseRequiredBy,
+        method: written.method,
         items,
         recipients,
       });

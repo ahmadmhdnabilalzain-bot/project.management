@@ -2,6 +2,8 @@
 export interface SendContent {
   readonly projectName: string;
   readonly reference: string;
+  /** Null for a send recorded before sends had transmittals. */
+  readonly transmittalRef: string | null;
   readonly titleEn: string | null;
   readonly titleAr: string | null;
   readonly revisionNo: number;
@@ -34,7 +36,8 @@ export function sendMessage(content: SendContent): { subject: string; text: stri
   ];
   return {
     subject: line(
-      `${reference}, revision ${number}: the answer to the submittal | رد الاستشاري على التقديم`,
+      `${content.transmittalRef === null ? '' : `${content.transmittalRef} | `}${reference}, ` +
+        `revision ${number}: the answer to the submittal | رد الاستشاري على التقديم`,
     ),
     text: [
       `${sender} of ${company} sends you the answer to a submittal.`,

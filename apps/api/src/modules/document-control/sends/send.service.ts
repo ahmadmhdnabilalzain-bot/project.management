@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   confirmContactRoute,
   createContactRoute,
+  createPrintRoute,
   createSendRoute,
   documentSendRequestedV1,
   retireContactRoute,
@@ -9,7 +10,9 @@ import {
   type Contact,
   type ContactList,
   type CreateContactBody,
+  type CreatePrintBody,
   type CreateSendBody,
+  type Print,
   type RouteContract,
   type Send,
   type SendFailureCode,
@@ -36,7 +39,9 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { SubmittalRepository } from '../submittals/submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from '../submittals/submittal.schema.js';
 import type { ContactAddresses } from './contact-address.js';
-import { assertMaySend, assertSendable, readableSubmittal } from './send-rules.js';
+import { assertHandOver, assertMaySend, assertSendable, readableSubmittal } from './send-rules.js';
+import { writeSubcontractorTransmittal } from './send-transmittal.js';
+import type { TransmittalIssuer } from '../transmittals/transmittal.issuer.js';
 import { hidden, sendErrors, tooManySends } from './send.errors.js';
 import type { ContactWithNames, SendRepository } from './send.repository.js';
 
@@ -68,6 +73,7 @@ export interface SendDependencies {
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Outbox;
+  readonly issuer: Pick<TransmittalIssuer, 'issueByHand'>;
   readonly moneyGuard: Pick<MoneyGuard, 'check'>;
   /** Null: no sealing key, so no contact can be added. */
   readonly addresses: ContactAddresses | null;
@@ -116,7 +122,7 @@ export class SubcontractorSends {
         const addresses = this.sealing();
         const { principal, projectId } = caller;
         const company = body.subcontractorOrganisationId;
-        if (!(await this.deps.repository.isRecordOnlyParty(tx, projectId, company))) {
+        if ((await this.deps.repository.recordOnlyParticipantOf(tx, projectId, company)) === null) {
           throw sendErrors.notSubcontractorWork(
             'A contact belongs to a company of the project that has no login of its own.',
           );
@@ -272,7 +278,7 @@ export class SubcontractorSends {
     const { repository } = this.deps;
     const { principal, projectId } = caller;
     const now = this.deps.now();
-    const { revision, contact, files } = await assertSendable(this.deps, tx, {
+    const { revision, contact, files, subcontractor } = await assertSendable(this.deps, tx, {
       principal,
       projectId,
       submittalId,
@@ -288,6 +294,16 @@ export class SubcontractorSends {
 
     const id = randomUUID();
     const scope = { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
+    const transmittalId = await writeSubcontractorTransmittal(this.deps.issuer, tx, {
+      tenantId: principal.tenantId,
+      projectId,
+      userId: principal.userId,
+      fromOrgId: principal.orgId,
+      subcontractor,
+      revision,
+      files,
+      method: 'email',
+    });
     await repository.insertSend(
       tx,
       {
@@ -298,6 +314,7 @@ export class SubcontractorSends {
         contactId: contact.id,
         note: body.note ?? null,
         sentBy: principal.userId,
+        transmittalId,
         createdAt: now,
       },
       files.map(({ storageKey: _key, ...file }) => ({ ...scope, sendId: id, ...file })),
@@ -319,10 +336,84 @@ export class SubcontractorSends {
         sendId: id,
         revisionNo: body.revisionNo,
         contactId: contact.id,
+        transmittalId,
         files: files.map((file) => ({ attachmentId: file.attachmentId, sha256: file.sha256 })),
       },
     });
     return id;
+  }
+
+  async print(
+    caller: SendCaller,
+    submittalId: string,
+    body: CreatePrintBody,
+    headers: CommandHeaders,
+  ): Promise<SendAnswer<Print>> {
+    const answer = await this.run(
+      caller,
+      headers,
+      {
+        route: createPrintRoute,
+        pathParams: { projectId: caller.projectId, submittalId },
+        body,
+        status: 201,
+        allow: async (tx) => {
+          const found = await readableSubmittal(this.deps, tx, { ...caller, submittalId });
+          assertMaySend(caller.principal, caller.projectId, found);
+        },
+      },
+      (tx) => this.printIn(tx, caller, submittalId, body),
+    );
+    const transmittalRef = await this.deps.database.withScope(caller.scope, (tx) =>
+      this.deps.repository.transmittalRefOf(tx, answer.id),
+    );
+    if (transmittalRef === null) throw hidden();
+    return {
+      status: answer.status,
+      headers: answer.headers,
+      body: { transmittalId: answer.id, transmittalRef },
+    };
+  }
+
+  /** The transmittal is the record of a hand-over on paper: there is nothing for a worker to do. */
+  private async printIn(
+    tx: TenantTransaction,
+    caller: SendCaller,
+    submittalId: string,
+    body: CreatePrintBody,
+  ): Promise<string> {
+    const { principal, projectId } = caller;
+    const { revision, files, subcontractor } = await assertHandOver(this.deps, tx, {
+      principal,
+      projectId,
+      submittalId,
+      revisionNo: body.revisionNo,
+      attachmentIds: body.attachmentIds,
+      now: this.deps.now(),
+    });
+    const transmittalId = await writeSubcontractorTransmittal(this.deps.issuer, tx, {
+      tenantId: principal.tenantId,
+      projectId,
+      userId: principal.userId,
+      fromOrgId: principal.orgId,
+      subcontractor,
+      revision,
+      files,
+      method: 'hand',
+    });
+    await this.deps.audit.record(tx, {
+      actorType: 'user',
+      actorId: principal.userId,
+      action: 'submittal.printed_for_subcontractor',
+      recordType: SUBMITTAL_RECORD_TYPE,
+      recordId: submittalId,
+      after: {
+        transmittalId,
+        revisionNo: body.revisionNo,
+        files: files.map((file) => ({ attachmentId: file.attachmentId, sha256: file.sha256 })),
+      },
+    });
+    return transmittalId;
   }
 
   /**
@@ -436,6 +527,7 @@ export class SubcontractorSends {
         })),
       ...stateOf(send),
       sentByName: send.sentByName,
+      transmittalRef: send.transmittalRef,
       createdAt: send.createdAt.toISOString(),
       finishedAt: send.finishedAt?.toISOString() ?? null,
     }));

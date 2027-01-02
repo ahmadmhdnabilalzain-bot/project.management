@@ -20,6 +20,7 @@ import { participants } from '../../../platform/database/schema/participants.js'
 import { users } from '../../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
+import { transmittals } from '../transmittals/transmittal.schema.js';
 import { subcontractorContacts, submittalSendFiles, submittalSends } from './send.schema.js';
 
 export type ContactRow = typeof subcontractorContacts.$inferSelect;
@@ -37,6 +38,8 @@ export interface SendWithNames extends SendRow {
   readonly contactName: string | null;
   readonly subcontractorName: string;
   readonly sentByName: string;
+  /** Null for what was sent before sends had transmittals. */
+  readonly transmittalRef: string | null;
 }
 
 export interface StoredFile {
@@ -115,7 +118,11 @@ export class SendRepository {
   }
 
   /** A company on the project that has no login: whom the main contractor acts for (L-061). */
-  async isRecordOnlyParty(tx: TenantTransaction, projectId: string, orgId: string) {
+  async recordOnlyParticipantOf(
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+  ): Promise<string | null> {
     const rows = await tx
       .select({ id: participants.id })
       .from(participants)
@@ -128,7 +135,7 @@ export class SendRepository {
           isNull(participants.deletedAt),
         ),
       );
-    return rows.length > 0;
+    return rows[0]?.id ?? null;
   }
 
   /** The subcontractor a revision names, or null. */
@@ -184,6 +191,14 @@ export class SendRepository {
     await tx.insert(submittalSendFiles).values([...files]);
   }
 
+  async transmittalRefOf(tx: TenantTransaction, id: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ ref: transmittals.ref })
+      .from(transmittals)
+      .where(eq(transmittals.id, id));
+    return row?.ref ?? null;
+  }
+
   async sends(
     tx: TenantTransaction,
     filter: { readonly submittalId?: string; readonly id?: string },
@@ -195,8 +210,10 @@ export class SendRepository {
         contactName: subcontractorContacts.name,
         subcontractorName: organisations.legalNameEn,
         sentByName: users.displayName,
+        transmittalRef: transmittals.ref,
       })
       .from(submittalSends)
+      .leftJoin(transmittals, eq(transmittals.id, submittalSends.transmittalId))
       .innerJoin(submittalRevisions, eq(submittalRevisions.id, submittalSends.revisionId))
       .innerJoin(subcontractorContacts, eq(subcontractorContacts.id, submittalSends.contactId))
       .innerJoin(organisations, eq(organisations.id, subcontractorContacts.subcontractorOrgId))
@@ -226,6 +243,7 @@ export class SendRepository {
   async outgoing(tx: TenantTransaction, sendId: string) {
     const [row] = await tx
       .select({
+        transmittalRef: transmittals.ref,
         send: submittalSends,
         contact: subcontractorContacts,
         senderName: users.displayName,
@@ -237,6 +255,7 @@ export class SendRepository {
         titleAr: submittalRevisions.titleAr,
       })
       .from(submittalSends)
+      .leftJoin(transmittals, eq(transmittals.id, submittalSends.transmittalId))
       .innerJoin(subcontractorContacts, eq(subcontractorContacts.id, submittalSends.contactId))
       .innerJoin(users, eq(users.id, submittalSends.sentBy))
       .innerJoin(organisations, eq(organisations.id, submittalSends.ownerOrgId))

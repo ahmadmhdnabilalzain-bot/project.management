@@ -93,13 +93,26 @@ configuration (`MAIL_SMTP_HOST` and its companions). **Off by default:** without
 is down on `mail` and its log names the variable. Production wants TLS. Tests use a fake; no real
 address and no provider account.
 
-## 7. Left for later
+## 7. The transmittal
 
-Submitted files and a price mark; a secure link; the print pack; transmittal numbers (M02-8a, which
-takes these rows over); a suppression list and a bounce mailbox; notification mail; the amendment of
+Each send writes a transmittal in its own transaction (M02-8a), and its number starts the subject of
+the email. The subcontractor is its one recipient and is given **no grant**: a company with no login
+could read none (L-061), and the database refuses one. The client and the consultants see nothing of
+it. By email the recipient holds no delivery time: the send says what became of the message.
+
+**On paper.** `POST .../submittals/{id}/prints` records that the chosen documents of an answered
+revision are handed to its subcontractor by a person: a transmittal whose sheet says "by hand", and
+an audit entry. Every rule of section 2 holds except those of the contact, the size, the line and the
+hourly limit, which belong to email.
+
+## 8. Left for later
+
+One PDF to print (cover sheet, review sheet, stamped file, comment list); until then the documents
+and the transmittal sheet are opened one by one. The screen for printing. Submitted files and a price
+mark; a secure link; a suppression list and a bounce mailbox; notification mail; the amendment of
 ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a demo seed.
 
-## 8. Slices
+## 9. Slices
 
 1. API and worker: this page.
 2. Web: the button on the answer, the preview, the list of what was sent, and the contacts. The

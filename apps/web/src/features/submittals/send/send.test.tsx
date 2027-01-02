@@ -89,6 +89,7 @@ const sent = (changes: Partial<Send> = {}): Send => ({
   state: 'sent',
   failureCode: null,
   sentByName: 'Sara',
+  transmittalRef: null,
   createdAt: '2026-12-22T06:00:00.000Z',
   finishedAt: '2026-12-22T06:01:00.000Z',
   ...changes,

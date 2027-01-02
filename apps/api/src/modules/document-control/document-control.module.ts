@@ -10,6 +10,9 @@ import { DistributionListService } from './transmittals/distribution-list.servic
 import { TransmittalController } from './transmittals/transmittal.controller.js';
 import { TransmittalRepository } from './transmittals/transmittal.repository.js';
 import { TransmittalService } from './transmittals/transmittal.service.js';
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { rfiListTool } from './rfis/rfi.assistant-tool.js';
+import { submittalListTool } from './submittals/submittal.assistant-tool.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -593,6 +596,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         MoneyGuard,
         APP_CONFIG,
         CLOCK,
+        TransmittalIssuer,
       ],
       useFactory: (
         database: Database,
@@ -603,6 +607,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         moneyGuard: MoneyGuard,
         config: AppConfig,
         clock: Clock,
+        issuer: TransmittalIssuer,
       ) =>
         new SubcontractorSends({
           database,
@@ -612,6 +617,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           audit,
           outbox,
           moneyGuard,
+          issuer,
           addresses:
             config.contactSealing === null ? null : new ContactAddresses(config.contactSealing),
           now: () => clock.now(),
@@ -656,11 +662,16 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(RfiService) private readonly rfis: RfiService,
+    @Inject(SubmittalDraftService) private readonly register: SubmittalDraftService,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
+    this.tools.register(rfiListTool(this.rfis));
+    this.tools.register(submittalListTool(this.register));
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));

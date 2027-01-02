@@ -21,19 +21,23 @@ const ANSWERED = new Set(['approved', 'approved_with_comments', 'returned', 'rej
 export interface SendRuleSources {
   readonly repository: Pick<
     SendRepository,
-    'lockContact' | 'subcontractorOf' | 'isRecordOnlyParty' | 'files'
+    'lockContact' | 'subcontractorOf' | 'recordOnlyParticipantOf' | 'files'
   >;
   readonly submittals: Pick<SubmittalRepository, 'find'>;
 }
 
-export interface SendQuestion {
+/** What of an answered revision somebody wants to hand over. */
+export interface HandOverQuestion {
   readonly principal: Principal;
   readonly projectId: string;
   readonly submittalId: string;
   readonly revisionNo: number;
-  readonly contactId: string;
   readonly attachmentIds: readonly string[];
   readonly now: Date;
+}
+
+export interface SendQuestion extends HandOverQuestion {
+  readonly contactId: string;
 }
 
 export async function readableSubmittal(
@@ -62,13 +66,12 @@ export function assertMaySend(principal: Principal, projectId: string, record: S
   }
 }
 
-/** Every rule of a send; throws the refusal of the first one that does not hold. */
-export async function assertSendable(
+/** The rules that hold however it leaves: by mail or on paper. */
+export async function assertHandOver(
   sources: SendRuleSources,
   tx: TenantTransaction,
-  question: SendQuestion,
+  question: HandOverQuestion,
 ) {
-  const { repository } = sources;
   const { principal, projectId } = question;
   const found = await readableSubmittal(sources, tx, question);
   assertMaySend(principal, projectId, found);
@@ -81,7 +84,24 @@ export async function assertSendable(
   );
   if (replaced) throw sendErrors.superseded();
 
-  const contact = await repository.lockContact(tx, projectId, question.contactId);
+  const orgId = await sources.repository.subcontractorOf(tx, revision.id);
+  const participantId =
+    orgId === null ? null : await sources.repository.recordOnlyParticipantOf(tx, projectId, orgId);
+  if (orgId === null || participantId === null) {
+    throw sendErrors.notSubcontractorWork('This revision names no subcontractor on record.');
+  }
+  const files = await chosenFiles(sources, tx, question, found, revision.id);
+  return { found, revision, files, subcontractor: { orgId, participantId } };
+}
+
+/** Every rule of a send by email; throws the refusal of the first one that does not hold. */
+export async function assertSendable(
+  sources: SendRuleSources,
+  tx: TenantTransaction,
+  question: SendQuestion,
+) {
+  const handOver = await assertHandOver(sources, tx, question);
+  const contact = await sources.repository.lockContact(tx, question.projectId, question.contactId);
   if (contact === null) {
     throw new DomainError(PROBLEM_CODES.referenceInvalid, 422, 'There is no such contact.', {
       fieldErrors: [{ path: 'contactId', message: 'UNKNOWN' }],
@@ -90,22 +110,20 @@ export async function assertSendable(
   if (contact.state !== 'confirmed') {
     throw sendErrors.unconfirmed('Nothing is sent until a second person confirmed the contact.');
   }
-  const company = await repository.subcontractorOf(tx, revision.id);
-  if (
-    company !== contact.subcontractorOrgId ||
-    !(await repository.isRecordOnlyParty(tx, projectId, company))
-  ) {
+  if (contact.subcontractorOrgId !== handOver.subcontractor.orgId) {
     throw sendErrors.notSubcontractorWork('This revision is not that subcontractor’s work.');
   }
-  const files = await chosenFiles(sources, tx, question, found, revision.id);
-  return { found, revision, contact, files };
+  // A mail server takes far less than a person carries.
+  const total = handOver.files.reduce((sum, file) => sum + file.sizeBytes, 0);
+  if (total > MAX_ATTACHMENTS_BYTES) throw sendErrors.tooLarge(handOver.files);
+  return { ...handOver, contact };
 }
 
 /** The documents of this revision the sender is told of, narrowed to the ones chosen. */
 async function chosenFiles(
   { repository }: SendRuleSources,
   tx: TenantTransaction,
-  { principal, attachmentIds, now }: SendQuestion,
+  { principal, attachmentIds, now }: HandOverQuestion,
   found: Submittal,
   revisionId: string,
 ) {
@@ -138,8 +156,5 @@ async function chosenFiles(
     if (file === undefined || kind === undefined) throw sendErrors.fileNotSendable(id);
     return { ...file, kind };
   });
-  if (files.reduce((total, file) => total + file.sizeBytes, 0) > MAX_ATTACHMENTS_BYTES) {
-    throw sendErrors.tooLarge(files);
-  }
   return files;
 }
