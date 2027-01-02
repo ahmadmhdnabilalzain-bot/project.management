@@ -61,5 +61,14 @@ INSERT INTO project_member_roles (tenant_id, project_member_id, role_key, abac_c
 SELECT '10000000-0000-4000-8000-000000000001', subject::uuid, role_key,
        '{"disciplines": "all", "locations": "all"}'
   FROM story_person;
+-- A payment claim takes a second role: the contractor's own amounts, and the engineer's
+-- certificate. The client's finance role above approves.
+INSERT INTO project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+SELECT '10000000-0000-4000-8000-000000000001', subject::uuid, role_key,
+       '{"disciplines": "all", "locations": "all"}'
+  FROM (VALUES
+    ('70000000-0000-4000-8000-000000000012', 'certifier'),
+    ('70000000-0000-4000-8000-000000000013', 'quantity_surveyor')
+  ) AS given(subject, role_key);
 
 COMMIT;
