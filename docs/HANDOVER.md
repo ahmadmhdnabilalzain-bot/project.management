@@ -1,12 +1,12 @@
 # Handover
 
-**Last updated:** 2027-01-02, 01:40 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **29 of the 174 slices of release 1** (31 passed rows, two of them are no slices; 31 rows are not proven, none failed). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 02:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W11) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-108), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
-brought up to date every 30 minutes (L-067).
+brought up to date every 30 minutes (L-067, L-108).
 
 ## Situation
 
@@ -211,16 +211,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 | W27 | `session_01VEtrwj6nxy3shnuNc2q3Uu` | Runs again since 20:05. The API tests with an empty `client/` folder first, #540, #585, Dependabot (#510, #511, #513, #603, #604), P-GOV, then a restore drill |
 | W28 | `session_01VEtrwmWpQE635WATRfWeWH` | Programme of R2: #522, #525, #550, #553, #560 |
 
-**Created, start refused by the platform.** Their brief is kept; when a place is free, send one message to the next and confirm that it runs:
-
-| Worker | Session | Lane |
-| --- | --- | --- |
-| W31 | `session_01VEtrwo9nANbjGcrzrqR67v` | Phone app (R2) |
-| W32 | `session_01VEtrwnxsqTMJmmXsjPibyJ` | Payroll (R3) |
-| W33 | `session_01VEtrwjoWvmrnYetz8JTSyN` | L61-DELIV, M23-8, purchasing and stock (R3) |
-| W34 | `session_01VEtrwkq2FMbhgwezvNhxsq` | Plant and cranes |
-| W35 | `session_01VEtrwkqgSQRJrHpkhpn25K` | 3D viewer (R3) |
-| W36 | `session_01VEtrwnmfPpQSLFQXsvrLmw` | Company accounts (R4) |
+W31 to W36 never got a place and are archived; their lanes are with the workers named in "Lanes that moved" below.
 
 W30 (`session_01VEtrwnmM3Xz3wqrxzMdFNP`: contracts, certificates, bonds and risks of R2) runs since 18:36.
 
@@ -385,6 +376,47 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
+**State on 2 January, 02:45 (it goes before the blocks of 01:40 and 00:45 below).** Nothing was merged since 22:41.
+
+- **Package 3, #655,** is at `571ba342a`. GitHub gave the repository no machine from 01:37 to about 02:06, so its four runs were started again once (no second time). At 02:44 17 checks had passed, 8 were waiting, none had failed. Do not push to its branch while they run: that starts them all again.
+- **After it is merged:** close the 24 pull requests it holds with a comment, restart the branch from `main`, tell all workers to merge `main`, let W37 confirm it (it walks this head already), then build package 4 with fewer than 500 files.
+- **Approved for package 4, with the approved head; an arrow means "after that one":**
+  - Programme and progress: #671 `37926692` → #689; #536 at `c56dad99` only, #563 `9acac7c3` → #574 `a308cb4d1` → #690 `dc92bae65`; #550 `7a3fea51`; #645 → #654 `0e19a5267`; #665 → #676 `256d7e8e2`.
+  - Assistant, search, hints: #568 `ef5efd87`; #631 `0b9cedcfb` → #596 `4b6e7f249` → #635 `8f9de22e6`; #619 `cc34be3bc`; #636 → #658 `4f66ee340`.
+  - Companies, set-up, operation: #562 `6c3f5902` → #586 `1e8efc96a`; #588 `71a729c7b`; #703 `4e036afee`; #630 `d4b987cd1`; #628 `76ee29b46`; #622; #540 → #585, #641 `4f7322d73` → #706 `ea202446d`.
+  - Documents, signatures: #557 `d8186c40`; #579 `b291e4d57`; #609 → #691 `e4f16d224`; #570 `9e5d77a52`; #661 → #685 `0605023d3`; #666 `dccb65ed6`, #678 `d9cae5ae6` → #698 `6a0d98276`; #594 `d5b7950a` → #668 `9d034de0`; #694 `a86f16c79` (its suites and a walk are missing); #581.
+  - Authorities, client decisions, handover: #548 `e16ec008`; #673 `a95bbad2e`, #677; #590 → #614 `78ee8b345`; #566 → #591 `c511ea5d`; #674 `4dc6410eb`; #597 `30f78dcd3` only together with #613 `c11fa56ce`.
+  - Quality, samples, site: #599 `2ccab835c`; #602 `0623e2aa0` → #608 `763ea617b`; #612 after #557, then #653 (not without the screens #623); #500 `cd0f7feca` and #506 at `7483aad5b` only.
+  - People: #503 `7288a5e9` → #556 `9826eee6` → #601 `3cbcb606`, #709 `7383a7acc`; #545 → #606 `5c6072dcd` → #616 → #680.
+  - Money: #688 `222398477` → #660 `f8484bbbc`; #611 `c1e53dfb5` → #626 `0d5d58a1c`; #598 after #565; #589 `e3ab163a3`; #618 after its stack.
+  - Two commits that came after package 3 took their branch: `7f39ff214` (`claude/p4-chat-messages`) and `50ad03a17` (`claude/p4-rfi-suspended-answer`).
+  - Several heads moved since: compare before joining, and have what changed read.
+- **Need corrections, points sent to the worker:** #547, #553, #640, #650, #661 (tests), #663, #664, #669 (tests), #670, #675, #679, #684, #686, #701. The worst: #675 (expiry warnings of bonds can silently never be sent), #664 (a file the virus scan refused is still sent), #686 (a drawing is listed to the developer with a wrong revision).
+- **In review:** local agents: #494, #656, #704, #693; #645, #639, #560; #595, #651; what changed on #540, #622, #672, #677, #616, #680, #581, #566, #618. Workers: W1 #523, #720; W2 #567, #582, #551; W5 #687; W8 #692 with #696; W16 #713, #697, #702; W20 #708, #707, #521; W22 #637 with #717; W24 #619, #636, #662, #699; W25 #716.
+- **Wait for a reviewer:** #580, #505, #348, #577, #576, #587, #590, #605, #607, #609, #615, #623, #624, #625, #629, #632, #634, #638, #646, #649, #659, #665, #667, #682, #695, #705, #711, #721, and the libraries of Dependabot.
+- **Lanes that moved,** because W31 to W36 never got a place (all six are archived, nothing was lost): W27 the phone app (#715), W16 workforce and payroll, W23 purchasing and stock (#720), W18 plant and cranes, W8 the 3D viewer, W14 company accounts, W10 deliveries (L61-DELIV) and M23-8. Each finishes the corrections of its old lane first. Only W11 (`session_01VEtrwmmde3Zd5wzv8kV2bJ`, programme) has no place: send it one short message from time to time.
+- **Still not provable:** every decision that needs a signature with a second factor, until P-MFA (W26) is in.
+
+**Decided on 2 January between 01:40 and 02:45:**
+
+- Assistant: in a text that names a currency every figure with a thousands separator or four and more digits is hidden. No real model is connected before the removal of personal data has had its own security review.
+- Companies: a suspended company cannot take roles away. A person who has not signed in yet may be given a role in advance.
+- Attendance: an "out" may be typed after the assignment ended, when an arrival is open (#680).
+- Photos from a phone go through with the position removed (#668).
+- Fines and fees: after a takeover the new host contractor reads amount and notice. Writing an amount needs the version last read (If-Match), for charges too. A fine amount never blocks the removal of a company, it moves with the hand-over. Seats limited to a trade or place may write visits and penalties (#649, #677).
+- Submittals: the server accepts only a subcontractor that the submitting company appointed (#708).
+- Revoking a signature: the administrator of an installation has no such right. Until kinds of review exist, the design manager or the resident engineer moves the dates of the own company's step (#570).
+- Weekly plan: answers close 14 days after the week, the audit keeps the earlier answer. Subcontractors are not named to the client and the consultants (#676).
+- Commercial terms: the project director of the developer reads the amounts, as they read the contract value today (#701).
+- Delegation: while a question is open another candidate may decide, which closes the question (#523).
+- Material samples: every active company of the project reads the register of approved materials; a suspended one reads only. The submitting contractor records custody when its subcontractor has no login (#663).
+- Checklists: a failed line needs a comment (#547).
+- Documents for the PRO: health papers stay with HR; a renewal completes once HR submitted the new document; only HR or the timekeeper cancels; a case one PRO started is hidden from the others (#709).
+- Actions of meetings: another company or checker means a new action with a new number; accepted work is never rewritten; only the three companies of an action see its earlier wording (#692).
+- Permits: one with site readings does not move to another place, a new one is raised (#551).
+- Variations: one person never takes both the assessment and the owner step (#661).
+- Hints: the switches have a permission of their own, `hint_settings` (#662).
+
 **State on 2 January, 01:40 (it goes before the block of 00:45 below).** 180 pull requests are open. Nothing was merged since 22:41.
 
 - **Package 3, #655,** holds #683 too now (a draft runs only the cheap checks). Its full run on `6e2a59a9` had two failures, both of the machines and not of the code: the linter of the API ran out of memory (it has 8 GB now, the type check too), and the first part of the API tests reached its limit of 20 minutes with 233 of 294 files passed and none failed. The API tests run in five parts now, not three. Everything else passed.
@@ -393,7 +425,6 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - **In review by local agents:** #685, #570, #698; #602, #608, #587; #701, #703, #523; #612, #653, #663, #670. The others are with the workers.
 - **New slice P-MFA:** the second factor at sign-in. Decisions that need a signature (variations, the handover certificate) ask for it, and no installation can give it yet. W26, `claude/p4-second-factor`.
 - **Found by the tester, F-12:** no screen sets the subcontractor of a submittal. W13 has written it.
-- **No place:** W11, W31 to W36. Their messages are stored; send one short message again when a place is free.
 
 **Decided on 2 January between 00:45 and 01:40:**
 
@@ -488,5 +519,5 @@ The reading of the audit (L-068) is finished, and every fix was given out; what 
 3. List the open pull requests: `gh api "repos/ahmadmhdnabilalzain-bot/project.management/pulls?state=open&per_page=100" --jq '.[] | "#\(.number) \(.head.ref) \(.head.sha[0:7]) \(.title)"'`, compare with the table above, and read "Handover (closing)" at the top of each before you touch it.
 4. Give each open pull request one worker, or do the small ones yourself: merge main first, close the points, one independent review, clean checks, then the migration number and the merge.
 5. Start new slices from the pending builds. There is no limit from the owner (L-105); about 29 cloud sessions run at once. Check all of them every 10 minutes, each by its own ID, because the list of sessions shows only a part (L-093).
-6. Set up the reminders again: the handover every 30 minutes (L-067, L-069). They belonged to the session that closed.
+6. Set up the reminders again: the handover every 30 minutes (L-067, L-069, L-108). They belonged to the session that closed.
 7. Before pushing, run `make check`.
