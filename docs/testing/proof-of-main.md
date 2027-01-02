@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 31 of the 174 slices of release 1.**
+**Proven: 33 of the 174 slices of release 1.**
 
-**Rows:** 33 passed, 0 failed, 29 not proven.
+**Rows:** 35 passed, 0 failed, 27 not proven.
 
 ## How the product is run
 
@@ -59,7 +59,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-MG | The contract money wall holds (see P-CON). Amounts typed into text are refused (MONEY_IN_TEXT or validation), in English and Arabic: blocker title, description, edit, acknowledge, re-date, clear, escalate, reassign and cancel texts, contract title, completion date reason, minutes; the record is unchanged. '50k lux' is accepted. Text fields of other modules not tried one by one | passed | 2b20d87c | yes |
 | P-CAL | An operator adds a holiday with the command of the runbook (dry run, then execute) and removes it again; the meeting generated on that date is marked to move. Calendar unit tests pass | passed | `2b20d87c` | yes |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` | - |
-| P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` | - |
+| P-KEY | Key ceremony, canary, signing, public keys and person-data encryption work on the key store (production profile); a second seal key was made and used (see M03-2) | passed | 2b20d87c | yes |
 | L62-PAY-a | Whole round through the routes on a fresh installation: submit, due date moved by the claimant (consultant and client refused), taken back, return (refused without a reason or with money in it), revise, accept, certify, client query, answer, certify, certification corrected (client refused), approve, paid; late days 12, 8, 0. The amount is answered to the contractor's quantity surveyor only; no record, list or notice carries it. Step notices reach who must act. Left: the hourly due-date reminder, not yet seen | not proven | 2b20d87c | - |
 | L61-PEOPLE | Through the routes, every person answering. The contractor HR officer adds workers of the record-only subcontractor, reads the named list, changes a trade and ends an assignment; all eight others are answered not found on the list and the add. Headcount for the client and others carries no name; the host administrator and the contractor administrator, without a seat, are answered not found. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) | yes |
 | L59-ONE | A fresh installation holds one client. The first-administrator command run again with another company is refused and changes nothing; the database refuses a second tenant even to its owner, and the app's role may not write the table. Start-up guard tests pass | passed | 2b20d87c | yes |
@@ -74,7 +74,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M02-11b | Drawing register with search and discipline filter, viewer, English and Arabic at 390; submittal review workspace with the mark-up canvas. Notes on drawings (#449) are not on `main` and are not part of this row | passed | `2b20d87c` | yes |
 | M02-12b | Register with per-party status, submit and review dialogs, all four codes, signing with a new sign-in, comment points and the resubmission gate, English and Arabic. Stamp placement by a person was not found on screen. Placing the stamp by hand is not built | not proven | `2b20d87c` | - |
 | M03-1 | On a fresh installation two decisions were signed and show Valid to consultant and contractor. The app's database role may not change or delete a signature; the database owner is stopped by an append-only rule, and a changed statement by two digest rules. With the rule off on the test installation, one bit of the seal flipped: both parties are shown 'Does not check out'; restored: Valid | passed | 2b20d87c | yes |
-| M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` | - |
+| M03-2 | The production installation signs through the key store. `keys:rotate-seal` without a flag does nothing for a young key; with `--now` it retires key 1 and makes key 2, both in the audit log. A signature made before and one made after both check out for the signer and the contractor. The command is in no runbook | passed | 2b20d87c | yes |
 | M03-3a | Two decisions signed after a sign-in, shown Valid to consultant and contractor. Refused to sign: contractor, client and site people (403), the host and the consultant's document controller (not found), a decision sent without a signature (SIGNATURE_REQUIRED), and the reviewer whose sign-in is older than 5 minutes (STEP_UP_REQUIRED); the submittal stays in review. Signature rows cannot be changed or deleted by the app, and an append-only rule stops the database owner | passed | 2b20d87c | yes |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` | yes |
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. With active weights both roll up to the work package (16 % claimed, 14 % certified) and the project (4 %, 3.5 %), as the weights give | passed | `2b20d87c` | yes |
