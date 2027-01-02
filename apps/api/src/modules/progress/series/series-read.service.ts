@@ -19,6 +19,7 @@ import type { LockedBaseline, ProgressReadRepository } from '../progress-read.re
 import { siteDate } from '../progress-rules.js';
 import { visibilityOf } from '../progress-view.js';
 import { type LeafVisibility, PROJECT_SCOPE } from '../progress.resource.js';
+import { changesOf } from './series-build.js';
 import type { SeriesRepository, StoredLeafSeries } from './series.repository.js';
 
 export interface SeriesReadDependencies {
@@ -67,7 +68,7 @@ export class SeriesReadService {
     });
     const ids = leaves.map((leaf) => leaf.id);
     const baseline = await this.deps.reads.baselinePlan(tx, projectId, ids);
-    const stored = await this.deps.series.leaves(tx, projectId);
+    const stored = await this.seriesOf(tx, projectId, ids);
     const weekly = fromNothing(baseline?.weekly.get(scopeId) ?? []);
     const span = spanOf(
       baseline,
@@ -90,6 +91,23 @@ export class SeriesReadService {
       computedAt: computed.length === 0 ? null : new Date(Math.max(...computed)).toISOString(),
       weeks: points.map(({ date, ...figures }) => ({ weekEnding: date, ...figures })),
     };
+  }
+
+  /**
+   * The series of each leaf. One that has no row yet (after an upgrade, until the reconcile has
+   * run) is computed from its ledger: a missing row never reads as no progress. Nothing is written.
+   */
+  private async seriesOf(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, StoredLeafSeries>> {
+    const stored = await this.deps.series.leaves(tx, projectId);
+    const unbuilt = ids.filter((id) => !stored.has(id));
+    const ledgers = await this.deps.series.ledgers(tx, projectId, unbuilt);
+    const computedAt = this.deps.clock.now();
+    for (const [id, ledger] of ledgers) stored.set(id, { ...changesOf(ledger), computedAt });
+    return stored;
   }
 }
 
