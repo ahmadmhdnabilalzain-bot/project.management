@@ -38,9 +38,9 @@ professional review** until a named professional has signed it (§7).
 | LG-2 | An entry has at least two lines. Each line is a debit or a credit of a positive amount. The debits equal the credits in AED, or the entry is refused. |
 | LG-3 | A line in another currency also holds the currency, the foreign amount and the rate applied. The AED amount is what balances. Spec 07 R-24 asks for balance per currency as well; that holds for an export batch, but not for the books, where the exchange difference of a settlement is a line in AED alone. |
 | LG-4 | A posted entry never changes and is never deleted. A mistake is corrected by a reversal, which names the entry it reverses and why, and then by a new entry. An entry is reversed once; a reversal is not reversed. |
-| LG-5 | An entry typed by hand is prepared by one person and posted by another. An entry made from a document (§5) may be posted by one, and only when the owning module recorded a preparer and a different approver of it. Both come from that module, never from a request. |
+| LG-5 | An entry typed by hand is prepared by one person and posted by another. An entry made from a document (§5) may be posted by one, and only when the owning module recorded a preparer and a different approver of it. Only the server sets the source. The date and the amounts of such a draft are locked; to change any of them the draft becomes a typed entry, which loses its source and needs two persons. |
 | LG-6 | Entry numbers are sequential per company and have no gaps: a number is taken when the entry is posted, never for a draft. |
-| LG-7 | One source document gives one entry. Posting it again is refused. After a reversal the source may be posted again. |
+| LG-7 | One entry for each **source and event** (§5.1). Posting the same event of a document again is refused. After a reversal it may be posted again. |
 
 **Chart of accounts.** Code, English and Arabic name, type (asset, liability, equity, income,
 expense). An account may be a control account: receivable, payable, bank, output tax, input tax,
@@ -57,6 +57,14 @@ An account that has lines is closed to new lines, never removed.
 | PD-3 | A closed month takes no entry. A document dated in a closed month is posted into the first open month, keeps its own date and is marked **late** (spec 07 R-9). |
 | PD-4 | Only the last closed month reopens, with a reason, by a person with `period:reopen`; the act is audited. |
 | PD-5 | Year end: one closing entry moves the balance of every income and expense account into retained earnings, dated the last day of the year. The profit and loss statement leaves closing entries out, so a closed year still shows its result. |
+| PD-6 | A year is closed only in an open month, only while no later year is closed, and only when there is something to close. A closed retained earnings account takes no closing line. |
+| PD-7 | A closing entry is reversed in its own month only, so a closed month is reopened first; not while a later year is closed. It is then posted again. |
+| PD-8 | A reversal is dated on or after its entry, is posted in the same month or a later one, and may use accounts closed since. A reversal dated in a closed month goes into the first open month and is marked late. |
+
+**Opening balances.** A company that starts here types one opening entry, dated in its first month,
+with the balances of its trial balance and the open items of each customer and supplier as their
+own lines. Two persons, like any typed entry. The difference is not filled in for them: an entry
+that does not balance is refused. The first month does not change after anything is posted.
 
 ## 4. Customers and suppliers
 
@@ -71,6 +79,9 @@ allocated.
 
 ## 5. Where entries come from
 
+Every project and cost code on a line must be one the company itself may see; the API asks the
+owning module under the caller's scope and refuses another as not found.
+
 Nothing crosses companies. A company's books are fed only by records that the same company owns.
 The feed reads the source through a port of the owning module, under the owner's scope; events
 carry ids only (AC-5). It makes a **draft** with the accounts the company mapped to that kind of
@@ -84,9 +95,29 @@ source, and a person posts it.
 | Budget and cost codes, bill of quantities | The codes a line may name | Branches `claude/p5-commercial-budget`, `claude/p5-boq-structure` |
 | Typed by hand | Everything else: bank, rent, capital, and what the client pays | Here |
 
-The client does not see the amount of a contractor's claim (L-062). So no entry of the client's
-books is made from it: the client's finance types the payable from the invoice that reaches the
+The client does not see the amount of a contractor's claim (L-062). So nothing in the client's
+books reads it: no feed, suggestion, default, comparison, check or hint, and no port of payment
+claims is given to the client's side. No entry of the client's books is made from it: the client's finance types the payable from the invoice that reaches the
 client. Question AQ-1.
+
+### 5.1 Events
+
+| Source | Event | Entry |
+| --- | --- | --- |
+| Payment claim (contractor's books) | `accrual`: certified | Receivable and retention held, against income and output tax |
+| | `payment`: recorded as paid | Bank against receivable |
+| | `retention_release` | Receivable against retention held |
+| Supplier invoice | `accrual`: approved | Cost and input tax against payable |
+| | `payment`: recorded as paid | Payable against bank |
+| Pay run | `accrual`: approved | Wage cost against wages payable |
+| | `payment`: recorded as paid | Wages payable against bank |
+
+A source is `{type, id, event}`. A module that has no such event yet adds none.
+
+**Wages and one person.** A total per project and cost code can be one person's pay. A pay run
+feeds the books only in totals that cover at least three people; smaller groups are added to the
+total of the run without a project, and a run of fewer than three people is posted as one line
+with no project at all. The books' readers hold no wage permission by that alone.
 
 A source that is withdrawn or corrected after posting does not change the books: the feed raises
 an item that asks for a reversal.
@@ -113,6 +144,10 @@ First entries, from [rule-pack-sources](../research/rule-pack-sources.md):
 | `vat.rate.standard` | 5% | V-1, Federal Decree-Law 8 of 2017, Art. 3 |
 | `ct.rate.bands` | 0% up to AED 375,000 of taxable income, 9% above | C-1, Cabinet Decision 116 of 2022 |
 
+- **Late entries:** an entry posted late because its month is closed counts in the VAT period of
+  the month it is **posted** in, and the worksheet lists late entries apart with their own dates.
+  Whether a correction must instead go to the authority as a voluntary disclosure is a person's
+  call, and needs professional review (§11).
 - **Tax code on a line:** standard, zero-rated, exempt, out of scope, reverse charge. The ledger
   keeps the code; which code applies is chosen by a person, from a default of the account.
 - **VAT worksheet:** output tax, input tax, reverse charge and adjustments of a tax period, each
@@ -126,26 +161,31 @@ First entries, from [rule-pack-sources](../research/rule-pack-sources.md):
 
 The permission catalogue (spec 01 §3.3) already names the accounting actions. They are used as
 they are. `journal:view` is the one new action, so that a person can read without preparing.
+**Every one of them carries the own-company condition (A2)** in every role that holds it: it
+never reaches another company's books.
 
 | Permission | Allows | Company roles | Change to spec 01 |
 | --- | --- | --- | --- |
-| `journal:view` | Books, statements, lists | finance manager, developer finance, project accountant, tax officer | New action |
-| `journal:review` | Drafts, customers, suppliers, bank matching | finance manager, developer finance, project accountant | Add to finance manager |
-| `journal:approve` | Post and reverse | finance manager, developer finance | None |
-| `period:close` | Close a month and a year | finance manager, developer finance, project accountant | None |
-| `period:reopen` | Reopen the last closed month | finance manager | None |
-| `erp:configure` | Chart, mappings, financial year | finance manager, developer finance | None |
-| `journal:export` | Files | finance manager, developer finance, project accountant, tax officer | Add to tax officer |
+| `journal:view` | Books, statements, lists | finance manager, developer finance, consultant finance, tax officer | New action |
+| `journal:review` | Drafts, customers, suppliers, bank matching | finance manager, developer finance, consultant finance | Add to finance manager |
+| `journal:approve` | Post and reverse | finance manager, developer finance, consultant finance | None |
+| `period:close` | Close a month and a year | finance manager, developer finance, consultant finance | None |
+| `period:reopen` | Reopen the last closed month | finance manager, consultant finance | None |
+| `erp:configure` | Chart, mappings, financial year | finance manager, developer finance, consultant finance | None |
+| `journal:export` | Files | finance manager, developer finance, consultant finance, tax officer | Add to tax officer |
 
-**Finance roles in a company.** Books belong to a company and their routes name no project, so a
-caller holds company roles only (RULINGS §15). The list of company roles is closed and holds no
-finance role today: a finance seat on a project opens nothing of the books. A2a adds
-`finance_manager`, `developer_finance`, `project_accountant` and `tax_officer` to it, with a
-database constraint and the screen that appoints them. They are money roles: the company's own
-administrator gives them, never to oneself, and the host gives none in a guest company
-(RULINGS §32). Held in a company, such a role still adds nothing on a record of a project. Its
-other permissions reach the company's own records, which A2a lists and tests one by one before
-the role is added. A company whose party type fits none of the four cannot keep books yet.
+- **The project accountant has no access to the books** (ruling of 2027-01-02): the role is given
+  with a place on a project, and the books belong to the company. It gets no books permission.
+- **A consultant gets a finance role (L-091):** `consultant_finance`, new in A2a. Every company
+  that works here can then keep its books.
+- **Finance roles in a company.** The books have no project, so a caller holds company roles only
+  (RULINGS §15). The closed list of company roles holds no finance role today. A2a adds
+  `finance_manager`, `developer_finance`, `consultant_finance` and `tax_officer` to it, with a
+  database constraint and the screen that appoints them. They are money roles: the company's own
+  administrator gives them, never to oneself, and the host gives none in a guest company
+  (RULINGS §32). Held in a company, such a role adds nothing on a record of a project. Its other
+  permissions reach the company's own records, which A2a lists and tests one by one before the
+  role is added.
 
 ## 9. Export
 
