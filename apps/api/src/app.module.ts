@@ -44,9 +44,9 @@ export class AppModule {
         GrantsModule,
         AuthzModule,
         NotificationSourcesModule,
-        AssistantToolsModule,
         WidgetSourcesModule,
         ExportDatasetsModule,
+        AssistantToolsModule,
         ...modulesFor(config.moduleSwitches),
         // Only when the browser-session settings are configured (ADR-0011).
         ...(config.auth === null ? [] : [AuthSessionModule.register(config.auth)]),

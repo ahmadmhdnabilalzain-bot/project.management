@@ -18,8 +18,9 @@ export interface DialogProps {
   /**
    * Buttons for the dialog's actions, the main one last: at the inline end, or stacked at full
    * width with the main one on top on a narrow screen. `data-autofocus` marks where focus starts.
+   * As a function it is given `dismiss`, for a Cancel that asks as the close button does.
    */
-  readonly footer?: ReactNode;
+  readonly footer?: ReactNode | ((dismiss: () => void) => ReactNode);
   /**
    * `false` while closing could not stop what is under way: no close button, and Escape and the
    * backdrop do nothing. Say in the dialog what is happening, and give a way out if it stalls.
@@ -153,7 +154,7 @@ export function Dialog({
           ) : (
             footer && (
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                {footer}
+                {typeof footer === 'function' ? footer(guard.dismiss) : footer}
               </div>
             )
           )}

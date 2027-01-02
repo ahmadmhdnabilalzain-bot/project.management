@@ -5,6 +5,7 @@ import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.o
 import { exportCleanupJob } from '../../modules/exports/export.cleanup.job.js';
 import { contactErasureJob } from '../../modules/document-control/sends/contact-erasure.job.js';
 import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-claim.reminder.job.js';
+import { alertEvaluationJob } from '../../modules/progress/alerts/alert-evaluation.job.js';
 import { seriesReconcileJob } from '../../modules/progress/series/series-reconcile.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { meetingGenerationJob } from '../../modules/site/meetings/meeting-generation.job.js';
@@ -28,5 +29,6 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   auditVerificationJob,
   idempotencyPurgeJob,
   meetingGenerationJob,
+  alertEvaluationJob,
   seriesReconcileJob,
 ];
