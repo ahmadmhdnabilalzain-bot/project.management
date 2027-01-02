@@ -21,6 +21,8 @@ import {
   NotMinutesIssuerError,
   ProjectNotFoundError,
 } from '../../site.errors.js';
+import { CommentsOpenError } from '../comments/comment.errors.js';
+import type { CommentsRepository } from '../comments/comments.repository.js';
 import type { MinutesRepository, MinutesRow } from '../minutes.repository.js';
 import type { MinutesApprovers } from './minutes-approvers.js';
 
@@ -30,9 +32,11 @@ export class MinutesWorkflow implements WorkflowModulePort, AssigneeResolver {
     private readonly approvers: Pick<MinutesApprovers, 'of'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly clock: Clock,
+    private readonly comments: Pick<CommentsRepository, 'lockMinutes' | 'hasOpen'>,
   ) {}
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
+    await this.comments.lockMinutes(tx, record.id);
     await this.current(tx, record.id, { lock: true });
   }
 
@@ -92,6 +96,7 @@ export class MinutesWorkflow implements WorkflowModulePort, AssigneeResolver {
     const { userId } = context.cause;
     const row = await this.current(tx, context.record.id, { lock: true });
     if (userId === row.issuedBy) throw new NotMinutesIssuerError();
+    if (await this.comments.hasOpen(tx, row.id)) throw new CommentsOpenError();
     const names = await this.minutes.personNames(tx, [userId]);
     const approved = await this.minutes.approve(tx, row.id, {
       approvedAt: this.clock.now(),

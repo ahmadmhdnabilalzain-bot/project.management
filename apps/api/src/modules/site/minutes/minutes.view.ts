@@ -1,6 +1,8 @@
 import type { IssuedMinutesResponse, MinuteItemInput, NoCopyReason } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { companyOf, toAction } from '../actions/action.view.js';
+import type { CommentRow } from './comments/comments.repository.js';
+import { takesComments } from './comments/comments.service.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 
@@ -13,6 +15,15 @@ export interface MinutesReader {
   readonly mayGive: boolean;
   /** The approval step the reader may decide now. */
   readonly openStep: IssuedMinutesResponse['openStep'];
+  readonly comments: {
+    /** The comments the scope of the transaction shows. */
+    readonly rows: readonly CommentRow[];
+    readonly readerOrgId: string;
+    readonly now: Date;
+    /** The person's role comments, or answers comments. */
+    readonly mayAdd: boolean;
+    readonly mayResolve: boolean;
+  };
 }
 
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
@@ -20,7 +31,7 @@ export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
-  { today, runsSeries, mayGive, openStep }: MinutesReader,
+  { today, runsSeries, mayGive, openStep, comments }: MinutesReader,
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -37,6 +48,7 @@ export async function presentMinutes(
   const standings = companiesOf(await minutes.places(tx, row.projectId));
   const names = await minutes.companyNames(tx, [
     ...noCopies.map((entry) => entry.organisationId),
+    ...comments.rows.map((comment) => comment.ownerOrgId),
     ...attendees.map((attendee) => attendee.organisationId),
     ...[...actions.values()].flatMap((a) => [
       a.assigneeOrgId,
@@ -59,6 +71,27 @@ export async function presentMinutes(
         ? null
         : { approvedAt: row.approvedAt.toISOString(), approvedByName: row.approvedByName },
     openStep,
+    commentWindowClosesAt: row.commentWindowClosesAt?.toISOString() ?? null,
+    canComment:
+      comments.mayAdd &&
+      comments.readerOrgId !== row.ownerOrgId &&
+      standings.get(comments.readerOrgId)?.standing === 'active' &&
+      takesComments(row, comments.now),
+    canResolve:
+      comments.mayResolve &&
+      comments.readerOrgId === row.ownerOrgId &&
+      standings.get(comments.readerOrgId)?.standing === 'active',
+    comments: comments.rows.map((comment) => ({
+      id: comment.id,
+      itemKey: comment.itemKey,
+      organisationName: companyOf(names, comment.ownerOrgId),
+      byName: comment.byName,
+      text: comment.body,
+      language: comment.lang as IssuedMinutesResponse['comments'][number]['language'],
+      createdAt: comment.createdAt.toISOString(),
+      status: comment.status as IssuedMinutesResponse['comments'][number]['status'],
+      resolutionNote: comment.resolutionNote,
+    })),
     attendees: attendees.map((attendee) => ({
       organisationId: attendee.organisationId,
       organisationName: companyOf(names, attendee.organisationId),

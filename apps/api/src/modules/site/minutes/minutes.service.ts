@@ -27,7 +27,9 @@ import { toAction } from '../actions/action.view.js';
 import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
-import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
+import type { CalendarService } from '../../../platform/calendar/index.js';
+import type { CommentsRepository } from './comments/comments.repository.js';
+import { mayCommentOnMinutes, mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import type { MinutesApproval } from './approval/minutes-approval.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
@@ -47,6 +49,8 @@ export interface MinutesDependencies {
   readonly actions: Pick<ActionsRepository, 'carried'>;
   readonly now: () => Date;
   readonly approval: Pick<MinutesApproval, 'start' | 'openStepOf'>;
+  readonly comments: Pick<CommentsRepository, 'list'>;
+  readonly calendar: Pick<CalendarService, 'forTenant'>;
 }
 
 export interface MinutesTarget {
@@ -276,6 +280,13 @@ export class MinutesService {
       runsSeries,
       mayGive,
       openStep,
+      comments: {
+        rows: await this.deps.comments.list(tx, row.id),
+        readerOrgId: principal.orgId,
+        now: this.deps.now(),
+        mayAdd: mayCommentOnMinutes(principal, projectId),
+        mayResolve: mayIssueMinutes(principal, projectId),
+      },
     });
   }
 

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { MinuteItemInput } from '@pm/contracts';
+import { MINUTES_COMMENT_WINDOW_WORKING_DAYS, type MinuteItemInput } from '@pm/contracts';
 import { type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { siteDate } from '../weather/weather-days.js';
@@ -112,6 +112,7 @@ export class MinutesIssue {
 
     const keys = { tenantId: meeting.tenantId, projectId, ownerOrgId: issuer };
     const minutesId = randomUUID();
+    const calendar = await this.deps.calendar.forTenant(tx);
     await this.deps.minutes.insertMinutes(tx, {
       ...keys,
       id: minutesId,
@@ -122,6 +123,10 @@ export class MinutesIssue {
       titleEn: series.titleEn,
       titleAr: series.titleAr,
       issuedBy: principal.userId,
+      commentWindowClosesAt: calendar.addWorkingDaysToInstant(
+        this.deps.now(),
+        MINUTES_COMMENT_WINDOW_WORKING_DAYS,
+      ),
     });
     const meant = items.map((item) => ({
       item,

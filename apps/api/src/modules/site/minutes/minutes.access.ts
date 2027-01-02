@@ -21,3 +21,4 @@ export const mayApproveMinutes = (principal: Principal, projectId: string): bool
     },
   }).effect === 'allow';
 export const mayViewMinutes = allows('minutes:view');
+export const mayCommentOnMinutes = allows('minutes:comment');
