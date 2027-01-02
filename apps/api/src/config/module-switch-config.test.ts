@@ -1,3 +1,4 @@
+import { testConfig } from '../../test/support/attachments-fixtures.js';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './load-config.js';
 import { loadRelayConfig } from './process-config.js';
@@ -27,8 +28,9 @@ describe('MODULES_DISABLED', () => {
     expect(load('quality, attendance')().moduleSwitches.disabled).toEqual([
       'attendance',
       'quality',
+      'regulations',
     ]);
-    expect(load('')().moduleSwitches.disabled).toEqual([]);
+    expect(load('')().moduleSwitches.disabled).toEqual(['regulations']);
   });
 
   it.each([
@@ -43,6 +45,18 @@ describe('MODULES_DISABLED', () => {
   it('is reported with the other configuration problems, not after them', () => {
     expect(() => loadConfig({ NODE_ENV: 'test', MODULES_DISABLED: 'qualty' })).toThrow(
       /DATABASE_URL[\s\S]*MODULES_DISABLED|MODULES_DISABLED[\s\S]*DATABASE_URL/,
+    );
+  });
+});
+
+describe('MODULES_ENABLED', () => {
+  it('switches a module that is off by default on', () => {
+    expect(testConfig({ MODULES_ENABLED: 'regulations' }).moduleSwitches.disabled).toEqual([]);
+  });
+
+  it('stops start-up for a module that cannot be named there', () => {
+    expect(() => testConfig({ MODULES_ENABLED: 'quality' })).toThrow(
+      /"quality" is not a module that is off by default/,
     );
   });
 });
