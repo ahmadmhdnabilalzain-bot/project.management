@@ -76,7 +76,15 @@ export function RegisterWidgetCard({ widget, projectId }: RegisterWidgetCardProp
 
   if (!data) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (data.value === 0 && data.figures.every((figure) => figure.value === 0)) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+    return (
+      <WidgetFrame
+        title={title}
+        status="empty"
+        emptyTitle={t(empty)}
+        onRetry={card.retry}
+        {...card.failedRefresh}
+      />
+    );
   }
 
   const link = `/projects/${projectId}/${register}`;

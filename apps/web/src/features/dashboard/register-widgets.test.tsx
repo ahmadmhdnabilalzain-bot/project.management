@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '../../test/axe';
-import { TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { dashboardClient, fakeDashboard, testWidget, testWorkRow } from '../../test/fake-dashboard';
 import { renderApp } from '../../test/render-app';
 
@@ -115,5 +115,31 @@ describe('the register widgets', () => {
     await (await region('Open RFIs')).findByText('Past due');
 
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('a register that could not be refreshed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2026-12-22T10:00:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('does not go on saying that the register is empty', async () => {
+    const fake = story();
+    await renderApp({
+      path: PATH,
+      permissions: ['dashboard:view'],
+      apiClient: dashboardClient(fake),
+    });
+    const drawings = await region('Drawing register status');
+    expect(await drawings.findByText('No drawings yet')).toBeVisible();
+
+    fake.failures['W27'] = refusal(503, 'UNAVAILABLE', 'getWidgetData');
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+
+    expect(drawings.getByText('This may be out of date')).toBeVisible();
+    expect(drawings.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });

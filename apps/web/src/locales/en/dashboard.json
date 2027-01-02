@@ -72,7 +72,9 @@
     "reload": "Reload the page to see this part.",
     "emptyTitle": "Nothing is on your dashboard",
     "emptyBody": "Your role on this project has no dashboard parts.",
-    "approvalsEmpty": "Nothing waits for your approval"
+    "approvalsEmpty": "Nothing waits for your approval",
+    "noAccessTitle": "You have no dashboard on this project",
+    "noAccessBody": "Your role on this project does not include it."
   },
   "register": {
     "open": "Open",
