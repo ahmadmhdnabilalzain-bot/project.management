@@ -1,3 +1,4 @@
+import { UploadPipeline } from './upload-pipeline.js';
 import { createHash } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { pino } from 'pino';
@@ -42,15 +43,22 @@ describe('warnings about stored objects', () => {
       new StubPolicy(),
       new FixedRuntime(),
       config,
-      new AttachmentScanService(
-        storage,
-        new ScriptedScanner(),
-        new AttachmentTransitions(repository, new FixedRuntime()),
-        new FixedRuntime(),
-        config,
+      new UploadPipeline(
         repository,
-        NO_CANONICAL_COPIES,
+        storage,
+        new FixedRuntime(),
+        new AttachmentScanService(
+          storage,
+          new ScriptedScanner(),
+          new AttachmentTransitions(repository, new FixedRuntime()),
+          new FixedRuntime(),
+          config,
+          repository,
+          NO_CANONICAL_COPIES,
+          pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
+        ),
         pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
+        config,
       ),
       pino({ ...createLoggerOptions(config), level: 'trace' }, sink),
       ALL_MODULES_ON,

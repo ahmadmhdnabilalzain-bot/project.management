@@ -239,3 +239,24 @@ describe('the list of people', () => {
     expect([found.status, (found.body as unknown as Listed).data]).toEqual([200, []]);
   });
 });
+
+describe('a trade licence on the expiry watch', () => {
+  it('is there under the date of the company register', async () => {
+    const holder = await world.signedIn(['hr_officer']);
+    await world.run(
+      `update organisations set trade_licence_no = $2, licence_expiry = '2026-03-31' where id = $1`,
+      [holder.who.organisationId, holder.who.organisationId],
+    );
+    const made = await holder.post('company-documents', {
+      documentTypeId: await world.typeId('O-TRADE'),
+      submit: true,
+    });
+    expect(made.status, made.text).toBe(201);
+
+    const watch = (await holder.get('expiry-watch')).body as unknown as {
+      data: { documentId: string; expiryDate: string }[];
+    };
+
+    expect(watch.data).toMatchObject([{ documentId: made.body.id, expiryDate: '2026-03-31' }]);
+  });
+});

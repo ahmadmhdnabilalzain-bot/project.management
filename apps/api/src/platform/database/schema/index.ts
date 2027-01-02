@@ -5,6 +5,7 @@ export {
   aiFeatureSettings,
   aiProjectFeatureSettings,
 } from './assistant.js';
+export { assistantConversations, assistantTurns, REFUSED_TURN } from './assistant-conversations.js';
 export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
@@ -16,8 +17,10 @@ export {
   grtAttachments,
   type AttachmentOrigin,
 } from './attachments.js';
+export { prvAttachments } from './prv-attachments.js';
 export { auditEvents } from './audit-events.js';
 export * from './chat.js';
+export * from './chat-messages.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -55,6 +58,7 @@ export {
   type VerificationStatus,
 } from './progress-ledger.js';
 export * from './progress-import.js';
+export * from './progress-milestones.js';
 export * from './progress-plan.js';
 export * from './progress-series.js';
 export {
@@ -104,6 +108,8 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtDocumentPages, grtTextJobs } from '../../documents/jobs/text-job.schema.js';
+export { grtOcrJobs } from '../../documents/jobs/ocr-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
@@ -111,6 +117,10 @@ export {
 } from '../../documents/jobs/document-render.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
+export {
+  authorityDocuments,
+  authorityProjectProfiles,
+} from '../../../modules/authority-approvals/register/authority-documents.schema.js';
 export {
   notificationPreferences,
   notifications,
@@ -137,6 +147,12 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
+export {
+  proCaseEvents,
+  proCaseItems,
+  proCases,
+} from '../../../modules/staff-documents/pro/pro-case.schema.js';
+export { expiryNotices } from '../../../modules/staff-documents/expiry/expiry-notice.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
   complianceSettings,
@@ -186,6 +202,19 @@ export {
   responsibilityRows,
 } from './responsibility.js';
 export {
+  CRITERION_KINDS,
+  INVITATION_STATUSES,
+  tenderBoqItems,
+  tenderCriteria,
+  tenderDraftItems,
+  tenderInvitations,
+  tenderIssueItems,
+  tenderIssues,
+} from './tendering/tender-package.js';
+export {
+  CONTRACT_FORMS,
+  ENVELOPE_MODES,
+  EVALUATION_METHODS,
   OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_PARTY_ROLES,
@@ -206,12 +235,30 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,
   paymentClaimAmount,
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { documentExportJobs } from '../../../modules/exports/export.schema.js';
+export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
+export {
+  contractApprovalPolicy,
+  variation,
+  variationCommercial,
+  variationCostEntry,
+} from '../../../modules/variations/persistence/schema.js';
+export {
+  deviation,
+  deviationCommercial,
+  deviationOwnerRule,
+} from '../../../modules/variations/deviation/persistence/schema.js';
 export {
   closeoutItem,
   closeoutItemDueChange,

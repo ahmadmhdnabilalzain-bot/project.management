@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../src/modules/attachments/upload-pipeline.js';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AttachmentScanService } from '../src/modules/attachments/attachment-scan.service.js';
@@ -77,7 +78,7 @@ beforeAll(async () => {
     new ParentRecordAccessPolicy(rfiRegistry()),
     runtime,
     config,
-    scans,
+    new UploadPipeline(db.repository, storage, runtime, scans, logger, config),
     logger,
     ALL_MODULES_ON,
   );

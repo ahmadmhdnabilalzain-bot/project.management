@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../../src/modules/attachments/upload-pipeline.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -87,7 +88,7 @@ beforeAll(async () => {
     new ParentRecordAccessPolicy(registry),
     runtime,
     config,
-    scans,
+    new UploadPipeline(repository, storage, runtime, scans, silent, config),
     silent,
     ALL_MODULES_ON,
   );
@@ -103,6 +104,7 @@ beforeAll(async () => {
     ),
     new SubmittalFileRepository(),
     new RetiredObjects(storage, silent),
+    new AuditWriter(),
   );
 });
 

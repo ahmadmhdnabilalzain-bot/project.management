@@ -8,6 +8,7 @@ export {
   type ButtonVariant,
 } from './button';
 export { Card, type CardProps } from './card';
+export { ChoiceButton } from './choice-button';
 export {
   DataTable,
   type DataTableColumn,
@@ -18,6 +19,7 @@ export {
 export { Dialog, type DialogProps } from './dialog';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ErrorState, type ErrorStateProps } from './error-state';
+export { FileField } from './file-field';
 export { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
 export { IconButton, type IconButtonProps } from './icon-button';
 export {
@@ -26,6 +28,7 @@ export {
   BuildingIcon,
   CalendarIcon,
   CheckIcon,
+  ClaimIcon,
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,
@@ -39,6 +42,8 @@ export {
   MenuIcon,
   MoreIcon,
   PersonIcon,
+  ResponsibilityIcon,
+  ProgressIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

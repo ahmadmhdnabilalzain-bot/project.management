@@ -4,6 +4,8 @@ export { isMoneyRole } from './money-roles.js';
 export { roleConditions } from './role-conditions-of.js';
 export { heldPermissions } from './held-permissions.js';
 export {
+  COMPANY_APPOINTED_ROLE_IDS,
+  type CompanyAppointedRoleId,
   COMPANY_ONLY_ROLE_IDS,
   COMPANY_ROLE_IDS,
   COMPANY_STAFF_ROLE_IDS,

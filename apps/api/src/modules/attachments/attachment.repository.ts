@@ -20,10 +20,12 @@ import {
   type AttachmentRefusalReason,
   attachments,
   grtAttachments,
+  prvAttachments,
   tenants,
 } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
+import type { FileHome } from './attachment.storage.js';
 import { addedByPeople } from './record-files.js';
 
 export type NewAttachment = Omit<
@@ -37,10 +39,11 @@ export type NewAttachment = Omit<
   | 'objectRemovedAt'
 >;
 
-/** The tenant and project a query runs under: both bound in the transaction for row-level security. */
-export interface AttachmentScope {
-  readonly tenantId: string;
-  readonly projectId: string;
+/**
+ * What a query runs under, bound in the transaction for row-level security: the tenant, and the
+ * project or, for a private file, the company that holds it.
+ */
+export interface AttachmentScope extends FileHome {
   /** The acting company. Without it grant-protected files are not looked for. */
   readonly partyOrgId?: string;
 }
@@ -59,9 +62,7 @@ export interface RecordPage {
 }
 
 /** What a later statement about this row has to carry. */
-export interface RowAddress {
-  readonly tenantId: string;
-  readonly projectId: string;
+export interface RowAddress extends FileHome {
   readonly protectedFor?: string;
 }
 
@@ -143,18 +144,27 @@ export abstract class AttachmentRepository {
 }
 
 /** Carries a row's table and company into the next statement about it. */
-export const rowAddress = ({ tenantId, projectId, protectedFor }: RowAddress): RowAddress => ({
+export const rowAddress = ({
   tenantId,
   projectId,
+  ownerOrgId,
+  protectedFor,
+}: RowAddress): RowAddress => ({
+  tenantId,
+  ...(projectId === undefined ? {} : { projectId }),
+  ...(ownerOrgId === undefined ? {} : { ownerOrgId }),
   ...(protectedFor === undefined ? {} : { protectedFor }),
 });
 
-/** The transaction scope of a row: grant-protected rows also need the company bound. */
-export const scopeOfRow = ({ tenantId, projectId, protectedFor }: RowAddress) => ({
-  tenantId,
-  projectId,
-  ...(protectedFor === undefined ? {} : { partyOrgId: protectedFor }),
-});
+/** The transaction scope of a row: grant-protected and private rows also need the company bound. */
+export const scopeOfRow = ({ tenantId, projectId, ownerOrgId, protectedFor }: RowAddress) => {
+  const partyOrgId = ownerOrgId ?? protectedFor;
+  return {
+    tenantId,
+    ...(projectId === undefined ? {} : { projectId }),
+    ...(partyOrgId === undefined ? {} : { partyOrgId }),
+  };
+};
 
 /** Puts the company back on a row an update returned, for the next statement. */
 const withAddress = (
@@ -163,9 +173,13 @@ const withAddress = (
 ): AttachmentRecord | undefined =>
   row === undefined || protectedFor === undefined ? row : { ...row, protectedFor };
 
-/** The two sibling tables have the columns every statement below uses. */
-const tableOf = ({ protectedFor }: RowAddress) =>
-  (protectedFor === undefined ? attachments : grtAttachments) as typeof attachments;
+/** The sibling tables have the columns every statement below uses. */
+const tableOf = ({ protectedFor, ownerOrgId }: RowAddress) =>
+  (ownerOrgId !== undefined
+    ? prvAttachments
+    : protectedFor === undefined
+      ? attachments
+      : grtAttachments) as typeof attachments;
 
 @Injectable()
 export class DrizzleAttachmentRepository extends AttachmentRepository {
@@ -183,11 +197,24 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     const values = { ...columns, createdAt: now, updatedAt: now };
     const write = async (transaction: TenantTransaction) => {
       await admit?.(transaction);
+      if (attachment.ownerOrgId !== undefined) {
+        return transaction
+          .insert(prvAttachments)
+          .values({ ...values, ownerOrgId: attachment.ownerOrgId })
+          .returning();
+      }
+      const { projectId } = attachment;
+      if (projectId === undefined) {
+        throw new Error('An attachment needs a project or an owning company.');
+      }
       return protectedFor === undefined
-        ? transaction.insert(attachments).values(values).returning()
+        ? transaction
+            .insert(attachments)
+            .values({ ...values, projectId })
+            .returning()
         : transaction
             .insert(grtAttachments)
-            .values({ ...values, uploadedOrgId: protectedFor })
+            .values({ ...values, projectId, uploadedOrgId: protectedFor })
             .returning();
     };
     const [row] =
@@ -237,26 +264,33 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   }
 
   async findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined> {
-    const { tenantId, projectId, partyOrgId } = scope;
-    const [row] = await this.database.withScope({ tenantId, projectId }, (tx) =>
-      tx.select().from(attachments).where(eq(attachments.id, id)).limit(1),
+    const { tenantId, projectId, ownerOrgId, partyOrgId } = scope;
+    const home = rowAddress({
+      tenantId,
+      ...(projectId === undefined ? {} : { projectId }),
+      ...(ownerOrgId === undefined ? {} : { ownerOrgId }),
+    });
+    const files = tableOf(home);
+    const [row] = await this.database.withScope(scopeOfRow(home), (tx) =>
+      tx.select().from(files).where(eq(files.id, id)).limit(1),
     );
-    if (row !== undefined || partyOrgId === undefined) {
+    if (row !== undefined || ownerOrgId !== undefined || partyOrgId === undefined) {
       return row;
     }
-    const [held] = await this.database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
+    const held = { ...home, protectedFor: partyOrgId };
+    const [shared] = await this.database.withScope(scopeOfRow(held), (tx) =>
       tx.select().from(grtAttachments).where(eq(grtAttachments.id, id)).limit(1),
     );
-    return held === undefined ? undefined : { ...held, protectedFor: partyOrgId };
+    return shared === undefined ? undefined : { ...shared, protectedFor: partyOrgId };
   }
 
   async findByStorageKey(
     scope: AttachmentScope,
     storageKey: string,
   ): Promise<AttachmentRecord | undefined> {
-    const [row] = await this.database.withScope(
-      { tenantId: scope.tenantId, projectId: scope.projectId },
-      (tx) => tx.select().from(attachments).where(eq(attachments.storageKey, storageKey)).limit(1),
+    const files = tableOf(scope);
+    const [row] = await this.database.withScope(scopeOfRow(scope), (tx) =>
+      tx.select().from(files).where(eq(files.storageKey, storageKey)).limit(1),
     );
     return row;
   }
@@ -329,7 +363,11 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
 
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const attachments = tableOf(change);
-    const hash = change.protectedFor === undefined ? undefined : change.sha256;
+    // Only the shared and private tables keep the hash.
+    const hash =
+      change.protectedFor === undefined && change.ownerOrgId === undefined
+        ? undefined
+        : change.sha256;
     const [row] = await this.database.withScope(scopeOfRow(change), async (tx) => {
       await change.admit?.(tx);
       const changed = await tx

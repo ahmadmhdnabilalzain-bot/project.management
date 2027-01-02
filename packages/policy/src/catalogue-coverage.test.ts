@@ -26,11 +26,6 @@ const UNHELD_ON_PURPOSE: Readonly<Record<string, string>> = {
   'tender_bid:withdraw': 'bidder class only (tender design 4.2), class lands with the tender slice',
   'tender_clarification:create': 'the bidder asks the question (tender design 4.2)',
   'tender_addendum:edit': 'the bidder acknowledges the addendum (tender design 4.2)',
-  // The company PRO role needs the case-grant condition A10, which the engine does not model yet
-  // (P-CAT open question 3). Without A10 the role would read every staff document of its organisation.
-  'pro_case:process': 'company PRO role waits for condition A10 (staff documents design 9.3)',
-  'tender_package:issue':
-    'Tender slice S-2 gives it to the subcontract tender runner together with the issue route.',
   'tender_package:cancel':
     'Tender slice S-2 gives it to the subcontract tender runner together with the cancel route.',
 };

@@ -13,10 +13,12 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
 import { isCurrentCompany } from './company-currency.js';
 import { companyDocuments } from './company-document.schema.js';
+import { companyExpiryDate } from './company-expiry-date.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 import { personNames } from './person-names.js';
 import { personDocuments, personRecords } from './person.schema.js';
 import { documentTypes } from './staff-documents.schema.js';
+import { organisations } from '../../platform/database/schema/organisations.js';
 import { viewableTypeIds } from './viewable-types.js';
 
 const position = z.tuple([z.iso.date(), z.uuid()]);
@@ -154,35 +156,37 @@ export class CompanyWatchService {
     limit: number,
   ): Promise<ExpiryItem[]> {
     if (!mayCompany(actor, 'company_document:view')) return [];
+    // A trade licence is dated by the company register, as its warning is.
+    const expiry = companyExpiryDate;
     const rows = await tx
       .select({
         documentId: companyDocuments.id,
         typeCode: documentTypes.code,
-        expiryDate: companyDocuments.expiryDate,
+        expiryDate: sql<string>`(${expiry})::text`,
         companyOrganisationId: companyDocuments.companyOrgId,
       })
       .from(companyDocuments)
       .innerJoin(documentTypes, eq(documentTypes.id, companyDocuments.documentTypeId))
+      .innerJoin(organisations, eq(organisations.id, companyDocuments.companyOrgId))
       .where(
         and(
           eq(companyDocuments.state, 'submitted'),
           isNull(companyDocuments.deletedAt),
-          isNotNull(companyDocuments.expiryDate),
-          lte(companyDocuments.expiryDate, until),
+          sql`(${expiry}) <= ${until}`,
           after === undefined
             ? undefined
             : or(
-                gt(companyDocuments.expiryDate, after[0]),
-                and(eq(companyDocuments.expiryDate, after[0]), gt(companyDocuments.id, after[1])),
+                sql`(${expiry}) > ${after[0]}`,
+                and(sql`(${expiry}) = ${after[0]}`, gt(companyDocuments.id, after[1])),
               ),
         ),
       )
-      .orderBy(asc(companyDocuments.expiryDate), asc(companyDocuments.id))
+      .orderBy(asc(expiry), asc(companyDocuments.id))
       .limit(limit);
     return rows.map(({ expiryDate, ...row }) => ({
       ...row,
       kind: 'company' as const,
-      expiryDate: expiryDate ?? '',
+      expiryDate,
       personId: null,
       personName: null,
     }));

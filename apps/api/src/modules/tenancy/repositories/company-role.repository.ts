@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
+import { COMPANY_APPOINTED_ROLE_IDS } from '@pm/policy';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   memberships,
@@ -125,7 +125,7 @@ export class CompanyRoleRepository {
             organisationMemberRoles.membershipId,
             rows.map((row) => row.id),
           ),
-          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
+          inArray(organisationMemberRoles.roleKey, [...COMPANY_APPOINTED_ROLE_IDS]),
         ),
       )
       .returning({
@@ -142,10 +142,10 @@ export class CompanyRoleRepository {
   }
 
   /**
-   * The same for one membership: a person taken out of one company keeps the roles they hold in
-   * another.
+   * Takes every role of one membership that ends. A person taken out of one company keeps what
+   * they hold in another.
    */
-  async deleteStaffRolesOfMembership(
+  async deleteRolesOfMembership(
     tx: TenantTransaction,
     membershipId: string,
     actorId: string | null,
@@ -156,12 +156,7 @@ export class CompanyRoleRepository {
       .where(eq(memberships.id, membershipId));
     return tx
       .delete(organisationMemberRoles)
-      .where(
-        and(
-          eq(organisationMemberRoles.membershipId, membershipId),
-          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
-        ),
-      )
+      .where(eq(organisationMemberRoles.membershipId, membershipId))
       .returning({
         membershipId: organisationMemberRoles.membershipId,
         roleKey: organisationMemberRoles.roleKey,

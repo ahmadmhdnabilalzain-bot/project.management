@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../../src/modules/attachments/upload-pipeline.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { type Mock, vi } from 'vitest';
 import { AttachmentScanService } from '../../src/modules/attachments/attachment-scan.service.js';
@@ -74,7 +75,7 @@ export function setup(
     policy,
     runtime,
     config,
-    scans,
+    new UploadPipeline(repository, storage, runtime, scans, logger, config),
     logger,
     options.switches ?? ALL_MODULES_ON,
   );

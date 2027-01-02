@@ -16,7 +16,8 @@ export interface CompanyCommand {
   readonly pathParams: Readonly<Record<string, string>>;
   /** What the fingerprint covers. It must hold no value that could be guessed back from a hash. */
   readonly body: unknown;
-  readonly status: 200 | 201;
+  /** Read after the work, so a command may answer 201 only when it made something. */
+  readonly status: 200 | 201 | (() => 200 | 201);
 }
 
 /**
@@ -24,7 +25,7 @@ export interface CompanyCommand {
  * `authorise` runs before a stored answer is looked at, so it is never replayed to a caller who
  * has lost the right.
  */
-export async function runOnce<T extends { readonly rowVersion: number }>(
+export async function runOnce<T extends object>(
   idempotency: IdempotencyService,
   actor: CompanyActor,
   request: FastifyRequest,
@@ -52,9 +53,12 @@ export async function runOnce<T extends { readonly rowVersion: number }>(
       async (tx) => {
         const body = await work(tx);
         return {
-          status: command.status,
+          status: typeof command.status === 'function' ? command.status() : command.status,
           headers: {
-            etag: formatRowVersionEtag(body.rowVersion),
+            // A versioned record answers with its version, for the next If-Match.
+            ...('rowVersion' in body && typeof body.rowVersion === 'number'
+              ? { etag: formatRowVersionEtag(body.rowVersion) }
+              : {}),
             'content-type': 'application/json',
           },
           body,

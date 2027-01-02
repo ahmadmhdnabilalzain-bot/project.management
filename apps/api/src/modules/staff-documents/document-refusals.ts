@@ -1,6 +1,10 @@
 import { PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
 import { DomainError } from '../../platform/errors/domain-error.js';
-import { referenceInvalid, typeNotApplicable } from './staff-documents.errors.js';
+import {
+  proCaseStateInvalid,
+  referenceInvalid,
+  typeNotApplicable,
+} from './staff-documents.errors.js';
 
 const HTTP_UNPROCESSABLE = 422;
 
@@ -27,6 +31,9 @@ const offboarded = rule(PROBLEM_CODES.personOffboarded, 'This person has been of
 
 /** What the database refuses, by constraint name (the triggers and checks of M11-2a). */
 const REFUSALS: Readonly<Record<string, (cause: unknown) => DomainError>> = {
+  pro_case_stays_closed: proCaseStateInvalid,
+  pro_case_item_live: proCaseStateInvalid,
+  pro_case_item_subject: () => referenceInvalid('documentId'),
   company_document_holder_rule: () => referenceInvalid('companyOrganisationId'),
   company_document_company_fk: () => referenceInvalid('companyOrganisationId'),
   company_document_project: () => referenceInvalid('projectId'),

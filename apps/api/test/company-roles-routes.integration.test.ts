@@ -249,6 +249,40 @@ describe.each([
   });
 });
 
+describe('the PRO of a company', () => {
+  it('is appointed and removed by its administrator, and is no PRO once it has left', async () => {
+    const admin = await administrator();
+    const other = await colleague(admin.organisationId);
+    const browser = await signedIn(admin);
+    const theirs = await signedIn(other);
+
+    const added = await add(browser, admin.organisationId, other.membershipId, 'pro');
+
+    expect(added.statusCode, added.body).toBe(201);
+    expect(added.json<CompanyMember>().companyRoles).toEqual(['pro']);
+    expect(await companyPermissions(theirs)).toContain('pro_case:process');
+    expect(await companyPermissions(theirs)).not.toContain('person_document:view');
+    await app.app
+      .get(UserService)
+      .removeUser({ tenantId: TENANT, actorUserId: admin.userId }, other.userId);
+    expect(await rolesOf(other.membershipId)).toEqual([]);
+  });
+
+  it('is not given in a company that is no contractor', async () => {
+    const admin = await administrator('developer');
+    const other = await colleague(admin.organisationId);
+
+    const response = await add(
+      await signedIn(admin),
+      admin.organisationId,
+      other.membershipId,
+      'pro',
+    );
+
+    expect(response.statusCode, response.body).toBe(422);
+  });
+});
+
 describe('the company roles of a guest', () => {
   async function officeWithAnOfficer() {
     const admin = await administrator();

@@ -36,35 +36,37 @@ describe('the sweeper role (pm_attachment_sweeper)', () => {
     ]);
   });
 
-  it('holds privileges on the two attachment tables only, and only the eight columns it needs', async () => {
-    const tables = await db.postgres.adminPool.query<{ table_name: string }>(
-      `select distinct table_name from information_schema.column_privileges
-        where grantee = 'pm_attachment_sweeper' and table_schema = 'public' order by 1`,
-    );
-    const select = await db.postgres.adminPool.query<{ column_name: string }>(
-      `select column_name from information_schema.column_privileges
-        where grantee = 'pm_attachment_sweeper' and table_name = 'attachments' and privilege_type = 'SELECT' order by 1`,
-    );
-    const update = await db.postgres.adminPool.query<{ column_name: string }>(
-      `select column_name from information_schema.column_privileges
-        where grantee = 'pm_attachment_sweeper' and table_name = 'attachments' and privilege_type = 'UPDATE' order by 1`,
+  it('holds privileges on the three attachment tables only, and only the columns it needs', async () => {
+    const { rows } = await db.postgres.adminPool.query<{ held: string; columns: string }>(
+      `select table_name || ' ' || privilege_type as held,
+              string_agg(column_name::text, ', ' order by column_name) as columns
+         from information_schema.column_privileges
+        where grantee = 'pm_attachment_sweeper' and table_schema = 'public'
+        group by table_name, privilege_type order by 1`,
     );
 
-    expect(tables.rows).toEqual([{ table_name: 'attachments' }, { table_name: 'grt_attachments' }]);
-    expect(select.rows.map((row) => row.column_name)).toEqual([
-      'completion_lease_until',
-      'created_at',
-      'id',
-      'project_id',
-      'row_version',
-      'status',
-      'storage_key',
-      'tenant_id',
-    ]);
-    expect(update.rows.map((row) => row.column_name)).toEqual([
-      'row_version',
-      'status',
-      'updated_at',
+    // A private file has no project: its holding company is what a row is addressed by.
+    const read = (home: string) =>
+      [
+        'completion_lease_until',
+        'created_at',
+        'id',
+        home,
+        'row_version',
+        'status',
+        'storage_key',
+        'tenant_id',
+      ]
+        .sort()
+        .join(', ');
+    const write = 'row_version, status, updated_at';
+    expect(rows).toEqual([
+      { held: 'attachments SELECT', columns: read('project_id') },
+      { held: 'attachments UPDATE', columns: write },
+      { held: 'grt_attachments SELECT', columns: read('project_id') },
+      { held: 'grt_attachments UPDATE', columns: write },
+      { held: 'prv_attachments SELECT', columns: read('owner_org_id') },
+      { held: 'prv_attachments UPDATE', columns: write },
     ]);
   });
 

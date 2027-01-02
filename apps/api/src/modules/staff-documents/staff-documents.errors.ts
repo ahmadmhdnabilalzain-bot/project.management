@@ -47,3 +47,15 @@ export const requirementDuplicate = (cause: unknown): DomainError =>
     'This role already has an active requirement for the document, emirate and regime.',
     cause,
   );
+
+export const proRoleRequired = (): DomainError =>
+  rule(PROBLEM_CODES.proRoleRequired, 'Nobody in this company holds the PRO role yet.');
+
+export const proCaseStateInvalid = (cause?: unknown): DomainError =>
+  rule(PROBLEM_CODES.proCaseStateInvalid, 'The state of this case does not allow that.', cause);
+
+export const proRenewalMissing = (): DomainError =>
+  rule(
+    PROBLEM_CODES.proRenewalMissing,
+    'The renewed document is not on record yet: submit it, then complete the case.',
+  );

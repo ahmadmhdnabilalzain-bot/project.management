@@ -2,6 +2,7 @@ export * from './codes.js';
 export * from './documents.js';
 export * from './document-routes.js';
 export * from './reference-routes.js';
+export * from './scan-routes.js';
 export * from './vocabulary.js';
 export * from './watch.js';
 export {
@@ -40,3 +41,4 @@ export {
   type PutSettings,
   type SettingsResponse,
 } from './reference.js';
+export * from './pro-cases.js';

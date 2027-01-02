@@ -5,6 +5,7 @@ import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/i
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { ScanCommands } from './scan-commands.js';
 import { companyActorOf } from './company-actor.js';
 import { runOnce } from './company-command.js';
 import { CompanyDocumentService } from './company-document.service.js';
@@ -36,6 +37,7 @@ export class CompanyDocumentController {
   constructor(
     @Inject(CompanyDocumentService) private readonly service: CompanyDocumentService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(ScanCommands) private readonly scans: ScanCommands,
   ) {}
 
   @Route(routes.list)
@@ -161,7 +163,9 @@ export class CompanyDocumentController {
     @Param('documentId', record) documentId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<{ documentId: string }> {
-    return this.service.remove(companyActorOf(request), documentId, parseIfMatch(ifMatch));
+    const actor = companyActorOf(request);
+    const removal = this.service.remove(actor, documentId, parseIfMatch(ifMatch));
+    return this.scans.thenPurge(actor, removal);
   }
 
   @Route(routes.renew)

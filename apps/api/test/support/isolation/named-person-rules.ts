@@ -18,6 +18,7 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
   'public.person_data_key': 'owner-only',
   'public.person_document': 'owner-only',
   'public.person_record': 'owner-only',
+  'public.pro_case': 'owner-only',
   'public.project_person': 'owner-only',
   'public.worker': 'owner-only',
 };
@@ -33,6 +34,8 @@ export const NAMED_PERSON_EXEMPT: Readonly<Record<string, string>> = {
   'public.grt_signature_event.subject_id':
     'the id of the grt_signed_subject row, the record that was signed, not of a person',
   'public.drawing_pins.subject_id': 'the id of the record pinned on a drawing, not of a person',
+  'public.progress_alert.subject_id':
+    'the id of the late activity, the milestone or the project (CHECK on subject_type), not of a person',
   'public.position_holder.contact_work_phone':
     "the work number of a named contact on a seat of the organisation chart (seats refuse worker roles), shown as the holder's contact visibility allows",
 };

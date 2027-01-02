@@ -62,6 +62,7 @@ drawing:manage_register	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:publish	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:submit	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	.	.	.	.	-	.
+drawing_note:create	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 dsr:approve	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 dsr:create	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 dsr:edit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
@@ -139,7 +140,7 @@ ncr:view_cost	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:accept	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:close	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-noc:create	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+noc:create	x	x	-	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:edit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:record_decision	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:submit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
@@ -222,7 +223,7 @@ taxinvoice:view	x	x	-	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 tender_package:cancel	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 tender_package:create	.	.	.	x	-	-	-	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 tender_package:edit	.	.	.	x	-	-	-	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-tender_package:issue	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+tender_package:issue	.	.	.	x	-	-	-	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 tender_package:view	x	x	-	x	x	x	x	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 toc:certify	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
