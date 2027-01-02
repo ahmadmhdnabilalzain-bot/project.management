@@ -183,6 +183,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_pin_placements.status': { notFreeText: 'one of three, enforced by a check' },
   'drawing_pins.subject_type': { notFreeText: 'a registered record type key' },
   'drawing_revision_sheets.file_sha256': { notFreeText: 'a hash the server computed' },
+  'drawing_stamps.image_sha256': { notFreeText: 'copied from the company stamp register' },
+  'drawing_stamps.purpose': { notFreeText: 'copied from the company stamp register: CHECK list' },
+  'drawing_stamps.source_sha256': { notFreeText: 'a hash the server computed' },
+  'drawing_stamps.text_ar': { guardedBy: 'DrawingStampService.place: MoneyGuard.checkAll' },
+  'drawing_stamps.text_en': { guardedBy: 'DrawingStampService.place: MoneyGuard.checkAll' },
   'grt_conversion_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
   'grt_conversion_jobs.record_type': { notFreeText: 'a registered record type key' },
   'grt_conversion_jobs.report': {

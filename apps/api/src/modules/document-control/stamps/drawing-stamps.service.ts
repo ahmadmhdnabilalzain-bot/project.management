@@ -18,6 +18,7 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type InkProbe, RecogniseError } from '../../../platform/documents/ocr/index.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
+import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ObjectStorage } from '../../../platform/storage/index.js';
 import {
   type ApplicableStamp,
@@ -54,6 +55,7 @@ export interface DrawingStampDependencies {
   readonly storage: Pick<ObjectStorage, 'readBytes'>;
   readonly inkProbe: InkProbe;
   readonly slots: PrintSlots;
+  readonly moneyGuard: MoneyGuard;
   readonly audit: AuditWriter;
   readonly outbox: Outbox;
 }
@@ -148,6 +150,8 @@ export class DrawingStampService {
     await drawings.holdDrawing(tx, target.drawingId);
     await drawings.holdRevision(tx, target.revisionId);
     const { revision, stamp } = await this.allowed(tx, caller, principal, target, request.stampId);
+    // The words go to everybody who holds the drawing: they carry no amount.
+    this.deps.moneyGuard.checkAll({ textEn: stamp.textEn, textAr: stamp.textAr });
     const file = await canonicalFileOf(tx, this.deps.outbox, caller, revision);
     if (file?.sha256 !== place.sourceSha256) throw onlyCurrentRevision();
     const placedAlready = await repository.listStamps(tx, revision.id);

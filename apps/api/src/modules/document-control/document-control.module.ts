@@ -265,15 +265,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     { provide: PRINT_SLOTS, useFactory: () => printSlots(3) },
     {
       provide: DrawingStampService,
-      inject: [Database, ObjectStorage, INK_PROBE, PRINT_SLOTS, AuditWriter, Outbox],
+      inject: [Database, ObjectStorage, INK_PROBE, PRINT_SLOTS, MoneyGuard, AuditWriter, Outbox],
       useFactory: (
         database: Database,
         storage: ObjectStorage,
         inkProbe: InkProbe,
         slots: PrintSlots,
+        moneyGuard: MoneyGuard,
         audit: AuditWriter,
         outbox: Outbox,
-      ) => new DrawingStampService({ database, storage, inkProbe, slots, audit, outbox }),
+      ) =>
+        new DrawingStampService({
+          database,
+          storage,
+          inkProbe,
+          slots,
+          moneyGuard,
+          audit,
+          outbox,
+        }),
     },
     {
       provide: DrawingPrintService,

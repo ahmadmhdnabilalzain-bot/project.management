@@ -316,6 +316,16 @@ describe('placing a company stamp by hand', () => {
     expect(await rows(drawing.revisionId)).toEqual([]);
   });
 
+  it('keeps an amount of money out of the words others read', async () => {
+    const { author, drawing } = await published();
+    const stamp = await stampOf(author, { textEn: 'Variation price AED 40,000' });
+
+    const answer = await place(author, drawing, stamp);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(await rows(drawing.revisionId)).toEqual([]);
+  });
+
   it('takes no more than its number of stamps', async () => {
     const { author, drawing } = await published();
     const first = await stampOf(author);
