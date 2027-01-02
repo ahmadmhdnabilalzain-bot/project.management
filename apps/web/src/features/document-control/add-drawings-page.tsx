@@ -87,7 +87,7 @@ function AddForm({
   const blocks = useTitleBlocks(grouped.groups);
   const jobs: UploadJob[] = grouped.groups.map((group) => ({
     id: group.stem.toLowerCase(),
-    title: (titles[group.stem.toLowerCase()] ?? group.stem).trim(),
+    title: (titles[group.stem.toLowerCase()] ?? '').trim(),
     files: group.files,
     sheet: sheets[group.stem.toLowerCase()] ?? NO_SHEET_FIELDS,
   }));
@@ -101,6 +101,8 @@ function AddForm({
           ...(location ? { locationNodeId: location } : {}),
         }
       : undefined;
+  // A file name is only offered as a title: the person takes it over by pressing for it.
+  const fileNames = new Map(grouped.groups.map((group) => [group.stem.toLowerCase(), group.stem]));
   const waiting = jobs.filter((job) => !isDone(job));
   const remove = (gone: File) => {
     setFiles((current) => current.filter((file) => file !== gone));
@@ -199,13 +201,27 @@ function AddForm({
               >
                 <TextField
                   label={t('add.drawingTitle')}
-                  value={titles[job.id] ?? job.title}
+                  value={titles[job.id] ?? ''}
                   error={missing(job.title)}
                   disabled={isRunning || isRegistered(job.id)}
                   onChange={(event) => {
                     setTitles((current) => ({ ...current, [job.id]: event.target.value }));
                   }}
                 />
+                {!titles[job.id]?.trim() && !isRegistered(job.id) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="self-start"
+                    disabled={isRunning}
+                    onClick={() => {
+                      const name = fileNames.get(job.id) ?? '';
+                      setTitles((current) => ({ ...current, [job.id]: name }));
+                    }}
+                  >
+                    {t('add.useFileName', { name: fileNames.get(job.id) })}
+                  </Button>
+                )}
                 <ChosenFiles
                   files={job.files}
                   sent={sent}
@@ -222,7 +238,7 @@ function AddForm({
                 <TitleBlockOffer
                   projectId={projectId}
                   block={blocks[job.id]}
-                  title={titles[job.id] ?? job.title}
+                  title={titles[job.id] ?? ''}
                   isLocked={isRunning || isRegistered(job.id)}
                   sheet={job.sheet ?? NO_SHEET_FIELDS}
                   onUseSheet={(value) => {

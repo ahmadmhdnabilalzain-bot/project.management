@@ -965,6 +965,7 @@
     "wrongType": "ليس مخطط PDF أو DXF.",
     "dxfOff": "لا يمكن تحويله في هذا التنصيب. ارفعوا ملف PDF.",
     "drawingTitle": "العنوان",
+    "useFileName": "استخدام اسم الملف: {{name}}",
     "registering": "يجري التسجيل",
     "sending": "يجري الإرسال {{percent}} %",
     "checking": "يجري فحص الفيروسات",

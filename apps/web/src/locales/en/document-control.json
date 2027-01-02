@@ -905,6 +905,7 @@
     "wrongType": "is not a PDF or DXF drawing.",
     "dxfOff": "cannot be converted on this installation. Upload the PDF.",
     "drawingTitle": "Title",
+    "useFileName": "Use the file name: {{name}}",
     "registering": "Registering",
     "sending": "sending {{percent}} %",
     "checking": "checking for viruses",
