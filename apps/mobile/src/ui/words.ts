@@ -16,6 +16,10 @@ export const en = {
   signInHint: 'You sign in on your company’s own page. The app never sees your password.',
   signIn: 'Sign in',
   signInFailed: 'The sign-in did not finish. Try again.',
+  signOutWaiting:
+    'The sign-in server has not yet confirmed the last sign-out. The app asks again at the next signal; keep it installed.',
+  startFailed: 'The app could not open what it keeps. Nothing was removed.',
+  connectNotSaved: 'This could not be saved on the phone. Try again.',
   signInWrongAddress:
     'This sign-in page does not know this address. Check the address with your company.',
   signInAt: 'Your password is asked at',
@@ -63,6 +67,7 @@ export const en = {
   full: 'Too much is waiting to be sent. Send it first.',
   needSignalOnce: 'Open this project once with a signal before writing here.',
   refused: 'Refused',
+  photoRefused: 'a photo was not accepted',
   discard: 'Discard',
   waitingToSend: 'Waiting to be sent',
   sendNow: 'Send now',
@@ -123,6 +128,10 @@ export const ar: Record<Word, string> = {
   signInHint: 'تسجل الدخول في صفحة شركتك. التطبيق لا يرى كلمة مرورك أبداً.',
   signIn: 'دخول',
   signInFailed: 'لم يكتمل تسجيل الدخول. حاول مرة أخرى.',
+  signOutWaiting:
+    'لم يؤكد خادم الدخول بعد تسجيل الخروج الأخير. سيعيد التطبيق المحاولة عند توفر الاتصال؛ أبقه مثبتًا.',
+  startFailed: 'تعذر على التطبيق فتح ما يحفظه. لم يُحذف شيء.',
+  connectNotSaved: 'تعذر الحفظ على الهاتف. حاول مرة أخرى.',
   signInWrongAddress: 'صفحة الدخول هذه لا تعرف هذا العنوان. تحقق من العنوان مع شركتك.',
   signInAt: 'تُطلب كلمة مرورك في',
   chooseCompany: 'باسم أي شركة تعمل؟',
@@ -169,6 +178,7 @@ export const ar: Record<Word, string> = {
   full: 'المنتظر للإرسال كثير. أرسله أولاً.',
   needSignalOnce: 'افتح هذا المشروع مرة مع وجود إشارة قبل الكتابة هنا.',
   refused: 'مرفوض',
+  photoRefused: 'لم تُقبل إحدى الصور',
   discard: 'حذف',
   waitingToSend: 'بانتظار الإرسال',
   sendNow: 'أرسل الآن',

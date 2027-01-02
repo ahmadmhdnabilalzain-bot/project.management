@@ -4,6 +4,7 @@ import { Api } from './api';
 import { Drawings } from './drawings';
 import { ConnectError } from './installation';
 import { MemoryStore } from './memory-store';
+import { OWNER_KEY } from './owner';
 import { DAY_MS } from './ports';
 import { Session, SignedOutError } from './session';
 import { accessTokenFor, type Call, fakeFetch, INSTALLATION, json } from './testing';
@@ -301,6 +302,52 @@ describe('a kept sheet and the phone around it', () => {
     const seen = changes;
     await drawings.remove(DRAWING);
     expect(changes).toBe(seen);
+  });
+
+  it('goes on to the other sheets when storage refuses one', async () => {
+    const { drawings, api, server, store, clock } = await setUp();
+    await drawings.keep(api, PROJECT, DRAWING);
+    // A second one, later in the list, which the server no longer shows at all.
+    const second = randomUUID();
+    const first = JSON.parse((await store.read(`drawing:${DRAWING}`)) ?? '{}') as object;
+    await store.write(
+      `drawing:${second}`,
+      JSON.stringify({ ...first, drawingId: second, ref: 'Z-900', openedAt: clock.now }),
+    );
+    server.current = [NEW, 'C02'];
+    server.file = new Response(null, { status: 404 });
+
+    expect(await drawings.refresh(api)).toBe(false);
+
+    const kept = await drawings.list();
+    expect(kept.map((one) => one.superseded)).toEqual([true, true]);
+  });
+
+  it('does not write a sheet while the phone is being claimed by another', async () => {
+    const { drawings, api, store, server } = await setUp();
+    // Nothing kept yet, so that any label or sheet afterwards is the late one.
+    await drawings.remove(DRAWING);
+    server.current = [NEW, 'C02'];
+    await store.write(OWNER_KEY, 'first');
+    let finish = (): void => undefined;
+    const claimed = drawings.hold(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            void store.write(OWNER_KEY, 'second').then(resolve);
+          };
+        }),
+    );
+
+    const keeping = drawings.keep(api, PROJECT, DRAWING);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await store.keys('sheet:')).toEqual([]);
+    finish();
+
+    await claimed;
+    await expect(keeping).rejects.toBeInstanceOf(SignedOutError);
+    expect(await store.keys('sheet:')).toEqual([]);
+    expect(await store.keys('drawing:')).toEqual([]);
   });
 
   it('says whether every sheet could be checked, and checks once when asked twice', async () => {

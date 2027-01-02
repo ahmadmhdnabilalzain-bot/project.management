@@ -59,6 +59,8 @@ export default function Drawing() {
   const keep = () =>
     attempt(async ({ api, drawings }) => {
       await drawings.keep(api, projectId, drawingId);
+      // The kept copy is what shows now; if it is later removed, no earlier look comes back.
+      setViewed(null);
       await show();
     });
   const view = () =>

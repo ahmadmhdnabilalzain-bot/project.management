@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { Fragment, useState } from 'react';
+import { PHOTO_REFUSED } from '../src/core/outbox';
 import { useSignedIn } from '../src/state/app';
 import { useWords } from '../src/state/language';
 import { useUnsent } from '../src/state/use-sync';
@@ -35,7 +36,7 @@ export default function Unsent() {
             note={
               entry.refused === null
                 ? `${t('waitingToSend')} · ${time(entry.writtenAt, language)}`
-                : `${t('refused')}: ${entry.refused}`
+                : `${t('refused')}: ${entry.refused === PHOTO_REFUSED ? t('photoRefused') : entry.refused}`
             }
             mark={entry.refused === null ? 'now' : 'critical'}
             onPress={() => {

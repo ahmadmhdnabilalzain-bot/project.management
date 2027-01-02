@@ -7,7 +7,7 @@ import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainer
 const COMPOSE_FILE = new URL('../../../../infra/docker/docker-compose.yml', import.meta.url);
 
 /** The tests start what the dev stack pins, so there is one definition to upgrade. */
-function devStackKeycloak(): string {
+export function devStackKeycloak(): string {
   const reference = /^\s*image:\s*(\S*keycloak\S+)$/m.exec(readFileSync(COMPOSE_FILE, 'utf8'))?.[1];
   if (reference === undefined) {
     throw new Error('The compose file pins no Keycloak image');

@@ -6,7 +6,7 @@ import { useLeave } from '../src/state/use-leave';
 import { Button, Notice, Screen, Words } from '../src/ui/kit';
 
 export default function SignIn() {
-  const { services, signIn } = useApp();
+  const { services, signIn, unended } = useApp();
   // Unsent work can be waiting here for the person whose sign-in ran out.
   const { warned, leave } = useLeave();
   const { t } = useWords();
@@ -30,6 +30,7 @@ export default function SignIn() {
         </Words>
       )}
       <Words tone="textMuted">{t('signInHint')}</Words>
+      {unended > 0 ? <Notice tone="critical">{t('signOutWaiting')}</Notice> : null}
       {failed === null ? null : <Notice tone="critical">{t(failed)}</Notice>}
       <Button label={t('signIn')} onPress={() => void start()} />
       {warned ? <Notice tone="critical">{t('signOutUnsent')}</Notice> : null}

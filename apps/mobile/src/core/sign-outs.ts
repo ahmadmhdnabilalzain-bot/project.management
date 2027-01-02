@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
+import { serial } from './serial';
+
+/** One keystore entry each: a keystore cannot list its keys, and its values are small. */
+const SLOTS = 5;
+const slotKey = (slot: number) => `ending.${String(slot)}`;
+/** The longest an offline sign-in lives (ADR-0021): after it there is nothing left to end. */
+const LIFETIME_MS = 30 * DAY_MS;
+/** A server that does not answer must not hold up the one waiting for the next. */
+const ANSWER_MS = 10_000;
+
+const pendingSchema = z.object({
+  issuer: z.string(),
+  clientId: z.string(),
+  token: z.string(),
+  since: z.number(),
+});
+type Pending = z.infer<typeof pendingSchema>;
+
+/**
+ * Sign-ins the person has left, until the sign-in server confirms they are over. Deleting a token
+ * from the phone does not end it: somebody who copied it could still use it. Without a signal it is
+ * kept in the keystore and sent at the next one, only ever to the issuer that gave it.
+ */
+export class SignOuts {
+  private readonly turn = serial();
+
+  constructor(
+    private readonly deps: {
+      readonly secrets: Store;
+      readonly fetch: Fetch;
+      readonly now: Clock;
+      readonly report: (message: string, error: unknown) => void;
+    },
+  ) {}
+
+  /** Notes a sign-in to end. Written before anything else is removed, so a crash loses nothing. */
+  add(target: Omit<Pending, 'since'>): Promise<void> {
+    return this.turn(async () => {
+      const kept = await this.slots();
+      const free = kept.indexOf(null);
+      const oldest = kept.reduce(
+        (found, one, slot) => ((one?.since ?? 0) < (kept[found]?.since ?? 0) ? slot : found),
+        0,
+      );
+      await this.deps.secrets.write(
+        slotKey(free === -1 ? oldest : free),
+        JSON.stringify({ ...target, since: this.deps.now() }),
+      );
+    });
+  }
+
+  /** How many the sign-in server has not confirmed. */
+  async waiting(): Promise<number> {
+    return (await this.slots()).filter((one) => one !== null).length;
+  }
+
+  /** Sends what waits, and answers how many still do. */
+  flush(): Promise<number> {
+    return this.turn(async () => {
+      let left = 0;
+      for (const [slot, pending] of (await this.slots()).entries()) {
+        if (pending === null) continue;
+        const expired = this.deps.now() - pending.since > LIFETIME_MS;
+        if (expired || (await this.send(pending))) await this.deps.secrets.remove(slotKey(slot));
+        else left += 1;
+      }
+      return left;
+    });
+  }
+
+  private slots(): Promise<(Pending | null)[]> {
+    return Promise.all(
+      Array.from({ length: SLOTS }, (_, slot) =>
+        readJson(this.deps.secrets, slotKey(slot), (raw) => pendingSchema.parse(raw)),
+      ),
+    );
+  }
+
+  /** Whether the sign-in is over. */
+  private async send({ issuer, clientId, token }: Pending): Promise<boolean> {
+    const slow = new AbortController();
+    const timer = setTimeout(() => {
+      slow.abort();
+    }, ANSWER_MS);
+    try {
+      const response = await this.deps.fetch(`${issuer}/protocol/openid-connect/logout`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: clientId, refresh_token: token }).toString(),
+        redirect: 'error',
+        signal: slow.signal,
+      });
+      if (response.ok) return true;
+      const body: unknown = await response.json().catch(() => null);
+      // The server does not know the token any more: ended by somebody else, or run out.
+      if ((body as { error?: unknown } | null)?.error === 'invalid_grant') return true;
+      this.deps.report('The sign-in could not be ended', response.status);
+    } catch (error) {
+      this.deps.report('The sign-in could not be ended', error);
+    } finally {
+      clearTimeout(timer);
+    }
+    return false;
+  }
+}

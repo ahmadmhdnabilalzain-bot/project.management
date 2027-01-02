@@ -15,7 +15,7 @@ import { useWords } from '../src/state/language';
 finishSignInWindow();
 
 /** Each phase has one place to be; a screen never has to ask whether it may be shown. */
-const HOME_OF = { connect: '/connect', 'sign-in': '/sign-in' } as const;
+const HOME_OF = { failed: '/', connect: '/connect', 'sign-in': '/sign-in' } as const;
 const OUTSIDE = new Set<string>(['/', '/connect', '/sign-in', '/callback']);
 
 function Screens() {
@@ -26,7 +26,7 @@ function Screens() {
   useSync();
 
   // `/callback` too: Android opens it as a screen, and nothing else would leave it.
-  const signedOut = phase === 'connect' || phase === 'sign-in' ? HOME_OF[phase] : null;
+  const signedOut = phase === 'starting' || phase === 'ready' ? null : HOME_OF[phase];
   const away =
     signedOut !== null && path !== signedOut
       ? signedOut

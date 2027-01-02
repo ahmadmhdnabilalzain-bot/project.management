@@ -62,8 +62,7 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   sign-in. The screen underneath stays as it was, so nothing half-written is lost. Where the app
   cannot tell how long it was away (a crash, a clock turned back, a keystore that refuses), it asks.
   The lock covers the screen only: unsent work goes on being sent. The app is also covered while
-  it is not in front. The sign-in always asks for the password (`prompt=login`), which is why no
-  lock is asked right after it. **Limits:** the time away is read from the phone's clock, so a
+  it is not in front. No lock is asked right after a sign-in, which always takes the password. **Limits:** the time away is read from the phone's clock, so a
   person holding the unlocked phone who turns it back gets no prompt; Android may picture the app
   for its switcher before the cover is drawn.
 - Every API request carries `Authorization: Bearer`. A person with more than one company also names
@@ -89,9 +88,19 @@ per installation, with a random 256-bit key held in the keystore. No file of the
 site data. The picker's and the encoder's temporary pictures are removed once read. SQLCipher rests
 on the device build, which has not been made yet: it is not proven.
 
-**A lost phone.** The data is encrypted and behind the screen lock. An administrator ends the person's
-sessions; the phone then gets `401` at its next contact and removes what it holds once the person is
-confirmed gone. A phone that never connects again is not wiped: we do not promise remote wipe.
+**Sign-out** sends the refresh token to the sign-in server's logout endpoint, so that a copy of it is
+worth nothing. Without a signal it is kept in the keystore, up to five sign-ins and for no longer
+than a token lives, and sent at the next one; the screen says so until the server confirms. The
+sign-in always asks for the password (`prompt=login`), so a browser still signed in, by the web app
+for instance, cannot sign the next person in as the previous one.
+
+**A lost phone.** The data is encrypted and behind the screen lock. An administrator signs the person
+out in the sign-in server's console (*Users → the person → Sessions → Sign out*); that ends the
+offline sign-in of the phone too, as does a reset of the second factor, which makes the same call.
+**Resetting the password does not.** The phone is refused at its next renewal, at the latest when
+its access token ends (five minutes). The test `mobile-sign-out.keycloak` holds the console's and the
+password's behaviour against the pinned Keycloak. A phone that never connects again is not wiped: we
+do not promise remote wipe.
 
 ## 6. Unsent work
 

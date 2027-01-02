@@ -173,3 +173,69 @@ describe('a sign-in that changes while the phone is busy', () => {
     expect(await secrets.read('refresh-token')).toBe(`r${String(issued)}`);
   });
 });
+
+describe('a refresh token the app drops', () => {
+  const CODE = { code: 'c', codeVerifier: 'v', redirectUri: 'app:/callback' };
+
+  function leaving(answer: () => Response | null = tokens) {
+    const secrets = new MemoryStore();
+    const left: string[] = [];
+    const { fetch } = fakeFetch(answer);
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch,
+      now: () => 0,
+      leave: (token) => {
+        left.push(token);
+        return Promise.resolve();
+      },
+    });
+    return { session, secrets, left };
+  }
+
+  it('is noted to be ended when the person signs out', async () => {
+    const { session, left } = leaving();
+    await session.redeem(CODE);
+
+    await session.signOut();
+
+    expect(left).toEqual([`r${String(issued)}`]);
+    expect(await session.isSignedIn()).toBe(false);
+  });
+
+  it('includes the one that arrives after the sign-out', async () => {
+    const { session, left } = leaving();
+    await session.redeem(CODE);
+    const old = `r${String(issued)}`;
+    // Due for a refresh, which is still on its way as the person leaves.
+    (session as unknown as { access: null }).access = null;
+
+    const late = session.accessToken();
+    const gone = session.signOut();
+
+    await expect(late).rejects.toBeInstanceOf(SignedOutError);
+    await gone;
+    expect([...left].sort()).toEqual([old, `r${String(issued)}`].sort());
+    expect(old).not.toBe(`r${String(issued)}`);
+  });
+
+  it('does not keep the person signed in when the note cannot be written', async () => {
+    const secrets = new MemoryStore();
+    const reports: string[] = [];
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch: fakeFetch(tokens).fetch,
+      now: () => 0,
+      leave: () => Promise.reject(new Error('keystore')),
+      report: (message) => reports.push(message),
+    });
+    await session.redeem(CODE);
+
+    await session.signOut();
+
+    expect(await session.isSignedIn()).toBe(false);
+    expect(reports).toHaveLength(1);
+  });
+});
