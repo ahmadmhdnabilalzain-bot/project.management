@@ -24,7 +24,7 @@ export function useNames() {
   const path = ({ parents, ...node }: InspectionNode) =>
     [...parents, node].map((part) => `${part.code} · ${name(part)}`).join(' / ');
   const material = (
-    of: NonNullable<NonNullable<Delivery['lines'][number]['material']>['submittal']>,
+    of: Omit<NonNullable<NonNullable<Delivery['lines'][number]['material']>['submittal']>, 'id'>,
   ) =>
     [of.ref, (isArabic ? of.titleAr : of.titleEn) ?? of.titleEn ?? of.titleAr]
       .filter(Boolean)

@@ -94,5 +94,39 @@
   "lineCount_other": "{{count}} lines",
   "unlinkedCount_one": "{{count}} without an approved material",
   "unlinkedCount_other": "{{count}} without an approved material",
-  "failedBody": "Nothing was changed."
+  "failedBody": "Nothing was changed.",
+  "lineState": {
+    "expected": "Expected",
+    "received": "Received",
+    "awaiting_inspection": "Waiting for inspection",
+    "inspected_unlinked": "Passed, not in stock",
+    "accepted": "In stock",
+    "quarantined": "Quarantined",
+    "returned": "Returned to supplier",
+    "scrapped": "Scrapped",
+    "cancelled": "Cancelled"
+  },
+  "inspect": {
+    "action": "Link inspection (line {{line}})",
+    "title": "Link the material inspection",
+    "hint": "Approval takes the goods into stock; rejection quarantines them. Only inspections of the same material, unit and quantity are listed.",
+    "label": "Material inspection",
+    "none": "No inspection fits this line. Raise one under Quality for the same material and quantity.",
+    "loadFailed": "The inspections could not be loaded",
+    "confirm": "Link",
+    "draft": "Draft",
+    "result": {
+      "open": "not decided",
+      "approved": "approved",
+      "rejected": "rejected",
+      "cancelled": "cancelled"
+    }
+  },
+  "dispose": {
+    "action": "Return or scrap (line {{line}})",
+    "title": "Return or scrap the goods",
+    "what": "What happened to them",
+    "reason": "Reason",
+    "confirm": "Record"
+  }
 }

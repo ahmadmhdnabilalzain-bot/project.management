@@ -10,7 +10,10 @@ import { useSignedInUser } from '../auth/session-context';
 import { CancelDialog } from './cancel-dialog';
 import { CommandError } from './command-error';
 import { DeliveryForm } from './delivery-form';
+import { DisposeDialog } from './dispose-dialog';
 import { FilesCard } from './files-card';
+import { type LineAction, LineInspectionRow } from './line-inspection';
+import { LinkInspectionDialog } from './link-inspection-dialog';
 import { STANDING_TONE, standingOf, useNames } from './names';
 import { type Command, useDelivery, useDeliveryChoices, useDeliveryCommand } from './queries';
 import { ReceiveDialog } from './receive-dialog';
@@ -39,7 +42,9 @@ export function DeliveryPage() {
 
 type Kind = 'edit' | 'receive' | 'cancel';
 /** A dialog keeps the record it was opened on: a save is made at the version the person read. */
-type Open = { readonly kind: Kind; readonly base: Delivery } | undefined;
+type Open =
+  | { readonly kind: Kind | LineAction; readonly base: Delivery; readonly lineId: string }
+  | undefined;
 
 function Record({
   projectId,
@@ -58,9 +63,9 @@ function Record({
   const workPackage = choices.data?.workPackages.find((node) => node.id === delivery.wbsNodeId);
   const { path } = useNames();
 
-  const show = (kind: Kind | undefined) => {
+  const show = (kind: Kind | LineAction | undefined, lineId = '') => {
     command.reset();
-    setOpen(kind === undefined ? undefined : { kind, base: delivery });
+    setOpen(kind === undefined ? undefined : { kind, base: delivery, lineId });
   };
   const run = (change: Command) => {
     if (open === undefined) return;
@@ -143,7 +148,7 @@ function Record({
             )}
           </dl>
         </Card>
-        <Lines delivery={delivery} />
+        <Lines delivery={delivery} onAct={show} />
         <FilesCard projectId={projectId} delivery={delivery} mayRecord={delivery.canEdit} />
       </div>
       {open?.kind === 'edit' && choices.data && (
@@ -186,12 +191,44 @@ function Record({
           }}
         />
       )}
+      {open?.kind === 'link' && (
+        <LinkInspectionDialog
+          delivery={open.base}
+          lineId={open.lineId}
+          isBusy={command.isPending}
+          error={command.error}
+          onClose={() => {
+            show(undefined);
+          }}
+          onLink={(inspectionId) => {
+            run({ kind: 'link', lineId: open.lineId, inspectionId });
+          }}
+        />
+      )}
+      {open?.kind === 'dispose' && (
+        <DisposeDialog
+          isBusy={command.isPending}
+          error={command.error}
+          onClose={() => {
+            show(undefined);
+          }}
+          onDispose={(body) => {
+            run({ kind: 'dispose', lineId: open.lineId, body });
+          }}
+        />
+      )}
       {open === undefined && <CommandError error={command.error} />}
     </>
   );
 }
 
-function Lines({ delivery }: { readonly delivery: Delivery }) {
+function Lines({
+  delivery,
+  onAct,
+}: {
+  readonly delivery: Delivery;
+  readonly onAct: (action: LineAction, lineId: string) => void;
+}) {
   const { t } = useTranslation('deliveries');
   const { material } = useNames();
   return (
@@ -227,6 +264,13 @@ function Lines({ delivery }: { readonly delivery: Delivery }) {
                 <Badge tone="warning">{t('overDelivered')}</Badge>
               </div>
             )}
+            <LineInspectionRow
+              line={line}
+              mayAct={delivery.canInspect}
+              onAct={(action) => {
+                onAct(action, line.id);
+              }}
+            />
           </li>
         ))}
       </ul>

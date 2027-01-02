@@ -72,7 +72,15 @@ export function PackageIcon({ className = small }: IconProps) {
   );
 }
 
-/** A drawing sheet with its title block. */
+/** Three stacked boxes: goods kept on site. */
+export function BoxesIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M8 4h8v7H8zM3 13h8v7H3zM13 13h8v7h-8z" />
+    </Svg>
+  );
+}
+
 export function TruckIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
@@ -83,6 +91,7 @@ export function TruckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

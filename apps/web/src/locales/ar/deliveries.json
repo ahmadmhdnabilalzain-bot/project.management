@@ -102,5 +102,39 @@
   "unlinkedCount_many": "بنود بلا مادة معتمدة: {{count}}",
   "lineCount_other": "عدد البنود: {{count}}",
   "unlinkedCount_other": "بنود بلا مادة معتمدة: {{count}}",
-  "failedBody": "لم يتغير شيء."
+  "failedBody": "لم يتغير شيء.",
+  "lineState": {
+    "expected": "منتظر",
+    "received": "مستلم",
+    "awaiting_inspection": "بانتظار الفحص",
+    "inspected_unlinked": "اجتاز الفحص وليس في المخزون",
+    "accepted": "في المخزون",
+    "quarantined": "محجوز",
+    "returned": "أُعيد إلى المورّد",
+    "scrapped": "أُتلف",
+    "cancelled": "ملغى"
+  },
+  "inspect": {
+    "action": "ربط الفحص (البند {{line}})",
+    "title": "ربط فحص المواد",
+    "hint": "اعتماد الفحص يُدخل المواد إلى المخزون ورفضه يحجزها. تظهر فقط فحوص المادة نفسها بالوحدة والكمية نفسها.",
+    "label": "فحص المواد",
+    "none": "لا يوجد فحص يطابق هذا البند. أنشئ فحصًا من قسم الجودة للمادة والكمية نفسها.",
+    "loadFailed": "تعذر تحميل الفحوص",
+    "confirm": "ربط",
+    "draft": "مسودة",
+    "result": {
+      "open": "لم يُبت فيه",
+      "approved": "معتمد",
+      "rejected": "مرفوض",
+      "cancelled": "ملغى"
+    }
+  },
+  "dispose": {
+    "action": "إعادة أو إتلاف (البند {{line}})",
+    "title": "إعادة المواد أو إتلافها",
+    "what": "ما الذي حدث لها",
+    "reason": "السبب",
+    "confirm": "تسجيل"
+  }
 }

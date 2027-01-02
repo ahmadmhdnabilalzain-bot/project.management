@@ -5,6 +5,11 @@ import {
   type Delivery,
   type DeliveryChoices,
   type DeliveryList,
+  disposeDeliveryLineRoute,
+  type DisposeLineRequest,
+  getInspectionChoicesForLineRoute,
+  type InspectionChoiceList,
+  linkLineInspectionRoute,
   getDeliveryChoicesRoute,
   getDeliveryRoute,
   listDeliveriesRoute,
@@ -110,7 +115,9 @@ export function useCreateDelivery(scope: ProjectScope, projectId: string) {
 export type Command =
   | { readonly kind: 'edit'; readonly body: PutDeliveryRequest }
   | { readonly kind: 'receive'; readonly body: ReceiveDeliveryRequest }
-  | { readonly kind: 'cancel'; readonly reason: string };
+  | { readonly kind: 'cancel'; readonly reason: string }
+  | { readonly kind: 'link'; readonly lineId: string; readonly inspectionId: string }
+  | { readonly kind: 'dispose'; readonly lineId: string; readonly body: DisposeLineRequest };
 
 export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliveryId: string) {
   const client = useApiClient();
@@ -136,8 +143,44 @@ export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliv
             ...versioned,
             body: { reason: command.reason },
           });
+          return;
+        case 'link':
+          await client.call(linkLineInspectionRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: { inspectionId: command.inspectionId },
+          });
+          return;
+        case 'dispose':
+          await client.call(disposeDeliveryLineRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: command.body,
+          });
       }
     },
     onSettled: () => queries.invalidateQueries({ queryKey: deliveriesKey(scope, projectId) }),
+  });
+}
+
+export function useInspectionChoices(
+  scope: ProjectScope,
+  projectId: string,
+  deliveryId: string,
+  lineId: string,
+) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...deliveriesKey(scope, projectId), 'inspections', deliveryId, lineId],
+    queryFn: async ({ signal }): Promise<InspectionChoiceList> => {
+      const answer = await client.call(getInspectionChoicesForLineRoute, {
+        signal,
+        params: { projectId, deliveryId, lineId },
+      });
+      if (!('items' in answer.data)) {
+        throw unexpectedAnswer(getInspectionChoicesForLineRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
   });
 }

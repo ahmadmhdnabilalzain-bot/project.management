@@ -117,6 +117,7 @@ describe('route entries', () => {
       'set-up-project',
       'set-up-projects',
       'site-settings',
+      'site-stock',
       'site-weather',
       'status',
       'submittal',

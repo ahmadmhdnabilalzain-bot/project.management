@@ -1,0 +1,54 @@
+{
+  "title": "Site stock",
+  "intro": "What is on hand on site. Goods enter stock when their material inspection is approved.",
+  "loadFailed": "The stock could not be loaded",
+  "empty": "No stock yet",
+  "emptyBody": "A material appears here once a delivery of it is received.",
+  "restricted": "Material (restricted)",
+  "onHand": "On hand",
+  "awaiting": "To inspect",
+  "quarantined": "Quarantined",
+  "onHandNow": "On hand now: {{quantity}} {{unit}}",
+  "more": "Show more",
+  "show": "Show movements",
+  "hide": "Hide movements",
+  "movementsFailed": "The movements could not be loaded",
+  "close": "Close",
+  "choose": "Choose",
+  "wrong": "Fill this in correctly",
+  "failed": "The movement was not recorded",
+  "failedBody": "Nothing was changed.",
+  "notEnough": "There is less in stock than that. Close and look again.",
+  "types": {
+    "receipt": "Received into stock",
+    "issue": "Issued",
+    "adjustment": "Correction"
+  },
+  "kinds": {
+    "count_correction": "Count correction",
+    "damage_write_off": "Damage write-off",
+    "returned_to_supplier": "Returned to supplier",
+    "found_stock": "Found stock",
+    "issue_correction": "Issue correction",
+    "other": "Other"
+  },
+  "issue": {
+    "action": "Issue",
+    "label": "Issue {{material}}",
+    "title": "Issue to a work package",
+    "quantity": "Quantity ({{unit}})",
+    "workPackage": "Work package",
+    "note": "Note (optional)",
+    "confirm": "Record issue"
+  },
+  "adjust": {
+    "action": "Correct",
+    "label": "Correct {{material}}",
+    "title": "Correct the stock",
+    "quantity": "Change ({{unit}})",
+    "hint": "A minus sign takes away, for example -5.",
+    "kind": "What kind of correction",
+    "reason": "Reason (at least 10 characters)",
+    "confirm": "Record correction"
+  }
+}
