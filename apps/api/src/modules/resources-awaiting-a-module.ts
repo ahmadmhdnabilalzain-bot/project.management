@@ -76,7 +76,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   notification_pref
   operator_access
   payment
-  payroll
   pdc
   period
   periodic_report
@@ -136,7 +135,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   worker_certificate
   worker_document
   workflow_template
-  wps
 `
   .trim()
   .split(/\s+/);

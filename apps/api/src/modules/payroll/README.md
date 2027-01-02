@@ -12,9 +12,10 @@ Design: [`docs/design/payroll.md`](../../../../../docs/design/payroll.md). The a
 | `pay-run.repository.ts` | The queries                                                |
 | `line-figures.ts`       | What of a line is sealed, and in which form                |
 | `pay-run.errors.ts`     | Every reason a run is refused                              |
+| `payroll.module.ts`     | The switchable part `payroll`, which needs staff documents |
 
-There is no route yet, and no Nest module: the slice that adds the routes provides `PayRunStore`,
-decides who may calculate and read (`payroll:prepare`, `payroll:view`), and audits each read.
+There is no route yet: `PayrollModule` only names the part in the module registry. The slice that
+adds the routes provides `PayRunStore` there, decides who may calculate and read (`payroll:prepare`, `payroll:view`), and audits each read.
 
 ## Rules to keep
 
