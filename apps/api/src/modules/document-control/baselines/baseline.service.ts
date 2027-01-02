@@ -7,7 +7,15 @@ import type {
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { nameTaken, notSentOut, setChanged, setNotFound, setRefused } from './baseline.errors.js';
+import {
+  asConflict,
+  nameTaken,
+  notSentOut,
+  setChanged,
+  setHidden,
+  setNotFound,
+  setRefused,
+} from './baseline.errors.js';
 import * as repository from './baseline.repository.js';
 
 export interface BaselineCaller {
@@ -89,6 +97,8 @@ export class BaselineService {
       if (set.rowVersion !== readAt) throw setChanged();
       const held = await repository.itemsOf(tx, setId);
       if (held.length === 0) throw setRefused('An empty set is not frozen.');
+      const hidden = await repository.hiddenItemCount(tx, setId);
+      if (hidden > 0) throw setHidden(hidden);
       if (await repository.holdsWithdrawn(tx, setId)) {
         throw setRefused('A drawing revision in this set is no longer sent out. Remove it first.');
       }
@@ -148,7 +158,7 @@ export class BaselineService {
     work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
     const { tenantId, orgId: partyOrgId } = caller;
-    return this.database.withScope({ tenantId, projectId, partyOrgId }, work);
+    return this.database.withScope({ tenantId, projectId, partyOrgId }, work).catch(asConflict);
   }
 }
 

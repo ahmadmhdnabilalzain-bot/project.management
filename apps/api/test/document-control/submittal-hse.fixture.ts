@@ -25,11 +25,12 @@ export async function seedActivity(): Promise<void> {
   activity = await seedWorkPackage(run, owner, { nodeType: 'activity' });
 }
 
-export async function draft(): Promise<string> {
+export async function draft(fields: object = {}): Promise<string> {
   const id = await create({
     kind: 'method_statement',
     activityNodeId: activity,
     countryOfOrigin: undefined,
+    ...fields,
   });
   await addFile(id, 'primary');
   await addFile(id, 'hazard_summary');

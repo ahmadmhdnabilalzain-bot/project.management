@@ -17,6 +17,7 @@ import {
   startStory,
   stopStory,
 } from './submittal-story.fixture.js';
+import { draft, seedActivity } from './submittal-hse.fixture.js';
 
 const MEP = 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7';
 const PATH = '/review-routing-rules';
@@ -36,6 +37,8 @@ beforeAll(async () => {
   );
   await join('librarian');
   await join('mepResident');
+  await join('hse');
+  await seedActivity();
 }, 300_000);
 afterAll(stopStory);
 
@@ -90,6 +93,20 @@ describe('a submittal of a discipline with a rule', () => {
     expect(await reviewingCompany(civil)).toBe('Consultant');
     await decided('mepResident', electrical, { outcome: 'approved' });
     expect((await read('engineer', electrical)).state).toBe('approved');
+  });
+
+  it('moves only the consultant’s review: the safety review stays where it was', async () => {
+    await save('librarian', 'ARC', MEP);
+    const id = await draft({ disciplineCode: 'ARC' });
+    await commanded('engineer', id, 'submit');
+    await decided('checker', id, { outcome: 'approved' });
+
+    const { reviewSteps } = await read('checker', id);
+
+    expect(
+      Object.fromEntries(reviewSteps.map((step) => [step.stepKey, step.organisationName])),
+    ).toMatchObject({ consultantReview: 'MEP consultant', hseReview: 'Consultant' });
+    await save('librarian', 'ARC', null);
   });
 
   it('is not decided by the lead consultant', async () => {
