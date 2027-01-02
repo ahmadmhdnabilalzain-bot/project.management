@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 03:10 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 03:25 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,29 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 03:25 (it goes before the blocks of 03:10, 02:45, 01:40 and 00:45 below).** Nothing was merged since 22:41.
+
+- **Package 3, #655,** at `571ba342a`: all five parts of the API tests passed and no check has failed. Left: `lint` and `images` (both running) and the summary `test`. Green on all three means merge.
+- **Package 4,** `claude/p4-package-4`, head `03a0113c5`. Passed: type checks, lint of the changed files, 2,626 web tests, the API's own tests (5,667; 126 of them failed first because the leader's machine lacked Node 26 and the scan reader, and passed with both), 134 migration tests. Running: all database tests in five parts. Not run: browser tests, CI. W37 walks it. It still waits for the second look at #584 (W25).
+- **Trap:** the tests of `platform/documents` need Node 26, `qpdf`, `tesseract-ocr` with `-eng` and `-ara`, and `poppler-utils`. Without them more than a hundred tests fail and say nothing about the code.
+- **Approved or confirmed since 03:10, for package 5 or later:**
+  - Chat and client decisions: #595 `b85e1eaed`, #566 `381344320`, #625 `2413a3b6f`.
+  - Attendance: #616 `9532d6d57` → #680 `844e48494`; #699 `3d0f396c3` after #643 and #545.
+  - Authorities: #673 `82c2b7a35` (its head moved since), #677 `50e072c24`.
+  - Stamps: #637 `3bfdf5b7d` → #717 `18a9f0dcb`.
+  - Operation, mail, bills: #540 `cb16f5692`, #622 `45bde7d79`, #672 `52d6027e6`, #581 `2b3407722`, #695 `b845077dd`, #618 `04ed9786c` after #547.
+- **Sent back with the points:** #651 (chat screens, also too plain), #659 (W15), #721 (W13), #636 with #619 and #662 (the switches of the hints, W25).
+- **Reviews given out:** W22 #612, #653, #663, #670 with #623; W24 #580, #605, #638; W16 #650, #686; W3 #664; W1 #729, #732; W4 #667, #682. Local agents: #494, #656, #704, #693; #735, #737, #739, #740. All others as in the block of 03:10.
+- **Wait for a reviewer:** #734 (bill of quantities, second part), #736 (purchasing), #738 (design of the company accounts), #676 (`af63738a2`, what changed), #722, #724, #726, #727, #730, #731, #733, and the older ones of the list of 02:45 that nobody took.
+- **No place:** W6. Its reviews (#587, #576, #718) are stored in its session.
+
+**Decided on 2 January between 03:10 and 03:25:**
+
+- Purchasing, replaces the line of 03:10: whoever may approve the orders of a company also approves its suppliers, never a supplier that person proposed. The role named before exists only on the developer's side. Until orders are held back for materials that are not approved, the order says "material approval not checked" (#720, #736).
+- Client decisions: while a decision is returned, the companies that hold a copy go on reading the version last sent.
+- Material samples: a later rejection ends an approval, until then the earlier approval counts. A replacement for fewer places leaves both current, and the register names the places of each.
+- Chat: an unsent text stays with its conversation until the person sends it or signs out.
 
 **State on 2 January, 03:10 (it goes before the blocks of 02:45, 01:40 and 00:45 below).** Nothing was merged since 22:41.
 
