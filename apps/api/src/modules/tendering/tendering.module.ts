@@ -3,7 +3,12 @@ import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
-import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
+import {
+  AUTHZ_OPTIONS,
+  STEP_UP_CHECK,
+  type StepUpCheck,
+  StepUpRequiredError,
+} from '../../platform/authz/index.js';
 import { KEY_PORT } from '../../platform/crypto/crypto.tokens.js';
 import type { KeyPort } from '../../platform/crypto/key-port.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -30,6 +35,9 @@ import {
   TENDER_BASELINES,
   type TenderBaselines,
 } from './issue/tender-baselines.js';
+import { OpeningController } from './opening/opening.controller.js';
+import { OpeningRepository } from './opening/opening.repository.js';
+import { OpeningService } from './opening/opening.service.js';
 import { PackageController } from './package/package.controller.js';
 import { PackageRepository } from './package/package.repository.js';
 import { PackageService } from './package/package.service.js';
@@ -38,6 +46,10 @@ import { TenderCommands } from './tendering.commands.js';
 import { TenderController } from './tendering.controller.js';
 import { TenderRepository } from './tendering.repository.js';
 import { TenderService } from './tendering.service.js';
+
+const NO_STEP_UP: StepUpCheck = {
+  require: (_request, level) => Promise.reject(new StepUpRequiredError(level)),
+};
 
 /** Tendering (design `docs/design/tender.md`): tender headers of the three kinds (T-1) and the package of a draft. */
 @Module({
@@ -49,6 +61,7 @@ import { TenderService } from './tendering.service.js';
     IssueController,
     BiddingController,
     BidController,
+    OpeningController,
   ],
   providers: [
     { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
@@ -129,6 +142,18 @@ import { TenderService } from './tendering.service.js';
           logger,
         });
       },
+    },
+    {
+      provide: OpeningService,
+      inject: [TenderService, AuditWriter, { token: STEP_UP_CHECK, optional: true }],
+      useFactory: (tenders: TenderService, audit: AuditWriter, stepUp?: StepUpCheck) =>
+        new OpeningService({
+          tenders,
+          repository: new OpeningRepository(),
+          // Wired only with browser sessions: without them every confirmation asks for a sign-in.
+          stepUp: stepUp ?? NO_STEP_UP,
+          audit,
+        }),
     },
     { provide: TENDER_BASELINES, useFactory: () => new NoBaselineSets() },
     {

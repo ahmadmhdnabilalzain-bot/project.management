@@ -258,3 +258,4 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export { tenderOpeningConfirmations, tenderOpenings } from './tendering/openings.js';

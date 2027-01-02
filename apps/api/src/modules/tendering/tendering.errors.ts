@@ -117,3 +117,10 @@ export const deadlinesOutOfOrder = (): RequestValidationError =>
   new RequestValidationError([
     { path: 'clarificationDeadline', message: 'Questions close no later than bids do.' },
   ]);
+
+export const openingTooEarly = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.openingTooEarly,
+    422,
+    'The bids cannot be opened before the deadline has passed.',
+  );

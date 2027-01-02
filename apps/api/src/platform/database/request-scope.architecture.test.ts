@@ -157,6 +157,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tendering/tendering.controller.ts',
   // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
   'modules/tendering/invitations/invitation.controller.ts',
+  // Reads one opening in the caller's own scope; the writes go through the idempotency store.
+  'modules/tendering/opening/opening.controller.ts',
   'modules/tendering/package/package.controller.ts',
   // An invited company: the tenant and the company of the session, the project and tender of the
   // path. A bidder's read switches to `pm_bidder`, whose policies check the invitation.
