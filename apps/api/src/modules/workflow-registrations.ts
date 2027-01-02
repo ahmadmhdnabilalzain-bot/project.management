@@ -17,6 +17,7 @@ import {
   buildInspectionWorkflow,
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
+import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
 import {
   buildDeviationWorkflow,
   deviationRegistration,
@@ -52,6 +53,7 @@ const registrations = (
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
+  ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
   eotRegistration(buildEotWorkflow(new AuditWriter(), moneyGuardOf(logger))),

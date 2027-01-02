@@ -65,6 +65,7 @@ export {
   type AnchorVerdict,
   type AttachmentCheck,
   type ChainLink,
+  type WithheldLink,
   type ColumnCheck,
   type Finding,
   type FindingCode,
