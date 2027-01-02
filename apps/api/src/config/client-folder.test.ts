@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { processModuleSwitches } from './client-folder-config.js';
 import { fromRepository } from './repository-paths.js';
+import type * as repositoryPaths from './repository-paths.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const environment = {
@@ -24,8 +25,12 @@ function clientDir(files: Record<string, string>): string {
 }
 
 describe('the client folder at startup', () => {
-  it("reads the repository's own folder by default", () => {
-    expect(loadConfig(environment).clientFolder).toEqual(
+  // The one test that reads `client/` itself, which the set-up file redirects for every other: a
+  // copy whose `modules.json` breaks a module rule has to fail here, before it is installed.
+  it("reads the repository's own folder, and accepts it", async () => {
+    const actual = await vi.importActual<typeof repositoryPaths>('./repository-paths.js');
+    const own = { ...environment, CLIENT_DIR: actual.fromRepository('client') };
+    expect(loadConfig(own).clientFolder).toEqual(
       expect.objectContaining({ disabledModules: expect.any(Array) as unknown }),
     );
   });

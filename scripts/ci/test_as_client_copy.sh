@@ -5,14 +5,17 @@
 #
 # A copy keeps its name and its switched-off modules in client/, and runs the same tests as the
 # master: none of them may depend on that folder being empty. This writes such a folder, runs the
-# tests, and removes what it wrote. In a real copy it does nothing: every test part covers it.
+# tests, and removes what it wrote.
+#
+# In a real copy it does nothing. There the test parts read a folder like the master's, by
+# apps/api/test/setup.ts, and src/config/client-folder.test.ts checks the copy's own client/.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 folder="${root}/client"
 
 if [ "$(ls -A "${folder}")" != "README.md" ]; then
-  echo "client/ is already a copy: the API test parts run as it"
+  echo "client/ is already a copy: the API test parts check it in client-folder.test.ts"
   exit 0
 fi
 
