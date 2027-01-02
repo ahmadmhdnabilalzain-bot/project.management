@@ -229,7 +229,8 @@ async function readAndVerify(
   );
 }
 
-async function readPage(
+/** One page of a tenant's entries after `afterSeq`, in order. */
+export async function readPage(
   transaction: TenantTransaction,
   tenantId: string,
   afterSeq: number,

@@ -87,6 +87,30 @@ From the repository: `pnpm --filter @pm/api audit:verify <tenant-id> --anchors`.
 1: broken, not what was anchored, or an anchor fault. 2: could not run, or `--anchors` found no
 anchor of this tenant. Without `--anchors` only the links are checked. `<tenant-id>` is on the job's log line.
 
+## Send the log to security monitoring
+
+A client's security team may want the audit log in its own monitoring (GOV-25). In the worker's
+container, or anywhere with the worker's variables:
+
+```bash
+node dist/platform/audit/cli/export-chain.js <tenant-id> > audit.jsonl
+node dist/platform/audit/cli/export-chain.js <tenant-id> --after <last-seq> >> audit.jsonl
+```
+
+From the repository: `pnpm --silent --filter @pm/api audit:export <tenant-id>`.
+
+- One JSON object per line, in `seq` order: the hashed fields and `hash`. Identifiers, codes and
+  hashes; no names, text or amounts.
+- `hash` is SHA-256 over `prev_hash` followed by the canonical JSON (keys sorted) of the other
+  fields, so the receiver can check each line and that `prev_hash` is the `hash` before it.
+- For the next run, pass the `lastSeq` from the command's log line, which is on standard error.
+- Exit code 0: written, links intact. 1: **the chain is broken**; what is there was written; see
+  below. 2: not run, not finished, or no entry for this tenant.
+- **It holds every company's entries**, including that records exist which some companies must not
+  know of. It is for the operator's security monitoring. Do not hand it to anybody on a project.
+- It runs when somebody runs it. Scheduling it and carrying the file to the receiver are the
+  operator's.
+
 ## The chain failed (`AUDIT_CHAIN_FAILED`)
 
 Treat it as a security incident until it is explained. The log line holds `outcome`, `headSeq`, and
