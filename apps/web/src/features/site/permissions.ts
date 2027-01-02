@@ -2,5 +2,5 @@
 export const SITE_PERMISSIONS = {
   view: 'dsr:view',
   record: 'dsr:edit',
-  configure: 'project:edit',
+  configure: 'project:edit_site_settings',
 } as const;
