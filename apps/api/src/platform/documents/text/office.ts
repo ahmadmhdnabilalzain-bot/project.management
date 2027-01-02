@@ -10,8 +10,12 @@ const PARTS: Readonly<Record<OfficeType, RegExp>> = {
   xlsx: /^xl\/(?:sharedStrings|worksheets\/sheet\d+)\.xml$/u,
 };
 
-/** A run of text, and the end of a paragraph, a cell or a shared string. */
-const TOKEN = /<(?:w:)?t(?:\s[^<>]*)?>([^<]*)<\/(?:w:)?t>|<\/(?:w:p|si|c)>/gu;
+/**
+ * A run of text, and what ends a word: the end of a paragraph, a cell or a shared string, and a
+ * tab or a break inside a Word paragraph.
+ */
+const TOKEN =
+  /<(?:w:)?t(?:\s[^<>]*)?>([^<]*)<\/(?:w:)?t>|<\/(?:w:p|si|c)>|<w:(?:tab|br|cr)(?=[\s/>])[^<>]*>/gu;
 
 const NAMED: Readonly<Record<string, string>> = {
   amp: '&',

@@ -27,6 +27,21 @@ describe('the text of a Word file', () => {
     expect(read.pages).toEqual([{ pageNo: 1, text: 'Podium & roof واجهة ال' }]);
   });
 
+  it('keeps words apart at a tab, a line break and a carriage return', async () => {
+    const run = (text: string) => `<w:r><w:t>${text}</w:t></w:r>`;
+    const file = zipOf({
+      'word/document.xml': `<w:document><w:body><w:p>${run('Scope')}<w:r><w:tab/></w:r>${run(
+        'Concrete',
+      )}<w:r><w:br w:type="page"/></w:r>${run('Steel')}<w:r><w:cr /></w:r>${run(
+        'Glass',
+      )}</w:p></w:body></w:document>`,
+    });
+
+    const read = await reader.read(file, { type: 'docx' });
+
+    expect(read.pages).toEqual([{ pageNo: 1, text: 'Scope Concrete Steel Glass' }]);
+  });
+
   it('is cut into pieces of the page limit, up to the total', async () => {
     const limited = createTextReader({
       entry,
@@ -46,6 +61,21 @@ describe('the text of a Word file', () => {
     });
 
     await expect(limited.read(word('a'.repeat(100_000)), { type: 'docx' })).rejects.toMatchObject({
+      code: 'SOURCE_TOO_LARGE',
+    });
+  });
+
+  it('is refused when its parts fit one by one but not together', async () => {
+    const limited = createTextReader({
+      entry,
+      limits: { ...DEFAULT_TEXT_LIMITS, maxUnpackedBytes: 1_000 },
+    });
+    const part = `<w:p><w:r><w:t>${'a'.repeat(600)}</w:t></w:r></w:p>`;
+    const alone = zipOf({ 'word/document.xml': part });
+    const both = zipOf({ 'word/document.xml': part, 'word/header1.xml': part });
+
+    await expect(limited.read(alone, { type: 'docx' })).resolves.toMatchObject({ pageCount: 1 });
+    await expect(limited.read(both, { type: 'docx' })).rejects.toMatchObject({
       code: 'SOURCE_TOO_LARGE',
     });
   });
