@@ -61,7 +61,7 @@ export type Command =
       version: number;
       body: AuthorityPenaltyStatusChange;
     }
-  | { kind: 'amount'; penaltyId: string; body: AuthorityPenaltyAmountInput };
+  | { kind: 'amount'; penaltyId: string; version: number; body: AuthorityPenaltyAmountInput };
 
 /** Sends one command; the answer is read again by the queries, so only a new id is returned. */
 async function send(
@@ -202,6 +202,7 @@ async function send(
       await client.call(recordAuthorityPenaltyAmountRoute, {
         params: { ...at, penaltyId: command.penaltyId },
         body: command.body,
+        ifMatch: command.version,
       });
       return undefined;
   }

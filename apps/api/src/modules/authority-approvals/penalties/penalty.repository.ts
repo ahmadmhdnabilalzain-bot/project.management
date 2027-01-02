@@ -1,6 +1,6 @@
 /** Storage of penalties, their amounts and the parties of the project. */
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { authorityInspections } from '../inspections/inspections.schema.js';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { attachments, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ProjectParty } from '../domain/penalty-parties.js';

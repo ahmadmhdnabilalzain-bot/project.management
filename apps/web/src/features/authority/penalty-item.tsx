@@ -126,6 +126,8 @@ export function PenaltyItem({
               {
                 kind: 'amount',
                 penaltyId: penalty.id,
+                // The version of the amount on the screen, where one is shown.
+                version: amount.data?.rowVersion ?? penalty.rowVersion,
                 body: {
                   amountMinor,
                   currency: 'AED',

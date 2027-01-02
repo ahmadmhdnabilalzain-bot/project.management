@@ -184,4 +184,5 @@ export const AMOUNT: AuthorityPenaltyAmount = {
   currency: 'AED',
   receiptNo: null,
   paidOn: null,
+  rowVersion: 1,
 };

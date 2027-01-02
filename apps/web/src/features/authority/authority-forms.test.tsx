@@ -175,6 +175,7 @@ describe('a penalty', () => {
       expect(sent(fake, 'recordAuthorityPenaltyAmount')).toHaveLength(1);
     });
     expect(sent(fake, 'recordAuthorityPenaltyAmount')[0]).toMatchObject({
+      ifMatch: 1,
       body: { amountMinor: 150_050 },
     });
   });

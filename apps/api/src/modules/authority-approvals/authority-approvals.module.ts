@@ -291,7 +291,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       provide: AuthorityTakeOverService,
       inject: [AuthorityVisitRepository, ActionRuns, AuditWriter],
       useFactory: (visits: AuthorityVisitRepository, runs: ActionRuns, audit: AuditWriter) =>
-        new AuthorityTakeOverService({ visits, runs, audit }),
+        new AuthorityTakeOverService({ visits, runs, audit, outbox: new Outbox() }),
     },
     {
       provide: AuthorityActionService,

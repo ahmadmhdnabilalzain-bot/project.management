@@ -2,6 +2,7 @@ import {
   authorityRequirementRemovedFromGateV1,
   authorityVisitNoticeDueV1,
   authorityPenaltyRecordedV1,
+  authorityInspectionTakenOverV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -70,7 +71,7 @@ describe('registeredConsumers', () => {
     expect(names('quality', 'document-control')).not.toContain('documents.canonical-copy');
   });
 
-  it('passes fine amounts to a company that joins, unless authority approvals is off', () => {
+  it('passes fine amounts to a company that joins or takes over, unless the module is off', () => {
     const passer = (...off: Parameters<typeof switchesWithOff>) =>
       registeredConsumers(
         logger,
@@ -79,7 +80,10 @@ describe('registeredConsumers', () => {
         deferredDocumentJobs(),
       ).find(({ name }) => name === 'authority-approvals.amount-readers-on-activation');
 
-    expect(passer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(passer()?.subscribes).toEqual([
+      participantActivatedV1.type,
+      authorityInspectionTakenOverV1.type,
+    ]);
     expect(passer('authority-approvals')).toBeUndefined();
   });
 

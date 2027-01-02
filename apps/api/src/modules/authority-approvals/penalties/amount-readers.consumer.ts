@@ -1,10 +1,11 @@
 /**
- * A company that becomes active after a fine's amount was typed is granted it, if it is one of
- * those the amount answers (L-061, `amountParties`) and nobody else. Only the company that typed
+ * A company that comes to answer for a fine after its amount was typed is granted it: one that
+ * becomes active, or the main contractor that takes over the visit. Only those the amount answers
+ * are (L-061, `amountParties`) and nobody else. Only the company that typed
  * the amount may pass it on, so each amount is granted in a transaction of that company's scope.
  * While that company is not active nothing is passed on; its own activation does it then.
  */
-import { participantActivatedV1 } from '@pm/contracts';
+import { authorityInspectionTakenOverV1, participantActivatedV1 } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -74,8 +75,8 @@ export function penaltyAmountReadersConsumer(
   return defineOutsideEffectConsumer<Run, undefined>({
     name: PENALTY_AMOUNT_READERS_CONSUMER,
     module: 'authority-approvals',
-    subscribes: [participantActivatedV1.type],
-    projectBound: [participantActivatedV1.type],
+    subscribes: [participantActivatedV1.type, authorityInspectionTakenOverV1.type],
+    projectBound: [participantActivatedV1.type, authorityInspectionTakenOverV1.type],
     ordering: 'none',
     runAs: { systemCapability: PENALTY_AMOUNT_READERS_CONSUMER },
     concurrency: 1,
