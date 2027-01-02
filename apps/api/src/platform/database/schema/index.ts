@@ -57,6 +57,7 @@ export {
   type VerificationStatus,
 } from './progress-ledger.js';
 export * from './progress-import.js';
+export * from './progress-milestones.js';
 export * from './progress-plan.js';
 export * from './progress-series.js';
 export {
@@ -106,6 +107,8 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtDocumentPages, grtTextJobs } from '../../documents/jobs/text-job.schema.js';
+export { grtOcrJobs } from '../../documents/jobs/ocr-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
@@ -113,6 +116,10 @@ export {
 } from '../../documents/jobs/document-render.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
+export {
+  authorityDocuments,
+  authorityProjectProfiles,
+} from '../../../modules/authority-approvals/register/authority-documents.schema.js';
 export {
   notificationPreferences,
   notifications,
@@ -243,6 +250,7 @@ export {
 export {
   deviation,
   deviationCommercial,
+  deviationOwnerRule,
 } from '../../../modules/variations/deviation/persistence/schema.js';
 export {
   closeoutItem,

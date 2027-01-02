@@ -1,11 +1,11 @@
 import type { RecordLink } from '../define-area';
 import type { Viewer } from '../viewer';
-import { claimViews, contractViews, ownMoney, variationViews } from './access';
+import { contractViews, ownMoney, variationViews } from './access';
 import { loadMoney } from './data';
 
 const same = (text: string) => ({ en: text, ar: text });
 
-/** Claims to the variations in them; orders to their invoices, for their own company. */
+/** Contracts to their variations; orders to their invoices, for their own company. */
 export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]> {
   const data = await loadMoney(viewer);
   const variationTitle = (id: string) => {
@@ -21,24 +21,16 @@ export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]>
       title: { en: contract.title, ar: contract.title_ar },
     };
     const ids = new Set(
-      [...data.claims, ...data.variations]
+      data.variations
         .filter((record) => record.contract === contract.id)
         .map((record) => record.id),
     );
-    return [
-      ...claimViews(viewer, data)
-        .filter((claim) => ids.has(claim.id))
-        .map((claim) => ({
-          from,
-          to: { ref: `money/claims/${claim.id}`, title: same(claim.number) },
-        })),
-      ...variationViews(viewer, data)
-        .filter((variation) => ids.has(variation.id))
-        .map((variation) => ({
-          from,
-          to: { ref: `money/variations/${variation.id}`, title: variationTitle(variation.id) },
-        })),
-    ];
+    return variationViews(viewer, data)
+      .filter((variation) => ids.has(variation.id))
+      .map((variation) => ({
+        from,
+        to: { ref: `money/variations/${variation.id}`, title: variationTitle(variation.id) },
+      }));
   });
   // An order placed before its approval, and the variation that waits with it.
   const early = orders
@@ -56,12 +48,6 @@ export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]>
   return [
     ...early,
     ...underContract,
-    ...claimViews(viewer, data).flatMap((claim) =>
-      claim.variations.map((id) => ({
-        from: { ref: `money/claims/${claim.id}`, title: same(claim.number) },
-        to: { ref: `money/variations/${id}`, title: variationTitle(id) },
-      })),
-    ),
     ...invoices.map((invoice) => {
       const order = orders.find((each) => each.id === invoice.order);
       return {
