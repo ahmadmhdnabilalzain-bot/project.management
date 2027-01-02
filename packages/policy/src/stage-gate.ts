@@ -205,7 +205,7 @@ export const STAGE_FAMILY_RESOURCES = {
     'timesheet',
     'plant_timesheet',
   ],
-  designDocuments: ['drawing', 'bim_link'],
+  designDocuments: ['drawing', 'drawing_note', 'bim_link'],
   tendering: [
     'tender_package',
     'tender_invitation',
