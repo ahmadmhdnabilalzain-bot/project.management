@@ -11,6 +11,7 @@ import {
   type Mesh,
   type Object3D,
   PerspectiveCamera,
+  Plane,
   Raycaster,
   Scene,
   Vector2,
@@ -19,7 +20,9 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createMarks } from './model-marks';
 import { elementAt, fitDistance, type PickedElement } from './model-parts';
+import { AXIS_INDEX, nearestWithin, type Cut, type Point } from './model-tools';
 
 export type Viewpoint = 'corner' | 'top' | 'front' | 'side';
 
@@ -35,6 +38,12 @@ export interface ModelView {
   elements(parts: ReadonlySet<number>): readonly PickedElement[];
   /** The element under a point of the canvas, in its own pixels. */
   pick(x: number, y: number): PickedElement | undefined;
+  /** The place of the model under that point, caught by a corner beside it. */
+  point(x: number, y: number): Point | undefined;
+  /** Draws the model up to the cut, or whole. What is cut away cannot be pressed. */
+  cut(at: Cut | undefined): void;
+  /** Dots for these places, joined when there are two. */
+  mark(points: readonly Point[]): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -48,6 +57,10 @@ const DIRECTIONS: Record<Viewpoint, readonly [number, number, number]> = {
 };
 const FIELD_OF_VIEW = 45;
 const MAX_PIXEL_RATIO = 2;
+/** How near a press must be to a corner to be taken as that corner: a fingertip, in CSS pixels. */
+const SNAP_PX = 24;
+/** A hit on the face of the cut itself counts as kept. */
+const CUT_SLACK_M = 0.001;
 
 const isMesh = (object: Object3D): object is Mesh => (object as Partial<Mesh>).isMesh === true;
 
@@ -58,7 +71,8 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   const scene = new Scene();
   const sun = new DirectionalLight(0xffffff, 1.6);
   sun.position.set(1, 2, 1.5);
-  scene.add(new HemisphereLight(0xffffff, 0x606060, 1.4), sun);
+  const marks = createMarks(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  scene.add(new HemisphereLight(0xffffff, 0x606060, 1.4), sun, marks.object);
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100_000);
   const controls = new OrbitControls(camera, canvas);
   // Arrows move the model and Shift with them turns it, for whoever uses no pointer.
@@ -73,6 +87,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   // A button may be pressed before there is anything to frame.
   let isFramed = false;
   let chosen: Viewpoint = 'corner';
+  let section: Cut | undefined;
 
   // The depth that is drawn follows the camera: a zoom, a move or a narrow picture takes it far.
   const clip = () => {
@@ -127,6 +142,43 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     return ids && owner ? elementAt(elements.get(owner), ids.getX(face.a)) : undefined;
   };
 
+  const isKept = (place: Vector3) =>
+    section === undefined ||
+    place.getComponent(AXIS_INDEX[section.axis]) <= section.value + CUT_SLACK_M;
+
+  // What is seen under a point of the canvas: nothing that is hidden or cut away.
+  const hitAt = (x: number, y: number) => {
+    // A view asked for a moment ago may not have been drawn yet.
+    camera.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.setFromCamera(
+      new Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2),
+      camera,
+    );
+    // The ray knows neither: both are left out here.
+    const shown = [...parts.values()].filter((part) => part.visible);
+    return ray.intersectObjects(shown).find((hit) => isKept(hit.point));
+  };
+
+  // The corners of the triangle that was hit, with where each is on the picture.
+  const cornersOf = ({ object, face }: Intersection) => {
+    if (!isMesh(object) || !face) return [];
+    const positions = object.geometry.getAttribute('position');
+    return [face.a, face.b, face.c]
+      .map((index) =>
+        new Vector3().fromBufferAttribute(positions, index).applyMatrix4(object.matrixWorld),
+      )
+      .filter(isKept)
+      .map((corner) => {
+        const seen = corner.clone().project(camera);
+        return {
+          point: corner.toArray(),
+          x: ((seen.x + 1) / 2) * canvas.clientWidth,
+          y: ((1 - seen.y) / 2) * canvas.clientHeight,
+        };
+      });
+  };
+
   const release = (root: Object3D) => {
     root.traverse((object) => {
       if (!isMesh(object)) return;
@@ -176,14 +228,24 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
         .filter((element) => element !== undefined);
     },
     pick(x, y) {
-      const size = new Vector2(canvas.clientWidth, canvas.clientHeight);
-      // A view asked for a moment ago may not have been drawn yet.
-      camera.updateMatrixWorld();
-      const ray = new Raycaster();
-      ray.setFromCamera(new Vector2((x / size.x) * 2 - 1, 1 - (y / size.y) * 2), camera);
-      // The ray does not know what is hidden: parts switched off are left out here.
-      const hit = ray.intersectObjects([...parts.values()].filter((part) => part.visible))[0];
+      const hit = hitAt(x, y);
       return hit && elementHit(hit);
+    },
+    point(x, y) {
+      const hit = hitAt(x, y);
+      return hit && (nearestWithin(cornersOf(hit), { x, y }, SNAP_PX) ?? hit.point.toArray());
+    },
+    cut(at) {
+      section = at;
+      const normal = new Vector3();
+      if (at) normal.setComponent(AXIS_INDEX[at.axis], -1);
+      // Keeps what lies on the near side: -value along the axis plus the constant is not negative.
+      renderer.clippingPlanes = at ? [new Plane(normal, at.value + CUT_SLACK_M)] : [];
+      draw();
+    },
+    mark(points) {
+      marks.show(points);
+      draw();
     },
     resize(width, height) {
       if (width === 0 || height === 0) return;
@@ -203,6 +265,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
       cancelAnimationFrame(frame);
       controls.dispose();
       release(scene);
+      marks.dispose();
       renderer.dispose();
       // Frees the graphics context now: a browser keeps only a few.
       renderer.forceContextLoss();

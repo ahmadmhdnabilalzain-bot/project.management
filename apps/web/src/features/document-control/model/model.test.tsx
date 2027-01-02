@@ -1,78 +1,24 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fireEvent } from '@testing-library/dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '../../../test/axe';
-import { TEST_PROJECT, refusal } from '../../../test/fake-api';
-import { detail, fakeDrawings, revision, type FakeDrawings } from '../../../test/fake-drawings';
+import { refusal } from '../../../test/fake-api';
+import { detail, fakeDrawings } from '../../../test/fake-drawings';
 import { renderApp } from '../../../test/render-app';
+import {
+  createModelView,
+  drawing,
+  fetched,
+  open,
+  page,
+  part,
+  ready,
+  view,
+} from './model-page-harness';
 
-// jsdom has no graphics card: three.js is replaced at its one seam.
-const view = vi.hoisted(() => ({
-  add: vi.fn<(part: number, bytes: ArrayBuffer) => Promise<void>>(),
-  show: vi.fn(),
-  look: vi.fn(),
-  pick: vi.fn(),
-  zoom: vi.fn(),
-  elements: vi.fn((): unknown[] => []),
-  resize: vi.fn(),
-  dispose: vi.fn(),
-}));
-const createModelView = vi.hoisted(() => vi.fn());
-vi.mock('./model-view', () => ({ createModelView }));
+vi.mock('./model-view', async () => (await import('./model-page-harness')).modelViewModule);
 
-const drawing = `/projects/${TEST_PROJECT.projectId}/document-control/drawings/${detail().id}`;
-const page = `${drawing}/model/${revision().id}`;
-const part = (storey: string, level: number, triangles = 12) => ({
-  storey,
-  level,
-  triangles,
-  elements: 1,
-  bytes: 100,
-  min: [0, 0, 0] as [number, number, number],
-  max: [1, 1, 1] as [number, number, number],
-});
-const ready = (
-  parts = [part('Ground', 0), part('Roof', 3)],
-  mayPrepareAgain = false,
-): FakeDrawings['model'] => ({
-  status: 'ready',
-  failureCode: null,
-  mayPrepareAgain,
-  manifest: { version: 1, offset: [0, 0, 0], elements: 2, triangles: 24, parts },
-});
-const fetched = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1, 2]))));
-
-beforeEach(() => {
-  view.add.mockResolvedValue(undefined);
-  createModelView.mockReturnValue(view);
-  vi.stubGlobal('fetch', fetched);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {
-        return undefined;
-      }
-      disconnect() {
-        return undefined;
-      }
-    },
-  );
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
-});
-
-async function open(
-  model: FakeDrawings['model'],
-  path = page,
-  permissions = ['drawing:view', 'drawing:create'],
-) {
-  const drawings = fakeDrawings({ detail: detail(), ...(model ? { model } : {}) });
-  await renderApp({ path, apiClient: drawings.client, permissions });
-  return drawings;
-}
 const storey = (name: string) => screen.findByRole('checkbox', { name }, { timeout: 5000 });
 
 describe('the page of a model', () => {
@@ -247,7 +193,7 @@ describe('the page of a model', () => {
   });
 
   it('lets the company whose file it is ask for a failed model again', async () => {
-    const drawings = await open({
+    const { drawings } = await open({
       status: 'failed',
       failureCode: 'TIME_LIMIT',
       manifest: null,
@@ -299,7 +245,7 @@ describe('the page of a model', () => {
 
 describe('the page of a drawing whose file is a model', () => {
   it('links to the model, and asks for no sheet', async () => {
-    const drawings = await open(ready(), drawing);
+    const { drawings } = await open(ready(), drawing);
 
     const link = await screen.findByRole('link', { name: 'Open 3D model' }, { timeout: 5000 });
 
