@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 33 of the 174 slices of release 1.**
+**Proven: 34 of the 174 slices of release 1.**
 
-**Rows:** 35 passed, 0 failed, 27 not proven.
+**Rows:** 36 passed, 0 failed, 26 not proven.
 
 ## How the product is run
 
@@ -63,7 +63,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | L62-PAY-a | Whole round through the routes on a fresh installation: submit, due date moved by the claimant (consultant and client refused), taken back, return (refused without a reason or with money in it), revise, accept, certify, client query, answer, certify, certification corrected (client refused), approve, paid; late days 12, 8, 0. The amount is answered to the contractor's quantity surveyor only; no record, list or notice carries it. Step notices reach who must act. Left: the hourly due-date reminder, not yet seen | not proven | 2b20d87c | - |
 | L61-PEOPLE | Through the routes, every person answering. The contractor HR officer adds workers of the record-only subcontractor, reads the named list, changes a trade and ends an assignment; all eight others are answered not found on the list and the add. Headcount for the client and others carries no name; the host administrator and the contractor administrator, without a seat, are answered not found. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) | yes |
 | L59-ONE | A fresh installation holds one client. The first-administrator command run again with another company is refused and changes nothing; the database refuses a second tenant even to its owner, and the app's role may not write the table. Start-up guard tests pass | passed | 2b20d87c | yes |
-| L59-SWITCH | Blockers switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the records are there after switching back. A name that is no module, or a core one, stops the API with the list of those that can be off. Left: jobs of the module while off | not proven | `6c61d5f` | - |
+| L59-SWITCH | Blockers and payment claims switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the module's job is not scheduled and the worker says why, the records are there after switching back and the job is scheduled again. A name that is no module, or a core one, stops the API with the list of those that can be off | passed | 2b20d87c | yes |
 | L59-VERSION | Every log line carries client, version and commit; public health says nothing of them. `GET /api/health/details` answers the host administrator; another company's administrator and an engineer get 404, signed out 401. State page seen in English at 1440 and Arabic at 390 | passed | `e616fd82`, 1 January 2027 19:16 UTC | yes |
 | M02-1 | Skeleton of the module: boundary and registry tests pass; drawings and submittals of the walk run on it | not proven | `6c61d5f` | - |
 | M02-2a | Numbering; P01 then P02; before sending only the author's company opens the file, after sending the chosen companies; an outsider is told not found. A replaced revision prints only with "SUPERSEDED BY P02" and the person's name. Open: F-11, no contract revision (C01) can be made | not proven | `2b20d87c` | - |
