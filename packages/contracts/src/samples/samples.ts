@@ -205,7 +205,7 @@ export const addSampleLogEntryRoute = defineRoute({
     400: problem('Invalid request or missing key'),
     403: forbidden,
     404: hidden,
-    422: problem('The review has ended, or the text holds an amount'),
+    422: problem('No sample details yet, the review has ended, or the text holds an amount'),
   },
 });
 
