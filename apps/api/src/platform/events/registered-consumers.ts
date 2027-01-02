@@ -41,7 +41,6 @@ export function registeredConsumers(
   const reader = createTextReader({ turns });
   return [
     ...notificationConsumers(logger, switches, database),
-    ...documentConsumers(switches, documents, compositor, reader),
     ...exportConsumers(
       switches,
       database,
