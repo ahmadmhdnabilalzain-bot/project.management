@@ -92,8 +92,45 @@ are not built: the stamp follows the decision.
   round, composed when the round has ended, with the released layers only and without the
   contractor's internal check. Everybody who reads the revision may then see all of it, so it is a
   normal file of the revision. Before that there is none.
-- **Notes on a drawing outside a review** (not built): private to the company that writes them;
-  "share" makes an unchangeable copy for every holder of the drawing; a note stays on its revision.
+- **Notes on a drawing outside a review:** §2b.
+
+## 2b. Notes on a drawing outside a review
+
+The contract is `packages/contracts/src/document-control/drawing-notes.ts`. Format and layer shape
+are those of §3, without a step.
+
+| Method and path | Permission | Notes |
+| --- | --- | --- |
+| `GET /drawings/{id}/revisions/{revisionId}/notes` | `drawing:view` | Shared copies, and the private layers of the caller's company |
+| `PUT .../notes/me` | `drawing_note:create` | The first save of the caller's private layer |
+| `PUT .../notes/{layerId}` | `drawing_note:create` | A later save of one's own layer; `If-Match` |
+| `DELETE .../notes/{layerId}` | `drawing_note:create` | A private layer of the company; `If-Match` |
+| `POST .../notes/{layerId}/share` | `drawing_note:create` | One's own layer; `If-Match` and `Idempotency-Key` |
+
+- **A later save and a share name the layer.** A new layer starts again at version 1, so a version
+  alone would let an old tab publish, for good, a newer draft it never showed.
+- **Private** means the company that wrote it. Row security allows no other.
+- **Who writes.** `drawing_note:create`, a permission of its own because a mark in a review is an
+  official act and a note is not. Every role that opens drawings holds it, on every side, except
+  the read-only auditor. The role's discipline and location limits apply to the drawing.
+- **Refusals.** 404 to a person who may not see the drawing or whose company does not hold the
+  revision; 403 to one who sees it and may not write.
+- **Share** copies the layer into a row that every company holding the revision reads and that no
+  role can change or remove, then clears the private layer.
+- **The published revision only.** A file in work can still be replaced, and a note shared on an
+  unissued revision would reach companies that are given it later. After the revision is superseded
+  or withdrawn its notes stay, nothing new is written, and a private layer can still be deleted.
+- **A note stays on its revision.** The next revision starts empty.
+- **The file** is the one the register shows, pinned by its hash on each row. There is no canonical
+  copy of a drawing, so the last page is not known and a mark is bounded by the schema only.
+- **Words** pass the money guard.
+- **Pages** are bounded at 2,000 by the schema.
+
+Next steps, not built:
+
+- **Notice on share**, to people of the author's own company and to the companies that hold the
+  drawing.
+- **Superseded revisions:** serve their marked file, together with the web part.
 
 ## 3. Annotation format
 

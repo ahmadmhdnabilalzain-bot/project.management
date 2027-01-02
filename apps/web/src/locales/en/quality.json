@@ -127,7 +127,8 @@
       "INSPECTION_NOT_EDITABLE": "The request cannot be changed in its present state.",
       "WIR_ALREADY_DECIDED": "The result is already recorded.",
       "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open.",
-      "MIR_MAS_MISMATCH": "The delivery is not the approved material: send it back or reject it."
+      "MIR_MAS_MISMATCH": "The delivery is not the approved material: send it back or reject it.",
+      "MIR_MAS_NOT_APPROVED": "The named material is no longer approved: send the delivery back or reject it."
     },
     "endDay": "Ends on",
     "choicesFailed": "The choices for a request could not be loaded",
