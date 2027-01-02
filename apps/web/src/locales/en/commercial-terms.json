@@ -99,11 +99,11 @@
     "taking_over": "Taking over"
   },
   "term": {
-    "claim_notice_period_days": "Notice of a claim, days",
-    "detailed_claim_period_days": "Detailed claim, days",
-    "notice_reply_period_days": "Reply to a notice, days",
-    "certification_period_days": "Certification of payment, days",
-    "payment_period_days": "Payment, days",
+    "claim_notice_period_days": "Notice of a claim",
+    "detailed_claim_period_days": "Detailed claim",
+    "notice_reply_period_days": "Reply to a notice",
+    "certification_period_days": "Certification of payment",
+    "payment_period_days": "Payment period",
     "time_for_completion_days": "Time for completion",
     "payment_due_basis": "Start of the payment period",
     "governing_law": "Governing law",
