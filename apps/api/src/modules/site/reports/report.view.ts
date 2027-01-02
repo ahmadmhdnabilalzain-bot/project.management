@@ -1,7 +1,7 @@
 import type { Dsr, DsrSummary } from '@pm/contracts';
-import type { DsrHindrance, DsrNote, DsrVisitor } from '@pm/contracts';
+import type { DsrBlockerLink, DsrHindrance, DsrNote, DsrVisitor } from '@pm/contracts';
 import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
-import type { HindranceRow, NoteRow, VisitorRow } from './report.repository.js';
+import type { BlockerLinkRow, HindranceRow, NoteRow, VisitorRow } from './report.repository.js';
 
 const toNote = (row: NoteRow): DsrNote => ({
   id: row.id,
@@ -26,6 +26,20 @@ const toVisitor = (row: VisitorRow): DsrVisitor => ({
   lang: row.lang as DsrVisitor['lang'],
   rowVersion: row.rowVersion,
 });
+
+const toBlockerLink =
+  (seen: ReadonlySet<string>) =>
+  (row: BlockerLinkRow): DsrBlockerLink => ({
+    id: row.id,
+    clientId: row.clientId,
+    blockerId: seen.has(row.blockerId) ? row.blockerId : null,
+    role: row.role as DsrBlockerLink['role'],
+    hoursLost: row.hoursLost,
+    crewIdleCount: row.crewIdleCount,
+    note: row.note,
+    lang: row.lang as DsrBlockerLink['lang'],
+    rowVersion: row.rowVersion,
+  });
 
 const toHindrance = (row: HindranceRow): DsrHindrance => ({
   id: row.id,
@@ -77,7 +91,7 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
   const { report, weather, sections, workLines, equipmentLines, hindrances, notes, visitors } =
     family;
-  const { evidence, manpower, amendments } = family;
+  const { evidence, manpower, amendments, blockerLinks, seenBlockers } = family;
   return {
     ...toSummary(report),
     stopReason: report.stopReason,
@@ -167,6 +181,9 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           .map(toHindrance),
         notes: notes.filter((one) => !kept && one.sectionId === section.id).map(toNote),
         visitors: visitors.filter((one) => !kept && one.sectionId === section.id).map(toVisitor),
+        blockerLinks: blockerLinks
+          .filter((one) => !kept && one.sectionId === section.id)
+          .map(toBlockerLink(seenBlockers)),
         evidence: evidence
           .filter((item) => !kept && item.sectionId === section.id)
           .map((item) => ({

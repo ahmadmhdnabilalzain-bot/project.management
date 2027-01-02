@@ -167,6 +167,30 @@ describe('a person limited to their own records', () => {
     expect([rewritten.statusCode, removed.statusCode]).toEqual([403, 403]);
   });
 
+  it('changes and removes no link to a blocker another person made', async () => {
+    const raised = await manager('POST', 'blockers', {
+      clientId: randomUUID(),
+      blockedOrgId: w.members.manager.organisationId,
+      locationId: LOCATION,
+      reasonCategory: 'preceding_work',
+      titleEn: 'Screed is not cured',
+      neededBy: dubaiDateOf(new Date(Date.now() + 7 * 86_400_000)),
+      impactLevel: 'low',
+      source: { kind: 'daily_log' },
+    });
+    expect(raised.statusCode, raised.body).toBe(201);
+    const { blockerId } = raised.json<{ blockerId: string }>();
+    const body = { blockerId, role: 'encountered' };
+    const linked = dsr(await manager('POST', `dsr-sections/${own}/blocker-links`, body));
+    const theirs = linked.sections[0]?.blockerLinks[0];
+    const path = `dsr-sections/${own}/blocker-links/${theirs?.id ?? ''}`;
+
+    const rewritten = await foreman('PUT', path, { hoursLost: 1 }, theirs?.rowVersion);
+    const removed = await foreman('DELETE', path, undefined, theirs?.rowVersion);
+
+    expect([rewritten.statusCode, removed.statusCode]).toEqual([403, 403]);
+  });
+
   it('changes and removes no hindrance another person wrote, and their own', async () => {
     expect(await onHindrance(foreman, 'PUT', 'Manager held up.')).toBe(403);
     expect(await onHindrance(foreman, 'DELETE', 'Manager held up.')).toBe(403);

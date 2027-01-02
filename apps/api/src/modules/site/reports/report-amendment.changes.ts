@@ -8,6 +8,7 @@ import {
 } from '@pm/contracts';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type {
+  BlockerLinkRow,
   EquipmentLineRow,
   HindranceRow,
   NoteRow,
@@ -183,6 +184,14 @@ function visitorChanges(
   return changes;
 }
 
+function linkChanges(
+  family: ReportFamily,
+  row: BlockerLinkRow,
+  { linkId: _one, ...given }: NonNullable<AmendDsrRequest['blockerLinks']>[number],
+) {
+  return differing(family, 'blocker_link', row, given);
+}
+
 /** The line of this section the amendment names. */
 function lineOf<L extends { id: string; sectionId: string }>(
   lines: readonly L[],
@@ -220,6 +229,9 @@ export function amendmentChanges(
     ),
     ...(rest.visitors ?? []).flatMap((given) =>
       visitorChanges(family, lineOf(family.visitors, section, given.visitorId), given),
+    ),
+    ...(rest.blockerLinks ?? []).flatMap((given) =>
+      linkChanges(family, lineOf(family.blockerLinks, section, given.linkId), given),
     ),
   ];
   if (changes.length === 0) refuse('body', 'nothing differs from what stands');

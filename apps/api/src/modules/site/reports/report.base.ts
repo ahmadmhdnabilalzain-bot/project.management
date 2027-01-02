@@ -165,6 +165,20 @@ export class ReportCommandBase {
   ): Promise<ReportFamily> {
     const found = await this.reports.find(tx, projectId, { orgId: principal.orgId }, reportId);
     if (found === undefined) throw new ReportNotFoundError();
-    return this.reports.family(tx, found);
+    return this.familyFor(tx, principal, found);
+  }
+
+  /** The report as this person reads it: a linked blocker is named only to who may see it. */
+  protected async familyFor(
+    tx: TenantTransaction,
+    principal: Principal,
+    found: ListedReport,
+  ): Promise<ReportFamily> {
+    const family = await this.reports.family(tx, found);
+    const reader = { principal, projectId: found.report.projectId };
+    return {
+      ...family,
+      seenBlockers: await this.reports.seenBlockers(tx, reader, family.blockerLinks),
+    };
   }
 }

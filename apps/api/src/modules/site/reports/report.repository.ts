@@ -27,6 +27,7 @@ import {
   dsrHindrances,
   dsrNotes,
   dsrVisitors,
+  dsrBlockerLinks,
   locationNodes,
   participants,
   projects,
@@ -35,6 +36,11 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { ProjectReadOnlyError } from '../site.errors.js';
 
+import type {
+  BlockerReader,
+  BlockerVisibility,
+} from '../../../platform/blocker-visibility/blocker-visibility.js';
+
 export type ReportRow = typeof dailySiteReports.$inferSelect;
 export type SectionRow = typeof dsrSections.$inferSelect;
 export type WorkLineRow = typeof dsrWorkLines.$inferSelect;
@@ -42,6 +48,7 @@ export type EquipmentLineRow = typeof dsrEquipmentLines.$inferSelect;
 export type HindranceRow = typeof dsrHindrances.$inferSelect;
 export type NoteRow = typeof dsrNotes.$inferSelect;
 export type VisitorRow = typeof dsrVisitors.$inferSelect;
+export type BlockerLinkRow = typeof dsrBlockerLinks.$inferSelect;
 export type EvidenceRow = typeof dsrEvidence.$inferSelect;
 export type WeatherSummaryRow = typeof dsrWeatherSummaries.$inferSelect;
 export type ManpowerRow = typeof dsrManpowerLines.$inferSelect;
@@ -64,6 +71,9 @@ export interface ReportFamily extends ListedReport {
   readonly hindrances: readonly HindranceRow[];
   readonly notes: readonly NoteRow[];
   readonly visitors: readonly VisitorRow[];
+  readonly blockerLinks: readonly BlockerLinkRow[];
+  /** The linked blockers the reader may see. Empty until somebody reads for a person. */
+  readonly seenBlockers: ReadonlySet<string>;
   readonly evidence: readonly EvidenceRow[];
   readonly manpower: readonly ManpowerRow[];
   readonly amendments: readonly AmendmentRow[];
@@ -118,6 +128,18 @@ const behind = ({ date, ref, id }: ReportPosition) =>
 
 /** The only code that reads the daily report tables. Every method runs inside `withScope`. */
 export class ReportRepository {
+  constructor(private readonly blockers?: Pick<BlockerVisibility, 'visibleTo'>) {}
+
+  /** The blockers a report links that this reader may see; none where no register is asked. */
+  async seenBlockers(
+    tx: TenantTransaction,
+    reader: BlockerReader,
+    links: readonly Pick<BlockerLinkRow, 'blockerId'>[],
+  ): Promise<ReadonlySet<string>> {
+    const linked = [...new Set(links.map((link) => link.blockerId))];
+    return new Set(await this.blockers?.visibleTo(tx, reader, linked));
+  }
+
   async list(
     tx: TenantTransaction,
     projectId: string,
@@ -279,6 +301,11 @@ export class ReportRepository {
       .from(dsrVisitors)
       .where(and(sql`${dsrVisitors.sectionId} ${ofReport}`, isNull(dsrVisitors.deletedAt)))
       .orderBy(asc(dsrVisitors.timeIn), asc(dsrVisitors.id));
+    const blockerLinks = await tx
+      .select()
+      .from(dsrBlockerLinks)
+      .where(and(sql`${dsrBlockerLinks.sectionId} ${ofReport}`, isNull(dsrBlockerLinks.deletedAt)))
+      .orderBy(asc(dsrBlockerLinks.createdAt), asc(dsrBlockerLinks.id));
     const evidence = await tx
       .select()
       .from(dsrEvidence)
@@ -303,6 +330,8 @@ export class ReportRepository {
       hindrances,
       notes,
       visitors,
+      blockerLinks,
+      seenBlockers: new Set<string>(),
       evidence,
       manpower,
       amendments,
@@ -607,6 +636,36 @@ export class ReportRepository {
       .update(dsrVisitors)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(dsrVisitors.id, visitorId));
+  }
+
+  async insertBlockerLink(
+    tx: TenantTransaction,
+    values: typeof dsrBlockerLinks.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(dsrBlockerLinks).values(values);
+  }
+
+  async blockerLinkByClientId(
+    tx: TenantTransaction,
+    sectionId: string,
+    clientId: string,
+  ): Promise<BlockerLinkRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(dsrBlockerLinks)
+      .where(and(eq(dsrBlockerLinks.sectionId, sectionId), eq(dsrBlockerLinks.clientId, clientId)));
+    return row;
+  }
+
+  async updateBlockerLink(
+    tx: TenantTransaction,
+    linkId: string,
+    values: Partial<typeof dsrBlockerLinks.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(dsrBlockerLinks)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dsrBlockerLinks.id, linkId));
   }
 
   /** `false`: the file was named already. */

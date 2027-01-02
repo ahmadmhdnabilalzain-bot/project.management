@@ -29,6 +29,7 @@ import {
   WEATHER_EVENTS,
   DSR_EQUIPMENT_STATUSES,
   DSR_NOTE_KINDS,
+  DSR_BLOCKER_ROLES,
   DSR_VISITOR_LIMITS,
   PARTY_CLASSES,
   MAX_DSR_EQUIPMENT_QUANTITY,
@@ -656,6 +657,70 @@ export const dsrVisitors = pgTable(
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
     pgPolicy('dsr_visitors_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** A blocker of the register met that day, with what the day cost. The register owns the blocker. */
+export const dsrBlockerLinks = pgTable(
+  'dsr_blocker_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same link. */
+    clientId: uuid('client_id'),
+    /** No foreign key: the register is another module, asked through its port. */
+    blockerId: uuid('blocker_id').notNull(),
+    role: text('role').notNull(),
+    hoursLost: numeric('hours_lost', { precision: 4, scale: 1, mode: 'number' }),
+    crewIdleCount: integer('crew_idle_count'),
+    note: text('note'),
+    lang: text('lang').notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_blocker_links_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_blocker_links'),
+    uniqueIndex('dsr_blocker_links_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    uniqueIndex('dsr_blocker_links_once_uq')
+      .on(table.tenantId, table.sectionId, table.blockerId, table.role)
+      .where(sql`${table.deletedAt} is null`),
+    index('dsr_blocker_links_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check('dsr_blocker_links_role_valid', inList(table.role, DSR_BLOCKER_ROLES)),
+    check(
+      'dsr_blocker_links_hours',
+      sql`${table.hoursLost} is null or ${table.hoursLost} between 0 and 24`,
+    ),
+    check('dsr_blocker_links_idle', sql`${table.crewIdleCount} >= 0`),
+    check('dsr_blocker_links_note_text', textWithin(table.note)),
+    check('dsr_blocker_links_lang_valid', inList(table.lang, ['en', 'ar'])),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_blocker_links_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_blocker_links_own_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
