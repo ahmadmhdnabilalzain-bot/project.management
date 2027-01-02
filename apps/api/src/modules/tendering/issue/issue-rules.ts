@@ -4,7 +4,7 @@ import type { Tender } from '../tendering.model.js';
 export interface PackageContents {
   readonly documents: number;
   readonly criteria: number;
-  /** The criteria that are scored, not passed or failed, and what the weights of all add up to. */
+  /** The criteria that are scored, not passed or failed, and what their weights add up to. */
   readonly scoredCriteria: number;
   readonly criteriaWeightPct: number;
   readonly boqItems: number;

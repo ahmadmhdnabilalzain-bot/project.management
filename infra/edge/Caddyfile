@@ -73,8 +73,15 @@
 		}
 
 		handle /api/* {
-			# Cheap guard before the API's own body limits.
-			request_body {
+			# Cheap guard before the API's own body limits. A tender's bill of quantities is the one
+			# large request (up to 2000 lines in two languages); the API gives it the same 8 MiB and
+			# reads it only for a signed-in caller.
+			@bill path /api/v1/projects/*/tenders/*/boq-items
+			@other not path /api/v1/projects/*/tenders/*/boq-items
+			request_body @bill {
+				max_size 8MiB
+			}
+			request_body @other {
 				max_size 1MB
 			}
 			reverse_proxy {$API_UPSTREAM} {

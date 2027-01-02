@@ -1,5 +1,5 @@
-import { desc, eq, max, sql } from 'drizzle-orm';
-import { bidEnvelopes, bids, tenderIssues } from '../../../platform/database/schema/index.js';
+import { and, eq, max, sql } from 'drizzle-orm';
+import { bidEnvelopes, bids } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SealedEnvelope } from './bid-seal.js';
 
@@ -56,21 +56,25 @@ export class BidRepository {
     return row;
   }
 
-  /** Every version's envelopes, the newest first. */
-  async envelopes(tx: TenantTransaction, bidId: string): Promise<readonly OwnEnvelope[]> {
+  /** The two envelopes of the newest version. Older versions' content is not loaded. */
+  async latestEnvelopes(tx: TenantTransaction, bidId: string): Promise<readonly OwnEnvelope[]> {
+    const newest = tx
+      .select({ versionNo: max(bidEnvelopes.versionNo) })
+      .from(bidEnvelopes)
+      .where(eq(bidEnvelopes.bidId, bidId));
     return tx
       .select()
       .from(bidEnvelopes)
-      .where(eq(bidEnvelopes.bidId, bidId))
-      .orderBy(desc(bidEnvelopes.versionNo), bidEnvelopes.kind);
+      .where(and(eq(bidEnvelopes.bidId, bidId), eq(bidEnvelopes.versionNo, newest)));
   }
 
-  async currentIssueNo(tx: TenantTransaction, tenderId: string): Promise<number> {
+  /** The version that stands as the bid: the highest one that is submitted. */
+  async submittedVersion(tx: TenantTransaction, bidId: string): Promise<number | null> {
     const [row] = await tx
-      .select({ issueNo: max(tenderIssues.issueNo) })
-      .from(tenderIssues)
-      .where(eq(tenderIssues.tenderId, tenderId));
-    return row?.issueNo ?? 0;
+      .select({ versionNo: max(bidEnvelopes.versionNo) })
+      .from(bidEnvelopes)
+      .where(and(eq(bidEnvelopes.bidId, bidId), eq(bidEnvelopes.state, 'submitted')));
+    return row?.versionNo ?? null;
   }
 
   /** No row when the tender takes no bid from this company. */
