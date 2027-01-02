@@ -22,6 +22,9 @@ const OUTSIDERS = [
   'mepContractor',
 ] as const;
 
+/** The person every statement runs as. */
+const USER = randomUUID();
+
 let world: ContractWorld;
 
 beforeAll(async () => {
@@ -33,20 +36,34 @@ afterAll(async () => {
 });
 
 /** The organisation of a seeded participant carries the same id. */
-const as = <T>(who: PartyKey, work: (tx: TenantTransaction) => Promise<T>) =>
-  world.database.withScope({ ...scopeOf(PARTY[who]), partyOrgId: PARTY[who] }, work);
+const as = <T>(
+  who: PartyKey,
+  work: (tx: TenantTransaction) => Promise<T>,
+  partyOrgId: string = PARTY[who],
+) => world.database.withScope({ ...scopeOf(PARTY[who]), partyOrgId, userId: USER }, work);
 
 const rows = async (who: PartyKey, statement: SQL) =>
   (await as(who, (tx) => tx.execute(statement))).rows;
 
 const refused = async (who: PartyKey, statement: SQL) => (await refusal(rows(who, statement))).code;
 
-const insert = (id: string, author: PartyKey, contract = ids.domestic, status = 'draft') => sql`
+interface Author {
+  readonly participant?: string;
+  readonly user?: string;
+}
+
+const insert = (
+  id: string,
+  author: PartyKey,
+  contract = ids.domestic,
+  status = 'draft',
+  { participant = PARTY[author], user = USER }: Author = {},
+) => sql`
   insert into subcontract_variations (id, tenant_id, project_id, contract_id, title_en, lang,
                                       origin, cause, status, raised_by_org_id,
                                       raised_by_participant_id, created_by)
   values (${id}, ${TENANT}, ${PROJECT}, ${contract}, 'Blockwork', 'en', 'subcontractor_request',
-          'scope_change', ${status}, ${PARTY[author]}, ${PARTY[author]}, ${randomUUID()})`;
+          'scope_change', ${status}, ${PARTY[author]}, ${participant}, ${user})`;
 
 const rename = (id: string) =>
   sql`update subcontract_variations set title_en = 'Other' where id = ${id} returning id`;
@@ -130,5 +147,36 @@ describe('what a row may say', () => {
 
     expect(await rows('mainContractor', approve)).toEqual([{ id }]);
     expect(await rows('mainContractor', rename(id))).toEqual([]);
+  });
+
+  it('is_recorded_under_the_person_and_the_company_that_wrote_it', async () => {
+    for (const claim of [{ user: randomUUID() }, { participant: PARTY.developer }]) {
+      const statement = insert(randomUUID(), 'mainContractor', ids.domestic, 'draft', claim);
+      expect(await refused('mainContractor', statement), Object.keys(claim)[0]).toBe(DENIED);
+    }
+  });
+
+  it('is_recorded_by_the_employer_of_the_subcontract_alone', async () => {
+    // Subcontractors have no login (L-061). Were one given one, its side would still not write.
+    await world.postgres.adminPool.query(
+      `update participants set party_type = 'main_contractor', access_mode = 'user' where id = $1`,
+      [PARTY.otherDomestic],
+    );
+
+    const statement = insert(randomUUID(), 'otherDomestic', ids.mepSubcontract);
+
+    expect(await refused('otherDomestic', statement)).toBe(DENIED);
+  });
+
+  it('is_changed_by_the_company_that_recorded_it_alone', async () => {
+    const id = await draft();
+
+    const other = await as(
+      'mainContractor',
+      async (tx) => (await tx.execute(rename(id))).rows,
+      randomUUID(),
+    );
+
+    expect(other).toEqual([]);
   });
 });

@@ -260,6 +260,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/variations/subcontract/subcontract.controller.ts',
   'modules/variations/eot/eot.describe.ts',
   'modules/variations/deviation/deviation.describe.ts',
+  // A notification reader's subcontract variations, in the same way.
+  'modules/variations/subcontract/subcontract.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that
   // `principalFor` builds from the requester's seat, read again when the job runs.

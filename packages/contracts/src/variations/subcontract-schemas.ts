@@ -1,9 +1,11 @@
 /**
  * Wire shapes of a subcontract variation (design variations-and-deviations §3.4). The whole record
- * is the subcontract's parties' alone (class CON), so its words need no money guard.
+ * is the subcontract's parties' alone (class CON), so its words, titles included, may hold an
+ * amount: there is no one to hide it from.
  */
 import { z } from 'zod';
-import { typedLine } from '../typed-line.js';
+import { typedTitle } from '../typed-text.js';
+import { visibleTextSchema } from '../visible-text.js';
 import { VARIATION_CAUSES } from './values.js';
 
 /** One step assesses it, so a submitted record is under assessment at once (design §5.3). */
@@ -27,9 +29,9 @@ export const SUBCONTRACT_VARIATION_PAGE_MAX = 100;
 const PAGE_DEFAULT = 50;
 
 const editable = {
-  titleEn: typedLine(MAX_TITLE).nullable(),
-  titleAr: typedLine(MAX_TITLE).nullable(),
-  description: z.string().trim().max(MAX_TEXT),
+  titleEn: typedTitle(MAX_TITLE).nullable(),
+  titleAr: typedTitle(MAX_TITLE).nullable(),
+  description: z.union([z.literal(''), visibleTextSchema(MAX_TEXT)]),
   lang: z.enum(['en', 'ar']),
   origin: z.enum(SUBCONTRACT_VARIATION_ORIGINS),
   cause: z.enum(VARIATION_CAUSES),

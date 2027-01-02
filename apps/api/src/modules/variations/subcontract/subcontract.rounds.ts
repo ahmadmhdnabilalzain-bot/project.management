@@ -37,7 +37,7 @@ export class SubcontractRounds {
       },
       { actor: actorOf(caller), factsPublic: { subcontractVariationId: row.id } },
     );
-    const stored = await repository.updateSubcontractVariation(tx, row.id, {
+    const stored = await repository.updateSubcontractVariation(tx, row, {
       workflowInstanceId: instanceId,
     });
     if (stored === undefined) throw variationForbidden();

@@ -76,10 +76,10 @@ export type SubcontractVariationChange =
       readonly workflowInstanceId?: string;
     };
 
-/** `undefined` when row security lets the caller change no such row. */
+/** `undefined` when the row moved on since it was read, or row security refuses the caller. */
 export async function updateSubcontractVariation(
   tx: TenantTransaction,
-  id: string,
+  { id, rowVersion }: Pick<StoredSubcontractVariation, 'id' | 'rowVersion'>,
   values: SubcontractVariationChange,
 ): Promise<StoredSubcontractVariation | undefined> {
   const [stored] = await tx
@@ -89,7 +89,8 @@ export async function updateSubcontractVariation(
       updatedAt: sql`now()`,
       rowVersion: sql`${subcontractVariation.rowVersion} + 1`,
     })
-    .where(eq(subcontractVariation.id, id))
+    // The version as well as the lock: a change never lands on a row its author did not read.
+    .where(and(eq(subcontractVariation.id, id), eq(subcontractVariation.rowVersion, rowVersion)))
     .returning();
   return stored;
 }

@@ -103,7 +103,7 @@ export class SubcontractVariationWorkflow implements WorkflowModulePort, Assigne
   ): Promise<void> {
     const row = await this.current(tx, record.id);
     if (row.status === status) return;
-    const stored = await repository.updateSubcontractVariation(tx, row.id, { status });
+    const stored = await repository.updateSubcontractVariation(tx, row, { status });
     if (stored === undefined) throw variationForbidden();
     await this.records.subcontractFollowed(tx, stored);
   }
