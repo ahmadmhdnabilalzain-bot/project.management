@@ -14,6 +14,7 @@ import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
 import { DrawingActions } from './drawing-actions';
+import { LateCompanies } from './late-companies';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
 import { combineLayers } from './combine-layers';
@@ -166,6 +167,7 @@ function Drawing({
           canOpenCurrent={canOpenCurrent}
         />
       )}
+      <LateCompanies projectId={projectId} drawing={drawing} />
       <DrawingActions
         key={revision?.id ?? 'none'}
         projectId={projectId}

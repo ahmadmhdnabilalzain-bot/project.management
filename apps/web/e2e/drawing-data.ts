@@ -169,6 +169,7 @@ export const DETAIL = {
   ...SHOWN,
   publishedRevisionWithheld: false,
   constructionIssue: null,
+  currentRevisionMissing: [],
   revisions: [
     revision(2, 'published', 'Issued for construction', '12-12'),
     revision(1, 'archived', 'Issued for construction', '11-30'),
