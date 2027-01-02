@@ -419,7 +419,7 @@ describe('a list whose module is switched off', () => {
   it('does not exist: not to ask for, not to look at, not to fetch', async () => {
     const { id } = await exported('engineer');
 
-    switches = switchesWithOff('document-control', 'quality', 'tendering');
+    switches = switchesWithOff('document-control', 'boq', 'quality', 'tendering');
 
     expect((await ask('engineer')).statusCode).toBe(404);
     expect((await call('engineer', 'GET', `/exports/${id}`)).statusCode).toBe(404);
