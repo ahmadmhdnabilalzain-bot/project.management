@@ -523,6 +523,43 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'sample_revision_details.sample_kind': { notFreeText: 'CHECK list' },
   'sample_revision_details.supplier_name': { guardedBy: 'materialSampleFieldsSchema.supplierName' },
   'sample_revision_details.system_code': { notFreeText: 'CHECK list' },
+  'approved_sample_versions.boq_item_ref': {
+    guardedBy: 'materialSampleFieldsSchema.boqItemRef, copied when the entry is published',
+  },
+  'approved_sample_versions.colour_finish': {
+    guardedBy: 'materialSampleFieldsSchema.colourFinish, copied when the entry is published',
+  },
+  'approved_sample_versions.manufacturer': {
+    guardedBy: 'materialSampleFieldsSchema.manufacturer, copied when the entry is published',
+  },
+  'approved_sample_versions.material_name_ar': {
+    guardedBy: 'materialSampleFieldsSchema.materialNameAr, copied when the entry is published',
+  },
+  'approved_sample_versions.material_name_en': {
+    guardedBy: 'materialSampleFieldsSchema.materialNameEn, copied when the entry is published',
+  },
+  'approved_sample_versions.model_ref': {
+    guardedBy: 'materialSampleFieldsSchema.model, copied when the entry is published',
+  },
+  'approved_sample_versions.supplier_name': {
+    guardedBy: 'materialSampleFieldsSchema.supplierName, copied when the entry is published',
+  },
+  'approved_sample_versions.country_of_origin': {
+    notFreeText: 'copied from the sample: two capital letters',
+  },
+  'approved_sample_versions.outcome': { notFreeText: 'CHECK list' },
+  'approved_sample_versions.outcome_letter': {
+    notFreeText: 'the code letter of the review step (CHECK constraint)',
+  },
+  'approved_sample_versions.spec_section': {
+    guardedBy: 'createSubmittalRequestSchema.specSection, copied when the entry is published',
+  },
+  'approved_samples.category_code': { notFreeText: 'copied from the sample: a category code' },
+  'approved_samples.discipline_code': { notFreeText: 'copied from the revision: a short code' },
+  'approved_samples.ref': { notFreeText: 'issued by NumberingService' },
+  'approved_samples.status': { notFreeText: 'CHECK list' },
+  'approved_samples.system_code': { notFreeText: 'copied from the sample: a closed list' },
+  'approved_samples.withdrawn_reason': { guardedBy: 'withdrawApprovedSampleRequestSchema.reason' },
 };
 
 /**
