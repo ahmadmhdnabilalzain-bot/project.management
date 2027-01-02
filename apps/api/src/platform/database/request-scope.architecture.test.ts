@@ -423,6 +423,8 @@ const PARTY_BINDING_FILES = [
   'platform/documents/jobs/canonical-copy.consumer.ts',
   // Acts as the company of its signed event, to read the text of a file that company added.
   'platform/documents/jobs/document-text.consumer.ts',
+  // The same, to read the scanned pages of a file that company added.
+  'platform/documents/jobs/document-ocr.consumer.ts',
   // Acts as the company of its signed event, to make the PDF of a drawing that company added.
   'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.

@@ -30,7 +30,7 @@ interface Satellite {
 }
 
 /** Read by whoever holds the parent record, as the file is; changed by the company of the file. */
-function satellitePolicies(table: Satellite) {
+export function satellitePolicies(table: Satellite) {
   const scope: SQL = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
   const granted = sql`${scope} and exists (
     select 1 from record_party_grant g
@@ -59,7 +59,7 @@ function satellitePolicies(table: Satellite) {
   ];
 }
 
-const parentColumns = () => ({
+export const parentColumns = () => ({
   tenantId: uuid('tenant_id').notNull(),
   projectId: uuid('project_id').notNull(),
   recordType: text('record_type').notNull(),

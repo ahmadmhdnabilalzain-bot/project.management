@@ -48,6 +48,7 @@ export function registeredConsumers(
       documents,
       exportDatasets({ database, logger, policy: {}, clock: systemClock }),
     ),
+    ...documentConsumers(switches, documents, compositor, reader, turns),
     ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
     ...pinConsumers(logger, switches, documents, compositor),

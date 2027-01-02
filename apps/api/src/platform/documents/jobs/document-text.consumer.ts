@@ -9,8 +9,10 @@ import {
   defineOutsideEffectConsumer,
   type OutsideEffectConsumerDefinition,
 } from '../../events/consumers/outside-effect.js';
+import type { Outbox } from '../../events/outbox.js';
 import type { ObjectStorage } from '../../storage/index.js';
 import {
+  DEFAULT_TEXT_LIMITS,
   type DocumentText,
   piecesOf,
   TextReadError,
@@ -19,6 +21,8 @@ import {
   textSourceTypeOf,
 } from '../text/index.js';
 import { readSource, sourceFailure } from './job-source.js';
+import { requestDocumentOcr } from './request-document-ocr.js';
+import { scannedPages } from './scanned-pages.js';
 import { grtDocumentPages, grtTextJobs } from './text-job.schema.js';
 
 export const DOCUMENT_TEXT_CONSUMER = 'documents.text';
@@ -36,6 +40,9 @@ export interface DocumentTextDependencies {
   readonly storage: Pick<ObjectStorage, 'readBytes'>;
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
+  /** Whether pages that are pictures are sent to be read (`DOCUMENT_OCR_ENABLED`). */
+  readonly recogniseScans: boolean;
+  readonly outbox: Outbox;
 }
 
 interface Source {
@@ -72,9 +79,29 @@ async function read(
   });
 }
 
-async function filePages(tx: TenantTransaction, jobId: string, text: DocumentText): Promise<void> {
+/** Asks for the pages that are pictures; `true` when some are past the limit of a file. */
+async function askForScans(
+  deps: DocumentTextDependencies,
+  tx: TenantTransaction,
+  { job, file }: Awaited<ReturnType<typeof readJob>>,
+  text: DocumentText,
+): Promise<boolean> {
+  if (!deps.recogniseScans || textSourceTypeOf(file.declaredContentType) !== 'pdf') return false;
+  const { batches, truncated } = scannedPages(text, DEFAULT_TEXT_LIMITS.maxPages);
+  const request = { ...job, orgId: job.requestedOrgId };
+  for (const batch of batches) await requestDocumentOcr(tx, deps.outbox, request, batch);
+  return truncated;
+}
+
+async function filePages(
+  deps: DocumentTextDependencies,
+  tx: TenantTransaction,
+  jobId: string,
+  text: DocumentText,
+): Promise<void> {
   // Held until commit, so a removal of the file comes either before the pages or after them.
-  const { job } = await readJob(tx, jobId, { holdFile: true });
+  const found = await readJob(tx, jobId, { holdFile: true });
+  const { job } = found;
   const { tenantId, projectId, recordType, recordId, attachmentId, requestedOrgId } = job;
   const parent = { tenantId, projectId, recordType, recordId, attachmentId, requestedOrgId };
   const rows = text.pages.flatMap(({ pageNo, text: page }) =>
@@ -85,7 +112,10 @@ async function filePages(tx: TenantTransaction, jobId: string, text: DocumentTex
   }
   await tx
     .update(grtTextJobs)
-    .set({ pageCount: text.pageCount, truncated: text.truncated })
+    .set({
+      pageCount: text.pageCount,
+      truncated: (await askForScans(deps, tx, found, text)) || text.truncated,
+    })
     .where(eq(grtTextJobs.id, jobId));
 }
 
@@ -117,6 +147,6 @@ export function documentTextConsumer(
       };
     },
     effect: ({ input, signal }) => read(deps, input, signal),
-    record: ({ tx, jobId, result }) => filePages(tx, jobId, result),
+    record: ({ tx, jobId, result }) => filePages(deps, tx, jobId, result),
   });
 }

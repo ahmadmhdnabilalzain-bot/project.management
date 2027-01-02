@@ -56,6 +56,8 @@ const dependencies: DocumentTextDependencies = {
   reader: { read: (source, options) => reader.read(source, options) },
   storage,
   maxSourceBytes: 1_000_000,
+  outbox: new Outbox(),
+  recogniseScans: false,
 };
 
 /** A clean Word file of the contractor, and its text asked for. */

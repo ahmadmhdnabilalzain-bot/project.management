@@ -107,6 +107,7 @@ export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
 export { grtDocumentPages, grtTextJobs } from '../../documents/jobs/text-job.schema.js';
+export { grtOcrJobs } from '../../documents/jobs/ocr-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
