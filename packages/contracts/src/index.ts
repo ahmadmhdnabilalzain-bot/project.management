@@ -16,6 +16,7 @@ export * from './auth/index.js';
 export * from './authority/index.js';
 export * from './blockers/index.js';
 export * from './chat/index.js';
+export * from './commercial-terms/index.js';
 export * from './contract/index.js';
 export * from './dashboards/index.js';
 export * from './document-control/index.js';

@@ -1,0 +1,130 @@
+{
+  "notices": {
+    "title": "Notices",
+    "intro": "What has been served under your contracts, and when a reply is due.",
+    "caption": "Notices served",
+    "new": "Record a notice",
+    "emptyTitle": "No notices yet",
+    "emptyBody": "A notice appears here once a party to one of your contracts records it.",
+    "errorTitle": "The notices did not load"
+  },
+  "notice": {
+    "title": "Notice {{number}}",
+    "errorTitle": "The notice did not load",
+    "markReplied": "Record the reply",
+    "withdraw": "Withdraw the notice",
+    "repliedOn": "Date of the reply",
+    "withdrawnOn": "Date of the withdrawal",
+    "final": "This closes the notice. It cannot be reopened.",
+    "factsOnly": "These dates are a record. They do not say whether any right was kept or lost."
+  },
+  "kind": {
+    "claim": "Claim",
+    "delay": "Delay",
+    "payment": "Payment",
+    "suspension": "Suspension",
+    "hindrance": "Hindrance",
+    "quantity_excess": "Quantity exceeded",
+    "other": "Other"
+  },
+  "status": {
+    "open": "Open",
+    "replied": "Replied",
+    "withdrawn": "Withdrawn",
+    "overdue": "Reply overdue"
+  },
+  "field": {
+    "contract": "Contract",
+    "kind": "Kind",
+    "subject": "Subject",
+    "clause": "Clause",
+    "servedOn": "Served on",
+    "servedBy": "Served by",
+    "servedTo": "Served to",
+    "replyDueOn": "Reply due",
+    "closedOn": "Closed on",
+    "status": "Status",
+    "replyPeriod": "Period the reply is counted with",
+    "term": "Term",
+    "value": "Value",
+    "effectiveFrom": "Effective from",
+    "days": "Days",
+    "wording": "Wording",
+    "basis": "Payment falls due from",
+    "rate": "Rate, per cent",
+    "amount": "Amount",
+    "currency": "Currency",
+    "event": "Event",
+    "date": "Date",
+    "note": "Note",
+    "recordedOn": "Recorded on"
+  },
+  "form": {
+    "cancel": "Cancel",
+    "record": "Record",
+    "choose": "Choose",
+    "required": "Fill this in.",
+    "noAmounts": "Every party of the contract reads this. Write no amounts and no rates.",
+    "noPeriod": "No due date",
+    "noPeriodHint": "The period must be in the terms of the contract on the day served.",
+    "badDays": "A whole number of days, from 1 to 3650.",
+    "badRate": "A rate from 0 to 100, with up to two decimals.",
+    "badAmount": "Not an amount in this currency."
+  },
+  "terms": {
+    "title": "Terms and events of {{reference}}",
+    "pageTitle": "Terms and events",
+    "errorTitle": "The terms did not load",
+    "periods": "Periods and wordings",
+    "periodsEmpty": "No terms recorded.",
+    "add": "Add a term",
+    "money": "Rates and amounts",
+    "moneyIntro": "Only the two contracting parties see these. Each opening is recorded.",
+    "moneyEmpty": "No rates or amounts recorded.",
+    "addMoney": "Add a rate or amount",
+    "inForce": "In force",
+    "daysValue": "{{days}} days",
+    "correction": "A term is never edited. To correct one, add it again."
+  },
+  "events": {
+    "title": "Events",
+    "empty": "No events recorded.",
+    "add": "Record an event",
+    "replaced": "Corrected later",
+    "errorTitle": "The events did not load"
+  },
+  "event": {
+    "site_possession": "Site possession",
+    "commencement": "Commencement",
+    "taking_over": "Taking over"
+  },
+  "term": {
+    "claim_notice_period_days": "Notice of a claim",
+    "detailed_claim_period_days": "Detailed claim",
+    "notice_reply_period_days": "Reply to a notice",
+    "certification_period_days": "Certification of payment",
+    "payment_period_days": "Payment period",
+    "time_for_completion_days": "Time for completion",
+    "payment_due_basis": "Start of the payment period",
+    "governing_law": "Governing law",
+    "dispute_forum": "Forum for disputes",
+    "retention_rate": "Retention",
+    "retention_cap_rate": "Retention, upper limit",
+    "advance_rate": "Advance payment",
+    "delay_damages_cap_rate": "Delay damages, upper limit",
+    "delay_damages_per_day": "Delay damages per day",
+    "minimum_certificate": "Smallest interim certificate"
+  },
+  "basis": {
+    "certificate_date": "the date of the certificate",
+    "invoice_receipt": "receipt of the invoice"
+  },
+  "command": {
+    "failed": "Not saved",
+    "refused": "The server did not accept this change.",
+    "overtaken": "This record changed while you were working. Close the form and look again.",
+    "unconfirmed": "Not confirmed",
+    "unconfirmedBody": "The answer did not arrive, so the change may or may not be saved. Try again."
+  },
+  "truncated": "Only the first {{count}} are shown."
+}

@@ -235,7 +235,7 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
  * whatever else is glued to it; then with all of them, for a code that mixes forms. A text with
  * no such letters is read once.
  */
-function readingsOf(text: string): readonly ReadonlySet<LetterForm>[] {
+export function readingsOf(text: string): readonly ReadonlySet<LetterForm>[] {
   const forms = letterFormsIn(text);
   const single = forms.map((form) => new Set([form]));
   return [new Set(), ...single, ...(forms.length > 1 ? [new Set(forms)] : [])];

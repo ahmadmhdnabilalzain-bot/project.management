@@ -27,8 +27,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   cobie
   commitment
   competency_requirement
-  contract_event
-  contract_notice
   ct
   delay_event
   delivery

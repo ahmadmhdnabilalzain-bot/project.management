@@ -9,6 +9,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
+  COMMERCIAL_TERMS_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
@@ -45,6 +46,10 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeClosed]: 'Notice Closed',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeClosedBeforeServed]: 'Before It Was Served',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeRecipient]: 'Not Another Party',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeTermMissing]: 'No Such Period',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

@@ -1,0 +1,130 @@
+{
+  "notices": {
+    "title": "الإشعارات",
+    "intro": "ما أُرسل بموجب عقودك، ومتى يحين الرد.",
+    "caption": "الإشعارات المرسلة",
+    "new": "سجّل إشعارًا",
+    "emptyTitle": "لا توجد إشعارات بعد",
+    "emptyBody": "يظهر الإشعار هنا بعد أن يسجّله طرف في أحد عقودك.",
+    "errorTitle": "تعذّر تحميل الإشعارات"
+  },
+  "notice": {
+    "title": "الإشعار {{number}}",
+    "errorTitle": "تعذّر تحميل الإشعار",
+    "markReplied": "سجّل الرد",
+    "withdraw": "اسحب الإشعار",
+    "repliedOn": "تاريخ الرد",
+    "withdrawnOn": "تاريخ السحب",
+    "final": "يُغلق هذا الإشعار ولا يمكن إعادة فتحه.",
+    "factsOnly": "هذه التواريخ سجلّ فقط، ولا تحكم ببقاء أي حق أو سقوطه."
+  },
+  "kind": {
+    "claim": "مطالبة",
+    "delay": "تأخير",
+    "payment": "دفعة",
+    "suspension": "إيقاف الأعمال",
+    "hindrance": "عائق",
+    "quantity_excess": "تجاوز الكمية",
+    "other": "أخرى"
+  },
+  "status": {
+    "open": "مفتوح",
+    "replied": "تم الرد",
+    "withdrawn": "مسحوب",
+    "overdue": "تأخر الرد"
+  },
+  "field": {
+    "contract": "العقد",
+    "kind": "النوع",
+    "subject": "الموضوع",
+    "clause": "البند",
+    "servedOn": "تاريخ الإرسال",
+    "servedBy": "المُرسِل",
+    "servedTo": "المُرسَل إليهم",
+    "replyDueOn": "موعد الرد",
+    "closedOn": "تاريخ الإغلاق",
+    "status": "الحالة",
+    "replyPeriod": "المدة التي يُحسب بها الرد",
+    "term": "الشرط",
+    "value": "القيمة",
+    "effectiveFrom": "يسري من",
+    "days": "عدد الأيام",
+    "wording": "النص",
+    "basis": "يُستحق الدفع من",
+    "rate": "النسبة المئوية",
+    "amount": "المبلغ",
+    "currency": "العملة",
+    "event": "الحدث",
+    "date": "التاريخ",
+    "note": "ملاحظة",
+    "recordedOn": "تاريخ التسجيل"
+  },
+  "form": {
+    "cancel": "إلغاء",
+    "record": "سجّل",
+    "choose": "اختر",
+    "required": "املأ هذا الحقل.",
+    "noAmounts": "يقرأ هذا جميع أطراف العقد. لا تكتب مبالغ ولا نسبًا.",
+    "noPeriod": "بلا موعد للرد",
+    "noPeriodHint": "يجب أن تكون المدة ضمن شروط العقد في يوم الإرسال.",
+    "badDays": "عدد صحيح من الأيام، من 1 إلى 3650.",
+    "badRate": "نسبة من 0 إلى 100، بمنزلتين عشريتين على الأكثر.",
+    "badAmount": "ليس مبلغًا بهذه العملة."
+  },
+  "terms": {
+    "title": "شروط وأحداث {{reference}}",
+    "pageTitle": "الشروط والأحداث",
+    "errorTitle": "تعذّر تحميل الشروط",
+    "periods": "المدد والنصوص",
+    "periodsEmpty": "لا توجد شروط مسجلة.",
+    "add": "أضف شرطًا",
+    "money": "النسب والمبالغ",
+    "moneyIntro": "لا يراها إلا الطرفان المتعاقدان، ويُسجَّل كل اطلاع.",
+    "moneyEmpty": "لا توجد نسب أو مبالغ مسجلة.",
+    "addMoney": "أضف نسبة أو مبلغًا",
+    "inForce": "سارٍ",
+    "daysValue": "{{days}} يومًا",
+    "correction": "لا يُعدَّل الشرط. لتصحيحه أضفه من جديد."
+  },
+  "events": {
+    "title": "الأحداث",
+    "empty": "لا توجد أحداث مسجلة.",
+    "add": "سجّل حدثًا",
+    "replaced": "صُحِّح لاحقًا",
+    "errorTitle": "تعذّر تحميل الأحداث"
+  },
+  "event": {
+    "site_possession": "استلام الموقع",
+    "commencement": "مباشرة الأعمال",
+    "taking_over": "الاستلام"
+  },
+  "term": {
+    "claim_notice_period_days": "مهلة الإشعار بالمطالبة",
+    "detailed_claim_period_days": "مهلة المطالبة المفصلة",
+    "notice_reply_period_days": "مهلة الرد على الإشعار",
+    "certification_period_days": "مهلة اعتماد الدفعة",
+    "payment_period_days": "مهلة الدفع",
+    "time_for_completion_days": "مدة الإنجاز",
+    "payment_due_basis": "بداية مهلة الدفع",
+    "governing_law": "القانون الحاكم",
+    "dispute_forum": "جهة الفصل في النزاعات",
+    "retention_rate": "المحتجزات",
+    "retention_cap_rate": "الحد الأعلى للمحتجزات",
+    "advance_rate": "الدفعة المقدمة",
+    "delay_damages_cap_rate": "الحد الأعلى لغرامات التأخير",
+    "delay_damages_per_day": "غرامة التأخير عن كل يوم",
+    "minimum_certificate": "أدنى مبلغ لشهادة مرحلية"
+  },
+  "basis": {
+    "certificate_date": "تاريخ الشهادة",
+    "invoice_receipt": "استلام الفاتورة"
+  },
+  "command": {
+    "failed": "لم يُحفظ",
+    "refused": "لم يقبل الخادم هذا التغيير.",
+    "overtaken": "تغيّر هذا السجل أثناء عملك. أغلق النموذج وانظر من جديد.",
+    "unconfirmed": "غير مؤكد",
+    "unconfirmedBody": "لم يصل الرد، فقد يكون التغيير قد حُفظ أو لم يُحفظ. حاول مرة أخرى."
+  },
+  "truncated": "يُعرض أول {{count}} فقط."
+}
