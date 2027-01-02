@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { countWorkingDays, createCalendar, type WorkCalendar } from './calendar.js';
+import { addWorkingDays, countWorkingDays, createCalendar, type WorkCalendar } from './calendar.js';
 import { addDays } from './dates.js';
 import { type LeafPlan, plannedPpmAt, plannedPpmByNode } from './planned-curves.js';
-import { indexWorkingDays } from './working-day-index.js';
+import { growingWorkingDayIndex, indexWorkingDays } from './working-day-index.js';
 
 const calendar = createCalendar({
   nonWorkingWeekdays: [6, 0],
@@ -73,5 +73,37 @@ describe('plannedPpmByNode', () => {
     const curved = new Map([...plans].filter(([, plan]) => plan.kind === 'override'));
     expect(plannedPpmByNode(curved, steps.calendar, day(20)).get('curved')).toBe(250_000);
     expect(steps.asked()).toBe(0);
+  });
+});
+
+describe('growingWorkingDayIndex', () => {
+  it('counts and steps forward as the walks do', () => {
+    const index = growingWorkingDayIndex(calendar, day(0));
+    for (let from = 0; from <= 30; from += 1) {
+      for (let to = from - 1; to <= 40; to += 7) {
+        expect(index.count(day(from), day(to))).toBe(
+          countWorkingDays(calendar, day(from), day(to)),
+        );
+      }
+      for (const steps of [0, 1, 2, 5, 23]) {
+        expect(index.after(day(from), steps)).toBe(addWorkingDays(calendar, day(from), steps));
+      }
+    }
+  });
+
+  it('asks the calendar about each day once, however often it is used', () => {
+    const { calendar: counted, asked } = counting();
+    const index = growingWorkingDayIndex(counted, day(0));
+    for (let use = 0; use < 500; use += 1) {
+      index.count(day(0), day(100));
+      index.after(day(10), 20);
+    }
+    expect(asked()).toBe(101);
+  });
+
+  it('refuses a date before its first day rather than count short', () => {
+    const index = growingWorkingDayIndex(calendar, day(10));
+    expect(() => index.count(day(9), day(20))).toThrow(/indexed range/);
+    expect(() => index.after(day(8), 1)).toThrow(/indexed range/);
   });
 });
