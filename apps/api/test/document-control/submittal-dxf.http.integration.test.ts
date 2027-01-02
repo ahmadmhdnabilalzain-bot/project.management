@@ -350,6 +350,16 @@ describe('a shop drawing uploaded as DXF', () => {
         to,
       ]);
 
+    if (status === 'removed') {
+      // Its answers went out as its own transmittals, so it leaves only once those are handed
+      // over (GR015). There is no hand-over yet: the test takes the grants away instead.
+      await expect(setStatus(status)).rejects.toThrow('hand its records over first');
+      await run(
+        `delete from record_party_grant
+          where org_id = $1 and record_type = 'transmittal' and grant_role = 'originator'`,
+        [IDS.consultant],
+      );
+    }
     await setStatus(status);
     try {
       expect((await download('resident', made.dxf)).statusCode).toBe(answer);

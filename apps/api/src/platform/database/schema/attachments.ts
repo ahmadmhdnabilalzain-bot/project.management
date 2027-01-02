@@ -74,6 +74,8 @@ export const attachments = pgTable(
     completionLeaseUntil: timestamp('completion_lease_until', { withTimezone: true }),
     /** Random and tenant-prefixed, never a filename or a content hash (D-16). */
     storageKey: text('storage_key').notNull(),
+    /** Lower-case hex of the stored bytes, set once when they are confirmed (older files: none). */
+    sha256: text('sha256'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     /** Optimistic-concurrency counter, incremented by every update. */
@@ -104,6 +106,7 @@ export const attachments = pgTable(
       .where(sql`${table.status} = 'pending_upload'`),
     index('attachments_record_idx').on(table.tenantId, table.recordType, table.recordId),
     uniqueIndex('attachments_storage_key_uq').on(table.storageKey),
+    check('attachments_sha256_format', sql`${table.sha256} ~ '^[0-9a-f]{64}$'`),
     check('attachments_status_valid', sql`${table.status} in (${statusList})`),
     check('attachments_record_type_format', sql`${table.recordType} ~ '^[a-z][a-z0-9_]{1,62}$'`),
     check(

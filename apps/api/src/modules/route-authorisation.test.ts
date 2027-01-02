@@ -177,7 +177,10 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'HandoverController.meter': 'HandoverMeterService.read: toc:view.',
   'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
   'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',
+  'HandoverController.issuePackage':
+    'HandoverPackageIssueService.issue: closeout:submit, transmittal:create and transmittal:send, and only the main contractor.',
   'HandoverController.list': 'HandoverAttestationService.list: toc:view.',
+  'HandoverController.listPackageIssues': 'HandoverPackageIssueService.list: closeout:view.',
   'HandoverController.record': 'HandoverAttestationService.record: toc:approve.',
   'HandoverController.revoke': 'HandoverAttestationService.revoke: toc:approve.',
   'PaymentClaimController.list':

@@ -396,3 +396,103 @@ describe('the drawing routes', () => {
     expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+/** A drawing published for construction is passed on by a transmittal (design 02 §2.8). */
+describe('issue for construction', () => {
+  const designer = `consultant_document_controller|${IDS.consultant}`;
+  const participantOf = async (organisation: string): Promise<string> => {
+    const { rows } = await fixture.postgres.adminPool.query<{ id: string }>(
+      `select id from participants where project_id = $1 and organisation_id = $2`,
+      [IDS.projectA1, organisation],
+    );
+    return rows[0]?.id ?? '';
+  };
+
+  /** A design drawing of the consultant, published; returns whom the transmittals went to. */
+  const published = async (statusCode: string | undefined): Promise<unknown[]> => {
+    const made = await call('POST', base, designer, {
+      titleEn: 'Columns',
+      disciplineCode: 'STR',
+      drawingType: 'detailed_design',
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const { id } = made.json<{ id: string }>();
+    const revision = await call('POST', `${base}/${id}/revisions`, designer, {
+      reasonForIssue: 'For the site',
+      ...(statusCode === undefined ? {} : { statusCode }),
+    });
+    expect(revision.statusCode, revision.body).toBe(201);
+    const revisionId = revision.json<{ id: string }>().id;
+    await storeDrawingFile(fixture.postgres.adminPool, {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      userId: IDS.user,
+      orgId: IDS.consultant,
+      revisionId,
+    });
+    const at = `${base}/${id}/revisions/${revisionId}`;
+    const shared = await call(
+      'POST',
+      `${at}/share`,
+      designer,
+      { recipientOrgIds: [IDS.contractor] },
+      { 'if-match': '"1"' },
+    );
+    expect(shared.statusCode, shared.body).toBe(200);
+    const result = await call('POST', `${at}/publish`, designer, undefined, { 'if-match': '"2"' });
+    expect(result.statusCode, result.body).toBe(200);
+    const { rows } = await fixture.postgres.adminPool.query(
+      `select t.purpose, t.trigger, t.recipient_org_id as to, i.revision_ref as revision
+         from transmittals t join transmittal_items i on i.transmittal_id = t.id
+        where t.drawing_revision_id = $1 order by 3`,
+      [revisionId],
+    );
+    return rows as unknown[];
+  };
+  const transmittal = (to: string) => ({
+    purpose: 'for_construction',
+    trigger: 'issue_for_construction',
+    to,
+    revision: 'P01',
+  });
+
+  /** The consultant's own list, as its company would have made it. */
+  const list = async (disciplines: string[], to: string) => {
+    const id = randomUUID();
+    const scope = [IDS.tenantA, IDS.projectA1, IDS.consultant];
+    await fixture.postgres.adminPool.query(
+      `insert into distribution_lists (tenant_id, project_id, owner_org_id, id, name, doc_types,
+         disciplines, purpose_default, created_by, updated_by)
+       values ($1, $2, $3, $4, 'Site', '{}', $5, 'for_construction', $6, $6)`,
+      [...scope, id, disciplines, IDS.user],
+    );
+    await fixture.postgres.adminPool.query(
+      `insert into distribution_list_members (tenant_id, project_id, owner_org_id, list_id,
+         participant_id, kind) values ($1, $2, $3, $4, $5, 'to')`,
+      [...scope, id, await participantOf(to)],
+    );
+    return id;
+  };
+
+  it('sends nothing for another status', async () => {
+    expect(await published(undefined)).toEqual([]);
+    expect(await published('S4')).toEqual([]);
+  });
+
+  it('goes to the main contractor when the publisher has no list for it', async () => {
+    await list(['MEP'], IDS.client);
+
+    expect(await published('IFC')).toEqual([transmittal(IDS.contractor)]);
+  });
+
+  it('goes to the companies of the publisher’s lists for the discipline', async () => {
+    await list(['STR'], IDS.client);
+    const retired = await list([], IDS.contractor);
+    await fixture.postgres.adminPool.query(
+      `update distribution_lists set retired_at = now() where id = $1`,
+      [retired],
+    );
+
+    expect(await published('IFC')).toEqual([transmittal(IDS.client)]);
+  });
+});

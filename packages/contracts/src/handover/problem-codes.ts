@@ -26,6 +26,10 @@ export const HANDOVER_PROBLEM_CODES = {
   closeoutDueDateInvalid: 'CLOSEOUT_DUE_DATE_INVALID',
   /** An attestation of this kind already stands. */
   handoverAttestationExists: 'HANDOVER_ATTESTATION_EXISTS',
+  /** An issue while a required item is not accepted or waived, or with nothing accepted. */
+  packageNotComplete: 'PACKAGE_NOT_COMPLETE',
+  /** More files than one transmittal sheet can list. */
+  packageTooLarge: 'PACKAGE_TOO_LARGE',
 } as const;
 
 export type HandoverProblemCode =

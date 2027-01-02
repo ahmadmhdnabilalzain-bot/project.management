@@ -7,6 +7,7 @@ import {
   type RenderBundle,
   reviewSheetV1,
   reviewStampV1,
+  transmittalV2,
   TemplateInputError,
 } from '@pm/doc-templates';
 import { and, eq } from 'drizzle-orm';
@@ -43,7 +44,7 @@ const RETRYABLE: ReadonlySet<OverlayErrorCode> = new Set(['INTERRUPTED', 'FAILED
 const MAX_FILENAME = 255;
 
 /** The published template versions a job may name. A published version never changes. */
-const TEMPLATES: readonly DocumentTemplate[] = [reviewSheetV1, reviewStampV1];
+const TEMPLATES: readonly DocumentTemplate[] = [reviewSheetV1, reviewStampV1, transmittalV2];
 
 export interface DocumentRenderDependencies {
   readonly renderer: Pick<DocumentRenderer, 'render'>;

@@ -23,6 +23,10 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import {
+  RecordTransmittals,
+  RecordTransmittalsModule,
+} from '../../platform/record-issue/record-transmittals.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { CloseoutExceptionService } from './closeout-exception.service.js';
@@ -31,6 +35,7 @@ import { CloseoutItemService } from './closeout-item.service.js';
 import { CloseoutSubmissionService } from './closeout-submission.service.js';
 import { closeoutAttachments } from './closeout.attachments.js';
 import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverPackageIssueService } from './handover-package-issue.service.js';
 import { HandoverMeterService } from './handover-meter.service.js';
 import { HandoverSettingsService } from './handover-settings.service.js';
 import { HandoverAccess } from './handover.access.js';
@@ -38,7 +43,7 @@ import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
 import { handoverRegistrations } from './review/closeout-review.registration.js';
 
-/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
+/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a, M15-2a and M15-5a). */
 @Module({
   imports: [
     AsBuiltDrawingsModule,
@@ -47,6 +52,7 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
     IdempotencyModule,
     MoneyGuardModule,
     NumberingModule,
+    RecordTransmittalsModule,
     WorkflowModule,
   ],
   controllers: [CloseoutItemController, HandoverController],
@@ -138,12 +144,30 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
         new HandoverAttestationService({ access, audit, moneyGuard, clock: systemClock }),
     },
     {
+      provide: HandoverPackageIssueService,
+      inject: [HandoverAccess, AuditWriter, NumberingService, RecordTransmittals],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        numbering: NumberingService,
+        transmittals: RecordTransmittals,
+      ) =>
+        new HandoverPackageIssueService({
+          access,
+          audit,
+          numbering,
+          transmittals,
+          clock: systemClock,
+        }),
+    },
+    {
       provide: HandoverCommands,
       inject: [
         CloseoutItemService,
         CloseoutSubmissionService,
         CloseoutExceptionService,
         HandoverAttestationService,
+        HandoverPackageIssueService,
         IdempotencyService,
         HandoverAccess,
         Database,
@@ -153,6 +177,7 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
         submissions: CloseoutSubmissionService,
         exceptions: CloseoutExceptionService,
         attestations: HandoverAttestationService,
+        packageIssues: HandoverPackageIssueService,
         idempotency: IdempotencyService,
         access: HandoverAccess,
         database: Database,
@@ -162,6 +187,7 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
           submissions,
           exceptions,
           attestations,
+          packageIssues,
           idempotency,
           access,
           database,

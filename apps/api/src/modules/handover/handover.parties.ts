@@ -5,6 +5,7 @@ import { organisations, participants } from '../../platform/database/schema/inde
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 interface Appointment {
+  readonly participantId: string;
   readonly organisationId: string;
   readonly partyType: string;
   readonly partyClass: string;
@@ -21,6 +22,7 @@ const STAND_IN_MEP = 'mep_consultant';
 const MEP_DISCIPLINES = ['MEP', 'MEC', 'ELE', 'PHE', 'FF'];
 const CONTRACTOR_SIDE = ['contractor', 'subcontractor', 'supplier'];
 const RECORD_ONLY_NAMED = ['subcontractor', 'supplier'];
+const EMPLOYER_SIDE = ['developer', 'pmc'];
 
 export class ProjectCompanies {
   private constructor(
@@ -32,6 +34,7 @@ export class ProjectCompanies {
   static async of(tx: TenantTransaction, projectId: string): Promise<ProjectCompanies> {
     const rows = await tx
       .select({
+        participantId: participants.id,
         organisationId: participants.organisationId,
         partyType: participants.partyType,
         partyClass: participants.partyClass,
@@ -45,6 +48,7 @@ export class ProjectCompanies {
       .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
       .orderBy(participants.createdAt, participants.id);
     const appointments = rows.map((row) => ({
+      participantId: row.participantId,
       organisationId: row.organisationId,
       partyType: row.partyType,
       partyClass: row.partyClass,
@@ -112,6 +116,28 @@ export class ProjectCompanies {
     return (
       !this.isContractorSide(organisationId) &&
       this.any(organisationId, (a) => a.active && a.signsIn)
+    );
+  }
+
+  /** Only the main contractor hands the package over. */
+  mayIssue(organisationId: string): boolean {
+    return this.any(
+      organisationId,
+      (a) => a.active && a.signsIn && a.partyType === 'main_contractor',
+    );
+  }
+
+  /**
+   * Whether the package may go to these participants: each the employer or its project manager
+   * and able to sign in, with the employer among them.
+   */
+  mayReceivePackage(participantIds: readonly string[]): boolean {
+    const named = participantIds.map((id) =>
+      this.appointments.find((a) => a.participantId === id && a.active && a.signsIn),
+    );
+    return (
+      named.every((a) => a !== undefined && EMPLOYER_SIDE.includes(a.partyType)) &&
+      named.some((a) => a?.partyType === 'developer')
     );
   }
 

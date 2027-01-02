@@ -66,7 +66,7 @@ export interface RowAddress {
 }
 
 export interface AttachmentTransition extends RowAddress {
-  /** Recorded on grant-protected files only, as the upload leaves `pending_upload`. */
+  /** Recorded as the upload leaves `pending_upload`. */
   readonly sha256?: string;
   /** Runs first, in the same transaction; a throw leaves the row as it was. */
   readonly admit?: Admission;
@@ -329,13 +329,12 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
 
   async transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {
     const attachments = tableOf(change);
-    const hash = change.protectedFor === undefined ? undefined : change.sha256;
     const [row] = await this.database.withScope(scopeOfRow(change), async (tx) => {
       await change.admit?.(tx);
       const changed = await tx
         .update(attachments)
         .set({
-          ...(hash === undefined ? {} : ({ sha256: hash } as object)),
+          ...(change.sha256 === undefined ? {} : { sha256: change.sha256 }),
           status: change.to,
           completionLeaseUntil: null,
           ...(change.storageKey === undefined ? {} : { storageKey: change.storageKey }),

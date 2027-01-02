@@ -4,6 +4,9 @@ import {
   type CloseoutReason,
   type CreateCloseoutItem,
   createCloseoutItemRoute,
+  type HandoverPackageIssue,
+  type IssueHandoverPackage,
+  issueHandoverPackageRoute,
   type RecordHandoverAttestation,
   recordHandoverAttestationRoute,
   revokeHandoverAttestationRoute,
@@ -13,7 +16,6 @@ import {
   requestCloseoutWaiverRoute,
   type SubmitCloseoutItem,
   submitCloseoutItemRoute,
-  type HandoverAttestation,
 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
 import type { Database } from '../../platform/database/database.js';
@@ -24,6 +26,7 @@ import * as repository from './closeout-item.repository.js';
 import type { CloseoutItemService } from './closeout-item.service.js';
 import type { CloseoutSubmissionService } from './closeout-submission.service.js';
 import type { HandoverAttestationService } from './handover-attestation.service.js';
+import type { HandoverPackageIssueService } from './handover-package-issue.service.js';
 import type { HandoverAccess, HandoverRecord } from './handover.access.js';
 import { handoverForbidden, handoverNotFound } from './handover.errors.js';
 import {
@@ -41,6 +44,7 @@ export interface HandoverCommandDependencies {
     'requestWaiver' | 'requestDueDate' | 'reopen'
   >;
   readonly attestations: Pick<HandoverAttestationService, 'record' | 'revoke'>;
+  readonly packageIssues: Pick<HandoverPackageIssueService, 'issue'>;
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly access: Pick<HandoverAccess, 'may'>;
   readonly database: Pick<Database, 'withScope'>;
@@ -123,7 +127,7 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 201,
     } as const;
-    return this.answerAttestation(command, route, async (tx) => {
+    return this.answerUnversioned(command, route, async (tx) => {
       const made = await this.deps.attestations.record(tx, command.caller, body);
       return { ...made, rowVersion: 1 };
     });
@@ -141,22 +145,45 @@ export class HandoverCommands {
       collection: 'handover-attestations',
       status: 200,
     } as const;
-    return this.answerAttestation(command, route, async (tx) => {
+    return this.answerUnversioned(command, route, async (tx) => {
       const taken = await this.deps.attestations.revoke(tx, command.caller, attestationId);
       return { ...taken, rowVersion: 2 };
     });
   }
 
+  issuePackage(
+    command: HandoverCommand,
+    body: IssueHandoverPackage,
+  ): Promise<HandoverCommandResult> {
+    this.assertStill(command, 'closeout:submit');
+    this.assertStill(command, 'transmittal:send');
+    const route = {
+      template: issueHandoverPackageRoute.path,
+      params: {},
+      body,
+      collection: 'handover-package-issues',
+      status: 201,
+    } as const;
+    return this.answerUnversioned(command, route, async (tx) => {
+      const issued: HandoverPackageIssue = await this.deps.packageIssues.issue(
+        tx,
+        command.caller,
+        body,
+      );
+      return { ...issued, rowVersion: 1 };
+    });
+  }
+
   /**
-   * The stored answer carries a version for its ETag. An attestation has none in its contract,
-   * which is strict, so it is taken out again before the answer is sent.
+   * The stored answer carries a version for its ETag. An attestation or a package issue has none
+   * in its contract, which is strict, so it is taken out again before the answer is sent.
    */
-  private async answerAttestation(
+  private async answerUnversioned<T extends { readonly id: string }>(
     command: HandoverCommand,
     route: OnceRoute,
-    work: (tx: TenantTransaction) => Promise<HandoverAttestation & { rowVersion: number }>,
+    work: (tx: TenantTransaction) => Promise<T & { rowVersion: number }>,
   ): Promise<HandoverCommandResult> {
-    const result = await runOnce(this.attestationsOnce(), command, route, work);
+    const result = await runOnce(this.storedWhole(), command, route, work);
     const { rowVersion: _, ...body } = result.response.body as Record<string, unknown>;
     return { ...result, response: { ...result.response, body } };
   }
@@ -170,10 +197,10 @@ export class HandoverCommands {
     };
   }
 
-  /** An attestation is a reason of a few hundred characters, so its answer is always stored. */
-  private attestationsOnce() {
+  /** These records are a few hundred characters, so their answers are always stored. */
+  private storedWhole() {
     const { idempotency, database } = this.deps;
-    const reread = () => Promise.reject(new Error('An attestation is stored whole.'));
+    const reread = () => Promise.reject(new Error('The answer is stored whole.'));
     return { idempotency, database, reread };
   }
 

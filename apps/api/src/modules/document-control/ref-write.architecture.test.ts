@@ -32,6 +32,15 @@ const ALLOWED = new Set([
   'submittals/submittal.assistant-tool.ts',
   // Describes the response field.
   'register/drawing.contract.ts',
+  // Declares the column; it writes nothing.
+  'transmittals/transmittal.schema.ts',
+  // Stores what `NumberingService.allocateNumber` returned, as a hand-off is recorded.
+  'transmittals/transmittal.issuer.ts',
+  // These copy the stored values out to the register and never write one.
+  'transmittals/transmittal.mapper.ts',
+  'transmittals/transmittal.repository.ts',
+  // Copies the numbers of the listed records onto the sheet, and writes none.
+  'transmittals/transmittal-sheet.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {
