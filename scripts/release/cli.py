@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from release import client, cut, github, upgrade
+from release import client, cut, github, images, upgrade
 from release.drift import MANIFEST, base_release, is_copy, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository
@@ -38,7 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     release.add_argument("--code-rollback-safe", required=True, choices=("yes", "no"))
     release.add_argument("--commit", help="default: the head of main, or of release/X.Y")
     release.add_argument("--min-upgrade-from", type=Version.parse)
-    release.add_argument("--new-setting", action="append", default=[], help="repeatable")
+    release.add_argument("--new-setting", action="extend", type=_list, default=[],
+                         help="repeatable, or several by comma")  # fmt: skip
     release.add_argument("--carried", action="append", default=[], help="a patch carried by hand")
     release.add_argument("--unchecked-ci", action="store_true", help="for a master not on GitHub")
     release.add_argument("--out", type=Path, help="also write release.json here")
@@ -55,6 +56,14 @@ def _parser() -> argparse.ArgumentParser:
     which = up.add_mutually_exclusive_group(required=True)
     which.add_argument("--copy", help="address of one copy")
     which.add_argument("--clients", type=Path, help="clients.yaml of the operations repository")
+
+    build = command("images", "build the images of this commit and list their parts", writes=False)
+    build.add_argument("--version", required=True, type=Version.parse, help="vX.Y.Z")
+    build.add_argument("--repo", type=Path, default=TOOLS)
+    build.add_argument("--out", required=True, type=Path, help="a directory outside the checkout")
+    build.add_argument("--candidate", action="store_true", help="the master, before the tag")
+    build.add_argument("--bake-file", action="append", default=[], type=Path, help="an override")
+    build.add_argument("--dry-run", action="store_true", help="show the commands, run nothing")
 
     drift = command("drift", "check that a copy changed only client/", writes=False)
     drift.add_argument("--repo", type=Path, default=TOOLS)
@@ -90,6 +99,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _run(args: argparse.Namespace) -> int:
     if args.command == "drift":
         return _drift(args)
+    if args.command == "images":
+        overrides = tuple(path.resolve() for path in args.bake_file)
+        request = images.ImagesRequest(
+            args.repo, args.version, args.out, overrides, args.candidate
+        )
+        images.build(request, Publisher(args.dry_run), images.run_tool)
+        return 0
     master = args.master or Repository(TOOLS).run("remote", "get-url", "origin")
     publish = Publisher(args.dry_run)
     with tempfile.TemporaryDirectory(prefix="pm-release-") as scratch:
