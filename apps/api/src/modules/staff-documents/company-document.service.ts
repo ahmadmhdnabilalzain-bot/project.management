@@ -7,6 +7,7 @@ import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type CompanyActor, companyScope } from './company-actor.js';
 import { companyDocuments } from './company-document.schema.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { decodeCursor, pageOf } from './cursor.js';
 import { answeringRefusals, stateInvalid } from './document-refusals.js';
 import {
@@ -153,7 +154,7 @@ export class CompanyDocumentService {
   ): Promise<CompanyDocumentResponse> {
     return answeringRefusals(() =>
       this.database.withScope(companyScope(actor), async (tx) => {
-        await this.lock(tx, documentId, expected);
+        await this.lock(tx, actor, documentId, expected);
         return this.write(tx, actor, documentId, columnsOf(patch), 'company_document.changed');
       }),
     );
@@ -165,7 +166,7 @@ export class CompanyDocumentService {
     documentId: string,
     expected: number,
   ): Promise<CompanyDocumentResponse> {
-    const before = await this.lock(tx, documentId, expected);
+    const before = await this.lock(tx, actor, documentId, expected);
     if (before.state !== 'draft') throw stateInvalid(undefined);
     const submitted = await this.write(
       tx,
@@ -188,7 +189,7 @@ export class CompanyDocumentService {
     documentId: string,
     expected: number,
   ): Promise<CompanyDocumentResponse> {
-    const before = await this.lock(tx, documentId, expected);
+    const before = await this.lock(tx, actor, documentId, expected);
     if (before.state !== 'submitted') throw stateInvalid(undefined);
     return this.write(tx, actor, documentId, { state: 'archived' }, 'company_document.archived');
   }
@@ -201,7 +202,7 @@ export class CompanyDocumentService {
   ): Promise<{ documentId: string }> {
     return answeringRefusals(() =>
       this.database.withScope(companyScope(actor), async (tx) => {
-        const before = await this.lock(tx, documentId, expected);
+        const before = await this.lock(tx, actor, documentId, expected);
         if (before.state !== 'draft') throw stateInvalid(undefined);
         await tx
           .update(companyDocuments)
@@ -239,13 +240,19 @@ export class CompanyDocumentService {
     return found;
   }
 
-  private async lock(tx: TenantTransaction, documentId: string, expected: number): Promise<Row> {
+  private async lock(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    documentId: string,
+    expected: number,
+  ): Promise<Row> {
     const [row] = await tx
       .select()
       .from(companyDocuments)
       .where(and(eq(companyDocuments.id, documentId), isNull(companyDocuments.deletedAt)))
       .for('update');
     if (row === undefined) throw notFound();
+    await assertCompanyCurrent(tx, actor, row.companyOrgId);
     assertRowVersionMatches(expected, row.rowVersion);
     return row;
   }
@@ -255,6 +262,7 @@ export class CompanyDocumentService {
     actor: CompanyActor,
     values: Omit<typeof companyDocuments.$inferInsert, 'tenantId' | 'ownerOrgId'>,
   ): Promise<CompanyDocumentResponse> {
+    // A company that left is refused here by the database's holder rule.
     const [inserted] = await tx
       .insert(companyDocuments)
       .values({

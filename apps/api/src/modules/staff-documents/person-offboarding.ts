@@ -7,6 +7,7 @@ import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { CompanyActor } from './company-actor.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { answeringRefusals, lastDayNotAllowed } from './document-refusals.js';
 import { PersonRecordService, type PersonRow } from './person-record.service.js';
 import { personDocuments, personRecords } from './person.schema.js';
@@ -49,6 +50,7 @@ export class PersonOffboardingService {
         .where(eq(personRecords.id, personId))
         .for('update');
       if (before === undefined) throw notFound();
+      await assertCompanyCurrent(tx, actor, before.employerOrgId);
       assertRowVersionMatches(expected, before.rowVersion);
       this.requireLastDay(before, endOfServiceAt);
 
