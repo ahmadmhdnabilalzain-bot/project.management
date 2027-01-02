@@ -199,14 +199,14 @@ export function call(
   who: Person,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
-  options: { body?: object; version?: number } = {},
+  options: { body?: object; version?: number; key?: string } = {},
 ) {
   const browser = browsers.get(who);
   if (browser === undefined) throw new Error(`${who} is not signed in`);
   const headers = {
     'x-pm-csrf': '1',
     origin: ORIGIN,
-    ...(method === 'POST' ? { 'idempotency-key': `"${randomUUID()}"` } : {}),
+    ...(method === 'POST' ? { 'idempotency-key': `"${options.key ?? randomUUID()}"` } : {}),
     ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
   };
   return browser.request(method, url, method === 'GET' ? {} : headers, undefined, options.body);

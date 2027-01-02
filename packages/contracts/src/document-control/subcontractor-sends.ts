@@ -88,6 +88,19 @@ export const createSendBodySchema = z.strictObject({
 });
 export type CreateSendBody = z.infer<typeof createSendBodySchema>;
 
+/** Printing carries no contact, no line and no size limit: a person hands the pages over. */
+export const createPrintBodySchema = z.strictObject({
+  revisionNo: z.number().int().min(0),
+  attachmentIds: z.array(z.uuid()).min(1).max(SEND_FILES_MAX),
+});
+export type CreatePrintBody = z.infer<typeof createPrintBodySchema>;
+
+export const printSchema = z.object({
+  transmittalId: z.uuid(),
+  transmittalRef: z.string(),
+});
+export type Print = z.infer<typeof printSchema>;
+
 export const sentDocumentSchema = z.object({
   attachmentId: z.uuid(),
   kind: z.enum(SENT_DOCUMENT_KINDS),
@@ -107,6 +120,8 @@ export const sendSchema = z.object({
   state: z.enum(SEND_STATES),
   failureCode: z.enum(SEND_FAILURE_CODES).nullable(),
   sentByName: z.string(),
+  /** The transmittal of this send; null for what was sent before sends had one. */
+  transmittalRef: z.string().nullable(),
   createdAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
 });
@@ -219,5 +234,23 @@ export const createSendRoute = defineRoute({
     409: problem('The same key is in progress'),
     422: problem('The answer, the company, the contact or a file does not allow it'),
     429: problem('Too many sends in an hour'),
+  },
+});
+
+export const createPrintRoute = defineRoute({
+  operationId: 'printSubmittalForSubcontractor',
+  method: 'post',
+  path: '/v1/projects/{projectId}/submittals/{submittalId}/prints',
+  summary:
+    'Record that the documents of an answered revision are handed to its subcontractor on ' +
+    'paper. Needs `Idempotency-Key`.',
+  tags,
+  responses: {
+    201: { description: 'Recorded as a transmittal', schema: printSchema },
+    400: invalid,
+    403: forbidden,
+    404: hidden,
+    409: problem('The same key is in progress'),
+    422: problem('The answer, the company or a file does not allow it'),
   },
 });

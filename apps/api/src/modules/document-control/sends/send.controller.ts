@@ -6,6 +6,8 @@ import {
   createContactBodySchema,
   createContactRoute,
   createSendBodySchema,
+  createPrintBodySchema,
+  createPrintRoute,
   createSendRoute,
   listContactsRoute,
   listSendsRoute,
@@ -15,6 +17,8 @@ import {
   type Contact,
   type ContactList,
   type CreateContactBody,
+  type CreatePrintBody,
+  type Print,
   type CreateSendBody,
   type Send,
   type SendList,
@@ -154,5 +158,22 @@ export class SubcontractorSendController {
   ): Promise<Send> {
     const caller = callerOf(request, projectId);
     return answer(reply, await this.sends.send(caller, submittalId, body, { keyHeader }));
+  }
+
+  @Route(createPrintRoute)
+  @RequirePermission(
+    'submittal:send_subcontractor',
+    submittalRouteResource('submittal:send_subcontractor'),
+  )
+  async print(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('submittalId', idPipe) submittalId: string,
+    @Body(new ZodValidationPipe(createPrintBodySchema)) body: CreatePrintBody,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+  ): Promise<Print> {
+    const caller = callerOf(request, projectId);
+    return answer(reply, await this.sends.print(caller, submittalId, body, { keyHeader }));
   }
 }

@@ -569,6 +569,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         MoneyGuard,
         APP_CONFIG,
         CLOCK,
+        TransmittalIssuer,
       ],
       useFactory: (
         database: Database,
@@ -579,6 +580,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         moneyGuard: MoneyGuard,
         config: AppConfig,
         clock: Clock,
+        issuer: TransmittalIssuer,
       ) =>
         new SubcontractorSends({
           database,
@@ -588,6 +590,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           audit,
           outbox,
           moneyGuard,
+          issuer,
           addresses:
             config.contactSealing === null ? null : new ContactAddresses(config.contactSealing),
           now: () => clock.now(),

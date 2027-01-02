@@ -44,6 +44,7 @@ export interface IssuedForSheet {
   readonly purpose: TransmittalPurpose;
   readonly issuedAt: Date;
   readonly responseRequiredBy?: string | undefined;
+  readonly method?: 'platform' | 'email' | 'hand' | undefined;
   readonly items: readonly TransmittalItem[];
   readonly recipients: readonly TransmittalRecipient[];
 }
@@ -116,7 +117,7 @@ export class TransmittalSheets implements TransmittalSheetRequests {
         .filter((recipient) => recipient.kind === 'cc' && recipient !== first)
         .map((recipient) => nameOf(recipient.orgId)),
       subject: sheetLine(`${SUBJECTS[issued.purpose]}: ${items[0]?.title ?? ''}`, 200) ?? from,
-      method: 'platform',
+      method: issued.method ?? 'platform',
       purposes: [issued.purpose],
       items,
       issuedBy: await this.issuer(tx, issued),

@@ -17,6 +17,7 @@ import { projects } from '../../../platform/database/schema/projects.js';
 import { prvOwnerPolicies } from '../../../platform/database/schema/prv-policies.js';
 import { users } from '../../../platform/database/schema/users.js';
 import { leasedJobColumns } from '../../../platform/events/consumers/leased-job-store.js';
+import { transmittals } from '../transmittals/transmittal.schema.js';
 
 /**
  * What the main contractor sends to its subcontractors by email
@@ -122,6 +123,8 @@ export const submittalSends = pgTable(
     /** The line the sender wrote; never money. */
     note: text('note'),
     sentBy: uuid('sent_by').notNull(),
+    /** Null for what was sent before sends had transmittals. */
+    transmittalId: uuid('transmittal_id'),
     /** Set just before the message is offered to the mail server: from then its fate may be unknown. */
     handedAt: timestamp('handed_at', { withTimezone: true }),
     attempts: integer('attempts').notNull().default(0),
@@ -143,6 +146,11 @@ export const submittalSends = pgTable(
       name: 'submittal_sends_sent_by_fk',
       columns: [table.tenantId, table.sentBy],
       foreignColumns: [users.tenantId, users.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'submittal_sends_transmittal_fk',
+      columns: [table.tenantId, table.projectId, table.transmittalId],
+      foreignColumns: [transmittals.tenantId, transmittals.projectId, transmittals.id],
     }).onDelete('restrict'),
     unique('submittal_sends_scope_uq').on(table.tenantId, table.id),
     check(

@@ -4,6 +4,7 @@ import { sendMessage } from './send-message.js';
 const RLM = '\u200F';
 const message = sendMessage({
   projectName: 'Marina Tower',
+  transmittalRef: 'TR-0007',
   reference: 'MT-MAS-AR-014',
   titleEn: 'Lobby floor stone',
   titleAr: 'حجر أرضية الردهة',
@@ -39,6 +40,7 @@ describe('the words of the email', () => {
   it('use the English title where there is no Arabic one, and the other way round', () => {
     const onlyArabic = sendMessage({
       projectName: 'P',
+      transmittalRef: 'TR-0007',
       reference: 'R',
       titleEn: null,
       titleAr: 'عنوان',

@@ -4,7 +4,7 @@
  * The mail server and the file store are fakes; no address is real.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import type { Contact, Send, SubmittalDetail } from '@pm/contracts';
+import type { Contact, Print, Send, SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContactSealingConfig } from '../../src/config/mail-config.js';
 import { eraseRetiredContacts } from '../../src/modules/document-control/sends/contact-erasure.js';
@@ -733,5 +733,106 @@ describe('a mail server that stays away', () => {
       ['sent', null],
       ['suppressed', 'SEND_REPLACED'],
     ]);
+  });
+});
+
+const print = async (
+  id: string,
+  attachmentIds: string[],
+  who: Person = 'checker',
+  { key, asked }: { key?: string; asked?: number } = {},
+) => {
+  const revisionNo = asked ?? (await read('checker', id)).revisionNo;
+  return call(who, 'POST', `${BASE}/submittals/${id}/prints`, {
+    body: { revisionNo, attachmentIds },
+    ...(key === undefined ? {} : { key }),
+  });
+};
+
+/** What the register holds of one transmittal, and who was let read it. */
+async function registered(ref: string) {
+  const { rows } = await run<Record<string, unknown>>(
+    `select t.origin, t.purpose, t.state,
+       (select count(*)::int from transmittal_items i where i.transmittal_id = t.id) as items,
+       (select array_agg(r.org_id::text) from transmittal_recipients r
+         where r.transmittal_id = t.id) as recipients,
+       (select array_agg(r.delivered_at is not null) from transmittal_recipients r
+         where r.transmittal_id = t.id) as delivered,
+       (select array_agg(g.org_id::text || ' ' || g.grant_role) from record_party_grant g
+         where g.record_type = 'transmittal' and g.record_id = t.id) as grants,
+       (select s.content -> 'data' ->> 'method' from grt_document_render_snapshots s
+         where s.record_id = t.id) as method
+     from transmittals t where t.ref = $1`,
+    [ref],
+  );
+  return rows;
+}
+
+describe('the transmittal of what leaves', () => {
+  it('is written with each email, numbered in its subject, and read by the sender alone', async () => {
+    const contact = await confirmedContact('register@subcontractor.example.com');
+    const { id, sheet, stamp } = await answered();
+    const send = (
+      await sendIt(id, contact.id, [stamp.attachmentId, sheet.attachmentId])
+    ).json<Send>();
+    const ref = send.transmittalRef ?? '';
+
+    expect(await registered(ref)).toEqual([
+      {
+        origin: 'manual',
+        purpose: 'for_information',
+        state: 'issued',
+        items: 2,
+        recipients: [SUBCONTRACTOR],
+        // Nothing has arrived yet: the send says what became of the email.
+        delivered: [false],
+        // A company with no login is listed, and is given nothing to read.
+        grants: [`${IDS.contractor} originator`],
+        method: 'email',
+      },
+    ]);
+    serverAnswer = 'accepted';
+    await work(send.id);
+    expect(outbox.at(-1)?.subject.startsWith(`${ref} | `)).toBe(true);
+  });
+
+  it('records a hand-over on paper once, with no email', async () => {
+    const { id, sheet } = await answered();
+    const before = offered;
+    const key = randomUUID();
+
+    const first = await print(id, [sheet.attachmentId], 'checker', { key });
+    expect(first.statusCode, first.body).toBe(201);
+    const again = await print(id, [sheet.attachmentId], 'checker', { key });
+    expect(again.json()).toEqual(first.json());
+
+    const { transmittalRef } = first.json<Print>();
+    expect(await registered(transmittalRef)).toMatchObject([
+      { items: 1, recipients: [SUBCONTRACTOR], delivered: [true], method: 'hand' },
+    ]);
+    expect(await sendsOf(id)).toEqual([]);
+    expect(offered).toBe(before);
+    expect(await everythingWritten()).toContain('submittal.printed_for_subcontractor');
+  });
+
+  it('is not written where the rules of a send do not hold', async () => {
+    const early = await submittalForSubcontractor();
+    const { id, sheet } = await answered();
+    // Those a person's act wrote: submitting and returning write automatic ones of their own.
+    const byHand = `select count(*)::int as n from transmittals where origin = 'manual'`;
+    const count = async () => (await run<{ n: number }>(byHand)).rows[0]?.n;
+    const before = await count();
+
+    expect(code(await print(early, [randomUUID()]))).toBe('ANSWER_NOT_RETURNED');
+    expect(code(await print(id, [randomUUID()]))).toBe('FILE_NOT_SENDABLE');
+    for (const who of ['engineer', 'resident', 'developer'] as const) {
+      expect((await print(id, [sheet.attachmentId], who)).statusCode, who).toBe(403);
+    }
+    expect((await print(id, [sheet.attachmentId], 'rival')).statusCode).toBe(404);
+    await answeredAgain(id);
+    expect(code(await print(id, [sheet.attachmentId], 'checker', { asked: 1 }))).toBe(
+      'ANSWER_SUPERSEDED',
+    );
+    expect(await count()).toBe(before);
   });
 });
