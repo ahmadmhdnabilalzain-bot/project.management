@@ -35,7 +35,8 @@
     "progress": "Progress",
     "paymentClaims": "Payment claims",
     "setUp": "Set-up",
-    "deviations": "Deviations"
+    "deviations": "Deviations",
+    "eotClaims": "Time claims"
   },
   "projects": {
     "none": "No project selected",
@@ -75,7 +76,8 @@
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
     "paymentClaims": "Where each payment claim stands, and how late it is.",
-    "deviations": "Departures from the specification, and who accepted them."
+    "deviations": "Departures from the specification, and who accepted them.",
+    "eotClaims": "Claims for an extension of time, in days."
   },
   "partyType": {
     "developer": "Developer",
