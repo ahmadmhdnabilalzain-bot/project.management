@@ -8,5 +8,8 @@ export const tableClasses: AreaTableClasses = {
   document_type: 'TEN',
   person_document: 'PRV',
   person_record: 'PRV',
+  pro_case: 'PRV',
+  pro_case_event: 'PRV',
+  pro_case_item: 'PRV',
   staff_role: 'TEN',
 };

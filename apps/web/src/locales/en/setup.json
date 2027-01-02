@@ -38,6 +38,7 @@
     "organisation_admin": "Company administrator",
     "hr_officer": "HR officer",
     "timekeeper_hr": "Timekeeper",
+    "pro": "PRO",
     "none": "Member"
   },
   "actions": {
@@ -190,6 +191,7 @@
     "surveyor": "Surveyor",
     "storekeeper": "Storekeeper",
     "timekeeper_hr": "Timekeeper",
+    "pro": "PRO",
     "resident_engineer": "Resident engineer",
     "inspector": "Inspector",
     "lead_consultant_design_manager": "Design manager (lead consultant)",

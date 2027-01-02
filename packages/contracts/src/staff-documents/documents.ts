@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './reference.js';
+import { page, paging } from './paging.js';
 import {
   DOCUMENT_DOMAINS,
   DOCUMENT_STATES,
@@ -10,12 +10,6 @@ import {
 } from './vocabulary.js';
 
 /** Shapes of the routes of a company's own papers: people, their documents, company documents. */
-
-const paging = {
-  limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
-  cursor: z.string().min(1).max(300).optional(),
-};
-const page = z.object({ limit: z.int(), nextCursor: z.string().nullable() });
 
 const text = (max: number) =>
   z

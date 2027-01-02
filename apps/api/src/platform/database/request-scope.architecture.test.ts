@@ -80,6 +80,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/staff-documents/person-document-reveal.ts',
   'modules/staff-documents/person-document.service.ts',
   'modules/staff-documents/person-record.service.ts',
+  // A company's PRO cases: the same company scope, from the company guard.
+  'modules/staff-documents/pro/pro-case.service.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',

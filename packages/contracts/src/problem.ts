@@ -36,6 +36,9 @@ export const PROBLEM_CODES = {
   /** 422: nothing is added or changed for an offboarded person. */
   personOffboarded: 'PERSON_OFFBOARDED',
   /** 422: a last day of service in the future, before the first day on record or over a year back. */
+  proCaseStateInvalid: 'PRO_CASE_STATE_INVALID',
+  proRenewalMissing: 'PRO_RENEWAL_MISSING',
+  proRoleRequired: 'PRO_ROLE_REQUIRED',
   personLastDayNotAllowed: 'PERSON_LAST_DAY_NOT_ALLOWED',
   /** 422: a locked field of a document type, or deactivating a type a requirement still uses. */
   documentTypeLocked: 'DOCUMENT_TYPE_LOCKED',

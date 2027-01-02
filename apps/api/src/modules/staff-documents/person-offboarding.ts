@@ -11,6 +11,8 @@ import { assertCompanyCurrent } from './company-currency.js';
 import { answeringRefusals, lastDayNotAllowed } from './document-refusals.js';
 import { PersonRecordService, type PersonRow } from './person-record.service.js';
 import { personDocuments, personRecords } from './person.schema.js';
+import { ProCaseLog } from './pro/pro-case-log.js';
+import { proCases } from './pro/pro-case.schema.js';
 import { notFound } from './staff-documents.errors.js';
 
 /**
@@ -22,6 +24,7 @@ export class PersonOffboardingService {
   constructor(
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(PersonRecordService) private readonly people: PersonRecordService,
+    @Inject(ProCaseLog) private readonly cases: ProCaseLog,
     @InjectPinoLogger(PersonOffboardingService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -83,6 +86,7 @@ export class PersonOffboardingService {
         .returning();
       if (after === undefined) throw notFound();
 
+      await this.cancelCases(tx, actor, personId);
       for (const { id } of removed) await this.record(tx, actor, 'person_document.removed', id);
       for (const { id } of archived) await this.record(tx, actor, 'person_document.archived', id);
       await this.record(tx, actor, 'person_record.offboarded', personId);
@@ -92,6 +96,26 @@ export class PersonOffboardingService {
       );
       return this.people.answerOf(tx, actor, after);
     });
+  }
+
+  /** Nothing is renewed for somebody who left: their live PRO cases close. */
+  private async cancelCases(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    personId: string,
+  ): Promise<void> {
+    const cancelled = await tx
+      .update(proCases)
+      .set({
+        status: 'cancelled',
+        closedAt: this.audit.now(),
+        updatedAt: this.audit.now(),
+        updatedBy: actor.userId,
+        rowVersion: sql`${proCases.rowVersion} + 1`,
+      })
+      .where(and(eq(proCases.personId, personId), isNull(proCases.closedAt)))
+      .returning();
+    for (const row of cancelled) await this.cases.changed(tx, actor, row, 'status_changed');
   }
 
   /**

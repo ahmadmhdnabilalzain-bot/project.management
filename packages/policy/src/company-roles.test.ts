@@ -3,6 +3,7 @@ import {
   COMPANY_ROLE_IDS,
   companyRoleFitsParty,
   companyRolesFor,
+  COMPANY_APPOINTED_ROLE_IDS,
   COMPANY_ONLY_ROLE_IDS,
   COMPANY_STAFF_ROLE_IDS,
   decideCompany,
@@ -44,12 +45,14 @@ const NEVER: readonly Permission[] = [
 ];
 
 describe('company roles (RULINGS 15)', () => {
-  it('are a closed list: three of the company alone, and two that a seat can also hold', () => {
+  it('are a closed list: four of the company alone, and two that a seat can also hold', () => {
     expect(COMPANY_ONLY_ROLE_IDS).toEqual([
       'tenant_admin',
       'read_only_auditor',
       'organisation_admin',
+      'pro',
     ]);
+    expect(COMPANY_APPOINTED_ROLE_IDS).toEqual(['hr_officer', 'timekeeper_hr', 'pro']);
     expect(COMPANY_STAFF_ROLE_IDS).toEqual(['hr_officer', 'timekeeper_hr']);
     expect(COMPANY_ROLE_IDS).toEqual([...COMPANY_ONLY_ROLE_IDS, ...COMPANY_STAFF_ROLE_IDS]);
     expect(HOST_ONLY_COMPANY_ROLES).toEqual(['tenant_admin', 'read_only_auditor']);

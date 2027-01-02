@@ -21,6 +21,7 @@ export const COMPANY_ROLE_KEYS = [
   'tenant_admin',
   'read_only_auditor',
   'organisation_admin',
+  'pro',
   'hr_officer',
   'timekeeper_hr',
 ] as const;

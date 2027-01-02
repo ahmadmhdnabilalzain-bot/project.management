@@ -16,7 +16,8 @@ export interface CompanyCommand {
   readonly pathParams: Readonly<Record<string, string>>;
   /** What the fingerprint covers. It must hold no value that could be guessed back from a hash. */
   readonly body: unknown;
-  readonly status: 200 | 201;
+  /** Read after the work, so a command may answer 201 only when it made something. */
+  readonly status: 200 | 201 | (() => 200 | 201);
 }
 
 /**
@@ -52,7 +53,7 @@ export async function runOnce<T extends { readonly rowVersion: number }>(
       async (tx) => {
         const body = await work(tx);
         return {
-          status: command.status,
+          status: typeof command.status === 'function' ? command.status() : command.status,
           headers: {
             etag: formatRowVersionEtag(body.rowVersion),
             'content-type': 'application/json',

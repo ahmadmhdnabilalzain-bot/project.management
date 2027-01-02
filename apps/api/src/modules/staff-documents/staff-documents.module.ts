@@ -16,6 +16,10 @@ import { ComplianceSettingsService } from './compliance-settings.service.js';
 import { DocumentTypeService } from './document-type.service.js';
 import { RequirementController } from './requirement.controller.js';
 import { RequirementService } from './requirement.service.js';
+import { ProCaseController } from './pro/pro-case.controller.js';
+import { ProCaseLog } from './pro/pro-case-log.js';
+import { ProCaseShareService } from './pro/pro-case-share.service.js';
+import { ProCaseService } from './pro/pro-case.service.js';
 import { StaffRoleService } from './staff-role.service.js';
 
 /**
@@ -33,6 +37,7 @@ import { StaffRoleService } from './staff-role.service.js';
     PersonDocumentController,
     CompanyDocumentController,
     CompanyWatchController,
+    ProCaseController,
   ],
   providers: [
     ComplianceSettingsService,
@@ -45,6 +50,9 @@ import { StaffRoleService } from './staff-role.service.js';
     PersonOffboardingService,
     CompanyDocumentService,
     CompanyWatchService,
+    ProCaseLog,
+    ProCaseShareService,
+    ProCaseService,
   ],
 })
 export class StaffDocumentsModule {}

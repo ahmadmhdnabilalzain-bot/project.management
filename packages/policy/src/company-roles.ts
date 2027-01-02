@@ -11,6 +11,7 @@ export const COMPANY_ONLY_ROLE_IDS = [
   'tenant_admin',
   'read_only_auditor',
   'organisation_admin',
+  'pro',
 ] as const satisfies readonly RoleId[];
 
 /**
@@ -23,6 +24,16 @@ export const COMPANY_STAFF_ROLE_IDS = [
   'timekeeper_hr',
 ] as const satisfies readonly RoleId[];
 export type CompanyStaffRoleId = (typeof COMPANY_STAFF_ROLE_IDS)[number];
+
+/**
+ * What a company's administrator appoints and removes: the jobs with staff papers, and the PRO who
+ * renews them from head office (staff documents design 6.1). Taken away when a person leaves.
+ */
+export const COMPANY_APPOINTED_ROLE_IDS = [
+  ...COMPANY_STAFF_ROLE_IDS,
+  'pro',
+] as const satisfies readonly RoleId[];
+export type CompanyAppointedRoleId = (typeof COMPANY_APPOINTED_ROLE_IDS)[number];
 
 /** The roles a person can hold in a company, outside any project. A closed list. */
 export const COMPANY_ROLE_IDS = [...COMPANY_ONLY_ROLE_IDS, ...COMPANY_STAFF_ROLE_IDS] as const;

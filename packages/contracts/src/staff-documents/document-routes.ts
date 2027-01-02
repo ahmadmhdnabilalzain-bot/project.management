@@ -1,4 +1,5 @@
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { proCaseRoutes } from './pro-cases.js';
 import { defineRoute } from '../route-contract.js';
 import { z } from 'zod';
 import {
@@ -216,4 +217,5 @@ export const DOCUMENT_ROUTES = [
   ...Object.values(personRecordRoutes),
   ...Object.values(personDocumentRoutes),
   ...Object.values(companyDocumentRoutes),
+  ...Object.values(proCaseRoutes),
 ];
