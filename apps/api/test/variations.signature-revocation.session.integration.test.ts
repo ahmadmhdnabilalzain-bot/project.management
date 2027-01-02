@@ -44,6 +44,26 @@ async function representative() {
   return person;
 }
 
+/**
+ * Seats the person for another developer company, in the same role on the same project, so that only
+ * the company can stop them. A membership never moves, so they get a second one.
+ */
+async function movedToAnotherCompany(person: { readonly userId: string }): Promise<void> {
+  const elsewhere = await seatsOn(run, TENANT).seat(PROJECT, {
+    partyType: 'developer',
+    role: 'developer_representative',
+  });
+  await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+    TENANT,
+    person.userId,
+    elsewhere.organisationId,
+  ]);
+  await run(`update project_members set participant_id = $2 where user_id = $1`, [
+    person.userId,
+    elsewhere.participantId,
+  ]);
+}
+
 interface Signature extends RevokedSignature {
   readonly signer_user_id: string;
   readonly signer_org_id: string;
@@ -83,6 +103,10 @@ describe('revoking the signature of an approval', () => {
   it('needs a second person of the signer’s company, asking for the same reason', async () => {
     const signature = await approvedSignature();
     const [first, second] = [await representative(), await representative()];
+    // Asked first, then sat on the project for another company: that request counts no more.
+    const moved = await representative();
+    await statusOf(revoke(moved, signature.id, 'authority_withdrawn'));
+    await movedToAnotherCompany(moved);
 
     expect(await statusOf(revoke(first, signature.id, 'authority_withdrawn'))).toBe(
       'awaiting_second_person',
