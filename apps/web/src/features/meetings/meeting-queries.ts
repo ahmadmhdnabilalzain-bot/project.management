@@ -1,9 +1,11 @@
 import {
   addAgendaItemRoute,
+  assignActionNowRoute,
   cancelMeetingRoute,
   closeMeetingRoute,
   createMeetingSeriesRoute,
   endMeetingSeriesRoute,
+  getMeetingMinutesRoute,
   getMeetingRoute,
   issueAgendaRoute,
   listMeetingsRoute,
@@ -12,8 +14,10 @@ import {
   recordAttendanceRoute,
   rescheduleMeetingRoute,
   type AddAgendaItemRequest,
+  type AssignActionNowRequest,
   type CreateMeetingSeriesRequest,
   type MeetingListResponse,
+  type MeetingMinutesResponse,
   type MeetingPageResponse,
   type RecordAttendanceRequest,
   type RescheduleMeetingRequest,
@@ -68,10 +72,59 @@ export function useMeeting(scope: ProjectScope, projectId: string, meetingId: st
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
-export function useMeetingChoices(scope: ProjectScope, projectId: string) {
+/** What the caller may see and do with the minutes; read only once the meeting has begun. */
+export function useMeetingMinutes(
+  scope: ProjectScope,
+  projectId: string,
+  meetingId: string,
+  isBegun: boolean,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...meetingsKey(scope, projectId), meetingId, 'minutes'],
+    enabled: isBegun,
+    queryFn: async ({ signal }): Promise<MeetingMinutesResponse> => {
+      const { data, status } = await client.call(getMeetingMinutesRoute, {
+        signal,
+        params: { projectId, meetingId },
+      });
+      if (!('carriedActions' in data)) {
+        throw unexpectedAnswer(getMeetingMinutesRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/** One line assigned now. The same line on the same draft is sent under the same key. */
+export function useAssignNow(scope: ProjectScope, projectId: string, meetingId: string) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async ({
+      body,
+      draftVersion,
+    }: {
+      readonly body: AssignActionNowRequest;
+      readonly draftVersion: number;
+    }): Promise<void> => {
+      await client.call(assignActionNowRoute, {
+        params: { projectId, meetingId },
+        idempotencyKey: keyFor([body, meetingId, draftVersion]),
+        body,
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useMeetingChoices(scope: ProjectScope, projectId: string, isNeeded = true) {
   const client = useApiClient();
   return useQuery({
     queryKey: [...meetingsKey(scope, projectId), 'choices'],
+    enabled: isNeeded,
     queryFn: async ({ signal }) => {
       const { data, status } = await client.call(meetingChoicesRoute, {
         signal,

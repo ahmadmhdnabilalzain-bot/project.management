@@ -104,6 +104,8 @@ describe('route entries', () => {
       'home',
       'inspection',
       'meeting',
+      'meeting-action',
+      'meeting-actions',
       'meeting-series',
       'meetings',
       'org-chart',

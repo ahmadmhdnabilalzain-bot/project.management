@@ -137,5 +137,25 @@
   "refused": "Nothing was changed.",
   "dismiss": "Back",
   "create": "Create series",
-  "choicesError": "The list of companies could not be loaded"
+  "choicesError": "The list of companies could not be loaded",
+  "assign": {
+    "title": "Assigned in this meeting",
+    "empty": "Nothing has been assigned yet.",
+    "button": "Assign now",
+    "explain": "The company sees the action at once. The minutes confirm it when you issue them.",
+    "textEn": "Action in English",
+    "textAr": "Action in Arabic",
+    "company": "Company",
+    "choose": "Choose",
+    "person": "Person",
+    "anyone": "The company",
+    "due": "Due",
+    "check": "Check on",
+    "checkHint": "Left empty, it is checked on the day it is due.",
+    "textNeeded": "Write the action in English or Arabic.",
+    "companyNeeded": "Choose the company.",
+    "dueNeeded": "Choose the day it is due.",
+    "dueLine": "Due {{date}}",
+    "failed": "What was assigned could not be loaded"
+  }
 }

@@ -1,10 +1,12 @@
 import {
+  getMeetingMinutesRoute,
   getMeetingRoute,
   listMeetingsRoute,
   meetingChoicesRoute,
   type MeetingChoicesResponse,
   type MeetingListItem,
   type MeetingListResponse,
+  type MeetingMinutesResponse,
   type MeetingPageResponse,
   type RouteContract,
 } from '@pm/contracts';
@@ -95,9 +97,24 @@ export interface FakeMeetings {
   readonly page?: MeetingPageResponse | Error | (() => MeetingPageResponse);
   /** Answers commands, in the order they arrive. An error is thrown. */
   readonly commands?: readonly (Error | 'ok')[];
+  readonly minutes?: MeetingMinutesResponse | Error;
 }
 
-export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }: FakeMeetings) {
+/** The minutes of a meeting nobody has begun to write, as a person who may not write them sees. */
+const NO_MINUTES: MeetingMinutesResponse = {
+  meetingId: id('0a001'),
+  draft: null,
+  issued: null,
+  carriedActions: [],
+  actions: [],
+};
+
+export function fakeMeetings({
+  list = {},
+  page = meetingPage(),
+  commands = [],
+  minutes = NO_MINUTES,
+}: FakeMeetings) {
   const answers = [...commands];
   const read = () => (typeof page === 'function' ? page() : page);
   const call = vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
@@ -109,6 +126,10 @@ export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }:
           : ok({ items: [meetingItem()], nextCursor: null, canCreate: true, ...list });
       case getMeetingRoute.operationId:
         return page instanceof Error ? Promise.reject(page) : ok(read());
+      case getMeetingMinutesRoute.operationId:
+        return minutes instanceof Error ? Promise.reject(minutes) : ok(minutes);
+      case 'assignActionNow':
+        return ok(minutes);
       case meetingChoicesRoute.operationId:
         return ok(CHOICES);
       case 'createMeetingSeries':
