@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 20 of the 174 slices of release 1.**
+**Proven: 22 of the 174 slices of release 1.**
 
-**Rows:** 22 passed, 0 failed, 40 not proven.
+**Rows:** 24 passed, 0 failed, 38 not proven.
 
 ## How the product is run
 
@@ -54,9 +54,9 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-NTF2 | My work shows what waits, what is coming up with its date, and opens the record; English and Arabic at 390. Submittals are the only source seen in it; other modules are covered in their own rows | passed | `2b20d87c` | yes |
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` | - |
 | P-GRT | Grant service and architecture tests pass; the walk reads records through grants (submittals, claims, meetings) | not proven | `6c61d5f` | - |
-| P-CON | Client writes a main contract and a consultancy, the contractor a subcontract. What each party is sent, over the register and every record: client its two sums, contractor project manager and quantity surveyor their two, consultants, document controllers and site engineer none, a person without a seat sees no register. EN 1440. Left: AR and 390 with contracts on screen, contract parties and dates | not proven | `6c61d5f` | - |
+| P-CON | Client's finance role writes a main contract and a consultancy, the contractor's project manager a subcontract. Over the register and every record, EN at 1440 and AR at 390: client sees its two sums, contractor project manager and quantity surveyor their two, consultant, document controller and site engineer none, a company not on the project finds nothing. The value route answers the same parties and refuses the others (403). The completion date, set by the client, is read by all six; contractor and site engineer are refused. Parties show as set at creation; adding or removing one afterwards not tried | passed | 2b20d87c | yes |
 | P-PTY | Party catalogue and appointment tests pass; client, consultant, contractor and subcontractor created through the product | not proven | `6c61d5f` | - |
-| P-MG | The contract money wall holds in the answers of the routes (see P-CON). Left: money typed into free text | not proven | `6c61d5f` | - |
+| P-MG | The contract money wall holds (see P-CON). Amounts typed into text are refused (MONEY_IN_TEXT or validation), in English and Arabic: blocker title, description, edit, acknowledge, re-date, clear, escalate, reassign and cancel texts, contract title, completion date reason, minutes; the record is unchanged. '50k lux' is accepted. Text fields of other modules not tried one by one | passed | 2b20d87c | yes |
 | P-CAL | An operator adds a holiday with the command of the runbook (dry run, then execute) and removes it again; the meeting generated on that date is marked to move. Calendar unit tests pass | passed | `2b20d87c` | yes |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` | - |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` | - |
@@ -141,7 +141,7 @@ All corrected in `docs/runbooks/first-administrator.md` on this branch.
 | F-8 | Recorded: English free text on an Arabic page shows its full stop on the left. | Withdrawn: not a fault. On the live page the text is isolated and reads left to right, full stop at its end. |
 | F-9 | On a drawing outside a person's discipline, "Add a pin" is offered; saving is then refused with "does not exist, or you cannot see it". The refusal is the role's limit. | Fix in #657, not yet walked again. Seen on the package `5e973734`, now `main` `2b20d87c`. |
 | F-10 | A blocker can be raised against, or handed to, the client's company, whose people then read "Your company has to clear this" and have no button: no role of the client side holds the right to acknowledge or clear one (`docs/design/blocker-register.md`, BR-2). Both routes answer 403 to the client's representative. Only a hand-over or a withdrawal moves it on. | Decided by the leader: the holding company can always acknowledge and clear. Correction #678, not merged. |
-| F-11 | A drawing stays preliminary for ever: every revision is numbered `P01`, `P02`, also for a drawing of kind "issued for construction". `C01` (R-15, AC-16) cannot be reached: nothing on `main` sets the revision phase (`drawing-rules.ts`). | Not built. For the leader: when a drawing turns contract is a product rule, not a small correction. |
+| F-11 | A drawing stays preliminary for ever: every revision is numbered `P01`, `P02`, also for a drawing of kind "issued for construction". `C01` (R-15, AC-16) cannot be reached: nothing on `main` sets the revision phase (`drawing-rules.ts`). | Decided by the leader: "issued for construction" drawings count C01, C02; other design drawings turn contract by an action "issue for construction"; shop and as-built drawings stay in the P series. With its worker; M02-2a stays not proven until it is on `main` and walked. |
 
 ## Walk of the package `572b9ebf`
 
