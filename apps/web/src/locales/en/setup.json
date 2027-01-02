@@ -256,13 +256,13 @@
       "verb": "Suspend",
       "open": "Suspend {{company}}",
       "title": "Suspend {{company}}",
-      "body": "The company can change nothing on this project until you reinstate it. Its administrators are told, and can read your reason."
+      "body": "Every part this company holds on the project is suspended: it can change nothing here until you reinstate it. Its administrators are told, and can read your reason."
     },
     "reinstate": {
       "verb": "Reinstate",
       "open": "Reinstate {{company}}",
       "title": "Reinstate {{company}}",
-      "body": "The company can act on this project again. Its administrators are told, and can read your reason."
+      "body": "The parts that this suspension stopped come back. Its administrators are told, and can read your reason."
     }
   }
 }

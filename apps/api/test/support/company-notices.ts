@@ -7,6 +7,7 @@ import {
   companyInvitationRenewedNotification,
   companyReinstatedNotification,
   companySuspendedNotification,
+  describeAppointments,
   describeCompanies,
   projectSeatRemovedByHostNotification,
 } from '../../src/modules/tenancy/tenancy.notifications.js';
@@ -57,7 +58,10 @@ export async function deliverCompanyNotices(
     ]),
     describers: createRecordDescribers(
       ['organisation'],
-      [['organisation', describeCompanies(database)]],
+      [
+        ['organisation', describeCompanies(database)],
+        ['participant', describeAppointments(database)],
+      ],
     ),
     switches: switchesWithOff(),
     logger,

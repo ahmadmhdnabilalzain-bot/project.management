@@ -1,216 +1,32 @@
-import { randomUUID } from 'node:crypto';
 import type { Participation } from '@pm/contracts';
-import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fillInstallationLists } from '../src/installation-setup/installation-lists.js';
-import { inviteFirstAdministrator } from '../src/modules/tenancy/provisioning/first-administrator.js';
-import { UserService } from '../src/modules/tenancy/services/user.service.js';
-import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
 import {
-  Browser,
-  closeAuthApps,
-  ISSUER,
-  ORIGIN,
-  startAuthApp,
-  type StartedAuthApp,
-} from './support/auth-session-harness.js';
-import { deliverCompanyNotices } from './support/company-notices.js';
-import {
-  type EmptyInstallation,
-  type EmptyInstallations,
-  startEmptyInstallations,
-} from './support/empty-installation.js';
-import { createFakeLogger } from './support/tenancy-fakes.js';
-import { createUserService } from './support/user-linking.js';
+  admin,
+  host,
+  hostCompany,
+  secondClient,
+  builder,
+  get,
+  post,
+  made,
+  invited,
+  participantsOf,
+  appoint,
+  project,
+  suspension,
+  reinstatement,
+  listedAs,
+  statusOf,
+  auditOf,
+  eventsOf,
+  toldTo,
+  openInstallation,
+  closeInstallation,
+} from './support/participant-standing-fixture.js';
 
-/**
- * Suspending a company on a project and taking it back, through signed-in sessions. The host is a
- * consultancy, so the client is an appointed company and can be the last one on a project.
- */
-let installations: EmptyInstallations;
-let installation: EmptyInstallation;
-let app: StartedAuthApp;
-let admin: pg.Pool;
-
-interface Signed {
-  readonly browser: Browser;
-  readonly userId: string;
-}
-
-interface Company {
-  readonly id: string;
-  readonly administrator: Signed;
-}
-
-interface Appointed extends Company {
-  readonly participantId: string;
-}
-
-let host: Signed;
-let hostCompany: string;
-let client: Company;
-let secondClient: Company;
-let builder: Company;
-
-const rows = async (text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> =>
-  (await admin.query<Record<string, unknown>>(text, values)).rows;
-
-const headers = () => ({
-  'x-pm-csrf': '1',
-  origin: ORIGIN,
-  'idempotency-key': `"${randomUUID()}"`,
-});
-const get = (who: Signed, path: string) => who.browser.request('GET', `/api/v1${path}`);
-const post = (who: Signed, path: string, body: object = {}) =>
-  who.browser.request('POST', `/api/v1${path}`, headers(), undefined, body);
-
-async function made<T>(who: Signed, path: string, body: object = {}): Promise<T> {
-  const response = await post(who, path, body);
-  expect(response.statusCode, `${path} ${response.body}`).toBe(201);
-  return response.json<T>();
-}
-
-const address = () => `p${randomUUID().slice(0, 8)}@example.test`;
-
-async function signIn(token: string, email: string): Promise<Signed> {
-  const subject = randomUUID();
-  const user = await app.app
-    .get(UserService)
-    .acceptInvitation(
-      createVerifiedSignIn({ issuer: ISSUER, subject, verifiedAddress: email }),
-      token,
-    );
-  const browser = new Browser(app);
-  await browser.signIn(subject);
-  return { browser, userId: user.id };
-}
-
-async function invited(by: Signed, companyId: string, role?: string): Promise<Signed> {
-  const email = address();
-  const issued = await made<{ link: string }>(by, `/companies/${companyId}/invitations`, {
-    displayName: email.split('@')[0],
-    email,
-    ...(role === undefined ? {} : { companyRole: role }),
-  });
-  return signIn(issued.link.split('#')[1] ?? '', email);
-}
-
-async function company(name: string, partyType: string): Promise<Company> {
-  const { id } = await made<{ id: string }>(host, '/companies', {
-    legalNameEn: name,
-    partyTypes: [partyType],
-  });
-  return { id, administrator: await invited(host, id, 'organisation_admin') };
-}
-
-const participantsOf = (projectId: string) => `/project-register/${projectId}/participants`;
-
-async function appoint(projectId: string, who: Company, partyType: string): Promise<Appointed> {
-  const appointment = await made<Participation>(host, participantsOf(projectId), {
-    organisationId: who.id,
-    partyType,
-  });
-  expect(appointment.status).toBe('active');
-  return { ...who, participantId: appointment.participantId };
-}
-
-/** A project with the client and the contractor on it, and whoever else is asked for. */
-async function project() {
-  const { id } = await made<{ id: string }>(host, '/project-register', {
-    name: 'Tower',
-    code: `T${randomUUID().slice(0, 6).toUpperCase()}`,
-  });
-  const owner = await appoint(id, client, 'developer');
-  const contractor = await appoint(id, builder, 'main_contractor');
-  const listed = (await get(host, participantsOf(id))).json<{ data: Participation[] }>().data;
-  const hostParticipant = listed.find((one) => one.isHost)?.participantId ?? '';
-  return { id, owner, contractor, hostParticipant };
-}
-
-const suspension = (projectId: string, participantId: string) =>
-  `${participantsOf(projectId)}/${participantId}/suspension`;
-const reinstatement = (projectId: string, participantId: string) =>
-  `${participantsOf(projectId)}/${participantId}/reinstatement`;
-
-const listedAs = async (who: Signed, projectId: string, participantId: string) =>
-  (await get(who, participantsOf(projectId)))
-    .json<{ data: Participation[] }>()
-    .data.find((one) => one.participantId === participantId);
-
-const statusOf = async (participantId: string) =>
-  (await rows('select status from participants where id = $1', [participantId]))[0]?.['status'];
-
-const auditOf = async (participantId: string) =>
-  (
-    await rows(
-      `select action from audit_event
-        where record_id = $1 and action in ('participant.suspended', 'participant.reinstated')
-        order by seq`,
-      [participantId],
-    )
-  ).map((row) => row['action']);
-
-const eventsOf = async (participantId: string) =>
-  (
-    await rows(
-      'select event_type from outbox_event where aggregate_id = $1 order by occurred_at, id',
-      [participantId],
-    )
-  ).map((row) => row['event_type']);
-
-const toldTo = async (organisationId: string, typeKey: string) => {
-  await deliverCompanyNotices({ admin, database: installation.app }, organisationId);
-  return (
-    await rows(
-      'select recipient_user_id from notification where record_id = $1 and type_key = $2',
-      [organisationId, typeKey],
-    )
-  ).map((row) => row['recipient_user_id']);
-};
-
-beforeAll(async () => {
-  installations = await startEmptyInstallations();
-  installation = await installations.create();
-  admin = installation.admin;
-  const email = address();
-  const first = await inviteFirstAdministrator(
-    {
-      owner: installation.owner,
-      users: createUserService(installation.app, createFakeLogger().logger),
-    },
-    {
-      companyName: 'Host Consultants',
-      partyType: 'lead_consultant',
-      displayName: 'First Admin',
-      address: email,
-    },
-  );
-  hostCompany = first.organisationId;
-  await fillInstallationLists({
-    owner: installation.owner,
-    app: installation.app,
-    execute: true,
-    logger: createFakeLogger().logger,
-  });
-  app = await startAuthApp(
-    {
-      CRYPTO_KEY_PROVIDER: 'development',
-      CRYPTO_DEV_ROOT_KEY: Buffer.alloc(32, 9).toString('base64'),
-    },
-    undefined,
-    installation.app,
-  );
-  host = await signIn(first.token, email);
-  client = await company('Crown Estates', 'developer');
-  secondClient = await company('Harbour Estates', 'developer');
-  builder = await company('Gulf Build', 'main_contractor');
-});
-
-afterAll(async () => {
-  await closeAuthApps();
-  await installation.close();
-  await installations.stop();
-});
+/** Suspending a company on a project and taking it back, through signed-in sessions. */
+beforeAll(openInstallation);
+afterAll(closeInstallation);
 
 describe('suspending a company and taking it back', () => {
   let tower: Awaited<ReturnType<typeof project>>;

@@ -17,6 +17,7 @@ import {
   companyInvitationRenewedNotification,
   companyReinstatedNotification,
   companySuspendedNotification,
+  describeAppointments,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
@@ -89,6 +90,7 @@ export function notificationSources(
           'meeting',
           'meeting_series',
           'organisation',
+          'participant',
           'payment_claim',
           'rfi',
           ...onEngine,
@@ -97,6 +99,7 @@ export function notificationSources(
       [
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
+        ['participant', describeAppointments(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],

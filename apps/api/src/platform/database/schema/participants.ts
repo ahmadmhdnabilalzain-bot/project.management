@@ -75,6 +75,8 @@ export const participants = pgTable(
     status: text('status').notNull().default('invited'),
     /** Why the host last suspended the company or took it back. */
     statusReason: text('status_reason'),
+    /** Shared by the parts one suspension stopped, so that its end brings back exactly those. */
+    suspensionId: uuid('suspension_id'),
     invitedBy: uuid('invited_by'),
     contractReference: text('contract_reference'),
     /**
@@ -143,6 +145,10 @@ export const participants = pgTable(
     check(
       'participants_status_reason_not_blank',
       sql`${table.statusReason} is null or length(btrim(${table.statusReason})) > 0`,
+    ),
+    check(
+      'participants_suspension_only_while_suspended',
+      sql`${table.suspensionId} is null or ${table.status} = 'suspended'`,
     ),
     check('participants_party_type_valid', inList(table.partyType, PARTY_TYPES)),
     check('participants_access_mode_valid', inList(table.accessMode, ACCESS_MODES)),

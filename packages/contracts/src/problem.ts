@@ -72,6 +72,7 @@ export const PROBLEM_CODES = {
   /** 409: the company's administrator has not signed in yet. */
   notAccepted: 'NOT_ACCEPTED',
   hostCompanyStays: 'HOST_COMPANY_STAYS',
+  companySuspended: 'COMPANY_SUSPENDED',
   lastClientCompany: 'LAST_CLIENT_COMPANY',
   /** 403: a company that has an administrator invites and corrects its own (RULINGS 32). */
   companyDecidesItself: 'COMPANY_DECIDES_ITSELF',

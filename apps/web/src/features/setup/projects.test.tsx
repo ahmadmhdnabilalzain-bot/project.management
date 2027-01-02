@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import type { Participation } from '@pm/contracts';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { refusal, testUser } from '../../test/fake-api';
+import { refusal, TEST_ORGANISATION_ID, testUser } from '../../test/fake-api';
 import {
   company,
   fakeSetup,
@@ -266,11 +267,24 @@ describe('suspending a company and taking it back', () => {
     expect(await within(dialog).findByText(/only active client company/)).toBeVisible();
   });
 
-  it('offers it to the host administrator only, and never for the host', async () => {
-    const host = participation({ status: 'active', waitingFor: null, isHost: true });
-    await open(projectPage, fakeSetup({ participations: [host] }));
-    expect(await screen.findByRole('cell', { name: 'Gulf Build' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Suspend/ })).toBeNull();
+  it('never offers it for any part of the host company', async () => {
+    const part = (changes: Partial<Participation>) =>
+      participation({
+        organisationId: TEST_ORGANISATION_ID,
+        organisationName: 'Host Developments',
+        status: 'active',
+        waitingFor: null,
+        ...changes,
+      });
+    const parts = [
+      part({ participantId: '0190c7a1-0000-7000-8000-0000000000e4', isHost: true }),
+      part({ participantId: '0190c7a1-0000-7000-8000-0000000000e3', partyType: 'pmc' }),
+    ];
+    await open(projectPage, fakeSetup({ participations: [active, ...parts] }));
+
+    expect(await screen.findByRole('button', { name: 'Suspend Gulf Build' })).toBeVisible();
+    expect(screen.getAllByRole('cell', { name: 'Host Developments' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Suspend Host Developments' })).toBeNull();
   });
 
   it('offers no change to whoever may only read', async () => {

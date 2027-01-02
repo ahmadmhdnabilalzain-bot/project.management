@@ -9,11 +9,13 @@ import {
   participantSuspendedV1,
   projectSeatRemovedByHostV1,
 } from '@pm/contracts';
-import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   memberships,
   organisationMemberRoles,
   organisations,
+  participants,
+  projects,
   users,
 } from '../../platform/database/schema/index.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
@@ -159,10 +161,12 @@ const standingNotification = (
       });
       return found.map(({ userId }) => ({ userId, organisationId }));
     },
-    content: (event) => ({
-      record: { type: 'organisation', id: contract.payload.parse(event.payload).organisation_id },
-      params: {},
-    }),
+    // The appointment asked about, so that the notice can name its project.
+    content: (event) => {
+      const [participantId] = contract.payload.parse(event.payload).participant_ids;
+      if (participantId === undefined) throw new Error('A change of standing names its parts.');
+      return { record: { type: 'participant', id: participantId }, params: {} };
+    },
   });
 
 export const companySuspendedNotification = standingNotification(
@@ -202,6 +206,49 @@ export function describeCompanies(database: ScopedDatabase): DescribeRecords {
         dueDate: null,
         deepLink: `/companies/${organisationId}`,
       });
+      return shown;
+    });
+}
+
+/** An appointment is shown to the administrators of the appointed company, with its project. */
+export function describeAppointments(database: ScopedDatabase): DescribeRecords {
+  return async ({ tenantId, userId, organisationId, locale }, refs) =>
+    database.withTenant(tenantId, async (tx) => {
+      const shown = new Map<string, RecordPresentation>();
+      const [isAdministrator] = await administrators(tx, organisationId, { userId });
+      if (isAdministrator === undefined) return shown;
+      const found = await tx
+        .select({
+          id: participants.id,
+          status: participants.status,
+          projectName: projects.name,
+          name: organisations.legalNameEn,
+          nameAr: organisations.legalNameAr,
+        })
+        .from(participants)
+        .innerJoin(projects, eq(projects.id, participants.projectId))
+        .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+        .where(
+          and(
+            inArray(
+              participants.id,
+              refs.map((ref) => ref.id),
+            ),
+            eq(participants.organisationId, organisationId),
+            isNull(participants.deletedAt),
+          ),
+        );
+      for (const row of found) {
+        shown.set(row.id, {
+          typeLabel: TYPE_LABELS[locale],
+          reference: locale === 'ar' ? (row.nameAr ?? row.name) : row.name,
+          projectName: row.projectName,
+          title: row.projectName,
+          status: row.status,
+          dueDate: null,
+          deepLink: `/companies/${organisationId}`,
+        });
+      }
       return shown;
     });
 }

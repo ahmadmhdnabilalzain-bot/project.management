@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { participantReinstatedV1, participantSuspendedV1, type Participation } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
@@ -31,10 +32,26 @@ const STEPS = {
   },
 } as const;
 
+type Appointment = Awaited<ReturnType<ParticipantRepository['lockProject']>>[number];
+
+/** The appointment asked about, and the project's others. */
+interface Register {
+  readonly found: Appointment;
+  readonly appointments: readonly Appointment[];
+}
+
+/** One act on a company: the parts it changes, the one asked about first. */
+interface Act {
+  readonly step: keyof typeof STEPS;
+  readonly parts: readonly Appointment[];
+  readonly suspensionId: string | null;
+}
+
 /**
  * Suspends a company on a project and takes it back: the host's administrator only, with a
- * reason the company can read. A suspended company reads and changes nothing. The host company is
- * never suspended, and a project never loses its last client company this way.
+ * reason the company can read. A suspension stops every part the company holds, and its end brings
+ * back exactly those. The host company is never suspended, and a project never loses its last
+ * client company this way.
  */
 @Injectable()
 export class ParticipantStandingService {
@@ -55,8 +72,10 @@ export class ParticipantStandingService {
     change: Change,
   ): Promise<Participation> {
     requireHostAdmin(actor);
-    await this.requireMayLeaveWork(tx, change);
-    return this.move(tx, actor, 'suspend', change);
+    const register = await this.lockedRegister(tx, change);
+    await this.requireMayLeaveWork(tx, register);
+    const parts = partsOf(register, (one) => one.status === 'active');
+    return this.move(tx, actor, { step: 'suspend', parts, suspensionId: randomUUID() }, change);
   }
 
   async reinstateIn(
@@ -65,19 +84,30 @@ export class ParticipantStandingService {
     change: Change,
   ): Promise<Participation> {
     requireHostAdmin(actor);
-    await this.requireAppointment(tx, change);
-    return this.move(tx, actor, 'reinstate', change);
+    const register = await this.lockedRegister(tx, change);
+    const { suspensionId } = register.found;
+    // A part suspended by itself has no companions: what else is suspended stays so.
+    const parts = partsOf(
+      register,
+      (one) => suspensionId !== null && one.suspensionId === suspensionId,
+    );
+    return this.move(tx, actor, { step: 'reinstate', parts, suspensionId: null }, change);
   }
 
-  private async requireAppointment(tx: TenantTransaction, { projectId, participantId }: Change) {
+  private async lockedRegister(
+    tx: TenantTransaction,
+    { projectId, participantId }: Change,
+  ): Promise<Register> {
     const appointments = await this.appointments.lockProject(tx, projectId);
     const found = appointments.find((one) => one.id === participantId);
     if (found === undefined) throw new TenancyNotFoundError('Participant');
-    return { appointments, found };
+    return { found, appointments };
   }
 
-  private async requireMayLeaveWork(tx: TenantTransaction, change: Change): Promise<void> {
-    const { appointments, found } = await this.requireAppointment(tx, change);
+  private async requireMayLeaveWork(
+    tx: TenantTransaction,
+    { found, appointments }: Register,
+  ): Promise<void> {
     if (await this.members.isHostCompany(tx, found.organisationId)) {
       throw new TenancyRuleError(
         TENANCY_RULES.hostCompanyStays,
@@ -85,9 +115,11 @@ export class ParticipantStandingService {
       );
     }
     // The client is the developer: a PMC or a cost consultant works for it and does not stand in.
-    const isClient = (one: (typeof appointments)[number]) =>
-      one.partyType === 'developer' && one.status === 'active';
-    if (isClient(found) && !appointments.some((one) => one.id !== found.id && isClient(one))) {
+    const clients = appointments.filter(
+      (one) => one.partyType === 'developer' && one.status === 'active',
+    );
+    const isClient = (one: Appointment) => one.organisationId === found.organisationId;
+    if (clients.some(isClient) && clients.every(isClient)) {
       throw new TenancyRuleError(
         TENANCY_RULES.lastClientCompany,
         'This is the only active client company of the project. Appoint another one first.',
@@ -98,32 +130,59 @@ export class ParticipantStandingService {
   private async move(
     tx: TenantTransaction,
     actor: PeopleActor,
-    step: keyof typeof STEPS,
+    { step, parts, suspensionId }: Act,
     { projectId, participantId, reason }: Change,
   ): Promise<Participation> {
     const context = { tenantId: actor.tenantId, actorUserId: actor.userId };
-    const moved = await this.participants.transitionIn(tx, context, participantId, step, reason);
+    const standing = { reason, suspensionId };
+    // One after the other: the first is the one asked about, and refuses the act if it cannot move.
+    const moved = [];
+    for (const { id } of parts) {
+      const part = await this.participants.transitionIn(tx, context, id, step, standing);
+      await this.audit.record(tx, {
+        actorType: 'user',
+        actorId: actor.userId,
+        action: STEPS[step].audit,
+        recordType: 'participant',
+        recordId: id,
+        after: { projectId, status: part.status, reason },
+      });
+      moved.push(part);
+    }
+    const [asked] = moved;
+    const row = await this.setup.participation(tx, projectId, participantId);
+    if (asked === undefined || row === undefined) throw new TenancyNotFoundError('Participant');
     await this.outbox.emit(tx, STEPS[step].event, {
       projectId,
       aggregateId: participantId,
-      aggregateVersion: moved.version,
+      aggregateVersion: asked.version,
       actor: { type: 'user', id: actor.userId },
-      payload: { participant_id: participantId, organisation_id: moved.organisationId },
-    });
-    const row = await this.setup.participation(tx, projectId, participantId);
-    if (row === undefined) throw new TenancyNotFoundError('Participant');
-    await this.audit.record(tx, {
-      actorType: 'user',
-      actorId: actor.userId,
-      action: STEPS[step].audit,
-      recordType: 'participant',
-      recordId: participantId,
-      after: { projectId, status: moved.status, reason },
+      payload: {
+        organisation_id: asked.organisationId,
+        participant_ids: moved.map((part) => part.id),
+      },
     });
     this.logger.info(
-      { tenantId: actor.tenantId, actorUserId: actor.userId, projectId, participantId },
+      {
+        tenantId: actor.tenantId,
+        actorUserId: actor.userId,
+        projectId,
+        participantId,
+        parts: moved.length,
+      },
       STEPS[step].message,
     );
     return toParticipation(row, null);
   }
 }
+
+/** The appointment asked about, then the company's other parts that belong to the act. */
+const partsOf = (
+  { found, appointments }: Register,
+  belongs: (one: Appointment) => boolean,
+): Appointment[] => [
+  found,
+  ...appointments.filter(
+    (one) => one.id !== found.id && one.organisationId === found.organisationId && belongs(one),
+  ),
+];

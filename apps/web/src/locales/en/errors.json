@@ -224,6 +224,7 @@
     "LAST_ADMINISTRATOR": "This is the last administrator of the company who can sign in. Another one has to sign in first.",
     "OPEN_STEP_HELD_ALONE": "This person is the only one who can act on an open review step. Have it given to somebody else first.",
     "OWN_ROLE": "Nobody changes their own role. Ask another administrator.",
+    "COMPANY_SUSPENDED": "This company is suspended on the project. Reinstate it first.",
     "HOST_COMPANY_STAYS": "The host company cannot be suspended.",
     "LAST_CLIENT_COMPANY": "This is the only active client company of the project. Appoint another one first.",
     "NOT_ACCEPTED": "The company's administrator has not signed in yet.",

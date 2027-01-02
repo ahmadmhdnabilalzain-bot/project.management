@@ -36,10 +36,11 @@ const STATUS = {
   removed: { label: 'project.statusRemoved', tone: 'neutral' },
 } as const satisfies Record<Participation['status'], { label: string; tone: BadgeTone }>;
 
-/** What may be asked of an appointment. The host company is never suspended. */
-function stepFor(row: Participation): StandingStep | undefined {
+/** What may be asked of an appointment. No part of the host company is ever suspended. */
+function stepFor(row: Participation, hostCompanyId: string | undefined): StandingStep | undefined {
   if (row.status === 'suspended') return 'reinstate';
-  return row.status === 'active' && !row.isHost ? 'suspend' : undefined;
+  if (row.status !== 'active' || hostCompanyId === undefined) return undefined;
+  return row.organisationId === hostCompanyId ? undefined : 'suspend';
 }
 
 export function ProjectPage() {
@@ -144,7 +145,7 @@ function Participants({ projectId }: { readonly projectId: string }) {
             </Button>
           );
         }
-        const step = stepFor(row);
+        const step = stepFor(row, companies.data?.find((company) => company.isHost)?.id);
         return (
           step !== undefined && (
             <Button

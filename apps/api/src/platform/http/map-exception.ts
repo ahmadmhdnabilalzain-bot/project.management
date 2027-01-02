@@ -102,6 +102,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.openStepHeldAlone]: 'Open review step',
   [PROBLEM_CODES.ownRole]: 'Own role',
   [PROBLEM_CODES.hostCompanyStays]: 'Host Company Stays',
+  [PROBLEM_CODES.companySuspended]: 'Company Suspended',
   [PROBLEM_CODES.lastClientCompany]: 'Last Client Company',
   [PROBLEM_CODES.notAccepted]: 'Invitation not accepted',
   [PROBLEM_CODES.companyDecidesItself]: "The company's own to do",
