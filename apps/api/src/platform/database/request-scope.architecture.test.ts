@@ -90,6 +90,9 @@ const WITH_SCOPE_CALLERS = [
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
   // The specification index: party scope from the caller; who may write is `maintainers.ts`.
   'modules/document-control/baselines/baseline.service.ts',
+  // Required submittals: tenant, project and the principal's organisation. Row security then
+  // gives the book of a record only to a company that holds it.
+  'modules/document-control/required-submittals/required-submittal.service.ts',
   // Requirements of a system: tenant, project and the principal's organisation.
   'modules/document-control/requirements/requirement.service.ts',
   'modules/document-control/spec-sections/spec-section.controller.ts',
@@ -277,6 +280,9 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/baselines/baseline.service.ts',
+  // Required submittals: tenant, project and the principal's organisation. Row security then
+  // gives the book of a record only to a company that holds it.
+  'modules/document-control/required-submittals/required-submittal.service.ts',
   // Requirements of a system: tenant, project and the principal's organisation.
   'modules/document-control/requirements/requirement.service.ts',
   'modules/document-control/spec-sections/spec-section.controller.ts',
