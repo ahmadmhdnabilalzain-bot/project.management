@@ -42,6 +42,9 @@ memory above the worker's own, which is why a worker makes one export at a time 
 3. Add the id to `EXPORT_DATASETS` in `@pm/contracts` and wire it in `modules/export-datasets.ts`.
 4. Test through real sessions: each party, the refused ones, and what the file must not hold.
 
+A list may add lines above its rows (`notes`) and further sheets (`more`). One that does must name
+`formats: ['xlsx']`, because the PDF template prints neither.
+
 ## When an export fails
 
 `document_export_jobs.failure_code` says why.

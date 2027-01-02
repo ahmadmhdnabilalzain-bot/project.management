@@ -109,7 +109,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'A milestone is a dated point of the whole project, across every trade and area.',
   },
   progress_report: {
-    permissions: ['progress_report:view', 'progress_report:submit'],
+    permissions: ['progress_report:view', 'progress_report:submit', 'progress_report:export'],
     reason: 'A progress report is the sealed record of the whole project, across trades and areas.',
   },
   closeout_item: {

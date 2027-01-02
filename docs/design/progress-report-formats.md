@@ -74,7 +74,7 @@ what all of them may see: no subcontractor is named, and labour is counted by tr
 | Slice | What | Waits for |
 | --- | --- | --- |
 | M04-8a | Profile registry, field union, `identity` section in the freeze, `profileVersion` on the report, missing fields on the report's detail | M04-7a (freeze) |
-| M04-8b | XLSX of a frozen report: data set `progress_report` of the exports module (filter `reportId`), right `progress_report:export` | M04-8a, P-DOC2 |
+| M04-8b | XLSX of a frozen report: data set `progress-report` of the exports module (filter `reportId`), right `progress_report:export` | M04-8a, P-DOC2 |
 | M04-8c | Bilingual PDF and evidence pack, site sections included | M04-7a certification, ADR-0017 templates |
 | M04-8d | A client's own format, once one is supplied | The form |
 | M04-8e | The four site sections above, sealed by the freeze | M04-8a; the daily report sections of #494 |

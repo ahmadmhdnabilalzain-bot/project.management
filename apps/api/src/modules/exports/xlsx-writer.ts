@@ -5,6 +5,8 @@ import type { ExportCell, ExportColumnKind, ExportTable } from './export-table.j
 const MAX_CELL_LENGTH = 32_767;
 const MAX_SHEET_NAME = 31;
 const DATE_FORMAT = 'dd mmm yyyy';
+const PERCENT_FORMAT = '0.00%';
+const BASIS_POINTS = 10_000;
 const TEXT_FORMAT = '@';
 /** In characters of the default font. */
 const WIDTHS: Readonly<Record<ExportColumnKind, number>> = {
@@ -12,6 +14,7 @@ const WIDTHS: Readonly<Record<ExportColumnKind, number>> = {
   token: 24,
   date: 14,
   integer: 10,
+  percent: 12,
 };
 
 // What a spreadsheet may run as a formula: a leading sign, plain or full-width, also behind white
@@ -35,6 +38,9 @@ function fill(cell: ExcelJS.Cell, value: ExportCell, kind: ExportColumnKind): vo
     cell.numFmt = DATE_FORMAT;
   } else if (kind === 'integer') {
     cell.value = Number(value);
+  } else if (kind === 'percent') {
+    cell.value = Number(value) / BASIS_POINTS;
+    cell.numFmt = PERCENT_FORMAT;
   } else {
     // A string value is never a formula in the file; the format and the guard keep it so on edit.
     cell.value = textOf(String(value));
@@ -50,24 +56,33 @@ const sheetNameOf = (title: string): string =>
     .slice(0, MAX_SHEET_NAME)
     .trim() || 'Export';
 
-export async function writeXlsx(table: ExportTable, locale: ExportLocale): Promise<Uint8Array> {
-  const workbook = new ExcelJS.Workbook();
+function writeSheet(workbook: ExcelJS.Workbook, table: ExportTable, locale: ExportLocale): void {
+  const notes = table.notes ?? [];
+  const headerAt = notes.length + 1;
   const sheet = workbook.addWorksheet(sheetNameOf(table.title), {
-    views: [{ state: 'frozen', ySplit: 1, rightToLeft: locale === 'ar' }],
+    views: [{ state: 'frozen', ySplit: headerAt, rightToLeft: locale === 'ar' }],
   });
   sheet.columns = table.columns.map(({ kind }) => ({ width: WIDTHS[kind] }));
+  notes.forEach((note, index) => {
+    fill(sheet.getRow(index + 1).getCell(1), note, 'text');
+  });
 
-  const header = sheet.getRow(1);
+  const header = sheet.getRow(headerAt);
   table.columns.forEach((column, index) => {
     fill(header.getCell(index + 1), column.header, 'text');
   });
   header.font = { bold: true };
 
   table.rows.forEach((row, rowIndex) => {
-    const target = sheet.getRow(rowIndex + 2);
+    const target = sheet.getRow(headerAt + 1 + rowIndex);
     table.columns.forEach((column, index) => {
       fill(target.getCell(index + 1), row[index] ?? null, column.kind);
     });
   });
+}
+
+export async function writeXlsx(table: ExportTable, locale: ExportLocale): Promise<Uint8Array> {
+  const workbook = new ExcelJS.Workbook();
+  for (const sheet of [table, ...(table.more ?? [])]) writeSheet(workbook, sheet, locale);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }

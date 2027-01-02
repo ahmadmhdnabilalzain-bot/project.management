@@ -1,3 +1,4 @@
+import type { Principal, ResourceContext } from '@pm/policy';
 import { z } from 'zod';
 import { getRequestPrincipal, type ResourceResolver } from '../../../platform/authz/index.js';
 import { loadPlanParties } from '../plan.resource.js';
@@ -12,7 +13,15 @@ export const progressReportResource: ResourceResolver = async (request) => {
   const principal = getRequestPrincipal(request);
   const parsed = z.uuid().safeParse((request.params as { projectId?: unknown }).projectId);
   if (principal === undefined || !parsed.success) return undefined;
-  const parties = await loadPlanParties(principal.tenantId, parsed.data, principal.orgId);
+  return reportOf(principal, parsed.data);
+};
+
+/** The reports of a project as the policy sees them to `principal`; `undefined`: not found. */
+export async function reportOf(
+  principal: Principal,
+  projectId: string,
+): Promise<ResourceContext | undefined> {
+  const parties = await loadPlanParties(principal.tenantId, projectId, principal.orgId);
   if (!parties?.participates) return undefined;
   const isMain = parties.mainContractors.includes(principal.orgId);
   if (principal.partyType === 'contractor' && !isMain) return undefined;
@@ -22,9 +31,9 @@ export const progressReportResource: ResourceResolver = async (request) => {
   }
   return {
     tenantId: principal.tenantId,
-    projectId: parsed.data,
+    projectId,
     ownerOrgId: isMain ? principal.orgId : first,
     resourceType: 'progress_report',
     dimensions: 'none',
   };
-};
+}

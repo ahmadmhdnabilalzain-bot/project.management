@@ -202,6 +202,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress reports: tenant and project of the route the guard allowed, no party binding. The
   // freeze reads through it in a read-only snapshot; its tables are project scoped.
   'modules/progress/reports/report.service.ts',
+  'modules/progress/reports/report.detail.ts',
+  // The export's stage check runs in the scope of the person's seat.
+  'modules/progress/reports/report.export.ts',
   // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
   // system context without a party; all their tables are project scoped.
   'modules/progress/alerts/alert-evaluation.ts',

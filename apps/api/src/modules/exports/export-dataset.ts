@@ -2,7 +2,7 @@
  * What a module gives so that one of its lists can be exported. It answers with the same code its
  * screen is answered with, so a file never holds more than the person may see (ADR-0017 D7).
  */
-import type { ExportDatasetId, ExportLocale, ProductModuleId } from '@pm/contracts';
+import type { ExportDatasetId, ExportFormat, ExportLocale, ProductModuleId } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { ExportTable } from './export-table.js';
@@ -31,6 +31,8 @@ export interface ExportRows {
 export interface ExportDataset {
   readonly id: ExportDatasetId;
   readonly module: ProductModuleId;
+  /** The formats the list can be written in. Both, where it names none. */
+  readonly formats?: readonly ExportFormat[];
   /** `422` unless these are filters of the list. Asked before a job is made. */
   checkFilters(filters: ExportFilters): void;
   /** Refuses as the screen's route refuses. */

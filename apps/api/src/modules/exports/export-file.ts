@@ -42,7 +42,11 @@ async function writePdf(
         projectName: request.projectName,
         generatedOn: request.generatedOn,
         generatedBy: request.personName,
-        columns: table.columns,
+        // The page template knows no share; a dataset that has one offers XLSX only.
+        columns: table.columns.map(({ header, kind }) => ({
+          header,
+          kind: kind === 'percent' ? 'integer' : kind,
+        })),
         rows: table.rows.map((row) => row.map((cell) => (cell === null ? null : String(cell)))),
       },
     });
