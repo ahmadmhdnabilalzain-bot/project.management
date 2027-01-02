@@ -15,6 +15,8 @@ import { documentRenderRequestedV1 } from './documents/document-render-requested
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
 import { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 import { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
+import { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+import { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -76,6 +78,8 @@ export {
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,
 } from './progress/progress-alert.v1.js';
+export { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+export { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
@@ -151,6 +155,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentSendRequestedV1,
   documentTextRequestedV1,
   documentOcrRequestedV1,
+  secondFactorResetRequestedV1,
+  secondFactorRemovedV1,
   participantActivatedV1,
   meetingActionFlaggedV1,
   meetingActionChangedV1,
