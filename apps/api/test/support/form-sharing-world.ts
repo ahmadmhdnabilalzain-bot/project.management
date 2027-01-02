@@ -149,6 +149,10 @@ export async function whileHeld<T>(
     }
     await holder.query('commit');
     return await Promise.all(started);
+  } catch (error) {
+    // The connection goes back to the pool: it must not take the lock with it.
+    await holder.query('rollback');
+    throw error;
   } finally {
     holder.release();
   }

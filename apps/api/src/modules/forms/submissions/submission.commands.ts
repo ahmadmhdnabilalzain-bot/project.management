@@ -1,4 +1,8 @@
-/** The writes that carry an `Idempotency-Key`: each commits with its key. */
+/**
+ * The writes that carry an `Idempotency-Key`: each commits with its key. The key keeps only which
+ * form was written, never its answers: with their revisions they pass what a key may hold. A replay
+ * reads the form again, so it shows what the caller may read now.
+ */
 import type { FormSubmissionDetail } from '@pm/contracts';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -28,13 +32,14 @@ interface Write {
 export class SubmissionCommands {
   constructor(
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
-    private readonly submissions: Pick<SubmissionService, 'visible'>,
+    private readonly submissions: Pick<SubmissionService, 'get'>,
   ) {}
 
   async once(write: Write): Promise<SubmissionAnswer> {
     const key = parseIdempotencyKey(write.keyHeader, 'required');
     if (key === undefined) throw new Error('A required idempotency key is never absent.');
     const { principal, scope } = write.context;
+    let written: FormSubmissionDetail | undefined;
     const { response, replayed } = await this.idempotency.execute(
       {
         tenantId: principal.tenantId,
@@ -49,26 +54,26 @@ export class SubmissionCommands {
         }),
       },
       async (tx) => {
-        const body = await write.work(tx);
+        written = await write.work(tx);
         return {
           status: write.status,
-          headers: {
-            etag: formatRowVersionEtag(body.rowVersion),
-            'content-type': 'application/json',
-          },
-          body,
+          headers: { 'content-type': 'application/json' },
+          body: { id: written.id },
         };
       },
-      // A key outlives no permission: the stored answer is shown only to who may still read.
-      async (tx) => {
-        const id = write.pathParams['submissionId'];
-        if (id !== undefined) await this.submissions.visible(tx, write.context, id);
-      },
     );
+    const body = written ?? (await this.submissions.get(write.context, storedId(response.body)));
     return {
       status: response.status,
-      headers: replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
-      body: response.body as FormSubmissionDetail,
+      headers: {
+        ...response.headers,
+        etag: formatRowVersionEtag(body.rowVersion),
+        ...(replayed ? { 'idempotent-replayed': 'true' } : {}),
+      },
+      body,
     };
   }
 }
+
+/** Keys written before the answers were left out hold the whole form, which has the id too. */
+const storedId = (body: unknown): string => (body as { readonly id: string }).id;

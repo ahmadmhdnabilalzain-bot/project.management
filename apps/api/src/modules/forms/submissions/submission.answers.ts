@@ -26,6 +26,8 @@ export interface Answer {
   readonly path: readonly (string | number)[];
 }
 
+const isRow = (row: unknown): row is Answers => typeof row === 'object' && row !== null;
+
 /** Every given answer of a stored or checked document, repeating sections included. */
 export function eachAnswer(definition: FormDefinition, values: Answers): Answer[] {
   return definition.sections.flatMap((section) => {
@@ -37,9 +39,10 @@ export function eachAnswer(definition: FormDefinition, values: Answers): Answer[
     if (section.repeat === undefined) return read(values, ['values']);
     const rows = values[section.key];
     if (!Array.isArray(rows)) return [];
-    return (rows as Answers[]).flatMap((row) =>
-      read(row, ['values', section.key, String(row['rowId'])]),
-    );
+    // A request may name a row that is no object; the validator reports it, and it holds nothing.
+    return (rows as unknown[])
+      .filter(isRow)
+      .flatMap((row) => read(row, ['values', section.key, String(row['rowId'])]));
   });
 }
 

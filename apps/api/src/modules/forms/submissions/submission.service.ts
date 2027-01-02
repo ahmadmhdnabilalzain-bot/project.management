@@ -22,7 +22,7 @@ import { FORM_SERIES } from '../forms.numbering.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { may, mayAt } from './submission.access.js';
-import { asSeen, withPlaces } from './submission.sharing.js';
+import { asSeen, type SeenSubmission, withPlaces } from './submission.sharing.js';
 import { offeredForms } from './submission.offer.js';
 import type { SubmissionContent } from './submission.content.js';
 import { badReference, locked, notAllowed, submissionNotFound } from './submission.errors.js';
@@ -135,8 +135,8 @@ export class SubmissionService {
 
   async get(context: SubmissionContext, id: string): Promise<FormSubmissionDetail> {
     return this.dependencies.database.withScope(context.scope, async (tx) => {
-      const row = await this.visible(tx, context, id);
-      return this.detail(tx, context.principal, row);
+      const { row, revisions } = await this.seen(tx, context, id);
+      return this.detail(tx, context.principal, row, revisions);
     });
   }
 
@@ -144,8 +144,9 @@ export class SubmissionService {
     tx: TenantTransaction,
     principal: Principal,
     row: SubmissionListRow,
+    checked?: SeenSubmission['revisions'],
   ): Promise<FormSubmissionDetail> {
-    const revisions = await this.dependencies.repository.revisions(tx, row.id);
+    const revisions = checked ?? (await this.dependencies.repository.revisions(tx, row.id));
     return toDetail(row, revisions, principal);
   }
 
@@ -224,10 +225,19 @@ export class SubmissionService {
   /** Read and allowed to view; otherwise the same answer as for a form that does not exist. */
   async visible(
     tx: TenantTransaction,
-    { principal, projectId }: SubmissionContext,
+    context: SubmissionContext,
     id: string,
     options?: { readonly lock?: boolean },
   ): Promise<SubmissionListRow> {
+    return (await this.seen(tx, context, id, options)).row;
+  }
+
+  private async seen(
+    tx: TenantTransaction,
+    { principal, projectId }: SubmissionContext,
+    id: string,
+    options?: { readonly lock?: boolean },
+  ): Promise<SeenSubmission> {
     const { repository } = this.dependencies;
     const seen = await asSeen(tx, repository, projectId, id, options);
     if (
@@ -236,8 +246,7 @@ export class SubmissionService {
     ) {
       throw submissionNotFound();
     }
-    const { row } = seen;
-    return row;
+    return seen;
   }
 
   /** Locked for a change the caller may make, and still the version they were looking at. */
