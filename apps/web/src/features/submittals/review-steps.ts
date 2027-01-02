@@ -11,6 +11,11 @@ const STEP_STATES: Record<SubmittalReviewStep['status'], StepState | undefined> 
   cancelled: undefined,
 };
 
+const APPROVED_STATES: ReadonlySet<SubmittalResponse['state']> = new Set([
+  'approved',
+  'approved_with_comments',
+]);
+
 export interface StripWords {
   readonly draft: string;
   readonly closed: string;
@@ -20,7 +25,7 @@ export interface StripWords {
 
 /** Draft, the steps of the current round in order, and Closed. A step names a company, never a person. */
 export function reviewStrip(
-  submittal: Pick<SubmittalResponse, 'state' | 'workMayProceed' | 'reviewSteps'>,
+  submittal: Pick<SubmittalResponse, 'state' | 'reviewSteps'>,
   words: StripWords,
   now: Date,
 ): readonly ReviewStep[] {
@@ -48,6 +53,11 @@ export function reviewStrip(
   return [
     { id: 'draft', name: words.draft, state: submittal.state === 'draft' ? 'current' : 'done' },
     ...reviews,
-    { id: 'closed', name: words.closed, state: submittal.workMayProceed ? 'current' : 'waiting' },
+    // Not "work may proceed": that stays true while an approved sample is under revision.
+    {
+      id: 'closed',
+      name: words.closed,
+      state: APPROVED_STATES.has(submittal.state) ? 'current' : 'waiting',
+    },
   ];
 }

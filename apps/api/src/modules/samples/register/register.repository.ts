@@ -78,7 +78,6 @@ export const attributesOf = (
 
 /** Reads and writes the register. Row security keeps it inside the tenant and project. */
 export class RegisterRepository {
-  /** The newest approved revision the caller can read, or null. */
   async latestRejectedRevision(tx: TenantTransaction, submittalId: string): Promise<string | null> {
     const [row] = await tx
       .select({ id: submittalRevisions.id })
@@ -94,6 +93,7 @@ export class RegisterRepository {
     return row?.id ?? null;
   }
 
+  /** The newest approved revision the caller can read, or null. */
   async approvedRevision(
     tx: TenantTransaction,
     submittalId: string,

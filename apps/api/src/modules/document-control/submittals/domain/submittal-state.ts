@@ -104,6 +104,16 @@ export function workMayProceed(state: SubmittalState): boolean {
   return state === 'approved' || state === 'approved_with_comments';
 }
 
+/**
+ * For a submittal that is revised after approval: the last answer that decides still approves.
+ * A revision in draft, in review or sent back leaves the earlier approval standing; a rejection
+ * ends it. States are newest first.
+ */
+export function approvalStands(states: readonly SubmittalState[]): boolean {
+  const decisive = states.find((state) => state === 'rejected' || workMayProceed(state));
+  return decisive !== undefined && workMayProceed(decisive);
+}
+
 /** Codes B, C and D need a comment: the engine's own list, so that no screen promises otherwise. */
 export function commentRequired(outcome: WorkflowDecisionOutcome): boolean {
   return COMMENT_REQUIRED_OUTCOMES.includes(outcome);
