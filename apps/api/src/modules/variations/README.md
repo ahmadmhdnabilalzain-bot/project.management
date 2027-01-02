@@ -33,9 +33,7 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
   `APPROVAL_DELEGATION_UNAVAILABLE`. Once a variation can be signed it will let the consultant sign
   within the authority the employer delegates, on the employer's rule, with no amount in any
   answer. `domain/owner-rule.ts` holds that rule.
-- The owner's step needs a signature and fails closed. Signing a variation
-  waits for the signature evidence tables of records read by every party, so on
-  a real server the owner's step cannot be completed yet.
+- The owner's step needs a signature and fails closed without one.
 - Only `approval/variation.workflow.ts` moves the status after a submission.
   The database refuses the other moves (triggers `variations_keep_history` and
   `variations_guard_review`).
@@ -93,8 +91,7 @@ step (`deviation.chain_restarted`).
   mirrored into `deviation_owner_rules`, which only the parties of the contract read.
 - A deviation follows the same policy switch as a variation. Delegation cannot be set through
   the API today, so the consultant's acceptance alone is reachable only on a stored row.
-- The owner's step needs a signature that cannot be made yet, so such a deviation
-  stays at `awaiting_owner`.
+- The owner's step needs a signature (below).
 - Conversion to a variation, closing, conditions of an acceptance and baseline
   links are not built. `closingBlock` is the closing rule, tested and not yet called.
 
@@ -119,6 +116,8 @@ clarification pause wait for the engine work (P-ENG2).
 
 ## The owner's signature
 
-The owner step asks for a signature. `variation.signing.ts` says what it stands
-for: the record and the quoted price. The price goes with `signing_salt` into
-the private part of the evidence; other companies read the hash only.
+The owner step asks for a signature. `variation.signing.ts` and
+`deviation/deviation.signing.ts` say what it stands for: the record, with the
+quoted price of a variation or the cost of a deviation. The money goes with
+`signing_salt` into the private part of the evidence; other companies read the
+hash only. Both are read by the companies `approval/reads-approval.ts` names.

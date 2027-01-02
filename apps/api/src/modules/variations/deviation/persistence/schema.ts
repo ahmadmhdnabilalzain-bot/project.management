@@ -164,6 +164,8 @@ export const deviationCommercial = pgTable(
     costImpactMinor: bigint('cost_impact_minor', { mode: 'bigint' }).notNull(),
     contractorShareMinor: bigint('contractor_share_minor', { mode: 'bigint' }),
     notes: text('notes').notNull().default(''),
+    /** Hashed with the cost when the owner signs, so that the hash gives no amount away. */
+    signingSalt: uuid('signing_salt').notNull().defaultRandom(),
     updatedByParticipantId: uuid('updated_by_participant_id').notNull(),
     updatedAt: createdAt('updated_at'),
     rowVersion: integer('row_version').notNull().default(1),
