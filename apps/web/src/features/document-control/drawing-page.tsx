@@ -19,12 +19,13 @@ import { useDrawingText } from './drawing-text';
 import { combineLayers } from './combine-layers';
 import { NotesCard } from './notes/notes-card';
 import { NotesProvider } from './notes/notes-provider';
-import { useNoteLayer } from './notes/use-note-layer';
+import { NotedSheet } from './noted-sheet';
 import { PinsCard } from './pins/pins-card';
 import { usePins } from './pins/use-pins';
+import { StampsCard } from './stamps/stamps-card';
+import { useStamps } from './stamps/use-stamps';
 import { revisionState, revisionTone } from './revision-state';
 import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
-import { SheetPanel, type SheetPanelProps } from './sheet-panel';
 import { Statement } from './sheet-statement';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
@@ -82,6 +83,12 @@ function Drawing({
     scope: user,
     projectId,
     drawing,
+    revision: isUnmade ? undefined : revision,
+  });
+  const stamps = useStamps({
+    scope: user,
+    projectId,
+    drawingId: drawing.id,
     revision: isUnmade ? undefined : revision,
   });
   // The register is open to the whole project; a revision is open only to those it was granted to.
@@ -195,7 +202,7 @@ function Drawing({
                 projectId={projectId}
                 drawing={drawing}
                 revision={revision}
-                layer={pins.layer}
+                layer={combineLayers(stamps.layer, pins.layer)}
               />
             ) : (
               // One message, with who to ask, where the sheet would be.
@@ -213,19 +220,14 @@ function Drawing({
               <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
             )}
             <NotesCard />
-            <PinsCard pins={pins} />
+            <StampsCard stamps={stamps} isBusy={pins.isPlacing} />
+            <PinsCard pins={stamps.isPlacing ? { ...pins, mayAdd: false } : pins} />
             <Details drawing={drawing} />
           </div>
         </div>
       </NotesProvider>
     </>
   );
-}
-
-/** The sheet with what lies on it: the notes, and the pins above them. */
-function NotedSheet({ layer: pins, ...sheet }: SheetPanelProps) {
-  const notes = useNoteLayer();
-  return <SheetPanel {...sheet} layer={combineLayers(notes, pins)} />;
 }
 
 /** A refusal is how the project works, not a failure: it is stated, not alarmed. */

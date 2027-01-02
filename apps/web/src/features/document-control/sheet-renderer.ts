@@ -25,6 +25,8 @@ const assets = (folder: string): string =>
 /** What a page was drawn as: its size on screen, and whether it is as sharp as the screen. */
 export interface DrawnPage extends Size {
   readonly isSharp: boolean;
+  /** The page's own size, in points: what a thing of a printed size is measured against. */
+  readonly natural: Size;
 }
 
 export interface SheetRender<Result> {
@@ -203,7 +205,7 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
         const height = Math.floor((cssWidth * natural.height) / natural.width);
         const size = { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
         canvas.style.width = `${String(width)}px`;
-        const result = { width, height, isSharp };
+        const result = { width, height, isSharp, natural };
         if (finished.get(canvas) === drawingKey(number, size)) return { canvas, result };
         canvas.width = size.width;
         canvas.height = size.height;

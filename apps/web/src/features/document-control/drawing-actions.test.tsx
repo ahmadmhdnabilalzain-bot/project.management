@@ -4,6 +4,7 @@ import {
   getDrawingRoute,
   listAttachmentsRoute,
   listDrawingNotesRoute,
+  listDrawingStampsRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   publishRevisionRoute,
@@ -71,6 +72,9 @@ function fakeServer(
       case getDrawingRoute.operationId:
         return ok(shown);
       // The page asks for notes too; this story has none.
+      // A sheet here has no stamp and takes none.
+      case listDrawingStampsRoute.operationId:
+        return Promise.resolve({ status: 200, data: { items: [], mine: [] } });
       case listDrawingNotesRoute.operationId:
         return ok({
           revisionId: shown.revisions[0]?.id,

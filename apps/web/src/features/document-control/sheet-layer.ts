@@ -8,6 +8,8 @@ export interface SheetPageBox {
   readonly number: number;
   /** Width over height of the page as displayed. */
   readonly aspect: number;
+  /** The page's own size, in points, as displayed. */
+  readonly points: { readonly width: number; readonly height: number };
 }
 
 /** A place on a page, as fractions from its top left. */
