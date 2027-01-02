@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { type Mock, vi } from 'vitest';
 import type { DeviceCaller } from '../../src/modules/attendance-devices/attendance-device.model.js';
-import type { EnrolDeviceRequest } from '../../src/modules/attendance-devices/attendance-device.contract.js';
+import type { EnrolDeviceRequest } from '@pm/contracts';
 import { DrizzleAttendanceDeviceRepository } from '../../src/modules/attendance-devices/attendance-device.repository.js';
 import { AttendanceDeviceService } from '../../src/modules/attendance-devices/attendance-device.service.js';
 import { AttendanceIngestService } from '../../src/modules/attendance-devices/attendance-ingest.service.js';

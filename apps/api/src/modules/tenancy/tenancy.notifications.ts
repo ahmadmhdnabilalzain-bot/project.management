@@ -5,13 +5,17 @@
 import {
   companyAdministratorInvitedV1,
   companyInvitationRenewedV1,
+  participantReinstatedV1,
+  participantSuspendedV1,
   projectSeatRemovedByHostV1,
 } from '@pm/contracts';
-import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   memberships,
   organisationMemberRoles,
   organisations,
+  participants,
+  projects,
   users,
 } from '../../platform/database/schema/index.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
@@ -134,6 +138,51 @@ export const companyInvitationRenewedNotification = defineNotificationType({
   }),
 });
 
+/** The host suspended the company on a project, or took it back. The reason is on the project. */
+const standingNotification = (
+  typeKey: string,
+  contract: typeof participantSuspendedV1 | typeof participantReinstatedV1,
+  en: string,
+  ar: string,
+) =>
+  defineNotificationType({
+    typeKey,
+    class: 'outcome',
+    urgency: 'normal',
+    eventName: contract.type,
+    params: {},
+    messages: { en: { title: en }, ar: { title: ar } },
+    reason: 'company_administrator',
+    recipients: async ({ tx, event }) => {
+      const { organisation_id: organisationId } = contract.payload.parse(event.payload);
+      const actor = event.envelope.actor.id;
+      const found = await administrators(tx, organisationId, {
+        not: actor === null ? [] : [actor],
+      });
+      return found.map(({ userId }) => ({ userId, organisationId }));
+    },
+    // The appointment asked about, so that the notice can name its project.
+    content: (event) => {
+      const [participantId] = contract.payload.parse(event.payload).participant_ids;
+      if (participantId === undefined) throw new Error('A change of standing names its parts.');
+      return { record: { type: 'participant', id: participantId }, params: {} };
+    },
+  });
+
+export const companySuspendedNotification = standingNotification(
+  'tenancy.company_suspended',
+  participantSuspendedV1,
+  'The host suspended your company on a project',
+  'أوقفت الجهة المضيفة شركتكم في أحد المشاريع',
+);
+
+export const companyReinstatedNotification = standingNotification(
+  'tenancy.company_reinstated',
+  participantReinstatedV1,
+  'The host reinstated your company on a project',
+  'أعادت الجهة المضيفة تفعيل شركتكم في أحد المشاريع',
+);
+
 /** A company is shown to its own administrators only. */
 export function describeCompanies(database: ScopedDatabase): DescribeRecords {
   return async ({ tenantId, userId, organisationId, locale }, refs) =>
@@ -157,6 +206,49 @@ export function describeCompanies(database: ScopedDatabase): DescribeRecords {
         dueDate: null,
         deepLink: `/companies/${organisationId}`,
       });
+      return shown;
+    });
+}
+
+/** An appointment is shown to the administrators of the appointed company, with its project. */
+export function describeAppointments(database: ScopedDatabase): DescribeRecords {
+  return async ({ tenantId, userId, organisationId, locale }, refs) =>
+    database.withTenant(tenantId, async (tx) => {
+      const shown = new Map<string, RecordPresentation>();
+      const [isAdministrator] = await administrators(tx, organisationId, { userId });
+      if (isAdministrator === undefined) return shown;
+      const found = await tx
+        .select({
+          id: participants.id,
+          status: participants.status,
+          projectName: projects.name,
+          name: organisations.legalNameEn,
+          nameAr: organisations.legalNameAr,
+        })
+        .from(participants)
+        .innerJoin(projects, eq(projects.id, participants.projectId))
+        .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+        .where(
+          and(
+            inArray(
+              participants.id,
+              refs.map((ref) => ref.id),
+            ),
+            eq(participants.organisationId, organisationId),
+            isNull(participants.deletedAt),
+          ),
+        );
+      for (const row of found) {
+        shown.set(row.id, {
+          typeLabel: TYPE_LABELS[locale],
+          reference: locale === 'ar' ? (row.nameAr ?? row.name) : row.name,
+          projectName: row.projectName,
+          title: row.projectName,
+          status: row.status,
+          dueDate: null,
+          deepLink: `/companies/${organisationId}`,
+        });
+      }
       return shown;
     });
 }

@@ -29,7 +29,7 @@ import {
   PERSON_STATUSES,
   PERSON_SUBJECT_KINDS,
   RESIDENCY_REGIMES,
-} from './vocabulary.js';
+} from '@pm/contracts';
 
 /**
  * A person's compliance record and documents (design `docs/design/staff-and-company-documents.md`
@@ -105,10 +105,10 @@ export const personRecords = pgTable(
     ),
     uniqueIndex('person_record_user_unique')
       .on(table.tenantId, table.ownerOrgId, table.userId)
-      .where(sql`${table.userId} is not null`),
+      .where(sql`${table.userId} is not null and ${table.status} <> 'offboarded'`),
     uniqueIndex('person_record_worker_unique')
       .on(table.tenantId, table.ownerOrgId, table.workerId)
-      .where(sql`${table.workerId} is not null`),
+      .where(sql`${table.workerId} is not null and ${table.status} <> 'offboarded'`),
     foreignKey({
       name: 'person_record_owner_fk',
       columns: [table.tenantId, table.ownerOrgId],

@@ -19,6 +19,12 @@ import { DeviationCostController } from './deviation/deviation-cost.controller.j
 import { DeviationCostService } from './deviation/deviation-cost.service.js';
 import { DeviationController } from './deviation/deviation.controller.js';
 import { DeviationService } from './deviation/deviation.service.js';
+import { deviationRegistration } from './deviation/deviation.registration.js';
+import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
+import { DeviationWorkflow } from './deviation/deviation.workflow.js';
+import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -32,10 +38,11 @@ import { allows, VariationDecisions } from './variation.decisions.js';
 import { VariationReads } from './variation.reads.js';
 import { VariationRecords } from './variation.records.js';
 import { VariationService } from './variation.service.js';
+import { variationSigningSource } from './variation.signing.js';
 
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
-  imports: [IdempotencyModule, WorkflowModule],
+  imports: [IdempotencyModule, SigningModule, WorkflowModule],
   controllers: [
     VariationController,
     VariationMoneyController,
@@ -117,18 +124,45 @@ import { VariationService } from './variation.service.js';
     },
     {
       provide: DeviationService,
-      inject: [VariationDecisions, VariationRecords, MoneyGuard],
+      inject: [VariationDecisions, VariationRecords, MoneyGuard, WorkflowEngineService],
       useFactory: (
         decisions: VariationDecisions,
         records: VariationRecords,
         moneyGuard: MoneyGuard,
-      ) => new DeviationService({ decisions, records, moneyGuard }),
+        engine: WorkflowEngineService,
+      ) => new DeviationService({ decisions, records, moneyGuard, engine }),
+    },
+    {
+      provide: DeviationAssessmentService,
+      inject: [
+        DeviationService,
+        VariationRecords,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+      ],
+      useFactory: (
+        register: DeviationService,
+        records: VariationRecords,
+        moneyGuard: MoneyGuard,
+        numbering: NumberingService,
+        engine: WorkflowEngineService,
+      ) => new DeviationAssessmentService({ register, records, moneyGuard, numbering, engine }),
+    },
+    {
+      provide: DeviationWorkflow,
+      inject: [VariationReviewers, VariationRecords],
+      useFactory: (reviewers: VariationReviewers, records: VariationRecords) =>
+        new DeviationWorkflow(reviewers, records, systemClock),
     },
     {
       provide: DeviationCostService,
-      inject: [VariationDecisions, VariationRecords],
-      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
-        new DeviationCostService({ decisions, records }),
+      inject: [VariationDecisions, VariationRecords, DeviationAssessmentService],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        assessment: DeviationAssessmentService,
+      ) => new DeviationCostService({ decisions, records, assessment }),
     },
     {
       provide: VariationReads,
@@ -147,9 +181,14 @@ export class VariationsModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
+    @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(VariationPriceStore) private readonly prices: VariationPriceStore,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
+    this.workflows.register(deviationRegistration(this.deviations));
+    this.signable.register(engineRecordSigning(variationSigningSource(this.prices)));
   }
 }

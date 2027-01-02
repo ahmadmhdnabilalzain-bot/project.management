@@ -8,6 +8,7 @@ export {
   type ButtonVariant,
 } from './button';
 export { Card, type CardProps } from './card';
+export { ChoiceButton } from './choice-button';
 export {
   DataTable,
   type DataTableColumn,
@@ -22,15 +23,18 @@ export { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
 export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
+  GateIcon,
   BellIcon,
   BuildingIcon,
   CalendarIcon,
   CheckIcon,
+  ClaimIcon,
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,
   CloseIcon,
   ContractIcon,
+  DashboardIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,
@@ -39,6 +43,8 @@ export {
   MenuIcon,
   MoreIcon,
   PersonIcon,
+  ResponsibilityIcon,
+  ProgressIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

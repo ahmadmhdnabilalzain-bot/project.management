@@ -22,14 +22,18 @@ describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
+      'authority_requirement',
       'closeout_item',
       'code_basis_reference',
       'dashboard',
       'drawing_options',
       'drawing_register',
+      'form_submission',
       'form_template',
       'meeting',
+      'milestone',
       'progress_plan',
+      'progress_report',
       'project_position',
       'responsibility_row',
       'site_settings',
@@ -42,19 +46,38 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    // One register for the whole project: filing, answering, waiving and accepting.
+    authority_requirement: [
+      'noc:create',
+      'noc:edit',
+      'noc:approve',
+      'noc:accept',
+      'attachment:add',
+    ],
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
+    // A company's own form; the place is judged wherever one is chosen.
+    form_submission: [
+      'form_submission:create',
+      'form_submission:edit',
+      'form_submission:submit',
+      'attachment:add',
+    ],
     meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
+    milestone: ['milestone:edit', 'milestone:certify'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',
+      'schedule:edit',
       'schedule:baseline',
+      'schedule:assign_owner',
       'baseline:approve',
       'baseline:acknowledge',
     ],
+    progress_report: ['progress_report:submit'],
     project_position: ['position:create', 'position:edit', 'position:remove'],
     weather_entry: ['dsr:edit'],
-    site_settings: ['project:edit'],
+    site_settings: ['project:edit_site_settings'],
     responsibility_row: ['responsibility:edit'],
     tender: ['tender_package:create', 'tender_package:edit'],
   };
@@ -137,5 +160,35 @@ describe('a declared record type', () => {
     expect(run(principal([]), wholeSite()).reason).toBe(ReasonCode.NoGrant);
     const wrongParty = principal([assignment('resident_engineer')], 'contractor');
     expect(run(wrongParty, wholeSite()).reason).toBe(ReasonCode.PartyRoleMismatch);
+  });
+});
+
+describe('a record that has a place and no discipline', () => {
+  const civil = principal([
+    assignment('site_engineer', { disciplines: ['civil'], locationPrefixes: ['/a'] }),
+  ]);
+  const placed = (extra: Partial<ResourceContext> = {}): ResourceContext => {
+    const { discipline: _trade, ...record } = resource();
+    return {
+      ...record,
+      locationPath: '/a/1',
+      dimensions: 'no_discipline',
+      resourceType: 'form_submission',
+      ...extra,
+    };
+  };
+  const edit = (p: Principal, r: ResourceContext) => run(p, r, 'form_submission:edit');
+
+  it('skips the discipline and still judges the place', () => {
+    expect(edit(civil, placed()).effect).toBe('allow');
+    expect(edit(civil, placed({ locationPath: '/b' })).reason).toBe(ReasonCode.LocationOutOfScope);
+    const { locationPath: _area, ...unplaced } = placed();
+    expect(edit(civil, unplaced).reason).toBe(ReasonCode.LocationOutOfScope);
+  });
+
+  it('waives nothing for a record that names a discipline, or for a type not on the list', () => {
+    expect(edit(civil, placed({ discipline: 'mep' })).reason).toBe(ReasonCode.DisciplineMismatch);
+    const { resourceType: _type, ...unknown } = placed();
+    expect(edit(civil, unknown).reason).toBe(ReasonCode.DisciplineMismatch);
   });
 });

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AttendanceEventList } from '../src/modules/attendance-events/attendance-event.contract.js';
+import type { AttendanceEventList } from '@pm/contracts';
 import { listAttendanceEvents } from '../src/modules/attendance-events/attendance-event.list.js';
 import { RequestValidationError } from '../src/platform/errors/request-validation.error.js';
 import { systemClock } from '../src/platform/events/clock.js';

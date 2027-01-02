@@ -7,6 +7,8 @@ export interface CardProps {
   readonly title?: string;
   readonly headingLevel?: HeadingLevel;
   readonly actions?: ReactNode;
+  /** What is under the title waits for the reader: the yellow bar that means just that. */
+  readonly isWaiting?: boolean;
   readonly className?: string;
   readonly children: ReactNode;
 }
@@ -15,6 +17,7 @@ export function Card({
   title,
   headingLevel = SECTION_HEADING_LEVEL,
   actions,
+  isWaiting = false,
   className,
   children,
 }: CardProps) {
@@ -31,7 +34,11 @@ export function Card({
     >
       {title && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <Heading level={headingLevel} id={titleId} className="text-lg">
+          <Heading
+            level={headingLevel}
+            id={titleId}
+            className={cx('text-lg', isWaiting && 'border-s-4 border-now ps-3')}
+          >
             {title}
           </Heading>
           {actions}

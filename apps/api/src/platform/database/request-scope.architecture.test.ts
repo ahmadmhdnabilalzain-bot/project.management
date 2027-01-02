@@ -13,8 +13,12 @@ const WITH_SCOPE_CALLERS = [
   // Handover: both controllers bind the participant scope the session built, unchanged. The file
   // resolver binds tenant and project of the record scope; the provider is compared in code.
   'modules/handover/closeout-item.controller.ts',
+  // Notifications: each reader's own seat decides what of an item they are told.
+  'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -45,6 +49,16 @@ const WITH_SCOPE_CALLERS = [
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',
+  // The assistant: a person's own conversations and the switches, in the scope the seat factory
+  // built for the route's project, unchanged.
+  // The reservation holds the project's own switch, whose row is visible only in the project's
+  // scope: tenant and project of a question the guard has already admitted.
+  'modules/assistant/budget/budget.service.ts',
+  'modules/assistant/chat/ask.service.ts',
+  'modules/assistant/chat/conversation.service.ts',
+  // The assistant's read tools: the scope of the question, which is that same seat scope.
+  'modules/blockers/blocker.assistant-tool.ts',
+  'modules/quality/inspections/inspection.assistant-tool.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -55,6 +69,12 @@ const WITH_SCOPE_CALLERS = [
   // companies for that company's own waiting files. It reads ids only.
   'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register: the scope of the request's own project, as the controller resolved it.
+  'modules/authority-approvals/register/authority-profile.service.ts',
+  'modules/authority-approvals/register/authority.attachments.ts',
+  'modules/authority-approvals/register/authority.controller.ts',
+  // A reader's own seat, as every notification describer binds it.
+  'modules/authority-approvals/register/authority.describe.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
@@ -64,12 +84,12 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
-  // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
-  'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
   'modules/chat/chat.describe.ts',
   // Who is told of a message is read as its sender: user and seat from the signed event.
   'modules/chat/chat.notifications.ts',
+  // Every chat route of the signed-in person binds the scope the seat factory built, whole.
+  'modules/chat/chat.viewer.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
@@ -85,11 +105,17 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
+  // Reads across one company's papers, in that company's scope from the company guard.
+  'modules/staff-documents/company-watch.service.ts',
+  // One document's number, after the document service has found it in the same company scope.
+  'modules/staff-documents/person-document-reveal.ts',
   'modules/staff-documents/person-document.service.ts',
   'modules/staff-documents/person-record.service.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
+  // A company's stamps: tenant and the principal's organisation, no project.
+  'modules/signatures/stamps/stamp.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -99,6 +125,11 @@ const WITH_SCOPE_CALLERS = [
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  // The specification index: party scope from the caller; who may write is `maintainers.ts`.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
@@ -162,6 +193,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  // The programme: one project's, opened by its controller for the read; the route has already
+  // decided that the caller may see it.
+  'modules/programme/programme.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',
   'modules/progress/baseline/import.controller.ts',
   'modules/progress/baseline/import.files.ts',
@@ -170,7 +204,18 @@ const WITH_SCOPE_CALLERS = [
   // the check that the caller's company sees the project. No party, so nothing owned is read.
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
+  'modules/progress/progress-widgets.ts',
   'modules/progress/progress.scope-loader.ts',
+  // Progress reports: tenant and project of the route the guard allowed, no party binding. The
+  // freeze reads through it in a read-only snapshot; its tables are project scoped.
+  'modules/progress/reports/report.service.ts',
+  // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
+  // system context without a party; all their tables are project scoped.
+  'modules/progress/alerts/alert-evaluation.ts',
+  'modules/progress/alerts/alert-read.service.ts',
+  'modules/progress/alerts/alert-readers.ts',
+  'modules/progress/alerts/alert.describe-record.ts',
+  'modules/progress/milestones/milestone.controller.ts',
   // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
   // system job without a party, and its one table is project scoped.
   'modules/progress/series/series-read.service.ts',
@@ -256,6 +301,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/variations/deviation/deviation.controller.ts',
   'modules/variations/deviation/deviation-cost.controller.ts',
   'modules/variations/variation.describe.ts',
+  'modules/variations/deviation/deviation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that
   // `principalFor` builds from the requester's seat, read again when the job runs.
@@ -272,7 +318,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  // Acts as each filling company, read from the project's participants, to grant its own forms.
+  'modules/forms/submissions/share-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
+  'modules/forms/submissions/submission.attachments.ts',
+  'modules/forms/submissions/submission.service.ts',
+  'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 
@@ -286,6 +337,11 @@ const PARTY_BINDING_FILES = [
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // The assistant: the seat scope the factory built, typed and passed on; the company a
+  // conversation is stored for is read from it, never from the request.
+  'modules/assistant/chat/ask.service.ts',
+  'modules/assistant/chat/asker.ts',
+  'modules/assistant/chat/chat.controller.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   // The export job acts for the company of the person who asked (`actingAs`); the event is
   // written with their job, in their own scope. The list itself is read in the factory's scope.
@@ -311,11 +367,17 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Files of an authority requirement: the company the attachment layer took from the principal.
+  'modules/authority-approvals/register/authority.attachments.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
   // request value.
   'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
@@ -372,6 +434,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',
+  // Binds the organisation of the authenticated principal to its own stamps.
+  'modules/signatures/stamps/stamp.actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
@@ -409,6 +473,10 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, to read the text of a file that company added.
+  'platform/documents/jobs/document-text.consumer.ts',
+  // The same, to read the scanned pages of a file that company added.
+  'platform/documents/jobs/document-ocr.consumer.ts',
   // Acts as the company of its signed event, to make the PDF of a drawing that company added.
   'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.
@@ -431,6 +499,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.notifications.ts',
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  'modules/forms/submissions/share-on-activation.consumer.ts',
+  'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 

@@ -21,7 +21,7 @@ describe('attachment error codes', () => {
     [
       'content type',
       new AttachmentContentTypeNotAllowedError('text/html'),
-      'UNSUPPORTED_MEDIA_TYPE',
+      'ATTACHMENT_TYPE_NOT_ACCEPTED',
       415,
     ],
     ['too large', new AttachmentTooLargeError(10), 'PAYLOAD_TOO_LARGE', 413],

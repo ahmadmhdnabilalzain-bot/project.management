@@ -2,7 +2,7 @@ import { DEMO_AUTHORITY_PACK } from '@pm/rules';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuthorityRequirementRepository } from '../src/modules/authority-approvals/authority-requirement.repository.js';
 import type { Database } from '../src/platform/database/database.js';
-import { generatorHarness } from './support/authority-generator-postgres.js';
+import { generatorHarness, WAIVED } from './support/authority-generator-postgres.js';
 import {
   ORG_A,
   PROJECT_A2,
@@ -101,7 +101,7 @@ describe('the generator beside other writers', () => {
 
   it('does_not_overwrite_a_waiver_made_while_it_was_withdrawing', async () => {
     await seedRow(postgres, TENANT_A, PROJECT_A2, 800, { requirement_key: 'left_the_pack' });
-    const repository = new PersonActsAfterList(() => patch('left_the_pack', `decision = 'waived'`));
+    const repository = new PersonActsAfterList(() => patch('left_the_pack', WAIVED));
     const result = await job(generatorWith(repository)).run(input(TENANT_A, PROJECT_A2));
     expect(result.withdrawn).toBe(0);
     expect((await columnsOf('left_the_pack'))?.decision).toBe('waived');
@@ -129,7 +129,7 @@ describe('the generator beside other writers', () => {
       key,
       `decision = 'open', applicability = 'unanswered', applicability_by = null, obtained_by_reason = null`,
     );
-    const repository = new PersonActsAfterList(() => patch(key, `decision = 'waived'`));
+    const repository = new PersonActsAfterList(() => patch(key, WAIVED));
     const result = await job(generatorWith(repository)).run(input(TENANT_A, PROJECT_A2));
     expect(result.updated).toBe(0);
     expect(await columnsOf(key)).toMatchObject({
@@ -144,7 +144,7 @@ describe('the generator beside other writers', () => {
     try {
       await person.query('begin');
       await person.query(
-        `update authority_requirements set decision = 'waived' where project_id = $1 and requirement_key = 'being_waived'`,
+        `update authority_requirements set ${WAIVED} where project_id = $1 and requirement_key = 'being_waived'`,
         [PROJECT_A2],
       );
       // It reads the row as open, then meets the person's row lock on its way to withdraw it.

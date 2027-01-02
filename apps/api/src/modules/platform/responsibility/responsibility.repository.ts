@@ -54,6 +54,7 @@ const columns = {
   responsibleOrgId: participants.organisationId,
   note: responsibilityRows.note,
   status: responsibilityRows.status,
+  retiredReason: responsibilityRows.retiredReason,
   createdAt: responsibilityRows.createdAt,
   updatedAt: responsibilityRows.updatedAt,
   rowVersion: responsibilityRows.rowVersion,

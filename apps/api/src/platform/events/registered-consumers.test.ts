@@ -1,9 +1,13 @@
 import {
+  authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
   projectSeatRemovedByHostV1,
+  secondFactorRemovedV1,
   companyInvitationRenewedV1,
+  participantReinstatedV1,
+  participantSuspendedV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
@@ -12,6 +16,7 @@ import {
   rfiChangedV1,
   chatMessagePostedV1,
   paymentClaimReminderDueV1,
+  progressAlertRunRecordedV1,
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
@@ -38,6 +43,7 @@ describe('registeredConsumers', () => {
       workflowStepOpenedV1.type,
       workflowReturnedV1.type,
       workflowClosedV1.type,
+      authorityRequirementRemovedFromGateV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
       meetingSeriesInvitedV1.type,
@@ -46,10 +52,14 @@ describe('registeredConsumers', () => {
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
+      secondFactorRemovedV1.type,
+      participantSuspendedV1.type,
+      participantReinstatedV1.type,
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
       chatMessagePostedV1.type,
+      progressAlertRunRecordedV1.type,
     ]);
   });
 
@@ -105,6 +115,19 @@ describe('registeredConsumers', () => {
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
     expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
+  });
+
+  it('shares submitted forms with a company that joins, unless the forms are off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'forms.share-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'forms')).toBeUndefined();
   });
 
   it('fits the smallest pool a deployment uses', () => {

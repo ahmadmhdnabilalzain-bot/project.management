@@ -26,7 +26,8 @@ export interface GotenbergCall {
 
 function statusError(status: number, trace: string, detail: string): DocumentRenderError {
   const context = `renderer answered ${status} (trace ${trace})`;
-  if (status === 400) {
+  // 409 is a page that could not be loaded as sent.
+  if (status === 400 || status === 409) {
     return new DocumentRenderError(CODES.docgenInputInvalid, context, { detail });
   }
   if (status === 413) return tooLarge(context);

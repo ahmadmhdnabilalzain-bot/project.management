@@ -295,9 +295,13 @@ export class S3ObjectStorage extends ObjectStorage {
     }
   }
 
-  async put({ key, contentType, body, signal }: PutInput): Promise<void> {
+  put = (input: PutInput) => this.write('put', this.client, input);
+  putPending = (input: PutInput) => this.write('putPending', this.uploadSigner, input);
+
+  private async write(operation: string, client: S3Client, input: PutInput): Promise<void> {
+    const { key, contentType, body, signal } = input;
     try {
-      await this.client.send(
+      await client.send(
         new PutObjectCommand({
           Bucket: this.bucket,
           Key: key,
@@ -307,7 +311,7 @@ export class S3ObjectStorage extends ObjectStorage {
         stopOn(signal),
       );
     } catch (error) {
-      throw new ObjectStorageError('put', { cause: error });
+      throw new ObjectStorageError(operation, { cause: error });
     }
   }
 

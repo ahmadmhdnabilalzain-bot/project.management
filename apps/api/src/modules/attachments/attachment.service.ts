@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type ModuleSwitches, PROBLEM_CODES } from '@pm/contracts';
+import { type ModuleSwitches, PROBLEM_CODES, MEDIA_LIMITS, mediaKindOf } from '@pm/contracts';
 import { ReasonCode } from '@pm/policy';
 import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
@@ -106,6 +106,11 @@ export class AttachmentService {
   }
 
   private readonly hashing: HashingSlots;
+  /**
+   * A recording is read whole to be cleaned, so a process takes one large one at a time, whatever
+   * the installation allows for other files.
+   */
+  private readonly recordings = new HashingSlots(1);
 
   async requestUpload(caller: AttachmentCaller, request: UploadSlotRequest): Promise<UploadSlot> {
     const issue = await this.prepareUpload(caller, request);
@@ -130,8 +135,13 @@ export class AttachmentService {
     ) {
       throw new AttachmentContentTypeNotAllowedError(request.contentType.slice(0, 100));
     }
-    if (request.sizeBytes > this.config.attachments.maxSizeBytes) {
-      throw new AttachmentTooLargeError(this.config.attachments.maxSizeBytes);
+    const kind = mediaKindOf(contentType);
+    const maxSizeBytes = Math.min(
+      this.config.attachments.maxSizeBytes,
+      kind === undefined ? Number.POSITIVE_INFINITY : MEDIA_LIMITS[kind].maxBytes,
+    );
+    if (request.sizeBytes > maxSizeBytes) {
+      throw new AttachmentTooLargeError(maxSizeBytes);
     }
     const filename = normaliseFilename(request.filename);
     if (filename === undefined) {
@@ -225,13 +235,15 @@ export class AttachmentService {
     const admit =
       attachment.protectedFor === undefined ? undefined : this.admissionOf(caller, attachment);
     const completion = new UploadCompletion(repository, this.storage, runtime, logger);
+    const recordingBytes =
+      mediaKindOf(attachment.declaredContentType) === undefined ? 0 : attachment.sizeBytes;
+    const confirm = () =>
+      underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
+        completion.confirm(leased, sha256, admit),
+      );
     return accepted(
       await this.hashing.use(attachment.sizeBytes, async () =>
-        this.scans.scan(
-          await underCompletionLease({ repository, runtime, logger }, attachment, (leased) =>
-            completion.confirm(leased, sha256, admit),
-          ),
-        ),
+        this.scans.scan(await this.recordings.use(recordingBytes, confirm)),
       ),
     );
   }
@@ -264,8 +276,13 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const read = rows.slice(0, page.limit);
+    const last = read.at(-1);
+    // The list names only what may be opened, asked once for the whole page.
+    const open = await this.policy.readableFiles(caller, read);
+    const items: AttachmentRecord[] = read
+      .filter((file) => open.has(file.id))
+      .map(({ cursorAt: _, ...file }) => file);
     return {
       items,
       next:

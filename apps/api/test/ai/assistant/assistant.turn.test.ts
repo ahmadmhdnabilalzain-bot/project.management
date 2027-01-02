@@ -15,10 +15,17 @@ import {
   ModelUnavailableError,
 } from '../../../src/modules/assistant/model/model.port.js';
 import { runTurn, type TurnDependencies } from '../../../src/modules/assistant/turn/turn-runner.js';
+import type { GateInput } from '../../../src/modules/assistant/gate.js';
 import { AS_OF, context, reading, record, tool } from './support.js';
 
 const TURN = { tenantId: context().tenantId, turnId: 'turn-1', userId: context().userId };
 const PRICING = { input: 1_000_000, output: 1_000_000 };
+
+const OPEN: GateInput = {
+  sector: 'commercial',
+  tenant: { enabled: true, statementVersion: ASSISTANT_STATEMENT_VERSION },
+  project: undefined,
+};
 
 function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
   const budget = {
@@ -31,11 +38,7 @@ function deps(model: AssistantModelPort, over: Partial<TurnDependencies> = {}) {
   const dependencies: TurnDependencies = {
     model,
     budget,
-    gate: {
-      sector: 'commercial',
-      tenant: { enabled: true, statementVersion: ASSISTANT_STATEMENT_VERSION },
-      project: undefined,
-    },
+    gate: () => Promise.resolve(OPEN),
     tools: [tool(read)],
     context: context(),
     onFailure: vi.fn(),
@@ -101,9 +104,11 @@ describe('one turn', () => {
   ] as const)('neither reserves nor calls a model for %s', async (_name, change, error) => {
     const complete = vi.fn(() => Promise.resolve(reply()));
     const { dependencies, budget } = deps(scripted(complete));
-    const gate = { ...dependencies.gate, ...change } as TurnDependencies['gate'];
+    const gate = { ...OPEN, ...change } as GateInput;
 
-    await expect(runTurn({ ...dependencies, gate }, TURN, 'q')).rejects.toThrow(error);
+    await expect(
+      runTurn({ ...dependencies, gate: () => Promise.resolve(gate) }, TURN, 'q'),
+    ).rejects.toThrow(error);
 
     expect(budget.reserve).not.toHaveBeenCalled();
     expect(complete).not.toHaveBeenCalled();
@@ -218,5 +223,110 @@ describe('one turn', () => {
     expect(requests[1]?.system).not.toContain('Question 1');
     expect(JSON.stringify(requests[1]?.messages.at(-1))).toContain('Question 1');
     expect(requests[1]?.messages.at(-1)?.role).toBe('tool');
+  });
+});
+
+describe('the switches during a turn', () => {
+  it('are read again before every model call, and a switch turned off stops the turn', async () => {
+    let open = true;
+    const complete = vi.fn(() => {
+      open = false;
+      return Promise.resolve(reply({ toolCalls: [toolCall], stop: 'tool_use' }));
+    });
+    const { dependencies, budget } = deps(scripted(complete), {
+      gate: () => Promise.resolve(open ? OPEN : { ...OPEN, tenant: undefined }),
+    });
+
+    await expect(runTurn(dependencies, TURN, 'q')).rejects.toThrow(AssistantNotEnabledError);
+
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
+  });
+});
+
+describe('a deadline that passes while the switches are read', () => {
+  it('ends the turn as a timeout and leaves no rejection nobody hears', async () => {
+    const unheard = vi.fn();
+    process.on('unhandledRejection', unheard);
+    const complete = vi.fn(() => Promise.resolve(reply()));
+    let reads = 0;
+    const { dependencies, budget } = deps(scripted(complete), {
+      modelCallTimeoutMs: 5,
+      // The first read opens the turn; the second, before the model call, is slow.
+      gate: async () => {
+        reads += 1;
+        if (reads > 1) await new Promise((resolve) => setTimeout(resolve, 30));
+        return OPEN;
+      },
+    });
+
+    const result = await runTurn(dependencies, TURN, 'q');
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('unhandledRejection', unheard);
+
+    expect(unheard).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: 'done' });
+    expect(budget.settle).toHaveBeenCalledWith(TURN, 110);
+  });
+});
+
+describe('a turn that must not be shown as finished', () => {
+  it('treats a reply cut off at the token limit as unavailable, and still books it', async () => {
+    const model = scripted(() =>
+      Promise.resolve(reply({ text: 'half a sen', stop: 'max_tokens', toolCalls: [toolCall] })),
+    );
+    const { dependencies, budget, read } = deps(model);
+
+    const result = await runTurn(dependencies, TURN, 'Open RFIs?');
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'invalid_output' });
+    expect(read).not.toHaveBeenCalled();
+    expect(budget.settle).toHaveBeenCalledWith(TURN, result.costMicroUsd);
+    expect(result.costMicroUsd).toBeGreaterThan(0);
+  });
+
+  it('ends at its deadline while a tool hangs, and a late result changes nothing', async () => {
+    let answer: (value: ReturnType<typeof reading>) => void = () => undefined;
+    const hanging = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof reading>>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const model = scripted(() =>
+      Promise.resolve(reply({ toolCalls: [toolCall], stop: 'tool_use' })),
+    );
+    const { dependencies, budget, onModelError } = deps(model, {
+      tools: [tool(hanging)],
+      turnTimeoutMs: 30,
+    });
+
+    const result = await runTurn(dependencies, TURN, 'Open RFIs?');
+    answer(reading([record('1')]));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(result).toMatchObject({ status: 'unavailable', reason: 'timeout' });
+    expect(budget.settle).toHaveBeenCalledTimes(1);
+    expect(onModelError).toHaveBeenCalledTimes(1);
+    expect(result.trace).toEqual([{ tool: 'list_rfis', outcome: 'timed_out', records: 0 }]);
+  });
+});
+
+describe('a turn that fails while it is being set up', () => {
+  it('gives its reservation back at once', async () => {
+    const { dependencies, budget } = deps(
+      scripted(() => Promise.resolve(reply())),
+      {
+        context: context({
+          may: () => {
+            throw new Error('The rights could not be read.');
+          },
+        }),
+      },
+    );
+
+    await expect(runTurn(dependencies, TURN, 'Open RFIs?')).rejects.toThrow('could not be read');
+    expect(budget.reserve).toHaveBeenCalledTimes(1);
+    expect(budget.release).toHaveBeenCalledWith(TURN);
   });
 });

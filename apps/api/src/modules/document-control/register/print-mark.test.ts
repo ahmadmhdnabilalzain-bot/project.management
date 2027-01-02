@@ -8,6 +8,7 @@ const facts: PrintFacts = {
   archiveReason: null,
   supersededByCode: null,
   voided: false,
+  contractRevisionPending: false,
   printedAt: new Date('2026-12-23T22:30:00Z'),
   personName: 'Sara Khan',
   companyName: 'Acme Contracting',
@@ -40,5 +41,28 @@ describe('what a print copy says', () => {
 
   it('marks a void drawing whatever its revision says', () => {
     expect(printMark({ ...facts, voided: true }).watermark).toBe('VOID');
+  });
+
+  it('says in both languages that no contract revision is published yet, above all else', () => {
+    const mark = printMark({ ...facts, code: 'P01', contractRevisionPending: true });
+
+    expect(mark.notices).toEqual([
+      'Issued for construction, no contract revision published yet',
+      'صدر للتنفيذ، ولم تُنشر مراجعة تعاقدية بعد',
+    ]);
+    // Never "current": a preliminary revision is not one to build from.
+    expect(mark.lines[0]).toContain('Rev P01 · Preliminary revision');
+    expect(mark.lines[0]).not.toContain('Current');
+  });
+
+  it('keeps an archived revision as it is while a contract revision is awaited', () => {
+    const mark = printMark({
+      ...facts,
+      container: 'archived',
+      archiveReason: 'superseded',
+      contractRevisionPending: true,
+    });
+
+    expect([mark.watermark, mark.notices]).toEqual(['SUPERSEDED', undefined]);
   });
 });

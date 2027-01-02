@@ -1,6 +1,6 @@
 import type { BlockerResponse, CreatePin, Pin, PlacePin, SheetPinPage } from '@pm/contracts';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { DETAIL, ISSUED, id, sheetPdf } from './drawing-data';
+import { DETAIL, ISSUED, id, sheetPdf, noNotes } from './drawing-data';
 import {
   COMPANY,
   fakeServer,
@@ -108,6 +108,7 @@ async function serve(page: Page) {
     if (url.pathname.endsWith('/blockers')) {
       return route.fulfill({ json: { items: [BLOCKER], nextCursor: null } });
     }
+    if (url.pathname.endsWith('/notes')) return route.fulfill({ json: noNotes(url) });
     if (url.pathname.endsWith('/file')) {
       return route.fulfill({
         json: {

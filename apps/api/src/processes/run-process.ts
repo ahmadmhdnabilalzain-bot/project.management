@@ -1,4 +1,8 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
+import {
+  type DeferredFactorAdmin,
+  deferredFactorAdmin,
+} from '../modules/tenancy/second-factor/factor-admin.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import {
   type DeferredDocumentJobs,
@@ -39,6 +43,8 @@ export type BuildConsumers = (
   documents: DeferredDocumentJobs,
   /** Bound by the worker when it has a mail server; unbound, a send fails and says so. */
   mail?: DeferredMail,
+  /** Bound by the worker when it may reset a lost second factor. */
+  factors?: DeferredFactorAdmin,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -118,9 +124,15 @@ export async function startWorker(
   const logger = createProcessLogger(config, 'worker');
   const documents = deferredDocumentJobs();
   const mail = deferredMail();
-  const consumers = build(logger, config.moduleSwitches, database, documents, mail);
+  const factors = deferredFactorAdmin();
+  const consumers = build(logger, config.moduleSwitches, database, documents, mail, factors);
   if (config.relay === null) {
-    const only = await startWorkerProcess(config, consumers, { database, documents, mail });
+    const only = await startWorkerProcess(config, consumers, {
+      database,
+      documents,
+      mail,
+      factors,
+    });
     return only;
   }
   // The relay first, so the worker's health routes can report it from their first answer.
@@ -130,6 +142,7 @@ export async function startWorker(
     database,
     documents,
     mail,
+    factors,
   });
   return {
     healthPort: worker.healthPort,

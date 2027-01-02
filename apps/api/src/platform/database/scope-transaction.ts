@@ -62,7 +62,15 @@ export interface RequestScope {
 export interface WithScopeOptions {
   /** Server-side bound for every statement in the transaction, in whole milliseconds. */
   readonly statementTimeoutMs: number;
+  /**
+   * One view of the database for every statement of the transaction. It can write nothing: the
+   * triggers that guard memberships rely on READ COMMITTED for every writer.
+   */
+  readonly readOnlySnapshot?: boolean;
 }
+
+/** The one level above READ COMMITTED, and only together with read only (`isolation-level.test`). */
+const READ_ONLY_SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
 function parseUuid(
   field: 'projectId' | 'partyOrgId' | 'participantId' | 'userId',
@@ -125,6 +133,7 @@ export async function withScope<T>(
   if (scope.principalKeys !== undefined) {
     settings.push(['app.principal_keys', parsePrincipalKeys(scope.principalKeys)]);
   }
+  const config = options.readOnlySnapshot === true ? READ_ONLY_SNAPSHOT : undefined;
   return database.transaction(async (transaction) => {
     for (const [name, value] of settings) {
       // `name` is one of the closed set of constants above, never input, so it is safe as SQL text.
@@ -134,5 +143,5 @@ export async function withScope<T>(
       sql`select set_config('statement_timeout', ${String(timeoutMs)}, true)`,
     );
     return runWithTenantContext(tenantId.data, () => fn(transaction));
-  });
+  }, config);
 }

@@ -155,12 +155,13 @@ describe('the reference lists for a signed-in person', () => {
     for (const list of LISTS) expect([list, await read(browser, list)]).toEqual([list, 200]);
   });
 
-  // The matrix gives the auditor no `document_requirement:view`: the type names are all they read.
-  it("gives the host's auditor the type names only", async () => {
+  // The matrix gives the auditor no `document_requirement:view`: the names of the types and of the
+  // jobs are all they read.
+  it("gives the host's auditor the names of types and jobs, not the matrix", async () => {
     const browser = await signedIn(await person({ host: true, company: ['read_only_auditor'] }));
 
     expect(await read(browser, 'document-types')).toBe(200);
-    expect(await read(browser, 'staff-roles')).toBe(403);
+    expect(await read(browser, 'staff-roles')).toBe(200);
     expect(await read(browser, 'requirements')).toBe(403);
   });
 

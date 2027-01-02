@@ -19,6 +19,7 @@ import { ModuleSwitchesModule } from './module-switches/module-switches.module.j
 import { NcrModule } from './quality/ncr/ncr.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
+import { ProgrammeModule } from './programme/programme.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
@@ -80,6 +81,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'org-chart', module: OrgChartModule },
   { id: 'payment-claims', module: PaymentClaimsModule },
   { id: 'payroll', module: PayrollModule },
+  { id: 'programme', module: ProgrammeModule },
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },

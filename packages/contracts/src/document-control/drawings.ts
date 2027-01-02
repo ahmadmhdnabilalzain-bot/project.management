@@ -32,6 +32,8 @@ export const drawingSchema = z.object({
   originatorOrgId: z.uuid(),
   originatorName: z.string(),
   status: z.string(),
+  /** For construction, with no contract revision (C) published yet: nothing of it is to be built. */
+  contractRevisionPending: z.boolean(),
   /** The number printed on the sheet of the newest revision given to you that says one. */
   sheetNumber: z.string().nullable(),
   currentRevision: z
@@ -106,7 +108,17 @@ export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 export const drawingDetailSchema = drawingSchema.extend({
   /** A published revision exists that your company has not been given; nothing else is said of it. */
   publishedRevisionWithheld: z.boolean(),
+  /**
+   * For the company that originates the drawing: the companies with a login that were not given the
+   * current revision, for example because they joined later. Empty for every other company.
+   */
+  currentRevisionMissing: z.array(z.object({ organisationId: z.uuid(), name: z.string() })),
   revisions: z.array(drawingRevisionSchema),
+  /**
+   * When a design drawing was issued for construction, and by whom: the person is named only to
+   * their own company. `null` for a drawing that never was, or was registered as IFC.
+   */
+  constructionIssue: z.object({ at: z.iso.datetime(), byName: z.string().nullable() }).nullable(),
 });
 export type DrawingDetail = z.infer<typeof drawingDetailSchema>;
 
@@ -299,12 +311,14 @@ const text = (max: number) =>
       .refine((value) => !/\p{Cc}/u.test(value), 'Control characters are not allowed.'),
   );
 
+export const drawingDisciplineCodeSchema = moneyFreeText(z.string().max(32).regex(CODE));
+
 export const createDrawingRequestSchema = z
   .strictObject({
     titleEn: text(300).optional(),
     titleAr: text(300).optional(),
     /** The same code the discipline conditions of a role use (A3). */
-    disciplineCode: moneyFreeText(z.string().max(32).regex(CODE)),
+    disciplineCode: drawingDisciplineCodeSchema,
     drawingType: z.enum(DRAWING_TYPES),
     phase: text(100).optional(),
     locationNodeId: z.uuid().optional(),
@@ -331,9 +345,11 @@ export const shareRequestSchema = z.strictObject({
   /** The companies that are to review it. */
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
+/** Companies one request gives a published revision to at most. */
+export const MAX_ISSUE_RECIPIENTS = 20;
 export const issueRequestSchema = z.strictObject({
   /** The companies that are to have the published revision. */
-  recipientOrgIds: z.array(z.uuid()).min(1).max(20),
+  recipientOrgIds: z.array(z.uuid()).min(1).max(MAX_ISSUE_RECIPIENTS),
 });
 export type IssueRequest = z.infer<typeof issueRequestSchema>;
 export const withdrawRequestSchema = z.strictObject({ reason: text(1000) });
@@ -363,6 +379,23 @@ export const createRevisionRoute = defineRoute({
     201: { description: 'The revision.', schema: drawingRevisionSchema },
     404: hidden,
     422: problem('A revision is already in progress.'),
+  },
+});
+
+export const issueForConstructionRoute = defineRoute({
+  operationId: 'issueDrawingForConstruction',
+  method: 'post',
+  path: `${BASE}/{drawingId}/issue-for-construction`,
+  summary: 'Turn a design drawing into a contract drawing: its next revision is C01',
+  tags,
+  requestBody: z.strictObject({}).optional(),
+  responses: {
+    200: { description: 'The drawing, now IFC.', schema: drawingSchema },
+    403: problem('Only the consultant that originates a design drawing issues it.'),
+    404: hidden,
+    409: problem('The drawing changed since you read it.'),
+    422: problem('Not a design drawing, issued already, or a revision is in progress.'),
+    428: problem('Send If-Match with the rowVersion of the drawing.'),
   },
 });
 

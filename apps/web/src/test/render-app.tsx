@@ -11,6 +11,7 @@ import { createSessionLossHandler } from '../features/auth/session';
 import { createStepUpRequests } from '../features/auth/step-up-requests';
 import { createI18n } from '../i18n';
 import type { Language } from '../i18n/resources';
+import sentences from '../locales/en/errors.json';
 import { disabledModulesQueryKey, sessionQueryKey } from '../api/query-keys';
 import { createFakeApi, testUser, type FakeServer } from './fake-api';
 
@@ -20,6 +21,7 @@ export interface RenderAppOptions extends FakeServer {
   /** Answers the routes that are not about sign-in or projects. */
   readonly apiClient?: ApiClient;
   readonly deploymentProfile?: DeploymentProfile;
+  readonly hasSignInCards?: boolean;
   /** Modules the installation has switched off. `null`: let the app ask `apiClient`. */
   readonly disabledModules?: readonly string[] | null;
 }
@@ -36,6 +38,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
     language = 'en',
     apiClient = unusedApiClient,
     deploymentProfile,
+    hasSignInCards = false,
     disabledModules = [],
     ...server
   } = options;
@@ -43,6 +46,8 @@ export async function renderApp(options: RenderAppOptions = {}) {
     storage: window.localStorage,
     browserLanguages: [language],
     root: document.documentElement,
+    // At once, so that no test depends on how fast a file is read.
+    loadSentences: () => Promise.resolve(sentences),
   });
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   // Resolve the matched route and its lazy chunk first, so tests never race the pending skeleton.
@@ -62,7 +67,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
 
   const view = render(
     <AuthPlatformProvider
-      platform={{ apiBasePath: '/api', assign, storage: sessionStorage, stepUp }}
+      platform={{ apiBasePath: '/api', assign, storage: sessionStorage, stepUp, hasSignInCards }}
     >
       <AppServices
         i18n={i18n}
