@@ -33,15 +33,25 @@ beforeAll(async () => {
   });
   expect(seed.statusCode, seed.body).toBe(201);
   const { id } = seed.json<{ id: string }>();
-  // Rows copied from one the product wrote, with the grant the product gave it.
+  // Rows copied from one the product wrote, with the grant the product gave it. The generated
+  // columns are left to the database.
+  const table = await run(
+    `select string_agg(quote_ident(column_name), ', ' order by ordinal_position) as columns
+       from information_schema.columns
+      where table_schema = 'public' and table_name = 'client_decisions' and is_generated = 'NEVER'`,
+    [],
+  );
+  const columns = (table.rows as { columns: string }[])[0]?.columns ?? '';
+  const copied = columns.replace(/(\S+?)(,|$)/g, 'copy.$1$2');
   await run(
     `with copies as (
-       insert into client_decisions
-       select (jsonb_populate_record(d, jsonb_build_object(
-           'id', gen_random_uuid(),
-           'discipline_code', case when n % 100 = 0 then 'MEP' else 'ARC' end,
-           'due_on', (date '2030-01-01' + n)))).*
-         from client_decisions d, generate_series(1, 5000) n
+       insert into client_decisions (${columns})
+       select ${copied}
+         from client_decisions d, generate_series(1, 5000) n,
+              lateral jsonb_populate_record(d, jsonb_build_object(
+                'id', gen_random_uuid(),
+                'discipline_code', case when n % 100 = 0 then 'MEP' else 'ARC' end,
+                'due_on', (date '2030-01-01' + n))) copy
         where d.id = $1
        returning id)
      insert into record_party_grant

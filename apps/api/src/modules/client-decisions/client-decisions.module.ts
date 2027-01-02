@@ -13,6 +13,7 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { DecisionAnswering } from './decision-answering.service.js';
@@ -28,6 +29,7 @@ import { DecisionController } from './decision.controller.js';
 import { buildClientDecisions, ClientDecisions } from './decision.reads.js';
 import { DECISION_CLOCK } from './decision.http.js';
 import { DecisionRepository } from './decision.repository.js';
+import { decisionSearchSource } from './decision.search.js';
 import { DecisionService } from './decision.service.js';
 import {
   type ApprovalSignatures,
@@ -40,7 +42,13 @@ import {
  * their options, links and files, and their way to an answer through the approval engine.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, NumberingModule, WorkflowModule],
+  imports: [
+    AttachmentsModule,
+    IdempotencyModule,
+    NumberingModule,
+    WorkflowModule,
+    SearchSourcesModule,
+  ],
   controllers: [DecisionController, DecisionLifecycleController],
   providers: [
     { provide: DECISION_CLOCK, useValue: systemClock },
@@ -158,10 +166,12 @@ export class ClientDecisionsModule implements OnModuleInit {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(DecisionWorkflow) private readonly workflow: DecisionWorkflow,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(decisionFiles(this.database));
     this.workflows.register(decisionRegistration(this.workflow));
+    this.search.register(decisionSearchSource(new DecisionRepository()));
   }
 }

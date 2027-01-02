@@ -59,7 +59,11 @@ their options, links and files, and their way to an answer through the approval 
 same `summary`. A record link is only ever added to a draft, so `forRecord` also finds the record a
 decision was raised from.
 
-Not built: the dashboard widget (waits for M09-3a), search (waits for P-SEARCH) and metrics.
+Search (`decision.search.ts`) finds a decision by its reference and titles. It reads the version
+the company reads, so a title changed on a returned decision is found by nobody else until it is
+sent again.
+
+Not built: metrics.
 
 ## The dashboard card (W48)
 

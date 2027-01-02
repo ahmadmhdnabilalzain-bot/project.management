@@ -3,7 +3,14 @@ import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 
 /** The kinds of record one search reads, in the order a screen shows them. */
-export const SEARCH_KINDS = ['drawing', 'submittal', 'rfi', 'inspection', 'blocker'] as const;
+export const SEARCH_KINDS = [
+  'drawing',
+  'submittal',
+  'rfi',
+  'inspection',
+  'blocker',
+  'client_decision',
+] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export const SEARCH_QUERY_MIN = 2;

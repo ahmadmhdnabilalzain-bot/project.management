@@ -132,6 +132,17 @@ export class DecisionRepository {
     return row ?? null;
   }
 
+  /** Those of the named decisions that this company holds. */
+  async named(
+    tx: TenantTransaction,
+    projectId: string,
+    ids: readonly string[],
+  ): Promise<readonly Decision[]> {
+    return this.rows(tx).where(
+      and(eq(clientDecisions.projectId, projectId), inArray(clientDecisions.id, [...ids])),
+    );
+  }
+
   /** By id alone, for a caller bound to the project already: the engine and its hooks. */
   async findById(tx: TenantTransaction, id: string): Promise<Decision | null> {
     const [row] = await this.rows(tx).where(eq(clientDecisions.id, id));
