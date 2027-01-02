@@ -80,8 +80,7 @@ export const rfiWork: WorkSource = {
         recordType: RFI_RECORD_TYPE,
         recordId: row.id,
         kind,
-        dueAt:
-          row.dueOn === null ? null : dueAtEndOfDay(row.dueOn),
+        dueAt: row.dueOn === null ? null : dueAtEndOfDay(row.dueOn),
         createdAt: row.createdAt,
         actionable: may(access, row),
       };
