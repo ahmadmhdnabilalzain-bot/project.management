@@ -56,6 +56,7 @@ export interface Submittal {
   /** The path of the location node, which the policy's location condition reads. */
   readonly locationPath: string | null;
   readonly subcontractorOrgId: string | null;
+  readonly subcontractorOrgName: string | null;
   readonly ownerOrgId: string;
   readonly ownerOrgName: string;
   /** The revisions row security lets this company read, newest first. */

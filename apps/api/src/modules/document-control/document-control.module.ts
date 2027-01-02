@@ -115,6 +115,8 @@ import {
 } from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
+import { SubcontractorChoices } from './submittals/subcontractor-choices.js';
+import { SubcontractorController } from './submittals/subcontractor.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
 import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { WorkPackageController } from './submittals/work-package.controller.js';
@@ -153,6 +155,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
+    SubcontractorController,
   ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
@@ -271,6 +274,11 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           clock,
           webOrigin: config.auth?.publicOrigin,
         }),
+    },
+    {
+      provide: SubcontractorChoices,
+      inject: [Database],
+      useFactory: (database: Database) => new SubcontractorChoices(database),
     },
     {
       provide: WorkPackageChoices,

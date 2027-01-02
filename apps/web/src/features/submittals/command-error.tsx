@@ -22,6 +22,7 @@ const FIELDS = [
   'disciplineCode',
   'wbsNodeId',
   'locationNodeId',
+  'subcontractorOrganisationId',
   'specSection',
   'countryOfOrigin',
   'sampleDescription',

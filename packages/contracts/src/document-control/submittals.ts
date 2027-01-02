@@ -214,7 +214,9 @@ export const submittalSchema = z.object({
   locationNodeId: z.uuid().nullable(),
   /** The names of that location and of what it is part of. */
   location: namedWorkPackageSchema.nullable(),
+  /** Told, with the name, to the company that submits only; `null` for everyone else. */
   subcontractorOrganisationId: z.uuid().nullable(),
+  subcontractorOrganisationName: z.string().nullable(),
   ownerOrganisationId: z.uuid(),
   ownerOrganisationName: z.string(),
   /** Set only for the company that holds the submittal. */

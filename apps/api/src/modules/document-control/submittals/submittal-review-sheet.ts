@@ -231,7 +231,6 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const revisionLabel = String(revision.revisionNo);
     const chain = await this.chainAfter(tx, context, prints);
     const comment = sheetParagraph(decision.comment, 4000);
-    const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
     const signed = await signatureOf(tx, decision.signatureEventId);
     // The role on this project: the sealed one of a signature, else the seat's.
@@ -263,7 +262,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
         ...(specSection === undefined ? {} : { specSection }),
       },
       submittedBy,
-      ...(subcontractor === undefined ? {} : { subcontractor }),
+      // No subcontractor: the consultant and the client read this sheet (F-12).
       documents: documentsOf(await reviewedFiles(tx, revision.id), ref, revisionLabel),
       review: {
         outcome: prints,

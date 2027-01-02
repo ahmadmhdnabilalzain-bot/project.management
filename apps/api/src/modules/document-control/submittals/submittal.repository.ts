@@ -13,6 +13,7 @@ import {
   sql,
   lt,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   locationNodes,
   organisations,
@@ -41,6 +42,8 @@ import { locationParentsOf, parentsOf } from './work-package-parents.js';
 import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
+const subcontractors = alias(organisations, 'submittal_subcontractor');
+
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
 
 /** The editable fields of a revision; a new revision starts from the one before. */
@@ -428,6 +431,7 @@ export class SubmittalRepository {
           nameAr: locationNodes.nameAr,
         },
         ownerOrgName: organisations.legalNameEn,
+        subcontractorOrgName: subcontractors.legalNameEn,
         workPackage: {
           code: wbsNodes.code,
           nameEn: wbsNodes.nameEn,
@@ -437,6 +441,7 @@ export class SubmittalRepository {
       .from(submittals)
       .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
+      .leftJoin(subcontractors, eq(subcontractors.id, latest.subcontractorOrgId))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
       // Named also once archived: the record still points at it.
       .leftJoin(wbsNodes, eq(wbsNodes.id, latest.wbsNodeId))
@@ -509,10 +514,12 @@ export class SubmittalRepository {
         locationPath,
         location,
         ownerOrgName,
+        subcontractorOrgName,
         workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        subcontractorOrgName,
         location: location && {
           ...location,
           parents: [...(places.get(revision.locationNodeId ?? '') ?? [])],

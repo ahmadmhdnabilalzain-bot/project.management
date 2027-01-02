@@ -106,6 +106,12 @@ function Submittal({
       submittal.location && packageName(submittal.location),
       i18n.dir(),
     ],
+    // Sent to the submitting company only.
+    [
+      t('submittals.field.subcontractorOrganisationId'),
+      submittal.subcontractorOrganisationName,
+      'ltr',
+    ],
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.sampleDescription'), submittal.sampleDescription],
