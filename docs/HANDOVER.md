@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 05:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W37, the tester, at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 06:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **49 of the 174 slices of release 1** (2 January, 05:59 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,39 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 06:21 (it goes before the block of 05:45 and all below).**
+
+- **Proven: 49 of 174** (#528, `814cdc31f`). New: M04-4a (the nightly job repairs a stored curve that was changed by hand) and M09-1. The tester has a place again and prepares the walks of package 5 on a local join.
+- **`main` `702fa178`:** all 33 checks green.
+- **Package 4, #746, has a new head: `114fce2a4`.** On `15ba30a4f` everything was green but `test (api 2 of 5)`. Cause: GitHub's `ubuntu-latest` is Ubuntu 26.04 now, and its Tesseract 5.5 finds an Arabic line in a scan but leaves its words out, without an error. The leader reproduced it in containers: 5.5.0 on Ubuntu 26.04 and Debian trixie loses the words, 5.3.0 on Debian bookworm, which is our image, reads them. The test jobs run on `ubuntu-24.04` now, which has 5.3; no test was changed. All checks run again on the new head; merge it when every one is green.
+  - W24 adds a check at start that the server really reads Arabic, and a test inside the built image, so that a newer version can never lose Arabic text unseen.
+  - **Trap:** never upgrade the base image of the API beyond Debian bookworm before `recognizer.test.ts` passes on its Tesseract.
+- **Approved since 05:45, for package 5 or later; an arrow means "after that one":**
+  - Sign-in and phone: #761 `9388ef2c3` (now `fb6c96e0d`, one sentence in a README), #728 `9c27f4d1d`, #777 `02efd407b`.
+  - Programme and reports: #747 `b05da9280`, #645 `2059f5a82`, #751 `b9d3a697b` after #704, #632 `f0b4a8e87` after #575.
+  - Money: #749 `992754941`, #768 `15e41be50`, #784 `fa5800685`, #723 `d6cfe4635` after its stack.
+  - Others: #664 `39f8f4052`, #776 `b410587d8`, #577 `52ff54a4e`, #505 `b2f13d208`, #724 `3c0d65efa` after #703, #710 `27fa5996a` once it holds `main` (eleven clashes, they need a second look).
+  - Several moved since (#728, #747, #751, #777): read what changed before joining.
+- **Sent back with the points:** #786 `aea997593` (W5: three architecture tests, seven guards without a test; now `e661edf71`), #770 `453c53c95` (W15, one test), #575 `062bd960c` (W4: a foreman cannot correct an own line after the lock when somebody else opened the report), #684 `bd0c52b8a` (W12: ordinary site texts are refused as amounts), #763 `bc7e6c256` (W11, design of reports in a client's format), #787 `65269cce1` (W1, own findings).
+- **New pull requests:** #787 (suspend a company on a project and reinstate it, W1), #788 `43aa3f674` (finance roles held in a company, W14), #789 `42041400d` (design of inspection and test plans and hold points, W22), #790 `00808a452` (certificate board of plant, on #757, W18), #791 `f953a32ef` (example documents of people M11-8a, W5), #792 `39eeeda83` and #794 `109ca7a22` (deviations and claims for extra time hidden from a contractor that is not on the contract, W12), #793 `a886b4344` (the current drawing for companies that were not given the older one, W6).
+- **Reviews given out:** W2 #781 `ba648454d`, #792, #794; W5 #787 once corrected; W7 #628 `feac1caa7`, #715, #706; W9 suites and walks of #699 and #734; W15 #778, #785, #757 `d4f66d086`; W16 #788, #689; W19 #791; W20 #734 `4a2ecf3f7`, #743, #755, three tests for #348; W22 #774 `c1185c1fa`, #670; W24 #783, #663, #748; W26 #765 `f988642f8`, #793; W30 #736, #759 `bdf2f4453`; W6 #769 `b73206a7d`, #771.
+- **Wait for a reviewer:** #790, #782, #786, #750 `96bb86887`, #758 `daae0f232`, #760 `3d0b732ec`, #775, #716, #542, #679, and the libraries of Dependabot. 250 pull requests are open.
+- **Lanes:** W22 builds the inspection and test plan (ITP-1 to ITP-4, see the pending builds); W27 closes the offline token for the built-in clients of the sign-in server; W26 runs the whole suite on signing with the second factor; W5 goes on with safety observations.
+- **Trap:** two workers stood at a permission prompt for ten minutes because they deleted files by a relative path. Nobody answers prompts: interrupt such a session with a message of priority `now` and tell it to work without deleting. Every brief says so.
+
+**Decided on 2 January between 05:45 and 06:21:**
+
+- Suspension: it covers every part a company holds on the project; a reinstatement brings back exactly the parts it stopped.
+- Hold points: only the consultant releases one in release 1, by a signature with the second factor, and never the person who asked for the inspection.
+- Inductions: the latest result counts, so a later "failed" ends an earlier "passed". A topic that a company adds is visible to it and to the main contractor it works for.
+- Client decisions: a sent decision keeps the id of its location, and the path is looked up when somebody reads.
+- PRO cases: a note is never lost when a paper joins a live case; "cancel" ends the expiry alerts of that paper.
+- Phone app: an unsent entry that can no longer be read is kept and listed, never deleted silently.
+- Purchasing: a supplier has no state "conditional"; a condition is a note shown when an order is raised.
+- Variations: a contractor keeps reading a mismatch it raised itself, without the decision or any money.
+- Reports in a client's format: a period is a week, two weeks or a month with its day; missing fields are listed, never a dead end.
+- Workers never wait for an answer with nothing to do: they take the next review or slice.
 
 **State on 2 January, 05:45 (it goes before the block of 05:21 and all below).**
 

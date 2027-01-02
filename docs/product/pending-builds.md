@@ -218,7 +218,7 @@ On main: M07-1.
 
 | Slice | What it is | State | What is missing |
 | --- | --- | --- | --- |
-| M07-2a | WIR core, booking, result, hold points, engine template `04.wir_inspection`, seed of 6 inspections | Part built | API on main; screens #495, files #501. Hold points, the link to the inspection plan, demo data and timers are not started |
+| M07-2a | WIR core, booking, result, hold points, engine template `04.wir_inspection`, seed of 6 inspections | Part built | API and screens on main; files #501. Left, in four steps designed in #789: ITP-1 the inspection and test plan with its approval, ITP-2 the link from an inspection and the release of hold points, ITP-3 stopping progress at an unreleased hold point and the screens, ITP-4 witness points, templates and revisions. Demo data follow ITP-2; timers wait for the approval engine |
 | M07-3a | MIR, external records, `authority_inspections` host records (see M12-4a, one owner, risk 6) | Not started | All of it |
 | M07-4a | NCR, CAPA, `cost_state`, G-24 close rule in R1 (r1-coverage conflict, PR #139 may settle it) | Not started | All of it |
 | M07-5a | Snags, floor-plan pins, burn-down | Not started | All of it |
