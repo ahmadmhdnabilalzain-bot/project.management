@@ -58,7 +58,7 @@ describe('the roles that may move a date', () => {
     // Without this the refusal below would prove nothing about the roles.
     expect(
       submittalAccess(adviser, 'p').mayDecide(
-        { ownerOrgId: CONTRACTOR, disciplineCode: null, locationPath: null } as never,
+        { ownerOrgId: CONTRACTOR, disciplineCode: null, locationPath: null },
         'submittal:review',
       ),
     ).toBe(true);
