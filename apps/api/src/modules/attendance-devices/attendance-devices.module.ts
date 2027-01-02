@@ -13,9 +13,12 @@ import { AttendanceImportService } from '../attendance-imports/import.service.js
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { UploadScreen } from '../attachments/upload-screen.js';
 import { HeadcountController } from '../attendance-headcount/headcount.controller.js';
+import { PresenceController, PresenceReads } from '../attendance-presence/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { AttendanceDeviceController } from './attendance-device.controller.js';
@@ -45,7 +48,7 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
  * Valkey-backed platform limiter.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule, ProjectStructureModule],
   // Headcount and events live in their own directories: neither is the devices' data.
   controllers: [
     AttendanceDeviceController,
@@ -53,6 +56,7 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
     AttendanceEventController,
     AttendanceImportController,
     HeadcountController,
+    PresenceController,
   ],
   providers: [
     {
@@ -83,6 +87,26 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
         // The decision routes' resolver reads the import it targets.
         setImportDatabase(database);
         return new AttendanceImportService(audit, screen, clock, mappings);
+      },
+    },
+    {
+      provide: PresenceReads,
+      inject: [Database, CursorSigner, CLOCK, PinoLogger],
+      useFactory: (
+        database: Database,
+        cursors: CursorSigner,
+        clock: Clock,
+        logger: PinoLogger,
+      ): PresenceReads => {
+        logger.setContext(PresenceReads.name);
+        return new PresenceReads({
+          database,
+          cursors,
+          clock,
+          onTruncated: (projectId, orgId) => {
+            logger.warn({ projectId, orgId }, 'attendance presence cut at the swipe limit');
+          },
+        });
       },
     },
     attendanceSecretSealer,

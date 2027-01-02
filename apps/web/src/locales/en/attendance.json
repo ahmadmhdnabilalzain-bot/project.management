@@ -1,0 +1,179 @@
+{
+  "title": "Attendance today",
+  "errorTitle": "Attendance could not be read",
+  "loadMore": "Load more",
+  "incompleteList": "There are more swipes than one answer reads. People may be missing from this list.",
+  "names": {
+    "unnamed": "Worker of another company",
+    "otherCompany": "Another company",
+    "otherTrades": "Other trades",
+    "byHand": "Entered by hand",
+    "since": "Since {{time}}",
+    "arrived": "Arrived {{time}}"
+  },
+  "headcount": {
+    "title": "Headcount",
+    "caption": "People by company",
+    "company": "Company",
+    "others": "Other companies together",
+    "deployed": "On the project",
+    "onSite": "On site now",
+    "today": "Present today",
+    "hidden": "Not shown",
+    "own": "Your own people, live: {{onSite}} on site now, {{today}} present today.",
+    "asOf": "Other companies are counted at {{time}}.",
+    "smallHidden": "Small numbers are not shown, to protect people.",
+    "incomplete": "Some people are not in the total."
+  },
+  "onSite": {
+    "title": "On site now",
+    "empty": "Nobody is recorded on site."
+  },
+  "muster": {
+    "title": "Emergency list",
+    "asAt": "As recorded at {{time}}.",
+    "silentGates": "A gate is not being heard from. People may be inside and missing from this list.",
+    "lastHeard": "Last heard {{time}}",
+    "otherSilent": "Silent gates of other companies: {{number}}",
+    "neverHeard": "Never heard from",
+    "none": "Nobody.",
+    "accountedFor": "Accounted for",
+    "accountedForHint": "Recognised by a device at the gate. Only this list is counted.",
+    "lowAssurance": "To check",
+    "lowAssuranceHint": "A card, a code without an attendant, or an entry typed by hand.",
+    "unconfirmed": "Possibly on site",
+    "unconfirmedHint": "An arrival nobody has confirmed."
+  },
+  "day": {
+    "title": "Late and absent",
+    "choose": "Day",
+    "late": "Late",
+    "absent": "Absent",
+    "noneLate": "Nobody was late.",
+    "noneAbsent": "Nobody is absent.",
+    "notWorking": "This is not a working day of the project.",
+    "notYet": "Nobody counts as absent before {{time}}.",
+    "pending": "Arrival waits for confirmation"
+  },
+  "review": {
+    "title": "Entries to confirm",
+    "intro": "Entries typed by hand. A second person confirms each one before it counts.",
+    "none": "Nothing waits for you.",
+    "in": "Arrived {{time}}",
+    "out": "Left {{time}}",
+    "close": "Close",
+    "reason": "Why is it refused?",
+    "choose": "Choose a reason",
+    "reasonNeeded": "Choose a reason.",
+    "ownEntry": "Another person has to decide this entry: nobody confirms what they typed.",
+    "decided": "Someone has already decided this entry.",
+    "failed": "The decision was not confirmed as saved",
+    "confirmed": {
+      "title": "Confirm this entry",
+      "send": "Confirm",
+      "of": "Confirm the entry of {{name}}"
+    },
+    "rejected": {
+      "title": "Refuse this entry",
+      "send": "Refuse",
+      "of": "Refuse the entry of {{name}}"
+    },
+    "rejection": {
+      "NOT_ON_SITE": "Was not on site",
+      "WRONG_TIME": "Wrong time",
+      "WRONG_WORKER": "Wrong person",
+      "DUPLICATE": "Recorded twice"
+    },
+    "entryReason": {
+      "DEVICE_UNAVAILABLE": "The gate device was unavailable",
+      "FORGOT_TO_SWIPE": "Forgot to swipe",
+      "CREDENTIAL_PROBLEM": "Problem with the card or code",
+      "WRONG_RECORD": "Corrects an earlier record"
+    }
+  },
+  "devices": {
+    "title": "Gate devices",
+    "none": "No device is registered.",
+    "enrol": "Register a device",
+    "register": "Register",
+    "registered": "Device registered",
+    "name": "Name",
+    "nameNeeded": "Give the device a name.",
+    "kind": "Kind",
+    "kindNeeded": "Choose the kind.",
+    "location": "Where it stands",
+    "locationNeeded": "Choose where it stands.",
+    "secretOnce": "Copy these into the device now. The secret is not shown again.",
+    "keyId": "Key id",
+    "secret": "Secret",
+    "thenApprove": "Another person must approve the device before its swipes count.",
+    "secretGone": "This device was already registered and its secret cannot be shown again. Revoke it and register a new one.",
+    "reason": "Reason",
+    "samePerson": "Another person has to do this: not whoever registered or suspended the device.",
+    "changed": "Someone changed this device. Close, look at it again, then decide.",
+    "failed": "The change was not confirmed as saved",
+    "kinds": {
+      "kiosk": "Kiosk",
+      "biometric": "Fingerprint reader",
+      "face": "Face reader",
+      "card_reader": "Card reader",
+      "turnstile": "Turnstile",
+      "gateway": "Gateway"
+    },
+    "status": {
+      "pending": "Waiting for approval",
+      "active": "Working",
+      "suspended": "Suspended",
+      "revoked": "Revoked"
+    },
+    "reasons": {
+      "lost": "Lost",
+      "stolen": "Stolen",
+      "compromised": "Tampered with",
+      "decommissioned": "Taken out of use",
+      "faulty": "Faulty",
+      "investigation": "Being looked into",
+      "other": "Other"
+    },
+    "step": {
+      "approve": {
+        "title": "Approve this device",
+        "send": "Approve",
+        "of": "Approve {{name}}",
+        "explain": "Its swipes count from now on."
+      },
+      "suspend": {
+        "title": "Suspend this device",
+        "send": "Suspend",
+        "of": "Suspend {{name}}",
+        "explain": "Its swipes are refused until another person resumes it. Lost, stolen or tampered with: it can never be resumed."
+      },
+      "resume": {
+        "title": "Resume this device",
+        "send": "Resume",
+        "of": "Resume {{name}}",
+        "explain": "Its swipes are accepted again."
+      },
+      "revoke": {
+        "title": "Revoke this device",
+        "send": "Revoke",
+        "of": "Revoke {{name}}",
+        "explain": "This cannot be undone. A new device has to be registered."
+      }
+    },
+    "placesCut": "Only the first {{number}} places are listed."
+  },
+  "unverified": {
+    "WORKER_UNMAPPED": "Nobody with this number is known on the project",
+    "WORKER_NOT_DEPLOYED": "Not deployed on the project that day",
+    "MANUAL_PENDING_COSIGN": "Typed by hand, not yet confirmed",
+    "LIST_STALE": "The gate used an old list of workers",
+    "LATE_FROM_REVOKED_DEVICE": "Sent after the gate device was revoked",
+    "CLOCK_SKEW": "The gate clock was wrong",
+    "TIME_AFTER_SEND": "Recorded later than it was sent",
+    "SEQ_GAP": "Records before this one are missing",
+    "EMPLOYER_INACTIVE": "The employer is not active on the project",
+    "IMPORT_PENDING_COSIGN": "From an imported file, not yet approved",
+    "IMPORT_REJECTED": "From an imported file that was refused"
+  }
+}

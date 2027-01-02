@@ -50,15 +50,12 @@ describe.each(['developer', 'lead_consultant'])('what a %s reads about people', 
     expect(physicalDirectionClasses(document.body)).toEqual([]);
   });
 
-  it.each(['workers', 'workers/wrk-001', 'attendance', 'expiry'])(
-    'answers_not_found_at_%s',
-    async (page) => {
-      await open(page, partyType);
+  it.each(['workers', 'workers/wrk-001', 'expiry'])('answers_not_found_at_%s', async (page) => {
+    await open(page, partyType);
 
-      expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Workers' })).toBeNull();
-    },
-  );
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Workers' })).toBeNull();
+  });
 });
 
 describe('the developer and company papers', () => {
@@ -92,7 +89,6 @@ describe('what the main contractor works from', () => {
   it.each([
     ['workers', 'Workers'],
     ['workers/wrk-001', register.workers[0]?.name ?? ''],
-    ['attendance', 'Attendance today'],
     ['expiry', 'Expiry and renewals'],
     ['team', 'Our staff'],
     ['team/pos-gc-director', 'x'],
@@ -126,7 +122,7 @@ describe('what the main contractor works from', () => {
 });
 
 describe('the people pages in Arabic', () => {
-  it.each(['workforce', 'companies', 'team', 'organisation', 'workers', 'attendance', 'expiry'])(
+  it.each(['workforce', 'companies', 'team', 'organisation', 'workers', 'expiry'])(
     'has_words_for_everything_on_%s',
     async (page) => {
       await open(page, 'main_contractor', 'ar');

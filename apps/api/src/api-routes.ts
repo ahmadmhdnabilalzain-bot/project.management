@@ -161,15 +161,8 @@ import {
 } from '@pm/contracts';
 import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
 import {
-  approveDeviceRoute,
-  enrolDeviceRoute,
-  getDeviceRoute,
   ingestRoute,
-  listDevicesRoute,
   quarantineIngestRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
-  suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
 import {
   createDefinitionRoute,
@@ -234,12 +227,6 @@ import {
 } from './modules/tendering/tendering.contract.js';
 import { appointRoleRoute, removeRoleRoute } from './modules/tenancy/company-role.contract.js';
 import {
-  cosignEntryRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  reviewQueueRoute,
-} from './modules/attendance-events/attendance-event.contract.js';
-import {
   cosignImportRoute,
   getColumnMappingRoute,
   getWorkerMapRoute,
@@ -249,7 +236,6 @@ import {
   rejectImportRoute,
   uploadImportRoute,
 } from './modules/attendance-imports/import.contract.js';
-import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
 import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
@@ -330,13 +316,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   withdrawToWipRoute,
   publishRevisionRoute,
   withdrawRevisionRoute,
-  enrolDeviceRoute,
-  listDevicesRoute,
-  getDeviceRoute,
-  approveDeviceRoute,
-  suspendDeviceRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
   getSiteSettingsRoute,
@@ -387,10 +366,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   changePersonRoute,
   endPersonRoute,
   listTradesRoute,
-  headcountRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  cosignEntryRoute,
   getColumnMappingRoute,
   putColumnMappingRoute,
   getWorkerMapRoute,
@@ -399,7 +374,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   uploadImportRoute,
   cosignImportRoute,
   rejectImportRoute,
-  reviewQueueRoute,
   listResponsibilityRoute,
   resolveResponsibilityRoute,
   createResponsibilityRoute,

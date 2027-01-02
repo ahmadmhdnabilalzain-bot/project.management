@@ -4,11 +4,7 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type {
-  AttendanceEvent,
-  CosignRequest,
-  RecordEntryRequest,
-} from './attendance-event.contract.js';
+import type { AttendanceEvent, CosignRequest, RecordEntryRequest } from '@pm/contracts';
 import {
   ATTENDANCE_ERROR_REASONS,
   AttendanceError,

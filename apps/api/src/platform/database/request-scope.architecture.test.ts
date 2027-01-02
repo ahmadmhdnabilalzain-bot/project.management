@@ -40,6 +40,11 @@ const WITH_SCOPE_CALLERS = [
   // An imported file and its mappings: private to the device's owner, the principal's company.
   'modules/attendance-imports/import.controller.ts',
   'modules/attendance-imports/import.resource.ts',
+  // Presence counts by company: tenant and project of the route and no party. It calls one definer
+  // function, which returns company ids and numbers under the small-count rule.
+  'modules/attendance-presence/presence.counts.ts',
+  // Presence, muster, late, absent and manpower: the principal's organisation on the route's project.
+  'modules/attendance-presence/presence.read.ts',
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',
@@ -268,6 +273,8 @@ const PARTY_BINDING_FILES = [
   // Imports: the principal's organisation, which owns the device.
   'modules/attendance-imports/import.resource.ts',
   'modules/attendance-imports/import.scope.ts',
+  // Presence reads bind the organisation of the principal, never one from the request.
+  'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a

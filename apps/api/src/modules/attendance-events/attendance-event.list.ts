@@ -3,18 +3,21 @@ import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import type {
   AttendanceEvent,
   ListEventsQuery,
+  ReviewEntry,
   ReviewQueueQuery,
-} from './attendance-event.contract.js';
+} from '@pm/contracts';
 import { EVENT_CURSOR, QUEUE_CURSOR } from './attendance-event.cursor.js';
 import { type EventRow, listEventRows, waitingEntryRows } from './attendance-event.repository.js';
 
 export interface EventReader {
   readonly tenantId: string;
   readonly orgId: string;
+  /** A cursor is of the person it was given to, not of the whole company. */
+  readonly userId: string;
 }
 
-export interface EventPage {
-  readonly items: AttendanceEvent[];
+export interface EventPage<Item = AttendanceEvent> {
+  readonly items: Item[];
   readonly nextCursor: string | null;
 }
 
@@ -58,15 +61,16 @@ export function toEvent(row: EventRow): AttendanceEvent {
 }
 
 /** `rows` holds one row more than the page when another page exists. */
-function pageOf(
+function pageOf<Item>(
   rows: EventRow[],
   limit: number,
+  toItem: (row: EventRow) => Item,
   cursorAfter: (last: EventRow) => string,
-): EventPage {
+): EventPage<Item> {
   const shown = rows.slice(0, limit);
   const last = shown.at(-1);
   return {
-    items: shown.map(toEvent),
+    items: shown.map(toItem),
     nextCursor: rows.length > limit && last !== undefined ? cursorAfter(last) : null,
   };
 }
@@ -81,7 +85,7 @@ export async function listAttendanceEvents(
 ): Promise<EventPage> {
   const scope = {
     tenantId: reader.tenantId,
-    filters: { projectId, orgId: reader.orgId, day },
+    filters: { projectId, orgId: reader.orgId, userId: reader.userId, day },
   };
   const after = cursor === undefined ? undefined : cursors.decode(EVENT_CURSOR, scope, cursor).id;
   const rows = await database.withScope(
@@ -95,7 +99,9 @@ export async function listAttendanceEvents(
         ...(after === undefined ? {} : { after }),
       }),
   );
-  return pageOf(rows, limit, (last) => cursors.encode(EVENT_CURSOR, scope, { id: last.id }));
+  return pageOf(rows, limit, toEvent, (last) =>
+    cursors.encode(EVENT_CURSOR, scope, { id: last.id }),
+  );
 }
 
 /** One page of the reader's hand entries that wait for a decision, oldest first. */
@@ -105,8 +111,11 @@ export async function listWaitingEntries(
   reader: EventReader,
   projectId: string,
   { cursor, limit }: ReviewQueueQuery,
-): Promise<EventPage> {
-  const scope = { tenantId: reader.tenantId, filters: { projectId, orgId: reader.orgId } };
+): Promise<EventPage<ReviewEntry>> {
+  const scope = {
+    tenantId: reader.tenantId,
+    filters: { projectId, orgId: reader.orgId, userId: reader.userId },
+  };
   const after = cursor === undefined ? undefined : cursors.decode(QUEUE_CURSOR, scope, cursor);
   const rows = await database.withScope(
     { tenantId: reader.tenantId, projectId, partyOrgId: reader.orgId },
@@ -116,7 +125,11 @@ export async function listWaitingEntries(
         ...(after === undefined ? {} : { after }),
       }),
   );
-  return pageOf(rows, limit, (last) =>
+  const toEntry = (row: EventRow): ReviewEntry => ({
+    ...toEvent(row),
+    typedByYou: row.enteredBy === reader.userId,
+  });
+  return pageOf(rows, limit, toEntry, (last) =>
     cursors.encode(QUEUE_CURSOR, scope, {
       receivedAt: last.receivedAt.toISOString(),
       id: last.id,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Muster } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
@@ -115,10 +116,40 @@ const headers = () => ({
   'idempotency-key': `"${randomUUID()}"`,
 });
 
-async function setMapping(browser: Browser): Promise<string> {
+/** Another gate of the manager's company, in the state asked for. */
+async function gate(status: string): Promise<string> {
+  const id = randomUUID();
+  await run(
+    `insert into attendance_devices (id, tenant_id, project_id, location_id, kind, status, name,
+       owner_org_id, client_id, enrol_fingerprint, enrolled_by, approved_by, approved_at,
+       suspended_at, suspend_reason, suspended_by, revoked_at, revoke_reason, revoked_by)
+     values ($1, $2, $3, $4, 'turnstile', $5::text, $6, $7, $8, 'x', $9, $10, now(),
+       case when $5::text = 'suspended' then now() end,
+       case when $5::text = 'suspended' then 'faulty' end,
+       case when $5::text = 'suspended' then $10::uuid end,
+       case when $5::text = 'revoked' then now() end,
+       case when $5::text = 'revoked' then 'lost' end,
+       case when $5::text = 'revoked' then $10::uuid end)`,
+    [
+      id,
+      TENANT,
+      PROJECT,
+      LOCATION,
+      status,
+      `Gate ${id}`,
+      manager.organisationId,
+      randomUUID(),
+      security.userId,
+      manager.userId,
+    ],
+  );
+  return id;
+}
+
+async function setMapping(browser: Browser, device: string = DEVICE): Promise<string> {
   const response = await browser.request(
     'PUT',
-    `${BASE}/devices/${DEVICE}/column-mapping`,
+    `${BASE}/devices/${device}/column-mapping`,
     headers(),
     undefined,
     MAPPING,
@@ -127,10 +158,10 @@ async function setMapping(browser: Browser): Promise<string> {
   return response.json<{ id: string }>().id;
 }
 
-const upload = (browser: Browser, mappingId: string, text: string) =>
+const upload = (browser: Browser, mappingId: string, text: string, device: string = DEVICE) =>
   browser.request(
     'POST',
-    `${IMPORTS}?deviceId=${DEVICE}&columnMappingId=${mappingId}`,
+    `${IMPORTS}?deviceId=${device}&columnMappingId=${mappingId}`,
     { ...headers(), 'content-type': 'text/csv' },
     undefined,
     Buffer.from(text),
@@ -138,6 +169,26 @@ const upload = (browser: Browser, mappingId: string, text: string) =>
 
 const decide = (browser: Browser, id: string, action: 'cosign' | 'reject') =>
   browser.request('POST', `${IMPORTS}/${id}/${action}`, headers());
+
+/** A punch some minutes ago, written as the terminal writes it, on the Dubai clock. */
+const punchedAgo = (minutes: number) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dubai',
+    dateStyle: 'short',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  })
+    .format(new Date(Date.now() - minutes * 60_000))
+    .replace(',', '');
+
+const onEmergencyList = async () => {
+  const response = await (await signedIn(manager)).request('GET', `${BASE}/muster`);
+  expect(response.statusCode, response.body).toBe(200);
+  const lists = response.json<Muster>();
+  return [...lists.accountedFor, ...lists.lowAssurance, ...lists.unconfirmed].map(
+    (entry) => entry.person?.workerId,
+  );
+};
 
 /** The events of one file, in the order of its rows’ times. */
 const eventsOf = async (importId: string) =>
@@ -281,6 +332,75 @@ describe('importing a terminal’s file', () => {
       file('21,B-1,04/03/2026 07:00,IN'),
     );
     expect(again.statusCode, again.body).toBe(201);
+  });
+
+  it('puts nobody of a refused file on the emergency list', async () => {
+    const mappingId = await setMapping(await signedIn(security));
+    const uploaded = await upload(
+      await signedIn(typist),
+      mappingId,
+      file(`25,B-1,${punchedAgo(30)},IN`),
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    // Waiting for its second person, the arrival is possibly on site.
+    expect(await onEmergencyList()).toContain(WORKER);
+
+    await decide(await signedIn(manager), uploaded.json<{ id: string }>().id, 'reject');
+
+    expect(await onEmergencyList()).not.toContain(WORKER);
+  });
+
+  it('lets another company decide nothing, even asking the database itself', async () => {
+    const uploaded = await upload(
+      await signedIn(typist),
+      await setMapping(await signedIn(security)),
+      file('26,B-1,11/03/2026 07:00,IN'),
+    );
+    const { id } = uploaded.json<{ id: string }>();
+
+    const decided = fixture
+      .createAppDatabase(1)
+      .withScope(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: otherContractor.organisationId },
+        (tx) =>
+          tx.execute(
+            sql`select pm_grants.decide_attendance_import(${id}::uuid, 'approved', ${otherContractor.userId}::uuid)`,
+          ),
+      );
+
+    await expect(decided).rejects.toMatchObject({
+      cause: { constraint: 'attendance_import_not_waiting' },
+    });
+    expect(await eventsOf(id)).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
+    ]);
+  });
+
+  it.each(['suspended', 'revoked'])('takes no file of a %s device', async (status) => {
+    const mappingId = await setMapping(await signedIn(security));
+    const device = await gate(status);
+
+    const response = await upload(
+      await signedIn(typist),
+      mappingId,
+      file('27,B-1,12/03/2026 07:00,IN'),
+      device,
+    );
+
+    expect(response.json(), response.body).toMatchObject({ code: 'DEVICE_STATE_INVALID' });
+  });
+
+  it('refuses the column mapping of another device of the same company', async () => {
+    const admin = await signedIn(security);
+    const others = await setMapping(admin, await gate('active'));
+
+    const response = await upload(
+      await signedIn(typist),
+      others,
+      file('28,B-1,13/03/2026 07:00,IN'),
+    );
+
+    expect(response.json(), response.body).toMatchObject({ code: 'IMPORT_MAPPING_INVALID' });
   });
 
   it('refuses the same file twice, a known record number and a bad row, storing nothing', async () => {
