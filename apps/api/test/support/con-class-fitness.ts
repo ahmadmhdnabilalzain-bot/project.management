@@ -26,6 +26,7 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
  */
 const MONEY_PRIVATE_TO_ONE_COMPANY = new Set([
   'public.payment_claim_amount',
+  'public.cost_budget',
   'public.cost_code',
   'public.commitment_allocation',
 ]);

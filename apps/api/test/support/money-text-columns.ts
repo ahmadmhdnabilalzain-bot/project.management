@@ -156,9 +156,6 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
   // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
   'payment_claim.stage': { notFreeText: 'CHECK list' },
-  'cost_budget.currency': { notFreeText: 'a three-letter code (CHECK constraint)' },
-  'cost_code.code': { notFreeText: 'a short pattern without words (CHECK constraint)' },
-  'cost_code.name': { guardedBy: 'createCostCodeSchema and updateCostCodeSchema: moneyFreeText' },
   'payment_claim_notice.reminder': { notFreeText: 'CHECK list' },
   'payment_claim_step.kind': { notFreeText: 'CHECK list' },
   'payment_claim_step.note': {
