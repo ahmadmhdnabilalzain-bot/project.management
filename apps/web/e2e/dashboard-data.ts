@@ -23,6 +23,7 @@ const WIDGETS = [
   card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
   card('W43', 'Latest weekly minutes', 'أحدث محضر أسبوعي', 'ready'),
   card('W15', 'Variations', 'أوامر التغيير', 'ready'),
+  card('W12', 'NOC and permit tracker', 'متابعة شهادات عدم الممانعة والتصاريح', 'ready'),
   card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
 ];
 
@@ -100,6 +101,21 @@ const BRIEFS: Record<string, unknown> = {
     ],
     hasMoreMeetings: false,
     hasMoreActions: false,
+  },
+  W12: {
+    outstanding: 7,
+    met: 12,
+    items: [
+      {
+        requirementId: uuid(18),
+        reference: 'AR-0004',
+        titleEn: 'Civil defence approval of the fire drawings',
+        titleAr: 'موافقة الدفاع المدني على مخططات الحريق',
+        state: 'expired',
+        link: `${AT}/authority-requirements/${uuid(18)}`,
+      },
+    ],
+    hasMore: true,
   },
   W15: {
     items: [

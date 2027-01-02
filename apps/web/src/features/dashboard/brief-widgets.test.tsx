@@ -124,7 +124,24 @@ const variations = {
   hasMore: false,
 };
 
+const nocs = {
+  outstanding: 7,
+  met: 12,
+  items: [
+    {
+      requirementId: id(9),
+      reference: 'AR-0004',
+      titleEn: 'Civil defence approval',
+      titleAr: null,
+      state: 'expired' as const,
+      link: `${AT}/authority-requirements/${id(9)}`,
+    },
+  ],
+  hasMore: true,
+};
+
 const TITLES = {
+  W12: 'NOC and permit tracker',
   W15: 'Variations',
   W22: 'Meetings and actions',
   W35: 'Blocking issues',
@@ -139,6 +156,7 @@ const open = (
     W14: claims,
     W43: latest,
     W15: variations,
+    W12: nocs,
   },
   language: 'en' | 'ar' = 'en',
 ) =>
@@ -207,6 +225,19 @@ describe('the variations card', () => {
     expect(card.queryByText(/AED|\d,\d{3}/)).not.toBeInTheDocument();
     // No screen for variations yet.
     expect(card.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+describe('the NOC and permit card', () => {
+  it('says how many wait, how many are in place and where each stands', async () => {
+    await open();
+
+    const card = await region(TITLES.W12);
+    expect(await card.findByText('Civil defence approval')).toBeVisible();
+    expect(card.getByText('7 still waiting')).toBeVisible();
+    expect(card.getByText(/12 in place/)).toBeVisible();
+    expect(card.getByText(/Expired/)).toBeVisible();
+    expect(card.getByText('The first 1 are shown.')).toBeVisible();
   });
 });
 

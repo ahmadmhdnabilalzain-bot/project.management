@@ -147,6 +147,21 @@
       "returned": "معادة"
     }
   },
+  "nocCard": {
+    "empty": "لا شيء بانتظار الإنجاز",
+    "count": "بانتظار الإنجاز: {{count}}",
+    "met": "مستوفاة: {{count}}",
+    "state": {
+      "failed": "لم يُجتز",
+      "expired": "منتهية الصلاحية",
+      "reapproval_needed": "تحتاج إلى موافقة جديدة",
+      "open_actions": "ملاحظات مفتوحة",
+      "missing": "غير متوفرة",
+      "awaiting_acceptance": "بانتظار القبول",
+      "in_progress": "قيد الإنجاز",
+      "unanswered": "لم يتحدد بعد إن كانت تنطبق"
+    }
+  },
   "blockersCard": {
     "neededBy": "مطلوب بحلول {{date}}",
     "holdsUp": "{{blocked}} معطَّلة بانتظار {{blocking}}",
