@@ -73,3 +73,24 @@ export const sentOutOfRange = (): DomainError =>
     422,
     'The time sent is before the incident or in the future.',
   );
+
+export const costNoContract = (): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentCostNoContract,
+    422,
+    'No contract that you are on covers this company.',
+  );
+
+export const costContractRequired = (): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentCostContractRequired,
+    422,
+    'More than one contract is possible. Choose one.',
+  );
+
+export const costWithdrawn = (): DomainError =>
+  new DomainError(
+    HSE_PROBLEM_CODES.incidentCostWithdrawn,
+    409,
+    'This entry was withdrawn and cannot be changed.',
+  );

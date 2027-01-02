@@ -11,6 +11,9 @@ import { NumberingService } from '../../../platform/numbering/index.js';
 import { IdempotentCommands } from '../hse.commands.js';
 import { IncidentActionController } from './incident.action.controller.js';
 import { IncidentActionService } from './incident.action.service.js';
+import { IncidentCostController } from './costs/incident.cost.controller.js';
+import { IncidentCostRepository } from './costs/incident.cost.repository.js';
+import { IncidentCostService } from './costs/incident.cost.service.js';
 import { IncidentCloseService } from './incident.close.service.js';
 import { IncidentFollowupRepository } from './incident.followup.repository.js';
 import { IncidentInvestigationController } from './incident.investigation.controller.js';
@@ -34,6 +37,7 @@ export const incidentControllers = [
   IncidentClassificationController,
   IncidentInvestigationController,
   IncidentActionController,
+  IncidentCostController,
 ];
 
 const FOLLOWUP = [IncidentReads, IncidentRepository, IncidentFollowupRepository] as const;
@@ -177,6 +181,13 @@ export const incidentProviders: Provider[] = [
         audit,
         clock: systemClock,
       }),
+  },
+  { provide: IncidentCostRepository, useFactory: () => new IncidentCostRepository() },
+  {
+    provide: IncidentCostService,
+    inject: [IncidentCostRepository, AuditWriter],
+    useFactory: (repository: IncidentCostRepository, audit: AuditWriter) =>
+      new IncidentCostService({ repository, audit, clock: systemClock }),
   },
   { provide: IncidentPrivateRepository, useFactory: () => new IncidentPrivateRepository() },
   {

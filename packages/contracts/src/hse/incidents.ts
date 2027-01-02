@@ -54,6 +54,8 @@ export const incidentSummarySchema = z.object({
   workStopped: z.boolean(),
   /** `null` to another company than the reporting one. */
   personsInjured: z.number().int().nullable(),
+  /** That a cost is recorded, and nothing of it. */
+  hasCost: z.boolean(),
   lostDaysTotal: z.number().int(),
   workResumedAt: instant.nullable(),
   closedAt: instant.nullable(),

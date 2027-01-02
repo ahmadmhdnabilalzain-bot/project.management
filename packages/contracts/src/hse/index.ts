@@ -8,3 +8,5 @@ export * from './incidents.js';
 export * from './incident-private.js';
 export * from './incident-classify.js';
 export * from './incident-followup.js';
+export * from './incident-costs.js';
+export * from './statistics.js';

@@ -71,6 +71,11 @@ export const incidents = pgTable(
     lostDaysTotal: integer('lost_days_total').notNull().default(0),
     /** A bare flag: never an amount or an id of a cost row. */
     hasCost: boolean('has_cost').notNull().default(false),
+    /**
+     * The cost entries not withdrawn, which `has_cost` follows. Only the database writes both: a
+     * writer of a cost sees the entries of its own contracts, never whether others remain.
+     */
+    liveCosts: integer('live_costs').notNull().default(0),
     retainUntil: date('retain_until'),
     workflowInstanceId: uuid('workflow_instance_id'),
     closedAt: instant('closed_at'),
@@ -122,6 +127,7 @@ export const incidents = pgTable(
       columns: [table.tenantId, table.reportedBy],
       foreignColumns: [users.tenantId, users.id],
     }),
+    check('incidents_cost_mark_counted', sql`${table.hasCost} = (${table.liveCosts} > 0)`),
     check('incidents_status_valid', inList(table.status, INCIDENT_STATUSES)),
     check('incidents_class_valid', inList(table.class, INCIDENT_CLASSES)),
     check('incidents_reported_kind_valid', inList(table.reportedKind, REPORTED_KINDS)),
