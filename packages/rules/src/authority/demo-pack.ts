@@ -1,3 +1,4 @@
+import { CASTING_WINDOW_KEY, type CastingWindowEntry } from './casting-window-entry.js';
 import { sealPack } from '../content-hash.js';
 import type { PackManifest } from '../manifest.js';
 import { assertValidAuthorityPack, DEMO_TITLE_PREFIX } from './validate-pack.js';
@@ -172,6 +173,14 @@ const REQUIREMENTS: Readonly<Record<string, RequirementEntryV1>> = {
   }),
 };
 
+/** DEMO: not the figure of any authority. */
+const CASTING_WINDOW: CastingWindowEntry = {
+  schema: 1,
+  title: { en: 'DEMO: Casting window', ar: null },
+  days: 7,
+  inspectionTypes: ['structural_pour'],
+};
+
 export const DEMO_AUTHORITY_PACK_ID = 'demo-authority-requirements';
 
 /** Today's date is not read: the pack is effective from a fixed day so its content hash is stable. */
@@ -191,12 +200,20 @@ export const DEMO_AUTHORITY_PACK: PackManifest = sealPack({
       verified: false,
     },
   ],
-  rules: Object.entries(REQUIREMENTS).map(([slug, value]) => ({
-    key: `authority.requirement.${slug}`,
-    value: { type: 'parameters', value },
-    kind: 'contractual_default',
-    source: 'demo-synthetic',
-  })),
+  rules: [
+    ...Object.entries(REQUIREMENTS).map(([slug, value]) => ({
+      key: `authority.requirement.${slug}`,
+      value: { type: 'parameters' as const, value },
+      kind: 'contractual_default' as const,
+      source: 'demo-synthetic',
+    })),
+    {
+      key: CASTING_WINDOW_KEY,
+      value: { type: 'parameters', value: CASTING_WINDOW },
+      kind: 'contractual_default',
+      source: 'demo-synthetic',
+    },
+  ],
 });
 
 assertValidAuthorityPack(DEMO_AUTHORITY_PACK);

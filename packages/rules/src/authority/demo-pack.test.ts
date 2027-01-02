@@ -59,7 +59,10 @@ describe('loadRuleRequirements', () => {
 
   it('returns_each_entry_with_the_pin_of_the_pack_it_came_from', () => {
     const entries = loadRuleRequirements(registry, QUERY);
-    expect(entries).toHaveLength(DEMO_AUTHORITY_PACK.rules.length);
+    const requirements = DEMO_AUTHORITY_PACK.rules.filter((rule) =>
+      rule.key.startsWith('authority.requirement.'),
+    );
+    expect(entries).toHaveLength(requirements.length);
     expect(entries[0]?.pin).toEqual({
       packId: DEMO_AUTHORITY_PACK_ID,
       packVersion: '1.0.0',

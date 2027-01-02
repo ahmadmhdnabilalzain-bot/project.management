@@ -1,3 +1,4 @@
+import { CASTING_WINDOW_KEY, castingWindowEntrySchema } from './casting-window-entry.js';
 import { clockEntrySchema, recurringCertificateEntrySchema } from './clock-entry.js';
 import { parseAuthorityKey, requirementKey } from './key-families.js';
 import { type RequirementEntry, requirementEntrySchema } from './requirement-entry.js';
@@ -152,6 +153,11 @@ function checkOtherFamily(
       rule.key,
       'The entry needs an integer "schema" of at least 1.',
     );
+    return;
+  }
+  if (rule.key === CASTING_WINDOW_KEY) {
+    const window = castingWindowEntrySchema.safeParse(rule.value.value);
+    if (!window.success) addParseIssues(collected, rule.key, window.error.issues);
     return;
   }
   if (version !== 2 || (family !== 'clock' && family !== 'recurring_certificate')) return;
