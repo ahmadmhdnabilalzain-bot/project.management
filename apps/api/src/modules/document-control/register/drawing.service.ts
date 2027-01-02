@@ -93,6 +93,12 @@ const TYPE_CODES: Record<DrawingType, string> = {
 };
 const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
 
+/** Publishing alone sets the tender code; one a revision brought along is cleared. */
+function tenderCode(marked: boolean, stored: string | null): { statusCode?: string | null } {
+  if (marked) return { statusCode: ISSUED_FOR_TENDER };
+  return stored === ISSUED_FOR_TENDER ? { statusCode: null } : {};
+}
+
 /**
  * The drawing register (design 02 §2.3, §3.2). The register row is visible to the whole project; a
  * revision only to the companies it was granted to, and its grants follow its container. Only the
@@ -451,6 +457,8 @@ export class DrawingService {
         (orgId) => orgId !== caller.orgId,
       );
       const now = new Date();
+      const code =
+        action === 'publish' ? tenderCode(body.issueForTender === true, revision.statusCode) : {};
       switch (action) {
         case 'share': {
           await this.share(tx, caller, revisionId, others, body.recipientOrgIds);
@@ -476,16 +484,12 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          // A revision from before the code was reserved may carry it already.
-          if (
-            needsApproval(drawing.drawingType) &&
-            (body.issueForTender === true || revision.statusCode === ISSUED_FOR_TENDER)
-          ) {
+          if (body.issueForTender === true && needsApproval(drawing.drawingType)) {
             throw notForTender();
           }
           await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, {
             publishedAt: now,
-            ...(body.issueForTender === true ? { statusCode: ISSUED_FOR_TENDER } : {}),
+            ...code,
           });
           break;
         case 'withdraw':
@@ -510,7 +514,8 @@ export class DrawingService {
           from: revision.container,
           to: container,
           ...(body.reason ? { reason: body.reason } : {}),
-          ...(body.issueForTender === true ? { statusCode: ISSUED_FOR_TENDER } : {}),
+          ...(code.statusCode === null ? { clearedStatusCode: ISSUED_FOR_TENDER } : {}),
+          ...(code.statusCode ? { statusCode: code.statusCode } : {}),
         },
       );
       return this.revisionView(tx, caller, drawingId, revisionId);
@@ -589,7 +594,7 @@ export class DrawingService {
     revision: RevisionRow,
     revisions: readonly RevisionRow[],
     others: readonly string[],
-    issued: { readonly publishedAt: Date; readonly statusCode?: string },
+    issued: { readonly publishedAt: Date; readonly statusCode?: string | null },
   ): Promise<void> {
     const now = issued.publishedAt;
     await this.requireStillClean(tx, revision);

@@ -160,12 +160,18 @@ describe('the tender code is set by publishing alone', () => {
     },
   );
 
-  it('does not publish a shop drawing that already carries it', async () => {
-    const { at, revisionId } = await shared('shop_drawing');
-    await world.run(`update drawing_revisions set status_code = 'IFT' where id = $1`, [revisionId]);
+  // Rows from before the code was reserved: publishing without the mark never keeps it.
+  it.each(['detailed_design', 'concept'])(
+    'is cleared when a %s that already carries it is published without the mark',
+    async (drawingType) => {
+      const { at, revisionId } = await shared(drawingType);
+      await world.run(`update drawing_revisions set status_code = 'IFT' where id = $1`, [
+        revisionId,
+      ]);
 
-    const refused = await publish(consultant, at, {});
+      const published = await publish(consultant, at, {});
 
-    expect(refused.json()).toMatchObject({ code: 'DRAWING_NOT_FOR_TENDER' });
-  });
+      expect(published.json()).toMatchObject({ container: 'published', statusCode: null });
+    },
+  );
 });
