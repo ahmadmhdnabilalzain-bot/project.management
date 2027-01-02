@@ -98,8 +98,8 @@ class Stack:
         self.values = values
         self.command = ["docker", "compose", "--env-file", str(values), "-f",
                         str(checkout / "infra/story/compose.yaml")]  # fmt: skip
-        extra = os.environ.get("STORY_COMPOSE_EXTRA")
-        for override in (*([Path(extra)] if extra else []), *overrides):
+        extra = os.environ.get("STORY_COMPOSE_EXTRA", "").split(os.pathsep)
+        for override in (*(Path(path) for path in extra if path), *overrides):
             self.command += ["-f", str(override)]
 
     def compose(self, *arguments: str, **options: object) -> subprocess.CompletedProcess:
