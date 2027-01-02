@@ -10,6 +10,7 @@ import { mayOnLine } from './report.access.js';
 import { ReportCommandBase, type ReportTarget } from './report.base.js';
 import {
   ReportForbiddenError,
+  ReportNotEditableError,
   ReportNotFoundError,
   ReportNotLockedError,
 } from './report.errors.js';
@@ -43,6 +44,8 @@ export class ReportAmendmentService extends ReportCommandBase {
         throw new ReportForbiddenError();
       }
       if (found.report.status !== 'locked') throw new ReportNotLockedError();
+      // The report went without this section, so there is nothing of it to correct.
+      if (section.status === 'not_reporting') throw new ReportNotEditableError();
       const changes = amendmentChanges(family, section, body);
       await this.assertMayCorrect(tx, principal, projectId, family, changes);
       await this.reports.insertAmendment(tx, {
