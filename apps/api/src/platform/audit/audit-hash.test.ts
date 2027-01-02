@@ -95,3 +95,23 @@ describe('chainLockKey', () => {
     expect(a >= -(2n ** 63n) && a < 2n ** 63n).toBe(true);
   });
 });
+
+describe('the owner of a private row', () => {
+  const owner = '44444444-4444-4444-8444-444444444444';
+
+  it('leaves the body of a row without one as it was', () => {
+    expect(hashedEventBody({ ...GOLDEN_EVENT, privateOrgId: null, releaseKey: null })).toEqual(
+      hashedEventBody(GOLDEN_EVENT),
+    );
+  });
+
+  it('is covered by the hash, so it cannot be changed unnoticed', () => {
+    const hashes = [
+      GOLDEN_EVENT,
+      { ...GOLDEN_EVENT, privateOrgId: owner },
+      { ...GOLDEN_EVENT, privateOrgId: owner, releaseKey: owner },
+    ].map(computeEventHash);
+
+    expect(new Set(hashes).size).toBe(3);
+  });
+});

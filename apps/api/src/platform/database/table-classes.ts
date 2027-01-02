@@ -2,6 +2,7 @@ import { tableClasses as assistant } from '../../modules/assistant/assistant.tab
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
+import { tableClasses as audit } from '../audit/audit.table-classes.js';
 import { tableClasses as authz } from '../authz/authz.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
@@ -76,6 +77,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
   { area: 'attendance-events', tableClasses: attendanceEvents },
+  { area: 'audit', tableClasses: audit },
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { auditEvents } from '../database/schema/index.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { type AuditActorType, computeEventHash } from './audit-hash.js';
@@ -40,10 +40,10 @@ export async function findAnchor(
   if (found === undefined) return 'mismatch';
   const intact =
     computeEventHash({ ...found, actorType: found.actorType as AuditActorType }) === found.hash;
-  const before = await tx
-    .select({ hash: auditEvents.hash })
-    .from(auditEvents)
-    .where(and(eq(auditEvents.tenantId, found.tenantId), eq(auditEvents.seq, found.seq - 1)));
-  const linked = found.seq === 1 || before[0]?.hash === found.prevHash;
+  // Through the function: the row before may be another company's private one.
+  const before = await tx.execute<{ hash: string | null }>(
+    sql`select audit_chain_hash(${found.seq - 1}) as hash`,
+  );
+  const linked = found.seq === 1 || before.rows[0]?.hash === found.prevHash;
   return intact && linked ? 'match' : 'mismatch';
 }

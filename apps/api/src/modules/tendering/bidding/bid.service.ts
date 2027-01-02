@@ -267,6 +267,8 @@ export class BidService {
       recordType: 'bid',
       recordId: bidId,
       after: { tenderId: scope.tenderId, partyOrgId: scope.partyOrgId, ...after },
+      // Who has bid is secret until the opening releases the tender's rows.
+      private: { toOrgId: scope.partyOrgId, releaseKey: scope.tenderId },
     });
   }
 }

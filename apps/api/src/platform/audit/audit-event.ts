@@ -39,6 +39,13 @@ const auditEventInputSchema = z
     before: z.unknown().optional(),
     /** The state after the change. Hashed with canonical JSON, never stored. Omit when there is none. */
     after: z.unknown().optional(),
+    /**
+     * Set for the record of a company that others must not learn of yet: only that company reads
+     * the row, until `releaseKey` is released. Without a release key it stays private.
+     */
+    private: z
+      .strictObject({ toOrgId: canonicalUuid, releaseKey: canonicalUuid.optional() })
+      .optional(),
   })
   .refine((event) => (event.actorType === 'system') === (event.actorId === null), {
     error: 'a system actor has no actorId; every other actor needs one',

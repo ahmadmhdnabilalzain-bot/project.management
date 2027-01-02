@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { desc, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { auditEvents } from '../database/schema/index.js';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { AUDIT_GENESIS_HASH, computeEventHash, type AuditChainFields } from './audit-hash.js';
@@ -61,17 +61,16 @@ export class AuditWriter {
       sql`select pg_advisory_xact_lock(${chainLockKey(tenantId).toString()}::bigint)`,
     );
 
-    const [head] = await transaction
-      .select({ seq: auditEvents.seq, hash: auditEvents.hash })
-      .from(auditEvents)
-      .where(eq(auditEvents.tenantId, tenantId))
-      .orderBy(desc(auditEvents.seq))
-      .limit(1);
+    // Through the function: the newest row may be one this transaction is not allowed to read.
+    const { rows } = await transaction.execute<{ seq: string; hash: string }>(
+      sql`select seq, hash from audit_chain_head()`,
+    );
+    const head = rows[0];
 
     const fields: AuditChainFields = {
       id: randomUUID(),
       tenantId,
-      seq: (head?.seq ?? 0) + 1,
+      seq: Number(head?.seq ?? 0) + 1,
       prevHash: head?.hash ?? AUDIT_GENESIS_HASH,
       // Millisecond precision, explicitly, so the hashed ISO string equals what timestamptz returns.
       occurredAt: new Date(Math.trunc(this.now().getTime())),
@@ -88,6 +87,8 @@ export class AuditWriter {
       appVersion: event.appVersion,
       beforeHash: event.before === undefined ? null : hashState(event.before),
       afterHash: event.after === undefined ? null : hashState(event.after),
+      privateOrgId: event.private?.toOrgId ?? null,
+      releaseKey: event.private?.releaseKey ?? null,
     };
     const hash = computeEventHash(fields);
     await transaction.insert(auditEvents).values({ ...fields, hash });
