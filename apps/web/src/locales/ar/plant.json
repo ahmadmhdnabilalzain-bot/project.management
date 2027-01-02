@@ -1,0 +1,182 @@
+{
+  "title": "المعدات",
+  "new": "تسجيل معدة",
+  "edit": "تعديل البيانات",
+  "category": {
+    "tower_crane": "رافعة برجية",
+    "mobile_crane": "رافعة متحركة",
+    "crawler_crane": "رافعة مجنزرة",
+    "hoist": "مصعد إنشائي",
+    "mewp": "منصة عمل متحركة",
+    "forklift": "رافعة شوكية",
+    "excavator": "حفّارة",
+    "loader": "لودر",
+    "truck": "شاحنة",
+    "pressure_vessel": "وعاء ضغط",
+    "scaffold": "سقالة",
+    "generator": "مولّد كهرباء",
+    "vehicle": "مركبة",
+    "other": "أخرى"
+  },
+  "ownership": {
+    "owned": "مملوكة",
+    "hired": "مستأجرة"
+  },
+  "unit": {
+    "kg": "كغ",
+    "t": "طن",
+    "m3": "م³",
+    "kw": "كيلوواط",
+    "m": "م"
+  },
+  "status": {
+    "registered": "لم تُوضع بعد",
+    "demobilised": "غادرت الموقع"
+  },
+  "certification": {
+    "not_required": "لا تلزم شهادة",
+    "certified": "معتمدة",
+    "expiring": "تنتهي قريباً",
+    "unverified": "بانتظار التأكيد",
+    "expired": "انتهت الشهادة",
+    "missing": "لا توجد شهادة"
+  },
+  "register": {
+    "caption": "سجل المعدات",
+    "reference": "المرجع",
+    "machine": "المعدة",
+    "user": "تستخدمها",
+    "place": "المكان",
+    "certification": "الشهادة",
+    "validTo": "حتى {{date}}",
+    "count_one": "معدة واحدة",
+    "count_other": "{{count}} معدة",
+    "emptyTitle": "لا توجد معدات بعد",
+    "emptyBody": "تظهر هنا المعدات المسجلة لهذا المشروع مع شهاداتها.",
+    "noMatchTitle": "لا توجد معدة مطابقة",
+    "errorTitle": "تعذر تحميل سجل المعدات",
+    "truncated": "تُعرض أول 500 معدة فقط.",
+    "count_zero": "لا معدات",
+    "count_two": "معدتان",
+    "count_few": "{{count}} معدات",
+    "count_many": "{{count}} معدة"
+  },
+  "views": {
+    "readiness": "حسب الشهادة",
+    "not_ready": "غير جاهزة",
+    "expiring": "تنتهي قريباً",
+    "ready": "جاهزة",
+    "search": "ابحث بالمرجع أو الطراز أو الرقم",
+    "category": "النوع",
+    "allCategories": "كل الأنواع",
+    "clear": "إلغاء التصفية"
+  },
+  "form": {
+    "category": "النوع",
+    "ownership": "الملكية",
+    "makeModel": "الصانع والطراز",
+    "serialNo": "الرقم التسلسلي",
+    "plateNo": "رقم اللوحة",
+    "capacity": "السعة",
+    "unit": "الوحدة",
+    "year": "سنة الصنع",
+    "userOrgId": "تستخدمها",
+    "ownerOrgId": "المالك",
+    "expectedReleaseOn": "موعد المغادرة المتوقع",
+    "choose": "اختر",
+    "check": "تحقق من هذا الحقل",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "register": "تسجيل"
+  },
+  "detail": {
+    "facts": "عن المعدة",
+    "back": "العودة إلى سجل المعدات",
+    "onSiteFrom": "في الموقع منذ",
+    "demobilisedOn": "غادرت في",
+    "errorTitle": "تعذر تحميل المعدة",
+    "notReady": "لا يجوز تشغيلها قبل تسجيل شهادة وتأكيدها."
+  },
+  "history": {
+    "title": "أماكن وجودها",
+    "none": "لم تُوضع في أي مكان بعد."
+  },
+  "move": {
+    "open": "نقلها",
+    "title": "نقل المعدة",
+    "submit": "نقل",
+    "noPlaces": "لا توجد مواقع في المشروع بعد."
+  },
+  "demobilise": {
+    "open": "إخراجها من الموقع",
+    "title": "إخراج المعدة من الموقع",
+    "submit": "غادرت",
+    "body": "تُسجَّل {{ref}} على أنها غادرت، ولا يمكن تعديلها بعد ذلك."
+  },
+  "certificate": {
+    "title": "الشهادات",
+    "add": "إضافة شهادة",
+    "record": "تسجيل",
+    "none": "لم تُسجَّل أي شهادة.",
+    "type": "نوع الشهادة",
+    "issuingBody": "الجهة المُصدِرة",
+    "accreditationRef": "رقم الاعتماد",
+    "certificateNo": "رقم الشهادة",
+    "serialNoOnCertificate": "الرقم التسلسلي في الشهادة",
+    "validFrom": "صالحة من",
+    "validTo": "صالحة حتى",
+    "validity": "من {{from}} إلى {{to}}",
+    "confirm": "تأكيد",
+    "confirmNamed": "تأكيد {{number}}",
+    "refuse": "رفض",
+    "refuseNamed": "رفض {{number}}",
+    "refuseTitle": "رفض الشهادة",
+    "reason": "السبب",
+    "refusedBecause": "مرفوضة:"
+  },
+  "certificateType": {
+    "third_party_examination": "فحص جهة خارجية",
+    "load_test": "اختبار تحميل",
+    "scaffold_inspection": "فحص السقالة",
+    "pressure_vessel": "شهادة وعاء الضغط",
+    "registration": "التسجيل",
+    "insurance": "التأمين"
+  },
+  "certificateState": {
+    "pending_verification": "بانتظار التأكيد",
+    "verified": "مؤكدة",
+    "expiring": "تنتهي قريباً",
+    "expired": "منتهية",
+    "rejected": "مرفوضة",
+    "superseded": "مستبدَلة"
+  },
+  "files": {
+    "none": "لا يوجد ملف مرفق بعد.",
+    "open": "فتح",
+    "attach": "إرفاق الشهادة",
+    "sending": "جارٍ إرسال الملف…",
+    "checking": "قيد الفحص",
+    "refused": "رفضه الفحص",
+    "failed": "لم يُضَف الملف",
+    "loadFailed": "تعذر تحميل الملفات"
+  },
+  "command": {
+    "failed": "لم يُحفظ",
+    "refused": "رفض الخادم هذا التغيير.",
+    "overtaken": "غيّره شخص آخر في هذه الأثناء. أغلق النافذة وراجعه من جديد.",
+    "money": "لا تُكتب المبالغ أو الأسعار هنا.",
+    "unconfirmed": "لم يتأكد",
+    "unconfirmedBody": "لا نعرف إن كان قد حُفظ. تحقق قبل المحاولة مجدداً.",
+    "code": {
+      "PLANT_CERTIFICATE_REQUIRED": "تلزمها شهادة مؤكدة وسارية قبل تشغيلها.",
+      "PLANT_CERTIFICATE_SERIAL_MISMATCH": "الرقم التسلسلي في الشهادة لا يخص هذه المعدة.",
+      "PLANT_CERTIFICATE_TYPE_MISMATCH": "هذا النوع من الشهادات لا يعتمد هذا النوع من المعدات.",
+      "PLANT_CERTIFICATE_EXPIRED": "انتهت صلاحية هذه الشهادة.",
+      "PLANT_CERTIFICATE_DECIDED": "سبق البت في هذه الشهادة.",
+      "PLANT_CERTIFICATE_FILE_REQUIRED": "أرفق الشهادة وانتظر اجتيازها الفحص أولاً.",
+      "PLANT_CERTIFICATE_FILES_CHANGED": "تغيّرت الملفات. راجعها من جديد قبل التأكيد.",
+      "PLANT_SERIAL_DUPLICATE": "لدى هذا المالك معدة بهذا الرقم التسلسلي هنا.",
+      "PLANT_DEMOBILISED": "غادرت هذه المعدة الموقع."
+    }
+  }
+}

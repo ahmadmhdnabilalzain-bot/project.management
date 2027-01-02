@@ -10,6 +10,7 @@ import {
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
+  PLANT_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -35,6 +36,15 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [VARIATION_PROBLEM_CODES.deviationAlreadyDecided]: 'Step No Longer Possible',
   [VARIATION_PROBLEM_CODES.deviationLocationRequired]: 'Location Required',
   [VARIATION_PROBLEM_CODES.approvalDelegationUnavailable]: 'Approval Delegation Unavailable',
+  [PLANT_PROBLEM_CODES.plantCertificateRequired]: 'Certificate Needed',
+  [PLANT_PROBLEM_CODES.plantCertificateSerialMismatch]: 'Serial Number Differs',
+  [PLANT_PROBLEM_CODES.plantCertificateTypeMismatch]: 'Wrong Kind Of Certificate',
+  [PLANT_PROBLEM_CODES.plantCertificateExpired]: 'Certificate Ran Out',
+  [PLANT_PROBLEM_CODES.plantCertificateDecided]: 'Certificate Already Decided',
+  [PLANT_PROBLEM_CODES.plantCertificateFileRequired]: 'Certificate File Needed',
+  [PLANT_PROBLEM_CODES.plantCertificateFilesChanged]: 'Files Have Changed',
+  [PLANT_PROBLEM_CODES.plantSerialDuplicate]: 'Machine Already Registered',
+  [PLANT_PROBLEM_CODES.plantDemobilised]: 'Machine Has Left The Site',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',

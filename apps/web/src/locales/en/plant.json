@@ -1,0 +1,178 @@
+{
+  "title": "Plant",
+  "new": "Register a machine",
+  "edit": "Edit details",
+  "category": {
+    "tower_crane": "Tower crane",
+    "mobile_crane": "Mobile crane",
+    "crawler_crane": "Crawler crane",
+    "hoist": "Hoist",
+    "mewp": "Work platform (MEWP)",
+    "forklift": "Forklift",
+    "excavator": "Excavator",
+    "loader": "Loader",
+    "truck": "Truck",
+    "pressure_vessel": "Pressure vessel",
+    "scaffold": "Scaffold",
+    "generator": "Generator",
+    "vehicle": "Vehicle",
+    "other": "Other"
+  },
+  "ownership": {
+    "owned": "Owned",
+    "hired": "Hired"
+  },
+  "unit": {
+    "kg": "kg",
+    "t": "t",
+    "m3": "m³",
+    "kw": "kW",
+    "m": "m"
+  },
+  "status": {
+    "registered": "Not yet placed",
+    "demobilised": "Left the site"
+  },
+  "certification": {
+    "not_required": "No certificate needed",
+    "certified": "Certified",
+    "expiring": "Expires soon",
+    "unverified": "Waiting to be confirmed",
+    "expired": "Certificate ran out",
+    "missing": "No certificate"
+  },
+  "register": {
+    "caption": "Plant register",
+    "reference": "Reference",
+    "machine": "Machine",
+    "user": "Used by",
+    "place": "Place",
+    "certification": "Certificate",
+    "validTo": "Until {{date}}",
+    "count_one": "{{count}} machine",
+    "count_other": "{{count}} machines",
+    "emptyTitle": "No machines yet",
+    "emptyBody": "Machines recorded for this project appear here with their certificates.",
+    "noMatchTitle": "No machine matches",
+    "errorTitle": "The plant register could not be loaded",
+    "truncated": "Only the first 500 machines are shown."
+  },
+  "views": {
+    "readiness": "By certificate",
+    "not_ready": "Not ready",
+    "expiring": "Expiring",
+    "ready": "Ready",
+    "search": "Search by reference, model or number",
+    "category": "Kind",
+    "allCategories": "All kinds",
+    "clear": "Clear filters"
+  },
+  "form": {
+    "category": "Kind",
+    "ownership": "Ownership",
+    "makeModel": "Make and model",
+    "serialNo": "Serial number",
+    "plateNo": "Plate number",
+    "capacity": "Capacity",
+    "unit": "Unit",
+    "year": "Year made",
+    "userOrgId": "Used by",
+    "ownerOrgId": "Owner",
+    "expectedReleaseOn": "Expected to leave",
+    "choose": "Choose",
+    "check": "Check this field",
+    "cancel": "Cancel",
+    "save": "Save",
+    "register": "Register"
+  },
+  "detail": {
+    "facts": "About the machine",
+    "back": "Back to the plant register",
+    "onSiteFrom": "On site from",
+    "demobilisedOn": "Left on",
+    "errorTitle": "The machine could not be loaded",
+    "notReady": "It may not be put to work until a certificate is recorded and confirmed."
+  },
+  "history": {
+    "title": "Where it has been",
+    "none": "It has not been placed yet."
+  },
+  "move": {
+    "open": "Move it",
+    "title": "Move the machine",
+    "submit": "Move",
+    "noPlaces": "The project has no locations yet."
+  },
+  "demobilise": {
+    "open": "Take off site",
+    "title": "Take the machine off site",
+    "submit": "It has left",
+    "body": "{{ref}} is recorded as gone. Nothing more can be changed on it."
+  },
+  "certificate": {
+    "title": "Certificates",
+    "add": "Add a certificate",
+    "record": "Record",
+    "none": "No certificate is recorded.",
+    "type": "Kind of certificate",
+    "issuingBody": "Issued by",
+    "accreditationRef": "Accreditation number",
+    "certificateNo": "Certificate number",
+    "serialNoOnCertificate": "Serial number on the certificate",
+    "validFrom": "Valid from",
+    "validTo": "Valid to",
+    "validity": "{{from}} to {{to}}",
+    "confirm": "Confirm",
+    "confirmNamed": "Confirm {{number}}",
+    "refuse": "Refuse",
+    "refuseNamed": "Refuse {{number}}",
+    "refuseTitle": "Refuse the certificate",
+    "reason": "Reason",
+    "refusedBecause": "Refused:"
+  },
+  "certificateType": {
+    "third_party_examination": "Third-party examination",
+    "load_test": "Load test",
+    "scaffold_inspection": "Scaffold inspection",
+    "pressure_vessel": "Pressure vessel certificate",
+    "registration": "Registration",
+    "insurance": "Insurance"
+  },
+  "certificateState": {
+    "pending_verification": "Waiting to be confirmed",
+    "verified": "Confirmed",
+    "expiring": "Expires soon",
+    "expired": "Ran out",
+    "rejected": "Refused",
+    "superseded": "Replaced"
+  },
+  "files": {
+    "none": "No file is attached yet.",
+    "open": "Open",
+    "attach": "Attach the certificate",
+    "sending": "Sending the file…",
+    "checking": "Being checked",
+    "refused": "Refused by the check",
+    "failed": "The file was not added",
+    "loadFailed": "The files could not be loaded"
+  },
+  "command": {
+    "failed": "Not saved",
+    "refused": "The server refused this change.",
+    "overtaken": "Somebody changed it meanwhile. Close this and look again.",
+    "money": "No amounts or prices here.",
+    "unconfirmed": "Not confirmed",
+    "unconfirmedBody": "We do not know if this was saved. Check before trying again.",
+    "code": {
+      "PLANT_CERTIFICATE_REQUIRED": "It needs a confirmed certificate in date before it is put to work.",
+      "PLANT_CERTIFICATE_SERIAL_MISMATCH": "The serial number on the certificate is not this machine’s.",
+      "PLANT_CERTIFICATE_TYPE_MISMATCH": "This kind of certificate does not certify this kind of machine.",
+      "PLANT_CERTIFICATE_EXPIRED": "This certificate has run out.",
+      "PLANT_CERTIFICATE_DECIDED": "This certificate was already decided.",
+      "PLANT_CERTIFICATE_FILE_REQUIRED": "Attach the certificate and wait for it to pass its check first.",
+      "PLANT_CERTIFICATE_FILES_CHANGED": "The files have changed. Look at them again before confirming.",
+      "PLANT_SERIAL_DUPLICATE": "This owner already has a machine with this serial number here.",
+      "PLANT_DEMOBILISED": "This machine has left the site."
+    }
+  }
+}

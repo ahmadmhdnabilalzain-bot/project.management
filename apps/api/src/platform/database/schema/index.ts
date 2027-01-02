@@ -251,3 +251,8 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  plantAssetMoves,
+  plantAssets,
+  plantCertificates,
+} from '../../../modules/plant/persistence/schema.js';

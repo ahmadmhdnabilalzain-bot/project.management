@@ -120,6 +120,31 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'progress_weight_set.tree_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'progress_verification.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'attachments.declared_content_type': { notFreeText: 'one of the configured allowed types' },
+  'plant_assets.capacity_unit': { notFreeText: 'CHECK list' },
+  'plant_assets.category': { notFreeText: 'CHECK list' },
+  'plant_assets.make_model': { guardedBy: 'createPlantAssetSchema.makeModel (moneyFreeText)' },
+  'plant_assets.ownership': { notFreeText: 'CHECK list' },
+  'plant_assets.plate_no': { guardedBy: 'createPlantAssetSchema.plateNo (moneyFreeText)' },
+  'plant_assets.ref': { notFreeText: 'issued by NumberingService' },
+  'plant_assets.serial_no': { guardedBy: 'createPlantAssetSchema.serialNo (moneyFreeText)' },
+  'plant_certificates.accreditation_ref': {
+    guardedBy: 'createPlantCertificateSchema.accreditationRef (moneyFreeText)',
+  },
+  'plant_certificates.certificate_no': {
+    guardedBy: 'createPlantCertificateSchema.certificateNo (moneyFreeText)',
+  },
+  'plant_certificates.certificate_type': { notFreeText: 'CHECK list' },
+  'plant_certificates.issuing_body': {
+    guardedBy: 'createPlantCertificateSchema.issuingBody (moneyFreeText)',
+  },
+  'plant_certificates.ref': { notFreeText: 'issued by NumberingService' },
+  'plant_certificates.rejection_reason': {
+    guardedBy: 'rejectPlantCertificateSchema.reason (moneyFreeText)',
+  },
+  'plant_certificates.serial_no_on_certificate': {
+    guardedBy: 'createPlantCertificateSchema.serialNoOnCertificate (moneyFreeText)',
+  },
+  'plant_certificates.status': { notFreeText: 'CHECK list' },
   'attachments.original_filename': { guardedBy: 'createUploadSchema.filename (moneyFreeText)' },
   'attachments.refusal_reason': { notFreeText: 'set by the scan, from a fixed list' },
   'attachments.record_type': { notFreeText: 'a registered record type key' },
