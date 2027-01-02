@@ -87,6 +87,8 @@ export class AuthorityActionWorkflow implements WorkflowModulePort, AssigneeReso
       )
       .orderBy(projectMembers.userId);
     const found: Candidate[] = [];
+    // Who marked it done is kept off the confirmation by the chain itself (`actorNot`).
+    const unmarked = { ...action, doneBy: null, doneUserIds: [] };
     for (const { userId, organisationId } of seated) {
       const seat = await this.participations.loadParticipation(
         tx,
@@ -97,8 +99,7 @@ export class AuthorityActionWorkflow implements WorkflowModulePort, AssigneeReso
       const principal = seat === null ? null : principalFor(seat)?.principal;
       if (!principal || principal.suspended === true) continue;
       const caller: Caller = { principal, projectId: context.projectId };
-      // Who marked it done is kept off by the chain itself (`actorNot`).
-      if (takes(caller, { ...action, doneBy: null }, visit)) {
+      if (takes(caller, unmarked, visit)) {
         found.push({ userId, organisationId });
       }
     }
@@ -120,12 +121,17 @@ export class AuthorityActionWorkflow implements WorkflowModulePort, AssigneeReso
     const sentBack = context.step.outcome === 'rejected';
     const expected = done ? 'open' : 'done';
     if (action.status !== expected) throw actionNotOpen();
-    if (!done && !sentBack && action.doneBy === userId) throw forbidden();
+    if (!done && !sentBack && action.doneUserIds.includes(userId)) throw forbidden();
     await this.visits.updateAction(
       tx,
       action.id,
       done
-        ? { status: 'done', doneAt: this.clock.now(), doneBy: userId }
+        ? {
+            status: 'done',
+            doneAt: this.clock.now(),
+            doneBy: userId,
+            doneUserIds: [...new Set([...action.doneUserIds, userId])],
+          }
         : sentBack
           ? { status: 'open', doneAt: null, doneBy: null }
           : { status: 'closed', closedAt: this.clock.now(), closedBy: userId },

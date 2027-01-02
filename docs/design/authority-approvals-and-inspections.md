@@ -724,6 +724,14 @@ stateDiagram-v2
 
 A `failed` or `violation_recorded` chain stays `failed` until a later visit in the same chain is `passed` (or `passed_with_comments` with every action closed).
 
+**Ruled in review (M12-3a):**
+
+- The next attempt follows the latest visit that was judged. A later attempt that was cancelled or not held does not end the chain.
+- A pass counts only when its report is clean; until then the item is `in_progress`. A report the scan refused allows a further attempt.
+- Recording a result ends a pending waiver request. A waiver the developer has already granted stays.
+- Where the item needs acceptance, a pass leaves it `awaiting_acceptance`. One person never records the result and accepts it.
+- Whoever once marked a comment done never confirms it, also after it was sent back.
+
 ### 3.3 Soil investigation
 
 | Transition | Who | Permission | Rule |
