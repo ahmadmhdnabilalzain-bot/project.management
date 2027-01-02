@@ -120,18 +120,17 @@ export function RegisterPage() {
             apply({ ...view, q });
           }}
         />
-        <div className="w-full sm:w-72">
-          <LocationPicker
-            projectId={projectId}
-            label={t('submittals.field.locationNodeId')}
-            isLabelHidden
-            noneText={t('submittals.location.all')}
-            value={view.location ?? ''}
-            onChange={(location) => {
-              apply({ ...view, location: location === '' ? undefined : location });
-            }}
-          />
-        </div>
+        <LocationPicker
+          className="w-full sm:w-72"
+          projectId={projectId}
+          label={t('submittals.field.locationNodeId')}
+          isLabelHidden
+          noneText={t('submittals.location.all')}
+          value={view.location ?? ''}
+          onChange={(location) => {
+            apply({ ...view, location: location === '' ? undefined : location });
+          }}
+        />
       </div>
       {!isQueue && view.state !== undefined && <StateFilter view={view} state={view.state} />}
       {mayCreate && closedAt !== undefined && <ClosedNotice stage={closedAt} />}

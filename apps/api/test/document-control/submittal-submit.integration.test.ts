@@ -162,6 +162,22 @@ describe('sending a submittal for review', () => {
     expect(left.rows[0]?.ref).toBeNull();
   });
 
+  it('refuses while the only person who could review it later is one of its makers', async () => {
+    const { submittalId, revisionId } = await draft();
+    // The consultant's only reviewer has worked on it. The check is the contractor's, so only
+    // the send itself can see that the review after it would have nobody.
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(sql`
+        update submittal_revisions set contributor_ids = array[${users.resident}]::uuid[]
+         where id = ${revisionId}`),
+    );
+
+    await expect(send(submittalId, 'engineer', 2)).rejects.toMatchObject({
+      code: 'SUBMITTAL_NO_REVIEWER',
+      message: expect.stringMatching(/Consultant .*"submittal:approve"/) as string,
+    });
+  });
+
   it('refuses the only person who could check what they sent themselves', async () => {
     const { submittalId } = await draft();
 

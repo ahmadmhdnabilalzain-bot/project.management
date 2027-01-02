@@ -234,7 +234,8 @@ async function registered(
   ref: string,
   sheets: readonly {
     readonly marking: string;
-    readonly container: 'shared' | 'published' | 'superseded';
+    /** `withdrawn` and `project_closed` are sheets archived for that reason. */
+    readonly container: 'shared' | 'published' | 'superseded' | 'withdrawn' | 'project_closed';
     readonly source?: string;
   }[],
 ): Promise<void> {
@@ -268,8 +269,8 @@ async function registered(
     await to(`container = 'shared'`);
     if (sheetOf.container === 'shared') continue;
     await to(`container = 'published'`);
-    if (sheetOf.container === 'superseded') {
-      await to(`container = 'archived', archive_reason = 'superseded'`);
+    if (sheetOf.container !== 'published') {
+      await to(`container = 'archived', archive_reason = '${sheetOf.container}'`);
     }
   }
 }
@@ -290,6 +291,26 @@ describe('the marking the register holds', () => {
 
   it('is that of a sheet issued before, not of this submission nor of a round sent back', async () => {
     expect(await marked('B', 'DWG-AAA1-9001', 'published')).toMatchObject({ result: 'pass' });
+  });
+
+  it.each([
+    // A withdrawn sheet was never replaced by anything: the register goes back to the one before.
+    ['9003', 'withdrawn', 'B'],
+    // A sheet of a closed project was issued: the next marking follows it.
+    ['9004', 'project_closed', 'C'],
+  ] as const)('after sheet %s, archived as %s, expects %s', async (ref, archived, next) => {
+    const drawingRef = `DWG-AAA1-${ref}`;
+    const id = await draftWith(await sheet({ ...COMPLETE, Rev: next }), drawingRef);
+    await registered(ref, [
+      { marking: 'A', container: 'superseded' },
+      { marking: 'B', container: archived },
+    ]);
+
+    const report = await ran('engineer', id);
+
+    expect(report.data.find((each) => each.checkKey === 'revision_scheme')).toMatchObject({
+      result: 'pass',
+    });
   });
 
   it('still holds the draft to the marking after a superseded sheet', async () => {

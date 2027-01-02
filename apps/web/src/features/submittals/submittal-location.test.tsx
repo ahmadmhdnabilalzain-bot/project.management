@@ -99,6 +99,30 @@ describe('the location of a submittal', () => {
     });
   });
 
+  it('stays chosen when the reader moves to another view of the register', async () => {
+    const sent = await open({ records: [submittal()], locations }, `${REGISTER}?view=all`);
+    await screen.findByRole('option', { name: TOWER_NAME });
+    await userEvent.selectOptions(screen.getByLabelText('Location'), TOWER);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Late' }));
+
+    await waitFor(() => {
+      expect(sent(listSubmittalsRoute).at(-1)?.query).toMatchObject({
+        'filter[review]': 'late',
+        'filter[locationNodeId]': TOWER,
+      });
+    });
+    expect(screen.getByLabelText('Location')).toHaveValue(TOWER);
+  });
+
+  it('is shown as chosen when the address names one that is not offered', async () => {
+    const gone = '0190c7a1-0000-7000-8000-00000000c0ff';
+    await open({ records: [], locations }, `${REGISTER}?view=all&location=${gone}`);
+    await screen.findByRole('option', { name: TOWER_NAME });
+
+    expect(screen.getByLabelText('Location')).toHaveValue(gone);
+  });
+
   it('offers no picker where the project has no locations', async () => {
     await open({ records: [submittal()] }, `${REGISTER}?view=all`);
     await screen.findByRole('table');
@@ -106,5 +130,8 @@ describe('the location of a submittal', () => {
     await waitFor(() => {
       expect(screen.queryByLabelText('Location')).not.toBeInTheDocument();
     });
+    // Nor the box it would sit in, which would take a row of the toolbar on a narrow screen.
+    const search = screen.getByRole('search');
+    expect(search.parentElement?.querySelector(':scope > div:empty')).toBeNull();
   });
 });
