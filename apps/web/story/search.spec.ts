@@ -1,99 +1,19 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { openFromRegisterAll, passTheCheck, pdf, scannedPdf, submit, upload } from './acts.js';
 import {
-  openFromRegisterAll,
-  passTheCheck,
-  pdf,
-  pickParty,
-  scannedPdf,
-  submit,
-  upload,
-  type Party,
-} from './acts.js';
+  BASE,
+  change,
+  CREATED,
+  NOT_FOUND,
+  OK,
+  PASSWORD,
+  PROJECT,
+  search,
+  signIn,
+  type Login,
+} from './search-acts.js';
 
-// Search on the real stack: records are made through the product's routes, and each party asks the
-// real API with its own signed-in browser. The people are those of infra/story/contracts-seed.sql.
-
-const PROJECT = '20000000-0000-4000-8000-000000000002';
-const BASE = `/api/v1/projects/${PROJECT}`;
-const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
-const OK = 200;
-const CREATED = 201;
-const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
-
-type Login =
-  | 'story.controller'
-  | 'story.engineer'
-  | 'contracts.main'
-  | 'contracts.consultant'
-  | 'contracts.client'
-  | 'contracts.second'
-  | 'story.manager';
-
-const PORTAL: Record<Login, Party> = {
-  'story.controller': 'Main contractor',
-  'story.manager': 'Main contractor',
-  'story.engineer': 'Consultant',
-  'contracts.main': 'Main contractor',
-  'contracts.second': 'Main contractor',
-  'contracts.consultant': 'Consultant',
-  'contracts.client': 'Client',
-};
-
-async function signIn(browser: Browser, person: Login): Promise<Page> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto('/my-work');
-  await pickParty(page, PORTAL[person]);
-  const field = page.locator('#password');
-  await expect(field).toBeVisible();
-  await page.locator('#username').fill(person);
-  try {
-    await field.fill(PASSWORD);
-    await page.locator('#kc-login').click();
-    await expect(field).toBeHidden();
-  } catch {
-    // The report of a failure prints what a call was given and what a field holds.
-    await field.fill('').catch(() => undefined);
-    throw new Error(`The identity provider did not sign ${person} in.`);
-  }
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  return page;
-}
-
-async function change(page: Page, url: string, data: object, version?: number) {
-  return page.request.post(url, {
-    data,
-    headers: {
-      'x-pm-csrf': '1',
-      origin: new URL(page.url()).origin,
-      'idempotency-key': `"${randomUUID()}"`,
-      ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
-    },
-  });
-}
-
-interface Found {
-  readonly total: number;
-  readonly groups: readonly {
-    readonly kind: string;
-    readonly items: readonly { readonly ref: string | null; readonly titleEn: string | null }[];
-  }[];
-}
-
-/** What a person is answered, as one line per hit, printed as the record of the walk. */
-async function search(page: Page, who: Login, query: string, base = BASE): Promise<string[]> {
-  const response = await page.request.get(`${base}/search?q=${encodeURIComponent(query)}`);
-  expect(response.status(), await response.text()).toBe(OK);
-  const found = (await response.json()) as Found;
-  const titles = found.groups.flatMap((group) =>
-    group.items.map((item) => `${group.kind}: ${item.titleEn ?? item.ref ?? ''}`),
-  );
-  expect(found.total).toBe(titles.length);
-  process.stdout.write(`${who} "${query}" -> ${titles.join(' | ') || 'nothing'}\n`);
-  return titles;
-}
 
 test('each party finds what it may open, and no more', async ({ browser }) => {
   expect(PASSWORD, 'Start the stack with scripts/story/run.py.').not.toBe('');

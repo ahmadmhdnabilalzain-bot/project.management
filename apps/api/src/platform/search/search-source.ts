@@ -17,6 +17,8 @@ export interface SearchMatch {
   (reference: SQLWrapper, ...parts: SearchPart[]): SQL;
   /** Which of the query's words a stored `search_words` column holds, as a comparable value. */
   readonly wordsHeld: (column: SQLWrapper) => SQL;
+  /** Whether a stored `search_words` column answers the whole query by itself. */
+  readonly answers: (column: SQLWrapper) => SQL;
 }
 
 /** One record as the caller reads it. Nothing they may not read is in any field. */
