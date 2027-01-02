@@ -35,10 +35,12 @@ const UNITS = words(
 /** Units of time, which stand only under a slash: "m/s", "l/min". */
 const PER = words('s min h hr');
 
+const RINGGIT = /^R\.?M$/;
+
 /** A unit, or units over units: "kg/m3", "N/mm2". */
 function isUnit(written: string): boolean {
-  // "RM" in capitals is the ringgit.
-  if (written === 'RM') return false;
+  // "RM" or "R.M" in capitals is the ringgit, on either side of a slash.
+  if (written.split('/').some((part) => RINGGIT.test(part))) return false;
   const core = written.toLowerCase();
   if (UNITS.has(core)) return true;
   const parts = core.split('/');

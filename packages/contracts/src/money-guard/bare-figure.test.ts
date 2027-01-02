@@ -12,6 +12,8 @@ const REFUSED = [
   'Price agreed for 2000',
   // "RM" in capitals is a currency, not a running metre.
   'The price is 45000 RM',
+  'The price is 45000 R.M.',
+  'The price is 45000 RM/month',
   // Figures grouped with spaces, and "priced" as a price word.
   'The price of 45 000 was offered',
   'Quoted price 1 250 000',
@@ -74,7 +76,7 @@ const REFUSED = [
 
 const PASSED = [
   'Rate of 2500 rm',
-  'Rate of 2500 R.M.',
+  'Rate of 2500 r.m.',
   'The value in the budget for 2027',
   'Density value 2400 kg/m3',
   'Strength value 4500 N/mm2',
