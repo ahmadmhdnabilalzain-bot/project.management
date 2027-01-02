@@ -55,7 +55,7 @@ An account that has lines is closed to new lines, never removed.
 | PD-1 | Periods are calendar months, in Dubai dates. The financial year is twelve of them; its first month is a setting of the company (January by default). |
 | PD-2 | Months close in order. The books hold one mark: closed through month M. A month is closed when it is M or earlier, so a gap cannot exist. |
 | PD-3 | A closed month takes no entry. A document dated in a closed month is posted into the first open month, keeps its own date and is marked **late** (spec 07 R-9). |
-| PD-4 | Only the last closed month reopens, with a reason, by a person with `ledger:reopen`; the act is audited. |
+| PD-4 | Only the last closed month reopens, with a reason, by a person with `period:reopen`; the act is audited. |
 | PD-5 | Year end: one closing entry moves the balance of every income and expense account into retained earnings, dated the last day of the year. The profit and loss statement leaves closing entries out, so a closed year still shows its result. |
 
 ## 4. Customers and suppliers
