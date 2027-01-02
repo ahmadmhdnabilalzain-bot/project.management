@@ -44,6 +44,8 @@ leave and confirmed absences arrive with later slices.
 
 ## Rules to keep
 
+- Marking a run sent copies its sealed lines to `pay_line_sent` (a database trigger). A later
+  calculation after a bank rejection replaces the lines; the copy is never changed.
 - No amount is a column. Parts, totals, blockers and warnings are sealed under the person's data
   key, bound to their row.
 - A company pays only workers it both holds and employs. The database refuses any other.

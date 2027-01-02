@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import type { Participation } from '@pm/contracts';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { refusal, testUser } from '../../test/fake-api';
+import { refusal, TEST_ORGANISATION_ID, testUser } from '../../test/fake-api';
 import {
   company,
   fakeSetup,
@@ -211,5 +212,85 @@ describe('the tab of a refused page', () => {
     await waitFor(() => {
       expect(document.title).toContain('الصفحة غير موجودة');
     });
+  });
+});
+
+describe('suspending a company and taking it back', () => {
+  const suspended = participation({
+    status: 'suspended',
+    waitingFor: null,
+    statusReason: 'Insurance lapsed',
+  });
+  const active = participation({ status: 'active', waitingFor: null });
+
+  it.each([
+    ['Suspend', active, 'suspendParticipant'],
+    ['Reinstate', suspended, 'reinstateParticipant'],
+  ])('%s asks for a reason and sends it', async (verb, row, operation) => {
+    const server = fakeSetup({ participations: [row] });
+    await open(projectPage, server);
+
+    await userEvent.click(await screen.findByRole('button', { name: `${verb} Gulf Build` }));
+    const dialog = screen.getByRole('dialog', { name: `${verb} Gulf Build` });
+    await userEvent.click(within(dialog).getByRole('button', { name: verb }));
+    expect(within(dialog).getByText('Write the reason.')).toBeVisible();
+    expect(server.sent(operation)).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), '  Policy checked ');
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: verb }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.sent(operation)).toMatchObject([
+      {
+        params: { projectId: PROJECT_RECORD.id, participantId: row.participantId },
+        body: { reason: 'Policy checked' },
+      },
+    ]);
+  });
+
+  it('shows why a company is suspended, and says when the change is refused', async () => {
+    const server = fakeSetup({
+      participations: [suspended],
+      refusal: refusal(409, 'LAST_CLIENT_COMPANY', 'reinstateParticipant'),
+    });
+    await open(projectPage, server);
+    expect(await screen.findByText('Insurance lapsed')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reinstate Gulf Build' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'x');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reinstate' }));
+
+    expect(await within(dialog).findByText(/only active client company/)).toBeVisible();
+  });
+
+  it('never offers it for any part of the host company', async () => {
+    const part = (changes: Partial<Participation>) =>
+      participation({
+        organisationId: TEST_ORGANISATION_ID,
+        organisationName: 'Host Developments',
+        status: 'active',
+        waitingFor: null,
+        ...changes,
+      });
+    const parts = [
+      part({ participantId: '0190c7a1-0000-7000-8000-0000000000e4', isHost: true }),
+      part({ participantId: '0190c7a1-0000-7000-8000-0000000000e3', partyType: 'pmc' }),
+    ];
+    await open(projectPage, fakeSetup({ participations: [active, ...parts] }));
+
+    expect(await screen.findByRole('button', { name: 'Suspend Gulf Build' })).toBeVisible();
+    expect(screen.getAllByRole('cell', { name: 'Host Developments' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Suspend Host Developments' })).toBeNull();
+  });
+
+  it('offers no change to whoever may only read', async () => {
+    const reader = testUser({ companyPermissions: ['organisation:view', 'participant:view'] });
+    await open(projectPage, fakeSetup({ participations: [active] }), reader);
+    expect(await screen.findByText('Gulf Build')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Suspend/ })).toBeNull();
   });
 });

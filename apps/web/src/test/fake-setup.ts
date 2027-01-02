@@ -7,6 +7,7 @@ import type {
   Participation,
   Project,
   RouteContract,
+  SecondFactorReset,
   SessionResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -70,6 +71,16 @@ export const member = (changes: Partial<Member> = {}): Member => ({
   ...changes,
 });
 
+export const secondFactorReset = (changes: Partial<SecondFactorReset> = {}): SecondFactorReset => ({
+  resetId: '0190c7a1-0000-7000-8000-0000000000e1',
+  status: 'queued',
+  requestedAt: '2026-12-20T08:00:00.000Z',
+  completedAt: null,
+  failureCode: null,
+  removalStarted: false,
+  ...changes,
+});
+
 export const invitation = (changes: Partial<OpenInvitation> = {}): OpenInvitation => ({
   invitationId: '0190c7a1-0000-7000-8000-0000000000d1',
   membershipId: '0190c7a1-0000-7000-8000-0000000000d2',
@@ -98,6 +109,7 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   status: 'invited',
   isHost: false,
   shortCode: 'GB',
+  statusReason: null,
   waitingFor: 'activation',
   ...changes,
 });
@@ -122,8 +134,12 @@ export interface FakeSetup {
   readonly invitations?: readonly OpenInvitation[];
   /** An operation that is never answered. */
   readonly holds?: string;
+  /** The latest reset of a person's second factor. */
+  readonly reset?: SecondFactorReset;
   /** What a change fails with. */
   readonly refusal?: Error;
+  /** What asking how a reset went fails with. */
+  readonly statusRefusal?: Error;
   /** What every read of the set-up fails with. */
   readonly readRefusal?: Error;
 }
@@ -136,6 +152,16 @@ export function fakeSetup(server: FakeSetup = {}) {
     if (route.operationId === server.holds) return new Promise(() => undefined);
     if (server.readRefusal && route.method === 'get') return Promise.reject(server.readRefusal);
     switch (route.operationId) {
+      case 'getSecondFactorReset':
+        // What was asked for is waiting; before that, whatever the test says.
+        if (server.statusRefusal) return Promise.reject(server.statusRefusal);
+        return ok({
+          reset:
+            server.refusal === undefined &&
+            call.mock.calls.some(([asked]) => asked.operationId === 'requestSecondFactorReset')
+              ? secondFactorReset()
+              : (server.reset ?? null),
+        });
       case 'listCompanies':
         return ok(page(server.companies ?? [company(), GUEST]));
       case 'listMembersOfCompany':
@@ -166,6 +192,8 @@ export function fakeSetup(server: FakeSetup = {}) {
     }
     if (server.refusal) return Promise.reject(server.refusal);
     switch (route.operationId) {
+      case 'requestSecondFactorReset':
+        return ok({ resetId: secondFactorReset().resetId });
       case 'createCompany':
         return ok(company({ ...(options.body as object), isHost: false }));
       case 'inviteCompanyMember':
@@ -179,6 +207,8 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'createProject':
         return ok(PROJECT_RECORD);
       case 'appointCompany':
+      case 'suspendParticipant':
+      case 'reinstateParticipant':
       case 'activateParticipant':
         return ok(participation({ status: 'active', waitingFor: null }));
       case 'seatPerson':

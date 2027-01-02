@@ -134,7 +134,7 @@ describe('module switches', () => {
   it.each([
     ['quality,', /empty entry/],
     [',quality', /empty entry/],
-    ['progress,,quality', /empty entry/],
+    ['chat,,quality', /empty entry/],
     ['quality,quality', /"quality" is listed more than once/],
   ])('refuses the mistyped list "%s"', (value, message) => {
     expect(findSwitchProblems(parseModuleList(value))).toEqual([expect.stringMatching(message)]);

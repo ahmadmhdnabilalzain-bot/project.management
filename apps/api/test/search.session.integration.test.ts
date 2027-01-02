@@ -552,6 +552,33 @@ describe('the words of a file', () => {
     );
     expect(await holders('soffit', 'drawing')).toEqual(['engineer']);
   });
+
+  // After the tests above: the submittal's file says "travertine", the drawing's newest "soffit".
+  // A limit that closes a record's page closes its files' words; the drawing register knows no
+  // trade, so there the words stay.
+  it.each([
+    ['trade', { disciplines: ['MEP'], locations: 'all' }],
+    ['place', { disciplines: 'all', locations: ['/B2'] }],
+  ])('finds words of a file only where the page opens, limited by %s', async (_by, limit) => {
+    const cases = [
+      { who: 'resident', word: 'travertine', kind: 'submittal', at: `submittals/${submittal}` },
+      { who: 'engineer', word: 'soffit', kind: 'drawing', at: `drawings/${drawing}` },
+    ] as const;
+    const pages: Record<string, number> = {};
+    for (const { who, word, kind, at } of cases) {
+      expect(idsOf(await search(who, word), kind)).toHaveLength(1);
+      await conditionsOf(who, limit);
+      try {
+        const { statusCode } = await call(who, 'GET', `${BASE}/${at}`);
+        expect(idsOf(await search(who, word), kind)).toHaveLength(statusCode === 200 ? 1 : 0);
+        pages[kind] = statusCode;
+      } finally {
+        await conditionsOf(who, { disciplines: 'all', locations: 'all' });
+      }
+    }
+    // Not vacuous: the limit does close the submittal.
+    expect(pages['submittal']).toBe(404);
+  });
 });
 
 describe('a right that is lost', () => {

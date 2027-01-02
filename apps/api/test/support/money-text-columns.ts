@@ -40,6 +40,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_item_round_file.name': {
     notFreeText: 'copied from a guarded file name, or a drawing number and revision',
   },
+  'closeout_due_request.outcome': { notFreeText: 'CHECK list' },
+  'closeout_due_request.reason': {
+    guardedBy: 'CloseoutExceptionService.requestDueDate: MoneyGuard.checkAll',
+  },
+  'closeout_item_reopening.reason': {
+    guardedBy: 'CloseoutExceptionService.reopen: MoneyGuard.checkAll',
+  },
+  'closeout_waiver.outcome': { notFreeText: 'CHECK list' },
+  'closeout_waiver.reason': {
+    guardedBy: 'CloseoutExceptionService.requestWaiver: MoneyGuard.checkAll',
+  },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
@@ -99,6 +110,22 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.status': { notFreeText: 'CHECK list' },
   'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'form_submission_revisions.correction_reason': {
+    guardedBy: 'A copy of form_submissions.correction_reason, taken at the signature.',
+  },
+  'form_submission_revisions.ref': {
+    notFreeText: 'A copy of form_submissions.ref, issued by NumberingService.',
+  },
+  'form_submission_revisions.sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'form_submission_revisions.values': {
+    guardedBy: 'A copy of the draft values, checked again by SubmissionContent.check at submit.',
+  },
+  'form_submissions.correction_reason': {
+    guardedBy: 'SubmissionContent.checkReason: MoneyGuard.check',
+  },
+  'form_submissions.draft_values': { guardedBy: 'SubmissionContent.check: MoneyGuard.check' },
+  'form_submissions.ref': { notFreeText: 'issued by NumberingService' },
+  'form_submissions.status': { notFreeText: 'CHECK list' },
   'drawing_notes.document': {
     guardedBy: 'DrawingNotesService.save: MoneyGuard.checkAll; a share copies what was saved',
   },
@@ -108,6 +135,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
   'markup_layers.canonical_sha256': { notFreeText: 'A hash the server computes.' },
   'markup_layers.colour_token': { notFreeText: 'A closed list the server picks from.' },
+  'calendar.kind': { notFreeText: 'CHECK list' },
+  'calendar.name': { guardedBy: 'programmeCalendarSchema.name' },
+  'programme.lag_calendar': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint_type': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint2_type': { notFreeText: 'CHECK list' },
+  'programme_activity.code': { guardedBy: 'programmeActivityInputSchema.code' },
+  'programme_activity.kind': { notFreeText: 'CHECK list' },
+  'programme_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
+  'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
+  'programme_activity.status': { notFreeText: 'CHECK list' },
+  'programme_link.type': { notFreeText: 'CHECK list' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
@@ -154,6 +192,29 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'wbs_progress_config.discipline': { notFreeText: 'a trade code, its shape enforced by a check' },
   'wbs_progress_config.progress_method': { notFreeText: 'A closed list (CHECK constraint).' },
   'wbs_progress_config.uom': { notFreeText: 'a unit of at most 16 letters, digits and /%.' },
+  'progress_report.number': { notFreeText: 'issued by NumberingService' },
+  'progress_report.profile_key': { notFreeText: 'CHECK list' },
+  'progress_report.state': { notFreeText: 'CHECK list' },
+  'progress_snapshot.snapshot_hash': { notFreeText: '64 hex characters, enforced by a check' },
+  'progress_snapshot_node.code': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.method': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.name_ar': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.name_en': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.path': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_section.payload': {
+    notFreeText: 'Built by the server from stored figures, ids and guarded milestone names.',
+  },
+  'progress_snapshot_section.section_key': { notFreeText: 'A key the server picks.' },
   'progress_weight_set.basis': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_weight_set.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_weight_set.tree_sha256': { notFreeText: '64 hex characters, enforced by a check' },
@@ -361,6 +422,19 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
   'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },
+  'submittal_precheck_results.check_key': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.result': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_precheck_results.run_kind': { notFreeText: 'A closed list the server sets.' },
+  'submittal_precheck_results.detail_code': { notFreeText: 'A closed list the server sets.' },
+  'submittal_precheck_results.file_sha256': { notFreeText: 'A hash the server computed.' },
+  'submittal_precheck_results.sheet_ref': { notFreeText: 'A page number the server counts.' },
+  'submittal_precheck_results.found_value': {
+    notFreeText: 'a revision marking or the file name, which createUploadSchema.filename guards',
+  },
+  'submittal_precheck_results.expected_value': {
+    guardedBy: 'fileNameParamsSchema (moneyFreeText), or field names and markings of ours',
+  },
   'submittal_point_answers.body': { guardedBy: 'CloseoutService answers: MoneyGuard.checkAll' },
   'submittal_point_answers.response': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_point_verdicts.note': {
@@ -381,6 +455,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'A short code of capitals and digits (CHECK constraint).',
   },
   'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.sample_description': {
+    guardedBy: 'createSubmittalRequestSchema.sampleDescription',
+  },
   'submittal_revisions.spec_section': { guardedBy: 'createSubmittalRequestSchema.specSection' },
   'submittal_revisions.state': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_revisions.title_ar': { guardedBy: 'createSubmittalRequestSchema.titleAr' },
@@ -398,6 +475,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'rfis.state': { notFreeText: 'CHECK list' },
   'rfis.subject': { guardedBy: 'createRfiRequestSchema.subject' },
   'rfis.void_reason': { guardedBy: 'voidRfiRequestSchema.reason' },
+  'spec_sections.division': { guardedBy: 'createSpecSectionRequestSchema.division' },
+  'spec_sections.section_no': { guardedBy: 'createSpecSectionRequestSchema.sectionNo' },
+  'spec_sections.source': { notFreeText: 'A closed list (CHECK constraint).' },
+  'spec_sections.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'spec_sections.title_ar': { guardedBy: 'createSpecSectionRequestSchema.titleAr' },
+  'spec_sections.title_en': { guardedBy: 'createSpecSectionRequestSchema.titleEn' },
   'submittal_revisions.title_en': { guardedBy: 'createSubmittalRequestSchema.titleEn' },
   'submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittals.ref': { notFreeText: 'Formatted by the numbering service, then write-once.' },
@@ -453,6 +536,41 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'grt_signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
   'grt_signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_challenge.context': {
+    notFreeText: 'Workflow ids and keys given by the record module.',
+  },
+  'signature_challenge.intent_code': {
+    notFreeText: 'An intent code from the registry in code.',
+  },
+  'signature_challenge.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'signature_challenge.sid_hash': { notFreeText: 'A hash the server computes.' },
+  'signature_challenge.subject_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.acr': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.intent_code': { notFreeText: 'An intent code from the registry in code.' },
+  'signature_event.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.level': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.mark_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_event.mark_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.prev_evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_event.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'signature_event.role_key': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'signature_event.seal_kid': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_supersession.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'signed_subject.attachment_manifest': {
+    notFreeText: 'File ids, hashes and role keys given by the record module.',
+  },
+  'signed_subject.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'signed_subject.snapshot_sha256': { notFreeText: 'A hash the server computes.' },
   'grt_workflow_instance.prior_actors': {
     notFreeText: 'Step keys and user ids, written once by the engine from earlier decisions.',
   },
@@ -616,6 +734,23 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'weather_observations.time_zone': {
     notFreeText: 'A closed list the table check enforces.',
   },
+  'baseline_set_items.file_sha256': { notFreeText: 'A hash copied from the revision.' },
+  'baseline_set_items.revision_code': { notFreeText: 'Copied from the numbered revision.' },
+  'baseline_set_items.sheet_ref': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
+  'review_routing_rules.discipline_code': {
+    guardedBy: 'routingRuleChangeSchema.disciplineCode',
+  },
+  'baseline_sets.approval_reference': {
+    guardedBy: 'createBaselineSetSchema.authority.approvalReference',
+  },
+  'baseline_sets.authority_key': { guardedBy: 'createBaselineSetSchema.authority.authorityKey' },
+  'baseline_sets.discipline_code': { guardedBy: 'createBaselineSetSchema.disciplineCode' },
+  'baseline_sets.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'baseline_sets.name': { guardedBy: 'createBaselineSetSchema.name' },
+  'baseline_sets.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'review_comments.deviation_ref': { notFreeText: 'An id the register of deviations answers.' },
+  'review_comments.deviation_severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'review_comments.spec_section_ref': { guardedBy: 'deviationFlagSchema.specSectionRef' },
   'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
   'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
   'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },

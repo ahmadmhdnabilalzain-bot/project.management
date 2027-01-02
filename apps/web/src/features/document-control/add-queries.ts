@@ -2,8 +2,11 @@ import {
   createDrawingRoute,
   createRevisionRoute,
   getDrawingOptionsRoute,
+  issueForConstructionRoute,
+  issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
+  type DrawingDetail,
   type DrawingOptions,
   type DrawingRevision,
 } from '@pm/contracts';
@@ -61,6 +64,65 @@ export function useMoveRevision(scope: ProjectScope, projectId: string, drawingI
       if (!('container' in data)) throw unexpectedAnswer(route.operationId, status);
       return data;
     },
+    onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
+  });
+}
+
+/** Turns a design drawing into a contract drawing, on the version of the drawing read. */
+export function useIssueForConstruction(
+  scope: ProjectScope,
+  projectId: string,
+  drawing: Pick<DrawingDetail, 'id' | 'rowVersion'>,
+) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      const { data, status } = await client.call(issueForConstructionRoute, {
+        params: { projectId, drawingId: drawing.id },
+        body: {},
+        ifMatch: drawing.rowVersion,
+        idempotencyKey: keyFor([
+          issueForConstructionRoute.operationId,
+          drawing.id,
+          drawing.rowVersion,
+        ]),
+      });
+      if (!('drawingType' in data)) {
+        throw unexpectedAnswer(issueForConstructionRoute.operationId, status);
+      }
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
+  });
+}
+
+/** Gives the current revision to companies that were not given it. */
+export function useIssueRevision(
+  scope: ProjectScope,
+  projectId: string,
+  drawingId: string,
+  revisionId: string,
+  /** Runs also when the caller is gone by then, as it is once nobody is left to be given it. */
+  onGiven: () => void,
+) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (recipientOrgIds: readonly string[]): Promise<DrawingRevision> => {
+      const body = { recipientOrgIds: [...recipientOrgIds] };
+      const { data, status } = await client.call(issueRevisionRoute, {
+        params: { projectId, drawingId, revisionId },
+        body,
+        idempotencyKey: keyFor([issueRevisionRoute.operationId, revisionId, body]),
+      });
+      if (!('container' in data)) {
+        throw unexpectedAnswer(issueRevisionRoute.operationId, status);
+      }
+      return data;
+    },
+    onSuccess: onGiven,
     onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
   });
 }

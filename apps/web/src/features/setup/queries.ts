@@ -18,8 +18,10 @@ import {
   removeProjectRoleRoute,
   removeRoleRoute,
   removeSeatRoute,
+  reinstateParticipantRoute,
   renewInvitationRoute,
   seatPersonRoute,
+  suspendParticipantRoute,
   withdrawInvitationRoute,
   type AppointCompany,
   type AppointedRole,
@@ -46,7 +48,7 @@ import { useOperationKey } from '../../api/use-operation-key';
 const PAGE = '100';
 
 /** Under the person and their company, like every cached answer of theirs. */
-const setupKey = ({ identityId, organisationId }: ProjectScope) =>
+export const setupKey = ({ identityId, organisationId }: ProjectScope) =>
   ['set-up', identityId, organisationId] as const;
 
 interface Page<T> {
@@ -273,6 +275,30 @@ export function useCreateProject(scope: ProjectScope) {
       });
       if (!('stage' in data)) throw unexpectedAnswer(createProjectRoute.operationId, status);
       return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+export type StandingStep = 'suspend' | 'reinstate';
+
+/** Suspends a company on the project, or takes it back, with the reason it will read. */
+export function useStanding(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const keyFor = useOperationKey();
+  const refresh = useRefresh(scope);
+  return useMutation({
+    mutationFn: async (asked: {
+      step: StandingStep;
+      participantId: string;
+      reason: string;
+    }): Promise<void> => {
+      const route = asked.step === 'suspend' ? suspendParticipantRoute : reinstateParticipantRoute;
+      await client.call(route, {
+        params: { projectId, participantId: asked.participantId },
+        body: { reason: asked.reason },
+        idempotencyKey: keyFor(['standing', projectId, asked]),
+      });
     },
     onSettled: refresh,
   });

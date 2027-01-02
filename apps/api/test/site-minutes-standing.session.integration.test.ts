@@ -9,6 +9,7 @@ import {
   consultant,
   contractor,
   drafted,
+  fixtureRun,
   holding,
   issue,
   meeting,
@@ -143,10 +144,137 @@ describe('a company with more than one place', () => {
     const issued = await issuedOf(found.id, [task('Repaint', { organisationId: orgId })]);
 
     // The main contractor carries its action, as for any company without a login (L-061).
-    expect(issued.items[0]?.action?.organisationId).not.toBe(orgId);
-    expect(issued.items[0]?.action?.forOrganisationName).not.toBeNull();
+    const action = issued.items[0]?.action;
+    expect([contractor.person.organisationId, outsider.person.organisationId]).toContain(
+      action?.organisationId,
+    );
+    const { rows } = await fixtureRun(`select legal_name_en from organisations where id = $1`, [
+      orgId,
+    ]);
+    const [own] = rows as [{ legal_name_en: string }];
+    expect(action?.forOrganisationName?.nameEn).toBe(own.legal_name_en);
     expect(issued.withoutCopy).toEqual([]);
     expect(await asCompany(gone, held(issued.id))).toEqual([]);
+  });
+});
+
+describe('a copy held back from a company that then lost its login', () => {
+  it('is_not_offered_and_is_refused_in_plain_words', async () => {
+    const stopped = await party('main_contractor', 'project_manager');
+    const orgId = stopped.person.organisationId;
+    await alsoSeat(orgId, 'domestic_subcontractor', { accessMode: 'record_only' });
+    const found = await meeting('LOSTL', { alsoInvite: [stopped] });
+    await setStanding(stopped, 'suspended');
+    const issued = await issuedOf(found.id, [note('Progress')]);
+    await setStanding(stopped, 'removed');
+
+    const after = await read(consultant, `${BASE}/minutes/${issued.id}`);
+    expect(issuedMinutesSchema.parse(after.json()).withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, mayGive: false }),
+    ]);
+    const refused = await give(consultant, issued.id, orgId);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json<{ code: string }>().code).toBe('MEETING_STATE_INVALID');
+  });
+});
+
+describe('a suspended company that reads the minutes without being invited', () => {
+  it('is_recorded_as_held_back_and_gets_its_copy_once_reinstated', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const found = await meeting('DEVS');
+    await setStanding(developer, 'suspended');
+
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(issued.withoutCopy).toContainEqual(
+      expect.objectContaining({ organisationId: orgId, reason: 'suspended' }),
+    );
+    await setStanding(developer, 'active');
+    const given = await give(consultant, issued.id, orgId);
+    expect(given.statusCode, given.body).toBe(200);
+    expect(await textsFor(developer, issued.id)).toEqual(['Progress']);
+  });
+
+  it('waits_for_a_reading_place_while_only_another_one_is_active', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const held = await meeting('RDWAIT');
+    await setStanding(developer, 'suspended');
+    const issued = await issuedOf(held.id, [note('Progress')]);
+    await alsoSeat(orgId, 'main_contractor', { status: 'active' });
+
+    // Given now, it would count as given and hold nothing, with no second chance.
+    const page = parsed(await read(consultant, minutesUrl(held.id)));
+    expect(page.issued?.withoutCopy).toEqual([expect.objectContaining({ mayGive: false })]);
+    const early = await give(consultant, issued.id, orgId);
+    expect(early.statusCode, early.body).toBe(422);
+
+    await setStanding(developer, 'active');
+    const given = await give(consultant, issued.id, orgId);
+    expect(given.statusCode, given.body).toBe(200);
+    expect(await textsFor(developer, issued.id)).toEqual(['Progress']);
+  });
+
+  it('waits_for_its_suspended_reading_place_even_when_an_item_names_it', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const held = await meeting('RDNAMED');
+    await setStanding(developer, 'suspended');
+    const issued = await issuedOf(held.id, [
+      note('Progress'),
+      note('For the developer', { visibility: 'restricted', taggedOrganisationIds: [orgId] }),
+    ]);
+    await alsoSeat(orgId, 'main_contractor', { status: 'active' });
+
+    const early = await give(consultant, issued.id, orgId);
+    expect(early.statusCode, early.body).toBe(422);
+
+    await setStanding(developer, 'active');
+    const given = await give(consultant, issued.id, orgId);
+    expect(given.statusCode, given.body).toBe(200);
+    expect(await textsFor(developer, issued.id)).toEqual(['Progress', 'For the developer']);
+  });
+
+  it('is_not_recorded_when_it_was_removed', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const found = await meeting('DEVR');
+    await setStanding(developer, 'removed');
+
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(issued.withoutCopy.map((entry) => entry.organisationId)).not.toContain(orgId);
+  });
+});
+
+describe('a company that does not take part', () => {
+  it('is_not_recorded_as_held_back_when_it_is_invited_and_has_not_joined', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const found = await meeting('DEVI');
+    await fixtureRun(`update participants set status = 'invited' where id = $1`, [
+      developer.person.participantId,
+    ]);
+
+    const issued = await issuedOf(found.id, [note('Progress')]);
+
+    expect(issued.withoutCopy.map((entry) => entry.organisationId)).not.toContain(orgId);
+  });
+
+  it('may_still_be_tagged_once_it_has_left_and_is_named_as_without_a_copy', async () => {
+    const gone = await party('main_contractor', 'project_manager');
+    const orgId = gone.person.organisationId;
+    const held = await meeting('TAGL');
+    await setStanding(gone, 'removed');
+
+    const issued = await issuedOf(held.id, [
+      note('About them', { visibility: 'restricted', taggedOrganisationIds: [orgId] }),
+    ]);
+
+    expect(issued.withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'left', mayGive: false }),
+    ]);
   });
 });
 

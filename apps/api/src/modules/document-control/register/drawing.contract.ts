@@ -15,6 +15,7 @@ export {
   publishRevisionRoute,
   withdrawRevisionRoute,
   issueRevisionRoute,
+  issueForConstructionRoute,
   type CreateDrawingRequest,
   type CreateRevisionRequest,
   type IssueRequest,

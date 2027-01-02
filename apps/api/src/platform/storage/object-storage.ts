@@ -112,6 +112,11 @@ export abstract class ObjectStorage {
    */
   abstract put(input: PutInput): Promise<void>;
   /**
+   * Stores bytes under a `pending/` key with the upload identity, the only one whose policy may
+   * write there (`infra/storage/upload-policy.json`). For a copy that only a scanner reads.
+   */
+  abstract putPending(input: PutInput): Promise<void>;
+  /**
    * The whole object, for in-process scanning. Refuses an object larger than `maxBytes` with
    * {@link ObjectTooLargeError} before reading it, so one big file cannot exhaust memory.
    * A missing object throws {@link ObjectStorageError}.

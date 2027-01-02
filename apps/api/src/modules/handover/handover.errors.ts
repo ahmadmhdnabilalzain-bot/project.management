@@ -39,6 +39,33 @@ export const noReviewer = () =>
     HANDOVER_PROBLEM_CODES.closeoutNoReviewer,
     'No single consultant can review the item now. The consultant or the host chooses one on it.',
   );
+export const itemNotWaivable = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutItemNotWaivable,
+    'Only a required item that is still to be provided can be waived.',
+  );
+export const waiverPending = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutWaiverPending,
+    'A waiver of this item already waits for the employer.',
+  );
+export const dueRequestPending = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutDueRequestPending,
+    'A new due date for this item already waits for the reviewer.',
+  );
+export const dueDateInvalid = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutDueDateInvalid,
+    'The new due date must be today or later, and different from the one that stands.',
+  );
+export const itemNotReopenable = () =>
+  rule(HANDOVER_PROBLEM_CODES.closeoutItemNotReopenable, 'Only an accepted item is reopened.');
+export const noApprover = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutNoApprover,
+    'Nobody on the project can approve a waiver. The employer needs a person signed in.',
+  );
 export const attestationExists = () =>
   rule(
     HANDOVER_PROBLEM_CODES.handoverAttestationExists,

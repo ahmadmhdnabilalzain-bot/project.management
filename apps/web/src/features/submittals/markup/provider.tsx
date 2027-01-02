@@ -3,11 +3,9 @@
  * the tool in hand. The sheet, the list beside it and the decision all read from here.
  */
 import {
-  MARKUP_LIMITS,
   MARKUP_UNIT,
   type AttachmentResponse,
   type MarkupColour,
-  type MarkupLayer,
   type ReviewComment,
   type ReviewDrafts,
   type SubmittalDetail,
@@ -16,37 +14,14 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { useApiClient } from '../../../api/api-client-context';
 import { useSignedInUser } from '../../auth/session-context';
 import { useRevisionFiles } from '../file-queries';
-import type { DraftSnapshot, DraftStore } from './draft-store';
-import { useCommentCommands, useComments, useLayers } from './queries';
-import { pointsLeft } from './stroke';
-import type { Tool } from './tools';
+import { isFileFull, MarkHostContext, useMarkTools, type FileMarks, type MarkHost } from './host';
+import { draftIo, ownDraft, useCommentCommands, useComments, useLayers } from './queries';
 import { useDraftStores } from './use-draft-stores';
 import { useWriting } from './use-writing';
-
-export interface FileMarks {
-  readonly fileId: string;
-  readonly filename: string;
-  /** The copy that is drawn on; null while there is none. */
-  readonly canvasFileId: string | null;
-  readonly isPending: boolean;
-  readonly hasFailed: boolean;
-  /** The caller's own open layer; absent for a reader. */
-  readonly store: DraftStore | undefined;
-  readonly draft: DraftSnapshot | undefined;
-  readonly colour: MarkupColour;
-  /** Every other layer that may be seen: sealed ones, and a colleague's open one. */
-  readonly layers: readonly MarkupLayer[];
-  readonly retry: () => void;
-}
 
 export interface NumberedComment extends ReviewComment {
   readonly number: number;
   readonly colour: MarkupColour;
-}
-
-export interface Selected {
-  readonly fileId: string;
-  readonly index: number;
 }
 
 export interface Focus {
@@ -57,25 +32,12 @@ export interface Focus {
   readonly nonce: number;
 }
 
-export interface Markup {
+export interface Markup extends MarkHost {
   readonly isEnabled: boolean;
   readonly submittal: SubmittalDetail;
-  readonly canDraw: (fileId: string) => boolean;
-  readonly canComment: boolean;
   readonly files: ReadonlyMap<string, FileMarks>;
-  readonly comments: readonly NumberedComment[];
-  readonly commentsFailed: boolean;
-  readonly tool: Tool;
-  readonly setTool: (tool: Tool) => void;
-  readonly selected: Selected | undefined;
-  readonly select: (selected: Selected | undefined) => void;
-  /** The note being typed, and what may be done with it. */
-  readonly note: ReturnType<typeof useWriting>;
-  /** Whether a file takes no new mark of this tool: it holds as many marks, or points, as one may. */
-  readonly isFull: (fileId: string, tool: Tool) => boolean;
   readonly commands: ReturnType<typeof useCommentCommands>;
-  readonly hidden: ReadonlySet<string>;
-  readonly toggle: (key: string) => void;
+  readonly commentsFailed: boolean;
   readonly focus: Focus | undefined;
   readonly reveal: (fileId: string, page: number, at: readonly [number, number]) => void;
   /** Marks or notes that are still on their way to the server. */
@@ -104,6 +66,8 @@ interface ProviderProps {
   readonly children: ReactNode;
 }
 
+export type { FileMarks, Selected } from './host';
+
 export function MarkupProvider(props: ProviderProps) {
   const { projectId, submittal, chosenId, onShowFile, children } = props;
   const client = useApiClient();
@@ -131,11 +95,13 @@ export function MarkupProvider(props: ProviderProps) {
   const commands = useCommentCommands(client, user, revision);
 
   const { present, storeOf, colours } = useDraftStores({
-    client,
-    revision,
     revisionId: submittal.revisionId,
     person: `${user.identityId}:${user.organisationId ?? ''}`,
-    files: marked.map((file, i) => ({ fileId: file.id, data: layers[i]?.data })),
+    files: marked.map((file, i) => {
+      const data = layers[i]?.data;
+      return { fileId: file.id, own: data && { ...ownDraft(data), editable: data.editable } };
+    }),
+    ioOf: (fileId) => draftIo(client, revision, fileId),
   });
 
   const files = new Map<string, FileMarks>(
@@ -162,9 +128,7 @@ export function MarkupProvider(props: ProviderProps) {
     }),
   );
 
-  const [tool, setTool] = useState<Tool>('pan');
-  const [selected, select] = useState<Selected>();
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const tools = useMarkTools();
   const [focus, setFocus] = useState<Focus>();
   const reveal: Markup['reveal'] = (fileId, page, [x, y]) => {
     onShowFile(fileId);
@@ -216,28 +180,10 @@ export function MarkupProvider(props: ProviderProps) {
     files,
     comments: numbered,
     commentsFailed: comments.isError,
-    tool,
-    setTool: (next) => {
-      setTool(next);
-      if (next !== 'select') select(undefined);
-    },
-    selected,
-    select,
+    ...tools,
     note,
-    isFull: (fileId, next) => {
-      const marks = files.get(fileId)?.draft?.annotations ?? [];
-      if (next === 'pan' || next === 'select' || next === 'comment') return false;
-      return marks.length >= MARKUP_LIMITS.annotations || (next === 'pen' && pointsLeft(marks) < 2);
-    },
+    isFull: (fileId, next) => isFileFull(files.get(fileId), next),
     commands,
-    hidden,
-    toggle: (key) => {
-      setHidden((now) => {
-        const next = new Set(now);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      });
-    },
     focus,
     reveal,
     isUnsaved,
@@ -255,5 +201,9 @@ export function MarkupProvider(props: ProviderProps) {
     },
     flush,
   };
-  return <MarkupContext.Provider value={value}>{children}</MarkupContext.Provider>;
+  return (
+    <MarkupContext.Provider value={value}>
+      <MarkHostContext.Provider value={value}>{children}</MarkHostContext.Provider>
+    </MarkupContext.Provider>
+  );
 }

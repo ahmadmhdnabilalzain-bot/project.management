@@ -59,7 +59,10 @@ export {
 export * from './progress-import.js';
 export * from './progress-milestones.js';
 export * from './progress-plan.js';
+export * from './progress-reports.js';
 export * from './progress-series.js';
+export * from './calendar.js';
+export * from './programme.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -98,12 +101,24 @@ export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export {
+  orgStampSignatories,
+  orgStamps,
+  orgStampVersions,
+} from '../../../modules/signatures/stamps/stamp.schema.js';
+export {
+  signatureChallenge,
+  signatureEvent,
+  signatureSupersession,
+  signedSubject,
   grtSignatureChallenge,
   grtSignatureEvent,
   grtSignatureSupersession,
   grtSignedSubject,
 } from '../../../modules/signatures/signature-evidence.schema.js';
-export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
+export {
+  prvSignatureDetail,
+  prvWshSignatureDetail,
+} from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
@@ -145,9 +160,19 @@ export {
   formVersionCounter,
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export {
+  formSubmissionDraftFiles,
+  formSubmissionRevisions,
+  formSubmissions,
+} from '../../../modules/forms/persistence/schema/form-submissions.schema.js';
 export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
-export { payLines, payProfiles, payRuns } from '../../../modules/payroll/payroll.schema.js';
+export {
+  payLines,
+  payLinesSent,
+  payProfiles,
+  payRuns,
+} from '../../../modules/payroll/payroll.schema.js';
 export {
   complianceSettings,
   documentRequirements,
@@ -161,6 +186,16 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
+export { specSections } from '../../../modules/document-control/spec-sections/spec-section.schema.js';
+export {
+  precheckSettings,
+  submittalPrecheckResults,
+} from '../../../modules/document-control/submittals/precheck/precheck.schema.js';
+export {
+  baselineSetItems,
+  baselineSets,
+} from '../../../modules/document-control/baselines/baseline.schema.js';
+export { reviewRoutingRules } from '../../../modules/document-control/submittals/routing/routing-rule.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
@@ -222,6 +257,7 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export { secondFactorResets } from '../../../modules/tenancy/second-factor/second-factor-reset.schema.js';
 export {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -256,8 +292,11 @@ export {
 export {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
+  closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';

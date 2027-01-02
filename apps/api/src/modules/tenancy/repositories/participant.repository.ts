@@ -46,6 +46,14 @@ export function toParticipant(row: ParticipantRow): Participant {
 }
 
 /** Every method runs inside the caller's tenant transaction, so RLS scopes it. */
+/** What a change of standing leaves on the appointment. Any later change clears it. */
+export interface StandingNote {
+  readonly reason: string | null;
+  readonly suspensionId: string | null;
+}
+
+const NO_STANDING: StandingNote = { reason: null, suspensionId: null };
+
 @Injectable()
 export class ParticipantRepository {
   async insert(
@@ -99,6 +107,23 @@ export class ParticipantRepository {
     return row === undefined ? undefined : toParticipant(row);
   }
 
+  /**
+   * Every appointment of the project, locked. What may be done to one of them can depend on the
+   * others, so two such decisions wait for each other. The project's lock comes first, because a
+   * row lock does not hold back an appointment that is not there yet.
+   */
+  async lockProject(tx: TenantTransaction, projectId: string) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`project_participants:${projectId}`}, 0))`,
+    );
+    return tx
+      .select()
+      .from(participants)
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
+      .orderBy(asc(participants.id))
+      .for('update');
+  }
+
   async listByProject(tx: TenantTransaction, projectId: string): Promise<Participant[]> {
     const rows = await tx
       .select()
@@ -115,11 +140,14 @@ export class ParticipantRepository {
     from: ParticipantStatus,
     to: ParticipantStatus,
     actorUserId: string | null,
+    standing: StandingNote = NO_STANDING,
   ): Promise<Participant | undefined> {
     const [row] = await tx
       .update(participants)
       .set({
         status: to,
+        statusReason: standing.reason,
+        suspensionId: standing.suspensionId,
         updatedBy: actorUserId,
         updatedAt: sql`now()`,
         version: sql`${participants.version} + 1`,

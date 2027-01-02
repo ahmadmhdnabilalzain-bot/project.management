@@ -2,14 +2,18 @@ import {
   createRevisionRoute,
   getDrawingOptionsRoute,
   getDrawingRoute,
+  MAX_ISSUE_RECIPIENTS,
   listAttachmentsRoute,
+  listDrawingNotesRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
+  issueForConstructionRoute,
+  issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -68,7 +72,17 @@ function fakeServer(
     const ok = (data: unknown, status = 200) => Promise.resolve({ status, data });
     switch (route.operationId) {
       case getDrawingRoute.operationId:
-        return ok(shown);
+        // A copy each time, so that a test can change what the next read says.
+        return ok({ ...shown });
+      // The page asks for notes too; this story has none.
+      case listDrawingNotesRoute.operationId:
+        return ok({
+          revisionId: shown.revisions[0]?.id,
+          canvasFileId: null,
+          editable: false,
+          myDraftLayerId: null,
+          data: [],
+        });
       case listAttachmentsRoute.operationId:
         return ok({ items: files.slice(0, Number(options.query?.['limit'])), nextCursor: null });
       case getDrawingConversionRoute.operationId:
@@ -91,6 +105,14 @@ function fakeServer(
         return shareFailure
           ? Promise.reject(refusal(422, shareFailure, route.operationId))
           : ok(wip);
+      case issueForConstructionRoute.operationId:
+        return shareFailure
+          ? Promise.reject(refusal(422, shareFailure, route.operationId))
+          : ok(shown);
+      case issueRevisionRoute.operationId:
+        return shareFailure
+          ? Promise.reject(refusal(422, shareFailure, route.operationId))
+          : ok(revision());
       case publishRevisionRoute.operationId:
       case createRevisionRoute.operationId:
         return ok(wip, 201);
@@ -168,6 +190,69 @@ describe('what the originator does with a drawing', () => {
 
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review|revision|Publish/ })).toBeNull();
+  });
+});
+
+describe('issuing a design drawing for construction', () => {
+  const design = () =>
+    own({ drawingType: 'detailed_design', actions: ['issue-for-construction'], rowVersion: 4 });
+
+  it('says what follows and sends the version it read, once confirmed', async () => {
+    const server = fakeServer(design());
+    await open(server);
+
+    await userEvent.click(await button('Issue for construction'));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('next revision is C01');
+    expect(dialog).toHaveTextContent('cannot be undone');
+    expect(server.of(issueForConstructionRoute)).toHaveLength(0);
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue for construction' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.of(issueForConstructionRoute)).toMatchObject([{ ifMatch: 4 }]);
+  });
+
+  it('keeps the dialog and says why when the server refuses', async () => {
+    await open(fakeServer(design(), 'STALE_VERSION'));
+    await userEvent.click(await button('Issue for construction'));
+    const dialog = screen.getByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue for construction' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'not issued for construction',
+    );
+  });
+
+  it.each([
+    ['the server does not offer it', own({ actions: ['add-revision'] }), EVERY],
+    ['the person may not publish', design(), ['drawing:view', 'drawing:create']],
+    [
+      'the company did not originate it',
+      detail({ originatorOrgId: OTHER_ORGANISATION_ID, actions: ['issue-for-construction'] }),
+      EVERY,
+    ],
+  ])('is not offered when %s', async (_why, shown, permissions) => {
+    await open(fakeServer(shown), permissions);
+
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Issue for construction' })).toBeNull();
+  });
+
+  it.each([
+    ['its own company', 'Dana Nasser', /Dana Nasser/],
+    ['another company', null, /2026/],
+  ])('shows %s when, and the person only inside the company', async (_who, byName, shows) => {
+    const at = '2026-12-14T06:00:00.000Z';
+    await open(fakeServer(own({ constructionIssue: { at, byName } })));
+
+    const label = await screen.findByText('Issued for construction', { selector: 'dt' });
+
+    expect(label.nextElementSibling).toHaveTextContent(shows);
+    expect(label.nextElementSibling).toHaveTextContent('14');
   });
 });
 
@@ -332,5 +417,213 @@ describe('a file the virus check refused', () => {
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     expect(server.of(listAttachmentsRoute)).toHaveLength(0);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a published drawing some companies were not given', () => {
+  const LATE = { organisationId: '0190c7a1-0000-7000-8000-00000000cc02', name: 'Late Joiner' };
+  const missing = own({ currentRevisionMissing: [LATE] });
+
+  it('is said to its originator, who gives it to the companies they choose', async () => {
+    const server = fakeServer(missing);
+    await open(server);
+
+    expect(
+      await screen.findByText(/has not been given to every company/, {}, { timeout: 5000 }),
+    ).toHaveTextContent('C02');
+    await userEvent.click(await button('Give it to them'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('at least one company');
+    expect(server.of(issueRevisionRoute)).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Late Joiner' }));
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.of(issueRevisionRoute)).toMatchObject([
+      {
+        params: { revisionId: missing.currentRevision?.id },
+        body: { recipientOrgIds: [LATE.organisationId] },
+      },
+    ]);
+    // The drawing is read again, which is what takes the notice away.
+    expect(server.of(getDrawingRoute).length).toBeGreaterThan(1);
+  });
+
+  it('keeps the dialog and says why when the server refuses', async () => {
+    await open(fakeServer(missing, 'DRAWING_RECIPIENT_NOT_ACTIVE'));
+    await userEvent.click(await button('Give it to them'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Late Joiner' }));
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+
+    expect(await within(dialog).findByText('The drawing was not given')).toBeInTheDocument();
+  });
+
+  const OTHER = { organisationId: '0190c7a1-0000-7000-8000-00000000cc03', name: 'Other Joiner' };
+  const checkbox = (name: string) =>
+    within(screen.getByRole('dialog')).getByRole('checkbox', { name });
+
+  it('does not open again by itself when the read after giving ends before the rest', async () => {
+    const shown = own({ currentRevisionMissing: [LATE] });
+    const server = fakeServer(shown);
+    const call = server.client.call.bind(server.client);
+    let isGiven = false;
+    const slow = (route: RouteContract, options?: CallOptions) => {
+      if (route.operationId === issueRevisionRoute.operationId) {
+        isGiven = true;
+        shown.currentRevisionMissing = [];
+      }
+      // Another read of the drawing's family that does not come back in time.
+      return isGiven && route.operationId === getDrawingConversionRoute.operationId
+        ? new Promise<never>(() => undefined)
+        : call(route, options);
+    };
+    const { queryClient } = await open({ ...server, client: { call: slow } as ApiClient });
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Late Joiner'));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Give' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Give it to them' })).toBeNull();
+    });
+
+    shown.currentRevisionMissing = [OTHER];
+    void queryClient.invalidateQueries();
+
+    await button('Give it to them');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('drops the refusal once the choice is changed', async () => {
+    await open(fakeServer(missing, 'DRAWING_RECIPIENT_NOT_ACTIVE'));
+    await userEvent.click(await button('Give it to them'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(checkbox('Late Joiner'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+    await within(dialog).findByText('The drawing was not given');
+
+    await userEvent.click(checkbox('Late Joiner'));
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText('The drawing was not given')).toBeNull();
+    });
+  });
+
+  it('sends no company that has left the list since it was chosen', async () => {
+    const shown = own({ currentRevisionMissing: [LATE, OTHER] });
+    const server = fakeServer(shown);
+    const { queryClient } = await open(server);
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Late Joiner'));
+
+    shown.currentRevisionMissing = [OTHER];
+    void queryClient.invalidateQueries();
+    await waitFor(() => {
+      expect(screen.queryByRole('checkbox', { name: 'Late Joiner' })).toBeNull();
+    });
+    await userEvent.click(checkbox('Other Joiner'));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Give' }));
+
+    await waitFor(() => {
+      expect(server.of(issueRevisionRoute)).toMatchObject([
+        { body: { recipientOrgIds: [OTHER.organisationId] } },
+      ]);
+    });
+  });
+
+  /** A server that holds its answer to giving until the test releases it. */
+  function heldServer() {
+    const server = fakeServer(own({ currentRevisionMissing: [LATE, OTHER] }));
+    const call = server.client.call.bind(server.client);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = {
+      call: async (route: RouteContract, options?: CallOptions) => {
+        const answer = call(route, options);
+        if (route.operationId === issueRevisionRoute.operationId) await held;
+        return answer;
+      },
+    } as ApiClient;
+    return {
+      ...server,
+      client,
+      release: () => {
+        release();
+      },
+    };
+  }
+
+  /** Returns the button pressed: while it waits it is named by what it does. */
+  const sendToLateJoiner = async () => {
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Late Joiner'));
+    const give = within(screen.getByRole('dialog')).getByRole('button', { name: 'Give' });
+    await userEvent.click(give);
+    return give;
+  };
+
+  it('takes no change of the choice while it is being sent', async () => {
+    const server = heldServer();
+    await open(server);
+    const give = await sendToLateJoiner();
+
+    await userEvent.click(checkbox('Other Joiner'));
+
+    expect(checkbox('Other Joiner')).toBeDisabled();
+    await userEvent.click(give);
+    expect(server.of(issueRevisionRoute)).toHaveLength(1);
+  });
+
+  it('leaves a dialog opened since then alone when an earlier one succeeds late', async () => {
+    const server = heldServer();
+    await open(server);
+    await sendToLateJoiner();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Other Joiner'));
+    const reads = server.of(getDrawingRoute).length;
+
+    server.release();
+
+    // The read after the success shows that the answer has been taken in.
+    await waitFor(() => {
+      expect(server.of(getDrawingRoute).length).toBeGreaterThan(reads);
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(checkbox('Other Joiner')).toBeChecked();
+  });
+
+  it('lets no more be chosen than one request takes', async () => {
+    const many = Array.from({ length: MAX_ISSUE_RECIPIENTS + 1 }, (_, n) => ({
+      organisationId: `0190c7a1-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,
+      name: `Company ${String(n)}`,
+    }));
+    await open(fakeServer(own({ currentRevisionMissing: many })));
+    await userEvent.click(await button('Give it to them'));
+    const boxes = within(screen.getByRole('dialog')).getAllByRole('checkbox');
+
+    for (const box of boxes.slice(0, MAX_ISSUE_RECIPIENTS)) fireEvent.click(box);
+
+    expect(boxes[MAX_ISSUE_RECIPIENTS]).toBeDisabled();
+    expect(boxes[0]).toBeEnabled();
+  });
+
+  it('offers nothing to a person who may not publish, and says nothing when all hold it', async () => {
+    await open(fakeServer(missing), ['drawing:view', 'drawing:create']);
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    expect(screen.queryByText(/has not been given to every company/)).toBeNull();
+    cleanup();
+
+    await open(fakeServer(own()));
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    expect(screen.queryByText(/has not been given to every company/)).toBeNull();
   });
 });

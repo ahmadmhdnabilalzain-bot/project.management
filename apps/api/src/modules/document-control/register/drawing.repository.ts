@@ -17,10 +17,12 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import { participants } from '../../../platform/database/schema/participants.js';
+import { users } from '../../../platform/database/schema/users.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
+import { DRAWING_KINDS } from '../submittals/domain/submittal-requirements.js';
 import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
@@ -151,6 +153,37 @@ export async function insertDrawing(tx: TenantTransaction, row: DrawingInsert): 
   await tx.insert(drawings).values(row);
 }
 
+/** The drawing turns contract; the caller holds its row lock. */
+export async function issueForConstruction(
+  tx: TenantTransaction,
+  drawingId: string,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(drawings)
+    .set({
+      drawingType: 'ifc',
+      revisionPhase: 'contract',
+      constructionIssuedAt: sql`now()`,
+      constructionIssuedBy: userId,
+      version: sql`${drawings.version} + 1`,
+      updatedAt: sql`now()`,
+      updatedBy: userId,
+    })
+    .where(eq(drawings.id, drawingId));
+}
+
+export async function displayNameOf(
+  tx: TenantTransaction,
+  userId: string,
+): Promise<string | undefined> {
+  const [person] = await tx
+    .select({ name: users.displayName })
+    .from(users)
+    .where(eq(users.id, userId));
+  return person?.name;
+}
+
 export async function setCurrentRevision(
   tx: TenantTransaction,
   drawingId: string,
@@ -209,8 +242,8 @@ export async function insertRevision(tx: TenantTransaction, row: RevisionInsert)
   await tx.insert(drawingRevisions).values(row);
 }
 
-/** Whether the id names a shop drawing submittal revision that the company owns. */
-export async function isShopDrawingSubmittal(
+/** Whether the id names a revision of a drawing submittal that the company owns. */
+export async function isDrawingSubmittal(
   tx: TenantTransaction,
   owner: { readonly projectId: string; readonly orgId: string },
   submittalRevisionId: string,
@@ -224,7 +257,7 @@ export async function isShopDrawingSubmittal(
         eq(submittalRevisions.projectId, owner.projectId),
         eq(submittalRevisions.ownerOrgId, owner.orgId),
         eq(submittalRevisions.id, submittalRevisionId),
-        eq(submittals.kind, 'shop_drawing'),
+        inArray(submittals.kind, [...DRAWING_KINDS]),
       ),
     );
   return rows.length > 0;

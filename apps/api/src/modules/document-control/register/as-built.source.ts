@@ -25,6 +25,7 @@ export const asBuiltDrawingSource: AsBuiltDrawingSource = {
         revisionId: drawingRevisions.id,
         number: drawings.ref,
         code: drawingRevisions.code,
+        disciplineCode: drawings.disciplineCode,
       })
       .from(drawingRevisions)
       .innerJoin(drawings, eq(drawings.id, drawingRevisions.drawingId))
@@ -38,6 +39,10 @@ export const asBuiltDrawingSource: AsBuiltDrawingSource = {
           inArray(drawingRevisions.id, [...revisionIds]),
         ),
       );
-    return rows.map(({ revisionId, number, code }) => ({ revisionId, name: `${number} ${code}` }));
+    return rows.map(({ revisionId, number, code, disciplineCode }) => ({
+      revisionId,
+      name: `${number} ${code}`,
+      disciplineCode,
+    }));
   },
 };

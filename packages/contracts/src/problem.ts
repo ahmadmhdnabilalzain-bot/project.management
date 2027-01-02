@@ -67,12 +67,17 @@ export const PROBLEM_CODES = {
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 409: the last administrator of a company who can sign in stays. */
   lastAdministrator: 'LAST_ADMINISTRATOR',
+  /** 409: this installation has no way to reset a second factor at its identity provider. */
+  secondFactorResetUnavailable: 'SECOND_FACTOR_RESET_UNAVAILABLE',
   /** 409: the person alone can act on an open review step. */
   openStepHeldAlone: 'OPEN_STEP_HELD_ALONE',
   /** 403: nobody gives or takes their own role. */
   ownRole: 'OWN_ROLE',
   /** 409: the company's administrator has not signed in yet. */
   notAccepted: 'NOT_ACCEPTED',
+  hostCompanyStays: 'HOST_COMPANY_STAYS',
+  companySuspended: 'COMPANY_SUSPENDED',
+  lastClientCompany: 'LAST_CLIENT_COMPANY',
   /** 403: a company that has an administrator invites and corrects its own (RULINGS 32). */
   companyDecidesItself: 'COMPANY_DECIDES_ITSELF',
   /** 403: a person with seats on projects keeps their address until the seats are ended. */
@@ -131,6 +136,12 @@ export const PROBLEM_CODES = {
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
   /** 422: the uploaded file is locked with a password, so it cannot be scanned and was refused. */
   attachmentEncrypted: 'ATTACHMENT_ENCRYPTED',
+  /** 422: a video or voice note is longer than is accepted; it was refused. */
+  attachmentMediaTooLong: 'ATTACHMENT_MEDIA_TOO_LONG',
+  /** 422: a video or voice note whose structure cannot be checked; it was refused. */
+  attachmentMediaUnreadable: 'ATTACHMENT_MEDIA_UNREADABLE',
+  /** A file of a kind a record does not take; the web's message names the kinds that are. */
+  attachmentTypeNotAccepted: 'ATTACHMENT_TYPE_NOT_ACCEPTED',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',
@@ -152,6 +163,8 @@ export const PROBLEM_CODES = {
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 403: only a consultant may start a conversation with the client side (L-055 j). */
   chatPartyNotReachable: 'CHAT_PARTY_NOT_REACHABLE',
+  /** 409: a channel keeps an administrator; name another before this one goes. */
+  chatLastAdministrator: 'CHAT_LAST_ADMINISTRATOR',
   /** 422: nothing more can be written here, whatever the cause. */
   conversationReadOnly: 'CONVERSATION_READ_ONLY',
   /** 409: the time in which a message can be changed or removed has passed. */
@@ -170,6 +183,10 @@ export const PROBLEM_CODES = {
   formVersionNotPublished: 'FORM_VERSION_NOT_PUBLISHED',
   /** 422: the form version is revoked, which is final. */
   formVersionRevoked: 'FORM_VERSION_REVOKED',
+  /** 422: a submitted form does not change; a correction makes a new revision of it. */
+  formSubmissionLocked: 'FORM_SUBMISSION_LOCKED',
+  /** 422: the form version was retired more than the allowed days ago; start the newest one. */
+  formVersionRetired: 'FORM_VERSION_RETIRED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 422: the drawing already has a revision that is not yet published or withdrawn. */
@@ -285,6 +302,27 @@ export const PROBLEM_CODES = {
   progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
   /** 422: the programme and its weights are the main contractor's, and the project has none. */
   progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
+  /** 422: the project has a programme already. */
+  programmeExists: 'PROGRAMME_EXISTS',
+  /** 422: the links form a circle; `params.activities` names them. */
+  programmeCycle: 'PROGRAMME_CYCLE',
+  /** 422: a link to itself, twice, or to no activity. */
+  programmeLinkInvalid: 'PROGRAMME_LINK_INVALID',
+  /** 422: a duration that does not fit the kind, or a code or id used twice. */
+  programmeActivityInvalid: 'PROGRAMME_ACTIVITY_INVALID',
+  /** 422: actual dates or remaining days that contradict each other or the data date. */
+  programmeActualInvalid: 'PROGRAMME_ACTUAL_INVALID',
+  /** 422: a week without a working day. */
+  programmeCalendarInvalid: 'PROGRAMME_CALENDAR_INVALID',
+  /** 422: a calendar still used by an activity. */
+  programmeCalendarInUse: 'PROGRAMME_CALENDAR_IN_USE',
+  /** 422: a date falls outside 2000 to 2099. */
+  programmeOutOfRange: 'PROGRAMME_OUT_OF_RANGE',
+  /** 422: more activities or links than a programme may hold. */
+  programmeTooLarge: 'PROGRAMME_TOO_LARGE',
+  programmeOwnerStands: 'PROGRAMME_OWNER_STANDS',
+  progressReportExists: 'PROGRESS_REPORT_EXISTS',
+  progressReportNotReady: 'PROGRESS_REPORT_NOT_READY',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */
@@ -313,6 +351,14 @@ export const PROBLEM_CODES = {
   milestoneDuplicate: 'MILESTONE_DUPLICATE',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
+  /** 422: the file is not a PNG within the limits of a stamp image, or the scanner found it harmful. */
+  stampImageInvalid: 'STAMP_IMAGE_INVALID',
+  /** 409: the company already has a stamp of this purpose that is not revoked. */
+  stampPurposeTaken: 'STAMP_PURPOSE_TAKEN',
+  /** 422: the stamp, version or signatory is not in a state that allows this. */
+  stampStateInvalid: 'STAMP_STATE_INVALID',
+  /** 422: a stamp is put into use only when somebody may apply it. */
+  stampNeedsSignatory: 'STAMP_NEEDS_SIGNATORY',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

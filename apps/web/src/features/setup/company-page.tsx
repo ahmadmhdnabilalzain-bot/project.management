@@ -24,6 +24,7 @@ import { MemberRolesDialog } from './member-roles-dialog';
 import { InvitationDialog, type InvitationAsk, type InviteAs } from './invitation-dialog';
 import { useCompanies, useInvitations, useMembers, useTakeAway } from './queries';
 import { NotFoundPage } from '../../routes/not-found-page';
+import { SecondFactorDialog } from './second-factor-dialog';
 
 export function CompanyPage() {
   const { t } = useTranslation('setup');
@@ -93,6 +94,7 @@ function CompanyPeople({ company }: { readonly company: Company }) {
   const [confirming, setConfirming] = useState<
     { readonly member: Member } | { readonly invitation: OpenInvitation }
   >();
+  const [resetting, setResetting] = useState<Member>();
 
   const [rolesOf, setRolesOf] = useState<string>();
   // Jobs are given by the company's own administrator, never to themselves (RULINGS 32).
@@ -139,6 +141,18 @@ function CompanyPeople({ company }: { readonly company: Company }) {
                 }}
               >
                 {t('memberRoles.button')}
+              </Button>
+            )}
+            {/* Somebody who never signed in has no factor yet. */}
+            {can('user:suspend') && member.signedIn && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  setResetting(member);
+                }}
+              >
+                {t('actions.resetSecondFactor')}
               </Button>
             )}
             {can('user:suspend') && (
@@ -282,6 +296,15 @@ function CompanyPeople({ company }: { readonly company: Company }) {
           ask={asked}
           onClose={() => {
             setAsked(undefined);
+          }}
+        />
+      )}
+      {resetting && (
+        <SecondFactorDialog
+          companyId={company.id}
+          member={resetting}
+          onClose={() => {
+            setResetting(undefined);
           }}
         />
       )}

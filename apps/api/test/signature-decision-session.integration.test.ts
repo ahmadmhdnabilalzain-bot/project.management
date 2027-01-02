@@ -9,6 +9,7 @@ import type {
   MarkupLayersResponse,
   ReviewCommentsResponse,
   SignatureChallengeResponse,
+  SubmittalDetail,
   SubmittalSignatureList,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -34,8 +35,12 @@ import {
   DUE,
   fixture,
   LATER,
+  makeCopies,
+  MEP,
+  nameFile,
   openStep,
   type Person,
+  uploaded,
   read,
   run,
   sentToTheCheck,
@@ -48,6 +53,7 @@ import {
   users,
   waitingForConsultant,
 } from './support/signed-review-world.js';
+import { seedWorkPackage } from './support/work-package.js';
 
 beforeAll(startSignedReviewWorld);
 afterAll(stopSignedReviewWorld);
@@ -368,6 +374,126 @@ async function changeBehindTheApi(table: string, change: string, values: unknown
   await run(change, values);
   await run(`alter table ${table} enable trigger all`, []);
 }
+
+/** A method statement of a routed discipline, past the contractor's own check. */
+async function routedMethodStatement(): Promise<string> {
+  const owner = {
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    userId: users.get('engineer') ?? '',
+  };
+  const activityNodeId = await seedWorkPackage(run, owner, { nodeType: 'activity' });
+  const created = await call('engineer', 'POST', '/submittals', {
+    body: {
+      kind: 'method_statement',
+      titleEn: 'Facade access',
+      disciplineCode: 'ARC',
+      specSection: '01 35 00',
+      activityNodeId,
+    },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  const { id, revisionId } = created.json<SubmittalDetail>();
+  for (const role of ['primary', 'hazard_summary']) {
+    await nameFile(id, await uploaded(revisionId), role);
+  }
+  await makeCopies(revisionId);
+  const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
+    version: (await read('engineer', id)).rowVersion,
+  });
+  expect(sent.statusCode, sent.body).toBe(200);
+  const open = await openStep('checker', id);
+  const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+    body: { outcome: 'approved' },
+    version: open.rowVersion,
+  });
+  expect(checked.statusCode, checked.body).toBe(200);
+  return id;
+}
+
+/** Signs and approves the step that is this person's, through step-up and a challenge. */
+async function signsApproval(who: Person, id: string, comment?: string): Promise<void> {
+  const answer =
+    comment === undefined
+      ? { outcome: 'approved' }
+      : { outcome: 'approved_with_comments', comment };
+  const detail = await read(who, id);
+  const step = detail.reviewSteps.find((each) => each.choices.length > 0);
+  if (step === undefined) throw new Error(`${who} has no step to decide.`);
+  await stepUp(who);
+  const issued = await call(who, 'POST', '/signatures/challenges', {
+    body: {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: step.stepId,
+      intentCode: 'approve_record',
+      ...answer,
+    },
+    version: detail.rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(201);
+  const { challengeId } = issued.json<SignatureChallengeResponse>();
+  const decided = await call(who, 'POST', `/workflow/steps/${step.stepId}/decisions`, {
+    body: { ...answer, signature: signatureBody(challengeId) },
+    version: step.rowVersion,
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+}
+
+async function routeArcTo(consultantOrganisationId: string | null): Promise<void> {
+  const routed = await call('controller', 'PUT', '/review-routing-rules', {
+    body: { disciplineCode: 'ARC', consultantOrganisationId },
+  });
+  expect(routed.statusCode, routed.body).toBe(200);
+}
+
+/** Who signed each review sheet, by the reviewer it names; `null` for a sheet with no signature. */
+async function signersOnSheets(id: string): Promise<Record<string, string | null>> {
+  const { rows } = await run(
+    `select s.content -> 'data' -> 'review' ->> 'reviewerName' as reviewer,
+            s.content -> 'data' -> 'signature' ->> 'signerName' as signed
+       from grt_document_render_jobs j
+       join grt_document_render_snapshots s on s.job_id = j.id
+       join submittal_revisions r on r.id = j.record_id
+      where r.submittal_id = $1 and j.template = 'review-sheet'`,
+    [id],
+  );
+  return Object.fromEntries(
+    (rows as { reviewer: string; signed: string | null }[]).map((row) => [
+      row.reviewer,
+      row.signed,
+    ]),
+  );
+}
+
+describe('two companies sign a routed method statement side by side', () => {
+  it.each([
+    ['the safety adviser first', 'hse', 'mepResident'],
+    ['the routed consultant first', 'mepResident', 'hse'],
+  ] as const)('keeps both signatures on the sheets, with %s', async (_, first, second) => {
+    await routeArcTo(MEP);
+    const id = await routedMethodStatement();
+
+    await signsApproval(first, id);
+    await signsApproval(second, id);
+
+    expect((await read('engineer', id)).state).toBe('approved');
+    expect(await signersOnSheets(id)).toEqual({ hse: 'hse', mepResident: 'mepResident' });
+    // The other sessions of this file submit the same discipline.
+    await routeArcTo(null);
+  });
+
+  it('leaves the signature off the sheet that prints another code than was signed', async () => {
+    await routeArcTo(MEP);
+    const id = await routedMethodStatement();
+
+    await signsApproval('mepResident', id);
+    await signsApproval('hse', id, 'Add the rescue plan.');
+
+    expect(await signersOnSheets(id)).toEqual({ hse: 'hse', mepResident: null });
+    await routeArcTo(null);
+  });
+});
 
 describe('the verdict compares what was signed with what the platform records', () => {
   it('is invalid once the recorded hash of a review copy has changed', async () => {

@@ -86,7 +86,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   po
   portal_link
   pour
-  progress_report
   project_stage
   ptw
   qr_code
@@ -105,7 +104,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   site_certified_item
   site_stock
   soil_investigation
-  stamp
   stock
   subcontract
   subcontract_payment

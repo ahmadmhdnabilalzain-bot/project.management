@@ -168,6 +168,8 @@ const revision = (seq: number, container: string, reason: string, day: string) =
 export const DETAIL = {
   ...SHOWN,
   publishedRevisionWithheld: false,
+  constructionIssue: null,
+  currentRevisionMissing: [],
   revisions: [
     revision(2, 'published', 'Issued for construction', '12-12'),
     revision(1, 'archived', 'Issued for construction', '11-30'),
@@ -259,3 +261,12 @@ export async function sheetPdf(browser: Browser, issue: Issue): Promise<Buffer> 
   await page.close();
   return pdf;
 }
+
+/** For a story with no notes: the drawing page asks for them all the same. */
+export const noNotes = (url: URL) => ({
+  revisionId: url.pathname.split('/revisions/')[1]?.split('/')[0],
+  canvasFileId: null,
+  editable: false,
+  myDraftLayerId: null,
+  data: [],
+});

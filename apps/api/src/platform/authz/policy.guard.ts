@@ -37,7 +37,7 @@ import {
   toActor,
 } from './request-principal.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
-import { REFERENCE_KEY } from './require-reference.decorator.js';
+import { REFERENCE_KEY, type ReferenceRequirement } from './require-reference.decorator.js';
 import {
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
@@ -104,7 +104,7 @@ export class PolicyGuard implements CanActivate {
       OWN_DATA_KEY,
       context.getHandler(),
     );
-    const reference = this.reflector.get<ReferencePermission | undefined>(
+    const reference = this.reflector.get<ReferenceRequirement | undefined>(
       REFERENCE_KEY,
       context.getHandler(),
     );
@@ -163,7 +163,10 @@ export class PolicyGuard implements CanActivate {
       return this.allowByMembership(context, request, principal, ownData, decideOwnData);
     }
     if (reference !== undefined) {
-      return this.allowByMembership(context, request, principal, reference, decideReference);
+      const { permission, throughRole } = reference;
+      return this.allowByMembership(context, request, principal, permission, (input) =>
+        decideReference({ ...input, throughRole }),
+      );
     }
     if (requirement === undefined) throw forbidden();
     this.assertModuleOn(principal, requirement.permission);

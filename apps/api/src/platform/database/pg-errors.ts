@@ -51,3 +51,9 @@ export function constraintOf(error: unknown): string | undefined {
 export function hasSqlState(error: unknown, state: string): boolean {
   return pgFields(error)?.code === state;
 }
+
+/** The SQLSTATE behind `error`, for a message that may not repeat the driver's own. */
+export function sqlStateOf(error: unknown): string | undefined {
+  const code = pgFields(error)?.code;
+  return typeof code === 'string' ? code : undefined;
+}

@@ -66,7 +66,8 @@
     "save": "Save",
     "send": "Make the link",
     "copy": "Copy the link",
-    "copied": "Copied"
+    "copied": "Copied",
+    "resetSecondFactor": "Reset second factor"
   },
   "companyForm": {
     "title": "Add a company",
@@ -264,5 +265,31 @@
     "civil": "Civil",
     "landscape": "Landscape",
     "interiors": "Interiors"
+  },
+  "secondFactor": {
+    "title": "Reset the second factor of {{name}}?",
+    "body": "Only for a person who lost their phone and their recovery codes, after you checked that it is really them. Their sessions are ended, though an app already open may stay open for a few minutes. They set it up again the next time the second factor is asked for.",
+    "waiting": "The reset is being made.",
+    "done": "Last reset on {{date}}. They set it up again the next time the second factor is asked for.",
+    "statusUnread": "How the reset went could not be read",
+    "partlyDone": "The reset of {{date}} did not finish, and the factor may already be gone: their sessions may still be open. Reset again, or tell whoever runs the installation ({{code}}).",
+    "requestUnknown": "The answer did not arrive, so it is not known whether the reset was asked for. The state above says what is recorded.",
+    "notDone": "The reset of {{date}} did not happen. Try again, or tell whoever runs the installation ({{code}})."
+  },
+  "standing": {
+    "reason": "Reason",
+    "missing": "Write the reason.",
+    "suspend": {
+      "verb": "Suspend",
+      "open": "Suspend {{company}}",
+      "title": "Suspend {{company}}",
+      "body": "Every part this company holds on the project is suspended: it can change nothing here until you reinstate it. Its administrators are told, and can read your reason."
+    },
+    "reinstate": {
+      "verb": "Reinstate",
+      "open": "Reinstate {{company}}",
+      "title": "Reinstate {{company}}",
+      "body": "The parts that this suspension stopped come back. Its administrators are told, and can read your reason."
+    }
   }
 }

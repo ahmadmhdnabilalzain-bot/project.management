@@ -1,6 +1,7 @@
 import type { Admission } from './attachment.repository.js';
 import { scopeOfRow } from './attachment.repository.js';
-import { timingSafeEqual } from 'node:crypto';
+import { MEDIA_LIMITS, type MediaKind, mediaKindOf } from '@pm/contracts';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   ObjectChangedError,
   ObjectMissingError,
@@ -12,12 +13,16 @@ import { digestTimeoutMs, type LeasedAttachment } from './attachment.completion-
 import { assertTransition } from './attachment-status.js';
 import {
   AttachmentConcurrentChangeError,
+  AttachmentMediaTooLongError,
+  AttachmentMediaUnreadableError,
   AttachmentNotFoundError,
   AttachmentUploadContentMismatchError,
   AttachmentUploadIncompleteError,
 } from './attachment.errors.js';
 import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
+import { cleanIsoMedia, type CleanedMedia } from './media/iso-media.js';
+import { looksLikeRecording, SNIFF_BYTES } from './media/iso-sniff.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
 import { type AttachmentLogger, statusChange, storedKeyFor } from './attachment.storage.js';
@@ -105,6 +110,10 @@ export class UploadCompletion {
       await this.discard(attachment.id, storedKey);
       return this.reject(attachment, 'content_mismatch');
     }
+    const kind = mediaKindOf(attachment.declaredContentType);
+    if (kind === undefined) await this.refuseUndeclaredRecording(attachment, storedKey);
+    const storedSha256 =
+      kind === undefined ? sha256 : await this.cleanMedia(attachment, { storedKey, sha256, kind });
 
     // Past the lease another attempt, or the sweep, may act on these objects: record nothing.
     if (this.runtime.now() >= leaseUntil) {
@@ -116,7 +125,7 @@ export class UploadCompletion {
     try {
       updated = await this.repository.transition({
         ...statusChange(attachment, 'quarantined', this.runtime.now(), storedKey),
-        sha256,
+        sha256: storedSha256,
         ...(admit === undefined ? {} : { admit }),
       });
     } catch (error) {
@@ -133,6 +142,82 @@ export class UploadCompletion {
       'Attachment upload confirmed',
     );
     return updated;
+  }
+
+  /** A recording sent under another type would pass by the cleaning, so the content decides. */
+  private async refuseUndeclaredRecording(
+    attachment: AttachmentRecord,
+    storedKey: string,
+  ): Promise<void> {
+    let recording: boolean;
+    try {
+      const start = await callStorage(() => this.firstBytes(storedKey, SNIFF_BYTES));
+      recording = looksLikeRecording(start, attachment.sizeBytes);
+    } catch (error) {
+      await this.discard(attachment.id, storedKey);
+      throw error;
+    }
+    if (!recording) return;
+    await this.discard(attachment.id, storedKey);
+    await this.reject(attachment, 'recording_declared_as_another_type');
+    // Another request had already taken the row further; this one has no file to offer.
+    throw new AttachmentConcurrentChangeError();
+  }
+
+  private async firstBytes(key: string, count: number): Promise<Uint8Array> {
+    const held: Uint8Array[] = [];
+    let length = 0;
+    // Leaving the loop ends the download.
+    for await (const piece of this.storage.readStream(key)) {
+      held.push(piece);
+      length += piece.length;
+      if (length >= count) break;
+    }
+    return Buffer.concat(held).subarray(0, count);
+  }
+
+  /**
+   * A video or voice note is checked, and loses the place where it was recorded, before anything
+   * else sees it. Returns the hash of what is now stored.
+   */
+  private async cleanMedia(
+    attachment: AttachmentRecord,
+    { storedKey, sha256, kind }: { storedKey: string; sha256: string; kind: MediaKind },
+  ): Promise<string> {
+    let cleaned: CleanedMedia;
+    let storedSha256 = sha256;
+    try {
+      const bytes = await callStorage(() =>
+        this.storage.readBytes(storedKey, attachment.sizeBytes),
+      );
+      cleaned = await cleanIsoMedia(bytes, kind);
+      if (cleaned.ok && cleaned.changed) {
+        const body = cleaned.bytes;
+        await callStorage(() =>
+          this.storage.put({
+            key: storedKey,
+            contentType: attachment.declaredContentType,
+            body,
+          }),
+        );
+        storedSha256 = createHash('sha256').update(body).digest('hex');
+      }
+    } catch (error) {
+      await this.discard(attachment.id, storedKey);
+      throw error;
+    }
+    if (cleaned.ok) return storedSha256;
+    await this.discard(attachment.id, storedKey);
+    return this.reject(
+      attachment,
+      `media_${cleaned.reason}`,
+      cleaned.reason === 'too_long'
+        ? new AttachmentMediaTooLongError(MEDIA_LIMITS[kind].maxSeconds)
+        : new AttachmentMediaUnreadableError(),
+    ).then(() => {
+      // Another request had already taken the row further; this one has no file to offer.
+      throw new AttachmentConcurrentChangeError();
+    });
   }
 
   private async holdsExactly(key: string, sizeBytes: number, sha256: string): Promise<boolean> {
@@ -205,7 +290,11 @@ export class UploadCompletion {
   }
 
   /** Records the rejection, then removes the client-writable object. */
-  private async reject(attachment: AttachmentRecord, reason: string): Promise<AttachmentRecord> {
+  private async reject(
+    attachment: AttachmentRecord,
+    reason: string,
+    error: Error = new AttachmentUploadContentMismatchError(),
+  ): Promise<AttachmentRecord> {
     assertTransition(attachment.status, 'rejected');
     const rejected = await this.repository.transition(
       statusChange(attachment, 'rejected', this.runtime.now()),
@@ -218,14 +307,14 @@ export class UploadCompletion {
       if (current.status !== 'rejected') {
         return current;
       }
-      throw new AttachmentUploadContentMismatchError();
+      throw error;
     }
     await this.discard(attachment.id, attachment.storageKey);
     this.logger.warn(
       { attachmentId: attachment.id, reason, declaredSizeBytes: attachment.sizeBytes },
       'Attachment upload rejected',
     );
-    throw new AttachmentUploadContentMismatchError();
+    throw error;
   }
 
   /** Best-effort delete of an object nothing refers to. A failure is logged, never hidden. */

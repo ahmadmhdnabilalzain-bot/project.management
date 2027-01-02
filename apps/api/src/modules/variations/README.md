@@ -6,11 +6,11 @@ slices M13-1a, M13-2a and part of M13-3a).
 
 ## Money wall (L-086, L-090)
 
-| Table                                            | Class | Read by                                                                                          |
-| ------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------ |
-| `variations`                                     | WSH   | every party of the project, once served or submitted; a draft only by the company that raised it |
-| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                      |
-| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                        |
+| Table                                            | Class | Read by                                                                                                                                                          |
+| ------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variations`                                     | WSH   | once served or submitted: the parties of its contract, the client side and the consultants; another contractor nothing. A draft: only the company that raised it |
+| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                                                                                      |
+| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                                                                                        |
 
 The register row holds no amount, only `has_cost`. A consultant, the cost
 consultant included, learns that there is a price and nothing else. A refused
@@ -91,3 +91,9 @@ and every response carries a request id that the logs repeat.
 
 Prior approval and the emergency path, closing a deviation, extensions of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).
+
+## The owner's signature
+
+The owner step asks for a signature. `variation.signing.ts` says what it stands
+for: the record and the quoted price. The price goes with `signing_salt` into
+the private part of the evidence; other companies read the hash only.

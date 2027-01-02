@@ -4,5 +4,6 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   pay_line: 'PRV',
   pay_profile: 'PRV',
+  pay_line_sent: 'PRV',
   pay_run: 'PRV',
 };

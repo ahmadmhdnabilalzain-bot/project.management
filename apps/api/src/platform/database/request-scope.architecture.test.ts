@@ -13,8 +13,12 @@ const WITH_SCOPE_CALLERS = [
   // Handover: both controllers bind the participant scope the session built, unchanged. The file
   // resolver binds tenant and project of the record scope; the provider is compared in code.
   'modules/handover/closeout-item.controller.ts',
+  // Notifications: each reader's own seat decides what of an item they are told.
+  'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -80,12 +84,12 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
-  // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
-  'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
   'modules/chat/chat.describe.ts',
   // Who is told of a message is read as its sender: user and seat from the signed event.
   'modules/chat/chat.notifications.ts',
+  // Every chat route of the signed-in person binds the scope the seat factory built, whole.
+  'modules/chat/chat.viewer.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
@@ -114,6 +118,8 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
+  // A company's stamps: tenant and the principal's organisation, no project.
+  'modules/signatures/stamps/stamp.service.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -123,6 +129,11 @@ const WITH_SCOPE_CALLERS = [
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  // The specification index: party scope from the caller; who may write is `maintainers.ts`.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
@@ -186,6 +197,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  // The programme: one project's, opened by its controller for the read; the route has already
+  // decided that the caller may see it.
+  'modules/programme/programme.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',
   'modules/progress/baseline/import.controller.ts',
   'modules/progress/baseline/import.files.ts',
@@ -196,6 +210,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress-widgets.ts',
   'modules/progress/progress.scope-loader.ts',
+  // Progress reports: tenant and project of the route the guard allowed, no party binding. The
+  // freeze reads through it in a read-only snapshot; its tables are project scoped.
+  'modules/progress/reports/report.service.ts',
   // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
   // system context without a party; all their tables are project scoped.
   'modules/progress/alerts/alert-evaluation.ts',
@@ -305,7 +322,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   // Acts as each main contractor, read from the contract register, to grant its own claims.
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  // Acts as each filling company, read from the project's participants, to grant its own forms.
+  'modules/forms/submissions/share-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
+  'modules/forms/submissions/submission.attachments.ts',
+  'modules/forms/submissions/submission.service.ts',
+  'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 
@@ -356,6 +378,10 @@ const PARTY_BINDING_FILES = [
   'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/baselines/baseline.service.ts',
+  'modules/document-control/spec-sections/spec-section.controller.ts',
+  'modules/document-control/submittals/precheck/precheck.service.ts',
+  'modules/document-control/submittals/routing/routing-rule.service.ts',
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
@@ -414,6 +440,8 @@ const PARTY_BINDING_FILES = [
   'modules/payroll/pay-calculation.service.ts',
   'modules/payroll/pay-run.actor.ts',
   'modules/staff-documents/company-actor.ts',
+  // Binds the organisation of the authenticated principal to its own stamps.
+  'modules/signatures/stamps/stamp.actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
@@ -477,6 +505,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.notifications.ts',
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
+  'modules/forms/submissions/share-on-activation.consumer.ts',
+  'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
 ];
 

@@ -42,6 +42,19 @@ describe('who reads the shared reference lists', () => {
     expect(read(person([]), 'document_type:view', false)).toBe(ReasonCode.NoGrant);
   });
 
+  it('asks for a role where a route reads more than every member may', () => {
+    const asked = (roles: Parameters<typeof person>[0]) =>
+      decideReference({
+        principal: person(roles),
+        permission: 'document_type:view',
+        activeMember: true,
+        throughRole: true,
+      }).reason;
+
+    expect(asked([])).toBe(ReasonCode.NoGrant);
+    expect(asked([onProject('timekeeper_hr')])).toBe(ReasonCode.Allowed);
+  });
+
   it.each(['project_manager', 'hse_manager', 'hr_officer'] as const)(
     'lets a %s of one project read the matrix',
     (roleId) => {

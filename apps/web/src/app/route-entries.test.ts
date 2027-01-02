@@ -87,6 +87,11 @@ describe('route entries', () => {
 
   it('are_found_for_every_feature_that_has_one', () => {
     expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
+      'attendance',
+      'attendance-day',
+      'attendance-devices',
+      'attendance-muster',
+      'attendance-review',
       'blocker',
       'blocker-edit',
       'blocker-new',
@@ -113,6 +118,7 @@ describe('route entries', () => {
       'payment-claims',
       'progress',
       'progress-import',
+      'project-dashboard',
       'quality',
       'responsibility',
       'rfi',
