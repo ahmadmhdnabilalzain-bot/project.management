@@ -43,9 +43,7 @@ export class ChatConversations {
   /** The same people with the seat each is on, for rules about companies. */
   async recipientsWithSeats(tx: TenantTransaction, viewer: ChatViewer): Promise<ProjectPerson[]> {
     const people = await peopleWhoChat(tx, viewer.projectId);
-    return people.filter(
-      (person) => person.userId !== viewer.userId && mayWriteTo(viewer, person),
-    );
+    return people.filter((person) => person.userId !== viewer.userId && mayWriteTo(viewer, person));
   }
 
   async list(
@@ -141,7 +139,8 @@ function describe(row: MyConversation, viewer: ChatViewer): ChatConversation {
     counterpart: counterpart === null ? null : toCounterpart(counterpart),
     readOnly:
       viewer.principal.suspended === true ||
-      conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
+      conversation.state !== 'open' ||
+      !(isDm ? counterpart?.live === true : row.takesMyWriting),
     lastSeq,
     lastMessageAt: isShown(history, lastSeq)
       ? (conversation.lastMessageAt?.toISOString() ?? null)
