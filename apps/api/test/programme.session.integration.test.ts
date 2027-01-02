@@ -201,6 +201,21 @@ describe('the programme through a real session', () => {
     expect((await send(browser, BASE, { projectStart: '2027-01-04' })).statusCode).toBe(403);
   });
 
+  it('keeps the project last in the indexes the key checks must not use', async () => {
+    const { rows } = await run(
+      `select indexname, substring(indexdef from '\\((.*)\\)') as columns from pg_indexes
+        where indexname in ('programme_activity_code_uq', 'programme_activity_node_idx')
+        order by indexname`,
+      [],
+    );
+
+    // Otherwise each link of a large import scans the whole project: 39,999 links, over 10 s.
+    expect(rows).toEqual([
+      { indexname: 'programme_activity_code_uq', columns: 'tenant_id, code, project_id' },
+      { indexname: 'programme_activity_node_idx', columns: 'tenant_id, wbs_node_id, project_id' },
+    ]);
+  });
+
   it('does not show it to another contractor of the project', async () => {
     const browser = await signedIn('otherContractor');
     expect((await browser.request('GET', BASE)).statusCode).toBe(404);
