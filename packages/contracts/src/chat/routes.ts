@@ -1,8 +1,10 @@
+import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 import {
   chatConversationListResponseSchema,
   chatConversationSchema,
+  chatMemberListResponseSchema,
   chatMessageListResponseSchema,
   chatMessageSchema,
   chatRecipientsResponseSchema,
@@ -130,7 +132,64 @@ export const markChatReadRoute = defineRoute({
   },
 });
 
+export const createChatChannelRoute = defineRoute({
+  operationId: 'createChatChannel',
+  method: 'post',
+  path: `${BASE}/channels`,
+  summary: 'Opens a project channel; the caller becomes its administrator',
+  tags: TAGS,
+  responses: {
+    201: { description: 'The channel', schema: chatConversationSchema },
+    422: problem('No such person to write to'),
+    429: problem('Too many new conversations'),
+    ...COMMON,
+  },
+});
+
+export const listChatMembersRoute = defineRoute({
+  operationId: 'listChatMembers',
+  method: 'get',
+  path: `${BASE}/conversations/{conversationId}/members`,
+  summary: 'Who is in a conversation',
+  tags: TAGS,
+  responses: {
+    200: { description: 'Members in order of name', schema: chatMemberListResponseSchema },
+    ...COMMON,
+  },
+});
+
+export const putChatChannelMemberRoute = defineRoute({
+  operationId: 'putChatChannelMember',
+  method: 'put',
+  path: `${BASE}/channels/{conversationId}/members/{userId}`,
+  summary: "Adds a person to a channel, or sets their role (the channel's administrator)",
+  tags: TAGS,
+  responses: {
+    200: { description: 'The members now', schema: chatMemberListResponseSchema },
+    409: problem('The channel would be left without an administrator, or changed meanwhile'),
+    422: problem('No such person to add'),
+    ...COMMON,
+  },
+});
+
+export const removeChatChannelMemberRoute = defineRoute({
+  operationId: 'removeChatChannelMember',
+  method: 'delete',
+  path: `${BASE}/channels/{conversationId}/members/{userId}`,
+  summary: "Leaves a channel, or takes a person out of it (the channel's administrator)",
+  tags: TAGS,
+  responses: {
+    204: { description: 'The person is not in the channel', schema: z.never() },
+    409: problem('The last administrator names another first'),
+    ...COMMON,
+  },
+});
+
 export const CHAT_ROUTES = [
+  createChatChannelRoute,
+  listChatMembersRoute,
+  putChatChannelMemberRoute,
+  removeChatChannelMemberRoute,
   listChatRecipientsRoute,
   listChatConversationsRoute,
   openDirectMessageRoute,

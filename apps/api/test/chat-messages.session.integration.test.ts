@@ -12,6 +12,7 @@ import {
   outsider,
   people,
   post,
+  read,
   PROJECT,
   run,
   type Signed,
@@ -25,9 +26,6 @@ import { keyPort } from './support/signature-commit.js';
 /** Chat through its routes, as people who really sign in: each party, and those refused. */
 beforeAll(() => startChatSession());
 afterAll(stopChatSession);
-
-const read = (who: Signed, conversation: string, query = '') =>
-  call(who, 'GET', `/conversations/${conversation}/messages${query}`);
 
 const edit = (who: Signed, message: string, version: number, body: string) =>
   call(who, 'PATCH', `/messages/${message}`, { body }, { 'if-match': `"${version}"` });

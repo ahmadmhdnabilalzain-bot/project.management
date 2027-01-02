@@ -172,6 +172,10 @@ export class InMemoryObjectStorage extends ObjectStorage {
     return Promise.resolve();
   }
 
+  putPending(input: PutInput): Promise<void> {
+    return this.put(input);
+  }
+
   delete(key: string): Promise<void> {
     this.objects.delete(key);
     return Promise.resolve();

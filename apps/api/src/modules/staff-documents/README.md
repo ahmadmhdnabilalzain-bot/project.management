@@ -127,8 +127,10 @@ Rules that are easy to miss:
 
 `document_type:view` and `document_requirement:view` lists use `@RequireReference`, not a resource:
 they belong to no project, so `decideReference` (`@pm/policy`) answers. Type names: every active
-member. Matrix and staff roles: whoever holds the permission through any role, a company role or a
-role on any of the person's project seats for the acting company.
+member. Matrix: whoever holds `document_requirement:view` through any role, a company role or a
+role on any of the person's project seats for the acting company. Staff roles (the jobs' names):
+whoever holds `document_type:view` through such a role (`throughRole`), so a timekeeper picks a job
+without reading the matrix, and a person with no role still reads neither.
 
 Type and requirement writes and the settings are company routes (`@CompanyRoute`): they act for the
 chosen company, where project roles count for nothing. A refused type or requirement write answers

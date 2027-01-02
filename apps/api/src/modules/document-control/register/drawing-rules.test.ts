@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mayMove, revisionCode, type RevisionAction, revisionFile } from './drawing-rules.js';
+import {
+  mayIssueForConstruction,
+  mayMove,
+  nextRevisionCode,
+  revisionCode,
+  type RevisionAction,
+  revisionFile,
+} from './drawing-rules.js';
 
 describe('revision codes (design 02 §2.3, AC-16)', () => {
   it.each([
@@ -18,6 +25,32 @@ describe('revision codes (design 02 §2.3, AC-16)', () => {
 
   it.each([0, -1, 1.5, Number.NaN])('refuses the sequence %s', (seq) => {
     expect(() => revisionCode('preliminary', seq)).toThrow(RangeError);
+  });
+});
+
+describe('the next code of a drawing', () => {
+  it.each([
+    ['preliminary', [], 'P01'],
+    ['preliminary', ['P01', 'P02'], 'P03'],
+    ['contract', [], 'C01'],
+    // The number counts inside its phase.
+    ['contract', ['P01', 'P02'], 'C01'],
+    ['contract', ['P01', 'P02', 'C01'], 'C02'],
+  ] as const)('in the %s phase after %j is %s', (phase, codes, next) => {
+    expect(nextRevisionCode(phase, codes)).toBe(next);
+  });
+});
+
+describe('issue for construction', () => {
+  it.each([
+    ['concept', 'preliminary', true],
+    ['schematic', 'preliminary', true],
+    ['detailed_design', 'preliminary', true],
+    ['ifc', 'contract', false],
+    ['shop_drawing', 'preliminary', false],
+    ['as_built', 'preliminary', false],
+  ] as const)('of a %s drawing in the %s phase is %s', (drawingType, revisionPhase, may) => {
+    expect(mayIssueForConstruction({ drawingType, revisionPhase })).toBe(may);
   });
 });
 

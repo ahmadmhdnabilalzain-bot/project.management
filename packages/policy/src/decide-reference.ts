@@ -30,6 +30,11 @@ export interface ReferenceInput {
    * different party type on each project, and a role counts only for the seat that holds it.
    */
   readonly seats?: readonly Principal[] | undefined;
+  /**
+   * Set by a route that shows more than the list every member may read: the permission must then
+   * come with a role, whatever the table above says.
+   */
+  readonly throughRole?: boolean | undefined;
 }
 
 const decision = (effect: Decision['effect'], reason: ReasonCode): Decision => ({
@@ -41,7 +46,7 @@ const decision = (effect: Decision['effect'], reason: ReasonCode): Decision => (
 
 /** Whether a person may read a shared reference list. An explicit deny on any assignment wins. */
 export function decideReference(input: ReferenceInput): Decision {
-  const { principal, permission, activeMember, seats = [] } = input;
+  const { principal, permission, activeMember, seats = [], throughRole = false } = input;
   const holders = [principal, ...seats];
   if (!Object.hasOwn(REFERENCE_PERMISSIONS, permission)) {
     return decision('deny', ReasonCode.UnknownPermission);
@@ -50,7 +55,7 @@ export function decideReference(input: ReferenceInput): Decision {
     return decision('deny', ReasonCode.ExplicitDeny);
   }
   const held =
-    REFERENCE_PERMISSIONS[permission] === 'member' ||
+    (!throughRole && REFERENCE_PERMISSIONS[permission] === 'member') ||
     holders.some((one) =>
       one.assignments.some((assignment) => {
         const role = roleOf(assignment);

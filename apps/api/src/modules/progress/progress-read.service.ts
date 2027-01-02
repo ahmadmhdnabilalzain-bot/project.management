@@ -32,11 +32,13 @@ export interface ProgressReadDependencies {
   readonly cursors: CursorSigner;
 }
 
-interface Loaded {
+/** The live figures of a project on one date. Also what a frozen report seals. */
+export interface LoadedProgress {
   readonly view: ProgressView | null;
   readonly nodes: ReadonlyMap<string, ViewNode>;
   readonly values: ReadonlyMap<string, LeafValue>;
   readonly weightBp: ReadonlyMap<string, number>;
+  readonly nanoByLeaf: ReadonlyMap<string, bigint>;
   readonly weightSetVersion: number | null;
   readonly baselineVersion: number | null;
 }
@@ -93,7 +95,7 @@ export class ProgressReadService {
   }
 
   private page(
-    loaded: Loaded,
+    loaded: LoadedProgress,
     visible: ReadonlySet<string>,
     query: ProgressNodesQuery,
     scope: CursorScope,
@@ -137,19 +139,24 @@ export class ProgressReadService {
     return { data: items, page: { limit: query.limit, nextCursor } };
   }
 
-  private async load(
+  /**
+   * `historical` reads the ledger up to `date` instead of the live row of each leaf, and
+   * `decidedBy` counts the decisions taken up to that day.
+   */
+  async load(
     tx: TenantTransaction,
     projectId: string,
     date: string,
     historical: boolean,
-  ): Promise<Loaded> {
+    decidedBy: string = date,
+  ): Promise<LoadedProgress> {
     const { repository } = this.deps;
     const nodes = await repository.nodes(tx, projectId);
     const nodeIds = nodes.map((node) => node.id);
     const weights = await repository.activeWeights(tx, projectId);
     const baseline = await repository.lockedBaseline(tx, projectId, date, nodeIds);
     const values = historical
-      ? await repository.valuesAt(tx, projectId, date, nodeIds)
+      ? await repository.valuesAt(tx, projectId, date, nodeIds, decidedBy)
       : await repository.currentValues(tx, projectId);
 
     const nanoByLeaf = new Map<string, bigint>();
@@ -183,6 +190,7 @@ export class ProgressReadService {
       nodes: new Map(nodes.map((node) => [node.id, node])),
       values,
       weightBp,
+      nanoByLeaf,
       weightSetVersion: weights?.versionNo ?? null,
       baselineVersion: baseline?.versionNo ?? null,
     };
@@ -198,7 +206,7 @@ export class ProgressReadService {
 }
 
 /** The leaves of the tree the caller may see. */
-function visibleLeaves(loaded: Loaded, mayView: LeafVisibility): ReadonlySet<string> {
+function visibleLeaves(loaded: LoadedProgress, mayView: LeafVisibility): ReadonlySet<string> {
   const children = loaded.view?.tree.children;
   if (children === undefined) return new Set();
   return new Set(

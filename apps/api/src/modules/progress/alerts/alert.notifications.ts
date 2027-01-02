@@ -23,6 +23,8 @@ function peopleOf(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
   severities: readonly AlertSeverity[],
+  /** Somebody told of an alert of one of these is left out: they get that notification instead. */
+  toldElsewhere: readonly AlertSeverity[] = [],
 ): RecipientResolver {
   const seatOf = seatReader(logger);
   const alerts = new AlertRepository();
@@ -32,10 +34,10 @@ function peopleOf(
     const { tenantId, projectId } = event.envelope;
     if (projectId === null) throw new Error('A delay alert event names no project.');
     const { run_at: runAt } = progressAlertRunRecordedV1.payload.parse(event.payload);
-    const run = (await alerts.toldAt(tx, projectId, new Date(runAt))).filter((alert) =>
-      severities.includes(alert.severity),
+    const run = (await alerts.toldAt(tx, projectId, new Date(runAt))).filter(
+      (alert) => severities.includes(alert.severity) || toldElsewhere.includes(alert.severity),
     );
-    if (run.length === 0) return [];
+    if (!run.some((alert) => severities.includes(alert.severity))) return [];
     const subcontractors = new Set<string>();
     for (const orgId of new Set(run.flatMap((alert) => alert.responsibleOrgId ?? []))) {
       if (await alerts.isSubcontractor(tx, projectId, orgId)) subcontractors.add(orgId);
@@ -56,9 +58,9 @@ function peopleOf(
       const partyType = seat.principal.partyTypeId as PartyTypeKey;
       const viewer = { organisationId, partyType, roles };
       const maySee = await readerOf(seat.principal);
-      if (subjects.some((subject) => isTold(viewer, subject) && maySee(subject))) {
-        told.push({ userId, organisationId });
-      }
+      const theirs = subjects.filter((subject) => isTold(viewer, subject) && maySee(subject));
+      if (theirs.some((subject) => toldElsewhere.includes(subject.severity))) continue;
+      if (theirs.length > 0) told.push({ userId, organisationId });
     }
     return told;
   };
@@ -74,14 +76,19 @@ export function progressAlertNotifications(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
 ) {
-  const of = (flag: 'late' | 'watch', severities: readonly AlertSeverity[]): RecipientResolver => {
-    const people = peopleOf(database, logger, severities);
+  const of = (
+    flag: 'late' | 'watch',
+    severities: readonly AlertSeverity[],
+    toldElsewhere?: readonly AlertSeverity[],
+  ): RecipientResolver => {
+    const people = peopleOf(database, logger, severities, toldElsewhere);
     return (input) =>
       progressAlertRunRecordedV1.payload.parse(input.event.payload)[flag]
         ? people(input)
         : Promise.resolve([]);
   };
 
+  const LATE: readonly AlertSeverity[] = ['at_risk', 'missed'];
   const watch = defineNotificationType({
     typeKey: 'progress.delay_watch',
     class: 'activity',
@@ -93,7 +100,7 @@ export function progressAlertNotifications(
       ar: { title: 'أعمال بدأت تتأخر عن موعدها المخطط' },
     },
     reason: 'project_team',
-    recipients: of('watch', ['watch']),
+    recipients: of('watch', ['watch'], LATE),
     content,
   });
 
@@ -108,7 +115,7 @@ export function progressAlertNotifications(
       ar: { title: 'موعد مخطط معرّض للخطر أو فات' },
     },
     reason: 'project_team',
-    recipients: of('late', ['at_risk', 'missed']),
+    recipients: of('late', LATE),
     content,
   });
 

@@ -63,6 +63,23 @@ describe('render instance configuration', () => {
     expect(service.image).toMatch(/^gotenberg\/gotenberg:[\d.]+@sha256:[0-9a-f]{64}$/);
   });
 
+  // A folder covered in one and not in the other would let a face of the image into a document.
+  it('covers_the_same_font_folders_in_the_chart_as_here', async () => {
+    const { tmpfs } = await readRendererService();
+    const covered = tmpfs
+      .map((entry) => entry.split(':')[0] ?? '')
+      .filter((path) => path.startsWith('/usr/share/fonts/'))
+      .map((path) => path.replace('/usr/share/fonts/', ''));
+    const chart = await readFile(
+      fileURLToPath(
+        new URL('../../../infra/helm/pm-platform/templates/renderer.yaml', import.meta.url),
+      ),
+      'utf8',
+    );
+    const list = /range \$index, \$path := list ((?:"[^"]+" ?)+)/.exec(chart)?.[1] ?? '';
+    expect([...list.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toEqual(covered);
+  });
+
   it('gives_every_user_a_writable_home', async () => {
     const { environment, tmpfs } = await readRendererService();
     expect(tmpfs.map((entry) => entry.split(':')[0])).toContain(environment['HOME']);

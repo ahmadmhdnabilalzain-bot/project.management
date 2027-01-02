@@ -20,6 +20,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { ViewNode } from './progress-view.js';
 
 export interface LeafAttributes {
+  readonly method: string;
   readonly responsibleOrgId: string | null;
   readonly discipline: string | null;
   readonly locationPath: string | null;
@@ -244,6 +245,7 @@ export class ProgressReadRepository {
     const rows = await tx
       .select({
         id: wbsProgressConfig.wbsNodeId,
+        method: wbsProgressConfig.progressMethod,
         responsibleOrgId: wbsProgressConfig.responsibleOrgId,
         discipline: wbsProgressConfig.discipline,
         locationPath: locationNodes.path,
@@ -328,6 +330,8 @@ export class ProgressReadRepository {
     projectId: string,
     asOf: string,
     nodeIds: readonly string[],
+    // A frozen report counts decisions up to its cut-off, not only up to its data date (§3.6).
+    decidedBy: string = asOf,
   ): Promise<Map<string, LeafValue>> {
     if (nodeIds.length === 0) return new Map();
     const node = sql`n.id`;
@@ -359,7 +363,7 @@ export class ProgressReadRepository {
           eq(progressVerification.entryId, progressEntry.id),
         )}
         where ${upTo} and ${progressVerification.verifiedPpm} is not null
-          and ${takenBy(asOf)}
+          and ${takenBy(decidedBy)}
         order by ${newest(progressEntry.asOfDate)}, ${newest(progressEntry.entrySeq)},
                  ${newest(progressVerification.verifiedAt)}
         limit 1

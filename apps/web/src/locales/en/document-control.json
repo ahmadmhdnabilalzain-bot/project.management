@@ -81,6 +81,7 @@
     "shared": "Shared for review"
   },
   "state": {
+    "preliminary": "Preliminary",
     "current": "Current",
     "superseded": "Superseded",
     "notPublished": "Not published",
@@ -270,7 +271,12 @@
     },
     "kind": {
       "mas": "Material",
-      "shop_drawing": "Shop drawing"
+      "shop_drawing": "Shop drawing",
+      "method_statement": "Method statement",
+      "rams": "Risk assessment and method statement",
+      "drawing": "Design drawing",
+      "specification": "Specification",
+      "material_sample": "Material sample"
     },
     "state": {
       "draft": "Draft",
@@ -324,7 +330,8 @@
       "sendAgainBy": "Send again by",
       "sendAgainTooSoon": "Choose a date after today.",
       "sendAgainTooFar": "Choose a date within 180 days.",
-      "sendAgainDayOff": "That is a day off. The next working day is {{date}}."
+      "sendAgainDayOff": "That is a day off. The next working day is {{date}}.",
+      "sendAgainFixed": "The other review has already set this date: {{date}}. Use it."
     },
     "outcome": {
       "approved": "Approved",
@@ -339,10 +346,12 @@
       "disciplineCode": "Discipline",
       "specSection": "Specification section",
       "countryOfOrigin": "Country of origin",
+      "sampleDescription": "Sample description",
       "drawingRef": "Drawing reference",
       "files": "Files",
       "wbsNodeId": "Work package",
-      "title": "Title"
+      "title": "Title",
+      "activityNodeId": "Activity"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -383,7 +392,10 @@
         "compliance_statement": "Compliance statement",
         "test_report": "Test report",
         "sample_photo": "Sample photo",
-        "supporting": "Supporting document"
+        "supporting": "Supporting document",
+        "mainDocument": "Main document",
+        "hazard_summary": "Hazard summary",
+        "sample_submitted": "Sample submitted"
       },
       "status": {
         "pending_upload": "Upload not finished",
@@ -563,7 +575,8 @@
       "today": "Due today",
       "left_one": "{{count}} day left",
       "left_other": "{{count}} days left",
-      "sendAgainBy": "Send again by {{date}}"
+      "sendAgainBy": "Send again by {{date}}",
+      "hse": "HSE review"
     },
     "dates": {
       "title": "Dates",
@@ -640,6 +653,43 @@
       "code": "Code {{code}}",
       "alreadyHere": "This answer was already sent to this contact on {{date}}.",
       "alreadyElsewhere": "This answer was already sent on {{date}}, to {{name}}."
+    },
+    "activity": {
+      "loading": "Loading activities…",
+      "none": "No activity",
+      "current": "The one already chosen",
+      "loadFailed": "The activities could not be loaded"
+    },
+    "precheck": {
+      "title": "Checks before sending",
+      "run": "Check files",
+      "none": "No check of this project applies to these files.",
+      "passed": "Every check passed.",
+      "sheet": "sheet {{sheet}}",
+      "found": "found",
+      "expected": "expected",
+      "level": {
+        "stops": "Stops sending",
+        "warns": "Warning",
+        "unread": "Could not be checked"
+      },
+      "check": {
+        "title_block_present": "Title block",
+        "revision_scheme": "Revision marking",
+        "file_name_convention": "File name"
+      },
+      "code": {
+        "TITLE_BLOCK_FIELD_MISSING": "The title block lacks a field",
+        "REVISION_NOT_IN_SCHEME": "The revision is not marked as this project marks revisions",
+        "REVISION_UNEXPECTED": "This is not the revision that comes next",
+        "FILE_NAME_PATTERN_MISMATCH": "The file name does not follow the project pattern"
+      },
+      "field": {
+        "number": "drawing number",
+        "title": "title",
+        "revision": "revision",
+        "date": "date"
+      }
     }
   },
   "points": {
@@ -938,6 +988,14 @@
     "show": "Show the revision",
     "fileNeeded": "Choose the file of this revision."
   },
+  "late": {
+    "notice": "{{code}} has not been given to every company on the project.",
+    "open": "Give it to them",
+    "title": "Give {{code}} to companies",
+    "description": "Each company you choose can open this revision from then on.",
+    "give": "Give",
+    "failed": "The drawing was not given"
+  },
   "share": {
     "open": "Send for review",
     "title": "Send {{code}} for review",
@@ -948,6 +1006,15 @@
     "chooseOne": "Choose at least one company.",
     "failed": "The revision was not sent"
   },
+  "construction": {
+    "open": "Issue for construction",
+    "title": "Issue this drawing for construction?",
+    "follows": "It becomes an IFC drawing and its next revision is C01. Published revisions stay as they are. This cannot be undone.",
+    "confirm": "Issue for construction",
+    "failed": "The drawing was not issued for construction",
+    "pending": "Issued for construction, no contract revision published yet",
+    "history": "Issued for construction"
+  },
   "publish": {
     "open": "Publish {{code}}",
     "title": "Publish {{code}}?",
@@ -956,7 +1023,38 @@
     "confirm": "Publish",
     "failed": "The revision was not published"
   },
+  "notes": {
+    "sharing": "Sharing your notes. Draw again when they are shared.",
+    "deleteOwn": "Delete your notes",
+    "title": "Notes",
+    "yourColour": "Your company’s colour",
+    "mine": "Your notes",
+    "shared": "Shared",
+    "private": "Private to its company",
+    "share": "Share",
+    "shareTitle": "Share your notes?",
+    "shareBody": "Every company that holds this revision will see them. A shared copy can never be changed or removed.",
+    "shareConfirm": "Share for good",
+    "shareFailed": "The notes were not shared",
+    "saveFirst": "Your notes are not all saved yet. Save them, then share.",
+    "closed": "Nothing can be added to this revision any more. These notes were not sent.",
+    "delete": "Delete the private notes of {{name}}",
+    "deleteTitle": "Delete these private notes?",
+    "deleteBody": "They are yours. This cannot be undone. Copies already shared stay.",
+    "deleteColleagueBody": "A colleague of your company made them. This cannot be undone. Copies already shared stay.",
+    "deleteConfirm": "Delete the notes",
+    "deleteFailed": "The notes were not deleted",
+    "cancel": "Cancel",
+    "empty": "Choose a tool above the sheet to write on it. Your notes stay private to your company until you share them.",
+    "none": "There are no notes on this revision.",
+    "loadFailed": "The notes could not be loaded"
+  },
   "pins": {
+    "changed": "Somebody else changed this pin while you were moving it. Cancel to see where it is now.",
+    "search": "Search the blockers",
+    "searchGo": "Search",
+    "cutBlockers": "Only the first 1,000 open blockers are listed. Search by reference or title to find another.",
+    "nothingFound": "No open blocker of your company matches this search.",
     "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
     "saved": "The pin was saved.",
     "removed": "The pin was removed.",

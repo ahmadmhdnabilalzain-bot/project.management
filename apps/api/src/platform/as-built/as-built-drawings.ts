@@ -10,6 +10,7 @@ export interface AsBuiltDrawing {
   readonly revisionId: string;
   /** The drawing's number and revision code, as it is printed. */
   readonly name: string;
+  readonly disciplineCode: string;
 }
 
 /** Who must have drawn it, and who must be able to open it. */

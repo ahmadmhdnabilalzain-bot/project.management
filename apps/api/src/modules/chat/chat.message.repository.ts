@@ -1,5 +1,5 @@
 /** Messages and their revisions. Members only, by row security. */
-import { and, asc, desc, eq, gt, inArray, lt, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { chatMessageRevisions, chatMessages, users } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
@@ -25,7 +25,13 @@ function views(tx: TenantTransaction) {
       chatMessageRevisions,
       and(
         eq(chatMessageRevisions.messageId, chatMessages.id),
-        eq(chatMessageRevisions.revNo, chatMessages.currentRev),
+        // The latest text the reader may see: row security keeps back what was written while
+        // their company was away (ADR-0020 D4).
+        eq(
+          chatMessageRevisions.revNo,
+          sql`(select max(seen.rev_no) from chat_message_revision seen
+            where seen.tenant_id = ${chatMessages.tenantId} and seen.message_id = ${chatMessages.id})`,
+        ),
       ),
     )
     .innerJoin(users, eq(users.id, chatMessages.senderUserId));

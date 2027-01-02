@@ -38,6 +38,16 @@ export const definerClose = (name: string, table: Scoped) =>
     withCheck: inScope(table),
   });
 
+/** pm_chat keeps the history windows, which no runtime role writes. */
+export const definerWrite = (name: string, table: Scoped, command: 'insert' | 'update') =>
+  pgPolicy(name, {
+    as: 'permissive',
+    for: command,
+    to: pmChat,
+    ...(command === 'insert' ? {} : { using: inScope(table) }),
+    withCheck: inScope(table),
+  });
+
 /** One restrictive policy per command, all TO pm_app so that they never bind pm_chat. */
 export const membershipPolicies = (member: SQL, insert: SQL) => [
   pgPolicy('mbr_membership', { as: 'restrictive', for: 'select', to: pmApp, using: member }),
@@ -56,3 +66,7 @@ export const membershipPolicies = (member: SQL, insert: SQL) => [
   }),
   pgPolicy('mbr_membership_delete', { as: 'restrictive', for: 'delete', to: pmApp, using: member }),
 ];
+
+/** Narrows a member's reading to what was written while their company was there. */
+export const historyWindow = (shown: SQL) =>
+  pgPolicy('chat_history', { as: 'restrictive', for: 'select', to: pmApp, using: shown });

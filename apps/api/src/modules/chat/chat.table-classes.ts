@@ -6,6 +6,7 @@ export const tableClasses: AreaTableClasses = {
   chat_member: 'MBR',
   chat_message: 'MBR',
   chat_message_revision: 'MBR',
+  chat_company_window: 'MBR',
   chat_mac_key: 'TEN',
   chat_rate_window: 'TEN',
 };

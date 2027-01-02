@@ -1,13 +1,15 @@
 /** Who one can write to, the caller's conversations, and opening a direct message. */
 import { CHAT_UNREAD_CAP, type ChatConversation, type ChatPerson } from '@pm/contracts';
-import { canStartConversation, type ChatParty } from '@pm/policy';
+import { canStartConversation } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { chatNotFound, chatTargetInvalid, partyNotReachable } from './chat.errors.js';
+import { hiddenPeriods, isShown, unreadIn } from './chat.history.js';
 import { newDirectMessageLimits, takeFromLimits } from './chat.limits.js';
 import type { ChatViewer } from './chat.model.js';
+import { callerParty, partyOf } from './chat.reach.js';
 import { peopleWhoChat, type ProjectPerson } from './chat.people.js';
 import {
   type Counterpart,
@@ -24,18 +26,6 @@ export interface ConversationDeps {
   readonly logger: Pick<PinoLogger, 'warn'>;
   readonly clock: () => Date;
 }
-
-const callerParty = ({ principal }: ChatViewer): ChatParty => ({
-  partyTypeId: principal.partyTypeId ?? '',
-  participantStatus: principal.suspended === true ? 'suspended' : 'active',
-  accessMode: 'user',
-});
-
-const partyOf = (person: ChatPerson): ChatParty => ({
-  partyTypeId: person.partyType,
-  participantStatus: 'active',
-  accessMode: 'user',
-});
 
 const mayWriteTo = (viewer: ChatViewer, person: ChatPerson): boolean =>
   canStartConversation(callerParty(viewer), [partyOf(person)]).allowed;
@@ -134,22 +124,27 @@ export interface ConversationPage {
   readonly next: InstantPosition | null;
 }
 
-function describe({ conversation, lastReadSeq, counterpart }: MyConversation): ChatConversation {
+function describe(row: MyConversation): ChatConversation {
+  const { conversation, lastReadSeq, counterpart, history } = row;
   const isDm = conversation.kind === 'dm';
   const lastSeq = conversation.nextSeq - 1;
-  const unread = lastSeq - lastReadSeq;
+  const unread = unreadIn(history, lastReadSeq, lastSeq);
   return {
     id: conversation.id,
     kind: isDm ? 'dm' : 'channel',
     title: conversation.title,
     counterpart: counterpart === null ? null : toCounterpart(counterpart),
-    readOnly: conversation.state !== 'open' || (isDm && counterpart?.live !== true),
+    readOnly:
+      conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
     lastSeq,
-    lastMessageAt: conversation.lastMessageAt?.toISOString() ?? null,
+    lastMessageAt: isShown(history, lastSeq)
+      ? (conversation.lastMessageAt?.toISOString() ?? null)
+      : null,
     lastReadSeq,
     unread: Math.min(unread, CHAT_UNREAD_CAP),
     unreadCapped: unread > CHAT_UNREAD_CAP,
     lastChangeNo: conversation.nextChangeNo - 1,
+    hidden: hiddenPeriods(history),
   };
 }
 

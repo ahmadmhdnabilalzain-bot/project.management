@@ -143,7 +143,7 @@ spec:
               mountPath: /home/gotenberg
             # The image's fonts are covered by empty mounts, so every glyph comes from a font sent
             # with the request and nothing stands in for a bundled face that is missing.
-            {{- range $index, $path := list "X11" "opentype" "type1" "truetype/crosextra" "truetype/dejavu" "truetype/liberation" "truetype/noto" }}
+            {{- range $index, $path := list "X11" "opentype" "type1" "truetype/comic-relief" "truetype/crosextra" "truetype/dejavu" "truetype/gelasio" "truetype/liberation" "truetype/noto" "truetype/wine-tahoma" }}
             - name: no-fonts
               mountPath: /usr/share/fonts/{{ $path }}
               readOnly: true

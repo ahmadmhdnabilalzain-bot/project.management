@@ -69,10 +69,11 @@ export async function requireMayRemove(
   tx: TenantTransaction,
   actor: PeopleActor,
   membershipId: string,
+  refusal = "Only the host's administrator removes this person.",
 ): Promise<CompanyRoleId[]> {
   const roles = await people.roles(tx, membershipId);
   if (!actor.isHostAdmin && roles.some((role) => HOST_ADMIN_MANAGED.includes(role))) {
-    throw refused("Only the host's administrator removes this person.");
+    throw refused(refusal);
   }
   return roles;
 }
@@ -180,4 +181,14 @@ export async function readPage<T>(
       ? cursors.encode(cursor, scope, positionOf(last))
       : null;
   return { data, page: { limit: query.limit, nextCursor } };
+}
+
+export function requireHostAdmin(actor: PeopleActor): void {
+  if (!actor.isHostAdmin) {
+    throw new DomainError(
+      PROBLEM_CODES.forbidden,
+      403,
+      "Only the host's administrator sets a project up.",
+    );
+  }
 }

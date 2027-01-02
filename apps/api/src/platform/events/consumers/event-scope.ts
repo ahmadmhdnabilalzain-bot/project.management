@@ -69,6 +69,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
   'company.invitation_renewed.v1': 'TEN',
+  'second_factor_reset.requested.v1': 'TEN',
+  'second_factor_reset.removed.v1': 'TEN',
   'drawing.revision_shared.v1': 'GRT',
   'document.drawing_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',
@@ -80,6 +82,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
+  'participant.suspended.v1': 'WSH',
+  'participant.reinstated.v1': 'WSH',
   // Payment claims are reached by record grants. Neither carries an amount.
   'payment_claim.reminder_due.v1': 'GRT',
   'payment_claim.stepped.v1': 'GRT',

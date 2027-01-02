@@ -11,6 +11,7 @@ import { PresenceController, PresenceReads } from '../attendance-presence/index.
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
@@ -41,7 +42,7 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
  * Valkey-backed platform limiter.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, ProjectStructureModule],
   // Headcount and events live in their own directories: neither is the devices' data.
   controllers: [
     AttendanceDeviceController,

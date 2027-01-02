@@ -1,9 +1,10 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { walkDevices, walkQueue, walkScreens } from './attendance-screens';
 import { pickParty, type Party } from './acts';
 
-// Who is on site, against the real product (M10-3a, server only: the screens are M10-6b). Each
-// party signs in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
+// Who is on site, against the real product (M10-3a, and the screens of M10-6b). Each party signs
+// in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
 // are read as every party. The set-up data is that of infra/story/attendance-seed.sql.
 
 const PROJECT = '20000000-0000-4000-8000-000000000001';
@@ -130,6 +131,9 @@ interface Muster {
   readonly accountedFor: Entry[];
   readonly lowAssurance: Entry[];
   readonly unconfirmed: Entry[];
+  readonly gates: { readonly name: string; readonly silent: boolean }[];
+  readonly otherSilentGates: number;
+  readonly complete: boolean;
 }
 interface Headcount {
   readonly companies: {
@@ -144,7 +148,7 @@ const names = (entries: readonly Entry[]) => entries.map((each) => each.person?.
 const LISTS = ['presence', 'muster', 'late', 'absent', 'manpower'] as const;
 
 test('who is on site, for each party', async ({ browser }) => {
-  test.setTimeout(WAIT_FOR_QUARTER ? 25 * 60_000 : 4 * 60_000);
+  test.setTimeout(WAIT_FOR_QUARTER ? 35 * 60_000 : 14 * 60_000);
   const security = await signIn(browser, 'security');
   const manager = await signIn(browser, 'manager');
   const timekeeper = await signIn(browser, 'timekeeper');
@@ -184,6 +188,21 @@ test('who is on site, for each party', async ({ browser }) => {
   );
   expect(approved.status, JSON.stringify(approved.body)).toBe(200);
 
+  // A second gate that never sends: the emergency list must say that it may miss people.
+  const quiet = await call<{ device: { id: string; rowVersion: number } }>(
+    security,
+    '/attendance-devices',
+    { clientId: randomUUID(), name: 'East gate', kind: 'turnstile', locationId: GATE_LOCATION },
+  );
+  expect(quiet.status, JSON.stringify(quiet.body)).toBe(201);
+  const quietApproved = await call(
+    manager,
+    `/attendance-devices/${quiet.body.device.id}/approve`,
+    {},
+    quiet.body.device.rowVersion,
+  );
+  expect(quietApproved.status, JSON.stringify(quietApproved.body)).toBe(200);
+
   const arrived = new Date().toISOString();
   await gateSends(
     security,
@@ -201,7 +220,16 @@ test('who is on site, for each party', async ({ browser }) => {
     const muster = await call<Muster>(holder, '/attendance/muster');
     expect(muster.status).toBe(200);
     expect(names(muster.body.accountedFor)).toEqual(NAMES);
+    expect(muster.body.complete).toBe(false);
+    expect(muster.body.otherSilentGates).toBe(0);
+    expect(muster.body.gates.map(({ name, silent }) => ({ name, silent }))).toEqual([
+      { name: 'East gate', silent: true },
+      { name: 'Main gate', silent: false },
+    ]);
   }
+  // Another contractor is told that a gate is silent, and not which one.
+  const counted = await call<Muster>(earlyWorks, '/attendance/muster');
+  expect(counted.body).toMatchObject({ gates: [], otherSilentGates: 1, complete: false });
   const live = await call<{ data: Entry[] }>(manager, '/attendance/presence');
   expect(live.body.data).toHaveLength(NAMES.length);
   const manpower = await call<{ total: number }>(timekeeper, '/attendance/manpower');
@@ -225,15 +253,23 @@ test('who is on site, for each party', async ({ browser }) => {
     reason: 'FORGOT_TO_SWIPE',
   });
   expect(typed.status, JSON.stringify(typed.body)).toBe(201);
-  const confirmed = await call(manager, `/attendance/events/${typed.body.id}/cosign`, {
-    decision: 'confirmed',
-  });
-  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+  for (const refused of [engineer, client]) {
+    expect((await call(refused, '/attendance/review-queue')).status).toBe(404);
+  }
+  await walkQueue(timekeeper, manager, NAMES[0] ?? '');
   const after = await call<Muster>(manager, '/attendance/muster');
   expect(names(after.body.accountedFor)).toEqual(NAMES.slice(1));
 
   const own = await call<Headcount>(manager, '/attendance/headcount');
   expect(own.body.own).toEqual({ onSiteNow: 4, presentToday: 5 });
+
+  // The first of the five has left: the emergency list of the screens holds the other four.
+  const onSite = NAMES.slice(1);
+  await walkScreens(manager, 'manager', 'holder', onSite);
+  await walkScreens(earlyWorks, 'earlyworks', 'other', onSite);
+  await walkScreens(engineer, 'consultant', 'counts', onSite);
+  await walkScreens(client, 'client', 'counts', onSite);
+  await walkDevices(security, manager, client);
 
   if (WAIT_FOR_QUARTER) {
     await manager.waitForTimeout(QUARTER_HOUR_MS - (Date.now() % QUARTER_HOUR_MS) + 5_000);

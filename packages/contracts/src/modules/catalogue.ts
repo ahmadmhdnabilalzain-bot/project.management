@@ -147,7 +147,7 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['closeout', 'toc'],
-    recordTypes: ['closeout_item', 'toc'],
+    recordTypes: ['closeout_item', 'closeout_waiver', 'closeout_due_request', 'toc'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
@@ -177,6 +177,17 @@ export const PRODUCT_MODULES = {
     resources: ['ipc'],
     recordTypes: ['payment_claim'],
   },
+  programme: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'progress',
+        because: 'it uses the schedule rights and feeds the baseline kept there (design programme)',
+      },
+    ],
+    resources: [],
+    recordTypes: ['programme'],
+  },
   payroll: {
     kind: 'switchable',
     requires: [
@@ -191,13 +202,14 @@ export const PRODUCT_MODULES = {
   progress: {
     kind: 'switchable',
     requires: [],
-    resources: ['baseline', 'milestone', 'progress', 'schedule'],
+    resources: ['baseline', 'milestone', 'progress', 'progress_report', 'schedule'],
     recordTypes: [
       'baseline_import',
       'baseline_programme',
       'milestone',
       'progress_alert',
       'progress_entry',
+      'progress_report',
       'progress_verification',
       'progress_weight_set',
     ],
@@ -243,7 +255,7 @@ export const PRODUCT_MODULES = {
     ],
   },
   search: core('One search over every module; it reads only what those that are on give it.'),
-  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
+  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature', 'stamp']),
   'staff-documents': {
     kind: 'switchable',
     requires: [],

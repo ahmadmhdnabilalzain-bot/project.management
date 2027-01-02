@@ -10,6 +10,8 @@ export interface PrintFacts {
   /** The revision that replaced this one, when the company may see it. */
   readonly supersededByCode: string | null;
   readonly voided: boolean;
+  /** For construction, with no contract revision published yet. */
+  readonly contractRevisionPending: boolean;
   readonly printedAt: Date;
   readonly personName: string;
   readonly companyName: string;
@@ -22,9 +24,23 @@ const uaeTime = new Intl.DateTimeFormat('sv-SE', {
   timeStyle: 'short',
 });
 
-function state(facts: PrintFacts): { said: string; across?: string } {
+/** Said above the other lines, in both languages: the sheet is read on site. */
+const CONTRACT_PENDING = [
+  'Issued for construction, no contract revision published yet',
+  'صدر للتنفيذ، ولم تُنشر مراجعة تعاقدية بعد',
+] as const;
+
+function state(facts: PrintFacts): {
+  said: string;
+  across?: string;
+  notices?: readonly string[];
+} {
   if (facts.voided) return { said: 'VOID DRAWING', across: 'VOID' };
-  if (facts.container === 'published') return { said: 'Current when printed' };
+  if (facts.container === 'published') {
+    return facts.contractRevisionPending
+      ? { said: 'Preliminary revision', notices: CONTRACT_PENDING }
+      : { said: 'Current when printed' };
+  }
   switch (facts.archiveReason) {
     case 'withdrawn':
       return { said: 'WITHDRAWN', across: 'WITHDRAWN' };
@@ -38,12 +54,13 @@ function state(facts: PrintFacts): { said: string; across?: string } {
 }
 
 export function printMark(facts: PrintFacts): PrintMark {
-  const { said, across } = state(facts);
+  const { said, across, notices } = state(facts);
   return {
     lines: [
       `UNCONTROLLED WHEN PRINTED · ${facts.drawingNumber} · Rev ${facts.code} · ${said}`,
       `Printed ${uaeTime.format(facts.printedAt)} (UAE) by ${facts.personName}, ${facts.companyName}`,
     ],
+    ...(notices === undefined ? {} : { notices }),
     watermark: across,
     qrText: facts.url,
   };

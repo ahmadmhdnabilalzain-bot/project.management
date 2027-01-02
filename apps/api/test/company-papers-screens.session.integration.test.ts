@@ -86,6 +86,39 @@ describe('adding a paper and submitting it in one step', () => {
   });
 });
 
+describe('the list of jobs the screens read', () => {
+  const JOBS = '/api/v1/compliance/staff-roles?limit=100';
+
+  /** A person of a company whose only job is this company role: no job on any project. */
+  const onlyWith = async (roles: readonly string[]) => {
+    const person = await world.signedIn(roles);
+    await world.run(
+      `delete from project_member_roles where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [person.who.userId],
+    );
+    return person;
+  };
+
+  it('answers a timekeeper, who has no right to the requirements matrix', async () => {
+    const timekeeper = await onlyWith(['timekeeper_hr']);
+
+    const jobs = await timekeeper.call('GET', JOBS);
+
+    expect(jobs.status, jobs.text).toBe(200);
+    expect(jobs.body.data.length).toBeGreaterThan(0);
+    expect((await timekeeper.call('GET', '/api/v1/compliance/requirements')).status).toBe(403);
+  });
+
+  it('is refused to a person with no role', async () => {
+    const nobody = await onlyWith([]);
+
+    const jobs = await nobody.call('GET', JOBS);
+
+    expect(jobs.status, jobs.text).toBe(403);
+  });
+});
+
 describe('the company names the screens read', () => {
   it('carry the licence expiry of each company, or none', async () => {
     const sub = await world.recordOnlySubcontractor();

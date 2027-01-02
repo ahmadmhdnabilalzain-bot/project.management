@@ -179,3 +179,29 @@ describe('a company that does not hold the blocker', () => {
     expect(still.json()).toMatchObject({ status: 'open', acknowledgedAt: null });
   });
 });
+
+describe('a holder whose role is limited to disciplines', () => {
+  const limit = (disciplines: readonly string[]) =>
+    fixture.adminPool.query(
+      `update project_member_roles set abac_conditions = $2
+       where tenant_id = $1 and role_key = 'lead_consultant_design_manager'`,
+      [TENANT, JSON.stringify({ disciplines })],
+    );
+  afterAll(() => limit(['all']).then(() => undefined));
+
+  it('still_acknowledges_and_clears_a_blocker_that_names_no_discipline', async () => {
+    const holder = holderOf('lead_consultant_design_manager');
+    const id = await raisedAgainst(holder);
+    await limit(['ARCH']);
+    const browser = await signedIn(holder);
+
+    const seen = await browser.request('GET', `${BASE}/${id}`);
+    expect(seen.statusCode, seen.body).toBe(200);
+    expect(seen.json()).toMatchObject({ discipline: null, actions: ['acknowledge', 'resolve'] });
+
+    const taken = await send(browser, `${BASE}/${id}/acknowledge`, {}, '"1"');
+    expect(taken.statusCode, taken.body).toBe(200);
+    const cleared = await send(browser, `${BASE}/${id}/resolve`, {}, '"2"');
+    expect(cleared.statusCode, cleared.body).toBe(200);
+  });
+});
