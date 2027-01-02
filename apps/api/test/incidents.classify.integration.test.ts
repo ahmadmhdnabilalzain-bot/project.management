@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   adviser,
   colleague,
+  company,
   developer,
   get,
   holder,
@@ -26,6 +27,10 @@ import {
 import type { Person } from './support/seats.js';
 
 usePermitWorld();
+
+const OK = 200;
+const CREATED = 201;
+const ONE_MINUTE_MS = 60_000;
 
 let manager: Person;
 beforeAll(async () => {
@@ -461,5 +466,48 @@ describe('the authority notices', () => {
       [],
     );
     expect(granted.rows).toEqual([{ due: false, status: true, gone: false }]);
+  });
+});
+
+describe('an incident another company reported', () => {
+  /** An enabling contractor reports the injury of its own worker; the main contractor handles it. */
+  async function reportedByAnother() {
+    const reporter = await company('enabling_contractor', 'hse_officer');
+    const response = await send(reporter, 'POST', '/incidents', {
+      reportedKind: 'injury',
+      occurredAt: new Date(Date.now() - ONE_MINUTE_MS).toISOString(),
+      locationNodeId: await newPlace(),
+      summary: 'A worker fell from a short ladder.',
+      sharedSummary: 'A fall on the ground floor.',
+      summaryLanguage: 'en',
+      workStopped: false,
+      injured: [{ employerOrgId: reporter.organisationId }],
+    });
+    expect(response.statusCode, response.body).toBe(CREATED);
+    return { reporter, id: incidentDetailSchema.parse(response.json()).id };
+  }
+
+  const readBy = async (person: Person, id: string) =>
+    incidentDetailSchema.parse((await get(person, `/incidents/${id}`)).json());
+
+  it('shows every case to who handles it, who can then classify it', async () => {
+    const { id } = await reportedByAnother();
+
+    const seen = await readBy(manager, id);
+    expect(seen.cases).toHaveLength(1);
+    // The account and the number of the injured stay with the company that reported.
+    expect(seen).toMatchObject({ summary: null, personsInjured: null });
+
+    const response = await classify(manager, seen, classification(seen));
+    expect(response.statusCode, response.body).toBe(OK);
+  });
+
+  it('shows another employer’s cases to nobody who does not handle it', async () => {
+    const { id } = await reportedByAnother();
+    // Both read the incident, and the adviser holds the right to investigate; neither company
+    // reported it or runs the site.
+    for (const person of [developer, adviser]) {
+      expect((await readBy(person, id)).cases).toEqual([]);
+    }
   });
 });

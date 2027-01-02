@@ -6,7 +6,7 @@ import type { InstantPosition } from '../../../platform/http/cursor/instant-posi
 import { may } from '../hse.access.js';
 import type { Caller } from '../hse.commands.js';
 import { hseNotFound } from '../hse.errors.js';
-import { canReadIncident } from './incident.access.js';
+import { canReadIncident, handles } from './incident.access.js';
 import type { FoundIncident, IncidentRepository, IncidentRow } from './incident.repository.js';
 import { seesEveryIncident } from './incident.visibility.js';
 
@@ -118,7 +118,12 @@ export class IncidentReads {
   ): Promise<IncidentDetail> {
     const own = reportedIt(principal, incident);
     const every = await this.repository.cases(tx, incident.id);
-    const cases = own ? every : every.filter((one) => one.employerOrgId === principal.orgId);
+    // Who works on the incident classifies every case of it (design §3.8); anybody else, who did not
+    // report it, reads the cases of its own employees only.
+    const cases =
+      own || handles(principal, incident, 'incident:investigate')
+        ? every
+        : every.filter((one) => one.employerOrgId === principal.orgId);
     return {
       ...summaryOf(principal, incident),
       wbsNodeId: incident.wbsNodeId,
