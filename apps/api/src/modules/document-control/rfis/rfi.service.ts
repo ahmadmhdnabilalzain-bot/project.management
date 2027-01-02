@@ -15,7 +15,6 @@ import {
 } from '@pm/contracts';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
-import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { WorkingCalendar } from '../../../platform/calendar/working-calendar.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -32,6 +31,7 @@ import { seriesOf } from '../document-control.numbering.js';
 import { dueAfter, positionOf, resumed, RFI_RULES, stateAllows } from './domain/rfi-rules.js';
 import { readerCompanies } from '../submittals/submittal-readers.js';
 import { rfiAccess } from './rfi.access.js';
+import { listRfis, type RfiPage } from './rfi.list.js';
 import { mayAnswerSomething } from './rfi.resource.js';
 import {
   addresseeGone,
@@ -47,14 +47,11 @@ import {
 } from './rfi.errors.js';
 import type { Rfi, RfiAccess, RfiCaller, RfiEntry } from './rfi.model.js';
 import { peopleOfCompany } from './rfi.people.js';
-import type { RfiListRow, RfiRepository } from './rfi.repository.js';
+import type { RfiRepository } from './rfi.repository.js';
 import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 
 /** A file in one of these states may still turn out clean by itself. */
 const FILE_STILL_COMING: ReadonlySet<string> = new Set(['pending_upload', 'quarantined']);
-
-/** Rows read per query while a page is filled; above the largest page. */
-const BATCH = 200;
 
 /** What a command takes beside the record. */
 export type RfiCommand =
@@ -238,39 +235,14 @@ export class RfiService {
     });
   }
 
-  /** Rows the policy hides are skipped, so a page is short only when the log ends. */
   async list(
     caller: RfiCaller,
     projectId: string,
     access: RfiAccess,
     query: Omit<ListRfisQuery, 'cursor'>,
     from?: InstantPosition,
-  ): Promise<{ readonly items: readonly Rfi[]; readonly next: InstantPosition | null }> {
-    const { repository, clock } = this.dependencies;
-    const { limit } = query;
-    return this.inScope(caller, projectId, async (tx) => {
-      const visible: RfiListRow[] = [];
-      let after = from;
-      for (;;) {
-        const page = await repository.page(tx, projectId, {
-          states: query['filter[state]'],
-          overdueOn: query['filter[overdue]'] === 'true' ? dubaiDateOf(clock.now()) : undefined,
-          waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
-          after,
-          limit: BATCH,
-        });
-        visible.push(...page.filter((row) => access.mayView(row)));
-        const end = page.at(-1);
-        after = end && { at: end.cursorAt, id: end.id };
-        if (visible.length > limit || page.length < BATCH) break;
-      }
-      const items = visible.slice(0, limit);
-      const last = items.at(-1);
-      return {
-        items,
-        next: visible.length > limit && last ? { at: last.cursorAt, id: last.id } : null,
-      };
-    });
+  ): Promise<RfiPage> {
+    return listRfis(this.dependencies, { caller, projectId, access, query, from });
   }
 
   async update(
@@ -508,9 +480,12 @@ export class RfiService {
       );
     // Who runs the request: the company that asked, or after a hand-over the one that received
     // its records, which may be the company answering.
+    // A suspended company is given nothing new: the company that asked gets the files when it is
+    // active again (the consumer for activations).
     const authors = await repository.authorsOf(tx, rfi.id);
     for (const orgId of authors) {
-      if (orgId !== caller.orgId) await give(orgId, 'addressee');
+      const { signsIn } = await repository.isWorkingParty(tx, projectId, orgId);
+      if (signsIn && orgId !== caller.orgId) await give(orgId, 'addressee');
     }
     for (const orgId of await readerCompanies(tx, projectId, rfi.disciplineCode)) {
       if (!authors.includes(orgId) && orgId !== caller.orgId) await give(orgId, 'copy');
