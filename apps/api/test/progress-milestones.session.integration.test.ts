@@ -377,6 +377,30 @@ describe('the oversight widgets', () => {
     },
   );
 
+  // No role sees a whole project's progress and not its milestones. A project whose contractors
+  // have left does: the milestones belong to a main contractor, and there is none.
+  it('say nothing of the date while the project has no main contractor', async () => {
+    const contractors = [world.members.planner, world.members.otherPlanner].map(
+      (member) => member.participantId,
+    );
+    const stand = (status: string) =>
+      world.run('update participants set status = $2 where id = any($1)', [contractors, status]);
+    await stand('removed');
+    try {
+      const milestones = await world.call('developer', 'GET', 'milestones');
+      const { statusCode, data } = await widget('developer', 'W36');
+
+      expect(milestones.statusCode, milestones.body).not.toBe(200);
+      expect(statusCode).toBe(200);
+      expect(handoverWidgetSchema.parse(data)).toMatchObject({
+        handover: null,
+        handoverHidden: true,
+      });
+    } finally {
+      await stand('active');
+    }
+  });
+
   it('count the days to handover for the client', async () => {
     const { data } = await widget('developer', 'W36');
 

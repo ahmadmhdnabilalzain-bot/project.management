@@ -10,6 +10,7 @@ import { Curve } from './curve';
 import { Nodes } from './nodes';
 import { Oversight } from './oversight';
 import { useProgressOverview } from './queries';
+import { isRefusal } from './refusal';
 import { Summary } from './summary';
 
 /** Planned against real progress, measured from claimed and certified work (M04-6b). */
@@ -50,6 +51,18 @@ function Progress() {
       }
     />
   );
+  // A role limited to a trade or area, and a second main contractor, have no totals of the whole
+  // project. Their own work and alerts are still here, and alert notices link to this page.
+  if (!overview.data && isRefusal(overview.error)) {
+    return (
+      <>
+        {header}
+        <p className="mb-4 text-text-muted">{t('totalsNotAvailable')}</p>
+        <Oversight user={user} projectId={projectId} />
+        <Nodes user={user} projectId={projectId} />
+      </>
+    );
+  }
   if (!overview.data) {
     return (
       <>

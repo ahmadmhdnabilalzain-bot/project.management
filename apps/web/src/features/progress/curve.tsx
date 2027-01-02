@@ -1,7 +1,14 @@
 import type { ProgressOverview, ProgressSeries } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Select, Skeleton } from '../../components/ui';
+import {
+  Card,
+  ErrorState,
+  PHONE_QUERY,
+  Select,
+  Skeleton,
+  useMediaQuery,
+} from '../../components/ui';
 import { ChartSuspense, LazySCurveChart } from '../../components/widgets/lazy-charts';
 import type { ProjectScope } from '../../api/query-keys';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -9,6 +16,8 @@ import { written } from './format';
 import { useProgressSeries } from './queries';
 
 const ASPECT = 2.6;
+/** The wide shape is 135 px high on a phone, where the three lines run into one. */
+const PHONE_ASPECT = 1.15;
 
 /** The chart wants percentages; a week with no figure stays empty, never zero. */
 const percent = (bp: number | null) => (bp === null ? null : bp / 100);
@@ -16,15 +25,16 @@ const percent = (bp: number | null) => (bp === null ? null : bp / 100);
 function Chart({ series }: { readonly series: ProgressSeries }) {
   const { t, i18n } = useTranslation('progress');
   const format = useFormatters();
+  const aspect = useMediaQuery(PHONE_QUERY) ? PHONE_ASPECT : ASPECT;
   const day = (locale: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(format.locale, { ...locale, timeZone: 'UTC' });
   const axis = day({ day: 'numeric', month: 'short', year: '2-digit' });
   const full = day({ dateStyle: 'medium' });
   return (
-    <ChartSuspense loadingLabel={t('curve.loading')} aspectRatio={ASPECT}>
+    <ChartSuspense loadingLabel={t('curve.loading')} aspectRatio={aspect}>
       <LazySCurveChart
         dir={i18n.dir()}
-        aspectRatio={ASPECT}
+        aspectRatio={aspect}
         formatters={{
           number: (value, options) => new Intl.NumberFormat(format.locale, options).format(value),
           axisDate: (epochMs) => axis.format(epochMs),

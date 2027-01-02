@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { CallOptions } from '../../api/client';
 import { ApiError } from '../../api/errors';
+import { PHONE_QUERY } from '../../components/ui';
 import { seriousViolations } from '../../test/axe';
 import { TEST_PROJECT } from '../../test/fake-ids';
 import { renderApp } from '../../test/render-app';
@@ -87,9 +88,13 @@ const node = (
 
 interface Answers {
   readonly overview?: ProgressOverview | ApiError;
+  /** How often the second page of the work tree fails before it arrives. */
+  readonly failingMore?: number;
 }
 
 function server(answers: Answers = {}) {
+  let failures = answers.failingMore ?? 0;
+  const paged = answers.failingMore !== undefined;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const query = (options.query ?? {}) as Record<string, string | undefined>;
     if (route.operationId === getProgressOverviewRoute.operationId) {
@@ -102,12 +107,29 @@ function server(answers: Answers = {}) {
       return Promise.resolve({ status: 200, data: series(query['scope'] ?? 'project') });
     }
     if (route.operationId === listProgressNodesRoute.operationId) {
+      if (query['cursor']) {
+        if (failures > 0) {
+          failures -= 1;
+          return Promise.reject(
+            new ApiError({
+              code: 'INTERNAL_ERROR',
+              message: 'No',
+              operation: 'listProgressNodes',
+              status: 500,
+            }),
+          );
+        }
+        return Promise.resolve({
+          status: 200,
+          data: { data: [node(3, 'FAC', 'Facade', false)], page: { limit: 50, nextCursor: null } },
+        });
+      }
       const data = query['parentId']
         ? [node(2, 'STR.1', 'Columns', false)]
         : [node(1, 'STR', 'Superstructure', true)];
       return Promise.resolve({
         status: 200,
-        data: { data, page: { limit: 50, nextCursor: null } },
+        data: { data, page: { limit: 50, nextCursor: paged ? 'next' : null } },
       });
     }
     return Promise.reject(new Error(`Unexpected ${route.operationId}`));
@@ -197,18 +219,77 @@ describe('the progress page', () => {
     );
   });
 
-  it('shows a refusal and none of the figures', async () => {
-    await open({
-      overview: new ApiError({
-        code: PROBLEM_CODES.forbidden,
-        message: 'Forbidden',
-        operation: 'getProgressOverview',
-        status: 403,
-      }),
-    });
+  const failure = (status: number, code: string) =>
+    new ApiError({ code, message: 'No', operation: 'getProgressOverview', status });
 
-    expect(await screen.findByText('The progress could not be loaded.')).toBeInTheDocument();
+  // A role limited to a trade, and another main contractor, are refused the project's totals.
+  it.each([
+    [403, PROBLEM_CODES.forbidden],
+    [404, PROBLEM_CODES.notFound],
+  ])(
+    'shows the work and no totals to who is refused the overview with %i',
+    async (status, code) => {
+      await open({ overview: failure(status, code) });
+
+      expect(await within(await packages()).findByText('Superstructure')).toBeInTheDocument();
+      expect(
+        screen.getByText('The totals of the whole project are not available to you.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Whole project' })).toBeNull();
+      expect(screen.queryByLabelText('Curve of')).toBeNull();
+      expect(screen.queryByText('The progress could not be loaded.')).toBeNull();
+      expect(await seriousViolations()).toEqual([]);
+    },
+  );
+
+  it('says that it failed, and can try again, when the overview breaks', async () => {
+    await open({ overview: failure(500, 'INTERNAL_ERROR') });
+
+    expect(
+      await screen.findByText('The progress could not be loaded.', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('keeps the keyboard in the list while packages are opened and closed', async () => {
+    await open();
+
+    await userEvent.click(
+      await within(await packages()).findByRole('button', { name: /Superstructure/ }),
+    );
+    expect(screen.getByRole('region', { name: 'Superstructure' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'All work packages' }));
+    expect(screen.getByRole('region', { name: 'All work packages' })).toHaveFocus();
+  });
+
+  it('says that more packages could not be loaded, and loads them on a second try', async () => {
+    await open({ failingMore: 1 });
+    const table = await packages();
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+
+    expect(
+      await screen.findByText('More work packages could not be loaded.', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('Superstructure')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await within(table).findByText('Facade')).toBeInTheDocument();
+    expect(screen.queryByText('More work packages could not be loaded.')).toBeNull();
+  });
+
+  it('gives the curve a taller shape on a phone, so that its lines stay apart', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE_QUERY,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await open();
+
+    await screen.findByRole('button', { name: 'Show the data table' });
+    expect(document.querySelector('[style*="aspect-ratio"]')).toHaveStyle({ aspectRatio: '1.15' });
+    vi.unstubAllGlobals();
   });
 
   it('names packages in arabic', async () => {

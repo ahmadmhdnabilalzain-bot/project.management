@@ -46,7 +46,8 @@
     "up": "Up one level",
     "more": "Show more",
     "empty": "No work package is on record.",
-    "failed": "The work packages could not be loaded."
+    "failed": "The work packages could not be loaded.",
+    "moreFailed": "More work packages could not be loaded."
   },
   "import": {
     "load": "Load a baseline",
@@ -127,7 +128,9 @@
     "late_other": "{{count}} working days late",
     "more": "More alerts are open than are listed here.",
     "daysLeft": "days left",
-    "daysOverdue": "days overdue"
+    "daysOverdue": "days overdue",
+    "forecastLate_one": "Forecast: {{count}} working day late",
+    "forecastLate_other": "Forecast: {{count}} working days late"
   },
   "rule": {
     "activity": {
@@ -143,5 +146,6 @@
       "behind": "Project behind plan"
     }
   },
-  "notAllowed": "You may not see the progress of this project."
+  "notAllowed": "You may not see the progress of this project.",
+  "totalsNotAvailable": "The totals of the whole project are not available to you."
 }

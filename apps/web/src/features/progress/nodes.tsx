@@ -1,5 +1,5 @@
 import type { ProgressNodePage } from '@pm/contracts';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -31,6 +31,16 @@ export function Nodes({
   const parent = trail.at(-1) ?? null;
   const list = useProgressNodes(user, projectId, parent?.wbsNodeId ?? null);
   const rows = list.data?.pages.flatMap((page) => page.data) ?? [];
+  // Opening or closing a package removes the button that did it: the focus goes to the list.
+  const section = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  const show = (next: readonly Node[]) => {
+    moved.current = true;
+    setTrail(next);
+  };
+  useEffect(() => {
+    if (moved.current) section.current?.focus();
+  }, [trail]);
 
   const share = (key: 'weightBp' | 'certifiedBp' | 'claimedBp' | 'plannedBp', header: string) => ({
     key,
@@ -62,7 +72,7 @@ export function Nodes({
             type="button"
             className="min-h-6 text-start underline underline-offset-2"
             onClick={() => {
-              setTrail([...trail, node]);
+              show([...trail, node]);
             }}
           >
             {label}
@@ -89,13 +99,17 @@ export function Nodes({
   ];
 
   return (
-    <section>
+    <section
+      ref={section}
+      tabIndex={-1}
+      aria-label={parent ? written(parent, isArabic).text : t('table.all')}
+    >
       {parent && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             onClick={() => {
-              setTrail([]);
+              show([]);
             }}
           >
             {t('table.all')}
@@ -104,7 +118,7 @@ export function Nodes({
             <Button
               variant="secondary"
               onClick={() => {
-                setTrail(trail.slice(0, -1));
+                show(trail.slice(0, -1));
               }}
             >
               {t('table.up')}
@@ -131,13 +145,20 @@ export function Nodes({
           emptyState={<EmptyState title={t('table.empty')} headingLevel={3} />}
           footer={
             list.hasNextPage && (
-              <Button
-                variant="secondary"
-                isLoading={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
-              >
-                {t('table.more')}
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="secondary"
+                  isLoading={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {t('table.more')}
+                </Button>
+                {list.isFetchNextPageError && (
+                  <p role="alert" className="text-critical">
+                    {t('table.moreFailed')}
+                  </p>
+                )}
+              </div>
             )
           }
         />

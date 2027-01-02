@@ -1,13 +1,13 @@
 import type { AlertsWidget, HandoverWidget } from '@pm/contracts';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../../api/errors';
 import type { ProjectScope } from '../../api/query-keys';
 import { Badge, Card, ErrorState, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { BAND_TONE } from './band';
 import { useProgressFormat } from './format';
 import { useTile } from './oversight-queries';
+import { isRefusal } from './refusal';
 
 const SEVERITY_TONE = {
   watch: 'info',
@@ -16,9 +16,6 @@ const SEVERITY_TONE = {
 } as const satisfies Record<AlertsWidget['items'][number]['severity'], string>;
 
 /** A tile somebody may not see is no fault of the page: it is left out. */
-const isRefusal = (error: unknown) =>
-  error instanceof ApiError && (error.status === 403 || error.status === 404);
-
 function Tile<Data>({
   title,
   query,
@@ -110,7 +107,13 @@ function Alerts({ data }: { readonly data: AlertsWidget }) {
             <p className="text-sm text-text-muted">
               {[
                 alert.workingDaysLate !== undefined &&
-                  t('oversight.late', { count: alert.workingDaysLate }),
+                  t(
+                    // Float used up is judged ahead of the finish date: the days are a forecast.
+                    alert.ruleKey === 'activity.float_consumed'
+                      ? 'oversight.forecastLate'
+                      : 'oversight.late',
+                    { count: alert.workingDaysLate },
+                  ),
                 alert.plannedDate &&
                   t('oversight.planned', { date: format.date(alert.plannedDate) }),
                 alert.forecastDate &&

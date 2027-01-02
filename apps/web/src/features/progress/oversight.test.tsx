@@ -56,7 +56,11 @@ const refusal = (status: 403 | 404) =>
     status,
   });
 
-function server(tiles: { W36: HandoverWidget | ApiError; W37: AlertsWidget | ApiError }) {
+function server(tiles: {
+  W36: HandoverWidget | ApiError;
+  W37: AlertsWidget | ApiError;
+  overview?: ApiError;
+}) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     if (route.operationId === getWidgetDataRoute.operationId) {
       const { widgetId } = options.params as { widgetId: 'W36' | 'W37' };
@@ -76,6 +80,7 @@ function server(tiles: { W36: HandoverWidget | ApiError; W37: AlertsWidget | Api
     }
     // The rest of the page is another test's matter.
     if (route.operationId === getProgressOverviewRoute.operationId) {
+      if (tiles.overview) return Promise.reject(tiles.overview);
       return Promise.resolve({
         status: 200,
         data: {
@@ -151,6 +156,36 @@ describe('the oversight tiles', () => {
     expect(list).toHaveTextContent('Ironbark Contracting');
     expect(list).toHaveTextContent('More alerts are open than are listed here.');
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('call a delay that is still ahead a forecast', async () => {
+    const ahead: AlertsWidget = {
+      items: [
+        {
+          id: '0190c7a1-0000-7000-8000-0000000d0002',
+          ruleKey: 'activity.float_consumed',
+          severity: 'at_risk',
+          subjectCode: 'A1',
+          subjectName: 'Blockwork',
+          company: null,
+          plannedDate: '2027-03-01',
+          workingDaysLate: 9,
+        },
+      ],
+      hasMore: false,
+    };
+    await open({ W36: countdown(), W37: ahead });
+
+    const list = await tileWith('Delay alerts', /Blockwork/);
+    expect(list).toHaveTextContent('Forecast: 9 working days late');
+  });
+
+  it('still list the alerts to who is refused the totals', async () => {
+    await open({ W36: refusal(404), W37: late, overview: refusal(404) });
+
+    const list = await tileWith('Delay alerts', /Enclosure complete/);
+    expect(list).toHaveTextContent('Milestone missed');
+    expect(screen.queryByRole('region', { name: 'Handover' })).toBeNull();
   });
 
   it('are left out for who is refused them', async () => {
