@@ -5,6 +5,13 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // Reading digits grouped by spaces only ever adds a refusal.
+  'Price 45,000 120 days',
+  'Price 45000 120 days',
+  // A year is excused after "for" only under a report or a budget.
+  'Price agreed for 2000',
+  // "RM" in capitals is a currency, not a running metre.
+  'The price is 45000 RM',
   // Figures grouped with spaces, and "priced" as a price word.
   'The price of 45 000 was offered',
   'Quoted price 1 250 000',
@@ -66,6 +73,9 @@ const REFUSED = [
 ];
 
 const PASSED = [
+  'Rate of 2500 rm',
+  'Rate of 2500 R.M.',
+  'The value in the budget for 2027',
   'Density value 2400 kg/m3',
   'Strength value 4500 N/mm2',
   'Load value 1500 kN/m2',

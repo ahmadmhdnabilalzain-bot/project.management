@@ -26,7 +26,7 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(' '));
 
 const UNITS = words(
   'm m2 m3 mm mm2 cm km sq sqm sq.m cum l.m lm rm l lt ltr litre litres liter liters ml ' +
-    'l/s cfm gpm kg t ton tons tonne tonnes n kn mpa kpa pa psi bar w kw kva mw v kv ma hz ' +
+    'r.m l/s cfm gpm kg t ton tons tonne tonnes n kn mpa kpa pa psi bar w kw kva mw v kv ma hz ' +
     'rpm lx lux db ohm ω °c % ٪ day days hour hours hrs week weeks month months year years ' +
     'pcs nos م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
     'اشهر سنة سنه',
@@ -36,7 +36,10 @@ const UNITS = words(
 const PER = words('s min h hr');
 
 /** A unit, or units over units: "kg/m3", "N/mm2". */
-function isUnit(core: string): boolean {
+function isUnit(written: string): boolean {
+  // "RM" in capitals is the ringgit.
+  if (written === 'RM') return false;
+  const core = written.toLowerCase();
   if (UNITS.has(core)) return true;
   const parts = core.split('/');
   return (
@@ -50,10 +53,12 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in for since year عام سنة');
+const BEFORE_YEAR = words('in since year عام سنة');
+/** "report for 2026" is a date; "agreed for 2000" may be a price. */
+const DATED_FOR = words('report budget forecast plan statement summary review schedule');
 
 /** "45 000": one to three digits, then groups of three, each after a single space. */
-const LEADING_GROUP = /^\d{1,3}(?:,\d{3})*$/;
+const LEADING_GROUP = /^\d{1,3}$/;
 const NEXT_GROUP = /^\d{3}(?:\.\d+)?$/;
 
 /** A full stop after these does not end a sentence. */
@@ -82,6 +87,8 @@ function undecorated(raw: string): { core: string; lead: number; suffix: string 
 
 interface Token {
   readonly core: string;
+  /** Digits already joined across spaces, which may take another group. */
+  readonly grouped?: boolean;
   /** A lone mark, such as a dash, stood between this token and the one before. */
   readonly apart: boolean;
   readonly endsSentence: boolean;
@@ -97,11 +104,28 @@ function closesSentence(suffix: string): boolean {
 
 const unmarked = (core: string): string => core.replaceAll(INVISIBLE_MARK, '');
 
-const continuesFigure = (last: Token, core: string, gap: string): boolean =>
+const continuesFigure = (last: Token, next: Token, text: string): boolean =>
   !last.endsSentence &&
-  /^[^\S\n]$/.test(gap) &&
-  LEADING_GROUP.test(last.core) &&
-  NEXT_GROUP.test(core);
+  !next.apart &&
+  /^[^\S\n]$/.test(text.slice(last.end, next.start)) &&
+  (last.grouped === true || LEADING_GROUP.test(last.core)) &&
+  NEXT_GROUP.test(next.core);
+
+/** The tokens with digits grouped by single spaces joined into one figure. */
+function groupedFigures(tokens: readonly Token[], text: string): readonly Token[] {
+  const joined: Token[] = [];
+  for (const next of tokens) {
+    const last = joined.at(-1);
+    if (last && continuesFigure(last, next, text)) {
+      const { end, endsSentence } = next;
+      const core = `${last.core},${next.core}`;
+      joined[joined.length - 1] = { ...last, core, end, endsSentence, grouped: true };
+    } else {
+      joined.push(next);
+    }
+  }
+  return joined;
+}
 
 /** Marks that are no word, such as a lone dash, are not counted unless they end a sentence. */
 function tokensOf(text: string): readonly Token[] {
@@ -117,13 +141,7 @@ function tokensOf(text: string): readonly Token[] {
       continue;
     }
     const start = found.index + lead;
-    const end = start + core.length;
-    const last = tokens.at(-1);
-    if (last && !apart && continuesFigure(last, core, text.slice(last.end, start))) {
-      tokens[tokens.length - 1] = { ...last, core: `${last.core},${core}`, endsSentence, end };
-    } else {
-      tokens.push({ core, apart, endsSentence, start, end });
-    }
+    tokens.push({ core, apart, endsSentence, start, end: start + core.length });
     apart = false;
   }
   return tokens;
@@ -152,17 +170,22 @@ function isPriceWord(core: string): boolean {
 const isReference = (core: string): boolean =>
   REFERENCE_WORDS.has(unmarked(core).toLowerCase().replace(/^ال/, ''));
 
-function isExcused(before: Token, figure: Token, after: Token | undefined): boolean {
-  const left = unmarked(before.core).toLowerCase();
-  if (!figure.apart && (isReference(left) || (YEAR.test(figure.core) && BEFORE_YEAR.has(left)))) {
-    return true;
-  }
-  if (figure.endsSentence || after === undefined || after.apart) return false;
-  return isUnit(unmarked(after.core).toLowerCase());
+function isYearOfDate(figure: string, before: string, earlier: Token | undefined): boolean {
+  if (!YEAR.test(figure)) return false;
+  if (BEFORE_YEAR.has(before)) return true;
+  return before === 'for' && DATED_FOR.has(unmarked(earlier?.core ?? '').toLowerCase());
 }
 
-const isPrice = (before: Token, figure: Token, after: Token | undefined): boolean =>
-  FIGURE.test(figure.core) && !isExcused(before, figure, after);
+/** The figure at `at` is no price: a reference or a date before it, or a unit after it. */
+function isExcused(tokens: readonly Token[], at: number, figure: Token): boolean {
+  const before = unmarked(tokens[at - 1]?.core ?? '').toLowerCase();
+  if (!figure.apart && (isReference(before) || isYearOfDate(figure.core, before, tokens[at - 2]))) {
+    return true;
+  }
+  const after = tokens[at + 1];
+  if (figure.endsSentence || after === undefined || after.apart) return false;
+  return isUnit(unmarked(after.core));
+}
 
 /** What renders as nothing: the default ignorables, and control characters but tabs and breaks. */
 const UNSEEN = /(?:\p{Default_Ignorable_Code_Point}|[^\P{Cc}\t\n\v\f\r\u0085])+/gu;
@@ -193,16 +216,21 @@ function findIn(
   const normalised = normaliseForMoneyScan(reading, new Set(forms));
   if (!/\d/.test(normalised.text)) return undefined;
   const tokens = tokensOf(normalised.text);
+  // Both readings are searched, so joining digits can add a refusal and never remove one.
+  const found = findPrice(tokens) ?? findPrice(groupedFigures(tokens, normalised.text));
+  if (found === undefined) return undefined;
+  const start = normalised.starts[found.word.start] ?? 0;
+  return { start, end: normalised.ends[found.figure.end - 1] ?? start };
+}
+
+/** The first price word with its figure. */
+function findPrice(tokens: readonly Token[]): { word: Token; figure: Token } | undefined {
   for (const [at, word] of tokens.entries()) {
     if (word.endsSentence || !isPriceWord(word.core)) continue;
     for (let next = at + 1; next <= at + WINDOW; next += 1) {
       const figure = tokens[next];
-      const before = tokens[next - 1];
-      if (figure === undefined || before === undefined) break;
-      if (isPrice(before, figure, tokens[next + 1])) {
-        const start = normalised.starts[word.start] ?? 0;
-        return { start, end: normalised.ends[figure.end - 1] ?? start };
-      }
+      if (figure === undefined) break;
+      if (FIGURE.test(figure.core) && !isExcused(tokens, next, figure)) return { word, figure };
       if (figure.endsSentence) break;
     }
   }
