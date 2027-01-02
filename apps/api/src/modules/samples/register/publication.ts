@@ -159,7 +159,25 @@ export class SamplePublication {
     }
   }
 
-  /** The entry the new approval takes the place of, if it still stands. */
+  /**
+   * The entry that now stands for the sample named, locked: another replacement approved first has
+   * taken its place, and the later approval takes that one's, so that both never stay current.
+   */
+  private async standingIn(
+    tx: TenantTransaction,
+    namedSubmittalId: string,
+    entryId: string,
+  ): Promise<EntryRow | null> {
+    const { register } = this.dependencies;
+    let found = await register.lockBySubmittal(tx, namedSubmittalId);
+    while (found?.status === 'superseded' && found.supersededBySampleId !== null) {
+      if (found.supersededBySampleId === entryId) return null;
+      found = await register.lock(tx, found.supersededBySampleId);
+    }
+    return found?.id === entryId ? null : found;
+  }
+
+  /** The new approval takes the place of the one it names, if one still stands for it. */
   private async supersede(
     tx: TenantTransaction,
     replacedSubmittalId: string,
@@ -167,11 +185,10 @@ export class SamplePublication {
     userId: string,
   ): Promise<void> {
     const { register, audit, clock, logger } = this.dependencies;
-    const old = await register.lockBySubmittal(tx, replacedSubmittalId);
+    const old = await this.standingIn(tx, replacedSubmittalId, entryId);
     const replacement = await register.find(tx, entryId);
     if (
       old?.status !== 'current' ||
-      old.id === entryId ||
       replacement === null ||
       !mayTakeThePlaceOf(
         await lineOfEntry(register, tx, old),

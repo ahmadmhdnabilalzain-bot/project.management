@@ -16,6 +16,8 @@ export interface EntryAttributes {
 }
 
 export interface RegisterAccess {
+  /** A suspended company neither reads nor writes the register. */
+  readonly mayRead: boolean;
   may(
     permission: 'approved_sample:edit' | 'approved_sample:withdraw',
     entry: EntryAttributes,
@@ -29,6 +31,7 @@ export interface RegisterAccess {
  */
 export function registerAccess(principal: Principal, projectId: string): RegisterAccess {
   return {
+    mayRead: principal.suspended !== true,
     may(permission, entry) {
       const parties = [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId];
       if (!parties.includes(principal.orgId)) return false;

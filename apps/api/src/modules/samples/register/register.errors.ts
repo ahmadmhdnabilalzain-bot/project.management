@@ -7,6 +7,9 @@ export const approvedSampleNotFound = () =>
 export const approvedSampleNotAllowed = () =>
   new DomainError(PROBLEM_CODES.forbidden, 403, 'You may not change this approved sample.');
 
+export const registerClosedToSuspended = () =>
+  new DomainError(PROBLEM_CODES.forbidden, 403, 'A suspended company cannot read the register.');
+
 export const approvedSampleNotCurrent = () =>
   new DomainError(
     SAMPLE_PROBLEM_CODES.approvedSampleNotCurrent,

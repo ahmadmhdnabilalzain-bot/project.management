@@ -20,6 +20,7 @@ import {
   approvedSampleNotAllowed,
   approvedSampleNotCurrent,
   approvedSampleNotFound,
+  registerClosedToSuspended,
 } from './register.errors.js';
 import type { Area, EntryRow, RegisterRepository } from './register.repository.js';
 
@@ -230,9 +231,10 @@ export class RegisterService {
   }
 
   private inScope<T>(
-    { caller, projectId }: RegisterRequest,
+    { caller, projectId, access }: RegisterRequest,
     work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
+    if (!access.mayRead) return Promise.reject(registerClosedToSuspended());
     return this.dependencies.database.withScope(
       { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
       work,
