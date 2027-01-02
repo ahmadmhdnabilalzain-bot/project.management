@@ -343,8 +343,18 @@ describe('which staff roles a company may give', () => {
     for (const role of ['hr_officer', 'timekeeper_hr']) {
       const other = await colleague(admin.organisationId);
       const given = await add(browser, admin.organisationId, other.membershipId, role);
-      expect(given.statusCode, role).toBe((roleKeys as string[]).includes(role) ? 201 : 422);
+      expect(given.statusCode, role).toBe(roleKeys.includes(role) ? 201 : 422);
     }
+  });
+
+  it('is not read by somebody who may only see the people of a company', async () => {
+    const admin = await administrator();
+    const access = await colleague(host.organisationId);
+    await grant(access.userId, 'tenant_admin');
+    const browser = await signedIn(access);
+
+    // The administrator of the host sees who may sign in, in every company, and gives no role there.
+    expect((await offered(browser, admin.organisationId)).statusCode).toBe(404);
   });
 
   it('says nothing to an officer, and nothing of another company', async () => {

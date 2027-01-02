@@ -1,3 +1,4 @@
+import type { Member } from '@pm/contracts';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -86,6 +87,67 @@ describe('the company roles of a colleague', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(await within(dialog).findByRole('alert')).toBeVisible();
+  });
+
+  it('takes back no role that somebody else gave while the dialog was open', async () => {
+    const plain = { ...colleague, companyRoles: [] };
+    const members: Member[] = [plain];
+    let isRefused = false;
+    const server = await open({
+      members,
+      failing: (called) => {
+        if (called !== 'appointCompanyRole' || isRefused) return undefined;
+        isRefused = true;
+        members[0] = { ...plain, companyRoles: ['timekeeper_hr'], rowVersion: 5 };
+        return new Error('The member changed.');
+      },
+    });
+    const dialog = await ask();
+    await userEvent.click(await box(dialog, 'HR officer'));
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await expect.poll(() => within(dialog).getByLabelText('Timekeeper')).toBeChecked();
+
+    await userEvent.click(save);
+
+    await expect.poll(() => screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(server.sent('removeCompanyRole')).toEqual([]);
+    expect(server.sent('appointCompanyRole').at(-1)).toMatchObject({
+      body: { roleKey: 'hr_officer' },
+      ifMatch: 5,
+    });
+  });
+
+  it('asks for nothing when a box is put back', async () => {
+    const server = await open();
+    const dialog = await ask();
+    await userEvent.click(await box(dialog, 'HR officer'));
+    await userEvent.click(await box(dialog, 'HR officer'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await expect.poll(() => screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(server.sent('appointCompanyRole')).toEqual([]);
+    expect(server.sent('removeCompanyRole')).toEqual([]);
+  });
+
+  it('reads the people again after a change', async () => {
+    const server = await open();
+    const reads = () => server.sent('listMembersOfCompany').length;
+    const before = reads();
+    const dialog = await ask();
+    await userEvent.click(await box(dialog, 'HR officer'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await expect.poll(reads).toBeGreaterThan(before);
+  });
+
+  it.each([
+    ['a person who has not joined', { members: [{ ...colleague, status: 'invited' as const }] }],
+    ['a person who is suspended', { members: [{ ...colleague, status: 'suspended' as const }] }],
+  ])('is not offered for %s', async (_case, server) => {
+    await open(server);
+
+    expect(screen.queryByRole('button', { name: /Company roles of/ })).not.toBeInTheDocument();
   });
 
   it.each([

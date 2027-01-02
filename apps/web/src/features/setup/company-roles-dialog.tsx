@@ -24,23 +24,25 @@ export function CompanyRolesDialog({
   const change = useCompanyRoleChange(user, companyId);
   const formId = useId();
   const held = new Set<string>(member.companyRoles);
-  const [chosen, setChosen] = useState(
-    () => new Set<CompanyStaffRoleKey>(COMPANY_STAFF_ROLE_KEYS.filter((role) => held.has(role))),
-  );
+  // Only what this person changed here: a role somebody else gives meanwhile is not taken back.
+  const [toggled, setToggled] = useState<ReadonlyMap<CompanyStaffRoleKey, boolean>>(new Map());
+  const isWanted = (role: CompanyStaffRoleKey) => toggled.get(role) ?? held.has(role);
   const shown = COMPANY_STAFF_ROLE_KEYS.filter(
     (role) => held.has(role) || givable.data?.includes(role),
   );
 
   const save = () => {
     // Compared with the member as last read: a retry asks only for what is still to be done.
-    const give = shown.filter((role) => chosen.has(role) && !held.has(role));
-    const take = shown.filter((role) => !chosen.has(role) && held.has(role));
+    const give = shown.filter((role) => isWanted(role) && !held.has(role));
+    const take = shown.filter((role) => !isWanted(role) && held.has(role));
     change.mutate({ member, give, take }, { onSuccess: onClose });
   };
   const toggle = (role: CompanyStaffRoleKey) => {
-    setChosen((now) => {
-      const next = new Set(now);
-      if (!next.delete(role)) next.add(role);
+    const wanted = !isWanted(role);
+    setToggled((now) => {
+      const next = new Map(now);
+      if (wanted === held.has(role)) next.delete(role);
+      else next.set(role, wanted);
       return next;
     });
   };
@@ -92,7 +94,7 @@ export function CompanyRolesDialog({
               <label key={role} className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
-                  checked={chosen.has(role)}
+                  checked={isWanted(role)}
                   onChange={() => {
                     toggle(role);
                   }}
