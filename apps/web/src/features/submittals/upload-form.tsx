@@ -1,9 +1,13 @@
 import { PROBLEM_CODES, type SubmittalDetail, type SubmittalFileRole } from '@pm/contracts';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Button, buttonStyles, ErrorState, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { isDwg } from '../document-control/drawing-files';
+import { useTitleBlocks } from '../document-control/title-block/use-title-blocks';
+import { useFileDrop } from '../document-control/use-file-drop';
+import { DrawingFacts } from './drawing-facts';
 import { FILE_ROLES_OF_KIND } from './file-roles';
 import { useUploadFile } from './file-queries';
 
@@ -30,9 +34,27 @@ export function UploadForm({
   const sentPercent =
     upload.progress?.step === 'sending' ? Math.round(upload.progress.sent * 100) : undefined;
 
+  const choose = (chosen: File | undefined) => {
+    setFile(chosen);
+    upload.reset();
+  };
+  const { isOver, dropHandlers } = useFileDrop((dropped) => {
+    choose(dropped[0]);
+  }, upload.isPending);
+  // The title block of a shop drawing is read, to offer what it says.
+  const read = useMemo(
+    () =>
+      submittal.kind === 'shop_drawing' && file && /\.(pdf|dxf)$/i.test(file.name)
+        ? [{ stem: file.name, files: [file] }]
+        : [],
+    [submittal.kind, file],
+  );
+  const blocks = useTitleBlocks(read);
+  const refusedDwg = file !== undefined && isDwg(file);
+
   const send = () => {
     setTried(true);
-    if (!role || !file) return;
+    if (!role || !file || refusedDwg) return;
     upload.mutate(
       { file, role },
       {
@@ -49,7 +71,8 @@ export function UploadForm({
   return (
     <form
       noValidate
-      className="flex flex-col gap-3"
+      {...dropHandlers}
+      className={`flex flex-col gap-3 rounded-card ${isOver ? 'bg-info-tint' : ''}`}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -77,8 +100,7 @@ export function UploadForm({
           aria-describedby={`${inputId}-name`}
           className="peer sr-only"
           onChange={(event) => {
-            setFile(event.target.files?.[0]);
-            upload.reset();
+            choose(event.target.files?.[0]);
           }}
         />
         <label
@@ -90,12 +112,24 @@ export function UploadForm({
         <p id={`${inputId}-name`} className="text-sm break-all text-text-muted">
           {file ? <bdi>{file.name}</bdi> : t('submittals.files.noFileChosen')}
         </p>
+        {refusedDwg && (
+          <p role="alert" className="text-sm text-critical">
+            {t('submittals.files.dwg')}
+          </p>
+        )}
         {isTried && !file && (
           <p role="alert" className="text-sm text-critical">
             {t('submittals.files.fileNeeded')}
           </p>
         )}
       </div>
+      {file && (
+        <DrawingFacts
+          projectId={projectId}
+          submittal={submittal}
+          block={blocks[file.name.toLowerCase()]}
+        />
+      )}
       {upload.progress && (
         <div className="flex flex-col gap-1" role="status">
           <span className="text-sm">

@@ -54,6 +54,12 @@ export const pinPageSchema = z.object({
 });
 export type PinPage = z.infer<typeof pinPageSchema>;
 
+export const sheetPinPageSchema = pinPageSchema.extend({
+  /** The caller's role lets it pin a record on this drawing. */
+  mayAdd: z.boolean(),
+});
+export type SheetPinPage = z.infer<typeof sheetPinPageSchema>;
+
 export const removedPinSchema = z.object({ pinId: z.uuid() });
 
 const paging = {
@@ -94,6 +100,7 @@ const BASE = '/v1/projects/{projectId}';
 const tags = ['document-control'];
 const stored = { description: 'The pin.', schema: pinSchema };
 const listed = { description: 'A page of pins.', schema: pinPageSchema };
+const sheetListed = { description: 'A page of pins.', schema: sheetPinPageSchema };
 
 export const listSheetPinsRoute = defineRoute({
   operationId: 'listSheetPins',
@@ -101,7 +108,7 @@ export const listSheetPinsRoute = defineRoute({
   path: `${BASE}/drawings/{drawingId}/revisions/{revisionId}/pins`,
   summary: 'The pins of one revision that the caller may see',
   tags,
-  responses: { 200: listed, ...problems },
+  responses: { 200: sheetListed, ...problems },
 });
 
 export const listRecordPinsRoute = defineRoute({
