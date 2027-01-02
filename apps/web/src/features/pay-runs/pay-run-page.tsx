@@ -93,7 +93,7 @@ function Month({ month }: { readonly month: string }) {
       <div className="flex flex-wrap gap-2">
         {run.actions.submit && (
           <Button
-            disabled={step.isPending}
+            disabled={step.isPending || payRun.isMixed}
             onClick={() => {
               take('submit');
             }}
@@ -103,7 +103,7 @@ function Month({ month }: { readonly month: string }) {
         )}
         {run.actions.approve && (
           <Button
-            disabled={step.isPending}
+            disabled={step.isPending || payRun.isMixed}
             onClick={() => {
               take('approve');
             }}
@@ -114,7 +114,7 @@ function Month({ month }: { readonly month: string }) {
         {run.actions.return && (
           <Button
             variant="secondary"
-            disabled={step.isPending}
+            disabled={step.isPending || payRun.isMixed}
             onClick={() => {
               step.reset();
               setReturning(true);

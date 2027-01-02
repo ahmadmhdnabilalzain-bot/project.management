@@ -1,5 +1,6 @@
 import { payRunRoutes, type PayRun, type PayRunPage, type RouteContract } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { useSignedInUser } from '../auth/session-context';
@@ -38,11 +39,18 @@ export function usePayRun(month: string) {
     getNextPageParam: (last) => last.page.nextCursor ?? undefined,
   });
   const data = unlessRefused(query.data, query.error);
+  const run = data?.pages[0];
+  // Nobody acts on lines of two versions: if the run changed between pages, all are read again.
+  const isMixed = data?.pages.some((page) => page.rowVersion !== run?.rowVersion) ?? false;
+  const { refetch, isFetching } = query;
+  useEffect(() => {
+    if (isMixed && !isFetching) void refetch();
+  }, [isMixed, isFetching, refetch]);
   return {
     ...query,
     mayView,
-    // Every page carries the run as it now is; the newest says it best.
-    run: data?.pages.at(-1),
+    run,
+    isMixed,
     lines: data?.pages.flatMap((page) => page.lines) ?? [],
   };
 }

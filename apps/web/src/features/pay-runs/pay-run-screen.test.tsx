@@ -35,12 +35,18 @@ const run = (changes: Partial<PayRunPage> = {}): PayRunPage => ({
   ...changes,
 });
 
-async function open(answer: PayRunPage | number, permissions = ['payroll:view']) {
+async function open(
+  answer: PayRunPage | number | ((options?: CallOptions) => PayRunPage),
+  permissions = ['payroll:view'],
+) {
   const call = vi.fn<(route: { operationId: string }, options?: CallOptions) => Promise<unknown>>(
-    (route) =>
+    (route, options) =>
       typeof answer === 'number'
         ? Promise.reject(refusal(answer, 'NOT_FOUND', route.operationId))
-        : Promise.resolve({ data: answer, status: 200 }),
+        : Promise.resolve({
+            data: typeof answer === 'function' ? answer(options) : answer,
+            status: 200,
+          }),
   );
   const client: ApiClient = {
     call: call as unknown as ApiClient['call'],
@@ -75,6 +81,25 @@ describe('the pay run page', () => {
     await waitFor(() => {
       expect(call.mock.calls.find(([route]) => route.operationId === 'approvePayRun')?.[1]).toEqual(
         expect.objectContaining({ ifMatch: 3 }),
+      );
+    });
+  });
+
+  it('reads every page again when the run changed between two of them', async () => {
+    const page = { limit: 1, nextCursor: '0190c7a1-0000-7000-8000-0000000000a1' };
+    let version = 3;
+    const call = await open((options) =>
+      options?.query?.['cursor'] === undefined
+        ? run({ rowVersion: version, page })
+        : run({ rowVersion: (version = 4), lines: [] }),
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show more people' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => {
+      expect(call.mock.calls.find(([route]) => route.operationId === 'approvePayRun')?.[1]).toEqual(
+        expect.objectContaining({ ifMatch: 4 }),
       );
     });
   });
