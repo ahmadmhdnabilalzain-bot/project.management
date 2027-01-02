@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { HINTS_STATEMENT_VERSION } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../../src/platform/database/database.js';
+import { MODULE_SWITCHES } from '../../../src/platform/modules/module-switches.token.js';
 import {
   Browser,
   closeAuthApps,
@@ -13,6 +14,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../../support/auth-session-harness.js';
+import { switchesWithOff } from '../../support/module-switches.js';
 import { type MigratedPostgres, startMigratedPostgres } from '../../support/migrated-postgres.js';
 import { type Person, seatsOn } from '../../support/seats.js';
 
@@ -239,6 +241,53 @@ describe('the hint switches, through a real session', () => {
         [PROJECT],
       ),
     ).rejects.toThrow(/ai_project_feature_settings_hints_need_guest_terms/u);
+  });
+
+  it('are turned off for a government client, whatever was on before', async () => {
+    const url = projectUrl(PROJECT);
+    const project = (await get('administrator', url)).json<{ rowVersion: number }>();
+    const tenant = (await get('administrator', TENANT_URL)).json<{ rowVersion: number }>();
+
+    const offProject = await put(
+      'administrator',
+      url,
+      project.rowVersion,
+      { enabled: false },
+      government,
+    );
+    const offTenant = await put(
+      'administrator',
+      TENANT_URL,
+      tenant.rowVersion,
+      { enabled: false },
+      government,
+    );
+
+    for (const response of [offProject, offTenant]) {
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toMatchObject({ enabled: false });
+    }
+  });
+
+  it('are gone with the module `hints`', async () => {
+    const without = await startAuthApp(
+      { AI_CLIENT_SECTOR: 'commercial' },
+      undefined,
+      database,
+      [],
+      (builder) => {
+        builder.overrideProvider(MODULE_SWITCHES).useValue(switchesWithOff('hints'));
+      },
+    );
+
+    for (const url of [TENANT_URL, projectUrl(PROJECT)]) {
+      const read = await get('administrator', url, without);
+      const write = await put('administrator', url, 1, { enabled: false }, without);
+      for (const response of [read, write]) {
+        expect(response.statusCode, `${url}: ${response.body}`).toBe(404);
+        expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
+      }
+    }
   });
 
   it('do not know a project of another tenant', async () => {
