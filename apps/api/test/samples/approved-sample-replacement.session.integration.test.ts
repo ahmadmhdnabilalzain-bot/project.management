@@ -33,6 +33,7 @@ import {
   withdraw,
   startRegisterStory,
 } from './approved-sample-register.fixture.js';
+import { IDS } from '../grants/grants-fixture.js';
 
 beforeAll(startRegisterStory);
 afterAll(stopStory);
@@ -196,6 +197,54 @@ describe('the places a replacement covers', () => {
     ] as const) {
       const saved = await replacing(old, next);
       expect(saved.statusCode, saved.body).toBe(200);
+    }
+  });
+});
+
+describe('two replacements of one approval, approved one after the other', () => {
+  it('leave only the later one current', async () => {
+    const oldId = await answered();
+    const drafts = [
+      await started({ replacesSubmittalId: oldId }),
+      await started({ replacesSubmittalId: oldId }),
+    ];
+    for (const { submittalId } of drafts) {
+      await complete(submittalId);
+      await commanded('engineer', submittalId, 'submit');
+      await decided('checker', submittalId, { outcome: 'approved' });
+    }
+    const [first, second] = drafts.map((draft) => draft.submittalId) as [string, string];
+
+    await decided('resident', first, { outcome: 'approved' });
+    await decided('resident', second, { outcome: 'approved' });
+
+    const latest = await entry(second);
+    const middle = await entry(first);
+    expect(latest).toMatchObject({ status: 'current', replaces: { id: middle.id } });
+    expect(middle).toMatchObject({ status: 'superseded', supersededBy: { id: latest.id } });
+    expect(await entry(oldId)).toMatchObject({
+      status: 'superseded',
+      supersededBy: { id: middle.id },
+    });
+  });
+});
+
+describe('a suspended company', () => {
+  it('reads nothing of the register', async () => {
+    const found = await entry(await answered());
+    const standing = (status: string) =>
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        IDS.consultant,
+        status,
+      ]);
+    await standing('suspended');
+    try {
+      for (const path of ['/approved-samples', `/approved-samples/${found.id}`]) {
+        const refused = await call('resident', 'GET', path);
+        expect(refused.statusCode, refused.body).toBe(403);
+      }
+    } finally {
+      await standing('active');
     }
   });
 });

@@ -11,6 +11,7 @@ import { participants } from '../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { submittals, workingPartiesOf } from '../document-control/index.js';
 import { sampleLogEntries, sampleRevisionDetails, sampleUsageLocations } from './sample.schema.js';
+import { recordOnlyAmong } from './record-only.js';
 
 /** Which revision a row belongs to, and who writes it. */
 export interface PartKey {
@@ -224,17 +225,6 @@ export class SampleRepository {
     projectId: string,
     organisationId: string,
   ): Promise<boolean> {
-    const rows = await tx
-      .select({ accessMode: participants.accessMode })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.organisationId, organisationId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-        ),
-      );
-    return rows.length > 0 && rows.every(({ accessMode }) => accessMode === 'record_only');
+    return (await recordOnlyAmong(tx, projectId, [organisationId])).has(organisationId);
   }
 }

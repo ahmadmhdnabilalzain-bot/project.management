@@ -196,6 +196,17 @@ describe('a specification submittal', () => {
       outcomeCode: null,
       openPointCount: 0,
     });
+
+    // A newer specification of the section is its status, for who may read it.
+    await specification('09 30 13');
+    expect(await section('engineer', '09 30 13')).toMatchObject({
+      submittalCount: 2,
+      progress: 'draft',
+    });
+    expect(await section('resident', '09 30 13')).toMatchObject({
+      submittalCount: 1,
+      progress: 'returned',
+    });
   });
 
   it('is counted for a reader only in the trades they read', async () => {

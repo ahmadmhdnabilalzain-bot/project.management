@@ -5,6 +5,7 @@ import { organisations } from '../../../platform/database/schema/organisations.j
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { submittalRevisions, submittals } from '../../document-control/index.js';
+import { recordOnlyAmong } from '../record-only.js';
 import { atPlace, matches } from './register.filters.js';
 import type { EntryAttributes } from './register.access.js';
 import { approvedSampleAreas, approvedSamples, approvedSampleVersions } from './register.schema.js';
@@ -59,10 +60,12 @@ export const attributesOf = (
   entry: EntryRow,
   areas: readonly Area[],
   approvedByOrgId: string,
+  recordOnly: ReadonlySet<string>,
 ): EntryAttributes => ({
   disciplineCode: entry.disciplineCode,
   locationPaths: areas.map((area) => area.path),
   responsibleOrgId: entry.responsibleOrgId,
+  responsibleIsRecordOnly: recordOnly.has(entry.responsibleOrgId),
   submittedByOrgId: entry.submittedByOrgId,
   custodyHolderOrgId: entry.custodyHolderOrgId,
   approvedByOrgId,
@@ -213,7 +216,8 @@ export class RegisterRepository {
     const areas = (await this.areas(tx, [entry.id])).get(entry.id) ?? [];
     const [current] = (await this.versions(tx, [entry.id])).get(entry.id) ?? [];
     if (!current) throw new Error(`The register entry ${entry.id} has no version.`);
-    return attributesOf(entry, areas, current.approvedByOrgId);
+    const recordOnly = await recordOnlyAmong(tx, entry.projectId, [entry.responsibleOrgId]);
+    return attributesOf(entry, areas, current.approvedByOrgId, recordOnly);
   }
 
   async pathsOf(tx: TenantTransaction, locationNodeIds: readonly string[]): Promise<string[]> {

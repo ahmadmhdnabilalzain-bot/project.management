@@ -289,14 +289,33 @@ describe('what is printed of two reviews that both approve', () => {
     expect(await papers(id)).toEqual(APPROVED_WITH_THE_WORSE_CODE);
   });
 
-  it('prints nothing of the consultant’s approval when the HSE adviser then sends it back', async () => {
-    const id = await withBoth();
+  const reject = { outcome: 'rejected', comment: 'No rescue plan.' };
+  const revise = sentBackWith('The sequence is wrong.');
 
-    await answers('resident', id, { outcome: 'approved' });
-    await answers('hse', id, sentBackWith('No fall protection.'));
+  /** The three papers of a pair that sends back: the file carries the consultant's stamp. */
+  const withTheCode = (code: string) =>
+    APPROVED_WITH_THE_WORSE_CODE.map(([step, kind]) => [step, kind, code, null]);
 
-    expect(await papers(id)).toEqual([['hseReview', 'sheet', 'revise_and_resubmit', null]]);
-  });
+  it.each([
+    ['rejected', 'hse', reject, 'resident', revise],
+    ['rejected', 'resident', revise, 'hse', reject],
+    ['revise_and_resubmit', 'resident', { outcome: 'approved' }, 'hse', revise],
+    ['revise_and_resubmit', 'hse', revise, 'resident', { outcome: 'approved' }],
+  ] as const)(
+    'prints %s when both are in, %s answering first',
+    async (worse, first, firstAnswer, second, secondAnswer) => {
+      const id = await withBoth();
+
+      await answers(first, id, firstAnswer);
+      expect(await papers(id)).toEqual([]);
+      await answers(second, id, secondAnswer);
+
+      expect((await read('engineer', id)).state).toBe(
+        worse === 'rejected' ? 'rejected' : 'returned',
+      );
+      expect(await papers(id)).toEqual(withTheCode(worse));
+    },
+  );
 });
 
 describe('a code that is not the one the reviewer answered', () => {
@@ -330,7 +349,7 @@ describe('a code that is not the one the reviewer answered', () => {
 });
 
 describe('one review sending it back while the other is not in', () => {
-  it('leaves no approval on paper when the other then approves', async () => {
+  it('puts no approval on paper when the other then approves', async () => {
     const id = await withBoth();
 
     await answers('hse', id, sentBackWith('No fall protection.'));
@@ -338,9 +357,9 @@ describe('one review sending it back while the other is not in', () => {
 
     const returned = await read('engineer', id);
     expect(returned.state).toBe('returned');
-    const hseStep = returned.reviewSteps.find((step) => step.stepKey === 'hseReview');
-    expect(returned.reviewSheets.map((sheet) => sheet.stepId)).toEqual([hseStep?.stepId]);
-    expect(returned.stampedFiles).toEqual([]);
+    expect(returned.reviewSheets).toHaveLength(2);
+    const printed = (await papers(id)).map(([, , code]) => code);
+    expect(new Set(printed)).toEqual(new Set(['revise_and_resubmit']));
   });
 
   it('is not told to the contractor by withdrawing', async () => {

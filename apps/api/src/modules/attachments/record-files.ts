@@ -85,3 +85,28 @@ export async function findStoredFile(
     );
   return found;
 }
+
+/** The files of a shared (`WSH`) record, with what a module needs to accept one as evidence. */
+export async function findSharedRecordFiles(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<
+  {
+    readonly id: string;
+    readonly status: AttachmentStatus;
+    readonly name: string;
+    readonly sizeBytes: number;
+  }[]
+> {
+  return tx
+    .select({
+      id: attachments.id,
+      status: attachments.status,
+      name: attachments.originalFilename,
+      sizeBytes: attachments.sizeBytes,
+    })
+    .from(attachments)
+    .where(and(eq(attachments.recordType, recordType), eq(attachments.recordId, recordId)))
+    .orderBy(attachments.createdAt, attachments.id);
+}
