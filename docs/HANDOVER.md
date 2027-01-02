@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 04:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **43 of the 174 slices of release 1** (48 passed rows, five of them are not slices; 2 January, 04:15 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 04:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,37 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 04:45 (it goes before the block of 04:21 and all below).**
+
+- **Proven: 47 of 174** (#528, `eda3aae72`). New since 04:21: P-HOT, P-CAT, P-GRT and M02-1. They have no screen of their own; each counts through a walked story that runs through it, named in its row. One row failed (M11-7b, W5), 41 are not proven.
+- **`main` `702fa178`:** 22 checks green, 10 wait for a machine, none failed.
+- **Package 4, #746, has a new head: `15ba30a4f`.** One of three browser parts failed on `5d8241936`: `site.spec.ts` still granted `project:edit`, while the button of the site settings needs `project:edit_site_settings` since #588. A fault of the test. Corrected; nothing else differs. All checks run again: 3 run, 9 wait, none failed. Merge it when every check is green.
+  - On the leader's machine everything passed but for the DXF converter test, whose program is not installed there: 12,732 database tests in five parts, 2,626 web tests, the API's own tests. Of the browser tests: part 1 on this head (204), part 2 on GitHub on the head before; of part 3 only the eight site settings cases had failed, and the whole file passes now (24).
+  - **Lesson for package 5:** run the browser tests before the first push, `playwright test --project=app --shard=N/3` in `apps/web`, N from 1 to 3, and the projects `demo` and `sizes`.
+- **Approved since 04:21, for package 5 or later:** #653 `8f20fd604` (check that it holds `main`), #670 `d99a9067b` after #663, #736 `43ff4c63c`, #751 `3d8ed29ad` once three small tests are in.
+- **Sent back with the points:**
+  - #761 `7db4e6d43` (W26, second factor): nobody could skip it, but a reset that half fails leaves no audit entry, the person is not told, and the limit of five minutes has no test. W37 walked that head, signed decision included; the branch has moved to `8d8145950`, not walked.
+  - #755 `57d7589d6` (W21): a closed tender takes bids again when the clock was wrong and is set back.
+  - #747 `7d4bce267` (W11): a sealed report could show 27 % in the tree and 18 % in the curve. Head now `5681f2d28`.
+  - #754 `b8b30afbc` (W13): words beside a value ("not yet passed") are ignored when it is compared.
+  - #734 `3d96500fe` (W9): the migration does not make existing drafts private, because forced row security hides them from its `UPDATE`.
+  - #663 `54d722c5f` (W3): custody stays closed for a new sample. #709 `8b05fdb7a` (W5): a merge dropped `drawing_note:create` from the PRO row; approved once it is back. #749 `b0e1527f0` (W23): no test that the newest round decides. #667 (W4's review says FIX, the text is still to be read).
+- **Reviews given out:** W7 #664 `9568978aa` (second look), #768, #767; W19 #710, #748, #763, #645 `2059f5a82`; W22 #728 `dcc965bad` (second look), #765, #762; W16 #521, #742; W20 #718 `6c98bcc84`, #576, #720; W8 #692 with #696; W28 #764, #577; W2 #760 (a second automatic switch-off ends in an error), #758; W12 #660; W4 #682; W9 #684, #723; W11 #675, #701; W26 #348; W30 #757, #759; W24 #766; W15 #771; W27 #769, #770.
+- **New pull requests:** #764 (wage file, W16), #765 (join PDFs, base of the print pack, W19), #766 `a8c67d92e` (baseline sets, W13), #767 `96c07bd64` (PRO case per paper, W5), #768 `0ba11cd3f` (cost codes, budget, committed cost, W30), #769 `d81ab9295` (latest drawings a person may open, W21), #770 `6a5cd2308` (follow-ups of client decisions, W15), #771 `f5dc97130` (partial search matches, W24), #772 `daf5ec512` (site stock, W10; the screens are still missing). 227 are open.
+- **Wait for a reviewer:** the list of 04:21, less those given out above.
+- **Hold `main` now, checked:** #501 `391f94962`, #506 `fb9194c67`, #551 `92b4c92f4`, #589 `2ec086a2f`, #606 `2fdad6f6b`, #650 `d40f086c7`, #651 `58e2c7273`, #665 `e103f727e`, #675 `027f4eaa2`, #676 `a0b6f26f3`, #692 `d98c624b3`, #696 `819842add`, #699 `15ce041da`, #722 `87527aebe`, #747 `5681f2d28`. Reported by W28 and ready for review: #550 `9600801c2`, #553 `e7f1fe9da`, #560 `123004ac2`, #639 `d2871a5b8`, #645 `2059f5a82`.
+- **Found:** #761 alone does not let anybody sign a variation; only reviews of submittals are registered as signable. Signing any record is #661 (`3bf14b4fd`, W26). Nobody runs the nightly check of the chat's hash chain that ADR-0020 asks for; W18 builds it. The pages of the sign-in server follow the language of the browser, not the one chosen in the app (no worker yet).
+- **No place:** W6 (drawings, F-11). Its messages are stored; send it one short message from time to time.
+
+**Decided on 2 January between 04:21 and 04:45:**
+
+- Proof: a slice without a screen counts only through a walked story that runs through it, named in its row.
+- Hints: the stack #619, #636, #658, #760 (W25) stays. #662 is the same slice twice and is closed once W25 has taken over its permission `hint_settings`, the tests of the switches and the filter of citations.
+- Tender: a company that never answered gets the same answer before and after the closing job: the deadline has passed. A closed tender never takes a bid, whatever the clock says.
+- Second factor: the person is told in the app and by mail when theirs was reset. The mail address is not edited in the sign-in pages of a client.
+- Comparison with the specification: words beside a passing value send the line to a person. A mandatory clause left to a person needs a reason too, and a material submittal with no offer says that nothing was compared.
+- Orders: the screen says that the material approval is that of the company's submittal, not checked item by item.
 
 **State on 2 January, 04:21 (it goes before the block of 03:47 and all below).**
 
