@@ -1,4 +1,11 @@
 export {
+  AI_RESERVATION_STATES,
+  aiBudgetPeriods,
+  aiBudgetReservations,
+  aiFeatureSettings,
+  aiProjectFeatureSettings,
+} from './assistant.js';
+export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
   ATTACHMENT_STATUSES,
@@ -10,6 +17,8 @@ export {
   type AttachmentOrigin,
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
+export * from './chat.js';
+export * from './chat-messages.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -48,6 +57,7 @@ export {
 } from './progress-ledger.js';
 export * from './progress-import.js';
 export * from './progress-plan.js';
+export * from './progress-series.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -182,6 +192,19 @@ export {
   responsibilityRows,
 } from './responsibility.js';
 export {
+  CRITERION_KINDS,
+  INVITATION_STATUSES,
+  tenderBoqItems,
+  tenderCriteria,
+  tenderDraftItems,
+  tenderInvitations,
+  tenderIssueItems,
+  tenderIssues,
+} from './tendering/tender-package.js';
+export {
+  CONTRACT_FORMS,
+  ENVELOPE_MODES,
+  EVALUATION_METHODS,
   OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_PARTY_ROLES,
@@ -202,9 +225,34 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,
   paymentClaimAmount,
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { documentExportJobs } from '../../../modules/exports/export.schema.js';
+export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
+export {
+  contractApprovalPolicy,
+  variation,
+  variationCommercial,
+  variationCostEntry,
+} from '../../../modules/variations/persistence/schema.js';
+export {
+  deviation,
+  deviationCommercial,
+} from '../../../modules/variations/deviation/persistence/schema.js';
+export {
+  closeoutItem,
+  closeoutItemDueChange,
+  closeoutItemRound,
+  closeoutItemRoundFile,
+  handoverAttestation,
+  handoverSettings,
+} from '../../../modules/handover/persistence/schema.js';

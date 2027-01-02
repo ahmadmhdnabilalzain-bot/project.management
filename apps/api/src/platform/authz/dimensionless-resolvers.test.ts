@@ -11,16 +11,24 @@ import { describe, expect, it } from 'vitest';
 const MAY_DECLARE: Readonly<Record<string, string>> = {
   'modules/attendance-headcount/headcount.resource.ts':
     'The headcount is a count of the whole project: it has no discipline and no location.',
+  'modules/dashboards/dashboard.resource.ts':
+    'Opening the landing page shows nothing by itself: each widget reads through its own rights.',
   'modules/document-control/register/drawing.resource.ts':
     'Reading the drawing register: every drawing of the project is listed to everyone on it.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
+  'modules/handover/closeout.attachments.ts':
+    'Reading the files of an item: every party reads the whole package.',
+  'modules/handover/handover.access.ts':
+    'Only the two reads closeout:view and toc:view: the package belongs to every trade and place.',
   'modules/platform/org-chart/org-chart.resource.ts':
     'a seat on the organisation chart belongs to a company: no trade and no area',
   'modules/platform/responsibility/responsibility.resource.ts':
     'The matrix covers every trade and area of the project.',
   'modules/progress/plan.resource.ts':
     'the weights and the baseline programme are of the whole project, across every trade',
+  'modules/regulations/regulations.resource.ts':
+    'the reference of rules is published text: it belongs to no trade and no area',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
   'modules/tendering/tendering.access.ts':

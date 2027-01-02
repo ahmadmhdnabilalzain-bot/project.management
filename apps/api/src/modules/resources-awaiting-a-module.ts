@@ -5,17 +5,14 @@
  */
 export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   actual
-  ai_assistant
   ai_document
   ai_hint
   ai_platform
-  ai_settings
   api_key
   approval_step
   approved_sample
   audit_log
   back_charge
-  ball_in_court
   bank_profile
   bid_decision
   bim_link
@@ -26,20 +23,13 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   calendar
   camp
   cashflow_forecast
-  chat_channel
-  chat_dm
-  chat_hold
-  chat_message
   client_decision
-  closeout
   cobie
-  code_basis
   commitment
   competency_requirement
   contract_event
   contract_notice
   ct
-  dashboard
   delay_event
   delivery
   deviation
@@ -126,11 +116,9 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tc
   tender
   timesheet
-  toc
   tp
   trn
   user_session
-  variation
   vat
   vatpolicy
   vatreturn
