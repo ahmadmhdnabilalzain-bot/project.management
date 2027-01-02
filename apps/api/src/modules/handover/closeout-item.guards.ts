@@ -84,3 +84,18 @@ export function mayGenerate(
   if (mainContractorOrgId === null || !access.may(caller, 'closeout:create')) return false;
   return mayWriteItem(viewer, mainContractorOrgId);
 }
+
+/** The titles as the change leaves them. An item keeps a title in at least one language. */
+export function titlesAfter(
+  item: { readonly titleEn: string | null; readonly titleAr: string | null },
+  fields: Pick<UpdateCloseoutItem, 'titleEn' | 'titleAr'>,
+): { titleEn: string | null; titleAr: string | null } {
+  const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
+  const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
+  if ((titleEn ?? titleAr) === null) {
+    throw new RequestValidationError([
+      { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
+    ]);
+  }
+  return { titleEn, titleAr };
+}
