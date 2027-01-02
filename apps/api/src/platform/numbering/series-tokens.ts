@@ -11,6 +11,7 @@ export const SERIES_TOKENS: Readonly<Record<string, readonly ValueToken[]>> = {
   WIR: [],
   MIR: [],
   NCR: [],
+  XIR: [],
   CAPA: [],
   SNAG: [],
   ARQ: [],

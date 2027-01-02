@@ -20,6 +20,8 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  numeric,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { grtPolicies } from '../../grants/grt-table.js';
 import { actorForeignKeys } from './actor-keys.js';
@@ -59,6 +61,10 @@ export const inspectionRequests = pgTable(
     ownerOrgId: uuid('owner_org_id').notNull(),
     /** The inspecting organisation, set at submit. */
     counterpartOrgId: uuid('counterpart_org_id'),
+    /** `work` or `material` (design 04 Q-3). It decides which rights and chain apply. */
+    kind: text('kind', { enum: ['work', 'material'] })
+      .notNull()
+      .default('work'),
     disciplineCode: text('discipline_code').notNull(),
     wbsNodeId: uuid('wbs_node_id').notNull(),
     locationNodeId: uuid('location_node_id').notNull(),
@@ -129,6 +135,7 @@ export const inspectionRequests = pgTable(
       foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
     }).onDelete('restrict'),
     ...actorForeignKeys(table, 'inspection_requests'),
+    check('inspection_requests_kind_valid', sql`${table.kind} in ('work', 'material')`),
     check('inspection_requests_status_valid', inList(table.status, INSPECTION_STATUSES)),
     check('inspection_requests_reason_present', sql`length(btrim(${table.noItpReason})) > 0`),
     check('inspection_requests_attempt_positive', sql`${table.currentAttemptNo} >= 1`),
@@ -295,6 +302,50 @@ export const inspectionChecklistItems = pgTable(
   ],
 ).enableRLS();
 
+/** What was delivered, one row per material request (design 04 §2.4 `mir_details`). */
+export const inspectionMaterials = pgTable(
+  'inspection_materials',
+  {
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    requestId: uuid('request_id').notNull(),
+    /** The approved material submittal. Its key is added by the migration: another module's table. */
+    materialSubmittalId: uuid('material_submittal_id'),
+    noMasReason: text('no_mas_reason'),
+    brand: text('brand').notNull(),
+    model: text('model'),
+    batchOrHeatNo: text('batch_or_heat_no'),
+    quantity: numeric('quantity', { precision: 18, scale: 3 }).notNull(),
+    uom: text('uom').notNull(),
+    poRef: text('po_ref'),
+    deliveryRef: text('delivery_ref'),
+    damageFound: boolean('damage_found').notNull(),
+    damageNotes: text('damage_notes'),
+  },
+  (table) => [
+    primaryKey({ name: 'inspection_materials_pk', columns: [table.tenantId, table.requestId] }),
+    foreignKey({
+      name: 'inspection_materials_request_fk',
+      columns: [table.tenantId, table.projectId, table.requestId],
+      foreignColumns: [
+        inspectionRequests.tenantId,
+        inspectionRequests.projectId,
+        inspectionRequests.id,
+      ],
+    }).onDelete('restrict'),
+    check(
+      'inspection_materials_approval_or_reason',
+      sql`(${table.materialSubmittalId} is null) = (length(btrim(coalesce(${table.noMasReason}, ''))) > 0)`,
+    ),
+    check('inspection_materials_quantity_positive', sql`${table.quantity} > 0`),
+    check(
+      'inspection_materials_damage_described',
+      sql`${table.damageFound} = (length(btrim(coalesce(${table.damageNotes}, ''))) > 0)`,
+    ),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
 /** What an approval with comments asks to have done. Issued by the result, drafted before it. */
 export const wirCommentActions = pgTable(
   'wir_comment_actions',
@@ -327,28 +378,38 @@ export const wirCommentActions = pgTable(
   ],
 ).enableRLS();
 
+/** One such table per kind of inspection: a GRT table holds the rows of one record type. */
+const attemptFilesTable = (name: string, recordType: 'wir' | 'mir') =>
+  pgTable(
+    name,
+    {
+      id: uuid('id').primaryKey(),
+      tenantId: tenantIdColumn(),
+      projectId: uuid('project_id').notNull(),
+    },
+    (table) => [
+      foreignKey({
+        name: `${name}_attempt_fk`,
+        columns: [table.tenantId, table.projectId, table.id],
+        foreignColumns: [
+          inspectionAttempts.tenantId,
+          inspectionAttempts.projectId,
+          inspectionAttempts.id,
+        ],
+      }).onDelete('restrict'),
+      ...grtPolicies(table, recordType),
+    ],
+  ).enableRLS();
+
 /**
  * What the files of one attempt hang on (class GRT, record type `wir`; `id` is the attempt's).
  * A company reads and adds them only while it holds a grant: the contractor from the start, the
  * consultants from the send.
  */
-export const inspectionAttemptFiles = pgTable(
-  'inspection_attempt_files',
-  {
-    id: uuid('id').primaryKey(),
-    tenantId: tenantIdColumn(),
-    projectId: uuid('project_id').notNull(),
-  },
-  (table) => [
-    foreignKey({
-      name: 'inspection_attempt_files_attempt_fk',
-      columns: [table.tenantId, table.projectId, table.id],
-      foreignColumns: [
-        inspectionAttempts.tenantId,
-        inspectionAttempts.projectId,
-        inspectionAttempts.id,
-      ],
-    }).onDelete('restrict'),
-    ...grtPolicies(table, 'wir'),
-  ],
-).enableRLS();
+export const inspectionAttemptFiles = attemptFilesTable('inspection_attempt_files', 'wir');
+
+/** The same for an attempt of a material inspection. */
+export const inspectionMaterialAttemptFiles = attemptFilesTable(
+  'inspection_material_attempt_files',
+  'mir',
+);

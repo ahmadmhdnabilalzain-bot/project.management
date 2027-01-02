@@ -1,9 +1,16 @@
-import type { CreateInspectionRequest, InspectionChoices } from '@pm/contracts';
+import type { CreateInspectionRequest, InspectionChoices, MaterialRequest } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextArea } from '../../components/ui';
 import { CommandError } from './command-error';
 import { offeredDisciplines, placesFor } from './discipline-options';
+import { useInspectionKind } from './kind';
+import {
+  MaterialFields,
+  materialBody,
+  materialValues,
+  type MaterialValues,
+} from './material-fields';
 import { useNames } from './names';
 
 export interface RequestValues {
@@ -12,9 +19,14 @@ export interface RequestValues {
   readonly locationNodeId: string;
   readonly noItpReason: string;
   readonly notes: string;
+  /** Used by a material inspection only. */
+  readonly material: MaterialValues;
 }
 
-type RequestBody = Omit<CreateInspectionRequest, 'notes'> & { notes?: string | null };
+type RequestBody = Omit<CreateInspectionRequest, 'notes'> & {
+  notes?: string | null;
+  material?: MaterialRequest;
+};
 
 const EMPTY: RequestValues = {
   disciplineCode: '',
@@ -22,10 +34,12 @@ const EMPTY: RequestValues = {
   locationNodeId: '',
   noItpReason: '',
   notes: '',
+  material: materialValues(undefined),
 };
 
 /** A new request, or a draft being changed: the discipline of a request is fixed once made. */
 export function RequestDialog({
+  title,
   choices,
   initial,
   isBusy,
@@ -34,6 +48,7 @@ export function RequestDialog({
   onClose,
   onSave,
 }: {
+  readonly title: string;
   readonly choices: InspectionChoices;
   readonly initial?: RequestValues;
   readonly isBusy: boolean;
@@ -46,11 +61,13 @@ export function RequestDialog({
   const { t, i18n } = useTranslation(['quality', 'document-control']);
   const { path } = useNames();
   const form = useId();
+  const { isMaterial } = useInspectionKind();
   const [values, setValues] = useState(initial ?? EMPTY);
   const [isTried, setTried] = useState(false);
-  const set = (field: keyof RequestValues) => (event: { target: { value: string } }) => {
-    setValues((now) => ({ ...now, [field]: event.target.value }));
-  };
+  const set =
+    (field: Exclude<keyof RequestValues, 'material'>) => (event: { target: { value: string } }) => {
+      setValues((now) => ({ ...now, [field]: event.target.value }));
+    };
   // A place the new discipline does not take is chosen no longer.
   const setDiscipline = (event: { target: { value: string } }) => {
     const disciplineCode = event.target.value;
@@ -60,15 +77,19 @@ export function RequestDialog({
       return { ...now, disciplineCode, locationNodeId: stays ? now.locationNodeId : '' };
     });
   };
-  const missing = (field: keyof RequestValues) =>
+  const missing = (field: Exclude<keyof RequestValues, 'material'>) =>
     isTried && values[field].trim() === '' ? t('inspection.required') : undefined;
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
     setTried(true);
     const { disciplineCode, wbsNodeId, locationNodeId, noItpReason, notes } = values;
+    // A delivery is fixed with the place, once sent.
+    const material = isMaterial && canMove ? materialBody(values.material) : undefined;
     if ([disciplineCode, wbsNodeId, locationNodeId, noItpReason.trim()].includes('')) return;
+    if (material === null) return;
     onSave({
+      ...(material === undefined ? {} : { material }),
       disciplineCode,
       wbsNodeId,
       locationNodeId,
@@ -87,7 +108,7 @@ export function RequestDialog({
     <Dialog
       isOpen
       onClose={onClose}
-      title={t(initial ? 'inspection.editTitle' : 'inspection.newTitle')}
+      title={title}
       footer={(dismiss) => (
         <>
           <Button variant="secondary" onClick={dismiss}>
@@ -129,6 +150,16 @@ export function RequestDialog({
               onChange={set('locationNodeId')}
             />
           </>
+        )}
+        {isMaterial && canMove && (
+          <MaterialFields
+            values={values.material}
+            submittals={choices.materialSubmittals}
+            isTried={isTried}
+            onChange={(material) => {
+              setValues((now) => ({ ...now, material }));
+            }}
+          />
         )}
         <TextArea
           label={t('inspection.reason')}

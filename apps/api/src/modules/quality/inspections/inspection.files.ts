@@ -1,5 +1,6 @@
 /**
- * Photos and files of a work inspection, one set per attempt (record type `wir`, id the attempt's).
+ * Photos and files of an inspection, one set per attempt. The record type is the kind's (`wir` or
+ * `mir`) and the id is the attempt's, so a set of one kind is never reached as the other's.
  * The contractor adds them to a draft, the inspecting consultant to its result as a guest, and
  * nobody else writes. Record grants decide who reads: a set that was never sent is its writer's.
  */
@@ -9,6 +10,7 @@ import {
   grtAttachments,
   inspectionAttemptFiles,
   inspectionAttempts,
+  inspectionMaterialAttemptFiles,
   inspectionRequests,
   locationNodes,
   participants,
@@ -19,9 +21,15 @@ import type {
   AttachableRecordType,
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
-import { MAIN_CONSULTANTS } from './inspection.access.js';
+import {
+  MAIN_CONSULTANTS,
+  permissionOf,
+  recordTypeOf,
+  type InspectionKind,
+} from './inspection.access.js';
 
-export const INSPECTION_FILES_TYPE = 'wir';
+const setsOf = (kind: InspectionKind) =>
+  kind === 'material' ? inspectionMaterialAttemptFiles : inspectionAttemptFiles;
 
 export class InspectionFiles {
   constructor(private readonly grants: Pick<RecordGrantService, 'grant'>) {}
@@ -31,12 +39,13 @@ export class InspectionFiles {
     tx: TenantTransaction,
     actor: { readonly userId: string; readonly orgId: string },
     attempt: { readonly id: string; readonly tenantId: string; readonly projectId: string },
+    kind: InspectionKind,
   ): Promise<void> {
     const { id, tenantId, projectId } = attempt;
     // No `returning`: the row is hidden from its own writer until the grant below exists.
-    await tx.insert(inspectionAttemptFiles).values({ id, tenantId, projectId });
+    await tx.insert(setsOf(kind)).values({ id, tenantId, projectId });
     await this.grants.grant(tx, actor, {
-      recordType: INSPECTION_FILES_TYPE,
+      recordType: recordTypeOf(kind),
       recordId: id,
       orgId: actor.orgId,
       grantRole: 'originator',
@@ -51,9 +60,10 @@ export class InspectionFiles {
       readonly attemptId: string;
       readonly projectId: string;
       readonly inspectorOrgId: string;
+      readonly kind: InspectionKind;
     },
   ): Promise<void> {
-    const record = { recordType: INSPECTION_FILES_TYPE, recordId: sent.attemptId };
+    const record = { recordType: recordTypeOf(sent.kind), recordId: sent.attemptId };
     await this.grants.grant(tx, actor, {
       ...record,
       orgId: sent.inspectorOrgId,
@@ -85,7 +95,13 @@ export async function mainConsultants(tx: TenantTransaction, projectId: string):
 }
 
 /** The attempt of a file set and its request, as far as the bound company holds a grant. */
-async function setOf(tx: TenantTransaction, projectId: string, attemptId: string) {
+async function setOf(
+  tx: TenantTransaction,
+  projectId: string,
+  attemptId: string,
+  kind: InspectionKind,
+) {
+  const sets = setsOf(kind);
   const [row] = await tx
     .select({
       requestId: inspectionRequests.id,
@@ -101,16 +117,11 @@ async function setOf(tx: TenantTransaction, projectId: string, attemptId: string
       createdBy: inspectionRequests.createdBy,
       locationPath: locationNodes.path,
     })
-    .from(inspectionAttemptFiles)
-    .innerJoin(inspectionAttempts, eq(inspectionAttempts.id, inspectionAttemptFiles.id))
+    .from(sets)
+    .innerJoin(inspectionAttempts, eq(inspectionAttempts.id, sets.id))
     .innerJoin(inspectionRequests, eq(inspectionRequests.id, inspectionAttempts.requestId))
     .leftJoin(locationNodes, eq(locationNodes.id, inspectionRequests.locationNodeId))
-    .where(
-      and(
-        eq(inspectionAttemptFiles.projectId, projectId),
-        eq(inspectionAttemptFiles.id, attemptId),
-      ),
-    );
+    .where(and(eq(sets.projectId, projectId), eq(sets.id, attemptId)));
   return row;
 }
 
@@ -120,6 +131,7 @@ async function readableBy(
   projectId: string,
   orgId: string,
   fileIds: readonly string[],
+  kind: InspectionKind,
 ): Promise<ReadonlySet<string>> {
   if (fileIds.length === 0) return new Set();
   const files = await tx
@@ -135,7 +147,7 @@ async function readableBy(
   for (const file of files) {
     if (file.uploadedOrgId !== orgId) {
       if (!sets.has(file.attemptId)) {
-        sets.set(file.attemptId, await setOf(tx, projectId, file.attemptId));
+        sets.set(file.attemptId, await setOf(tx, projectId, file.attemptId, kind));
       }
       const set = sets.get(file.attemptId);
       if (set === undefined) continue;
@@ -147,7 +159,10 @@ async function readableBy(
   return readable;
 }
 
-export function inspectionFileRecords(database: Pick<Database, 'withScope'>): AttachableRecordType {
+export function inspectionFileRecords(
+  database: Pick<Database, 'withScope'>,
+  kind: InspectionKind,
+): AttachableRecordType {
   const scoped = <T>(
     { tenantId, projectId, partyOrgId }: RecordScope,
     work: (tx: TenantTransaction, orgId: string) => Promise<T>,
@@ -156,17 +171,17 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
       ? undefined
       : database.withScope({ tenantId, projectId, partyOrgId }, (tx) => work(tx, partyOrgId));
   const readable = async (scope: RecordScope, fileIds: readonly string[]) =>
-    (await scoped(scope, (tx, orgId) => readableBy(tx, scope.projectId, orgId, fileIds))) ??
+    (await scoped(scope, (tx, orgId) => readableBy(tx, scope.projectId, orgId, fileIds, kind))) ??
     new Set<string>();
   return {
-    recordType: INSPECTION_FILES_TYPE,
+    recordType: recordTypeOf(kind),
     recordClass: 'GRT',
-    parentViewPermission: 'wir:view',
+    parentViewPermission: permissionOf('wir:view', kind),
     // Either side's own action on the request; which side may add now is `admitFile`'s answer.
-    parentWritePermission: ['wir:edit', 'wir:inspect'],
+    parentWritePermission: [permissionOf('wir:edit', kind), permissionOf('wir:inspect', kind)],
     resolve: (scope, attemptId) =>
       scoped(scope, async (tx, orgId) => {
-        const set = await setOf(tx, scope.projectId, attemptId);
+        const set = await setOf(tx, scope.projectId, attemptId, kind);
         if (set === undefined) return undefined;
         return {
           tenantId: scope.tenantId,
@@ -176,7 +191,7 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
           assignedOrgId: orgId,
           discipline: set.disciplineCode,
           createdBy: set.createdBy,
-          // `wir:inspect` is maker-checker: whoever raised or sent it does not inspect it.
+          // Inspecting is maker-checker: whoever raised or sent it does not inspect it.
           makerUserIds: [set.createdBy, ...(set.submittedBy === null ? [] : [set.submittedBy])],
           ...(set.locationPath === null ? {} : { locationPath: set.locationPath }),
         };
@@ -186,7 +201,7 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
     mayReadFile: async (scope, fileId) => (await readable(scope, [fileId])).has(fileId),
     readableFiles: readable,
     admitFile: async (tx, { projectId, recordId, partyOrgId }) => {
-      const found = await setOf(tx, projectId, recordId);
+      const found = await setOf(tx, projectId, recordId, kind);
       if (found === undefined) return undefined;
       // The send and the decision lock this row too, so neither passes an upload.
       await tx
@@ -194,7 +209,7 @@ export function inspectionFileRecords(database: Pick<Database, 'withScope'>): At
         .from(inspectionRequests)
         .where(eq(inspectionRequests.id, found.requestId))
         .for('update');
-      const set = await setOf(tx, projectId, recordId);
+      const set = await setOf(tx, projectId, recordId, kind);
       if (set === undefined) return undefined;
       const current = set.attemptNo === set.currentAttemptNo;
       const owner = { ownerOrgId: set.ownerOrgId };

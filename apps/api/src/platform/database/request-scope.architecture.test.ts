@@ -215,12 +215,16 @@ const WITH_SCOPE_CALLERS = [
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
   'modules/quality/ncr/ncr.controller.ts',
   'modules/quality/ncr/ncr-cost.controller.ts',
-  // Work inspections: the scope of the request, as the guard built it from the seat, with the
-  // principal's organisation for the file sets.
+  // Inspections and external records: the scope of the request, as the guard built it from the
+  // seat. The two inspection controllers add the principal's organisation for the file sets.
+  'modules/quality/external-records/external-record.attachments.ts',
+  'modules/quality/external-records/external-record.controller.ts',
   'modules/quality/inspections/inspection.controller.ts',
   // Files of an attempt (class GRT): the scope the attachment policy passes, with the principal's
   // organisation.
   'modules/quality/inspections/inspection.files.ts',
+  'modules/quality/inspections/inspection.http.ts',
+  'modules/quality/inspections/material-inspection.controller.ts',
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
   'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',
@@ -322,7 +326,7 @@ const PARTY_BINDING_FILES = [
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   // Binds the organisation of the authenticated principal, never one from the request.
-  'modules/quality/inspections/inspection.controller.ts',
+  'modules/quality/inspections/inspection.http.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/quality/inspections/inspection.files.ts',
   'platform/database/scope-transaction.ts',
@@ -416,6 +420,7 @@ const PARTY_BINDING_FILES = [
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/quality/external-records/external-record.attachments.ts',
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',

@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Transfer from '../../api/upload-transfer';
 import { sendFile } from '../../api/upload-transfer';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { inspection, SEEN_BY } from '../../test/fake-inspections';
-import { inspectionServer, sent } from '../../test/inspection-server';
+import { inspection, materialInspection, SEEN_BY } from '../../test/fake-inspections';
+import { inspectionServer, materialServer, sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
 vi.mock('../../api/upload-transfer', async (load) => ({
@@ -51,6 +51,23 @@ describe('the photos and files of an inspection', () => {
       });
     },
   );
+
+  it('of a material inspection are read and added as its own', async () => {
+    const record = materialInspection({ status: 'draft', actions: ['edit', 'attach'] });
+    const { client, call } = materialServer(record);
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}/quality/materials/${record.id}`,
+      apiClient: client,
+    });
+    await userEvent.setup().upload(await screen.findByLabelText('Choose a file'), photo());
+
+    await waitFor(() => {
+      expect(sent(call, 'completeAttachmentUpload')).toHaveLength(1);
+    });
+    const attempt = { recordType: 'mir', recordId: record.attemptId };
+    expect(sent(call, 'listAttachments')[0]).toMatchObject({ query: attempt });
+    expect(sent(call, 'createAttachment')[0]).toMatchObject({ body: attempt });
+  });
 
   it('open the camera of a phone from "Take a photo"', async () => {
     const { card } = await open(draft());

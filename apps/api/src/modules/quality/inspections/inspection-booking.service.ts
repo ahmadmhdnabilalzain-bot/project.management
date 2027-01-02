@@ -14,8 +14,8 @@ import {
   unanswered,
   type BookingSide,
 } from './domain/rules.js';
-import { may } from './inspection.access.js';
-import { ensureInspectionChain, WIR_TEMPLATE_KEY } from './inspection-chain.js';
+import { may, recordTypeOf } from './inspection.access.js';
+import { ensureInspectionChain, templateKeyOf } from './inspection-chain.js';
 import {
   alreadyDecided,
   checklistIncomplete,
@@ -30,7 +30,7 @@ import type { InspectionFiles } from './inspection.files.js';
 import type { Caller, InspectionReads } from './inspection.read.js';
 import type { InspectionRepository, SlotRow, StoredRequest } from './inspection.repository.js';
 import type { InspectionReviewers } from './inspection.reviewers.js';
-import { type Change, INSPECTION_RECORD_TYPE } from './inspection.service.js';
+import type { Change } from './inspection.service.js';
 import type { InspectionStatus } from '@pm/contracts';
 
 export interface BookingDependencies {
@@ -99,6 +99,7 @@ export class InspectionBookingService {
       attemptId: attempt.id,
       projectId,
       inspectorOrgId: counterpartOrgId,
+      kind: request.kind,
     });
     await this.addSlot(tx, change.caller, request, attempt.id, {
       kind: 'requested',
@@ -180,11 +181,11 @@ export class InspectionBookingService {
         return state.id;
       }
     }
-    await ensureInspectionChain(tx, request.tenantId);
+    await ensureInspectionChain(tx, request.tenantId, request.kind);
     const snapshot = await engine.submit(tx, {
       ...round,
-      record: { type: INSPECTION_RECORD_TYPE, id: request.id },
-      templateKey: WIR_TEMPLATE_KEY,
+      record: { type: recordTypeOf(request.kind), id: request.id },
+      templateKey: templateKeyOf(request.kind),
       ...(request.workflowInstanceId === null
         ? {}
         : { previousInstanceId: request.workflowInstanceId }),
@@ -252,7 +253,7 @@ export class InspectionBookingService {
 
   private async record(
     tx: TenantTransaction,
-    { principal }: Caller,
+    { principal, kind }: Caller,
     id: string,
     action: string,
     after: Readonly<Record<string, unknown>>,
@@ -260,8 +261,8 @@ export class InspectionBookingService {
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
-      action,
-      recordType: INSPECTION_RECORD_TYPE,
+      action: action.replace(/^wir/, recordTypeOf(kind)),
+      recordType: recordTypeOf(kind),
       recordId: id,
       after,
     });

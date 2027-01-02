@@ -18,7 +18,8 @@ import { defineOutsideEffectConsumer } from '../../../platform/events/consumers/
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
-import { INSPECTION_FILES_TYPE, mainConsultants } from './inspection.files.js';
+import { recordTypeOf, type InspectionKind } from './inspection.access.js';
+import { mainConsultants } from './inspection.files.js';
 
 export const SHARE_INSPECTION_FILES_CONSUMER = 'quality.share-inspection-files-on-activation';
 
@@ -62,7 +63,11 @@ async function activeCompanies(tx: TenantTransaction, projectId: string): Promis
 /** The attempts one company has sent, with the consultant asked to inspect. */
 const sentBy = (tx: TenantTransaction, run: Run, owner: string, after: string | undefined) =>
   tx
-    .select({ id: inspectionAttempts.id, inspectorOrgId: inspectionRequests.counterpartOrgId })
+    .select({
+      id: inspectionAttempts.id,
+      kind: inspectionRequests.kind,
+      inspectorOrgId: inspectionRequests.counterpartOrgId,
+    })
     .from(inspectionAttempts)
     .innerJoin(inspectionRequests, eq(inspectionRequests.id, inspectionAttempts.requestId))
     .where(
@@ -81,8 +86,13 @@ async function shareSet(
   tx: TenantTransaction,
   run: Run,
   owner: string,
-  set: { readonly id: string; readonly inspectorOrgId: string | null },
+  set: {
+    readonly id: string;
+    readonly kind: InspectionKind;
+    readonly inspectorOrgId: string | null;
+  },
 ): Promise<void> {
+  const recordType = recordTypeOf(set.kind);
   // Read now, not from the event: either company may have been suspended or removed since.
   const active = await activeCompanies(tx, run.projectId);
   if (!active.includes(owner)) return;
@@ -95,16 +105,11 @@ async function shareSet(
   const held = await tx
     .select({ orgId: recordPartyGrant.orgId })
     .from(recordPartyGrant)
-    .where(
-      and(
-        eq(recordPartyGrant.recordType, INSPECTION_FILES_TYPE),
-        eq(recordPartyGrant.recordId, set.id),
-      ),
-    );
+    .where(and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, set.id)));
   const holders = new Set(held.map((row) => row.orgId));
   for (const orgId of wanted.filter((id) => !holders.has(id))) {
     await deps.grants.grant(tx, 'system', {
-      recordType: INSPECTION_FILES_TYPE,
+      recordType,
       recordId: set.id,
       orgId,
       grantRole: orgId === set.inspectorOrgId ? 'reviewer' : 'copy',

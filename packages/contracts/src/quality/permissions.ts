@@ -7,4 +7,6 @@
 export const QUALITY_PERMISSIONS = {
   /** Open the inspection list (interim, design 04 §3.5: `wir:view`, until the catalogue adds `external_inspection`). */
   viewInspections: 'wir:view',
+  /** Open the material inspection list. */
+  viewMaterialInspections: 'mir:view',
 } as const;

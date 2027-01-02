@@ -20,10 +20,11 @@ import {
   useWatchChecks,
 } from '../submittals/file-queries';
 import { FileView } from '../submittals/file-view';
+import { useInspectionKind } from './kind';
 import { attemptRef } from './names';
 
-/** The attachment record type of an inspection: each attempt keeps its own files. */
-const RECORD_TYPE = 'wir';
+/** The attachment record type of the kind shown: each attempt keeps its own files. */
+const useRecordType = () => (useInspectionKind().isMaterial ? 'mir' : 'wir');
 
 /** The photos and files of the attempt shown, and of the attempts before it. */
 export function InspectionFiles({
@@ -96,8 +97,9 @@ function FileList({
 }) {
   const { t } = useTranslation('quality');
   const user = useSignedInUser();
-  const files = useRevisionFiles(user, projectId, attemptId, RECORD_TYPE);
-  useWatchChecks(user, projectId, attemptId, RECORD_TYPE);
+  const recordType = useRecordType();
+  const files = useRevisionFiles(user, projectId, attemptId, recordType);
+  useWatchChecks(user, projectId, attemptId, recordType);
   const [shown, setShown] = useState<AttachmentResponse>();
 
   if (files.error && !files.data) {
@@ -158,9 +160,10 @@ function Add({ projectId, attemptId }: { readonly projectId: string; readonly at
   const { t } = useTranslation('quality');
   const user = useSignedInUser();
   const queries = useQueryClient();
+  const recordType = useRecordType();
   const upload = useRecordUpload(
     projectId,
-    { recordType: RECORD_TYPE, recordId: attemptId },
+    { recordType, recordId: attemptId },
     () => Promise.resolve(),
     // The lists of files are kept under the key the submittal screens use for theirs.
     () =>

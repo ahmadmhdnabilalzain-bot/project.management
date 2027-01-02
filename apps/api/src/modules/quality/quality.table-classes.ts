@@ -7,9 +7,12 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
  * creates it, not before.
  */
 export const tableClasses: AreaTableClasses = {
+  external_inspection_records: 'WSH',
   inspection_attempt_files: 'GRT',
   inspection_attempts: 'WSH',
+  inspection_material_attempt_files: 'GRT',
   inspection_checklist_items: 'WSH',
+  inspection_materials: 'WSH',
   inspection_requests: 'WSH',
   inspection_slots: 'WSH',
   ncr_cost_deciders: 'WSH',

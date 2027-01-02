@@ -33,8 +33,11 @@ there, judged as the save judges it; a code the create request would refuse is n
 
 ## Photos and files
 
-Each attempt has its own set, record type `wir` with the attempt's id
-(`attemptId` in the answers), behind record grants (`inspection.files.ts`).
+Each attempt has its own set, record type `wir` (work) or `mir` (material) with
+the attempt's id (`attemptId` in the answers), behind record grants
+(`inspection.files.ts`). Each type has its own table, so a set of one kind is
+never reached as the other's. The rules below are the same for both, under the
+kind's own `wir:*` or `mir:*` rights.
 
 | Who                    | Adds                                     | Reads                                                  |
 | ---------------------- | ---------------------------------------- | ------------------------------------------------------ |
@@ -62,3 +65,27 @@ subcontractor of a package as an involved company.
 
 The checklist is a built-in list of four items (`checklist.port.ts`) until the
 forms builder hosts it. A native Arabic reader has not checked its words.
+
+## Material inspections (M07-3a)
+
+Design §3.2 and Q-3: the same states, booking and result, on
+`/v1/projects/{projectId}/material-inspections`, with `mir:*` rights, their own
+`MIR` numbers and chain `04.mir_inspection`. `kind` on the request keeps the two
+apart: each kind's routes answer `404` for the other, and open actions of one do
+not hold up the other. `inspection_materials` holds the delivery, which is
+fixed once the request has been sent.
+
+Submittals record no brand, model or batch, so the system cannot compare them.
+The inspector answers for each on the checklist, and a `no` on one of the three
+refuses approval with `MIR_MAS_MISMATCH` (R-11): reject or return instead. The
+approval named must be an approved material submittal the raiser reads;
+without one the raiser says why.
+
+The consultant's approval looks again: when the newest decision on the named
+submittal returned or rejected it, approval is refused with
+`MIR_MAS_NOT_APPROVED`. The check reads what the consultant's company reads. A
+submittal it holds no grant on is not reported as ended; today an approved
+material submittal takes no later revision, so none can end.
+
+Not built: a submittal picker in the choices, and quarantine and goods receipt
+(R3).

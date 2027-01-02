@@ -1,16 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyAllMigrations } from './support/apply-migrations.js';
-import { startPostgres, type PostgresFixture } from './support/infrastructure.js';
+import { type BackfillDatabase, startBackfillDatabase } from './support/backfill.js';
 
 /** M07-2b on a database that already holds inspection requests: each attempt gets its file set. */
-const DRIZZLE_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
-const SLICE = /(^|_)m07_2b\.sql$|^M07-2b\.sql$/i;
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
 const CONTRACTOR = randomUUID();
@@ -24,39 +17,8 @@ const SENT = randomUUID();
 const RETURNED = randomUUID();
 const REDRAFT = randomUUID();
 
-let postgres: PostgresFixture;
-let scratch: string;
+let database: BackfillDatabase;
 let admin: pg.Pool;
-let owner: pg.Pool;
-
-/** The slice's statements, as a draft or under the number it got at the merge. */
-function sliceStatements(): string[] {
-  const found = [join(DRIZZLE_DIR, 'drafts'), DRIZZLE_DIR].flatMap((dir) =>
-    readdirSync(dir)
-      .filter((name) => SLICE.test(name))
-      .map((name) => join(dir, name)),
-  );
-  const [file] = found;
-  if (file === undefined) throw new Error('M07-2b has no migration file.');
-  return readFileSync(file, 'utf8')
-    .split('--> statement-breakpoint')
-    .filter((statement) => statement.trim() !== '');
-}
-
-/** Every numbered migration before this slice, and no draft. */
-function withoutSlice(): string {
-  const drizzleDir = join(scratch, 'drizzle');
-  cpSync(DRIZZLE_DIR, drizzleDir, { recursive: true });
-  rmSync(join(drizzleDir, 'drafts'), { recursive: true, force: true });
-  const journalPath = join(drizzleDir, 'meta', '_journal.json');
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-    entries: { idx: number; tag: string }[];
-  };
-  const slice = journal.entries.find((entry) => SLICE.test(`${entry.tag}.sql`));
-  journal.entries = journal.entries.filter((entry) => !slice || entry.idx < slice.idx);
-  writeFileSync(journalPath, JSON.stringify(journal));
-  return drizzleDir;
-}
 
 async function seed(): Promise<void> {
   const client = await admin.connect();
@@ -145,37 +107,14 @@ async function seed(): Promise<void> {
 }
 
 beforeAll(async () => {
-  postgres = await startPostgres();
-  scratch = mkdtempSync(join(tmpdir(), 'inspection-files-backfill-'));
-  await postgres.adminPool.query('create database files_backfill owner pm_migrator');
-  const urlOf = (base: string): string => {
-    const url = new URL(base);
-    url.pathname = '/files_backfill';
-    return url.toString();
-  };
-  owner = new pg.Pool({ connectionString: urlOf(postgres.urlFor('pm_migrator')), max: 2 });
-  admin = new pg.Pool({
-    connectionString: urlOf(postgres.adminPool.options.connectionString ?? ''),
-    max: 2,
-  });
-  await applyAllMigrations(owner, { drizzleDir: withoutSlice() });
+  database = await startBackfillDatabase('M07-2b');
+  ({ admin } = database);
   await seed();
-  // One transaction, as the migrator runs it: the originator check fires at the commit.
-  const client = await owner.connect();
-  try {
-    await client.query('begin');
-    for (const statement of sliceStatements()) await client.query(statement);
-    await client.query('commit');
-  } finally {
-    client.release();
-  }
+  await database.migrate();
 });
 
 afterAll(async () => {
-  await owner.end();
-  await admin.end();
-  rmSync(scratch, { recursive: true, force: true });
-  await postgres.stop();
+  await database.stop();
 });
 
 describe('M07-2b on filled tables', () => {

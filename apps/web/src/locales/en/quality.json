@@ -126,7 +126,9 @@
       "INSPECTION_NOT_BOOKABLE": "The booking has moved on. Read the request again.",
       "INSPECTION_NOT_EDITABLE": "The request cannot be changed in its present state.",
       "WIR_ALREADY_DECIDED": "The result is already recorded.",
-      "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open."
+      "OPEN_COMMENT_ACTIONS": "Actions of an earlier inspection of this activity and place are still open.",
+      "MIR_MAS_MISMATCH": "The delivery is not the approved material: send it back or reject it.",
+      "MIR_MAS_NOT_APPROVED": "The named material is no longer approved: send the delivery back or reject it."
     },
     "endDay": "Ends on",
     "choicesFailed": "The choices for a request could not be loaded",
@@ -134,6 +136,37 @@
     "overtaken": "This has since been answered “{{answer}}”. Yours is not saved unless you keep it.",
     "keepMine": "Keep mine",
     "useTheirs": "Use theirs"
+  },
+  "materials": {
+    "title": "Material inspections",
+    "description": "Ask for delivered material to be inspected before it is used.",
+    "emptyTitle": "No material inspections",
+    "emptyBody": "A request shows here once a delivery is reported.",
+    "noMatch": "No request has this status",
+    "more": "Show more",
+    "newTitle": "New material inspection"
+  },
+  "material": {
+    "submittal": "Approved material submittal",
+    "noSubmittal": "None: say why",
+    "noMasReason": "Why there is no approved submittal",
+    "brand": "Brand",
+    "model": "Model",
+    "batchOrHeatNo": "Batch or heat number",
+    "quantity": "Quantity",
+    "quantityWrong": "Give a number above zero, with at most three decimals",
+    "uom": "Unit",
+    "poRef": "Purchase order",
+    "deliveryRef": "Delivery note",
+    "damageFound": "Was anything damaged?",
+    "damage": {
+      "no": "No damage",
+      "yes": "Damage found"
+    },
+    "damageNotes": "The damage",
+    "openSubmittal": "Open the submittal",
+    "submittalHidden": "Your role does not pick submittals. Give the reference of the material approval here, if you know it.",
+    "revision": "Revision {{number}}"
   },
   "files": {
     "title": "Photos and files",

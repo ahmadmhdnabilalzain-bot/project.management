@@ -468,7 +468,7 @@ describe('a file’s record', () => {
   it('names the discipline, the place and who raised and sent the request', async () => {
     const { id, attemptId } = await draft();
     await act(engineer, id, '/submit', SLOT);
-    const record = await inspectionFileRecords(database).resolve(
+    const record = await inspectionFileRecords(database, 'work').resolve(
       { tenantId: TENANT, projectId: PROJECT, partyOrgId: engineer.organisationId },
       attemptId,
     );
