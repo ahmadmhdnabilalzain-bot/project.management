@@ -149,7 +149,7 @@ export const PRODUCT_MODULES = {
     requires: [
       { module: 'assistant', because: 'it uses the AI switches, the budget and the model port' },
     ],
-    resources: ['ai_document', 'ai_hint', 'hint_settings'],
+    resources: ['ai_document', 'ai_hint', 'code_basis', 'hint_settings'],
     recordTypes: [],
   },
   'module-switches': core('Tells the web which modules are off.'),

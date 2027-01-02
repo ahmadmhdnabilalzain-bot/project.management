@@ -88,6 +88,18 @@ const valuesOf = (row: TenantSettingsValues): TenantSettingsValues => ({
   statementVersion: row.statementVersion,
 });
 
+/** What a change does to the confirmation of the guest terms; on is refused without one. */
+function guestTermsChange(
+  confirmedAt: Date | null,
+  change: { readonly enabled: boolean; readonly guestTermsConfirmed?: boolean | undefined },
+): 'keep' | 'confirm' | 'withdraw' {
+  const { enabled, guestTermsConfirmed: asked } = change;
+  const isConfirmed = asked ?? confirmedAt !== null;
+  if (enabled && !isConfirmed) throw new AiGuestTermsMissingError();
+  if (asked === undefined || asked === (confirmedAt !== null)) return 'keep';
+  return asked ? 'confirm' : 'withdraw';
+}
+
 export class AssistantSettingsService {
   constructor(private readonly deps: SettingsDependencies) {}
 
@@ -145,7 +157,7 @@ export class AssistantSettingsService {
     caller: SettingsCaller,
     projectId: string,
     expectedRowVersion: number,
-    change: { readonly enabled: boolean; readonly guestTermsConfirmed?: true | undefined },
+    change: { readonly enabled: boolean; readonly guestTermsConfirmed?: boolean | undefined },
   ): Promise<AssistantProjectSettingsResponse> {
     const { database, repository } = this.deps;
     if (change.enabled && this.deps.sector !== 'commercial') {
@@ -155,22 +167,13 @@ export class AssistantSettingsService {
       await this.assertProject(tx, projectId);
       const before = await repository.lockProject(tx, caller.tenantId, projectId);
       assertRowVersionMatches(expectedRowVersion, before.rowVersion);
-      const confirmGuestTerms =
-        this.of.needsGuestTerms &&
-        before.guestTermsConfirmedAt === null &&
-        change.guestTermsConfirmed === true;
-      if (
-        this.of.needsGuestTerms &&
-        change.enabled &&
-        before.guestTermsConfirmedAt === null &&
-        !confirmGuestTerms
-      ) {
-        throw new AiGuestTermsMissingError();
-      }
+      const terms = this.of.needsGuestTerms
+        ? guestTermsChange(before.guestTermsConfirmedAt, change)
+        : 'keep';
       const row = await repository.updateProject(
         tx,
         projectId,
-        { enabled: change.enabled, confirmGuestTerms },
+        { enabled: change.enabled, guestTerms: terms },
         caller.userId,
       );
       await this.recordChange(tx, caller, 'ai_project_feature_settings', projectId, before, row);
