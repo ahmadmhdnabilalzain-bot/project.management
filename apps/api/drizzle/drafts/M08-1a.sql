@@ -5,12 +5,13 @@ CREATE TABLE "project_hse_limits" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid,
 	"limit_key" text NOT NULL,
 	"value" numeric(10, 3) NOT NULL,
 	"source_note" text NOT NULL,
 	"set_by" uuid NOT NULL,
 	"set_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "project_hse_limits_key_uq" UNIQUE("tenant_id","project_id","limit_key"),
+	CONSTRAINT "project_hse_limits_key_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","project_id","limit_key","owner_org_id"),
 	CONSTRAINT "project_hse_limits_key_valid" CHECK ("project_hse_limits"."limit_key" in ('gas.oxygen.min', 'gas.oxygen.max', 'gas.flammable.max', 'gas.hydrogen_sulphide.max', 'gas.carbon_monoxide.max', 'gas.max_age_minutes'))
 );
 --> statement-breakpoint
@@ -69,6 +70,9 @@ CREATE TABLE "ptw_permits" (
 	"suspended_by" uuid,
 	"suspended_org_id" uuid,
 	"suspended_at" timestamp with time zone,
+	"renewal_requested_to" timestamp with time zone,
+	"renewal_requested_by" uuid,
+	"renewal_requested_at" timestamp with time zone,
 	"handback_note" text,
 	"closed_by" uuid,
 	"closed_at" timestamp with time zone,
@@ -88,6 +92,7 @@ CREATE TABLE "ptw_permits" (
 	CONSTRAINT "ptw_permits_issuer_is_not_holder" CHECK ("ptw_permits"."issuer_user_id" is null or ("ptw_permits"."issuer_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."issuer_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_authoriser_is_third" CHECK ("ptw_permits"."authoriser_user_id" is null or ("ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."issuer_user_id" and "ptw_permits"."authoriser_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_org_id", "ptw_permits"."suspended_at") in (0, 4)),
+	CONSTRAINT "ptw_permits_renewal_request_whole" CHECK (num_nonnulls("ptw_permits"."renewal_requested_to", "ptw_permits"."renewal_requested_by", "ptw_permits"."renewal_requested_at") in (0, 3)),
 	CONSTRAINT "ptw_permits_closed_has_record" CHECK (("ptw_permits"."status" = 'closed') = (num_nonnulls("ptw_permits"."handback_note", "ptw_permits"."closed_by", "ptw_permits"."closed_at") = 3))
 );
 --> statement-breakpoint
@@ -114,10 +119,12 @@ CREATE TABLE "ptw_renewals" (
 	"renewal_date" date NOT NULL,
 	"period_start" timestamp with time zone NOT NULL,
 	"valid_to" timestamp with time zone NOT NULL,
+	"requested_by" uuid NOT NULL,
 	"renewed_by" uuid NOT NULL,
 	"renewed_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "ptw_renewals_day_uq" UNIQUE("tenant_id","permit_id","renewal_date"),
-	CONSTRAINT "ptw_renewals_window_ordered" CHECK ("ptw_renewals"."valid_to" > "ptw_renewals"."period_start")
+	CONSTRAINT "ptw_renewals_window_ordered" CHECK ("ptw_renewals"."valid_to" > "ptw_renewals"."period_start"),
+	CONSTRAINT "ptw_renewals_second_person" CHECK ("ptw_renewals"."requested_by" <> "ptw_renewals"."renewed_by")
 );
 --> statement-breakpoint
 ALTER TABLE "ptw_renewals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -153,6 +160,7 @@ CREATE TABLE "ptw_team_members" (
 ALTER TABLE "ptw_team_members" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "project_hse_limits" ADD CONSTRAINT "project_hse_limits_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_checks" ADD CONSTRAINT "ptw_checks_permit_fk" FOREIGN KEY ("tenant_id","project_id","permit_id") REFERENCES "public"."ptw_permits"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ptw_conflict_acks" ADD CONSTRAINT "ptw_conflict_acks_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -239,7 +247,8 @@ CREATE TRIGGER "ptw_permits_ends" BEFORE UPDATE ON "ptw_permits"
 -- Who lifts a stop (leader's ruling on M08), also when the service is bypassed: the company that
 -- stopped the work, or a consultant when the stop is a contractor's or its company is no longer
 -- active. A contractor never lifts the stop of a consultant or of the client side. A stop is in
--- the name of the company that writes it, and stays so while it lasts.
+-- the name of the company that writes it; only the client side or a consultant takes over a
+-- contractor's. A stopped permit is not closed.
 CREATE FUNCTION "ptw_permit_stop_lifts"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -250,9 +259,25 @@ BEGIN
 			RAISE EXCEPTION 'a stop is in the name of its company' USING ERRCODE = 'check_violation';
 		END IF;
 	ELSIF OLD.status = 'suspended' AND NEW.status = 'suspended' THEN
-		IF NEW.suspended_org_id IS DISTINCT FROM OLD.suspended_org_id THEN
-			RAISE EXCEPTION 'a stop does not change its company' USING ERRCODE = 'check_violation';
+		IF NEW.suspended_org_id IS DISTINCT FROM OLD.suspended_org_id AND NOT (
+			NEW.suspended_org_id IS NOT DISTINCT FROM acting
+			AND EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = acting AND p.status = 'active'
+					AND p.party_class IN ('developer', 'consultant')
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
+					AND p.party_class NOT IN ('contractor', 'subcontractor')
+			)
+		) THEN
+			RAISE EXCEPTION 'a stop changes its company only to a stronger side' USING ERRCODE = 'check_violation';
 		END IF;
+	ELSIF OLD.status = 'suspended' AND NEW.status = 'closed' THEN
+		RAISE EXCEPTION 'a stopped permit is not closed' USING ERRCODE = 'check_violation';
 	ELSIF OLD.status = 'suspended' AND NEW.status NOT IN ('expired', 'closed') THEN
 		IF acting IS DISTINCT FROM OLD.suspended_org_id AND NOT (
 			EXISTS (
@@ -283,7 +308,7 @@ CREATE TRIGGER "ptw_permits_bump_row_version" BEFORE UPDATE ON "ptw_permits"
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
+GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "renewal_requested_to", "renewal_requested_by", "renewal_requested_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
 -- The expiry sweep reads ids and the end, never what the permit says.
 GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to") ON "ptw_permits" TO "pm_timer";

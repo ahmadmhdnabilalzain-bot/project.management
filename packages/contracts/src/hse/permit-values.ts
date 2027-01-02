@@ -117,6 +117,11 @@ export interface PtwType {
   readonly twoRole: boolean;
   /** The request is made at least this many Dubai calendar days before the work starts. */
   readonly leadDays: number;
+  /**
+   * The longest a permit of this kind lasts, renewals included, counted from its start. After
+   * that a new permit is asked for. A product default, not a statutory value.
+   */
+  readonly maxTotalDays: number;
   readonly checks: readonly PtwCheckKey[];
 }
 
@@ -136,6 +141,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'الأعمال الساخنة',
     twoRole: false,
     leadDays: 0,
+    maxTotalDays: 7,
     checks: [...always, 'hot_work_area_cleared'],
   },
   confined_space: {
@@ -144,6 +150,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'دخول الأماكن المحصورة',
     twoRole: true,
     leadDays: 0,
+    maxTotalDays: 7,
     checks: [...always, 'gas_test_within_limit', 'rescue_plan_attached'],
   },
   work_at_height: {
@@ -152,6 +159,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'العمل على ارتفاع',
     twoRole: false,
     leadDays: 0,
+    maxTotalDays: 7,
     checks: [...always, 'fall_protection_plan'],
   },
   deep_excavation: {
@@ -160,6 +168,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'الحفر العميق',
     twoRole: true,
     leadDays: 1,
+    maxTotalDays: 7,
     checks: [...always, 'excavation_shoring_plan'],
   },
   lifting: {
@@ -168,6 +177,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'عمليات الرفع',
     twoRole: true,
     leadDays: 1,
+    maxTotalDays: 7,
     checks: [...always, 'rigging_plan_attached'],
   },
   live_electrical: {
@@ -176,6 +186,7 @@ export const PTW_TYPES: Readonly<Record<PtwTypeKey, PtwType>> = {
     nameAr: 'تشغيل الكهرباء الحية',
     twoRole: true,
     leadDays: 0,
+    maxTotalDays: 7,
     checks: [...always, 'isolation_confirmed'],
   },
 };

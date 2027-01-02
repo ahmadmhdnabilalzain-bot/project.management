@@ -173,11 +173,24 @@ test('a_hot_works_permit_from_request_to_closing', async () => {
   await done('authoriser', id, '/lift-suspension');
   seen('stopped by the holder’s company and lifted by its authoriser');
 
+  // A contractor's stop is closed by nobody, and the consultant can put its own over it.
+  const handback = { handbackNote: 'Area cleared.', siteLeftSafe: true };
+  await done('holder', id, '/suspend', { reason: 'Wind rising.' });
+  await expectStatus(await act('holder', id, '/close', handback), 422, 'close a stopped permit');
+  await done('adviser', id, '/suspend', { reason: 'Stop until the wind drops.' });
+  await done('holder', id, '/readings', { kind: 'hot_work_area_cleared' });
+  await expectStatus(await act('authoriser', id, '/lift-suspension'), 403, 'contractor lifts');
+  await expectStatus(await act('holder', id, '/close', handback), 422, 'close past the stop');
+  await done('reviewer', id, '/lift-suspension');
+  seen('a stopped permit is not closed (422); the consultant’s stop over it is lifted by its side');
+
   const validTo = new Date(Date.now() + 20 * HOUR).toISOString();
   const renewal = { validTo, conditionsConfirmed: true };
+  await expectStatus(await act('issuer', id, '/renew', renewal), 422, 'nobody asked');
+  await done('holder', id, '/renewal-request', renewal);
   await expectStatus(await act('holder', id, '/renew', renewal), 403, 'holder renews');
   await done('issuer', id, '/renew', renewal);
-  seen('renewed by the issuer (the holder refused 403)');
+  seen('next period asked by the holder and approved by the issuer (the holder refused 403)');
 
   // A sent permit is a project-wide record (design 04, WSH), so that work beside it can be
   // planned. Named team lists stay with the holder (named-people privacy).
@@ -216,12 +229,18 @@ test('a_two_role_permit_needs_the_projects_limits_and_an_authoriser', async () =
     ['gas.carbon_monoxide.max', 25],
     ['gas.max_age_minutes', 60],
   ].map(([key, value]) => ({ key, value, sourceNote: 'Project HSE plan, rev 2.' }));
-  for (const party of ['holder', 'adviser', 'client', 'rival'] as const) {
+  for (const party of ['holder', 'authoriser', 'client', 'rival'] as const) {
     const got = await send(party, 'PUT', '/hse-limits', { limits });
     expect([403, 404], `${party} sets limits`).toContain(got.status());
     seen(`gas limits: ${party} refused with ${String(got.status())}`);
   }
-  await expectStatus(await send('authoriser', 'PUT', '/hse-limits', { limits }), 200, 'limits');
+  await expectStatus(await send('adviser', 'PUT', '/hse-limits', { limits }), 200, 'limits');
+  const own = (value: number) => ({
+    limits: [{ key: 'gas.flammable.max', value, sourceNote: 'Our method statement.' }],
+  });
+  await expectStatus(await send('authoriser', 'PUT', '/hse-limits/own', own(20)), 400, 'looser');
+  await expectStatus(await send('authoriser', 'PUT', '/hse-limits/own', own(5)), 200, 'stricter');
+  seen('the host’s adviser set the limits; the contractor’s looser one refused, stricter taken');
   for (const [kind, value] of [
     ['oxygen', 20.9],
     ['flammable', 0],

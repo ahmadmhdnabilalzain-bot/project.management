@@ -101,8 +101,8 @@ describe('a permit to work, from request to closing', () => {
       ['gas.max_age_minutes', 60],
     ].map(([key, value]) => ({ key, value, sourceNote: 'Project HSE plan, rev 2.' }));
     await refused(send(holder, 'PUT', '/hse-limits', { limits }), 403);
-    await refused(send(adviser, 'PUT', '/hse-limits', { limits }), 403);
-    await ok(send(authoriser, 'PUT', '/hse-limits', { limits }));
+    await refused(send(authoriser, 'PUT', '/hse-limits', { limits }), 403);
+    await ok(send(adviser, 'PUT', '/hse-limits', { limits }));
     for (const [kind, value] of [
       ['oxygen', 20.9],
       ['flammable', 0],
@@ -154,6 +154,8 @@ describe('a permit to work, from request to closing', () => {
       `update ptw_permits set valid_from = now() - interval '1 hour' where id = '${id}'`,
       `update ptw_readings set taken_at = now() - interval '2 hours' where permit_id = '${id}'`,
     );
+    await ok(act(holder, id, '/renewal-request', body));
+    expect((await read(issuer, id)).renewalRequest).toMatchObject({ validTo: next });
     await refused(act(issuer, id, '/renew', body), 422, 'reading_stale');
     await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
     await ok(act(issuer, id, '/renew', body));

@@ -17,6 +17,7 @@ import {
   permitReasonSchema,
   putPermitTeamRoute,
   putPermitTeamSchema,
+  requestPermitRenewalRoute,
   renewPermitRoute,
   renewPermitSchema,
   submitPermitRoute,
@@ -47,6 +48,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { PermitCommands } from './permit.commands.js';
 import { PermitLifecycle } from './permit.lifecycle.service.js';
+import { PermitRenewal } from './permit.renewal.service.js';
 import { PermitReads } from './permit.read.js';
 import { keyOf, PermitRequests } from './permit.requests.js';
 import { anywhereRoute } from '../hse.resource.js';
@@ -61,6 +63,7 @@ export class PermitController {
   constructor(
     @Inject(PermitService) private readonly service: PermitService,
     @Inject(PermitLifecycle) private readonly lifecycle: PermitLifecycle,
+    @Inject(PermitRenewal) private readonly renewal: PermitRenewal,
     @Inject(PermitReads) private readonly reads: PermitReads,
     @Inject(PermitCommands) private readonly commands: PermitCommands,
     @Inject(PermitRequests) private readonly requests: PermitRequests,
@@ -224,6 +227,21 @@ export class PermitController {
     );
   }
 
+  @Route(requestPermitRenewalRoute)
+  @RequirePermission('ptw:edit', anywhereRoute('ptw:edit'))
+  requestRenewal(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('permitId', idPipe) permitId: string,
+    @Body(new ZodValidationPipe(renewPermitSchema)) body: RenewPermit,
+  ): Promise<PermitDetail> {
+    const at = { request, reply, projectId, permitId };
+    return this.requests.command(at, requestPermitRenewalRoute.path, body, (tx, change) =>
+      this.renewal.request(tx, change, body),
+    );
+  }
+
   @Route(renewPermitRoute)
   @RequirePermission('ptw:renew', anywhereRoute('ptw:renew'))
   renew(
@@ -235,7 +253,7 @@ export class PermitController {
   ): Promise<PermitDetail> {
     const at = { request, reply, projectId, permitId };
     return this.requests.command(at, renewPermitRoute.path, body, (tx, change) =>
-      this.lifecycle.renew(tx, change, body),
+      this.renewal.approve(tx, change, body),
     );
   }
 

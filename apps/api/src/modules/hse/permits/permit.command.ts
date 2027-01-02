@@ -1,0 +1,66 @@
+/**
+ * What every command on a permit does first: lock it, check who asks and what they read, and only
+ * then ask the clock. Nothing is done to a permit that ended.
+ */
+import type { PtwStatus } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
+import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../../platform/events/clock.js';
+import { may } from '../hse.access.js';
+import { pastValidity, permitForbidden } from './permit.errors.js';
+import { type PermitReads, statusOf } from './permit.read.js';
+import type { StoredPermit } from './permit.repository.js';
+import type { Change } from './permit.service.js';
+
+export interface CommandDependencies {
+  readonly reads: PermitReads;
+  readonly clock: Clock;
+}
+
+export interface HeldPermit {
+  readonly permit: StoredPermit;
+  readonly now: Date;
+  readonly status: PtwStatus;
+}
+
+/**
+ * The statuses a permit can be stopped in, and closed from (design §3.1). A stopped permit is not
+ * closed: the stop is lifted first, by whoever may lift it.
+ */
+export const WORKING: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due']);
+
+/** A stop, an approval and closing all answer or void what was asked for. */
+export const NO_RENEWAL_REQUEST = {
+  renewalRequestedTo: null,
+  renewalRequestedBy: null,
+  renewalRequestedAt: null,
+} as const;
+
+export async function heldPermit(
+  { reads, clock }: CommandDependencies,
+  tx: TenantTransaction,
+  { caller, id, expectedRowVersion }: Change,
+  permission: Permission,
+): Promise<HeldPermit> {
+  const permit = await reads.visible(tx, caller, id, { lock: true });
+  if (!may(caller.principal, caller.projectId, permission, permit)) throw permitForbidden();
+  assertRowVersionMatches(expectedRowVersion, permit.rowVersion);
+  // Read after the lock: a wait does not carry a command past the end.
+  const now = clock.now();
+  const status = statusOf(permit, now);
+  if (status === 'expired' || status === 'closed') throw pastValidity();
+  return { permit, now, status };
+}
+
+/** The same, for a command only the permit's own company gives. */
+export async function ownPermit(
+  deps: CommandDependencies,
+  tx: TenantTransaction,
+  change: Change,
+  permission: Permission,
+): Promise<HeldPermit> {
+  const held = await heldPermit(deps, tx, change, permission);
+  if (held.permit.ownerOrgId !== change.caller.principal.orgId) throw permitForbidden();
+  return held;
+}

@@ -238,6 +238,34 @@ export async function asTime(...statements: string[]): Promise<void> {
   }
 }
 
+/**
+ * Keeps a transaction open after its statements, so that a command sent now has to wait for the
+ * locks they took. The returned function commits.
+ */
+export async function holding(...statements: string[]): Promise<() => Promise<void>> {
+  const client = await fixture.adminPool.connect();
+  await client.query('begin');
+  for (const statement of statements) await client.query(statement);
+  return async () => {
+    try {
+      await client.query('commit');
+    } finally {
+      client.release();
+    }
+  };
+}
+
+/** Resolves once a command waits for a lock; fails the test if none ever does. */
+export async function aCommandWaits(): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        (await run('select count(*)::int as n from pg_locks where not granted')).rows[0] as object,
+      { timeout: 5_000 },
+    )
+    .not.toEqual({ n: 0 });
+}
+
 // The ids come from the API, so they are safe to put into the text.
 export const endNow = (id: string) =>
   asTime(`update ptw_permits set valid_from = now() - interval '9 hours',
@@ -265,6 +293,9 @@ export function usePermitWorld(): void {
     issuer = await colleague(holder, 'permit_issuer');
     authoriser = await colleague(holder, 'permit_authoriser');
     adviser = await company('lead_consultant', 'consultant_hse_adviser');
+    // The consultant hosts this project: its safety role sets the gas limits.
+    // The database fixes the mark when the participant is created, so it is written past that.
+    await asTime(`update participants set is_host = true where id = '${adviser.participantId}'`);
     developer = await company('developer', 'developer_representative');
     rival = await company('enabling_contractor', 'hse_officer');
     // A key of this run's own, for the records that are stored sealed.

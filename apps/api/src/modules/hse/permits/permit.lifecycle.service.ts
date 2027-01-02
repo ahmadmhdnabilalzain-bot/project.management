@@ -9,20 +9,15 @@ import {
   type ClosePermit,
   type PtwStatus,
   type PtwTypeKey,
-  type RenewPermit,
   type SubmitPermit,
 } from '@pm/contracts';
-import type { Permission } from '@pm/policy';
-import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
-import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
-import { leadTimeMet, validityAllowed } from './domain/lifecycle.js';
-import { may } from '../hse.access.js';
+import { leadTimeMet } from './domain/lifecycle.js';
 import { ensurePermitChain, PTW_TEMPLATE_KEY } from './permit.chain.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import {
@@ -31,15 +26,13 @@ import {
   notEditable,
   notIssued,
   notPendingChecks,
-  notRenewalDue,
   notSuspended,
-  pastValidity,
   permitForbidden,
   referenceInvalid,
-  validityExceeded,
 } from './permit.errors.js';
-import { mayLift } from './domain/parties.js';
-import { type Caller, type PermitReads, statusOf } from './permit.read.js';
+import { mayLift, mayTakeOverStop } from './domain/parties.js';
+import { heldPermit, NO_RENEWAL_REQUEST, ownPermit, WORKING } from './permit.command.js';
+import { type Caller, type PermitReads } from './permit.read.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
 import { PERMIT_RECORD_TYPE, type PermitTransitions } from './permit.transitions.js';
@@ -59,15 +52,11 @@ export interface ActingChange extends Change {
   readonly actor: ActorContext;
 }
 
-/** The statuses a permit can be stopped in, and closed from. */
-const WORKING: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due']);
-const CLOSABLE: ReadonlySet<PtwStatus> = new Set(['active', 'renewal_due', 'suspended']);
-
 export class PermitLifecycle {
   constructor(private readonly deps: LifecycleDependencies) {}
 
   async submit(tx: TenantTransaction, change: ActingChange, input: SubmitPermit): Promise<void> {
-    const { permit, now } = await this.own(tx, change, 'ptw:submit');
+    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:submit');
     if (permit.status !== 'requested' && permit.status !== 'rejected') throw notEditable();
     const type = PTW_TYPES[permit.typeKey as PtwTypeKey];
     if (!leadTimeMet(type.leadDays, permit.validFrom, now)) throw leadTimeNotMet();
@@ -98,7 +87,7 @@ export class PermitLifecycle {
     change: Change,
     input: AcknowledgeConflict,
   ): Promise<void> {
-    const { permit, now } = await this.own(tx, change, 'ptw:issue');
+    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:issue');
     if (permit.status === 'requested' || permit.status === 'rejected') throw notPendingChecks();
     const { userId } = change.caller.principal;
     if (userId === permit.holderUserId || userId === permit.createdBy) throw permitForbidden();
@@ -124,7 +113,7 @@ export class PermitLifecycle {
 
   /** The holder takes the issued permit, and work may start in its window. */
   async accept(tx: TenantTransaction, change: Change): Promise<void> {
-    const { permit, now } = await this.own(tx, change, 'ptw:edit');
+    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:edit');
     const type = PTW_TYPES[permit.typeKey as PtwTypeKey];
     if (permit.status !== (type.twoRole ? 'authorised' : 'issued')) throw notIssued();
     const { userId } = change.caller.principal;
@@ -142,41 +131,15 @@ export class PermitLifecycle {
     });
   }
 
-  /** The next period, asked each day in the last hours of the running one. */
-  async renew(tx: TenantTransaction, change: Change, input: RenewPermit): Promise<void> {
-    const { permit, now, status } = await this.own(tx, change, 'ptw:renew');
-    if (status !== 'renewal_due') throw notRenewalDue();
-    const { userId } = change.caller.principal;
-    if (userId === permit.holderUserId) throw permitForbidden();
-    const validTo = new Date(input.validTo);
-    if (!validityAllowed(permit.validTo, validTo)) throw validityExceeded();
-    const today = dubaiDateOf(now);
-    const renewals = await this.deps.repository.renewals(tx, permit.id);
-    if (renewals.some((renewal) => renewal.renewalDate === today)) throw notRenewalDue();
-    await this.deps.evaluation.require(tx, { ...permit, validTo }, 'renew', now);
-    await this.deps.repository.addRenewal(tx, {
-      tenantId: permit.tenantId,
-      projectId: permit.projectId,
-      permitId: permit.id,
-      renewalDate: today,
-      periodStart: permit.validTo,
-      validTo,
-      renewedBy: userId,
-      renewedAt: now,
-    });
-    await this.deps.transitions.move(tx, permit, {
-      to: 'active',
-      cause: { kind: 'user', userId },
-      at: now,
-      action: 'ptw.renewed',
-      changes: { validTo },
-    });
-  }
-
-  /** Stops the work at once. Any company with the right may, not only the permit's. */
+  /**
+   * Stops the work at once. Any company with the right may, not only the permit's. On work that a
+   * contractor stopped, the client side or a consultant puts its own stop (`mayTakeOverStop`).
+   */
   async suspend(tx: TenantTransaction, change: Change, reason: string): Promise<void> {
-    const { permit, now, status } = await this.permitted(tx, change, 'ptw:suspend');
-    if (!WORKING.has(status)) throw notActive();
+    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend');
+    if (!WORKING.has(status) && !(await this.takesOver(tx, change.caller, permit, status))) {
+      throw notActive();
+    }
     this.deps.moneyGuard.checkAll({ reason });
     const { userId } = change.caller.principal;
     await this.deps.transitions.move(tx, permit, {
@@ -189,8 +152,21 @@ export class PermitLifecycle {
         suspendedBy: userId,
         suspendedOrgId: change.caller.principal.orgId,
         suspendedAt: now,
+        ...NO_RENEWAL_REQUEST,
       },
     });
+  }
+
+  private async takesOver(
+    tx: TenantTransaction,
+    { principal }: Caller,
+    permit: StoredPermit,
+    status: PtwStatus,
+  ): Promise<boolean> {
+    if (status !== 'suspended') return false;
+    const stopper = permit.suspendedOrgId ?? permit.ownerOrgId;
+    const appointments = await this.deps.repository.appointments(tx, permit.projectId, stopper);
+    return mayTakeOverStop(principal, stopper, appointments);
   }
 
   /**
@@ -198,7 +174,7 @@ export class PermitLifecycle {
    * stopped it, and only if the checks still pass.
    */
   async lift(tx: TenantTransaction, change: Change): Promise<void> {
-    const { permit, now, status } = await this.permitted(tx, change, 'ptw:suspend');
+    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend');
     if (status !== 'suspended') throw notSuspended();
     const { userId } = change.caller.principal;
     if (userId === permit.suspendedBy) throw permitForbidden();
@@ -222,8 +198,8 @@ export class PermitLifecycle {
 
   /** The work is done and the place is handed back safe. */
   async close(tx: TenantTransaction, change: Change, input: ClosePermit): Promise<void> {
-    const { permit, now, status } = await this.own(tx, change, 'ptw:close');
-    if (!CLOSABLE.has(status)) throw notActive();
+    const { permit, now, status } = await ownPermit(this.deps, tx, change, 'ptw:close');
+    if (!WORKING.has(status)) throw notActive();
     this.deps.moneyGuard.checkAll({ handbackNote: input.handbackNote });
     const { userId } = change.caller.principal;
     await this.deps.transitions.move(tx, permit, {
@@ -231,30 +207,13 @@ export class PermitLifecycle {
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.closed',
-      changes: { handbackNote: input.handbackNote, closedBy: userId, closedAt: now },
+      changes: {
+        handbackNote: input.handbackNote,
+        closedBy: userId,
+        closedAt: now,
+        ...NO_RENEWAL_REQUEST,
+      },
     });
-  }
-
-  private async permitted(
-    tx: TenantTransaction,
-    { caller, id, expectedRowVersion }: Change,
-    permission: Permission,
-  ): Promise<{ permit: StoredPermit; now: Date; status: PtwStatus }> {
-    const permit = await this.deps.reads.visible(tx, caller, id, { lock: true });
-    if (!may(caller.principal, caller.projectId, permission, permit)) throw permitForbidden();
-    assertRowVersionMatches(expectedRowVersion, permit.rowVersion);
-    // Read after the lock: a wait does not carry a command past the end.
-    const now = this.deps.clock.now();
-    const status = statusOf(permit, now);
-    if (status === 'expired' || status === 'closed') throw pastValidity();
-    return { permit, now, status };
-  }
-
-  /** The same, for a command only the permit's own company gives. */
-  private async own(tx: TenantTransaction, change: Change, permission: Permission) {
-    const held = await this.permitted(tx, change, permission);
-    if (held.permit.ownerOrgId !== change.caller.principal.orgId) throw permitForbidden();
-    return held;
   }
 
   /** The first send starts an instance; after a rejection the same one opens its next cycle. */

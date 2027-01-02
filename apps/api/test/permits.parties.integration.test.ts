@@ -1,5 +1,5 @@
 /** What each party sees of a permit and what each is refused (M08-1a), with real sessions. */
-import { permitDetailSchema, type PermitDetail } from '@pm/contracts';
+import { permitDetailSchema, type PermitDetail, hseLimitListSchema } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,11 +8,13 @@ import {
   asked,
   colleague,
   company,
+  authoriser,
   developer,
   get,
   holder,
   issuer,
   member,
+  newPlace,
   ok,
   prepared,
   refused,
@@ -22,9 +24,18 @@ import {
   send,
   submit,
   usePermitWorld,
+  active,
+  read,
 } from './support/permit-world.js';
 
 usePermitWorld();
+
+/** The path of a place of the project that exists, to limit a person to it. */
+async function placePath(): Promise<string> {
+  const id = await newPlace();
+  const { rows } = await run('select path from location_nodes where id = $1', [id]);
+  return (rows[0] as { path: string }).path;
+}
 
 describe('what each party is refused', () => {
   it('keeps a draft to its company and shows a sent permit without its team', async () => {
@@ -67,22 +78,46 @@ describe('what each party is refused', () => {
     expect(listed.body).not.toContain(id);
   });
 
-  it('lets only the main contractor, for the whole project, set the gas limits', async () => {
+  it('lets the host’s safety role set the project’s gas limits, and no contractor', async () => {
     const limits = [{ key: 'gas.flammable.max', value: 100, sourceNote: 'Loosened.' }];
+    const other = await company('enabling_contractor', 'permit_authoriser');
+    for (const person of [holder, authoriser, other, developer]) {
+      await refused(send(person, 'PUT', '/hse-limits', { limits }), 403);
+    }
+    const { rows } = await run('select value from project_hse_limits where value = 100');
+    expect(rows).toEqual([]);
+  });
+
+  it('lets a contractor only tighten a limit, and only for its own permits', async () => {
+    const limit = (key: string, value: number) => ({ key, value, sourceNote: 'Method.' });
+    const project = [limit('gas.flammable.max', 10), limit('gas.oxygen.min', 19.5)];
+    await ok(send(adviser, 'PUT', '/hse-limits', { limits: project }));
+    const own = (person: typeof holder, ...limits: object[]) =>
+      send(person, 'PUT', '/hse-limits/own', { limits });
+
+    for (const looser of [limit('gas.flammable.max', 11), limit('gas.oxygen.min', 19)]) {
+      await refused(own(authoriser, looser), 400);
+    }
+    // The project has none to be stricter than.
+    await refused(own(authoriser, limit('gas.carbon_monoxide.max', 20)), 400);
+    await ok(own(authoriser, limit('gas.flammable.max', 5), limit('gas.oxygen.min', 20)));
     const narrowed = await colleague(holder, 'permit_authoriser');
     await run(
       `update project_member_roles set abac_conditions = $2 where project_member_id in
          (select id from project_members where user_id = $1)`,
-      [narrowed.userId, { disciplines: 'all', locations: [`/B-none`] }],
+      [narrowed.userId, { disciplines: 'all', locations: [await placePath()] }],
     );
-    const other = await company('enabling_contractor', 'permit_authoriser');
-    // A role limited to some places may be told there is no such thing: both are refusals.
-    for (const person of [narrowed, other]) {
-      const got = await send(person, 'PUT', '/hse-limits', { limits });
+    // A client side company that was given the role is still not a contractor.
+    const client = await company('developer', 'permit_authoriser');
+    for (const person of [narrowed, client, developer, adviser]) {
+      const got = await own(person, limit('gas.flammable.max', 1));
       expect([403, 404], got.body).toContain(got.statusCode);
     }
-    const { rows } = await run('select value from project_hse_limits where value = 100');
-    expect(rows).toEqual([]);
+
+    const read = async (person: typeof holder) =>
+      hseLimitListSchema.parse((await get(person, '/hse-limits')).json()).items;
+    expect(await read(authoriser)).toHaveLength(4);
+    expect((await read(rival)).map((one) => one.own)).toEqual([false, false]);
   });
 
   it('takes no team member from another company and no price in words', async () => {
@@ -112,5 +147,38 @@ describe('what each party is refused', () => {
       send(holder, 'POST', '/permits', { ...body, description: 'Other.' }, undefined, key),
       422,
     );
+  });
+
+  it('judges a reading and the checks by the company’s stricter limit', async () => {
+    const project = [
+      { key: 'gas.oxygen.min', value: 19.5, sourceNote: 'Plan.' },
+      { key: 'gas.oxygen.max', value: 23.5, sourceNote: 'Plan.' },
+      { key: 'gas.flammable.max', value: 10, sourceNote: 'Plan.' },
+      { key: 'gas.hydrogen_sulphide.max', value: 5, sourceNote: 'Plan.' },
+      { key: 'gas.carbon_monoxide.max', value: 25, sourceNote: 'Plan.' },
+      { key: 'gas.max_age_minutes', value: 60, sourceNote: 'Plan.' },
+    ];
+    await ok(send(adviser, 'PUT', '/hse-limits', { limits: project }));
+    const id = await asked({ type: 'confined_space' });
+    const values = { oxygen: 20.9, flammable: 4, hydrogen_sulphide: 0, carbon_monoxide: 0 };
+    const measure = async (kind: string, value: number) => {
+      await ok(act(holder, id, '/readings', { kind, value }));
+    };
+    for (const [kind, value] of Object.entries(values)) await measure(kind, value);
+    // Tightened after the gas was measured: the checks judge again.
+    const strict = [{ key: 'gas.flammable.max', value: 2, sourceNote: 'Our method.' }];
+    await ok(send(authoriser, 'PUT', '/hse-limits/own', { limits: strict }));
+    // Judged again at the checks, whatever the stored mark says.
+    await refused(submit(id), 422, 'reading_over_limit');
+    // And a new reading is marked by the company’s limit as it is taken.
+    await measure('flammable', 4);
+    const { readings } = await read(holder, id);
+    expect(readings.filter((one) => one.kind === 'flammable').at(-1)?.withinLimit).toBe(false);
+  });
+
+  it('keeps a contractor from taking over another contractor’s stop', async () => {
+    const id = await active();
+    await ok(act(holder, id, '/suspend', { reason: 'Unsafe.' }));
+    await refused(act(rival, id, '/suspend', { reason: 'Ours now.' }), 422, 'PTW_NOT_ACTIVE');
   });
 });

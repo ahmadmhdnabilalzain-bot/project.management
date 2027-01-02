@@ -17,6 +17,7 @@ import {
   file,
   get,
   holder,
+  issuer,
   ok,
   prepared,
   PROJECT,
@@ -81,6 +82,51 @@ describe('who lifts a stop', () => {
     await run(`update participants set status = 'suspended' where id = $1`, [
       leaving.participantId,
     ]);
+    await refused(lift(authoriser, id), 403);
+    await ok(lift(adviser, id));
+  });
+});
+
+describe('what a stop holds back', () => {
+  const HANDBACK = { siteLeftSafe: true, handbackNote: 'Area handed back.' };
+
+  it('is not got round by closing the permit, in the service or the database', async () => {
+    const id = await active();
+    await ok(act(adviser, id, '/suspend', STOP));
+
+    for (const person of [holder, issuer]) {
+      await refused(act(person, id, '/close', HANDBACK), 422, 'PTW_NOT_ACTIVE');
+    }
+    await expect(
+      appDatabase()
+        .withScope(
+          { tenantId: TENANT, projectId: PROJECT, partyOrgId: holder.organisationId },
+          (tx) =>
+            tx.execute(`update ptw_permits set status = 'closed' where id = '${id}'` as never),
+        )
+        .catch(causeOf),
+    ).resolves.toContain('a stopped permit is not closed');
+  });
+
+  it('lets a consultant put its own stop on a contractor’s, which then only its side lifts', async () => {
+    const id = await active();
+    await ok(act(holder, id, '/suspend', STOP));
+    await ok(act(adviser, id, '/suspend', { reason: 'The guard is missing.' }));
+
+    await refused(lift(authoriser, id), 403);
+    await expect(liftInDatabase(holder.organisationId, id).catch(causeOf)).resolves.toContain(
+      'does not lift that stop',
+    );
+    // Neither a contractor nor a second consultant takes it back.
+    await refused(act(issuer, id, '/suspend', STOP), 422, 'PTW_NOT_ACTIVE');
+    const other = await company('mep_consultant', 'consultant_hse_adviser');
+    await refused(act(other, id, '/suspend', STOP), 422, 'PTW_NOT_ACTIVE');
+    await ok(lift(await colleague(adviser, 'consultant_hse_adviser'), id));
+  });
+
+  it('lets a second contractor stop another’s work, lifted by its side or a consultant', async () => {
+    const id = await active();
+    await ok(act(rival, id, '/suspend', { reason: 'Sparks over our crew.' }));
     await refused(lift(authoriser, id), 403);
     await ok(lift(adviser, id));
   });

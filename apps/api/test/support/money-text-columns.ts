@@ -14,6 +14,36 @@ export type TextColumnDeclaration =
 
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
+  'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'closeout_item.category': { notFreeText: 'CHECK list' },
+  'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
+  'closeout_item.not_applicable_reason': {
+    guardedBy: 'CloseoutItemService.setApplicability: MoneyGuard.checkAll',
+  },
+  'closeout_item.ref': { notFreeText: 'issued by NumberingService' },
+  'closeout_item.standard_key': { notFreeText: 'a key of the standard list in code' },
+  'closeout_item.status': { notFreeText: 'CHECK list' },
+  'closeout_item.system_label': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_ar': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item.title_en': {
+    guardedBy: 'CloseoutItemService.create and update: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.manifest_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'closeout_item_round.note': {
+    guardedBy: 'CloseoutSubmissionService.submit: MoneyGuard.checkAll',
+  },
+  'closeout_item_round.outcome': { notFreeText: 'CHECK list' },
+  'closeout_item_round_file.name': {
+    notFreeText: 'copied from a guarded file name, or a drawing number and revision',
+  },
+  'handover_attestation.kind': { notFreeText: 'CHECK list' },
+  'handover_attestation.reason': {
+    guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
+  },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'blocker_updates.kind': { notFreeText: 'CHECK list' },
@@ -180,11 +210,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'ptw_checks.detail': { notFreeText: 'A closed list of the server checks.' },
   'ptw_checks.phase': { notFreeText: 'A closed list (CHECK constraint).' },
   'ptw_conflict_acks.reason': {
-    guardedBy: 'PermitLifecycleService.acknowledge: MoneyGuard.checkAll',
+    guardedBy: 'PermitLifecycle.acknowledge: MoneyGuard.checkAll',
   },
   'ptw_permits.description': { guardedBy: 'PermitService create and edit: MoneyGuard.checkAll' },
   'ptw_permits.files': { notFreeText: 'File roles of a closed list and attachment ids.' },
-  'ptw_permits.handback_note': { guardedBy: 'PermitLifecycleService.close: MoneyGuard.checkAll' },
+  'ptw_permits.handback_note': { guardedBy: 'PermitLifecycle.close: MoneyGuard.checkAll' },
   'ptw_permits.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'ptw_permits.ref': { notFreeText: 'A number the numbering service made.' },
   'ptw_permits.rejected_reason': {
@@ -192,7 +222,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'ptw_permits.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'ptw_permits.suspended_reason': {
-    guardedBy: 'PermitLifecycleService.suspend: MoneyGuard.checkAll',
+    guardedBy: 'PermitLifecycle.suspend: MoneyGuard.checkAll',
   },
   'ptw_permits.team_roles': { notFreeText: 'Team roles of a closed list.' },
   'ptw_permits.type_key': { notFreeText: 'A closed list (CHECK constraint).' },

@@ -24,6 +24,7 @@ import { PermitCommands } from './permits/permit.commands.js';
 import { PermitController } from './permits/permit.controller.js';
 import { PermitEvaluation } from './permits/permit.evaluation.js';
 import { PermitLifecycle } from './permits/permit.lifecycle.service.js';
+import { PermitRenewal } from './permits/permit.renewal.service.js';
 import { permitRegistration } from './permits/permit.parts.js';
 import { PermitReads } from './permits/permit.read.js';
 import { PermitRepository } from './permits/permit.repository.js';
@@ -145,6 +146,25 @@ import { PermitWorkflow } from './permits/permit.workflow.js';
           transitions,
           engine,
           moneyGuard,
+          audit,
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: PermitRenewal,
+      inject: [PermitRepository, PermitReads, PermitEvaluation, PermitTransitions, AuditWriter],
+      useFactory: (
+        repository: PermitRepository,
+        reads: PermitReads,
+        evaluation: PermitEvaluation,
+        transitions: PermitTransitions,
+        audit: AuditWriter,
+      ) =>
+        new PermitRenewal({
+          repository,
+          reads,
+          evaluation,
+          transitions,
           audit,
           clock: systemClock,
         }),

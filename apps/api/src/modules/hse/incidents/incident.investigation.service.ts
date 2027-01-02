@@ -155,6 +155,8 @@ export class IncidentInvestigationService {
       status: 'submitted',
       submittedAt: this.deps.clock.now(),
       submittedBy: principal.userId,
+      // Kept for good: a return and a reopening both write `submittedBy` again.
+      contributorIds: [...new Set([...investigation.contributorIds, principal.userId])],
       returnedReason: null,
     });
     await this.record(tx, principal, 'incident.investigation_submitted', command.incidentId);

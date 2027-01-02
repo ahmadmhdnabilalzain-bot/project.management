@@ -83,9 +83,16 @@ const WITHHELD = {
   conflicts: [],
   history: [],
   suspendedReason: null,
+  renewalRequest: null,
   rejectedReason: null,
   openStep: null,
 } satisfies Partial<PermitDetail>;
+
+function renewalRequestOf(permit: StoredPermit): PermitDetail['renewalRequest'] {
+  const { renewalRequestedTo: to, renewalRequestedBy: by, renewalRequestedAt: at } = permit;
+  if (to === null || by === null || at === null) return null;
+  return { validTo: to.toISOString(), requestedBy: by, at: at.toISOString() };
+}
 
 export interface ReadDependencies {
   readonly repository: PermitRepository;
@@ -206,6 +213,7 @@ export class PermitReads {
       })),
       twoRole,
       suspendedReason: permit.suspendedReason,
+      renewalRequest: over ? null : renewalRequestOf(permit),
       rejectedReason: permit.rejectedReason,
       openStep,
     };

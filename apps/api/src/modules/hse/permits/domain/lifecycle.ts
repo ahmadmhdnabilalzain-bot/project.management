@@ -35,6 +35,10 @@ export function usableNow(
 export const validityAllowed = (from: Date, to: Date): boolean =>
   to > from && to.getTime() - from.getTime() <= PTW_MAX_VALID_HOURS * HOUR;
 
+/** Renewals do not stretch a permit past the longest time of its kind. */
+export const withinTotal = (validFrom: Date, validTo: Date, maxTotalDays: number): boolean =>
+  validTo.getTime() - validFrom.getTime() <= maxTotalDays * 24 * HOUR;
+
 export const leadTimeMet = (leadDays: number, validFrom: Date, now: Date): boolean =>
   dubaiDateOf(validFrom) >= addDays(dubaiDateOf(now), leadDays);
 

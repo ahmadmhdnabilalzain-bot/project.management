@@ -10,8 +10,11 @@ INSERT INTO projects (id, tenant_id, name, code) VALUES
   ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001',
    'Harbour Tower', 'HT1');
 
-INSERT INTO participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
-SELECT tenant_id, '20000000-0000-4000-8000-000000000003', id, party_types[1], 'active', 'user'
+-- The consultant hosts this project: its safety role sets the gas limits.
+INSERT INTO participants
+  (tenant_id, project_id, organisation_id, party_type, status, access_mode, is_host)
+SELECT tenant_id, '20000000-0000-4000-8000-000000000003', id, party_types[1], 'active', 'user',
+       id = '30000000-0000-4000-8000-000000000002'
   FROM organisations
  WHERE id IN ('30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002',
               '30000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000004');

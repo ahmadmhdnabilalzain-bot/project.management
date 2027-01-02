@@ -8,6 +8,8 @@ export const HSE_PROBLEM_CODES = {
   ptwNotPendingChecks: 'PTW_NOT_PENDING_CHECKS',
   ptwValidityExceeded: 'PTW_VALIDITY_EXCEEDED',
   ptwNotRenewalDue: 'PTW_NOT_RENEWAL_DUE',
+  ptwTotalValidityExceeded: 'PTW_TOTAL_VALIDITY_EXCEEDED',
+  ptwRenewalNotRequested: 'PTW_RENEWAL_NOT_REQUESTED',
   ptwPastValidity: 'PTW_PAST_VALIDITY',
   ptwNotIssued: 'PTW_NOT_ISSUED',
   ptwNotActive: 'PTW_NOT_ACTIVE',

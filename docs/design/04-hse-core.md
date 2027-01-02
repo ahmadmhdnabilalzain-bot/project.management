@@ -281,6 +281,25 @@ The refusal is `403 FORBIDDEN`, audited as `hse.sod_refused` with the rule key a
 
 Every module command (suspend, lift, close, weather stop, accept, renew) and the expiry sweep takes `SELECT ... FOR UPDATE` on the **permit row first**, then the workflow instance (through the module's `lockRecord` hook, ADR-0014 D8 lock order), and **re-checks the status after the lock**, so a decision that lost a race gets its own `422` code and not a silent success. The sweep locks one permit at a time in `id` order and skips a row it cannot lock without waiting. Race tests in H3: suspend against authorise, expiry against renew, weather stop against accept, and two renewals on the same business day. Exactly one wins in each, and the loser gets `PTW_NOT_ACTIVE`, `PTW_NOT_ISSUED` or `STEP_NOT_OPEN` as the case is.
 
+#### 3.1.3 As built in M08-1a (rulings of the review)
+
+Where this differs from the tables above, this section holds.
+
+- **Stops.** A stopped permit is not closed. The consultant or the client side may put their own stop
+  on one a contractor stopped, and then only that side lifts it. Another contractor may stop a
+  contractor's permit, and the stopping company or a consultant lifts it. A consultant's stop lapses
+  when the permit ends, as every stopped permit expires.
+- **Renewal** takes two people and needs no engine step in this slice: the holder's side asks for the
+  period (`POST …/renewal-request`, `ptw:edit`), and a person who neither asked nor holds the permit
+  approves the same period (`POST …/renew`, `ptw:renew`).
+- **Longest life.** Each type has `maxTotalDays`, 7 for all six, counted from `valid_from`. This is a
+  product default, not a legal value. After it a new permit is asked for
+  (`PTW_TOTAL_VALIDITY_EXCEEDED`).
+- **Gas limits.** The project's limits are set by the safety role (`ptw:suspend`, whole project) of a
+  company that hosts the project (`PUT …/hse-limits`). A contractor's authoriser may set only
+  stricter ones, for that company's own permits (`PUT …/hse-limits/own`). Readings and checks use the
+  stricter of the two.
+
 ### 3.2 Toolbox talk
 
 | Transition | Permission | Scope | Rule |

@@ -116,7 +116,13 @@ export type PutHseLimits = z.infer<typeof putHseLimitsSchema>;
 
 export const hseLimitListSchema = z.object({
   items: z.array(
-    z.object({ key: z.enum(HSE_LIMIT_KEYS), value: z.number(), sourceNote: z.string() }),
+    z.object({
+      key: z.enum(HSE_LIMIT_KEYS),
+      value: z.number(),
+      sourceNote: z.string(),
+      /** The caller’s company’s stricter limit; otherwise the project’s. */
+      own: z.boolean(),
+    }),
   ),
 });
 export type HseLimitList = z.infer<typeof hseLimitListSchema>;
@@ -215,6 +221,8 @@ export const permitDetailSchema = permitSummarySchema.extend({
     }),
   ),
   suspendedReason: z.string().nullable(),
+  /** The next period somebody asked for and nobody has approved yet. */
+  renewalRequest: z.object({ validTo: instant, requestedBy: z.uuid(), at: instant }).nullable(),
   rejectedReason: z.string().nullable(),
   /** The step to issue or authorise, for whoever may decide it. */
   openStep: z
@@ -331,11 +339,17 @@ export const acceptPermitRoute = change(
   '/accept',
   `The holder accepts the conditions and work starts. ${POSTS}`,
 );
+export const requestPermitRenewalRoute = change(
+  'requestPermitRenewal',
+  'post',
+  '/renewal-request',
+  `Ask for the next period. A second person approves it. ${POSTS}`,
+);
 export const renewPermitRoute = change(
   'renewPermit',
   'post',
   '/renew',
-  `Extend before the end, after the checks run again. ${POSTS}`,
+  `Approve the period asked for, before the end, after the checks run again. ${POSTS}`,
 );
 export const suspendPermitRoute = change(
   'suspendPermit',
@@ -367,7 +381,7 @@ export const listHseLimitsRoute = defineRoute({
   operationId: 'listHseLimits',
   method: 'get',
   path: `${PROJECT}/hse-limits`,
-  summary: 'The gas limits this project has set.',
+  summary: 'The gas limits of the project, and the stricter ones of the caller’s company.',
   tags,
   responses: limits,
 });
@@ -375,7 +389,15 @@ export const putHseLimitsRoute = defineRoute({
   operationId: 'putHseLimits',
   method: 'put',
   path: `${PROJECT}/hse-limits`,
-  summary: 'Set gas limits, each with where it comes from.',
+  summary: 'The project’s limits, set by the host’s safety role.',
+  tags,
+  responses: limits,
+});
+export const putOwnHseLimitsRoute = defineRoute({
+  operationId: 'putOwnHseLimits',
+  method: 'put',
+  path: `${PROJECT}/hse-limits/own`,
+  summary: 'A contractor’s stricter limits for its own permits.',
   tags,
   responses: limits,
 });
@@ -390,10 +412,12 @@ export const PERMIT_ROUTES = [
   submitPermitRoute,
   acknowledgeConflictRoute,
   acceptPermitRoute,
+  requestPermitRenewalRoute,
   renewPermitRoute,
   suspendPermitRoute,
   liftPermitSuspensionRoute,
   closePermitRoute,
   listHseLimitsRoute,
   putHseLimitsRoute,
+  putOwnHseLimitsRoute,
 ] as const;
