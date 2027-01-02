@@ -30,7 +30,7 @@ describe('whether a widget exists for the caller', () => {
   });
 
   it('is gone when its module is switched off, whatever the role holds', () => {
-    const off = switchesWithOff('document-control', 'quality');
+    const off = switchesWithOff('document-control', 'quality', 'tendering');
 
     expect(mayOpen(widget('W06'), viewer('developer', ['submittal:view']), off)).toBe(false);
   });
