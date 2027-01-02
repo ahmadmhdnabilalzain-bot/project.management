@@ -1,6 +1,7 @@
 import { widget } from './catalogue-builder.js';
 import { blockersWidgetSchema, meetingsWidgetSchema } from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
+import { alertsWidgetSchema, handoverWidgetSchema } from './progress-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
 import { workListWidgetSchema } from './work-widgets.js';
 
@@ -147,6 +148,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
       en: 'Handover countdown and timeline adherence',
       ar: 'العد التنازلي للتسليم والالتزام بالجدول الزمني',
     },
+    { version: 2, schema: handoverWidgetSchema },
   ),
   widget(
     'W37',
@@ -158,6 +160,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['progress:view'] },
     { module: 'progress', port: 'ProgressAlerts' },
     { en: 'Delay and progress alerts', ar: 'تنبيهات التأخير والتقدم' },
+    { version: 2, schema: alertsWidgetSchema },
   ),
   widget(
     'W38',
