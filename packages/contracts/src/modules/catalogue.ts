@@ -96,6 +96,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
     recordTypes: [
+      'distribution_list',
       'drawing',
       'drawing_revision',
       'instruction_ai',
@@ -112,6 +113,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  exports: core('Platform: every list is exported through it.'),
   forms: {
     kind: 'switchable',
     requires: [],

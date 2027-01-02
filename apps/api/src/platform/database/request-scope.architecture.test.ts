@@ -108,6 +108,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/sends/send.service.ts',
   // Erasure of retired contacts, one company at a time.
   'modules/document-control/sends/contact-erasure.ts',
+  // Limits of exports: the company's other projects, each counted in that company's scope.
+  'modules/exports/export.limits.ts',
+  // Cleanup of exports, one company at a time.
+  'modules/exports/export.cleanup.ts',
   // The handover marker, in the scope of the company the send acts as.
   'modules/document-control/sends/send.consumer.ts',
   // Closing out review points: the scope of the route, as markup takes it.
@@ -212,7 +216,13 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/rfis/rfi.attachments.ts',
   'modules/document-control/rfis/rfi.describe.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
+  // The register as the screen and its export read it: tenant, project and the caller's company.
+  'modules/document-control/rfis/rfi.list.ts',
   'modules/document-control/rfis/rfi.service.ts',
+  'modules/document-control/transmittals/distribution-list.service.ts',
+  'modules/document-control/transmittals/transmittal.attachments.ts',
+  'modules/document-control/transmittals/transmittal.choices.ts',
+  'modules/document-control/transmittals/transmittal.list.ts',
   // Shares requests with a company that became active: each active company passes on only what
   // it asked itself.
   'modules/document-control/rfis/readers-on-activation.consumer.ts',
@@ -227,6 +237,11 @@ const WITH_SCOPE_CALLERS = [
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
+  // Exports. The routes bind the scope the session built; the worker binds the scope that
+  // `principalFor` builds from the requester's seat, read again when the job runs.
+  'modules/exports/export.service.ts',
+  // The claim list for an export, in the seat's scope as it is given.
+  'modules/payment-claims/payment-claim.export.ts',
   'modules/payment-claims/payment-claim.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
@@ -242,6 +257,9 @@ const WITH_SCOPE_CALLERS = [
 ];
 
 const PARTY_BINDING_FILES = [
+  // The limits count, and the cleanup deletes, one company's export jobs at a time.
+  'modules/exports/export.limits.ts',
+  'modules/exports/export.cleanup.ts',
   // Compares the acting company with the item's provider; binds no party itself.
   'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.
@@ -249,6 +267,9 @@ const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
+  // The export job acts for the company of the person who asked (`actingAs`); the event is
+  // written with their job, in their own scope. The list itself is read in the factory's scope.
+  'modules/exports/export.consumer.ts',
   'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
   'modules/document-control/register/drawing.controller.ts',
@@ -278,6 +299,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/submittals/submittal.commands.ts',
   // Reads with the organisation of the authenticated principal.
   'modules/document-control/submittals/work-package-choices.ts',
+  'modules/document-control/transmittals/transmittal.attachments.ts',
+  'modules/document-control/transmittals/transmittal.list.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/document-control/submittals/submittal-attachments.ts',
   // The chart binds the organisation of the principal, never one from the request.
@@ -350,6 +373,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/rfis/demo-seed.ts',
   'modules/document-control/rfis/rfi.attachments.ts',
   'modules/document-control/rfis/rfi.notifications.ts',
+  // The register as the screen and its export read it: tenant, project and the caller's company.
+  'modules/document-control/rfis/rfi.list.ts',
   'modules/document-control/rfis/rfi.service.ts',
   // Acts as each active company of the project: only the company that asked may pass a request on.
   'modules/document-control/rfis/readers-on-activation.consumer.ts',

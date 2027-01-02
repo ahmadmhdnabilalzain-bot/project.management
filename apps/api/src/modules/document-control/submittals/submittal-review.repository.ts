@@ -71,12 +71,15 @@ export class SubmittalReviewRepository {
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
   ) {}
 
-  async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<void> {
+  /** False when the step already had its row, as when it is reassigned. */
+  async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<boolean> {
     const { revisionId, stepId, ...row } = step;
-    await tx
+    // Counted, not returned: who opens another company's step may not read its row.
+    const { rowCount } = await tx
       .insert(submittalReviewSteps)
       .values({ ...row, submittalRevisionId: revisionId, workflowStepId: stepId })
       .onConflictDoNothing();
+    return rowCount === 1;
   }
 
   /** The name of the company the instance keeps for a step, active or not. */

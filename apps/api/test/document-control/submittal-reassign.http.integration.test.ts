@@ -323,6 +323,11 @@ describe('the only reviewer leaves while the consultant step is open', () => {
     expect((await reassign('inspector', step)).statusCode).toBe(403);
     expect((await reassign('checker', step)).statusCode).toBe(403);
 
+    const sent = async () =>
+      (await run(`select id from transmittals order by id`, [])).rows as { id: string }[];
+    const before = await sent();
+    expect(before).not.toEqual([]);
+
     const key = randomUUID();
     const done = await reassign('controller', step, key);
     expect(done.statusCode, done.body).toBe(200);
@@ -331,6 +336,8 @@ describe('the only reviewer leaves while the consultant step is open', () => {
     const replayed = await reassign('controller', step, key);
     expect(replayed.headers['idempotent-replayed']).toBe('true');
     expect(replayed.json()).toEqual(done.json());
+    // The same step for the same company: nothing was handed over again.
+    expect(await sent()).toEqual(before);
 
     expect(await workItems(step.stepId)).toEqual([
       { userId: users.get('resident'), status: 'cancelled' },

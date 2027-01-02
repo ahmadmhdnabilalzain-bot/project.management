@@ -469,7 +469,10 @@ describe('a consultant signs a review through the real session', () => {
     expect(dataOf('review-sheet')).toMatchObject({
       review: { resubmitBy: DUE, receivedOn: '2026-01-05', dueOn: reviewDue },
     });
-    for (const { content, evidence_sha256: evidence } of snapshots) {
+    // The decision also sends the answer back: that transmittal's sheet is no signed document.
+    expect(snapshots.map((row) => row.template)).toContain('transmittal');
+    const signed = snapshots.filter((row) => row.template !== 'transmittal');
+    for (const { content, evidence_sha256: evidence } of signed) {
       expect(content.data.signature).toMatchObject({
         signerName: 'resident',
         signerPosition: expect.any(String) as string,
