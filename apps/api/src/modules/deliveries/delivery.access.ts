@@ -17,10 +17,19 @@ export interface DeliveryCaller {
 /** What a repository filters by: one company's own and held goods, or `null` for all of them. */
 export type DeliveryScope = { readonly organisationId: string } | null;
 
-const READS_ALL: ReadonlySet<string> = new Set(['developer', 'consultant']);
+/**
+ * Who reads the whole project (design section 4): the developer, the PMC and the consultants that
+ * supervise it. Every other party reads the deliveries it recorded or holds.
+ */
+const READS_ALL: ReadonlySet<string> = new Set([
+  'developer',
+  'pmc',
+  'lead_consultant',
+  'supervision_consultant',
+]);
 
 export function deliveryScope(principal: Principal): DeliveryScope {
-  return READS_ALL.has(principal.partyType) ? null : { organisationId: principal.orgId };
+  return READS_ALL.has(principal.partyTypeId ?? '') ? null : { organisationId: principal.orgId };
 }
 
 /** A delivery has no trade or place of its own that would narrow a person's rights. */
@@ -61,4 +70,9 @@ export function may(
 ): boolean {
   const resource = deliveryResource(principal, projectId, ownerOrgId);
   return decide({ principal, permission, resource }).effect === 'allow';
+}
+
+/** Writes are the recording company's (design section 4), whatever its roles say elsewhere. */
+export function mayChange(caller: DeliveryCaller, ownerOrgId: string): boolean {
+  return ownerOrgId === caller.principal.orgId && may(caller, 'delivery:edit', ownerOrgId);
 }

@@ -20,7 +20,7 @@ import type { ApprovedMaterialSource } from '../../platform/materials/approved-m
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { companyNames, projectNodes } from '../../platform/project-tree/names.js';
-import { type DeliveryCaller, deliveryScope, may } from './delivery.access.js';
+import { type DeliveryCaller, deliveryScope, may, mayChange } from './delivery.access.js';
 import {
   deliveryForbidden,
   deliveryLinesMismatch,
@@ -109,7 +109,11 @@ export class DeliveryService {
       return { mayCreate, workPackages: [], holders: [], materialSubmittals: [] };
     }
     const { workPackages } = await projectNodes(tx, caller.projectId);
-    const holderIds = await this.deps.repository.recordOnlyCompanies(tx, caller.projectId);
+    const holderIds = await this.deps.repository.recordOnlyHolders(
+      tx,
+      caller.projectId,
+      caller.principal.orgId,
+    );
     const nameOf = await companyNames(tx, holderIds);
     return {
       mayCreate,
@@ -240,15 +244,10 @@ export class DeliveryService {
     { id, expectedRowVersion }: DeliveryChange,
   ): Promise<DeliveryRow> {
     const row = await this.found(tx, caller, id, { lock: true });
-    if (!this.mayChange(caller, row)) throw deliveryForbidden();
+    if (!mayChange(caller, row.ownerOrgId)) throw deliveryForbidden();
     assertRowVersionMatches(expectedRowVersion, row.rowVersion);
     if (row.status !== 'expected') throw deliveryNotExpected();
     return row;
-  }
-
-  private mayChange(caller: DeliveryCaller, row: DeliveryRow): boolean {
-    const isOwn = row.ownerOrgId === caller.principal.orgId;
-    return isOwn && may(caller, 'delivery:edit', row.ownerOrgId);
   }
 
   private touch(
@@ -297,7 +296,11 @@ export class DeliveryService {
     if (holderOrgId === undefined || holderOrgId === caller.principal.orgId) {
       return caller.principal.orgId;
     }
-    const onRecord = await this.deps.repository.recordOnlyCompanies(tx, caller.projectId);
+    const onRecord = await this.deps.repository.recordOnlyHolders(
+      tx,
+      caller.projectId,
+      caller.principal.orgId,
+    );
     if (!onRecord.includes(holderOrgId)) throw deliveryReferenceInvalid('holderOrgId');
     return holderOrgId;
   }
@@ -325,7 +328,7 @@ export class DeliveryService {
       cancelReason: row.cancelReason,
       lines: lines.map((line) => lineView(line, materials)),
       rowVersion: row.rowVersion,
-      canEdit: row.status === 'expected' && this.mayChange(caller, row),
+      canEdit: row.status === 'expected' && mayChange(caller, row.ownerOrgId),
     };
   }
 

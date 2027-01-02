@@ -163,6 +163,26 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'payment_claim_step.stage_from': { notFreeText: 'a stage the service writes' },
   'payment_claim_step.stage_to': { notFreeText: 'a stage the service writes' },
+  'deliveries.cancel_reason': { guardedBy: 'DeliveryService.cancel: MoneyGuard.checkAll' },
+  'deliveries.delivery_note_no': {
+    guardedBy: 'DeliveryService.create, replace and receive: MoneyGuard.checkAll',
+  },
+  'deliveries.po_ref': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'deliveries.ref': { notFreeText: 'issued by NumberingService' },
+  'deliveries.status': { notFreeText: 'CHECK list' },
+  'deliveries.supplier_name': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'delivery_lines.batch_no': { guardedBy: 'DeliveryService.receive: MoneyGuard.checkAll' },
+  'delivery_lines.description': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'delivery_lines.state': { notFreeText: 'CHECK list' },
+  'delivery_lines.uom': {
+    guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
   'contract.reference': {
     guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
   },

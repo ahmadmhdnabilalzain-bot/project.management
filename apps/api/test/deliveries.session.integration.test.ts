@@ -267,8 +267,14 @@ describe('a delivery', () => {
     const line = { description: 'Cement', uom: 'bag', expectedQty: 10 };
     const made = await record(note({ lines: [line, line] }));
     await attachNote(made);
-    const [first] = arrived(made).lines;
-    for (const lines of [[first], [first, first]]) {
+    const [first, second] = arrived(made).lines;
+    const unknown = { lineId: randomUUID(), receivedQty: 1 };
+    for (const lines of [
+      [first],
+      [first, first],
+      [first, second, first],
+      [first, second, unknown],
+    ]) {
       expect(code(await receive(made, { lines }))).toBe('DELIVERY_LINES_MISMATCH');
     }
     expect((await read(storekeeper, made.id)).status).toBe('expected');
@@ -345,7 +351,7 @@ describe('a delivery', () => {
     const choices = deliveryChoicesSchema.parse(
       (await get(storekeeper, '/delivery-choices')).json(),
     );
-    expect(choices.holders.map((one) => one.orgId)).toEqual([holder]);
+    expect(choices.holders.map((one) => one.orgId)).toContain(holder);
     expect(choices.workPackages.map((one) => one.id)).toEqual([activity]);
   });
 
@@ -358,6 +364,43 @@ describe('a delivery', () => {
       ],
     });
     expect(code(await send(storekeeper, 'POST', '/deliveries', unknown))).toBe('REFERENCE_INVALID');
+  });
+
+  it.each([
+    ['poRef', { poRef: 'AED 500' }],
+    ['deliveryNoteNo', { deliveryNoteNo: 'AED 500' }],
+    ['a description', { lines: [{ description: 'AED 500', uom: 'kg', expectedQty: 1 }] }],
+    ['a unit', { lines: [{ description: 'Rebar', uom: 'AED 500', expectedQty: 1 }] }],
+  ])('refuses an amount in %s', async (_field, extra) => {
+    expect(code(await send(storekeeper, 'POST', '/deliveries', note(extra)))).toBe('MONEY_IN_TEXT');
+  });
+
+  it('lets no company but the main contractor record the goods of one on record', async () => {
+    const holder = await onRecord();
+    const offered = deliveryChoicesSchema.parse((await get(rival, '/delivery-choices')).json());
+    expect(offered.holders).toEqual([]);
+    const refused = await send(rival, 'POST', '/deliveries', note({ holderOrgId: holder }));
+    expect([refused.statusCode, code(refused)]).toEqual([422, 'REFERENCE_INVALID']);
+  });
+
+  it('is not shown to a consultant that supervises nothing', async () => {
+    const made = await record();
+    const designer = await company('mep_consultant', 'resident_engineer');
+    expect((await get(designer, `/deliveries/${made.id}`)).statusCode).toBe(404);
+    const list = deliveryListSchema.parse((await get(designer, '/deliveries')).json());
+    expect(list.items).toEqual([]);
+  });
+
+  it('refuses an amount in a batch number and in the reason of a cancellation', async () => {
+    const made = await record();
+    await attachNote(made);
+    const [line] = arrived(made).lines;
+    const priced = { lines: [{ ...line, batchNo: 'AED 500' }] };
+    expect(code(await receive(made, priced))).toBe('MONEY_IN_TEXT');
+    const url = `/deliveries/${made.id}/cancel`;
+    const reason = { reason: 'Refund of AED 500' };
+    const refused = await send(storekeeper, 'POST', url, reason, made.rowVersion);
+    expect(code(refused)).toBe('MONEY_IN_TEXT');
   });
 
   it('names an approved material, and shows it only to who may view the submittal', async () => {

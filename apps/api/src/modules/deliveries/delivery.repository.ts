@@ -133,20 +133,31 @@ export class DeliveryRepository {
     await tx.update(deliveryLines).set(changes).where(eq(deliveryLines.id, id));
   }
 
-  /** The companies on the project as a record only, whose goods another may record (L-061). */
-  async recordOnlyCompanies(tx: TenantTransaction, projectId: string): Promise<readonly string[]> {
+  /**
+   * The companies on record only whose goods this company may record: all of them for an active
+   * main contractor, none for anyone else (L-061, design section 4).
+   */
+  async recordOnlyHolders(
+    tx: TenantTransaction,
+    projectId: string,
+    actorOrgId: string,
+  ): Promise<readonly string[]> {
     const rows = await tx
-      .selectDistinct({ id: participants.organisationId })
+      .select({
+        organisationId: participants.organisationId,
+        accessMode: participants.accessMode,
+        partyType: participants.partyType,
+        status: participants.status,
+      })
       .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.accessMode, 'record_only'),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-        ),
-      );
-    return rows.map(({ id }) => id);
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)));
+    const active = rows.filter((row) => row.status === 'active');
+    const isMainContractor = active.some(
+      (row) => row.organisationId === actorOrgId && row.partyType === 'main_contractor',
+    );
+    if (!isMainContractor) return [];
+    const onRecord = active.filter((row) => row.accessMode === 'record_only');
+    return [...new Set(onRecord.map((row) => row.organisationId))];
   }
 
   /** Whether a scanned, clean file is attached: the photo or scan of the delivery note. */
