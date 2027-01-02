@@ -1,0 +1,162 @@
+import { PARTY_TYPE_CATALOGUE, type SubmittalKind } from '@pm/contracts';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { organisations, participants } from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { requirementSystems } from '../requirements/requirement.schema.js';
+import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
+import { submissionPlanItems as items } from './submission-plan.schema.js';
+
+export type PlanItemRow = typeof items.$inferSelect;
+export type PlanItemValues = Omit<
+  typeof items.$inferInsert,
+  'id' | 'rowVersion' | 'createdAt' | 'updatedAt' | 'createdBy' | 'updatedBy' | 'status'
+>;
+
+export interface ReadPlanItem {
+  readonly item: PlanItemRow;
+  readonly responsibleName: string;
+  readonly subcontractorName: string | null;
+  readonly submitted: boolean;
+}
+
+const SUBCONTRACTOR_TYPES = Object.entries(PARTY_TYPE_CATALOGUE)
+  .filter(([, { class: partyClass }]) => partyClass === 'subcontractor' || partyClass === 'supplier')
+  .map(([type]) => type);
+
+const responsible = alias(organisations, 'plan_responsible');
+const subcontractor = alias(organisations, 'plan_subcontractor');
+
+/** The linked submittal has been sent at least once and is not withdrawn. */
+const submitted = sql<boolean>`exists (select 1 from ${submittalRevisions} r
+  where r.tenant_id = ${items.tenantId} and r.submittal_id = ${items.submittalId}
+    and r.submitted_at is not null and r.state <> 'withdrawn')`;
+
+/** In the order they are due to be submitted. `ownedBy` leaves out every other company's rows. */
+export const readItems = (
+  tx: TenantTransaction,
+  projectId: string,
+  { ownedBy, itemId }: { readonly ownedBy?: string | undefined; readonly itemId?: string },
+): Promise<ReadPlanItem[]> =>
+  tx
+    .select({
+      item: items,
+      responsibleName: responsible.legalNameEn,
+      subcontractorName: subcontractor.legalNameEn,
+      submitted,
+    })
+    .from(items)
+    .innerJoin(responsible, eq(responsible.id, items.responsibleOrgId))
+    .leftJoin(subcontractor, eq(subcontractor.id, items.subcontractorOrgId))
+    .where(
+      and(
+        eq(items.projectId, projectId),
+        ownedBy === undefined ? undefined : eq(items.responsibleOrgId, ownedBy),
+        itemId === undefined ? undefined : eq(items.id, itemId),
+      ),
+    )
+    .orderBy(asc(items.plannedSubmitDate), asc(items.titleEn), asc(items.id));
+
+/** Held against another change until the transaction ends. */
+export async function lockItem(
+  tx: TenantTransaction,
+  projectId: string,
+  ownedBy: string,
+  itemId: string,
+): Promise<PlanItemRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.projectId, projectId),
+        eq(items.responsibleOrgId, ownedBy),
+        eq(items.id, itemId),
+      ),
+    )
+    .for('update');
+  return row;
+}
+
+/** Undefined when a submission of this kind and title is planned already. */
+export async function insertItem(
+  tx: TenantTransaction,
+  values: PlanItemValues,
+  userId: string,
+): Promise<PlanItemRow | undefined> {
+  const [row] = await tx
+    .insert(items)
+    .values({ ...values, createdBy: userId, updatedBy: userId })
+    .onConflictDoNothing()
+    .returning();
+  return row;
+}
+
+export async function updateItem(
+  tx: TenantTransaction,
+  item: PlanItemRow,
+  change: Partial<PlanItemValues> & { readonly status?: PlanItemRow['status'] },
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(items)
+    .set({ ...change, rowVersion: item.rowVersion + 1, updatedBy: userId, updatedAt: sql`now()` })
+    .where(eq(items.id, item.id));
+}
+
+/** The issued systems of the project by their code. */
+export async function systemIds(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx
+    .select({ id: requirementSystems.id, code: requirementSystems.systemCode })
+    .from(requirementSystems)
+    .where(eq(requirementSystems.projectId, projectId));
+  return new Map(rows.map(({ code, id }) => [code, id]));
+}
+
+/** The subcontractors and suppliers on the project, by their name in lower case. */
+export async function subcontractorIds(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx
+    .select({ id: organisations.id, name: organisations.legalNameEn })
+    .from(participants)
+    .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        inArray(participants.partyType, SUBCONTRACTOR_TYPES),
+        ne(participants.status, 'removed'),
+        isNull(participants.deletedAt),
+        isNotNull(organisations.legalNameEn),
+      ),
+    );
+  return new Map(rows.map(({ name, id }) => [name.toLowerCase(), id]));
+}
+
+export async function isOwnSubmittal(
+  tx: TenantTransaction,
+  of: {
+    readonly projectId: string;
+    readonly ownerOrgId: string;
+    readonly submittalId: string;
+    readonly kind: SubmittalKind;
+  },
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: submittals.id })
+    .from(submittals)
+    .where(
+      and(
+        eq(submittals.projectId, of.projectId),
+        eq(submittals.ownerOrgId, of.ownerOrgId),
+        eq(submittals.id, of.submittalId),
+        eq(submittals.kind, of.kind),
+        isNull(submittals.deletedAt),
+      ),
+    );
+  return rows.length > 0;
+}

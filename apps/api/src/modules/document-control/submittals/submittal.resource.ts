@@ -20,6 +20,17 @@ function candidates(principal: Principal, projectId: string): ResourceContext[] 
   );
 }
 
+/** Whether the caller holds this permission on some submittal of the project at all. */
+export function mayOnSomeSubmittal(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): boolean {
+  return candidates(principal, projectId).some(
+    (resource) => decide({ principal, permission, resource }).effect === 'allow',
+  );
+}
+
 /**
  * The guard's question on every submittal route: does the caller hold this permission on some
  * submittal of the project at all. Which records it reaches (discipline, location, owning company)

@@ -3,11 +3,8 @@
  * as a whole when any line is wrong, so a load is never partly done.
  */
 import {
-  isMoneyGuardIssue,
   MAX_REQUIREMENT_CLAUSES,
   MAX_REQUIREMENT_MAKERS,
-  moneyGuardRuleOf,
-  type ProblemFieldError,
   type RequirementClause,
   requirementClauseSchema,
   type RequirementMaker,
@@ -15,13 +12,19 @@ import {
   systemCodeSchema,
 } from '@pm/contracts';
 import type { z } from 'zod';
-import { CsvError, readTable, type CsvRow } from '../../../../platform/csv/csv.js';
+import {
+  cell,
+  type Fault,
+  faultsOf,
+  filled,
+  numberIn,
+  readCsvTable,
+  refuseFaults,
+} from '../../../../platform/csv/checked-rows.js';
+import type { CsvRow } from '../../../../platform/csv/csv.js';
 import { RequestValidationError } from '../../../../platform/errors/request-validation.error.js';
-import { MoneyInTextError } from '../../../../platform/money-guard/money-in-text.error.js';
 
 const MAX_SYSTEMS = 50;
-/** Enough to correct a file by. */
-const MAX_ERRORS = 50;
 
 const CLAUSE_COLUMNS = [
   'system_code',
@@ -52,53 +55,15 @@ export interface RequirementFiles {
   readonly ignoredColumns: readonly string[];
 }
 
-interface Fault {
-  readonly error: ProblemFieldError;
-  /** Set when the money guard refused the cell. */
-  readonly moneyRule?: string;
-}
-
-const faultsOf = (file: string, line: number, error: z.ZodError): Fault[] =>
-  error.issues.map((issue) => {
-    const moneyRule = isMoneyGuardIssue(issue) ? (moneyGuardRuleOf(issue) ?? 'unknown') : undefined;
-    return {
-      error: { path: `${file}.line.${line}.${issue.path.join('.')}`, message: issue.message },
-      ...(moneyRule === undefined ? {} : { moneyRule }),
-    };
-  });
-
-function read(file: string, csv: string, maxRows: number, known: string[], required: string[]) {
-  try {
-    return readTable(new TextEncoder().encode(csv), { maxRows, known, required });
-  } catch (cause) {
-    if (!(cause instanceof CsvError)) throw cause;
-    const path = cause.line === undefined ? file : `${file}.line.${cause.line}`;
-    const column = cause.column === undefined ? '' : ` (${cause.column})`;
-    throw new RequestValidationError([{ path, message: `${cause.code}${column}` }], { cause });
-  }
-}
-
-const cell = ({ cells }: CsvRow, column: string): string | undefined => {
-  const value = (cells[column] ?? '').trim();
-  return value === '' ? undefined : value;
-};
-
 /** `yes` and `no` become booleans; anything else is left for the schema to refuse. */
 const yesNo = (text: string | undefined): unknown =>
   text === 'yes' ? true : text === 'no' ? false : text;
-
-const numberIn = (text: string | undefined): unknown =>
-  text === undefined || Number.isNaN(Number(text)) ? text : Number(text);
 
 const list = (text: string | undefined): string[] | undefined =>
   text
     ?.split(';')
     .map((part) => part.trim())
     .filter((part) => part !== '');
-
-/** Only the cells that are filled, so that the schema refuses one that does not fit the kind. */
-const filled = (values: Record<string, unknown>): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 
 const clauseCandidate = (row: CsvRow) => {
   const text = filled({ en: cell(row, 'text_en'), ar: cell(row, 'text_ar') });
@@ -136,7 +101,7 @@ export function readRequirementFiles(clausesCsv: string, makersCsv?: string): Re
     candidate: (row: CsvRow) => Record<string, unknown>,
     keep: (system: SystemRows, row: T) => void,
   ) => {
-    const table = read(file, csv, maxRows, known, required);
+    const table = readCsvTable(file, csv, { maxRows, known, required });
     for (const column of table.ignoredColumns) ignored.add(column);
     for (const row of table.rows) {
       const code = systemCodeSchema.safeParse(cell(row, 'system_code') ?? '');
@@ -176,13 +141,7 @@ export function readRequirementFiles(clausesCsv: string, makersCsv?: string): Re
     );
   }
 
-  const [first] = faults;
-  if (first !== undefined && faults.every((fault) => fault.moneyRule !== undefined)) {
-    throw new MoneyInTextError(first.error.path, first.moneyRule ?? 'unknown');
-  }
-  if (first !== undefined) {
-    throw new RequestValidationError(faults.slice(0, MAX_ERRORS).map((fault) => fault.error));
-  }
+  refuseFaults(faults);
   if (systems.size > MAX_SYSTEMS) {
     throw new RequestValidationError([
       { path: 'clausesCsv', message: `At most ${MAX_SYSTEMS} systems in one load.` },

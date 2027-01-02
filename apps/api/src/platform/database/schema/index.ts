@@ -238,3 +238,4 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export { submissionPlanItems } from '../../../modules/document-control/submission-plan/submission-plan.schema.js';
