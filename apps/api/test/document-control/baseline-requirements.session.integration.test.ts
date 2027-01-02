@@ -99,8 +99,16 @@ describe('requirements in a baseline set', () => {
     const set = await started();
     await add(set.id, requirement(first));
 
-    await expect(
-      run(`update baseline_set_items set item_kind = 'drawing' where set_id = $1`, [set.id]),
-    ).rejects.toThrow(/baseline_set_items_one_kind/);
+    const relabelled = run(
+      `insert into baseline_set_items (tenant_id, project_id, set_id, item_kind,
+         requirement_system_id, requirement_revision_id, revision_code, file_sha256,
+         created_by, updated_by)
+       select tenant_id, project_id, set_id, 'drawing', requirement_system_id,
+         requirement_revision_id, revision_code, file_sha256, created_by, updated_by
+         from baseline_set_items where set_id = $1`,
+      [set.id],
+    );
+
+    await expect(relabelled).rejects.toThrow(/baseline_set_items_one_kind/);
   });
 });

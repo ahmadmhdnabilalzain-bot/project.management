@@ -1,4 +1,5 @@
 import {
+  type AcceptedEquals,
   type ImportRequirements,
   type IssueRequirement,
   requirementBodySchema,
@@ -24,6 +25,7 @@ import {
   requirementNotFound,
   systemTaken,
   unknownSpecSection,
+  unknownAcceptedEqual,
 } from './requirement.errors.js';
 import { toDraft, toRevision } from './requirement.mapper.js';
 import * as repository from './requirement.repository.js';
@@ -215,6 +217,16 @@ export class RequirementService {
       if (!first && request.reason === undefined) {
         throw incompleteRequirement('Say why the requirements change.', 'reason');
       }
+      const { acceptedEqualId } = request;
+      if (
+        acceptedEqualId !== undefined &&
+        !(await repository.acceptedEqualsOf(tx, projectId, system.id)).some(
+          (row) => row.id === acceptedEqualId,
+        )
+      ) {
+        throw unknownAcceptedEqual();
+      }
+      const basis = acceptedEqualId === undefined ? 'correction' : 'accepted_equal';
       const revision = written(
         await repository.insertRevision(
           tx,
@@ -224,7 +236,8 @@ export class RequirementService {
             revisionNo,
             ...header,
             orEqual: draft.body.orEqual,
-            basis: first ? 'initial' : 'correction',
+            basis: first ? 'initial' : basis,
+            basisRecordId: acceptedEqualId ?? null,
             reason: first ? null : request.reason,
             issuedBy: caller.userId,
             contentSha256: contentHash({ systemCode, ...header, body: draft.body }),
@@ -263,6 +276,18 @@ export class RequirementService {
         specSectionId: revision.specSectionId,
         latestRevisionNo: revision.revisionNo,
         issuedAt: revision.issuedAt.toISOString(),
+      })),
+    }));
+  }
+
+  listAcceptedEquals(target: RequirementCaller, systemId: string): Promise<AcceptedEquals> {
+    return this.scoped(target, async (tx) => ({
+      data: (await repository.acceptedEqualsOf(tx, target.projectId, systemId)).map((row) => ({
+        id: row.id,
+        maker: row.maker,
+        model: row.model,
+        submittalRevisionId: row.submittalRevisionId,
+        acceptedAt: row.acceptedAt.toISOString(),
       })),
     }));
   }

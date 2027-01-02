@@ -2,7 +2,7 @@
  * Baseline sets and what is in them (design 02 §2.13.1, class WSH). A trigger keeps a frozen set
  * and its items as they are (migration).
  */
-import { BASELINE_KINDS, BASELINE_STATUSES } from '@pm/contracts';
+import { BASELINE_ITEM_KINDS, BASELINE_KINDS, BASELINE_STATUSES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -24,6 +24,7 @@ import { currentTenantId } from '../../../platform/database/schema/current-tenan
 import { projects } from '../../../platform/database/schema/projects.js';
 import { grtWritePolicies } from '../../../platform/grants/grt-table.js';
 import { drawingRevisions } from '../register/drawings.schema.js';
+import { requirementRevisions } from '../requirements/requirement.schema.js';
 
 export const baselineSets = pgTable(
   'baseline_sets',
@@ -102,8 +103,12 @@ export const baselineSetItems = pgTable(
     tenantId: tenantIdColumn(),
     projectId: uuid('project_id').notNull(),
     setId: uuid('set_id').notNull(),
-    drawingRevisionId: uuid('drawing_revision_id').notNull(),
-    drawingId: uuid('drawing_id').notNull(),
+    itemKind: text('item_kind', { enum: BASELINE_ITEM_KINDS }).notNull().default('drawing'),
+    /** Filled for a drawing; the two below for requirements. */
+    drawingRevisionId: uuid('drawing_revision_id'),
+    drawingId: uuid('drawing_id'),
+    requirementSystemId: uuid('requirement_system_id'),
+    requirementRevisionId: uuid('requirement_revision_id'),
     /** Copied when added: a company without a grant on the revision still reads which it was. */
     revisionCode: text('revision_code').notNull(),
     sheetRef: text('sheet_ref'),
@@ -119,6 +124,34 @@ export const baselineSetItems = pgTable(
         table.setId,
         table.drawingRevisionId,
       ),
+      // One revision of a system in a set.
+      unique('baseline_set_items_system_uq').on(
+        table.tenantId,
+        table.setId,
+        table.requirementSystemId,
+      ),
+      check('baseline_set_items_kind_valid', inList(table.itemKind, BASELINE_ITEM_KINDS)),
+      check(
+        'baseline_set_items_one_kind',
+        sql`(${table.itemKind} = 'drawing') = (${table.drawingRevisionId} is not null and ${table.drawingId} is not null)
+          and (${table.itemKind} = 'requirements') = (${table.requirementRevisionId} is not null and ${table.requirementSystemId} is not null)
+          and num_nonnulls(${table.drawingRevisionId}, ${table.drawingId}, ${table.requirementRevisionId}, ${table.requirementSystemId}) = 2`,
+      ),
+      foreignKey({
+        name: 'baseline_set_items_requirement_fk',
+        columns: [
+          table.tenantId,
+          table.projectId,
+          table.requirementSystemId,
+          table.requirementRevisionId,
+        ],
+        foreignColumns: [
+          requirementRevisions.tenantId,
+          requirementRevisions.projectId,
+          requirementRevisions.systemId,
+          requirementRevisions.id,
+        ],
+      }).onDelete('restrict'),
       foreignKey({
         name: 'baseline_set_items_set_fk',
         columns: [table.tenantId, table.projectId, table.setId],

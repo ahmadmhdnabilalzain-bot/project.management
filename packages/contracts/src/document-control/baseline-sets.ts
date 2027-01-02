@@ -12,6 +12,7 @@ import { drawingDisciplineCodeSchema } from './drawings.js';
 export const BASELINE_KINDS = ['tender', 'authority_approved', 'issued_for_construction'] as const;
 export type BaselineKind = (typeof BASELINE_KINDS)[number];
 export const BASELINE_STATUSES = ['draft', 'frozen'] as const;
+export const BASELINE_ITEM_KINDS = ['drawing', 'requirements'] as const;
 
 const authoritySchema = z.strictObject({
   authorityKey: moneyFreeText(typedLine(60)),
@@ -35,7 +36,11 @@ export const createBaselineSetSchema = z
   });
 export type CreateBaselineSet = z.infer<typeof createBaselineSetSchema>;
 
-export const addBaselineItemSchema = z.strictObject({ drawingRevisionId: z.uuid() });
+/** One revision of a drawing, or one issued revision of the requirements of a system. */
+export const addBaselineItemSchema = z.union([
+  z.strictObject({ drawingRevisionId: z.uuid() }),
+  z.strictObject({ requirementRevisionId: z.uuid() }),
+]);
 export type AddBaselineItem = z.infer<typeof addBaselineItemSchema>;
 
 export const baselineSetSchema = z.object({
@@ -53,13 +58,24 @@ export const baselineSetSchema = z.object({
 });
 export type BaselineSet = z.infer<typeof baselineSetSchema>;
 
-export const baselineSetItemSchema = z.object({
-  id: z.uuid(),
-  drawingRevisionId: z.uuid(),
-  drawingRef: z.string(),
-  revisionCode: z.string(),
-  sheetRef: z.string().nullable(),
-});
+export const baselineSetItemSchema = z.discriminatedUnion('itemKind', [
+  z.object({
+    id: z.uuid(),
+    itemKind: z.literal('drawing'),
+    drawingRevisionId: z.uuid(),
+    drawingRef: z.string(),
+    revisionCode: z.string(),
+    sheetRef: z.string().nullable(),
+  }),
+  z.object({
+    id: z.uuid(),
+    itemKind: z.literal('requirements'),
+    requirementRevisionId: z.uuid(),
+    systemCode: z.string(),
+    /** The revision number of the requirements. */
+    revisionCode: z.string(),
+  }),
+]);
 export type BaselineSetItem = z.infer<typeof baselineSetItemSchema>;
 
 export const baselineSetDetailSchema = baselineSetSchema.extend({
@@ -78,7 +94,7 @@ const problem = (description: string) => ({
 const refused = {
   403: problem('Not allowed'),
   404: problem('Nothing there for the caller'),
-  422: problem('The set or the drawing revision does not allow this'),
+  422: problem('The set or the revision does not allow this'),
 };
 const sets = '/v1/projects/{projectId}/baseline-sets';
 const one = `${sets}/{setId}`;
@@ -120,7 +136,7 @@ export const addBaselineItemRoute = defineRoute({
   operationId: 'addBaselineItem',
   method: 'post',
   path: `${one}/items`,
-  summary: 'Add a shared or published drawing revision to a draft set.',
+  summary: 'Add a drawing revision or an issued requirement revision to a draft set.',
   tags: ['drawings'],
   responses: { 200: detail('The set with the revision in it'), ...refused },
 });

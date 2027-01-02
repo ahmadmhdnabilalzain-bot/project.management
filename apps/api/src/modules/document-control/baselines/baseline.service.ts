@@ -10,7 +10,9 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import {
   asConflict,
   nameTaken,
+  notIssuedHere,
   notSentOut,
+  otherRevisionHeld,
   setChanged,
   setHidden,
   setNotFound,
@@ -62,20 +64,47 @@ export class BaselineService {
   addItem(
     target: BaselineCaller,
     setId: string,
-    { drawingRevisionId }: AddBaselineItem,
+    item: AddBaselineItem,
   ): Promise<BaselineSetDetail> {
     const { projectId } = target;
     return this.scoped(target, async (tx) => {
       const set = await this.draft(tx, projectId, setId);
-      const revision = await repository.sentRevision(tx, set, drawingRevisionId);
-      if (revision === null) throw notSentOut();
-      const scope = scopeOf(target);
-      if (await repository.insertItem(tx, scope, setId, drawingRevisionId, revision)) {
-        await repository.touchSet(tx, scope, setId);
-      }
-      await this.record(tx, target, 'baseline_set.item_added', setId, { drawingRevisionId });
+      const added =
+        'drawingRevisionId' in item
+          ? await this.addDrawing(tx, target, set, item.drawingRevisionId)
+          : await this.addRequirement(tx, target, set, item.requirementRevisionId);
+      if (added) await repository.touchSet(tx, scopeOf(target), setId);
+      await this.record(tx, target, 'baseline_set.item_added', setId, item);
       return this.detail(tx, projectId, setId);
     });
+  }
+
+  private async addDrawing(
+    tx: TenantTransaction,
+    target: BaselineCaller,
+    set: repository.SetRow,
+    revisionId: string,
+  ): Promise<boolean> {
+    const revision = await repository.sentRevision(tx, set, revisionId);
+    if (revision === null) throw notSentOut();
+    return repository.insertItem(tx, scopeOf(target), set.id, revisionId, revision);
+  }
+
+  /** False when the set holds this very revision: added twice is added once. */
+  private async addRequirement(
+    tx: TenantTransaction,
+    target: BaselineCaller,
+    set: repository.SetRow,
+    revisionId: string,
+  ): Promise<boolean> {
+    const revision = await repository.issuedRequirement(tx, set, revisionId);
+    if (revision === null) throw notIssuedHere();
+    // The set is locked, so nothing else can add one in between.
+    const held = await repository.heldRequirement(tx, set.id, revision.requirementSystemId);
+    if (held === revisionId) return false;
+    if (held !== null) throw otherRevisionHeld();
+    await repository.insertRequirementItem(tx, scopeOf(target), set.id, revisionId, revision);
+    return true;
   }
 
   removeItem(target: BaselineCaller, setId: string, itemId: string): Promise<BaselineSetDetail> {

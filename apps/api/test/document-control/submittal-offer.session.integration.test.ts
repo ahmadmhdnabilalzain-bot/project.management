@@ -199,7 +199,7 @@ describe('a sent revision', () => {
     expect((await comparison('engineer', await withOffer())).requirements).toMatchObject({
       revisionNo: 2,
     });
-    await issue(85, 'Back to the tendered level.');
+    await issue(85, { reason: 'Back to the tendered level.' });
   });
 });
 
@@ -327,12 +327,20 @@ describe('an accepted equal as the reason to change the requirements', () => {
     const revision = await issue(85, { reason: 'Southgate is accepted.', acceptedEqualId });
 
     expect(revision).toMatchObject({ basis: 'accepted_equal', basisRecordId: acceptedEqualId });
+    const elsewhere = await call(
+      'designLead',
+      'GET',
+      `/requirement-systems/${SECTION}/accepted-equals`,
+    );
+    expect(elsewhere.json<AcceptedEquals>().data).toEqual([]);
   });
 
   it('refuses a record that is not an accepted equal of this system', async () => {
     const draft = await call('designLead', 'GET', '/requirement-drafts/FA-1');
     const saved = await call('designLead', 'PUT', '/requirement-drafts/FA-1', {
-      ...(draft.statusCode === 200 ? { version: draft.json<{ rowVersion: number }>().rowVersion } : {}),
+      ...(draft.statusCode === 200
+        ? { version: draft.json<{ rowVersion: number }>().rowVersion }
+        : {}),
       body: {
         nameEn: 'Fire alarm',
         nameAr: 'إنذار الحريق',

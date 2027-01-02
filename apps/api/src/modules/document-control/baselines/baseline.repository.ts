@@ -2,6 +2,7 @@ import type { BaselineSetItem, BaselineSet, CreateBaselineSet } from '@pm/contra
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
+import { requirementRevisions, requirementSystems } from '../requirements/requirement.schema.js';
 import { baselineSetItems as items, baselineSets as sets } from './baseline.schema.js';
 
 export type SetRow = typeof sets.$inferSelect;
@@ -53,8 +54,9 @@ export async function findSet(
   return row ?? null;
 }
 
-export const itemsOf = (tx: TenantTransaction, setId: string): Promise<BaselineSetItem[]> =>
-  tx
+/** The drawings first, by their number; then the requirements, by their system. */
+export async function itemsOf(tx: TenantTransaction, setId: string): Promise<BaselineSetItem[]> {
+  const drawn = await tx
     .select({
       id: items.id,
       drawingRevisionId: items.drawingRevisionId,
@@ -66,6 +68,95 @@ export const itemsOf = (tx: TenantTransaction, setId: string): Promise<BaselineS
     .innerJoin(drawings, eq(drawings.id, items.drawingId))
     .where(eq(items.setId, setId))
     .orderBy(asc(drawings.ref), asc(items.id));
+  const required = await tx
+    .select({
+      id: items.id,
+      requirementRevisionId: items.requirementRevisionId,
+      systemCode: requirementSystems.systemCode,
+      revisionCode: items.revisionCode,
+    })
+    .from(items)
+    .innerJoin(requirementSystems, eq(requirementSystems.id, items.requirementSystemId))
+    .where(eq(items.setId, setId))
+    .orderBy(asc(requirementSystems.systemCode), asc(items.id));
+  return [
+    ...drawn.map(({ drawingRevisionId, ...row }) => ({
+      ...row,
+      itemKind: 'drawing' as const,
+      drawingRevisionId: present(drawingRevisionId),
+    })),
+    ...required.map(({ requirementRevisionId, ...row }) => ({
+      ...row,
+      itemKind: 'requirements' as const,
+      requirementRevisionId: present(requirementRevisionId),
+    })),
+  ];
+}
+
+/** The database holds the ids of an item's own kind (baseline_set_items_one_kind). */
+function present(id: string | null): string {
+  if (id === null) throw new Error('A baseline item is missing the id of its kind.');
+  return id;
+}
+
+/** An issued revision of requirements of the set's discipline, as the caller may read it. */
+export async function issuedRequirement(
+  tx: TenantTransaction,
+  { projectId, disciplineCode }: Pick<SetRow, 'projectId' | 'disciplineCode'>,
+  revisionId: string,
+) {
+  const [row] = await tx
+    .select({
+      requirementSystemId: requirementRevisions.systemId,
+      revisionNo: requirementRevisions.revisionNo,
+      contentSha256: requirementRevisions.contentSha256,
+    })
+    .from(requirementRevisions)
+    .where(
+      and(
+        eq(requirementRevisions.projectId, projectId),
+        eq(requirementRevisions.id, revisionId),
+        eq(requirementRevisions.disciplineCode, disciplineCode),
+      ),
+    );
+  return row ?? null;
+}
+
+/** The revision of this system the set already holds, if it holds one. */
+export async function heldRequirement(
+  tx: TenantTransaction,
+  setId: string,
+  systemId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ revisionId: items.requirementRevisionId })
+    .from(items)
+    .where(and(eq(items.setId, setId), eq(items.requirementSystemId, systemId)));
+  return row?.revisionId ?? null;
+}
+
+export async function insertRequirementItem(
+  tx: TenantTransaction,
+  scope: Scope,
+  setId: string,
+  requirementRevisionId: string,
+  { requirementSystemId, revisionNo, contentSha256 }: IssuedRequirement,
+): Promise<void> {
+  await tx.insert(items).values({
+    tenantId: scope.tenantId,
+    projectId: scope.projectId,
+    setId,
+    itemKind: 'requirements',
+    requirementSystemId,
+    requirementRevisionId,
+    revisionCode: String(revisionNo),
+    fileSha256: contentSha256,
+    createdBy: scope.userId,
+    updatedBy: scope.userId,
+  });
+}
+
+type IssuedRequirement = NonNullable<Awaited<ReturnType<typeof issuedRequirement>>>;
 
 /** Null when this set name is taken for the kind and discipline. */
 export async function insertSet(
@@ -173,7 +264,7 @@ export async function holdsWithdrawn(tx: TenantTransaction, setId: string): Prom
         inArray(drawingRevisions.container, ['shared', 'published']),
       ),
     )
-    .where(and(eq(items.setId, setId), isNull(drawingRevisions.id)))
+    .where(and(eq(items.setId, setId), eq(items.itemKind, 'drawing'), isNull(drawingRevisions.id)))
     .limit(1);
   return row !== undefined;
 }
@@ -184,7 +275,7 @@ export async function hiddenItemCount(tx: TenantTransaction, setId: string): Pro
     .select({ count: sql`count(*)::int`.mapWith(Number) })
     .from(items)
     .leftJoin(drawingRevisions, eq(drawingRevisions.id, items.drawingRevisionId))
-    .where(and(eq(items.setId, setId), isNull(drawingRevisions.id)));
+    .where(and(eq(items.setId, setId), eq(items.itemKind, 'drawing'), isNull(drawingRevisions.id)));
   return row?.count ?? 0;
 }
 

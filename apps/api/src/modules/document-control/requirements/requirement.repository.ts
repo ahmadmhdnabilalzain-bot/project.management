@@ -6,6 +6,7 @@ import {
   type RequirementClause,
 } from '@pm/contracts';
 import { and, asc, desc, eq } from 'drizzle-orm';
+import { acceptedEquals } from '../submittals/offer/offer.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { specSections } from '../spec-sections/spec-section.schema.js';
 import {
@@ -226,4 +227,13 @@ export async function bodyOf(
       label: { en: row.labelEn, ar: row.labelAr },
     })),
   };
+}
+
+/** What consultants accepted as equals for a system, newest first. */
+export async function acceptedEqualsOf(tx: TenantTransaction, projectId: string, systemId: string) {
+  return tx
+    .select()
+    .from(acceptedEquals)
+    .where(and(eq(acceptedEquals.projectId, projectId), eq(acceptedEquals.systemId, systemId)))
+    .orderBy(desc(acceptedEquals.acceptedAt), asc(acceptedEquals.id));
 }

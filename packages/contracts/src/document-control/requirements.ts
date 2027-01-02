@@ -153,7 +153,11 @@ export const requirementImportSchema = z.object({
 export type RequirementImport = z.infer<typeof requirementImportSchema>;
 
 /** The first issue needs no reason. A later one is a correction and says why. */
-export const issueRequirementSchema = z.strictObject({ reason: short(500).optional() });
+export const issueRequirementSchema = z.strictObject({
+  reason: short(500).optional(),
+  /** The accepted equal that is the reason for the change, by its record. */
+  acceptedEqualId: z.uuid().optional(),
+});
 export type IssueRequirement = z.infer<typeof issueRequirementSchema>;
 
 export const requirementSystemSchema = z.object({
@@ -182,8 +186,11 @@ export const requirementRevisionSchema = z.object({
   systemCode: z.string(),
   nameEn: z.string(),
   nameAr: z.string(),
+  revisionId: z.uuid(),
   revisionNo: z.number().int(),
   basis: z.enum(REQUIREMENT_BASES),
+  /** The record the basis names; null for the first issue and a correction. */
+  basisRecordId: z.uuid().nullable(),
   reason: z.string().nullable(),
   issuedAt: z.iso.datetime({ offset: true }),
   contentSha256: z.string(),
@@ -199,6 +206,19 @@ export const requirementRevisionSchema = z.object({
     .nullable(),
 });
 export type RequirementRevision = z.infer<typeof requirementRevisionSchema>;
+
+export const acceptedEqualsSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.uuid(),
+      maker: z.string(),
+      model: z.string().nullable(),
+      submittalRevisionId: z.uuid(),
+      acceptedAt: z.iso.datetime({ offset: true }),
+    }),
+  ),
+});
+export type AcceptedEquals = z.infer<typeof acceptedEqualsSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -269,6 +289,18 @@ export const listRequirementSystemsRoute = defineRoute({
   summary: 'The systems whose requirements are issued.',
   tags,
   responses: { 200: { description: 'The systems', schema: requirementSystemsSchema }, ...refused },
+});
+
+export const listAcceptedEqualsRoute = defineRoute({
+  operationId: 'listAcceptedEquals',
+  method: 'get',
+  path: `${base}/requirement-systems/{systemId}/accepted-equals`,
+  summary: 'The equals that consultants accepted for a system.',
+  tags,
+  responses: {
+    200: { description: 'The accepted equals, newest first', schema: acceptedEqualsSchema },
+    ...refused,
+  },
 });
 
 export const readRequirementRevisionRoute = defineRoute({
