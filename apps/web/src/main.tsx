@@ -56,6 +56,7 @@ async function start(): Promise<void> {
   });
   const platform: AuthPlatform = {
     apiBasePath: config.apiBasePath,
+    hasSignInCards: config.hasSignInCards,
     assign: (url) => {
       window.location.assign(url);
     },
