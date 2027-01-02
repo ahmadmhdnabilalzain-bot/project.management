@@ -119,9 +119,15 @@ function monthlyWage({ basicFils, allowancesFils }: Wage): number {
   }, basicFils);
 }
 
+function paidShare(bp: number): number {
+  assertWhole(bp, 'days.leavePaidBp');
+  if (bp > WHOLE_BP) throw new PayrollError('days.leavePaidBp', 'is more than a whole day');
+  return bp;
+}
+
 /** A day without work: paid leave, an unpaid absence, a day off, or a gap nobody has explained. */
 function addDayOff(day: DayInput, totals: Totals): void {
-  if (day.leavePaidBp !== undefined) totals.unpaidBp += WHOLE_BP - day.leavePaidBp;
+  if (day.leavePaidBp !== undefined) totals.unpaidBp += WHOLE_BP - paidShare(day.leavePaidBp);
   else if (day.kind !== 'working') return;
   else if (day.absenceConfirmed) totals.unpaidBp += WHOLE_BP;
   else totals.blockers.push({ reason: 'day_unaccounted', date: day.date });
@@ -235,24 +241,26 @@ function readDays(input: PayLineInput, employed: readonly IsoDate[], rules: PayR
   return totals;
 }
 
-/** Salary for the employed part of the month: all of it, or calendar days out of 30 (design §5). */
-function salaryParts(
-  wage: Wage,
-  employedDays: number,
-  monthLength: number,
-  rules: PayRules,
-): PayPart[] {
-  const share = (fils: number): number =>
-    employedDays === monthLength
-      ? fils
-      : toFils(fraction([fils, Math.min(employedDays, rules.monthDays)], [rules.monthDays]));
-  const earning = (code: PayPartCode, fils: number): PayPart => ({ code, effect: 'earning', fils });
-  return [
-    earning('basic', share(wage.basicFils)),
-    ...ALLOWANCE_KINDS.filter((kind) => (wage.allowancesFils[kind] ?? 0) > 0).map((kind) =>
-      earning(`allowance_${kind}`, share(wage.allowancesFils[kind] ?? 0)),
+/**
+ * Salary for the employed days: the wage × days ÷ the days of that month (design §5). Each column
+ * is rounded on the running total, so the parts add up to the rounded share of the whole wage.
+ */
+function salaryParts(wage: Wage, employedDays: number, monthLength: number): PayPart[] {
+  const columns: [PayPartCode, number][] = [
+    ['basic', wage.basicFils],
+    ...ALLOWANCE_KINDS.filter((kind) => (wage.allowancesFils[kind] ?? 0) > 0).map(
+      (kind): [PayPartCode, number] => [`allowance_${kind}`, wage.allowancesFils[kind] ?? 0],
     ),
   ];
+  let monthly = 0;
+  let shared = 0;
+  return columns.map(([code, fils]) => {
+    monthly += fils;
+    const upTo = toFils(fraction([monthly, employedDays], [monthLength]));
+    const part: PayPart = { code, effect: 'earning', fils: upTo - shared };
+    shared = upTo;
+    return part;
+  });
 }
 
 const total = (parts: readonly PayPart[]): number =>
@@ -268,11 +276,11 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
   if (employed.length === 0) throw new PayrollError('month', 'has no day of this employment');
   const totals = readDays(input, employed, rules);
 
-  const salary = salaryParts(input.wage, employed.length, month.length, rules);
-  const unpaid = Math.min(
-    total(salary),
-    toFils(fraction([wage, totals.unpaidBp], [rules.monthDays, WHOLE_BP])),
-  );
+  const salary = salaryParts(input.wage, employed.length, month.length);
+  // The wage of the paid days is rounded once; the unpaid part is what it leaves of the salary.
+  const paidBpDays = employed.length * WHOLE_BP - totals.unpaidBp;
+  const periodWage = toFils(fraction([wage, paidBpDays], [month.length, WHOLE_BP]));
+  const unpaid = total(salary) - periodWage;
   const parts = [...salary];
   if (unpaid > 0) {
     parts.push({
@@ -282,7 +290,6 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
       days: totals.unpaidBp / WHOLE_BP,
     });
   }
-  const periodWage = total(parts);
   const extras: [PayPartCode, Bucket][] = [
     ['overtime_day', totals.overtimeDay],
     ['overtime_night', totals.overtimeNight],
@@ -295,7 +302,11 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
     parts.push({ code, effect: 'earning', fils, ...(minutes > 0 ? { minutes } : { days }) });
   }
 
-  const violations = checkDeductions(input.deductions, periodWage, rules);
+  const violations = checkDeductions(
+    input.deductions,
+    { periodFils: periodWage, monthlyFils: wage },
+    rules,
+  );
   const deductionFils = input.deductions.reduce((sum, { fils }) => sum + fils, 0);
   const grossFils = total(parts);
   const blockers: PayBlocker[] = [

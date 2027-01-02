@@ -15,6 +15,8 @@ export const RULES: PayRules = {
   monthDays: 30,
   annualLeaveDays: 30,
   monthlyLeaveAccrualDays: 2,
+  leaveAccrualAfterMonths: 6,
+  annualLeaveAfterMonths: 12,
   sickTiers: [
     { days: 15, paidBp: 10_000 },
     { days: 30, paidBp: 5000 },

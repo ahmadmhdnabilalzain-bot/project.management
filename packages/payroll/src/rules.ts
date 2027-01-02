@@ -20,6 +20,10 @@ export interface PayRules {
   readonly monthDays: number;
   readonly annualLeaveDays: number;
   readonly monthlyLeaveAccrualDays: number;
+  /** Nothing is earned until more than this many months of service have passed. */
+  readonly leaveAccrualAfterMonths: number;
+  /** From this many months of service the yearly days apply, pro rata. */
+  readonly annualLeaveAfterMonths: number;
   /** Paid share by day of sickness or maternity leave, in order. Days beyond the tiers get none. */
   readonly sickTiers: readonly LeaveTier[];
   readonly maternityTiers: readonly LeaveTier[];
