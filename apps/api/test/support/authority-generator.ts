@@ -6,6 +6,7 @@ import {
 } from '../../src/modules/authority-approvals/authority-requirement.generator.js';
 import type {
   InsertRequirement,
+  RequirementRowCopy,
   RequirementRowUpdate,
   RequirementState,
   RowChange,
@@ -61,6 +62,8 @@ export class MemoryStore implements RequirementStore {
       obtainedByPartyType: input.row.obtainedByPartyType,
       obtainedByOrgId: input.row.obtainedByOrgId,
       obtainedByReason: null,
+      source: input.row.source,
+      obtainedByAllowed: input.row.obtainedByAllowed,
       ref: input.ref,
       seq: input.seq,
     });
@@ -72,6 +75,13 @@ export class MemoryStore implements RequirementStore {
     { requirementKey, ...set }: RequirementRowUpdate,
   ): Promise<readonly RowChange[]> {
     return Promise.resolve([this.patch(requirementKey, set)]);
+  }
+  recopy(
+    _tx: TenantTransaction,
+    _project: string,
+    { requirementKey, ...copy }: RequirementRowCopy,
+  ): Promise<readonly RowChange[]> {
+    return Promise.resolve([this.patch(requirementKey, copy)]);
   }
   withdraw(
     _tx: TenantTransaction,
@@ -110,6 +120,8 @@ export class MemoryStore implements RequirementStore {
       obtainedByPartyType: 'lead_consultant',
       obtainedByOrgId: null,
       obtainedByReason: null,
+      source: null,
+      obtainedByAllowed: [],
       ref: 'r',
       seq: 1,
       ...overrides,
