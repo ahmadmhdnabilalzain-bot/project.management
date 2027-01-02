@@ -89,6 +89,12 @@ describe('what a new permit may name', () => {
     await onSite(other);
     const workers = (await choices(holder)).people.flatMap((one) => one.workerId ?? []);
     expect(workers).toEqual([mine]);
+
+    // A role that asks for permits but may not read the roster learns no worker's name from here.
+    const manager = await colleague(holder, 'project_manager');
+    const offered = await choices(manager);
+    expect(offered.canCreate).toBe(true);
+    expect(offered.people.filter((one) => one.workerId !== null)).toEqual([]);
   });
 
   it('is only the places a person limited to some may ask in', async () => {

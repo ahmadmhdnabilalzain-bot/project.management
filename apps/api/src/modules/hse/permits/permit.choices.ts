@@ -22,8 +22,12 @@ export async function permitChoices(
   const namable = (list: typeof nodes.locations) =>
     list.filter((one) => one.isNamable).slice(0, PTW_LIMITS.choices);
   const users = await companyPeople(tx, projectId, principal.orgId);
-  // Row security gives the caller's own workers and nobody else's.
-  const workers = await expectedWorkers(tx, projectId, dubaiDateOf(now));
+  // A worker's name is the roster's: only who may read the roster reads it here, by the rule of the
+  // roster's own routes. Row security then gives the caller's own workers and nobody else's.
+  const roster = { ownerOrgId: principal.orgId, locationPath: null };
+  const workers = may(principal, projectId, 'worker:view', roster)
+    ? await expectedWorkers(tx, projectId, dubaiDateOf(now))
+    : [];
   const people = [
     ...users.map(({ userId, name }) => ({
       userId,
