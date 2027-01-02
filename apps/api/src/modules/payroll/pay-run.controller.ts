@@ -80,6 +80,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.submit)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.submit, companyPayResource)
   submit(
@@ -92,6 +93,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.approve)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.approve, companyPayResource)
   approve(
@@ -104,6 +106,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.return)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.return, companyPayResource)
   sendBack(

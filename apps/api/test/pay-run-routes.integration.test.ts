@@ -137,8 +137,10 @@ describe('the steps of a pay run', () => {
     const own = await company(['Amal']);
     const both = await member(['contractor_hr', 'finance_manager'], own.hr);
     await calculated(own);
-    const submitted = (await step(both, own.org, 'submit', 1)).json<Run>();
+    const submission = await step(both, own.org, 'submit', 1);
+    const submitted = submission.json<Run>();
 
+    expect(submission.statusCode).toBe(200);
     const refused = await step(both, own.org, 'approve', submitted.rowVersion);
 
     expect([refused.statusCode, refused.json<{ code: string }>().code]).toEqual([
