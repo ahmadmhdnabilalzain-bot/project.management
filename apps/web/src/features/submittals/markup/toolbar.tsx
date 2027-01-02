@@ -8,14 +8,15 @@ import { Conflict, LeftBehind } from './save-trouble';
 import { markActions } from './mark-actions';
 import { useSubmittalTitle } from '../submittal-text';
 import { fitTools, useBarWidth } from './fit-tools';
-import { useMarkup, type FileMarks, type Markup } from './provider';
+import { useMarkHost, type FileMarks, type MarkHost, type SeenLayer } from './host';
+import { useMarkup } from './provider';
 import { COLOUR } from './shapes';
 import { TOOLS, type Tool } from './tools';
 
 const Divider = () => <span aria-hidden="true" className="mx-1 h-6 w-px bg-divider-strong" />;
 
 export function MarkToolbar({ fileId }: { readonly fileId: string }) {
-  const markup = useMarkup();
+  const markup = useMarkHost();
   const { t } = useTranslation('document-control');
   const { mark, width } = useBarWidth();
   const file = markup?.files.get(fileId);
@@ -107,7 +108,7 @@ function ToolButton({
   tool,
   onChosen,
 }: {
-  readonly markup: Markup;
+  readonly markup: MarkHost;
   readonly tool: Tool;
   readonly onChosen?: () => void;
 }) {
@@ -137,7 +138,7 @@ function MoreTools({
   tools,
   actions,
 }: {
-  readonly markup: Markup;
+  readonly markup: MarkHost;
   readonly tools: readonly Tool[];
   readonly actions: readonly {
     readonly key: 'redo' | 'delete';
@@ -274,7 +275,14 @@ export function MarkHeader({
 }
 
 /** Whether the server has what is on the screen, and what to do when it does not. */
-export function SaveState({ file }: { readonly file: FileMarks }) {
+export function SaveState({
+  file,
+  closedText,
+}: {
+  readonly file: FileMarks<SeenLayer>;
+  /** Why nothing can be saved any more, where it is not a review step that was taken away. */
+  readonly closedText?: string;
+}) {
   const { t } = useTranslation(['document-control', 'errors']);
   const { draft, store } = file;
   if (!draft || !store) return null;
@@ -289,7 +297,7 @@ export function SaveState({ file }: { readonly file: FileMarks }) {
         data-state={state}
         className={isTrouble ? 'font-medium text-attention' : 'text-text-muted'}
       >
-        {t(`markup.save.${state}`)}
+        {state === 'closed' && closedText !== undefined ? closedText : t(`markup.save.${state}`)}
         {state === 'refused' && why && ` ${t(why, { ns: 'errors' })}`}
       </p>
       {state === 'conflict' && <Conflict store={store} />}

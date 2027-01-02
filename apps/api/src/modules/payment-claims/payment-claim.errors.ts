@@ -4,6 +4,7 @@ import {
   PROBLEM_CODES,
   type ProblemCode,
 } from '@pm/contracts';
+import { sqlStateOf } from '../../platform/database/pg-errors.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 
 const refuse = (
@@ -49,8 +50,5 @@ export const claimAmountNotEntered = () =>
  * parameters, the amount among them, and an error is logged.
  */
 export const redactedAmountError = (error: unknown): Error => {
-  const code = (error as { code?: unknown }).code;
-  return new Error(
-    `The claim amount could not be stored (${typeof code === 'string' ? code : 'unknown'}).`,
-  );
+  return new Error(`The claim amount could not be stored (${sqlStateOf(error) ?? 'unknown'}).`);
 };

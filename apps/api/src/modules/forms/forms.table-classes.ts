@@ -11,4 +11,7 @@ export const tableClasses: AreaTableClasses = {
   form_version_draft: 'TEN',
   form_version: 'TEN',
   form_version_counter: 'TEN',
+  // Filled-in forms are the filling company's own records.
+  form_submissions: 'GRT',
+  form_submission_revisions: 'GRT',
 };

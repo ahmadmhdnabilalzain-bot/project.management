@@ -1,13 +1,12 @@
 /** The pins of one page, laid over the sheet; while one is being placed, the sheet takes a tap. */
 import type { Pin } from '@pm/contracts';
-import { useRef, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { placeUnder } from './pin-place';
 import { usePinTitle } from './use-pin-title';
+import { useTap } from './use-tap';
 import type { PinsView } from './use-pins';
 
-/** A pointer that travelled this far was moving the sheet, not choosing a place. */
-const DRAG_PX = 6;
 const PERCENT = 100;
 
 /** Shape and glyph tell the states apart, not only the colour. */
@@ -34,15 +33,13 @@ const DOT =
 export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly page: number }) {
   const { t } = useTranslation('document-control');
   const titleOf = usePinTitle();
-  const down = useRef<{ x: number; y: number }>(undefined);
-  const { isPlacing, isReplaced, chosen } = pins;
+  const tap = useTap();
+  const { isPlacing, blocked, chosen } = pins;
   // A place that can no longer be saved is not shown as one.
-  const at = isReplaced ? undefined : pins.at;
+  const at = blocked ? undefined : pins.at;
 
   const choose = (event: MouseEvent<HTMLElement>) => {
-    const from = down.current;
-    down.current = undefined;
-    if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_PX) return;
+    if (tap.wasDrag(event)) return;
     const place = placeUnder(event.currentTarget.getBoundingClientRect(), event, page);
     if (place) pins.put(place);
   };
@@ -58,7 +55,7 @@ export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly p
 
   return (
     <div className="pointer-events-none absolute inset-0">
-      {isPlacing && !isReplaced && (
+      {isPlacing && !blocked && (
         // For a pointer only: the keys are the sheet's, which holds the focus.
         <button
           type="button"
@@ -66,9 +63,7 @@ export function PinMarkers({ pins, page }: { readonly pins: PinsView; readonly p
           aria-hidden="true"
           data-testid="pin-placing"
           className="pointer-events-auto absolute inset-0 cursor-crosshair"
-          onPointerDownCapture={(event) => {
-            down.current = { x: event.clientX, y: event.clientY };
-          }}
+          onPointerDownCapture={tap.press}
           onClick={choose}
         />
       )}
