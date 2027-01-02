@@ -573,6 +573,8 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Tenant admin | R1 | `user:invite_batch`, `invitation:view`, `invitation:revoke`, `tenant:export`, `tenant:offboard`, `operator_access:view`, `operator_access:consent`, `user_session:revoke`, `signature:revoke` |
 | Read-only auditor | R1 | `blocker:view`, `operator_access:view` |
 | Developer representative | R1 | `delivery:view`, `site_stock:view` |
+| Project director, Developer | R1 | `signature:verify` |
+| Developer representative | R1 | `signature:verify` |
 | Project director, Developer | R1 | `delivery:view`, `site_stock:view` |
 | Lead consultant / design manager | R1 | `delivery:view`, `site_stock:view` |
 | Inspector, Consultant | R1 | `delivery:view`, `site_stock:view` |

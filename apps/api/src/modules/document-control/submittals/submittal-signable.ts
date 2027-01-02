@@ -123,6 +123,7 @@ async function assertDateSigned(
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
 export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort => ({
   recordType: SUBMITTAL_RECORD_TYPE,
+  recordClass: 'GRT',
   async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
     if (stepId === null) return undefined;
     const ref = await refOf(tx, recordId, forUpdate);
