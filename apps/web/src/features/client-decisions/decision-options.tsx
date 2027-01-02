@@ -128,7 +128,6 @@ function OptionDialog({
   const { t } = useTranslation('decisions');
   const user = useSignedInUser();
   const form = useId();
-  // An option that somebody else removed meanwhile is added again.
   const fieldsOf = (from: DecisionDetail) => {
     const current = from.options.find((candidate) => candidate.id === option?.id) ?? option;
     return {
@@ -146,6 +145,9 @@ function OptionDialog({
   };
   const [isTried, setTried] = useState(false);
   const isUnnamed = labelEn.trim() === '' && labelAr.trim() === '';
+  // Somebody else removed it: saving what was typed adds it anew, and the person is told first.
+  const isGone =
+    option !== undefined && !base.options.some((candidate) => candidate.id === option.id);
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -159,9 +161,8 @@ function OptionDialog({
       lang: languageOf(`${description}${labelEn}${labelAr}`),
       recommended,
     };
-    const isStillThere = base.options.some((candidate) => candidate.id === option?.id);
     save.mutate(
-      option && isStillThere
+      option && !isGone
         ? { change: 'updateOption', optionId: option.id, body }
         : { change: 'addOption', body },
       { onSuccess: onClose },
@@ -184,7 +185,7 @@ function OptionDialog({
             isLoading={save.isPending}
             disabled={save.error !== null && isOvertaken(save.error)}
           >
-            {t('save')}
+            {t(isGone ? 'addAgain' : 'save')}
           </Button>
         </>
       }
@@ -199,6 +200,7 @@ function OptionDialog({
             }}
           />
         )}
+        {isGone && <p role="alert">{t('optionGone')}</p>}
         <TextField
           label={t('field.optionEn')}
           dir="auto"

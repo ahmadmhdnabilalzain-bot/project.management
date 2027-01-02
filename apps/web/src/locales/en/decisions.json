@@ -195,5 +195,7 @@
   "uploadKept": "Your choice is kept. Try again.",
   "takeLatest": "Use the latest version",
   "removeOption": "Remove option",
-  "confirmRemoveOption": "Remove the option {{name}}? This cannot be undone."
+  "confirmRemoveOption": "Remove the option {{name}}? This cannot be undone.",
+  "optionGone": "A colleague removed this option while you were editing it. Add it again to keep what you typed.",
+  "addAgain": "Add it again"
 }

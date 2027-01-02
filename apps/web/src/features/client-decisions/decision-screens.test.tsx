@@ -8,6 +8,7 @@ import {
   submitDecisionRoute,
   updateDecisionOptionRoute,
   updateDecisionRoute,
+  withdrawDecisionRoute,
   type DecisionDetail,
   listAttachmentsRoute,
   listDecisionsRoute,
@@ -18,7 +19,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assert, describe, expect, it } from 'vitest';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
-import { decision, fakeDecisions, type FakeDecisions } from '../../test/fake-decisions';
+import { decision, fakeDecisions, OPTIONS, type FakeDecisions } from '../../test/fake-decisions';
 import { attachment } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
 
@@ -363,5 +364,72 @@ describe('a change made while a form is open', () => {
       expect(sent(updateDecisionOptionRoute).map((call) => call?.ifMatch)).toEqual([3, 3, 4]);
     });
     expect(sent(updateDecisionOptionRoute)[2]?.body).toMatchObject({ labelEn: 'Black basalt' });
+  });
+
+  it('keeps_the_typed_reason_and_sends_a_command_on_the_latest_version', async () => {
+    const server: FakeDecisions = { records: [draft({ status: 'open', actions: ['withdraw'] })] };
+    const { sent, dialog } = await openDialog('Withdraw', 'Withdraw the request', server);
+    const reason = within(dialog).getByLabelText(/^Reason/);
+    await userEvent.type(reason, 'No longer needed.');
+    server.records = [draft({ status: 'open', actions: ['withdraw'], rowVersion: 4 })];
+    server.refuseChanges = overtaken();
+    const send = within(dialog).getByRole('button', { name: 'Withdraw' });
+
+    await userEvent.click(send);
+    await waitFor(() => {
+      expect(send).toBeDisabled();
+    });
+    delete server.refuseChanges;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use the latest version' }));
+    expect(reason).toHaveValue('No longer needed.');
+    await userEvent.click(send);
+
+    await waitFor(() => {
+      expect(sent(withdrawDecisionRoute).map((call) => call?.ifMatch)).toEqual([3, 4]);
+    });
+    expect(sent(withdrawDecisionRoute)[1]?.body).toMatchObject({ reason: 'No longer needed.' });
+  });
+
+  it('offers_no_latest_version_when_the_command_is_no_longer_allowed', async () => {
+    const server: FakeDecisions = { records: [draft()] };
+    const { sent, dialog } = await openDialog('Send to the client', 'Send the decision', server);
+    server.records = [draft({ status: 'open', actions: [], rowVersion: 4 })];
+    server.refuseChanges = overtaken();
+    const read = sent(getDecisionRoute).length;
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+    await waitFor(() => {
+      expect(sent(getDecisionRoute).length).toBeGreaterThan(read);
+    });
+
+    await waitFor(() => {
+      expect(
+        within(dialog).queryByRole('button', { name: 'Use the latest version' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+
+  it('says_that_an_option_was_removed_before_adding_it_again', async () => {
+    const server: FakeDecisions = { records: [draft()] };
+    const { sent, dialog } = await openDialog('Edit option Grey granite', 'Edit option', server);
+    server.records = [draft({ rowVersion: 4, options: OPTIONS.slice(0, 1) })];
+    server.refuseChanges = overtaken();
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(save).toBeDisabled();
+    });
+    delete server.refuseChanges;
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use the latest version' }));
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A colleague removed this option');
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(sent(createDecisionOptionRoute)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add it again' }));
+    await waitFor(() => {
+      expect(sent(createDecisionOptionRoute)).toHaveLength(1);
+    });
   });
 });

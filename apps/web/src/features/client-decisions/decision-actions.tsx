@@ -11,11 +11,12 @@ import {
   type ButtonVariant,
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { CommandError, isOvertaken } from '../submittals/command-error';
+import { isOvertaken } from '../submittals/command-error';
 import { languageOf, useBilingual } from './decision-text';
 import { DraftDialog } from './draft-dialog';
 import { useDecisionCommand, type DecisionCommand } from './queries';
 import { RECORD_PATH } from './register-page';
+import { SaveError } from './save-error';
 
 /** The order the buttons stand in, and how much each stands out. */
 const BUTTONS: readonly (readonly [DecisionAction, ButtonVariant])[] = [
@@ -57,6 +58,10 @@ export function DecisionActions({
         <CommandDialog
           projectId={projectId}
           {...asking}
+          current={decision}
+          onTakeLatest={() => {
+            setAsking({ command: asking.command, decision });
+          }}
           onClose={() => {
             setAsking(undefined);
           }}
@@ -79,11 +84,16 @@ function CommandDialog({
   projectId,
   command,
   decision,
+  current,
+  onTakeLatest,
   onClose,
 }: {
   readonly projectId: string;
   readonly command: DecisionCommand;
+  /** The version the person was asked about, and the one that is sent. */
   readonly decision: DecisionDetail;
+  readonly current: DecisionDetail;
+  readonly onTakeLatest: () => void;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation('decisions');
@@ -166,7 +176,19 @@ function CommandDialog({
       }
     >
       <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-3">
-        {send.error && <CommandError error={send.error} />}
+        {send.error && (
+          <SaveError
+            error={send.error}
+            onTakeLatest={
+              current.actions.includes(command)
+                ? () => {
+                    onTakeLatest();
+                    send.reset();
+                  }
+                : undefined
+            }
+          />
+        )}
         <p>{t(`confirm.${command}`, { company: decision.addressedOrganisationName })}</p>
         {isChoice && (
           <fieldset className="flex flex-col">
