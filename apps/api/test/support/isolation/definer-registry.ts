@@ -299,6 +299,21 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "named-people-privacy.md sections 4 and 5: counts of the people deployed on the transaction's project across holders, under the small-count rule; company ids, trade codes and numbers only.",
   },
   {
+    signature: 'public.attendance_superseded(uuid[])',
+    owner: 'pm_roster_definer',
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-3a: for events the calling company is granted on the transaction's project, the direction and time of the confirmed correction, which row security hides from all but the holder; no name, reason or author.",
+  },
+  {
+    signature: 'public.attendance_presence_counts()',
+    owner: 'pm_roster_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-3a, named-people-privacy.md section 5 and RULINGS section 27: how many of each company are on the transaction's project, as of the last quarter hour, under the small-count rule; company ids, numbers and that instant only.",
+  },
+  {
     signature: 'public.chat_is_member(uuid)',
     owner: 'pm_chat',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
@@ -345,5 +360,20 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_migrator'],
     reason:
       'ADR-0005 Amendment 10: the trigger that lets only a company that may act open a conversation.',
+  },
+  {
+    signature: 'public.chat_channel_writing_guard()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason:
+      'ADR-0005 Amendment 10: the trigger that holds a contractor silent in a channel with the client that every consultant has left.',
+  },
+  {
+    signature: 'public.chat_channel_close()',
+    owner: 'pm_chat',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_migrator'],
+    reason: 'ADR-0005 Amendment 10: the trigger that closes a channel its last person has left.',
   },
 ];
