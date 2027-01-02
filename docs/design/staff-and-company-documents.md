@@ -322,7 +322,7 @@ Index `(tenant_id, next_alert_at) WHERE next_alert_at IS NOT NULL` on each table
 | `ref` | `PROC-<org>-<seq>`, `NumberingService.allocateNumber` |
 | `subject_kind` | `person` or `company` |
 | `person_id` | NULL for a company case |
-| `requested_action` | `renew_residence_visa`, `renew_labour_card`, `renew_emirates_id`, `renew_health_insurance`, `renew_medical_fitness`, `renew_iloe`, `renew_driving_licence`, `renew_certificate`, `renew_trade_licence`, `renew_company_document`, `new_application`, `other` |
+| `requested_action` | `renew_residence_visa`, `renew_labour_card`, `renew_emirates_id`, `renew_health_insurance`, `renew_medical_fitness`, `renew_iloe`, `renew_driving_licence`, `renew_certificate`, `renew_trade_licence`, `renew_company_document`, `renew_passport`, `renew_person_document`, `new_application`, `cancel_document`, `correct_document`, `other` (a paper is sent as its renewal unless the company names something else; `other` needs a note) |
 | `status` | `open`, `in_progress`, `submitted_to_authority`, `completed`, `blocked`, `cancelled` (section 6.3) |
 | `target_date` | date. Expiry minus a processing buffer, defaulted by the server and editable |
 | `initiated_by_user_id`, `assigned_pro_user_id NULL` | `NULL` means the organisation's PRO pool |

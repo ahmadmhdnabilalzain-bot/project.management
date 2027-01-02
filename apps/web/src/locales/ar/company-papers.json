@@ -208,7 +208,11 @@
       "renew_certificate": "تجديد الشهادة",
       "renew_trade_licence": "تجديد الرخصة التجارية",
       "renew_company_document": "تجديد وثيقة للشركة",
+      "renew_passport": "تجديد جواز السفر",
+      "renew_person_document": "تجديد هذه الوثيقة",
       "new_application": "طلب جديد",
+      "cancel_document": "إلغاء هذه الوثيقة",
+      "correct_document": "تصحيح هذه الوثيقة",
       "other": "أخرى"
     },
     "commands": {
@@ -252,7 +256,7 @@
       "paper_removed": "أُزيلت وثيقة من المعاملة"
     },
     "sendTitle": "إرسال إلى المندوب: {{type}}",
-    "byType": "تُحدَّد من نوع الوثيقة",
+    "byType": "تجديد هذه الوثيقة",
     "sendBody": "يمكن للمندوب قراءة هذه الوثيقة وملفاتها إلى أن تُغلق المعاملة.",
     "targetHint": "إذا تُرك فارغًا يُحدَّد قبل انتهاء الوثيقة بأربعة عشر يومًا.",
     "note": "ملاحظة للمندوب",

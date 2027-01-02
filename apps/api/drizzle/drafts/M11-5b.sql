@@ -58,7 +58,7 @@ CREATE TABLE "pro_case" (
 	"row_version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "pro_case_holder_key" UNIQUE("tenant_id","owner_org_id","id"),
 	CONSTRAINT "pro_case_subject" CHECK (("pro_case"."subject_kind" = 'person' and "pro_case"."person_id" is not null) or ("pro_case"."subject_kind" = 'company' and "pro_case"."person_id" is null)),
-	CONSTRAINT "pro_case_action_valid" CHECK ("pro_case"."requested_action" in ('renew_residence_visa', 'renew_labour_card', 'renew_emirates_id', 'renew_health_insurance', 'renew_medical_fitness', 'renew_iloe', 'renew_driving_licence', 'renew_certificate', 'renew_trade_licence', 'renew_company_document', 'new_application', 'other')),
+	CONSTRAINT "pro_case_action_valid" CHECK ("pro_case"."requested_action" in ('renew_residence_visa', 'renew_labour_card', 'renew_emirates_id', 'renew_health_insurance', 'renew_medical_fitness', 'renew_iloe', 'renew_driving_licence', 'renew_certificate', 'renew_trade_licence', 'renew_company_document', 'renew_passport', 'renew_person_document', 'new_application', 'cancel_document', 'correct_document', 'other')),
 	CONSTRAINT "pro_case_status_valid" CHECK ("pro_case"."status" in ('open', 'in_progress', 'submitted_to_authority', 'blocked', 'completed', 'cancelled')),
 	CONSTRAINT "pro_case_closed" CHECK (("pro_case"."closed_at" is null) = (status in ('open', 'in_progress', 'submitted_to_authority', 'blocked'))),
 	CONSTRAINT "pro_case_row_version_positive" CHECK ("pro_case"."row_version" >= 1)

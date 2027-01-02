@@ -224,18 +224,36 @@ describe('send to PRO', () => {
     const server = await open(PERSON, [...HOLDER_PERMISSIONS, ...HR_CASE_PERMISSIONS]);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Send Passport to the PRO' }));
-    await userEvent.selectOptions(
-      dialog().getByRole('combobox', { name: 'What is needed' }),
-      'renew_residence_visa',
-    );
     await userEvent.type(dialog().getByRole('textbox', { name: /Note/ }), 'Urgent');
     await userEvent.click(dialog().getByRole('button', { name: 'Send to PRO' }));
 
     expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
     expect(server.sent('sharePersonDocumentWithPro')[0]).toMatchObject({
       params: { personId: person().id },
-      body: { note: 'Urgent', requestedAction: 'renew_residence_visa' },
+      body: { note: 'Urgent' },
     });
+    // Left alone, the server reads the renewal from the paper.
+    expect(server.sent('sharePersonDocumentWithPro')[0]?.body).not.toHaveProperty(
+      'requestedAction',
+    );
+  });
+
+  it('offers_instead_of_renewing_only_to_cancel_correct_or_other_with_a_note', async () => {
+    const server = await open(PERSON, [...HOLDER_PERMISSIONS, ...HR_CASE_PERMISSIONS]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Send Passport to the PRO' }));
+    const action = dialog().getByRole('combobox', { name: 'What is needed' });
+
+    expect([...action.querySelectorAll('option')].map((option) => option.value)).toEqual([
+      '',
+      'cancel_document',
+      'correct_document',
+      'other',
+    ]);
+    await userEvent.selectOptions(action, 'other');
+    expect(dialog().getByRole('textbox', { name: /Note/ })).toBeRequired();
+    await userEvent.click(dialog().getByRole('button', { name: 'Send to PRO' }));
+
+    expect(server.sent('sharePersonDocumentWithPro')).toHaveLength(0);
   });
 
   it('is_not_offered_without_the_right_to_open_cases', async () => {

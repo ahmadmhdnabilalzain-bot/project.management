@@ -196,7 +196,11 @@
       "renew_certificate": "Renew the certificate",
       "renew_trade_licence": "Renew the trade licence",
       "renew_company_document": "Renew a company document",
+      "renew_passport": "Renew the passport",
+      "renew_person_document": "Renew this document",
       "new_application": "New application",
+      "cancel_document": "Cancel this document",
+      "correct_document": "Correct this document",
       "other": "Other"
     },
     "commands": {
@@ -240,7 +244,7 @@
       "paper_removed": "A paper was taken off the case"
     },
     "sendTitle": "Send to the PRO: {{type}}",
-    "byType": "Set from the type of paper",
+    "byType": "Renew this paper",
     "sendBody": "The PRO can read this paper and its files until the case is closed.",
     "targetHint": "Left empty, it is set 14 days before the paper expires.",
     "note": "Note for the PRO",
