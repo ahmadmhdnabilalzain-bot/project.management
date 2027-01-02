@@ -517,7 +517,7 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Project director, Developer | R3 | `po:view`, `po:approve`, `vendor:view`, `vendor:approve` |
 | Project director, Developer | R4 | `budget:view`, `commitment:view`, `actual:view`, `taxinvoice:view`, `trn:view`, `pdc:view`, `toc:view`, `toc:approve`, `green:view`, `green:approve`, `warranty:view`, `dispute_matter:view` |
 | Developer representative | R1 | `ncr:decide_cost`, `progress:view`, `minutes:view`, `minutes:comment`, `minutes:approve`, `report_profile:view`, `hsekpi:view`, `compliance_status:view_counts`, `contract:view`, `position:create`, `position:edit`, `position:remove` |
-| Developer representative | R2 | `ipc:view`, `variation:view`, `eot_claim:view`, `boq:view`, `boq:view_price` |
+| Developer representative | R2 | `ipc:view`, `variation:view`, `eot_claim:view`, `boq:view` |
 | Site engineer, Contractor and Subcontractor | R1 | `progress:view`, `progress:edit`, `labtest:view`, `report_profile:view` |
 | Site engineer, Contractor and Subcontractor | R2 | `booking:view`, `booking:create` |
 | Site engineer, Contractor and Subcontractor | R3 | `mr:view`, `mr:create`, `mr:submit`, `timesheet:view`, `timesheet:approve`, `pour:view`, `pour:create`, `pour:record`, `pour:close`, `lesson:view`, `lesson:create`, `plant:view`, `camp:view`, `po:view`, `shipment:view`, `vendor:view` |
@@ -642,7 +642,7 @@ A **party class** is the ceiling column in 3.4.1. A **party type** is the specif
 | Party type | Tier | Class | Narrowing of the class ceiling | Attribute |
 | --- | --- | --- | --- | --- |
 | `developer` | ownership | `developer` | none. Default type of the class | |
-| `pmc` | ownership | `developer` | none in the ceiling, except that it never holds `contract:view_value`, `contract:create`, `contract:edit` or `boq:view_price`: it manages for the developer and employs nobody. What it may approve is limited by its delegation record (`contract_party` delegation, section 4.6) | |
+| `pmc` | ownership | `developer` | none in the ceiling, except that it never holds `contract:view_value`, `contract:create`, `contract:edit`, `boq:view_price`: it manages for the developer and employs nobody. What it may approve is limited by its delegation record (`contract_party` delegation, section 4.6) | |
 | `cost_consultant` | ownership | `developer` | limited to `document`, `correspondence`, `meeting`, `minutes`, `meeting_action`, `report`, `ball_in_court`, `dashboard` and view-only `submittal`, `rfi`, `project_stage`, `boq` (quantities, never rates), and `deviation` (view, and create for `sample_mismatch` only). Never holds `contract:view_value` or `boq:view_price`. Commercial access comes from contract roles (section 4.6) | |
 | `lead_consultant` | consultancy | `consultant` | none. Default type of the class. Keeps `noc:create`, `noc:edit`, `noc:submit` | |
 | `mep_consultant` | consultancy | `consultant` | removes `project_stage:admin`, `tender_package:create`, `tender_package:edit`. Appointed directly by the owner under a parentless `consultancy` contract (L-045). Keeps `noc:create`, `noc:edit`, `noc:submit` | |

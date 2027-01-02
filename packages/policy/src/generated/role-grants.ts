@@ -649,7 +649,6 @@ export const ROLE_GRANTS: Grants = {
       'blocker:create',
       'blocker:view',
       'boq:view',
-      'boq:view_price',
       'calendar:view',
       'chat_channel:view',
       'chat_dm:create',
