@@ -117,31 +117,46 @@ export async function asMigrator(statements: readonly string[]): Promise<void> {
   }
 }
 
+/** How many sessions of the database wait for a lock. */
+const untilWaiting = (count: number) =>
+  vi.waitFor(
+    async () => {
+      const { rows } = await run(
+        `select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`,
+      );
+      expect(rows).toEqual([{ waiting: count }]);
+    },
+    { timeout: 15_000, interval: 20 },
+  );
+
 /**
- * Runs requests while another transaction holds the form's row, and lets go only once all of them
- * are waiting for it: so they truly overlap, whatever the machine's speed.
+ * Starts each request while another transaction holds a lock, the next once the one before waits,
+ * and lets go only when all of them wait: so they truly overlap, whatever the machine's speed.
  */
-export async function atOnce<T>(
-  submissionId: string,
+export async function whileHeld<T>(
+  lock: string,
   requests: readonly (() => Promise<T>)[],
+  values: readonly unknown[] = [],
 ): Promise<T[]> {
   const holder = await fixture.adminPool.connect();
   try {
     await holder.query('begin');
-    await holder.query('select id from form_submissions where id = $1 for update', [submissionId]);
-    const answers = Promise.all(requests.map((request) => request()));
-    await vi.waitFor(
-      async () => {
-        const { rows } = await run(
-          `select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`,
-        );
-        expect(rows).toEqual([{ waiting: requests.length }]);
-      },
-      { timeout: 15_000, interval: 20 },
-    );
+    await holder.query(lock, [...values]);
+    const started: Promise<T>[] = [];
+    for (const request of requests) {
+      started.push(request());
+      await untilWaiting(started.length);
+    }
     await holder.query('commit');
-    return await answers;
+    return await Promise.all(started);
   } finally {
     holder.release();
   }
 }
+
+/** Runs requests that all wait for the form's row. */
+export const atOnce = <T>(
+  submissionId: string,
+  requests: readonly (() => Promise<T>)[],
+): Promise<T[]> =>
+  whileHeld('select id from form_submissions where id = $1 for update', requests, [submissionId]);
