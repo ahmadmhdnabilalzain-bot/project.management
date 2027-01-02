@@ -198,3 +198,17 @@ export const PTW_INCOMPATIBLE: readonly (readonly [PtwTypeKey, PtwTypeKey])[] = 
   ['lifting', 'work_at_height'],
   ['lifting', 'deep_excavation'],
 ];
+
+/** What a caller may do with a permit now; the server says, the screen offers no other. */
+export const PERMIT_ACTIONS = [
+  'edit',
+  'submit',
+  'acknowledge',
+  'accept',
+  'suspend',
+  'lift',
+  'close',
+  'requestRenewal',
+  'renew',
+] as const;
+export type PermitAction = (typeof PERMIT_ACTIONS)[number];

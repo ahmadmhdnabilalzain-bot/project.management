@@ -4,6 +4,7 @@ import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
 import {
+  PERMIT_ACTIONS,
   HSE_LIMIT_KEYS,
   PTW_CHECK_DETAILS,
   PTW_CHECK_KEYS,
@@ -170,6 +171,8 @@ export const permitDetailSchema = permitSummarySchema.extend({
   limited: z.boolean(),
   /** Whether an authoriser decides after the issuer. */
   twoRole: z.boolean(),
+  /** What the caller may do now. Issue and authorise are `openStep`. */
+  actions: z.array(z.enum(PERMIT_ACTIONS)),
   description: z.string().nullable(),
   lang: lang.nullable(),
   holderUserId: z.uuid().nullable(),
