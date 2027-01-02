@@ -275,9 +275,9 @@ describe('the weekly plan', () => {
     const week = shifted(70);
     await run(
       `insert into programme_commitment (tenant_id, project_id, id, week_start, activity_id,
-         code, name_en, company_org_id, created_by)
+         code, name_en, company_org_id, created_by, recorded_by_org_id)
        select tenant_id, project_id, gen_random_uuid(), $1, gen_random_uuid(),
-              'X', 'X', company_org_id, created_by
+              'X', 'X', company_org_id, created_by, recorded_by_org_id
          from programme_commitment, generate_series(1, 500)
         where id = (select id from programme_commitment limit 1)`,
       [week],

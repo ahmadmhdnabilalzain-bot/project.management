@@ -63,6 +63,8 @@ export const commitmentSchema = z.object({
   /** Null while nobody has said. */
   isDone: z.boolean().nullable(),
   reason: z.string().nullable(),
+  /** The caller's company may remove it, while its week is open and nobody has answered. */
+  isRemovable: z.boolean(),
 });
 export type Commitment = z.infer<typeof commitmentSchema>;
 

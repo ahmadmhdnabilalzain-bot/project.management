@@ -19,13 +19,29 @@ import { assertMayCommit, type Reach } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeCaller, ProgrammeService } from './programme.service.js';
 import { score, underMainContractor, type Week, weekOf } from './weekly-plan.rules.js';
-import type { Company, WeeklyPlanRepository } from './weekly-plan.repository.js';
+import type { Company, StoredCommitment, WeeklyPlanRepository } from './weekly-plan.repository.js';
 
 /** A limited reader commits for its own company only. */
 const ownOnly = (contractors: readonly Company[], caller: ProgrammeCaller, reach: Reach) =>
   reach === 'own'
     ? contractors.filter((company) => company.orgId === caller.orgId)
     : [...contractors];
+
+/**
+ * Another main contractor removes only what it recorded itself, never what the programme's owner
+ * recorded for it; row security holds the same. A reader removes nothing.
+ */
+const mayRemove = (item: StoredCommitment, caller: ProgrammeCaller, reach: Reach) =>
+  reach === 'owner' || (reach === 'own' && item.recordedByOrgId === caller.orgId);
+
+const shown = (
+  { recordedByOrgId, ...item }: StoredCommitment,
+  caller: ProgrammeCaller,
+  reach: Reach,
+): Commitment => ({
+  ...item,
+  isRemovable: mayRemove({ ...item, recordedByOrgId }, caller, reach),
+});
 
 export class WeeklyPlanService {
   constructor(
@@ -54,7 +70,7 @@ export class WeeklyPlanService {
     const companies = new Map(commitments.map(({ company }) => [company.orgId, company]));
     return {
       ...week,
-      commitments,
+      commitments: commitments.map((item) => shown(item, caller, reach)),
       total: score(commitments),
       companies: [...companies.values()]
         .sort((a, b) => a.nameEn.localeCompare(b.nameEn, 'en'))
@@ -107,6 +123,7 @@ export class WeeklyPlanService {
       nameEn: activity.nameEn,
       nameAr: activity.nameAr,
       companyOrgId: input.companyOrgId,
+      recordedByOrgId: caller.orgId,
       note: input.note ?? null,
       createdBy: caller.userId,
     });
@@ -116,7 +133,7 @@ export class WeeklyPlanService {
       activityId: activity.id,
       companyOrgId: input.companyOrgId,
     });
-    return this.find(tx, projectId, id);
+    return shown(await this.find(tx, projectId, id), caller, reach);
   }
 
   async answer(
@@ -126,7 +143,8 @@ export class WeeklyPlanService {
     id: string,
     result: CommitmentResult,
   ): Promise<Commitment> {
-    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
+    const reach = await this.deps.programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(reach);
     const earlier = await this.find(tx, projectId, id);
     const week = this.weekOf(earlier.weekStart);
     if (!week.isOpenForResults) {
@@ -144,7 +162,7 @@ export class WeeklyPlanService {
       commitmentId: id,
       isDone: result.isDone,
     });
-    return this.find(tx, projectId, id);
+    return shown(await this.find(tx, projectId, id), caller, reach);
   }
 
   /** Only what nobody has answered, in a week still running: the score cannot be tidied later. */
@@ -154,8 +172,12 @@ export class WeeklyPlanService {
     projectId: string,
     id: string,
   ): Promise<{ id: string }> {
-    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
+    const reach = await this.deps.programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(reach);
     const commitment = await this.find(tx, projectId, id);
+    if (!mayRemove(commitment, caller, reach)) {
+      throw new ProgrammeError('recordedByAnother', 'Only who recorded it may remove it.');
+    }
     if (!this.weekOf(commitment.weekStart).isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
     }
@@ -177,7 +199,7 @@ export class WeeklyPlanService {
     tx: TenantTransaction,
     caller: ProgrammeCaller,
     projectId: string,
-    commitments: readonly Commitment[],
+    commitments: readonly StoredCommitment[],
   ) {
     const { plans } = this.deps;
     const contractors = await plans.contractors(tx, projectId);

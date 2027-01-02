@@ -197,6 +197,7 @@ const committed = (
   note: null,
   isDone,
   reason,
+  isRemovable: true,
 });
 
 const BUILDER = { orgId: id('0b001'), nameEn: 'Builder LLC', nameAr: 'شركة البناء' };

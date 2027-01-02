@@ -221,12 +221,14 @@ limited reader cannot see another company's predecessors, the writer stores on e
 one still holds it (`held_by_others`); the look-ahead says no more than that.
 
 Writing: activities, links, versions and their activities are added, changed and removed by the
-owner only. A commitment is written by its own company, and by those who read the whole. The
+owner only. A commitment is written by its own company, and by those who read the whole; its row
+names the company that recorded it. Another contractor answers a commitment the owner recorded for
+it and never removes it. The
 programme is started only by a main contractor, in its own name, and the calendars of kind
 `schedule` are written by the owner only. The programme row is guarded by the trigger
-`programme_guard_update`: the owner; those who read the whole, who never change the owner this way;
-or, once the owner is no longer a main contractor, a change of the owner alone to one that is, by
-that company, the developer, the PMC or the host. It is a trigger
+`programme_guard_update`: the owner; or, once the owner is no longer a main contractor, a change of
+the owner alone to one that is, by that company, the developer, the PMC or the host. A consultant or
+developer party changes no other column of it. It is a trigger
 because a restrictive update policy would also hide the row from `SELECT ... FOR SHARE` and
 `FOR UPDATE`, which every company takes to read and to commit.
 

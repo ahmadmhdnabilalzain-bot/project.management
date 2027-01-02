@@ -120,6 +120,7 @@ const WEEKLY_PLAN = {
     note: index === 0 ? 'Grid lines A to C' : null,
     isDone: [true, false, null][index],
     reason: index === 1 ? 'Reinforcement delivery arrived late' : null,
+    isRemovable: true,
   })),
   total: { committed: 3, done: 1, percent: 33 },
   companies: [{ ...BUILDER, committed: 3, done: 1, percent: 33 }],

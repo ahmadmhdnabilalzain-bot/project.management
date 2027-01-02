@@ -103,6 +103,14 @@ describe('the weekly plan of the programme', () => {
     expect(sent(removeCommitmentRoute)).toHaveLength(1);
   });
 
+  it('offers_no_removal_of_what_another_company_recorded', async () => {
+    const commitments = WEEKLY_PLAN.commitments.map((c) => ({ ...c, isRemovable: false }));
+    const { dialog } = await open({ weeklyPlan: { ...WEEKLY_PLAN, commitments } });
+
+    expect(item(dialog, 'A30').getByRole('button', { name: /^Mark A30 done/ })).toBeVisible();
+    expect(dialog.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
   it('commits_with_a_new_key_each_time_the_same_work_is_committed_again', async () => {
     const { dialog, sent } = await open();
 
