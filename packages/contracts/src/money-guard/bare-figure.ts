@@ -31,7 +31,7 @@ const UNITS = words(
     'btu mah gsm kwh pcs nos nm n.m knm kn.m kn/m volt volts amp amps ampere amperes watt watts ' +
     'kilowatt khz ghz hertz dba lumen lumens mbar bars cmh cms newton newtons kj mj ppm micron ' +
     'microns degree degrees deg ohms metre metres meter meters mdmd dmd msl amsl ' +
-    'بار باسكال فولت امبير واط كيلوواط هرتز لوكس نيوتن ديسيبل ملم سنتيمتر كيلومتر درجة درجه ' +
+    'بار باسكال فولت امبير واط كيلوواط هرتز لوكس نيوتن ديسيبل ملم سنتيمتر كيلومتر ' +
     'م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
     'اشهر سنة سنه',
 );
@@ -59,7 +59,9 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in since year dated revision rev عام سنة');
+const BEFORE_YEAR = words('in since year عام سنة');
+/** "dated 2026", "revision 2026": a date only with nothing but a space between. */
+const DATING = words('dated revision rev');
 /** A year after a month is a date: "your quotation of 12 Jan 2026". */
 const MONTHS = words(
   'january february march april may june july august september october november december ' +
@@ -191,9 +193,15 @@ function isPriceWord(core: string): boolean {
 const isReference = (core: string): boolean =>
   REFERENCE_WORDS.has(unmarked(core).toLowerCase().replace(/^ال/, ''));
 
-function isYearOfDate(figure: string, before: string, earlier: Token | undefined): boolean {
+function isYearOfDate(
+  figure: string,
+  before: string,
+  earlier: Token | undefined,
+  spaced: boolean,
+): boolean {
   if (!YEAR.test(figure)) return false;
   if (BEFORE_YEAR.has(before)) return true;
+  if (DATING.has(before)) return spaced;
   const previous = unmarked(earlier?.core ?? '').toLowerCase();
   if (MONTHS.has(before)) return before !== 'may' || BEFORE_MAY.test(previous);
   if (UNTIL.has(before)) return VALIDITY.has(previous);
@@ -201,14 +209,8 @@ function isYearOfDate(figure: string, before: string, earlier: Token | undefined
   return before === 'for' && (DATED_FOR.has(previous) || VALIDITY.has(previous));
 }
 
-/**
- * "R value", "pH value", "level value", "easting value": the name of a measure or of a setting-out
- * figure, not a price word.
- */
-const MEASURES = words(
-  'r u k g ph level elevation invert chainage offset easting northing coordinate setting-out ' +
-    'benchmark ffl fgl sfl rl',
-);
+/** "R value", "pH value": the name of a measure, not a price word. */
+const MEASURES = words('r u k g ph');
 const isMeasure = (tokens: readonly Token[], at: number, word: Token, text: string): boolean => {
   const letter = tokens[at - 1];
   return (
@@ -222,6 +224,25 @@ const isMeasure = (tokens: readonly Token[], at: number, word: Token, text: stri
   );
 };
 
+/** "level value 12500", "easting value 495123": a setting-out figure, written straight after. */
+const SETTING_OUT = words(
+  'level elevation invert chainage easting northing coordinate setting-out ffl fgl sfl rl',
+);
+const isSettingOut = (tokens: readonly Token[], at: number, text: string): boolean => {
+  const value = tokens[at - 1];
+  const name = tokens[at - 2];
+  const figure = tokens[at];
+  return (
+    value !== undefined &&
+    name !== undefined &&
+    figure !== undefined &&
+    /^values?$/i.test(unmarked(value.core)) &&
+    SETTING_OUT.has(unmarked(name.core).toLowerCase()) &&
+    !name.endsSentence &&
+    text.slice(value.end, figure.start) === ' '
+  );
+};
+
 /** The scales of a drawing. "1:45000" is no scale, and may be a price list. */
 const SCALES = words('1000 1250 2000 2500 5000 10000');
 const isRatio = (before: Token | undefined, figure: Token, text: string): boolean =>
@@ -229,9 +250,11 @@ const isRatio = (before: Token | undefined, figure: Token, text: string): boolea
 
 /** The figure at `at` is no price: a reference or a date before it, or a unit after it. */
 function isExcused(tokens: readonly Token[], at: number, figure: Token, text: string): boolean {
-  if (isRatio(tokens[at - 1], figure, text)) return true;
+  if (isRatio(tokens[at - 1], figure, text) || isSettingOut(tokens, at, text)) return true;
   const before = unmarked(tokens[at - 1]?.core ?? '').toLowerCase();
-  if (!figure.apart && (isReference(before) || isYearOfDate(figure.core, before, tokens[at - 2]))) {
+  const spaced = text.slice(tokens[at - 1]?.end ?? 0, figure.start) === ' ';
+  const dated = () => isYearOfDate(figure.core, before, tokens[at - 2], spaced);
+  if (!figure.apart && (isReference(before) || dated())) {
     return true;
   }
   const after = tokens[at + 1];

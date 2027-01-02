@@ -18,6 +18,15 @@ const REFUSED = [
   'Price revision 45000',
   // A level excuses the value it names, no other price word.
   'The level cost 45000',
+  'Level value agreed at 450,000',
+  'Benchmark value 450,000',
+  'Offset value 450,000',
+  // A revision or a date excuses only the year written straight after it.
+  'Price revision: 2000',
+  'Cost rev = 1950',
+  'Price dated - 2000',
+  // "درجة" is also a grade.
+  'سعر الباب 4500 درجة أولى',
   'Contract value 1200 as agreed',
   // Each excuse holds only in the shape it was made for.
   'Block G: value 450,000',
