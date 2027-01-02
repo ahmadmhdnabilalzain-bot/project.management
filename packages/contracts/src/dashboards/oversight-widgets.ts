@@ -7,7 +7,8 @@ import { annotate } from './sensitivity.js';
 /**
  * The results of W22 (meetings and actions), W35 (blocking issues), W14
  * (payment claim status), W43 (latest minutes), W15 (variations)
- * and W12 (NOCs and permits).
+ * W12 (NOCs and permits)
+ * and W34 (handover prerequisites).
  * Each is a short list of what the caller's own seat can read, and none carries a total. W14
  * carries no amount: its strict shape has no place for one (L-062).
  */
@@ -164,3 +165,21 @@ export const nocWidgetSchema = z.strictObject({
   hasMore: flag(),
 });
 export type NocWidget = z.infer<typeof nocWidgetSchema>;
+
+export const handoverPrerequisitesWidgetSchema = z.strictObject({
+  /** `none` says nothing about what the law asks: no item is recorded for handover. */
+  coverage: annotate(z.enum(['verified', 'partial', 'none']), { sensitivity: 'S1' }),
+  outstanding: annotate(z.number().int().nonnegative(), { sensitivity: 'S1' }),
+  met: annotate(z.number().int().nonnegative(), { sensitivity: 'S1' }),
+  items: rows(
+    z.strictObject({
+      requirementId: id(),
+      titleEn: words(),
+      titleAr: optionalWords(),
+      state: annotate(z.enum(NOC_WAITING_STATES), { sensitivity: 'S1' }),
+      link: link(),
+    }),
+  ),
+  hasMore: flag(),
+});
+export type HandoverPrerequisitesWidget = z.infer<typeof handoverPrerequisitesWidgetSchema>;

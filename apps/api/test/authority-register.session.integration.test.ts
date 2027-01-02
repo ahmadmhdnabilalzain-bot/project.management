@@ -14,6 +14,7 @@ import {
   type AuthorityRequirement,
   authorityRequirementListSchema,
   authorityRequirementSchema,
+  type HandoverPrerequisitesWidget,
   type NocWidget,
   type WidgetData,
 } from '@pm/contracts';
@@ -1247,5 +1248,52 @@ describe('the NOC and permit widget (W12)', () => {
   it('is not offered to one without the right to the register', async () => {
     expect((await get(bystander, '/widgets/W12/data')).statusCode).toBe(404);
     expect((await get(stranger, '/widgets/W12/data')).statusCode).toBe(404);
+  });
+});
+
+describe('the handover prerequisites widget (W34)', () => {
+  beforeAll(async () => {
+    const view = (await get(host, '/authority-profile')).json<{ profile: unknown }>();
+    if (view.profile === null) await ok(send(host, 'PUT', '/authority-profile', PROFILE));
+    await ok(send(host, 'POST', '/authority-requirements/refresh'));
+    // One of the gate's items is only for information: the gate shows it and never counts it.
+    const [one] = (await gate(host, 'handover')).items;
+    await run(`update authority_requirements set rule_status = 'informational' where id = $1`, [
+      one?.requirementId,
+    ]);
+  });
+
+  async function card(person: Person): Promise<HandoverPrerequisitesWidget> {
+    const response = await get(person, '/widgets/W34/data');
+    expect(response.statusCode, response.body).toBe(200);
+    const data = response.json<WidgetData>();
+    expect(data).toMatchObject({ widgetId: 'W34', widgetVersion: 2, status: 'ready' });
+    if (data.status !== 'ready') throw new Error('W34 is not ready');
+    return data.data as unknown as HandoverPrerequisitesWidget;
+  }
+
+  it.each([
+    ['the host', () => host],
+    ['the contractor', () => contractor],
+    ['the consultant', () => consultant],
+  ])('counts for %s what the handover gate answers it with', async (_label, who) => {
+    const answered = await gate(who(), 'handover');
+    const counted = answered.items.filter((one) => !one.informational);
+    const idle = ['met', 'waived', 'not_applicable', 'withdrawn'];
+    const waiting = counted.filter((one) => !idle.includes(one.state));
+    expect(answered.items.length).toBeGreaterThan(counted.length);
+
+    const shown = await card(who());
+
+    expect(shown.coverage).toBe(answered.coverage);
+    expect(shown.outstanding).toBe(waiting.length);
+    expect(shown.met).toBe(counted.filter((one) => ['met', 'waived'].includes(one.state)).length);
+    for (const row of shown.items) {
+      expect(waiting.map((one) => one.requirementId)).toContain(row.requirementId);
+    }
+  });
+
+  it('is not offered to one without the right to the register', async () => {
+    expect((await get(bystander, '/widgets/W34/data')).statusCode).toBe(404);
   });
 });

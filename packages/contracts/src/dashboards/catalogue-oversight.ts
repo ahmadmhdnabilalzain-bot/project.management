@@ -3,6 +3,7 @@ import {
   blockersWidgetSchema,
   latestMinutesWidgetSchema,
   meetingsWidgetSchema,
+  handoverPrerequisitesWidgetSchema,
 } from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
 import { alertsWidgetSchema, handoverWidgetSchema } from './progress-widgets.js';
@@ -126,6 +127,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['noc:view'] },
     { module: 'authority-approvals', port: 'HandoverPrerequisites' },
     { en: 'Handover prerequisites', ar: 'متطلبات التسليم' },
+    { version: 2, schema: handoverPrerequisitesWidgetSchema },
   ),
   widget(
     'W35',
