@@ -84,6 +84,14 @@ BEGIN
     RAISE EXCEPTION 'only the company that raised an action changes what it asks'
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'meeting_actions_wording_by_raiser';
   END IF;
+  IF OLD.status = 'accepted'
+     AND nullif(current_setting('app.party_org_id', true), '') IS NOT NULL
+     AND (NEW.text_en, NEW.text_ar, NEW.due_on, NEW.assignee_user_id)
+         IS DISTINCT FROM (OLD.text_en, OLD.text_ar, OLD.due_on, OLD.assignee_user_id)
+  THEN
+    RAISE EXCEPTION 'what was accepted is not rewritten'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'meeting_actions_accepted_wording';
+  END IF;
   RETURN NEW;
 END;
 $$;--> statement-breakpoint
