@@ -12,14 +12,19 @@ export const COMMITMENTS_PER_WEEK = 500;
 
 const civilDate = z.iso.date();
 
+/** A day whose week a plan may be kept for; outside it a week would end past the last date. */
+const weekDay = civilDate.refine((day) => day >= '2000-01-01' && day <= '2100-12-31', {
+  error: 'Choose a week between 2000 and 2100.',
+});
+
 export const weeklyPlanQuerySchema = z.strictObject({
   /** Any day of the wanted week; today's week without one. */
-  week: civilDate.optional(),
+  week: weekDay.optional(),
 });
 export type WeeklyPlanQuery = z.infer<typeof weeklyPlanQuerySchema>;
 
 export const commitActivitySchema = z.strictObject({
-  week: civilDate,
+  week: weekDay,
   activityId: z.uuid(),
   companyOrgId: z.uuid(),
   note: moneyFreeText(z.string().trim().min(1).max(200)).optional(),
@@ -67,7 +72,7 @@ export const weeklyPlanSchema = z.object({
   weekEnd: civilDate,
   /** The week has not ended: commitments may still be added and removed. */
   isOpenForCommitments: z.boolean(),
-  /** The week has started: what was done may be recorded. */
+  /** The week has started and ended no more than 14 days ago: what was done may be recorded. */
   isOpenForResults: z.boolean(),
   commitments: z.array(commitmentSchema),
   total: z.object(score),

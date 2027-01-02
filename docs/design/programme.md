@@ -261,6 +261,10 @@ reads the tables directly in that scope.
   submittal, permit) join through one `ConstraintProvider` port.
 - **Weekly plan:** commitments per activity and week. Percent plan complete is
   done commitments over committed ones (U-54 check 1), per week and per company.
+- **Answers:** one may be given or changed until 14 days after the end of its week;
+  the row keeps the earlier answer and its reason, and the audit holds the hashes.
+- **Names:** whoever reads the plan without keeping it sees the main contractor in
+  place of its domestic subcontractors.
 
 ## 7. Files
 

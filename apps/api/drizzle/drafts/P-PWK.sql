@@ -17,6 +17,7 @@ CREATE TABLE "programme_commitment" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"marked_by" uuid,
 	"marked_at" timestamp with time zone,
+	"earlier_answers" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	CONSTRAINT "programme_commitment_pk" PRIMARY KEY("tenant_id","project_id","id"),
 	CONSTRAINT "programme_commitment_once_uq" UNIQUE("tenant_id","project_id","week_start","activity_id","company_org_id"),
 	CONSTRAINT "programme_commitment_monday" CHECK (extract(isodow from "programme_commitment"."week_start") = 1),
@@ -41,4 +42,4 @@ ALTER TABLE "programme_commitment" FORCE ROW LEVEL SECURITY;
 -- What was committed stays as it was; only its answer is written afterwards.
 GRANT SELECT, INSERT, DELETE ON "programme_commitment" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("is_done", "reason", "marked_by", "marked_at") ON "programme_commitment" TO "pm_app";
+GRANT UPDATE ("is_done", "reason", "marked_by", "marked_at", "earlier_answers") ON "programme_commitment" TO "pm_app";

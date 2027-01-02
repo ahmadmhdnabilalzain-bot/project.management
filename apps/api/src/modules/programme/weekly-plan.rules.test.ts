@@ -46,3 +46,14 @@ describe('percent plan complete', () => {
     expect(of()).toEqual({ committed: 0, done: 0, percent: null });
   });
 });
+
+describe('the window for answers', () => {
+  it.each([
+    ['2027-01-03', false],
+    ['2027-01-04', true],
+    ['2027-01-24', true],
+    ['2027-01-25', false],
+  ])('on_%s_is_open: %s', (today, isOpen) => {
+    expect(weekOf('2027-01-06', today).isOpenForResults).toBe(isOpen);
+  });
+});

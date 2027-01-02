@@ -16,7 +16,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeCaller, ProgrammeService } from './programme.service.js';
-import { score, type Week, weekOf } from './weekly-plan.rules.js';
+import { score, underMainContractor, type Week, weekOf } from './weekly-plan.rules.js';
 import type { WeeklyPlanRepository } from './weekly-plan.repository.js';
 
 export class WeeklyPlanService {
@@ -37,7 +37,12 @@ export class WeeklyPlanService {
   ): Promise<WeeklyPlan> {
     await this.deps.programmes.assertReads(tx, caller, projectId);
     const week = this.weekOf(day);
-    const commitments = await this.deps.plans.ofWeek(tx, projectId, week.weekStart);
+    const { commitments, contractors } = await this.namedFor(
+      tx,
+      caller,
+      projectId,
+      await this.deps.plans.ofWeek(tx, projectId, week.weekStart),
+    );
     const companies = new Map(commitments.map(({ company }) => [company.orgId, company]));
     return {
       ...week,
@@ -49,7 +54,7 @@ export class WeeklyPlanService {
           ...company,
           ...score(commitments.filter((item) => item.company.orgId === company.orgId)),
         })),
-      contractors: await this.deps.plans.contractors(tx, projectId),
+      contractors,
     };
   }
 
@@ -66,8 +71,7 @@ export class WeeklyPlanService {
     if (!week.isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
     }
-    const { activities } = await programmes.get(tx, caller, projectId);
-    const activity = activities.find((candidate) => candidate.id === input.activityId);
+    const activity = await plans.activity(tx, projectId, input.activityId);
     const contractors = await plans.contractors(tx, projectId);
     const isDoing = contractors.some((company) => company.orgId === input.companyOrgId);
     if (activity === undefined || activity.status === 'done' || !isDoing) {
@@ -114,9 +118,13 @@ export class WeeklyPlanService {
     result: CommitmentResult,
   ): Promise<Commitment> {
     await this.deps.programmes.holdOwned(tx, caller, projectId);
-    const { weekStart } = await this.find(tx, projectId, id);
-    if (!this.weekOf(weekStart).isOpenForResults) {
-      throw new ProgrammeError('weekNotStarted', 'That week has not started.');
+    const earlier = await this.find(tx, projectId, id);
+    const week = this.weekOf(earlier.weekStart);
+    if (!week.isOpenForResults) {
+      // Open for commitments and not for results: the week is still to come.
+      throw week.isOpenForCommitments
+        ? new ProgrammeError('weekNotStarted', 'That week has not started.')
+        : new ProgrammeError('weekClosed', 'Answers close 14 days after the week ends.');
     }
     await this.deps.plans.answer(tx, projectId, id, {
       isDone: result.isDone,
@@ -153,6 +161,26 @@ export class WeeklyPlanService {
       companyOrgId: commitment.company.orgId,
     });
     return { id };
+  }
+
+  /** The plan as this caller may read it: whoever keeps it sees every company by name. */
+  private async namedFor(
+    tx: TenantTransaction,
+    caller: ProgrammeCaller,
+    projectId: string,
+    commitments: readonly Commitment[],
+  ) {
+    const { plans } = this.deps;
+    const contractors = await plans.contractors(tx, projectId);
+    const keeper = await plans.keeper(tx, projectId);
+    if (keeper === undefined || keeper.orgId === caller.orgId) {
+      return { commitments: [...commitments], contractors };
+    }
+    const domestic = await plans.domesticSubcontractors(tx, projectId);
+    return {
+      commitments: underMainContractor(commitments, domestic, keeper),
+      contractors: contractors.filter((company) => !domestic.has(company.orgId)),
+    };
   }
 
   private weekOf(day: string | undefined): Week {
