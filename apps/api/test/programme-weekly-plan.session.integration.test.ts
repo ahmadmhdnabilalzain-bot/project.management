@@ -322,6 +322,24 @@ describe('the weekly plan', () => {
     expect(read_.contractors.map((c) => c.orgId)).not.toContain(organisationId);
   });
 
+  it('names_a_company_by_itself_when_it_is_more_than_a_domestic_subcontractor', async () => {
+    const organisationId = await domesticSubcontractor();
+    await run(
+      `insert into participants
+         (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, $4, 'nominated_subcontractor', 'active', 'record_only')`,
+      [randomUUID(), TENANT, PROJECT, organisationId],
+    );
+    const week = shifted(35);
+    const made = await commit('main', ACTIVITIES[0], week, { companyOrgId: organisationId });
+    expect(made.statusCode, made.body).toBe(201);
+
+    const read_ = await plan('developer', week);
+
+    expect(read_.commitments.map((c) => c.company.orgId)).toEqual([organisationId]);
+    expect(read_.contractors.map((c) => c.orgId)).toContain(organisationId);
+  });
+
   it.each(['main', 'consultant', 'developer'] as const)(
     'takes_no_commitment_or_answer_from_the_%s_while_suspended',
     async (party) => {
