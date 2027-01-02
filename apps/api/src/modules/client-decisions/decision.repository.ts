@@ -68,6 +68,7 @@ function shownTo(orgId: string) {
     and ${clientDecisions.status} in (${states}))`;
   const read = (key: string) => sql`(${clientDecisions.sentContent}->'fields'->>${key})`;
   return {
+    behind,
     category: sql<string>`case when ${behind} then ${read('category')} else ${clientDecisions.category} end`,
     sourceKind: sql<string>`case when ${behind} then ${read('sourceKind')} else ${clientDecisions.sourceKind} end`,
     dueOn: sql<string>`case when ${behind} then ${read('dueOn')}::date else ${clientDecisions.dueOn} end`,
@@ -215,6 +216,7 @@ export class DecisionRepository {
     tx: TenantTransaction,
     projectId: string,
     decidedSince: Date,
+    callerOrgId: string,
     readable?: readonly DecisionAttributes[],
   ): Promise<readonly Decision[]> {
     return this.rows(tx).where(
@@ -228,31 +230,40 @@ export class DecisionRepository {
             gt(clientDecisions.decidedLateWorkingDays, 0),
           ),
         ),
-        readable === undefined ? undefined : hasFactsOf(readable),
+        readable === undefined ? undefined : hasFactsOf(readable, shownTo(callerOrgId)),
       ),
     );
   }
 
-  /** The decisions raised from this record, or linked to it. */
+  /** The decisions raised from this record, or linked to it, in the version this company reads. */
   async referring(
     tx: TenantTransaction,
     { projectId, kind, id }: { projectId: string; kind: string; id: string },
+    callerOrgId: string,
   ): Promise<readonly Decision[]> {
     const linked = tx
       .select({ id: clientDecisionLinks.decisionId })
       .from(clientDecisionLinks)
       .where(and(eq(clientDecisionLinks.linkedKind, kind), eq(clientDecisionLinks.linkedId, id)));
+    const live = or(
+      and(eq(clientDecisions.sourceKind, kind), eq(clientDecisions.sourceRefId, id)),
+      inArray(clientDecisions.id, linked),
+    );
+    // A link added or removed on a returned decision has not gone out yet.
+    const links = JSON.stringify([{ linkedKind: kind, linkedId: id }]);
+    const sent = sql`(
+      (${clientDecisions.sentContent}->'fields'->>'sourceKind' = ${kind}
+        and ${clientDecisions.sentContent}->'fields'->>'sourceRefId' = ${id})
+      or ${clientDecisions.sentContent}->'links' @> ${links}::jsonb)`;
+    const shown = shownTo(callerOrgId);
     return this.rows(tx)
       .where(
         and(
           eq(clientDecisions.projectId, projectId),
-          or(
-            and(eq(clientDecisions.sourceKind, kind), eq(clientDecisions.sourceRefId, id)),
-            inArray(clientDecisions.id, linked),
-          ),
+          sql`case when ${shown.behind} then ${sent} else ${live} end`,
         ),
       )
-      .orderBy(asc(clientDecisions.dueOn), asc(clientDecisions.id));
+      .orderBy(asc(shown.dueOn), asc(clientDecisions.id));
   }
 
   async options(tx: TenantTransaction, decisionId: string) {

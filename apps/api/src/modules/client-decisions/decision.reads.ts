@@ -18,6 +18,7 @@ import { decisionAccess } from './decision.access.js';
 import { daysLate, declaredSlipDays } from './decision.mapper.js';
 import type { Decision, DecisionAccess, DecisionAttributes } from './decision.model.js';
 import type { DecisionRepository } from './decision.repository.js';
+import { asSentTo } from './decision.sent-version.js';
 import type { DecisionDependencies } from './decision.service.js';
 import { type Moment, recentlySince, summarise } from './decision.summary.js';
 
@@ -82,6 +83,8 @@ interface Among {
 interface Read extends Moment {
   readonly tx: TenantTransaction;
   readonly access: DecisionAccess;
+  /** The viewer's company: it reads the version last sent to it. */
+  readonly orgId: string;
 }
 
 function toWaiting(decision: Decision, at: Moment): WaitingDecision {
@@ -123,7 +126,7 @@ export class ClientDecisions {
 
   summary(viewer: Principal, projectId: string): Promise<DecisionSummary> {
     return this.reading(viewer, projectId, async (read) => {
-      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId);
+      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId, read.orgId);
       const readable = facts.filter((fact) => read.access.mayView(fact));
       return this.figures(read, projectId, { readable, all: readable.length === facts.length });
     });
@@ -132,11 +135,11 @@ export class ClientDecisions {
   /** Every open decision the viewer may read, whoever has to take it, with the figures. */
   board(viewer: Principal, projectId: string, limit: number): Promise<DecisionBoard> {
     return this.reading(viewer, projectId, async (read) => {
-      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId);
+      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId, read.orgId);
       const readable = facts.filter((fact) => read.access.mayView(fact));
       const among = { readable, all: readable.length === facts.length };
       // One row more than is listed says whether another waits.
-      const rows = await this.openRows(read, projectId, viewer.orgId, among, limit + 1);
+      const rows = await this.openRows(read, projectId, among, limit + 1);
       return {
         summary: await this.figures(read, projectId, among),
         rows: rows.slice(0, limit).map((decision) => toWaiting(decision, read)),
@@ -148,7 +151,7 @@ export class ClientDecisions {
   waiting(viewer: Principal, query: WaitingQuery): Promise<readonly WaitingDecision[]> {
     const { repository } = this.dependencies;
     return this.reading(viewer, query.projectId, async (read) => {
-      const facts = await repository.readingFacts(read.tx, query.projectId);
+      const facts = await repository.readingFacts(read.tx, query.projectId, read.orgId);
       const usable = facts.filter(
         (fact) =>
           read.access.mayView(fact) && (query.scope !== 'mine' || read.access.mayAnswer(fact)),
@@ -156,7 +159,6 @@ export class ClientDecisions {
       const rows = await this.openRows(
         read,
         query.projectId,
-        viewer.orgId,
         { readable: usable, all: usable.length === facts.length },
         Math.min(query.limit, MAX_WAITING_ROWS),
         { mine: 'true' },
@@ -168,8 +170,9 @@ export class ClientDecisions {
   forRecord(viewer: Principal, record: RecordRef): Promise<readonly RecordDecision[]> {
     const { repository } = this.dependencies;
     return this.reading(viewer, record.projectId, async (read) => {
-      const rows = await repository.referring(read.tx, record);
+      const rows = await repository.referring(read.tx, record, read.orgId);
       return rows
+        .map((row) => asSentTo(row, read.orgId))
         .filter((decision) => read.access.mayView(decision))
         .map((decision) => ({
           decisionId: decision.id,
@@ -186,30 +189,34 @@ export class ClientDecisions {
       read.tx,
       projectId,
       recentlySince(read.now),
+      read.orgId,
       among.all ? undefined : among.readable,
     );
-    return summarise(standing, read);
+    return summarise(
+      standing.map((decision) => asSentTo(decision, read.orgId)),
+      read,
+    );
   }
 
   /** The open decisions among those named, the earliest due date first. */
-  private openRows(
+  private async openRows(
     read: Read,
     projectId: string,
-    callerOrgId: string,
     among: Among,
     limit: number,
     narrow: { readonly mine?: 'true' } = {},
   ): Promise<readonly Decision[]> {
-    return this.dependencies.repository.page(
+    const rows = await this.dependencies.repository.page(
       read.tx,
       projectId,
       { status: 'open', ...narrow },
-      callerOrgId,
+      read.orgId,
       undefined,
       limit,
       workingDayOnOrBefore(read.calendar, dubaiDateOf(read.now)),
       among.all ? undefined : among.readable,
     );
+    return rows.map((decision) => asSentTo(decision, read.orgId));
   }
 
   private reading<T>(
@@ -224,6 +231,7 @@ export class ClientDecisions {
         work({
           tx,
           access: decisionAccess(viewer, projectId),
+          orgId: viewer.orgId,
           calendar: await calendar(tx),
           now: clock.now(),
         }),

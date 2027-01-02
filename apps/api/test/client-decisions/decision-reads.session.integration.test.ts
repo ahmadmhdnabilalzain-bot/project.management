@@ -223,4 +223,55 @@ describe('the reads given to other screens', () => {
     ]);
     expect(await reads.forRecord(other(), record)).toEqual([]);
   });
+
+  it('goes on telling the others the version last sent while a decision is returned', async () => {
+    const call_ = (
+      who: Person,
+      verb: 'POST' | 'PATCH',
+      path: string,
+      body: object,
+      version: number,
+    ) => call(who, verb, path, { body, version });
+    const read = async (who: Person) =>
+      (await call(who, 'GET', `${BASE}/${ids.late}`)).json<DecisionDetail>();
+    const returned = await call_(
+      'developer',
+      'POST',
+      `${BASE}/${ids.late}/return`,
+      { comment: 'Show a darker stone.' },
+      (await read('developer')).rowVersion,
+    );
+    expect(returned.statusCode, returned.body).toBe(200);
+    const edited = await call_(
+      'manager',
+      'PATCH',
+      `${BASE}/${ids.late}`,
+      {
+        titleEn: 'Not sent yet',
+        dueDate: '2099-05-05',
+        dueReasonCode: 'no_programme_link',
+        disciplineCode: 'ARC',
+        sourceKind: 'manual',
+        sourceRefId: null,
+      },
+      (await read('manager')).rowVersion,
+    );
+    expect(edited.statusCode, edited.body).toBe(200);
+
+    const reads = provided(ClientDecisions);
+    // The client reads the due date and the trade last sent; the raiser reads its own change.
+    expect(await summaryOf('developer')).toMatchObject({ open: 3, overdue: 1 });
+    expect(await summaryOf('manager')).toMatchObject({ open: 3, overdue: 0 });
+    const [assignment] = client().assignments;
+    if (assignment === undefined) throw new Error('the client has no role');
+    const architect = { ...client(), assignments: [{ ...assignment, disciplines: ['ARC'] }] };
+    expect(await reads.summary(architect, IDS.projectA1)).toMatchObject({ overdue: 0 });
+    // So is the record it was raised from: the removal has not gone out.
+    const record = { projectId: IDS.projectA1, kind: 'rfi', id: ids.rfi } as const;
+    expect(await reads.forRecord(client(), record)).toEqual([
+      expect.objectContaining({ decisionId: ids.late, dueOn: '2020-01-06', overdue: true }),
+    ]);
+    const raiser = principal('manager', IDS.contractor, 'project_manager');
+    expect(await reads.forRecord(raiser, record)).toEqual([]);
+  });
 });
