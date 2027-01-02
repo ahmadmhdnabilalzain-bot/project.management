@@ -45,7 +45,7 @@ so only the main contractor reads it, and the client and consultants get 404.
 | `contract_money_term` | CON, money, insert-only | an amount or percentage term | money side |
 | `contract_notice` | CON | kind, clause, served date, served on, reply due date, status | parties |
 | `contract_event` | CON, insert-only | kind (site possession, commencement, taking-over), date | parties |
-| `mobilisation_item` | CON | temporary facility or permit to start, due date, done date | parties |
+| `mobilisation_item` | CON | temporary facility or permit to start, first due date, due date, done date | parties |
 | `cost_code`, `budget_line`, `cost_forecast` | PRV, owner | code tree, budget, forecast to complete | the owning company only |
 | `commitment_allocation` | PRV, owner | share of a contract value on a cost code, for a contract the company employs | the owning company only |
 | `subcontract_term`, `back_charge` | CON, money | scope, retention, advance; cause and amount of a charge | money side of the subcontract |
