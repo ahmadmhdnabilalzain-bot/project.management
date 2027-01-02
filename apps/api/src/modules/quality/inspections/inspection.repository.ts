@@ -1,4 +1,4 @@
-import type { InspectionMaterial, MaterialRequest } from '@pm/contracts';
+import type { InspectionChoices, InspectionMaterial, MaterialRequest } from '@pm/contracts';
 import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
@@ -469,21 +469,37 @@ export class InspectionRepository {
   }
 
   /**
-   * Whether the caller reads an approved material submittal of this project. Row security answers
-   * for the caller's company, so one it holds no grant on is not there. Read only, by name: the
-   * table belongs to document control.
+   * The approved material submittals of this project that the caller reads, newest reference first.
+   * Row security answers for the caller's company, so one it holds no grant on is not there. Read
+   * only, by name: the tables belong to document control.
    */
-  async isApprovedMaterial(
+  async approvedMaterials(
     tx: TenantTransaction,
     projectId: string,
-    submittalId: string,
-  ): Promise<boolean> {
-    const found = await tx.execute(sql`
-      select 1 from submittals s
-        join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
-       where s.id = ${submittalId} and s.project_id = ${projectId} and s.kind = 'mas'
-         and r.state in ('approved', 'approved_with_comments')
-       limit 1`);
-    return found.rows.length > 0;
+    { id, limit }: { readonly id?: string; readonly limit: number },
+  ): Promise<NonNullable<InspectionChoices['materialSubmittals']>> {
+    const found = await tx.execute<{
+      id: string;
+      ref: string | null;
+      title_en: string | null;
+      title_ar: string | null;
+    }>(sql`
+      select * from (
+        select distinct on (s.id) s.id, s.ref, r.title_en, r.title_ar
+          from submittals s
+          join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+         where s.project_id = ${projectId} and s.kind = 'mas'
+           and r.state in ('approved', 'approved_with_comments')
+           ${id === undefined ? sql`` : sql`and s.id = ${id}`}
+         order by s.id, r.revision_no desc
+      ) approved
+      order by ref desc nulls last, id
+      limit ${limit}`);
+    return found.rows.map((row) => ({
+      id: row.id,
+      ref: row.ref,
+      titleEn: row.title_en,
+      titleAr: row.title_ar,
+    }));
   }
 }

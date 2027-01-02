@@ -4,6 +4,7 @@
  * inspection is not reachable through these routes.
  */
 import {
+  inspectionChoicesSchema,
   inspectionDetailSchema,
   inspectionListSchema,
   searchResponseSchema,
@@ -284,14 +285,31 @@ describe('a material inspection', () => {
       noMasReason: null,
     });
 
+    const waiting = await submittal('in_review');
+    const others = await submittal('approved', rival);
+    const offered = async (who: Person) =>
+      inspectionChoicesSchema
+        .strict()
+        .parse((await get(who, '/material-inspection-choices')).json()).materialSubmittals;
+    // The form offers what the server takes: approved, and read by the caller.
+    const names = (await offered(storekeeper))?.map((one) => one.id);
+    expect(names).toContain(approved);
+    expect(names).not.toContain(waiting);
+    expect(names).not.toContain(others);
+    // A company that raises nothing is told of none.
+    expect(await offered(inspector)).toBeUndefined();
+    expect(await offered(developer)).toBeUndefined();
+    const work = await get(engineer, '/inspection-choices');
+    expect(inspectionChoicesSchema.parse(work.json()).materialSubmittals).toBeUndefined();
+
     const refused = [
       delivery({ noMasReason: undefined }),
       delivery({ materialSubmittalId: approved }),
       delivery({ damageFound: true }),
       delivery({ quantity: 0 }),
       delivery({ noMasReason: 'Costs AED 5.' }),
-      delivery({ noMasReason: undefined, materialSubmittalId: await submittal('in_review') }),
-      delivery({ noMasReason: undefined, materialSubmittalId: await submittal('approved', rival) }),
+      delivery({ noMasReason: undefined, materialSubmittalId: waiting }),
+      delivery({ noMasReason: undefined, materialSubmittalId: others }),
     ];
     for (const material of refused) {
       const response = await send(storekeeper, 'POST', '/material-inspections', request(material));

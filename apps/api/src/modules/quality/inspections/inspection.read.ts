@@ -200,8 +200,15 @@ export class InspectionReads {
       if (only === undefined) return [node];
       return only.length > 0 ? [{ ...node, only }] : [];
     });
+    const materials =
+      kind === 'material'
+        ? await this.repository.approvedMaterials(tx, projectId, {
+            limit: INSPECTION_LIMITS.choices,
+          })
+        : undefined;
     return {
       canCreate,
+      ...(materials === undefined ? {} : { materialSubmittals: materials }),
       ...offered,
       locations: locations.slice(0, INSPECTION_LIMITS.choices),
       workPackages: namable(nodes.workPackages)

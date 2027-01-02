@@ -168,6 +168,17 @@ export const inspectionChoicesSchema = z.object({
     }),
   ),
   workPackages: z.array(inspectionNodeSchema),
+  /** Material inspections only: the approved material submittals the caller reads. */
+  materialSubmittals: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        ref: z.string().nullable(),
+        titleEn: z.string().nullable(),
+        titleAr: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
 

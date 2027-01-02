@@ -1,6 +1,6 @@
 import type { InspectionDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
@@ -10,6 +10,10 @@ import { CancelDialog } from './cancel-dialog';
 import { ChecklistCard } from './checklist-card';
 import { ChoicesError } from './choices-error';
 import { CommandError } from './command-error';
+import { Fact } from './fact';
+import { useInspectionKind } from './kind';
+import { MaterialFacts } from './material-facts';
+import { materialValues } from './material-fields';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import {
@@ -33,8 +37,9 @@ export function InspectionPage() {
   const projectId = useProjectId() ?? '';
   const { inspectionId = '' }: { inspectionId?: string } = useParams({ strict: false });
   const user = useSignedInUser();
+  const { words } = useInspectionKind();
   const query = useInspection(user, projectId, inspectionId);
-  useDocumentTitle(query.data?.ref ?? t('inspections.title'));
+  useDocumentTitle(query.data?.ref ?? t(`${words}.title`));
 
   if (query.isPending) return <Skeleton />;
   if (!query.data) {
@@ -59,6 +64,7 @@ function Record({
 }) {
   const { t } = useTranslation('quality');
   const user = useSignedInUser();
+  const { words: listWords, listTo } = useInspectionKind();
   const slotTime = useSlotTime();
   const { name } = useNames();
   const command = useInspectionCommand(user, projectId, record.id);
@@ -109,7 +115,7 @@ function Record({
       <PageHeader
         title={ref}
         breadcrumbs={[
-          { label: t('inspections.title'), to: `/projects/${projectId}/quality` },
+          { label: t(`${listWords}.title`), to: listTo.replace('$projectId', projectId) },
           { label: ref },
         ]}
         subtitle={
@@ -192,6 +198,7 @@ function Record({
             <bdi>{record.notes}</bdi>
           </Fact>
         )}
+        {record.material && <MaterialFacts material={record.material} />}
       </dl>
 
       {!readsDetail && <p className="text-text-muted">{t('inspection.statusOnly')}</p>}
@@ -237,6 +244,7 @@ function Record({
 
       {asking === 'edit' && choices.data && (
         <RequestDialog
+          title={t('inspection.editTitle')}
           choices={choices.data}
           initial={{
             disciplineCode: record.disciplineCode,
@@ -244,6 +252,7 @@ function Record({
             locationNodeId: record.locationNodeId,
             noItpReason: record.noItpReason ?? '',
             notes: record.notes ?? '',
+            material: materialValues(record.material),
           }}
           isBusy={command.isPending}
           error={command.error}
@@ -293,14 +302,5 @@ function Record({
         />
       )}
     </>
-  );
-}
-
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
   );
 }

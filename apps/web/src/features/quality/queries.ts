@@ -1,18 +1,5 @@
 import {
-  acceptCommentActionRoute,
-  cancelInspectionRoute,
-  completeCommentActionRoute,
-  createInspectionRoute,
   decideWorkflowStepRoute,
-  editInspectionRoute,
-  getInspectionRoute,
-  inspectionChoicesRoute,
-  inspectionSlotRoute,
-  listInspectionsRoute,
-  newInspectionAttemptRoute,
-  putCommentActionsRoute,
-  putInspectionChecklistRoute,
-  submitInspectionRoute,
   type CreateInspectionRequest,
   type EditInspectionRequest,
   type InspectionChoices,
@@ -30,9 +17,10 @@ import { useCallback, useRef } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
+import { useInspectionKind, type InspectionKindUi } from './kind';
 
-const inspectionsKey = (scope: ProjectScope, projectId: string) =>
-  [...projectQueryKeys.detail(scope, projectId), 'inspections'] as const;
+const inspectionsKey = (scope: ProjectScope, projectId: string, { cacheKey }: InspectionKindUi) =>
+  [...projectQueryKeys.detail(scope, projectId), cacheKey] as const;
 
 export function useInspectionList(
   scope: ProjectScope,
@@ -40,17 +28,18 @@ export function useInspectionList(
   status: InspectionStatus | undefined,
 ) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   const query = useInfiniteQuery({
-    queryKey: [...inspectionsKey(scope, projectId), 'list', status ?? 'all'],
+    queryKey: [...inspectionsKey(scope, projectId, kind), 'list', status ?? 'all'],
     initialPageParam: '',
     queryFn: async ({ signal, pageParam }): Promise<InspectionList> => {
-      const answer = await client.call(listInspectionsRoute, {
+      const answer = await client.call(kind.routes.list, {
         signal,
         params: { projectId },
         query: { status, cursor: pageParam === '' ? undefined : pageParam },
       });
       if (!('items' in answer.data)) {
-        throw unexpectedAnswer(listInspectionsRoute.operationId, answer.status);
+        throw unexpectedAnswer(kind.routes.list.operationId, answer.status);
       }
       return answer.data;
     },
@@ -61,12 +50,13 @@ export function useInspectionList(
 
 export function useInspectionChoices(scope: ProjectScope, projectId: string) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   return useQuery({
-    queryKey: [...inspectionsKey(scope, projectId), 'choices'],
+    queryKey: [...inspectionsKey(scope, projectId, kind), 'choices'],
     queryFn: async ({ signal }): Promise<InspectionChoices> => {
-      const answer = await client.call(inspectionChoicesRoute, { signal, params: { projectId } });
+      const answer = await client.call(kind.routes.choices, { signal, params: { projectId } });
       if (!('canCreate' in answer.data)) {
-        throw unexpectedAnswer(inspectionChoicesRoute.operationId, answer.status);
+        throw unexpectedAnswer(kind.routes.choices.operationId, answer.status);
       }
       return answer.data;
     },
@@ -75,15 +65,16 @@ export function useInspectionChoices(scope: ProjectScope, projectId: string) {
 
 export function useInspection(scope: ProjectScope, projectId: string, inspectionId: string) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   const query = useQuery({
-    queryKey: [...inspectionsKey(scope, projectId), 'one', inspectionId],
+    queryKey: [...inspectionsKey(scope, projectId, kind), 'one', inspectionId],
     queryFn: async ({ signal }): Promise<InspectionDetail> => {
-      const answer = await client.call(getInspectionRoute, {
+      const answer = await client.call(kind.routes.get, {
         signal,
         params: { projectId, inspectionId },
       });
       if (!('checklist' in answer.data)) {
-        throw unexpectedAnswer(getInspectionRoute.operationId, answer.status);
+        throw unexpectedAnswer(kind.routes.get.operationId, answer.status);
       }
       return answer.data;
     },
@@ -116,6 +107,7 @@ export type Command =
 
 export function useInspectionCommand(scope: ProjectScope, projectId: string, inspectionId: string) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
   return useMutation({
@@ -131,52 +123,56 @@ export function useInspectionCommand(scope: ProjectScope, projectId: string, ins
       const once = { ...versioned, idempotencyKey: keyFor([inspectionId, rowVersion, command]) };
       switch (command.kind) {
         case 'edit':
-          await client.call(editInspectionRoute, { ...versioned, body: command.body });
+          await client.call(kind.routes.edit, { ...versioned, body: command.body });
           return;
         case 'checklist':
-          await client.call(putInspectionChecklistRoute, { ...versioned, body: command.body });
+          await client.call(kind.routes.checklist, { ...versioned, body: command.body });
           return;
         case 'submit':
-          await client.call(submitInspectionRoute, { ...once, body: command.body });
+          await client.call(kind.routes.submit, { ...once, body: command.body });
           return;
         case 'slot':
-          await client.call(inspectionSlotRoute, { ...once, body: command.body });
+          await client.call(kind.routes.book, { ...once, body: command.body });
           return;
         case 'cancel':
-          await client.call(cancelInspectionRoute, { ...once, body: { reason: command.reason } });
+          await client.call(kind.routes.cancel, { ...once, body: { reason: command.reason } });
           return;
         case 'attempt':
-          await client.call(newInspectionAttemptRoute, { ...once, body: {} });
+          await client.call(kind.routes.newAttempt, { ...once, body: {} });
           return;
         case 'done':
         case 'accept':
-          await client.call(
-            command.kind === 'done' ? completeCommentActionRoute : acceptCommentActionRoute,
-            { ...once, params: { ...params, actionId: command.actionId }, body: {} },
-          );
+          await client.call(command.kind === 'done' ? kind.routes.complete : kind.routes.accept, {
+            ...once,
+            params: { ...params, actionId: command.actionId },
+            body: {},
+          });
       }
     },
-    onSettled: () => queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId) }),
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId, kind) }),
   });
 }
 
 export function useCreateInspection(scope: ProjectScope, projectId: string) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
   return useMutation({
     mutationFn: async (body: CreateInspectionRequest): Promise<string> => {
-      const answer = await client.call(createInspectionRoute, {
+      const answer = await client.call(kind.routes.create, {
         params: { projectId },
         body,
         idempotencyKey: keyFor(body),
       });
       if (!('id' in answer.data)) {
-        throw unexpectedAnswer(createInspectionRoute.operationId, answer.status);
+        throw unexpectedAnswer(kind.routes.create.operationId, answer.status);
       }
       return answer.data.id;
     },
-    onSettled: () => queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId) }),
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId, kind) }),
   });
 }
 
@@ -186,6 +182,7 @@ export function useCreateInspection(scope: ProjectScope, projectId: string) {
  */
 export function useRecordResult(scope: ProjectScope, projectId: string, inspectionId: string) {
   const client = useApiClient();
+  const kind = useInspectionKind();
   const queries = useQueryClient();
   const keyFor = useOperationKey();
   return useMutation({
@@ -201,7 +198,7 @@ export function useRecordResult(scope: ProjectScope, projectId: string, inspecti
       const step = record.openStep;
       if (step === null) return;
       if (body.outcome === 'approved_with_comments') {
-        await client.call(putCommentActionsRoute, {
+        await client.call(kind.routes.commentActions, {
           params: { projectId, inspectionId },
           ifMatch: record.rowVersion,
           body: { actions },
@@ -214,6 +211,7 @@ export function useRecordResult(scope: ProjectScope, projectId: string, inspecti
         idempotencyKey: keyFor([step, body]),
       });
     },
-    onSettled: () => queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId) }),
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: inspectionsKey(scope, projectId, kind) }),
   });
 }

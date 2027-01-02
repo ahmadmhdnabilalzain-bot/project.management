@@ -337,7 +337,12 @@ export class InspectionService {
     this.deps.moneyGuard.checkAll(texts);
     if (
       materialSubmittalId !== undefined &&
-      !(await this.deps.repository.isApprovedMaterial(tx, projectId, materialSubmittalId))
+      (
+        await this.deps.repository.approvedMaterials(tx, projectId, {
+          id: materialSubmittalId,
+          limit: 1,
+        })
+      ).length === 0
     ) {
       throw referenceInvalid('materialSubmittalId');
     }
