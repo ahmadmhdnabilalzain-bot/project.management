@@ -8,7 +8,7 @@ export const SNIFF_BYTES = 12;
 
 /** The same container holds still pictures; these formats are not recordings. */
 export const PICTURE_BRANDS: ReadonlySet<string> = new Set(
-  'heic heix heim heis hevc hevx mif1 msf1 avif avis'.split(' '),
+  'heic heix heim heis heif hevc hevx miaf mif1 msf1 avif avis'.split(' '),
 );
 
 /** What a QuickTime file may begin with beside `ftyp`. */

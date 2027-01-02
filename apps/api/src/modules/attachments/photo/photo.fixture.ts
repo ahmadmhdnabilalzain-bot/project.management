@@ -30,11 +30,12 @@ function numbers(little: boolean) {
 }
 
 /** Camera data: a first directory with the camera's name and a pointer to a GPS directory. */
-export function tiff(little = true): Buffer {
+export function tiff(little = true, thumbnail: { next?: number; position?: number } = {}): Buffer {
   const { u16, u32, entry } = numbers(little);
   const name = text(`${CAMERA}\0`);
   const figures = text(LATITUDE);
-  const directory = (entries: Buffer[]) => Buffer.concat([u16(entries.length), ...entries, u32(0)]);
+  const directory = (entries: Buffer[], next = 0) =>
+    Buffer.concat([u16(entries.length), ...entries, u32(next)]);
   const size = (entries: number) => 2 + entries * 12 + 4;
   const first = 8;
   const gps = first + size(2);
@@ -44,7 +45,10 @@ export function tiff(little = true): Buffer {
     text(little ? 'II' : 'MM'),
     u16(42),
     u32(first),
-    directory([entry(0x0110, 2, name.length, nameAt), entry(0x8825, 4, 1, gps)]),
+    directory(
+      [entry(0x0110, 2, name.length, nameAt), entry(0x8825, 4, 1, thumbnail.position ?? gps)],
+      thumbnail.next,
+    ),
     directory([entry(1, 2, 2, 0x4e000000), entry(2, 2, figures.length, figuresAt)]),
     name,
     figures,
@@ -140,7 +144,13 @@ const full = (version: number) => Buffer.from([version, 0, 0, 0]);
 
 /** One picture item, one camera data item and one XMP item, all in the media data. */
 export function heic(
-  options: { unlocated?: boolean; inner?: boolean; extraExtents?: number } = {},
+  options: {
+    unlocated?: boolean;
+    inner?: boolean;
+    extraExtents?: number;
+    /** The XMP item states no length, which means all the rest of the file. */
+    openText?: boolean;
+  } = {},
 ): Buffer {
   const ftyp = box('ftyp', text('heic'), u32(0));
   const items = [
@@ -158,7 +168,8 @@ export function heic(
   const located = options.unlocated === true ? items.slice(0, 1) : items;
   let at = ftyp.length + 8;
   const places = located.map((item) => {
-    const place = Buffer.concat([u16(item.id), u16(0), u16(1), u32(at), u32(item.data.length)]);
+    const length = options.openText === true && item.type === 'mime' ? 0 : item.data.length;
+    const place = Buffer.concat([u16(item.id), u16(0), u16(1), u32(at), u32(length)]);
     at += item.data.length;
     return place;
   });

@@ -23,7 +23,13 @@ function readMeta(file: Buffer, meta: Box, plan: Plan): void {
   for (const item of locatedItems(file, meta, described)) {
     const kind = described.get(item.id);
     if (kind === 'exif') readExifItem(file, item, plan);
-    if (kind === 'text') for (const range of item.ranges) toEmpty(plan, range.from, range.to);
+    if (kind === 'text') {
+      for (const range of item.ranges) {
+        // No stated length means all the rest of the file, which cannot be emptied.
+        need(range.to > range.from);
+        toEmpty(plan, range.from, range.to);
+      }
+    }
     described.delete(item.id);
   }
   // Camera data that is described but not located could be anywhere.

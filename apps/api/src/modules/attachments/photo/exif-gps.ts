@@ -49,6 +49,13 @@ function note(tiff: Tiff, plan: Plan, from: number, length: number): void {
   toEmpty(plan, tiff.at + from, tiff.at + from + length);
 }
 
+/** Whether the walk can go on to the directory a pointer names; a reader could not either. */
+function isReadable(tiff: Tiff, directory: number): boolean {
+  if (directory < 8 || directory + 2 > tiff.bytes.length) return false;
+  const count = tiff.u16(directory);
+  return count <= MAX_ENTRIES && directory + 2 + count * 12 <= tiff.bytes.length;
+}
+
 function removeDirectory(tiff: Tiff, plan: Plan, directory: number): void {
   const entries = entriesOf(tiff, directory);
   for (const entry of entries) {
@@ -65,6 +72,7 @@ export function removeExifPosition(file: Buffer, from: number, to: number, plan:
   const tiff = open(file, from, to);
   // Any number of entries may point at one directory; it is read once.
   const removed = new Set<number>();
+  // The first directory must be readable. A later pointer some phones leave broken ends the walk.
   let directory = tiff.u32(4);
   for (let i = 0; directory !== 0; i += 1) {
     need(i < MAX_DIRECTORIES);
@@ -72,10 +80,12 @@ export function removeExifPosition(file: Buffer, from: number, to: number, plan:
     for (const entry of entries) {
       if (tiff.u16(entry) !== GPS_POINTER) continue;
       const position = tiff.u32(entry + 8);
-      if (!removed.has(position)) removeDirectory(tiff, plan, position);
+      // Zero points nowhere: the photo holds no position.
+      if (position !== 0 && !removed.has(position)) removeDirectory(tiff, plan, position);
       removed.add(position);
     }
     const next = directory + 2 + entries.length * 12;
     directory = next + 4 <= tiff.bytes.length ? tiff.u32(next) : 0;
+    if (directory !== 0 && !isReadable(tiff, directory)) directory = 0;
   }
 }

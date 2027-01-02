@@ -14,6 +14,7 @@ import {
   tiff,
   webp,
 } from './photo.fixture.js';
+import { looksLikeRecording } from '../media/iso-sniff.js';
 import { photoFormatOf, removePhotoLocation } from './photo-location.js';
 
 const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
@@ -93,6 +94,37 @@ describe('removePhotoLocation', () => {
     running = false;
 
     expect(turns).toBeGreaterThanOrEqual(10);
+  });
+
+  const camera = (next: number) => jpeg({ exif: tiff(true, { next }) });
+
+  it.each([
+    ['points outside the camera data', camera(0x00ffffff)],
+    ['points into the header', camera(2)],
+  ])('removes the position although the next directory pointer %s', async (_name, input) => {
+    const result = await cleaned(input);
+
+    expect(text(result.bytes)).not.toContain(LATITUDE);
+    expect(text(result.bytes)).toContain(CAMERA);
+  });
+
+  it('accepts a position pointer of zero', async () => {
+    const result = await cleaned(jpeg({ exif: tiff(true, { position: 0 }) }));
+
+    expect(text(result.bytes)).toContain(CAMERA);
+  });
+
+  it('refuses a heic whose xmp item states no length', async () => {
+    const result = await removePhotoLocation(heic({ openText: true }), 'heif');
+
+    expect(result.ok).toBe(false);
+  });
+
+  it.each(['heif', 'miaf'])('takes the brand %s for a still picture', (brand) => {
+    const head = Buffer.from(`\0\0\0\x10ftyp${brand}\0\0\0\0`, 'latin1');
+
+    expect(photoFormatOf(head)).toBe('heif');
+    expect(looksLikeRecording(head, head.length)).toBe(false);
   });
 
   it('takes as many extents as the bound allows', async () => {
