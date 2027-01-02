@@ -289,3 +289,38 @@ export const handoverMeterSchema = z.strictObject({
   truncated: z.boolean(),
 });
 export type HandoverMeter = z.infer<typeof handoverMeterSchema>;
+
+export const MAX_PACKAGE_ISSUE_RECIPIENTS = 10;
+/** The most files one issue carries: what its transmittal sheet can list. */
+export const MAX_PACKAGE_ISSUE_FILES = 500;
+export const MAX_PACKAGE_ISSUES_LISTED = 100;
+
+export const issueHandoverPackageSchema = z.strictObject({
+  recipientParticipantIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(MAX_PACKAGE_ISSUE_RECIPIENTS)
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'A company is named twice.' }),
+});
+export type IssueHandoverPackage = z.infer<typeof issueHandoverPackageSchema>;
+
+/** One issue of the package. It is never changed; a later one supersedes it. */
+export const handoverPackageIssueSchema = z.strictObject({
+  id: z.uuid(),
+  ref: z.string(),
+  /** Readable only by the sender and the companies it was addressed to. */
+  transmittalId: z.uuid(),
+  itemCount: z.int().positive(),
+  /** SHA-256 over the sorted lines `item ref:round:file SHA-256`. */
+  manifestSha256: z.string(),
+  supersedesIssueId: z.uuid().nullable(),
+  issuedByOrgId: z.uuid(),
+  issuedAt: z.iso.datetime(),
+});
+export type HandoverPackageIssue = z.infer<typeof handoverPackageIssueSchema>;
+
+export const handoverPackageIssueListSchema = z.strictObject({
+  /** Newest first. */
+  data: z.array(handoverPackageIssueSchema),
+});
+export type HandoverPackageIssueList = z.infer<typeof handoverPackageIssueListSchema>;

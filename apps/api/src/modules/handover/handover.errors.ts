@@ -71,6 +71,24 @@ export const attestationExists = () =>
     HANDOVER_PROBLEM_CODES.handoverAttestationExists,
     'This attestation already stands. Take it back before making another.',
   );
+export const packageNotComplete = (openCount: number) =>
+  new DomainError(
+    HANDOVER_PROBLEM_CODES.packageNotComplete,
+    422,
+    'Every required item must be accepted or waived, and at least one item accepted.',
+    { clientParams: { openCount } },
+  );
+export const packageTooLarge = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.packageTooLarge,
+    'The package has more files than one transmittal lists.',
+  );
+export const notARecipient = () =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'The package goes to the employer, and to its project manager, who sign in to the project.',
+  );
 export const notAParticipant = (field: string) =>
   new DomainError(
     PROBLEM_CODES.validationFailed,

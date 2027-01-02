@@ -7,6 +7,8 @@ import {
   handoverAttestationListSchema,
   handoverAttestationSchema,
   handoverMeterSchema,
+  handoverPackageIssueListSchema,
+  handoverPackageIssueSchema,
   handoverSettingsSchema,
 } from './schemas.js';
 
@@ -195,4 +197,30 @@ export const reopenCloseoutItemRoute = defineRoute({
   summary: 'Reopen an accepted item, with a reason',
   tags,
   responses: { 201: item, ...writeProblems },
+});
+
+const ISSUES = `${BASE}/handover-package-issues`;
+
+export const listHandoverPackageIssuesRoute = defineRoute({
+  operationId: 'listHandoverPackageIssues',
+  method: 'get',
+  path: ISSUES,
+  summary: 'Every issue of the handover package, newest first',
+  tags,
+  responses: {
+    200: { description: 'The issues.', schema: handoverPackageIssueListSchema },
+    ...readProblems,
+  },
+});
+
+export const issueHandoverPackageRoute = defineRoute({
+  operationId: 'issueHandoverPackage',
+  method: 'post',
+  path: ISSUES,
+  summary: 'Send the accepted files of the complete package for record, by transmittal',
+  tags,
+  responses: {
+    201: { description: 'The issue.', schema: handoverPackageIssueSchema },
+    ...writeProblems,
+  },
 });

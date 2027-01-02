@@ -2,6 +2,11 @@ import { TransmittalChoicesReader } from './transmittals/transmittal.choices.js'
 import { TransmittalSheets } from './transmittals/transmittal-sheet.js';
 import { transmittalSheetFiles } from './transmittals/transmittal.attachments.js';
 import { ConstructionIssue } from './transmittals/construction-issue.js';
+import {
+  RecordTransmittals,
+  RecordTransmittalsModule,
+} from '../../platform/record-issue/record-transmittals.js';
+import { recordIssueSource } from './transmittals/record-issue.source.js';
 import { TransmittalIssuer } from './transmittals/transmittal.issuer.js';
 import { TransmittalSendController } from './transmittals/transmittal-send.controller.js';
 import { TransmittalSender } from './transmittals/transmittal.sender.js';
@@ -128,6 +133,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     MoneyGuardModule,
     ProjectStructureModule,
     AsBuiltDrawingsModule,
+    RecordTransmittalsModule,
     PinSourcesModule,
     SigningModule,
     WorkflowModule,
@@ -630,12 +636,15 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
+    @Inject(RecordTransmittals) private readonly records: RecordTransmittals,
+    @Inject(TransmittalIssuer) private readonly issuer: TransmittalIssuer,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
+    this.records.provide(recordIssueSource(this.issuer));
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));

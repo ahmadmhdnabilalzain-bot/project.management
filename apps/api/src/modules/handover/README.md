@@ -16,6 +16,7 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 | Waiving and reopening                        | `closeout-exception.service.ts`                                   |
 | Review and waiver: templates, deciders       | `review/`                                                         |
 | Tables, checks and row security              | `persistence/schema.ts`                                           |
+| Issuing the package by transmittal           | `handover-package-issue.service.ts`                               |
 
 ## Rules that hold
 
@@ -62,9 +63,25 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - The contractor's side does not change an item's reviewer, due date or discipline once set.
 - The package list is read by keyset on the reference (`limit`, `cursor`).
 
+## Issuing the package
+
+- Only the main contractor issues, once every required item is accepted or waived and at least
+  one is accepted, by a person who may submit close-out and create and send a transmittal.
+- It goes to the employer, and optionally its project manager, who sign in. Nobody else is
+  addressed: a company without a login has no way to receive it, and external links are not built.
+- The files are those of each accepted item's accepted round, sent `for_record` by one transmittal
+  through `platform/record-issue`, in the same transaction. Document control decides who may
+  receive each file: a close-out file is read by the whole project, an as-built drawing only by a
+  company that was given it (`TRANSMITTAL_RECIPIENT_NOT_ENTITLED` refuses the whole issue).
+- An issue is never changed (database trigger); the next one supersedes it. It keeps each file's
+  round, version and SHA-256, and the SHA-256 over the sorted lines `item ref:round:file hash`.
+- A file confirmed before hashes were kept for shared files cannot be sent (`REFERENCE_INVALID`):
+  reopen its item and submit it again.
+- One issue carries at most 500 files, what a transmittal sheet lists (`PACKAGE_TOO_LARGE`).
+
 ## When something is refused
 
 Every refusal carries a code (`HANDOVER_PROBLEM_CODES` in `@pm/contracts`). Every change has an
-audit entry with the action `closeout_item.*`, `handover_attestation.*` or
-`handover_settings.changed`. Each authorisation decision is logged as `Authorization decision`,
-with the permission and the effect.
+audit entry with the action `closeout_item.*`, `handover_attestation.*`,
+`handover_settings.changed` or `handover.package_issued`. Each authorisation decision is logged as
+`Authorization decision`, with the permission and the effect.

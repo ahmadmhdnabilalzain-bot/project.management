@@ -39,6 +39,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutItemNotReopenable]: 'Item Cannot Be Reopened',
   [HANDOVER_PROBLEM_CODES.closeoutNoApprover]: 'No One To Approve',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [HANDOVER_PROBLEM_CODES.packageNotComplete]: 'Package Not Complete',
+  [HANDOVER_PROBLEM_CODES.packageTooLarge]: 'Package Too Large',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

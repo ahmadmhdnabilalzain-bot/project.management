@@ -10,5 +10,7 @@ export const tableClasses: AreaTableClasses = {
   closeout_item_round_file: 'WSH',
   closeout_waiver: 'WSH',
   handover_attestation: 'WSH',
+  handover_package_issue_items: 'WSH',
+  handover_package_issues: 'WSH',
   handover_settings: 'WSH',
 };

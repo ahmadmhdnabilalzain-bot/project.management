@@ -30,7 +30,7 @@ export interface OnceRoute {
   readonly params: Readonly<Record<string, string>>;
   readonly body: unknown;
   /** The collection of the record under the project, for `Location`. */
-  readonly collection: 'closeout-items' | 'handover-attestations';
+  readonly collection: 'closeout-items' | 'handover-attestations' | 'handover-package-issues';
   /** `201` where the route creates; `200` where it moves a record on. */
   readonly status: 200 | 201;
 }

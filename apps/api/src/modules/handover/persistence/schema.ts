@@ -400,3 +400,77 @@ export const closeoutItemReopening = pgTable(
     ...wshPolicies(table),
   ],
 ).enableRLS();
+
+/**
+ * One issue of the package by transmittal (design 2.7). Insert-only (migration trigger): a later
+ * issue supersedes it. Who it went to is on the transmittal, which only those companies read.
+ */
+export const handoverPackageIssue = pgTable(
+  'handover_package_issues',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    ref: text('ref').notNull(),
+    seq: integer('seq').notNull(),
+    /** An id of another module's record; no foreign key (ADR-0014 D1). */
+    transmittalId: uuid('transmittal_id').notNull(),
+    itemCount: integer('item_count').notNull(),
+    manifestSha256: text('manifest_sha256').notNull(),
+    supersedesIssueId: uuid('supersedes_issue_id'),
+    issuedBy: uuid('issued_by').notNull(),
+    issuedOrgId: uuid('issued_org_id').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('handover_package_issue_scope_uq').on(table.tenantId, table.projectId, table.id),
+    unique('handover_package_issue_seq_uq').on(table.tenantId, table.projectId, table.seq),
+    unique('handover_package_issue_ref_uq').on(table.tenantId, table.projectId, table.ref),
+    projectKey(table, 'handover_package_issue_project_fk'),
+    companyKey(table.tenantId, table.issuedOrgId, 'handover_package_issue_company_fk'),
+    foreignKey({
+      name: 'handover_package_issue_supersedes_fk',
+      columns: [table.tenantId, table.projectId, table.supersedesIssueId],
+      foreignColumns: [table.tenantId, table.projectId, table.id],
+    }).onDelete('restrict'),
+    check('handover_package_issue_item_count', sql`${table.itemCount} >= 1`),
+    check('handover_package_issue_manifest', sql`${table.manifestSha256} ~ '^[0-9a-f]{64}$'`),
+    ...wshPolicies(table),
+  ],
+).enableRLS();
+
+/** Each file of an issue: the item, the round that was accepted and the version that went out. */
+export const handoverPackageIssueItem = pgTable(
+  'handover_package_issue_items',
+  {
+    id: uuid('id').primaryKey(),
+    ...scopeColumns(),
+    issueId: uuid('issue_id').notNull(),
+    itemId: uuid('item_id').notNull(),
+    roundNo: integer('round_no').notNull(),
+    documentVersionId: uuid('document_version_id').notNull(),
+    fileSha256: text('file_sha256').notNull(),
+  },
+  (table) => [
+    index('handover_package_issue_item_issue_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.issueId,
+    ),
+    foreignKey({
+      name: 'handover_package_issue_item_issue_fk',
+      columns: [table.tenantId, table.projectId, table.issueId],
+      foreignColumns: [
+        handoverPackageIssue.tenantId,
+        handoverPackageIssue.projectId,
+        handoverPackageIssue.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'handover_package_issue_item_item_fk',
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [closeoutItem.tenantId, closeoutItem.projectId, closeoutItem.id],
+    }).onDelete('restrict'),
+    check('handover_package_issue_item_sha256', sql`${table.fileSha256} ~ '^[0-9a-f]{64}$'`),
+    ...wshPolicies(table),
+  ],
+).enableRLS();

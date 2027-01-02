@@ -55,6 +55,11 @@ export interface AutomaticHandOff {
   readonly recipients: readonly TransmittalRecipient[];
 }
 
+export interface DocumentName {
+  readonly number: string;
+  readonly title: string;
+}
+
 /** One a person sends: no hand-off behind it, and any number of companies. */
 export interface SendByHand {
   readonly tenantId: string;
@@ -66,6 +71,8 @@ export interface SendByHand {
   readonly correctsTransmittalId?: string | undefined;
   readonly items: readonly TransmittalItem[];
   readonly recipients: readonly TransmittalRecipient[];
+  /** What the sheet calls a record of another module, by record id. */
+  readonly names?: ReadonlyMap<string, DocumentName> | undefined;
 }
 
 interface Written extends Omit<SendByHand, 'origin'> {
@@ -216,6 +223,7 @@ export class TransmittalIssuer {
         responseRequiredBy: written.responseRequiredBy,
         items,
         recipients,
+        names: written.names,
       });
     }
     await audit.record(tx, {

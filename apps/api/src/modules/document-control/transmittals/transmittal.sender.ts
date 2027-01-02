@@ -8,11 +8,10 @@ import {
   type SendTransmittal,
   type TransmittalAddressee,
 } from '@pm/contracts';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import {
   distributionListMembers,
   distributionLists,
-  recordPartyGrant,
   transmittals,
 } from '../../../platform/database/schema/index.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
@@ -26,8 +25,9 @@ import {
   type IdempotencyService,
   parseIdempotencyKey,
 } from '../../../platform/idempotency/index.js';
-import { type Addressee, assertAddressable } from './addressees.js';
-import { type SendableFile, sendableFiles } from './transmittal-items.js';
+import { assertAddressable } from './addressees.js';
+import { sendableFiles } from './transmittal-items.js';
+import { assertEntitled } from './transmittal.entitlement.js';
 import type { SendByHand, TransmittalIssuer } from './transmittal.issuer.js';
 import type { TransmittalReader, TransmittalService } from './transmittal.service.js';
 
@@ -134,7 +134,11 @@ export class TransmittalSender {
     ) {
       throw invalid('A file named is not one you can send.');
     }
-    await assertEntitled(tx, files, recipients);
+    await assertEntitled(
+      tx,
+      files.map((file) => file.item),
+      recipients,
+    );
     if (rest.correctsTransmittalId !== undefined) {
       await assertOwn(tx, seat, rest.correctsTransmittalId);
     }
@@ -189,43 +193,6 @@ async function listOf(tx: TenantTransaction, projectId: string, id: string) {
     purpose: list.purpose as SendTransmittal['purpose'],
     members: members as TransmittalAddressee[],
   };
-}
-
-async function assertEntitled(
-  tx: TenantTransaction,
-  files: readonly SendableFile[],
-  recipients: readonly Addressee[],
-): Promise<void> {
-  const held = await tx
-    .select({
-      recordType: recordPartyGrant.recordType,
-      recordId: recordPartyGrant.recordId,
-      orgId: recordPartyGrant.orgId,
-    })
-    .from(recordPartyGrant)
-    .where(
-      and(
-        inArray(
-          recordPartyGrant.recordId,
-          files.map((file) => file.item.recordId),
-        ),
-        inArray(
-          recordPartyGrant.orgId,
-          recipients.map((recipient) => recipient.orgId),
-        ),
-      ),
-    );
-  const holds = new Set(held.map((row) => `${row.recordType}/${row.recordId}/${row.orgId}`));
-  const everyone = files.every(({ item }) =>
-    recipients.every(({ orgId }) => holds.has(`${item.recordType}/${item.recordId}/${orgId}`)),
-  );
-  if (!everyone) {
-    throw new DomainError(
-      PROBLEM_CODES.transmittalRecipientNotEntitled,
-      422,
-      'A company addressed may not read one of the documents. Share it with them first.',
-    );
-  }
 }
 
 async function assertOwn(

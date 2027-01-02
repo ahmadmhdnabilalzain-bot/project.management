@@ -2,6 +2,7 @@ import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 /** Reads of transmittals and the two receipts a recipient writes. Row security decides the rows. */
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import {
+  attachments,
   drawingRevisions,
   drawings,
   grtAttachments,
@@ -141,14 +142,20 @@ export class TransmittalRepository {
     return tx
       .select({
         attachmentId: transmittalItems.documentVersionId,
-        fileName: grtAttachments.originalFilename,
+        // A file of another module's shared record is kept with the shared files.
+        fileName: sql<string | null>`coalesce(${grtAttachments.originalFilename},
+          ${attachments.originalFilename})`,
         revisionRef: transmittalItems.revisionRef,
         fileSha256: transmittalItems.fileSha256,
       })
       .from(transmittalItems)
       .leftJoin(grtAttachments, eq(grtAttachments.id, transmittalItems.documentVersionId))
+      .leftJoin(attachments, eq(attachments.id, transmittalItems.documentVersionId))
       .where(eq(transmittalItems.transmittalId, id))
-      .orderBy(asc(grtAttachments.originalFilename), asc(transmittalItems.id));
+      .orderBy(
+        asc(sql`coalesce(${grtAttachments.originalFilename}, ${attachments.originalFilename})`),
+        asc(transmittalItems.id),
+      );
   }
 
   /** Written once: a second look changes nothing. */

@@ -31,7 +31,7 @@ export async function sendableFiles(
 ): Promise<SendableFile[]> {
   const named = inArray(grtAttachments.id, [...attachmentIds]);
   const ofSubmittals = await submittalSheets(tx, named, attachmentIds.length);
-  const ofDrawings = await drawingSheets(tx, named, attachmentIds.length);
+  const ofDrawings = await drawingFiles(tx, named, attachmentIds.length);
   const found = [
     ...ofSubmittals.map((row) => ({
       ...row,
@@ -89,7 +89,7 @@ function submittalSheets(tx: TenantTransaction, where: SQL | undefined, limit: n
 }
 
 /** The sheets of drawing revisions that match, newest first. */
-function drawingSheets(tx: TenantTransaction, where: SQL | undefined, limit: number) {
+export function drawingFiles(tx: TenantTransaction, where: SQL | undefined, limit: number) {
   return tx
     .select({
       ...fileColumns,
@@ -141,7 +141,7 @@ export async function fileChoices(
     ),
     MAX_TRANSMITTAL_FILE_CHOICES,
   );
-  const ofDrawings = await drawingSheets(
+  const ofDrawings = await drawingFiles(
     tx,
     and(
       eq(drawings.projectId, projectId),

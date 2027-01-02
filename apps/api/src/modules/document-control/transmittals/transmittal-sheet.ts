@@ -21,7 +21,7 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import { ParticipationRepository } from '../../auth-session/repositories/participation.repository.js';
 import { sheetLine } from '../submittals/domain/review-sheet-text.js';
 import type { TransmittalPurpose } from './domain/hand-off.js';
-import type { TransmittalItem, TransmittalRecipient } from './transmittal.issuer.js';
+import type { DocumentName, TransmittalItem, TransmittalRecipient } from './transmittal.issuer.js';
 import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 
 /** Projects hold no document language yet, as for the review sheet. */
@@ -46,6 +46,7 @@ export interface IssuedForSheet {
   readonly responseRequiredBy?: string | undefined;
   readonly items: readonly TransmittalItem[];
   readonly recipients: readonly TransmittalRecipient[];
+  readonly names?: ReadonlyMap<string, DocumentName> | undefined;
 }
 
 export interface TransmittalSheetRequests {
@@ -91,7 +92,13 @@ export class TransmittalSheets implements TransmittalSheetRequests {
     if (project?.code === undefined || project.code === null || first === undefined) {
       throw new Error(`Transmittal ${issued.transmittalId} has no project code or recipient.`);
     }
-    const documents = await documentNames(tx, issued.items);
+    const registered = await documentNames(tx, issued.items);
+    const documents = new Map([
+      ...registered,
+      ...[...(issued.names ?? [])].map(
+        ([id, name]) => [id, printed(name.number, name.title)] as const,
+      ),
+    ]);
     const items = issued.items.map((item) => {
       const document = documents.get(item.recordId);
       return {
@@ -175,10 +182,13 @@ async function documentNames(tx: TenantTransaction, items: readonly TransmittalI
   return new Map(
     [...ofSubmittals, ...ofDrawings].map(({ id, ref, titleEn, titleAr }) => [
       id,
-      {
-        ref: sheetLine(ref, 60),
-        title: sheetLine(titleEn, 240) ?? sheetLine(titleAr, 240),
-      },
+      printed(ref, titleEn, titleAr),
     ]),
   );
 }
+
+/** A number and title as the sheet can print them. */
+const printed = (ref: string | null, title: string | null, otherwise?: string | null) => ({
+  ref: sheetLine(ref, 60),
+  title: sheetLine(title, 240) ?? sheetLine(otherwise, 240),
+});

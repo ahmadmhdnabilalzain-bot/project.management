@@ -232,4 +232,6 @@ export {
   handoverSettings,
   closeoutDueRequest,
   closeoutWaiver,
+  handoverPackageIssue,
+  handoverPackageIssueItem,
 } from '../../../modules/handover/persistence/schema.js';
