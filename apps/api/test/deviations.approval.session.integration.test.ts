@@ -276,6 +276,12 @@ describe('a contract whose only consultant is a PMC', () => {
     expect(agreed.statusCode, agreed.body).toBe(200);
     expect((await read(who.manager, id)).status).toBe('awaiting_owner');
     await expectChains(id, 2);
+    const audit = await run(
+      `select count(*)::int as lines from audit_event
+        where record_id = $1 and action = 'deviation.chain_restarted'`,
+      [id],
+    );
+    expect(audit.rows).toEqual([{ lines: 1 }]);
   });
 
   it('keeps the chain that already has the owner’s step', async () => {

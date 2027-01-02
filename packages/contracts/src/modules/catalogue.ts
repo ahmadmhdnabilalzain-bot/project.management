@@ -294,7 +294,7 @@ export const PRODUCT_MODULES = {
       },
     ],
     resources: ['deviation', 'variation', 'eot_claim'],
-    recordTypes: ['deviation', 'variation', 'eot_claim'],
+    recordTypes: ['deviation', 'variation', 'eot_claim', 'subcontract_variation'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

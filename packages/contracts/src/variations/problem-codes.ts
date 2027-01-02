@@ -17,6 +17,7 @@ export const VARIATION_PROBLEM_CODES = {
   deviationBaselineRequired: 'DEVIATION_BASELINE_REQUIRED',
   deviationReviewerMissing: 'DEVIATION_REVIEWER_MISSING',
   approvalDelegationUnavailable: 'APPROVAL_DELEGATION_UNAVAILABLE',
+  subcontractDelayEventRequired: 'SUBCONTRACT_DELAY_EVENT_REQUIRED',
 } as const;
 
 export type VariationProblemCode =

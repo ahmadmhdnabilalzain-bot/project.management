@@ -52,6 +52,8 @@ export interface ResubmitInput {
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
   readonly deemedProvision?: boolean | undefined;
+  /** People who wrote the record and did not submit it; they join its makers. */
+  readonly makerIds?: readonly string[] | undefined;
 }
 
 /** `factsPublic` is flags, codes and ordinals, small and without amounts (ADR-0014 D9). A violation is the module's bug, not the user's. */
@@ -157,7 +159,7 @@ export async function resubmitWorkflow(
   state.templateVersion = input.templateVersion;
   state.submitterId = input.submitterId;
   state.submitterOrganisationId = input.submitterOrganisationId;
-  state.submitterIds = makers(current.submitterIds, input);
+  state.submitterIds = makers([...current.submitterIds, ...(input.makerIds ?? [])], input);
   state.factsPublic = { ...input.factsPublic };
   state.extraConstraints = addConstraints(
     current.extraConstraints,

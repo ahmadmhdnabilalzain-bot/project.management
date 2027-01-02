@@ -26,6 +26,11 @@ export interface SubmitCommand {
   /** The submission runs on its current published version; a revision keeps its predecessor's key. */
   readonly templateKey: string;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
+  /**
+   * People who wrote the record and did not submit it. With the submitters they are its makers,
+   * whom a rule on `instance.submitter` keeps from checking it (R-25).
+   */
+  readonly makerIds?: readonly string[] | undefined;
   /** Amounts and thresholds. Accepted only for a record of class CON (R7). */
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
@@ -45,6 +50,8 @@ export interface ResubmitCommand {
   /** The instance `row_version` the caller last saw (If-Match). */
   readonly expectedRowVersion?: number | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
+  /** As for a submission: they join the makers of the record. */
+  readonly makerIds?: readonly string[] | undefined;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;
   readonly deemedProvision?: boolean | undefined;

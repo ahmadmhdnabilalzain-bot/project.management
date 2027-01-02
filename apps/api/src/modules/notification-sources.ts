@@ -37,6 +37,7 @@ import { describeInspections } from './quality/inspections/inspection.describe.j
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
 import { describeEotClaims } from './variations/eot/eot.describe.js';
+import { describeSubcontractVariations } from './variations/subcontract/subcontract.describe.js';
 import { describeVariations } from './variations/variation.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
@@ -115,6 +116,7 @@ export function notificationSources(
         ['ncr', describeNcrs(database, logger)],
         ['deviation', describeDeviations(database, logger)],
         ['variation', describeVariations(database, logger)],
+        ['subcontract_variation', describeSubcontractVariations(database, logger)],
         ['eot_claim', describeEotClaims(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['progress_alert', describeProgressAlerts(database, logger)],

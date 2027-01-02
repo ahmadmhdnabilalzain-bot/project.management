@@ -16,8 +16,8 @@ import { testConfig } from './support/attachments-fixtures.js';
 /**
  * The booted application, with one more record type declared than any module registers:
  * `submittal` is registered by document control, `wir` and `ncr` by quality, `variation`,
- * `deviation` and `eot_claim` by variations, `authority_requirement` by authority approvals, and
- * `rfi` (a document control type) by nobody yet.
+ * `deviation`, `eot_claim` and `subcontract_variation` by variations, `authority_requirement` by
+ * authority approvals, and `rfi` (a document control type) by nobody yet.
  */
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -37,6 +37,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
       'variation',
       'deviation',
       'eot_claim',
+      'subcontract_variation',
       'wir',
       'ncr',
       'authority_requirement',

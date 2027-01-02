@@ -63,6 +63,12 @@ export const notASubcontract = () =>
     422,
     'This is recorded under a subcontract.',
   );
+export const delayEventRequired = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.subcontractDelayEventRequired,
+    422,
+    'A change that takes time needs its delay on record first, and delays cannot be recorded yet.',
+  );
 export const titleNeeded = () =>
   refuse(PROBLEM_CODES.validationFailed, 422, 'Give a title in English or in Arabic.');
 /**
