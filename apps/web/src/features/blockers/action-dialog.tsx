@@ -45,7 +45,11 @@ export function ActionDialog({ projectId, blocker, directory, step, onClose }: A
   const [date, setDate] = useState(blocker.expectedClearDate ?? '');
   const [company, setCompany] = useState('');
   const [isTried, setTried] = useState(false);
-  const fields = FIELDS[step];
+  // A date named while acknowledging sets the date: only who may `redate` is asked for one.
+  const asksDate = step !== 'acknowledge' || blocker.actions.includes('redate');
+  const fields: (typeof FIELDS)[BlockerStep] = asksDate
+    ? FIELDS[step]
+    : { text: FIELDS[step].text };
   const isGone = !blocker.actions.includes(step);
   const isBehind = command.error !== null && isOvertaken(command.error);
   const isReason = fields.text === 'reason';

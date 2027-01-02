@@ -10,6 +10,10 @@ export interface Participation {
   readonly mainContractor: boolean;
   /** The client side (developer class): with the main contractor, who settles who must report. */
   readonly clientSide: boolean;
+  /** The client itself: a project manager or cost consultant working for it is not. */
+  readonly client: boolean;
+  /** Any contractor, main or not. */
+  readonly contractor: boolean;
 }
 
 /**
@@ -45,6 +49,8 @@ export async function assertTakesPart(
     active: active.length > 0,
     mainContractor: active.some((row) => row.partyType === 'main_contractor'),
     clientSide: active.some((row) => row.partyClass === 'developer'),
+    client: active.some((row) => row.partyType === 'developer'),
+    contractor: active.some((row) => row.partyClass === 'contractor'),
   };
 }
 
@@ -60,3 +66,35 @@ export async function assertMayWrite(
   }
   return participation;
 }
+
+/**
+ * Whether the project has more than one active main contractor. With `hold`, no appointment that
+ * exists can be activated, suspended or removed until the transaction ends.
+ */
+export async function hasSeveralMainContractors(
+  tx: TenantTransaction,
+  projectId: string,
+  { hold = false } = {},
+): Promise<boolean> {
+  const query = tx
+    .select({
+      organisationId: participants.organisationId,
+      partyType: participants.partyType,
+      status: participants.status,
+    })
+    .from(participants)
+    .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)));
+  const rows = await (hold ? query.for('share') : query);
+  const main = rows.filter((row) => row.partyType === 'main_contractor' && row.status === 'active');
+  return new Set(main.map((row) => row.organisationId)).size > 1;
+}
+
+/**
+ * Whether the organisation may change what holds for the whole project: the host company of the
+ * installation and the client always, a contractor only while the project has no more than one
+ * main contractor. A person needs `project:edit_site_settings` as well.
+ */
+export const maySetProjectWide = (
+  { active, client, contractor }: Participation,
+  { isHost, severalMainContractors }: { isHost: boolean; severalMainContractors: boolean },
+): boolean => active && (isHost || client || (contractor && !severalMainContractors));
