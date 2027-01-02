@@ -80,8 +80,20 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(worker_id)',
     // For `pm_grants.decide_attendance_import`: only the verification of a file's rows.
     'SELECT(unverified_reason)',
+    // For `pm_grants.record_manual_attendance`: the open arrival an exit closes.
+    'SELECT(employer_org_id)',
+    'SELECT(direction)',
+    'SELECT(device_time)',
+    'SELECT(verification)',
+    'SELECT(corrects_event_id)',
     'UPDATE(verification)',
     'UPDATE(unverified_reason)',
+  ],
+  'public.attendance_event_decision': [
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(event_id)',
+    'SELECT(decision)',
   ],
   // For `pm_grants.record_manual_attendance`: the typist is an active member of the holder.
   'public.memberships': [

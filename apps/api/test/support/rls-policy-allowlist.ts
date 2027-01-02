@@ -456,6 +456,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: the NOLOGIN owner of attendance_presence_counts and attendance_superseded reads the swipes of the transaction project across holders. Nine columns, no name; the functions return counts, or direction and time for events the caller is granted.',
   },
+  'public.attendance_event_decision.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'Design 06: record_manual_attendance asks whether an arrival was refused or already has a confirmed exit; four columns, neither who decided nor why, transaction project only.',
+  },
   'public.attendance_event_decision.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',

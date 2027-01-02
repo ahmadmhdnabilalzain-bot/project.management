@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttendanceEntryService } from '../src/modules/attendance-events/attendance-entry.service.js';
 import type { RecordEntryRequest, CosignRequest } from '@pm/contracts';
+import { readLastSwipes } from '../src/modules/attendance-events/index.js';
 import { PresenceReads } from '../src/modules/attendance-presence/index.js';
 import { expectedWorkers } from '../src/modules/roster/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -15,8 +16,8 @@ import {
   SPECIALIST,
   SUB,
   WORKERS,
-  activeDevice,
   onRoster,
+  activeDevice,
   post,
   startAttendanceScene,
   swipe,
@@ -643,5 +644,107 @@ describe('what only some rows may reach', () => {
     expect(saturday).toMatchObject({ workingDay: false, data: [] });
     expect(working.data.length).toBeGreaterThan(0);
     expect(holiday).toMatchObject({ workingDay: false, data: [] });
+  });
+});
+
+describe('the last swipes of a worker', () => {
+  const NIGHT = 'b9000000-0000-4000-8000-000000000061';
+  const GONE = 'b9000000-0000-4000-8000-000000000062';
+  const inScope = <T>(work: Parameters<ProjectStructureFixture['database']['withScope']>[1]) =>
+    fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: MAIN },
+      work,
+    ) as Promise<T>;
+  const typed = (workerId: string, direction: 'in' | 'out', at: Date) =>
+    inScope<{ id: string }>((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: ACTOR },
+        PROJECT_A1,
+        { workerId, direction, occurredAt: at.toISOString(), reason: 'FORGOT_TO_SWIPE' },
+      ),
+    );
+  const notDeployed = { reason: 'WORKER_UNKNOWN' };
+
+  beforeAll(async () => {
+    // Both were assigned until the 23rd.
+    await onRoster(NIGHT, MAIN, MAIN, '2025-03-23');
+    await onRoster(GONE, MAIN, MAIN, '2025-03-23');
+  });
+
+  it('believe no swipe dated at or after the instant asked about', async () => {
+    await post(gate, [
+      scan(GONE, 'in', dubai('02', '07:00')),
+      scan(GONE, 'out', dubai('03', '07:00')),
+    ]);
+    const lastBefore = (before: Date) =>
+      inScope<{ direction: string }[]>((tx) =>
+        readLastSwipes(tx, {
+          tenantId: TENANT_A,
+          projectId: PROJECT_A1,
+          workerIds: [GONE],
+          before,
+        }),
+      ).then((swipes) => swipes.map((swipe) => swipe.direction));
+
+    expect(await lastBefore(dubai('02', '12:00'))).toEqual(['in']);
+    expect(await lastBefore(dubai('03', '07:00'))).toEqual(['in']);
+    expect(await lastBefore(dubai('03', '12:00'))).toEqual(['out']);
+  });
+
+  it('take a typed exit after the assignment ended, for an open arrival only', async () => {
+    // GONE left on the 3rd: nothing is open.
+    await expect(typed(GONE, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // A refused arrival opens nothing.
+    const refused = await typed(GONE, 'in', dubai('23', '08:00'));
+    await inScope((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).cosignIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: SECOND_USER },
+        PROJECT_A1,
+        refused.id,
+        { decision: 'rejected', reason: 'NOT_ON_SITE' },
+      ),
+    );
+    await expect(typed(GONE, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // A night shift of the last day of the assignment.
+    await post(gate, [scan(NIGHT, 'in', dubai('23', '22:00'))]);
+    await expect(typed(NIGHT, 'in', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+    // Only the company that holds the worker closes the shift.
+    await fixture.adminExec(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)
+       on conflict do nothing`,
+      [TENANT_A, ACTOR, CONSULTANT],
+    );
+    const byAnother = fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: CONSULTANT },
+      (tx) =>
+        new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+          tx,
+          { tenantId: TENANT_A, orgId: CONSULTANT, userId: ACTOR },
+          PROJECT_A1,
+          {
+            workerId: NIGHT,
+            direction: 'out',
+            occurredAt: dubai('24', '06:00').toISOString(),
+            reason: 'FORGOT_TO_SWIPE',
+          },
+        ),
+    );
+    await expect(byAnother).rejects.toMatchObject(notDeployed);
+
+    const exit = await typed(NIGHT, 'out', dubai('24', '06:00'));
+    await inScope((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).cosignIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: SECOND_USER },
+        PROJECT_A1,
+        exit.id,
+        { decision: 'confirmed' },
+      ),
+    );
+
+    // Once the exit counts, the arrival is closed.
+    await expect(typed(NIGHT, 'out', dubai('24', '07:00'))).rejects.toMatchObject(notDeployed);
   });
 });

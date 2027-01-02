@@ -220,5 +220,10 @@ export const attendanceEventDecisions = pgTable(
       to: pmRosterDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();
