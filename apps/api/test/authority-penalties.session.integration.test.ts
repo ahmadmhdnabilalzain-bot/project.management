@@ -14,7 +14,7 @@ import {
   participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { penaltyAmountReadersConsumer } from '../src/modules/authority-approvals/penalties/amount-readers.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -722,6 +722,42 @@ describe('the fees a company paid for a visit', () => {
     expect(await status(put(engineer, visitId, fee()))).toBe(404);
   });
 
+  it('is not shown to somebody who reads the register but not its fees', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    // A document controller holds `noc:view` and no `noc:view_fee`.
+    const controller = await seatsOn(run, TENANT).colleague(PROJECT, liaison, 'site_engineer');
+    await seatAs(controller, 'contractor_document_controller');
+    expect(await status(send(controller, 'GET', '/authority-requirements'))).toBe(200);
+    expect(await status(send(controller, 'GET', url(visitId)))).toBe(403);
+    expect(await status(put(controller, visitId, fee()))).toBe(403);
+  });
+
+  it('may be corrected in the database, column by column, and never deleted', async () => {
+    const { rows } = await run(
+      `select has_table_privilege('pm_app', 'authority_charges', 'DELETE') as deletes,
+              has_table_privilege('pm_app', 'authority_charges', 'UPDATE') as updates,
+              (select array_agg(attname::text order by attname::text) from pg_attribute
+                where attrelid = 'authority_charges'::regclass and attnum > 0 and not attisdropped
+                  and has_column_privilege('pm_app', attrelid, attnum, 'UPDATE')) as columns`,
+    );
+    expect(rows).toEqual([
+      {
+        deletes: false,
+        updates: false,
+        columns: [
+          'amount_minor',
+          'currency',
+          'paid_on',
+          'receipt_no',
+          'reimbursable',
+          'updated_at',
+          'updated_by',
+        ],
+      },
+    ]);
+  });
+
   it('refuses a visit that is not there, a date to come and a receipt used before', async () => {
     const visitId = await decidedVisit();
     expect(await status(put(liaison, randomUUID(), fee()))).toBe(404);
@@ -736,7 +772,17 @@ describe('the fees a company paid for a visit', () => {
 
   it('keeps the amount out of the audit log', async () => {
     const visitId = await decidedVisit();
+    // The log stores a hash only, so what it is handed is what has to be clean.
+    const record = vi.spyOn(AuditWriter.prototype, 'record');
     await ok(put(liaison, visitId, fee()));
+    await ok(put(liaison, visitId, fee({ amountMinor: AMOUNT + 1 })));
+    const handed = record.mock.calls
+      .map(([, entry]) => entry)
+      .filter((e) => e.recordId === visitId);
+    record.mockRestore();
+    expect(handed.map((entry) => entry.action)).toContain('authority_charge.recorded');
+    expect(JSON.stringify(handed)).not.toContain(String(AMOUNT));
+    expect(JSON.stringify(handed)).not.toContain(String(AMOUNT + 1));
     const { rows } = await run(
       `select row_to_json(a)::text as line from audit_event a where record_id = $1`,
       [visitId],
