@@ -104,7 +104,29 @@ describe('publishing a project template', () => {
     expect(started.state.steps.map((s) => s.key)).toEqual(['review', 'approve', 'file']);
   });
 
+  it('is not held to a tenant version published after the project took its own', async () => {
+    await publishTemplate(
+      harness,
+      KEY,
+      definition(
+        serial(
+          step('review'),
+          step('tenantGate'),
+          step('approve', { constraints: { actorNot: ['step:tenantGate.actor'] } }),
+        ),
+      ),
+    );
+
+    await expect(publish(holder('tenant_admin'), chain)).resolves.toMatchObject({
+      templateKey: KEY,
+    });
+  });
+
   it('records who published it in the audit log', async () => {
+    const own = await publish(holder('tenant_admin'), {
+      ...definition(serial(step('review'), step('approve'), step('file'))),
+    });
+    expect(own.version).toBeGreaterThan(1);
     const { rows } = await postgres.adminPool.query<{ actor_id: string }>(
       `select actor_id from audit_event where action = 'workflow.template_published'`,
     );

@@ -62,9 +62,16 @@ export class TemplateRepository {
        where tenant_id = ${input.tenantId} and template_key = ${input.templateKey}
        order by version
     `);
-    // Keys stay for the instances that can move to this version: the tenant's, and this project's.
+    // Keys stay for the instances that can move to this version: the tenant's and this project's.
+    // A project that has its own version never runs a tenant version published after it.
+    const firstOwn = earlier.rows.find(
+      (row) => scope !== null && row['scope_project_id'] === scope,
+    )?.['version'];
     const followed = earlier.rows.filter(
-      (row) => row['scope_project_id'] === null || row['scope_project_id'] === scope,
+      (row) =>
+        row['scope_project_id'] === scope ||
+        (row['scope_project_id'] === null &&
+          (firstOwn === undefined || Number(row['version']) < Number(firstOwn))),
     );
     const issues = missingPermanentKeys(
       followed.map((row) => definitionSchema.parse(row['definition'])),

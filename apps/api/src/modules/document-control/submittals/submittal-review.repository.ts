@@ -106,7 +106,7 @@ export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: st
 export class SubmittalReviewRepository {
   constructor(
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
-    private readonly standIns: Pick<StepStandIns, 'of'> = new StepStandIns(),
+    private readonly standIns: Pick<StepStandIns, 'lending'> = new StepStandIns(),
     private readonly reviewers: Pick<
       SubmittalReviewersRepository,
       'eligible'
@@ -271,7 +271,7 @@ export class SubmittalReviewRepository {
         dueAt: dateOf(row.due_at),
         decidedAt: dateOf(row.decided_at),
         rowVersion: Number(row.row_version),
-        candidateUserIds: await this.peopleOf(tx, row, step),
+        ...(await this.peopleOf(tx, row, step)),
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
@@ -305,24 +305,28 @@ export class SubmittalReviewRepository {
     return new Map(rows.map((row) => [row.id, row.answer]));
   }
 
-  /** The step's people, and for an open step whoever stands in for one of them today. */
+  /**
+   * The step's people, and for an open step whoever stands in for one of them today, each stand-in
+   * with the permissions the person they stand in for still holds: nobody lends what they lost.
+   */
   private async peopleOf(
     tx: TenantTransaction,
     row: RoundRow,
     step: StepDefinition,
-  ): Promise<readonly string[]> {
+  ): Promise<Pick<ReviewStepRecord, 'candidateUserIds' | 'standInMay'>> {
     const named = row.candidates.map((candidate) => candidate.userId);
-    if (row.status !== 'open') return named;
-    const standIns = await this.standIns.of(tx, {
+    if (row.status !== 'open') return { candidateUserIds: named };
+    const standInMay = await this.standIns.lending(tx, {
       templateKey: row.template_key,
       candidates: row.candidates,
       submitterIds: row.submitter_ids,
-      eligibleNow: (organisationId) =>
+      permissions: stepOutcomePermissions(step).values(),
+      eligibleNow: (organisationId, permission) =>
         this.reviewers.eligible(tx, {
           tenantId: row.tenant_id,
           projectId: row.project_id,
           organisationId,
-          permissions: [...new Set(stepOutcomePermissions(step).values())] as Permission[],
+          permissions: [permission as Permission],
           record: {
             ownerOrgId: row.owner_org_id,
             disciplineCode: row.discipline_code,
@@ -330,7 +334,7 @@ export class SubmittalReviewRepository {
           },
         }),
     });
-    return [...new Set([...named, ...standIns])];
+    return { candidateUserIds: [...new Set([...named, ...standInMay.keys()])], standInMay };
   }
 
   /** The step as the template version the instance is pinned to defines it; each version read once. */

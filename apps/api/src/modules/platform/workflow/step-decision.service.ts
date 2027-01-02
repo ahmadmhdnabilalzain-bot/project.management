@@ -104,6 +104,58 @@ export class StepDecisionService {
   }
 
   /**
+   * Whether a delegate could record some outcome on an open step today: their own permission and
+   * the delegator's both allow it, and maker-checker keeps neither off. Asked to list work, so a
+   * "no" is neither logged nor thrown.
+   */
+  async delegateMayRecord(
+    tx: TenantTransaction,
+    {
+      state,
+      step,
+      actor,
+      principal,
+    }: {
+      readonly state: WorkflowState;
+      readonly step: StepState;
+      readonly actor: Pick<ActorContext, 'userId' | 'organisationId'>;
+      readonly principal: Principal;
+    },
+  ): Promise<boolean> {
+    const { engine, modules } = this.dependencies;
+    if (await engine.isBarred(tx, state, step.key, actor.userId)) return false;
+    const record = { type: state.recordType, id: state.recordId };
+    const attributes = await modules.forRecordType(state.recordType).policyResource(tx, record);
+    const resource: ResourceContext = {
+      ...attributes,
+      tenantId: state.tenantId,
+      projectId: state.projectId,
+      id: step.id,
+      makerUserIds: state.submitterIds,
+      workflow: { openStep: { assigneeUserIds: [actor.userId], assigneeRoleIds: [] } },
+    };
+    const definition = await this.definitionOf(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+      step.key,
+    );
+    for (const [outcome, permission] of stepOutcomePermissions(definition)) {
+      const own = decide({ principal, permission: permission as Permission, resource });
+      if (own.effect !== 'allow') continue;
+      const lent = await engine.actingFor(
+        tx,
+        state,
+        step,
+        actor,
+        outcome as WorkflowDecisionOutcome,
+      );
+      if (lent !== null) return true;
+    }
+    return false;
+  }
+
+  /**
    * As `assertMayDecide`, and the caller may sign this decision too: `signature:create` on the same
    * step. The decision permission is the write action on the record that rule asks for.
    */

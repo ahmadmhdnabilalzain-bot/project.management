@@ -43,4 +43,35 @@ export class StepStandIns {
     }
     return found;
   }
+
+  /**
+   * `of`, permission by permission: what each stand-in is lent by the people they stand in for.
+   * Nobody lends what they may no longer do, and a person named on the step needs no loan.
+   */
+  async lending(
+    tx: TenantTransaction,
+    step: {
+      readonly templateKey: string;
+      readonly candidates: readonly Candidate[];
+      readonly submitterIds: readonly string[];
+      readonly permissions: Iterable<string>;
+      readonly eligibleNow: (
+        organisationId: string,
+        permission: string,
+      ) => Promise<readonly string[]>;
+    },
+  ): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+    const named = new Set(step.candidates.map((candidate) => candidate.userId));
+    const lent = new Map<string, Set<string>>();
+    for (const permission of new Set(step.permissions)) {
+      const standIns = await this.of(tx, {
+        ...step,
+        eligibleNow: (organisationId) => step.eligibleNow(organisationId, permission),
+      });
+      for (const userId of standIns.filter((id) => !named.has(id))) {
+        lent.set(userId, (lent.get(userId) ?? new Set()).add(permission));
+      }
+    }
+    return lent;
+  }
 }

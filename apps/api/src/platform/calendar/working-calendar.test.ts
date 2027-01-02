@@ -312,3 +312,28 @@ describe('a sparse week', () => {
     expect(mondaysOnly.addWorkingDays(d('2027-01-04'), -3)).toBe('2026-12-07');
   });
 });
+
+describe('working time that runs out as the days off begin', () => {
+  const week = defaultWorkingCalendar();
+  // Thursday 10 December 2026, noon in Dubai; midnight after Friday starts the weekend.
+  const noon = new Date('2026-12-10T08:00:00.000Z');
+  const HOUR = 3_600_000;
+  const mondayMidnight = new Date('2026-12-13T20:00:00.000Z');
+
+  it('is due when work starts again, so that a pause of no length moves no deadline forward', () => {
+    expect(week.addWorkingMs(noon, week.workingMsBetween(noon, mondayMidnight))).toEqual(
+      mondayMidnight,
+    );
+  });
+
+  it('runs into Monday by the minute that is left over', () => {
+    expect(week.addWorkingMs(noon, 36 * HOUR + 60_000)).toEqual(
+      new Date('2026-12-13T20:01:00.000Z'),
+    );
+  });
+
+  it('leaves the moment alone when no time is left', () => {
+    const saturday = new Date('2026-12-12T08:00:00.000Z');
+    expect(week.addWorkingMs(saturday, 0)).toEqual(saturday);
+  });
+});

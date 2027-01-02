@@ -107,6 +107,7 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
         roles,
       },
       review.need,
+      step,
     );
   }
 

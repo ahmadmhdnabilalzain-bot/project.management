@@ -86,6 +86,8 @@ export function announceNarrowedSiblings(
     const isNarrowed =
       step.stageIndex === stageIndex &&
       step.status === 'open' &&
+      // A step with a question waiting is the submitter's to answer: their item stays.
+      step.awaitingSince === null &&
       entryFor(run, step.key).step.distinctActors;
     if (!isNarrowed) continue;
     for (const userId of taken) {

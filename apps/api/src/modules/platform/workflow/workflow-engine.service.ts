@@ -278,6 +278,22 @@ export class WorkflowEngineService {
     );
   }
 
+  /** Whether maker-checker keeps this person off the step, in whoever's name they would act. */
+  async isBarred(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    stepKey: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { definition } = await this.options.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    const entry = flattenSteps(definition).find((found) => found.step.key === stepKey);
+    return entry === undefined || barredFrom(state, entry)(userId);
+  }
+
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
     const comment = this.checkedComment(command.comment);
     let detail: AuditDetail | undefined;

@@ -35,6 +35,8 @@ export interface ReviewStepRecord {
   readonly decidedAt: Date | null;
   readonly rowVersion: number;
   readonly candidateUserIds: readonly string[];
+  /** For who only stands in: the permissions the people they stand in for lend them. */
+  readonly standInMay?: ReadonlyMap<string, ReadonlySet<string>>;
   /** Who sent the round: the one person who may recall it. */
   readonly submitterId: string;
   /** Who sent it or prepared it, as the engine knows them. */
@@ -138,6 +140,7 @@ function choicesOf(
   return SUBMITTAL_OUTCOMES.flatMap((outcome) => {
     const permission = step.outcomePermissions.get(outcome);
     if (permission === undefined || !viewer.may(permission)) return [];
+    if (step.standInMay?.get(viewer.userId)?.has(permission) === false) return [];
     return [
       {
         outcome,

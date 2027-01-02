@@ -5,7 +5,11 @@ import { participants, projectMembers, users } from '../../../platform/database/
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
 import { contractParties, type ContractCaller, type ContractRole } from '../../contracts/index.js';
-import type { Candidate } from '../../platform/workflow/index.js';
+import {
+  recordsAnOutcome,
+  type Candidate,
+  type StepDefinition,
+} from '../../platform/workflow/index.js';
 
 /** Whether a person's roles give a permission on the project. */
 export type MayOnProject = (
@@ -72,6 +76,7 @@ export class VariationReviewers {
     tx: TenantTransaction,
     search: ReviewerSearch,
     permission: Permission,
+    step: StepDefinition,
   ): Promise<Candidate[]> {
     const companies = (await this.companies(tx, search)).map((company) => company.id);
     if (companies.length === 0) return [];
@@ -102,7 +107,10 @@ export class VariationReviewers {
       if (
         principal &&
         principal.suspended !== true &&
-        this.may({ principal, projectId: search.projectId }, permission)
+        this.may({ principal, projectId: search.projectId }, permission) &&
+        recordsAnOutcome(step, (outcome) =>
+          this.may({ principal, projectId: search.projectId }, outcome as Permission),
+        )
       ) {
         found.push({ userId, organisationId });
       }

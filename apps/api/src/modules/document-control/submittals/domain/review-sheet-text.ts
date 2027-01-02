@@ -25,7 +25,8 @@ function tidy(text: string): string {
 function within(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '');
-  return `${cut.trimEnd()}…`;
+  // Tidied again: the cut may take the last Arabic letter and leave its direction mark behind.
+  return tidy(`${cut.trimEnd()}…`);
 }
 
 /** One line of at most `max` characters; `undefined` when nothing shows. */

@@ -198,6 +198,11 @@ export class WorkingCalendar {
         cursor = end;
       }
     }
+    // Time that runs out at midnight before days off is due when work starts again, as a deadline
+    // is set: otherwise a question asked and answered at once would bring the deadline forward.
+    while (ms > 0 && !this.isWorkingDay(dubaiDateOf(new Date(cursor)))) {
+      cursor = dubaiStartOf(addDays(dubaiDateOf(new Date(cursor)), 1));
+    }
     return new Date(cursor);
   }
 

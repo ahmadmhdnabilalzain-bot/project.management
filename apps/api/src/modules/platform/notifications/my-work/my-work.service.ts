@@ -291,7 +291,7 @@ export class MyWork {
           // A colleague's item stays in the page when refused, so that paging never stops short.
           const mine =
             item.ownerUserId === viewer.userId ||
-            (await this.deps.delegated.mayTake(tx, item, actor));
+            (await this.deps.delegated.mayTake(tx, item, actor, seat.principal));
           found.push(asCandidate(item, mine));
         }
         for (const source of sources) {
