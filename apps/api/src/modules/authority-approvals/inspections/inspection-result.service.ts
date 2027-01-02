@@ -69,7 +69,10 @@ export class AuthorityResultService {
       principal.userId,
     );
     if (visit.requirementId !== null && input.result !== 'not_held') {
-      await this.deps.waivers.judged(tx, projectId, visit.requirementId, principal.userId);
+      await this.deps.waivers.judged(tx, projectId, visit.requirementId, {
+        failed: input.result === 'failed' || input.result === 'violation_recorded',
+        actorId: principal.userId,
+      });
     }
     for (const [index, action] of input.actions.entries()) {
       await this.raise(tx, caller, visit.id, change.actor, action, index);

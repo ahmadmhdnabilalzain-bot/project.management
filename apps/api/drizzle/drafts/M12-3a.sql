@@ -174,6 +174,6 @@ GRANT SELECT, INSERT ON "authority_inspection_attendees" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "authority_inspection_actions" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("scheduled_start", "scheduled_end", "status", "result", "result_reason", "result_recorded_at", "result_recorded_by", "accepted_at", "accepted_by", "authority_reference", "report_attachment_id", "cancel_reason", "host_user_id", "updated_at", "updated_by") ON "authority_inspections" TO "pm_app";
+GRANT UPDATE ("scheduled_start", "scheduled_end", "status", "result", "result_reason", "result_recorded_at", "result_recorded_by", "accepted_at", "accepted_by", "authority_reference", "report_attachment_id", "cancel_reason", "host_org_id", "host_user_id", "updated_at", "updated_by") ON "authority_inspections" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "done_at", "done_by", "done_user_ids", "closed_at", "closed_by", "assigned_user_id", "due_on", "workflow_instance_id", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";
+GRANT UPDATE ("status", "done_at", "done_by", "done_user_ids", "closed_at", "closed_by", "assigned_org_id", "assigned_user_id", "due_on", "workflow_instance_id", "updated_at", "updated_by") ON "authority_inspection_actions" TO "pm_app";

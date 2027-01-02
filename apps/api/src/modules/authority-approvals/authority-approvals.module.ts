@@ -39,6 +39,7 @@ import { ActionRuns } from './inspections/action-workflow/action.runs.js';
 import { AuthorityActionWorkflow } from './inspections/action-workflow/action.workflow.js';
 import { AuthorityActionService } from './inspections/inspection-action.service.js';
 import { AuthorityResultService } from './inspections/inspection-result.service.js';
+import { AuthorityTakeOverService } from './inspections/inspection-takeover.service.js';
 import { AuthorityVisitService } from './inspections/inspection-visit.service.js';
 import { visitAttachments } from './inspections/inspection.attachments.js';
 import { AuthorityInspectionController } from './inspections/inspection.controller.js';
@@ -275,6 +276,12 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
           audit,
           clock: systemClock,
         }),
+    },
+    {
+      provide: AuthorityTakeOverService,
+      inject: [AuthorityVisitRepository, ActionRuns, AuditWriter],
+      useFactory: (visits: AuthorityVisitRepository, runs: ActionRuns, audit: AuditWriter) =>
+        new AuthorityTakeOverService({ visits, runs, audit }),
     },
     {
       provide: AuthorityActionService,

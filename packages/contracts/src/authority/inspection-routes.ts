@@ -10,6 +10,7 @@ import {
   authorityVisitListSchema,
   authorityVisitResultSchema,
   authorityVisitScheduleSchema,
+  authorityVisitTakeOverSchema,
   listAuthorityVisitsQuerySchema,
 } from './inspections.js';
 
@@ -131,6 +132,16 @@ export const requestAuthorityReinspectionRoute = defineRoute({
   responses: created,
 });
 
+export const takeOverAuthorityVisitRoute = defineRoute({
+  operationId: 'takeOverAuthorityVisit',
+  method: 'post',
+  path: `${ONE}/take-over`,
+  summary: 'Hands the chain of a visit whose host left the project to a main contractor.',
+  tags,
+  request: { body: authorityVisitTakeOverSchema },
+  responses: changed,
+});
+
 export const addAuthorityAttendeeRoute = defineRoute({
   operationId: 'addAuthorityAttendee',
   method: 'post',
@@ -178,6 +189,7 @@ export const AUTHORITY_INSPECTION_ROUTES = [
   cancelAuthorityVisitRoute,
   recordAuthorityVisitResultRoute,
   requestAuthorityReinspectionRoute,
+  takeOverAuthorityVisitRoute,
   addAuthorityAttendeeRoute,
   markAuthorityActionDoneRoute,
   closeAuthorityActionRoute,
