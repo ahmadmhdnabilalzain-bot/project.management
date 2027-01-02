@@ -34,14 +34,16 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
   {
     signature: 'public.audit_chain_head()',
     owner: 'pm_seal',
-    callers: ['pm_app'],
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
     reason:
       "docs/design/audit-private-rows.md: the audit writer must follow the newest row even when another company's private one is hidden from it. Returns the position and digest of the transaction tenant's head, nothing else.",
   },
   {
     signature: 'public.audit_chain_hash(bigint)',
     owner: 'pm_seal',
-    callers: ['pm_app'],
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
     reason:
       "docs/design/audit-private-rows.md: the signature check reads the link to the row before, which may be private. Returns one digest of the transaction tenant's chain.",
   },
