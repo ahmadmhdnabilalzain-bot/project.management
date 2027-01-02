@@ -48,11 +48,14 @@ const OCCUPYING: readonly PtwStatus[] = [
   'active',
   'suspended',
 ];
-/** A stop of these is not got round by a company's own approvals (`ptw_permit_stop_holds`). */
+/**
+ * Whether the company is of the client side or a consultant, by any appointment it has held: its
+ * stop is not got round by a company's own approvals (`ptw_permit_stop_holds`).
+ */
 const overseersStop = (organisationId: SQLWrapper | string, projectId: string) =>
   sql`exists (select 1 from ${participants} where ${participants.projectId} = ${projectId}
     and ${participants.organisationId} = ${organisationId}
-    and ${participants.partyClass} not in ('contractor', 'subcontractor'))`;
+    and ${participants.partyClass} in ('developer', 'consultant'))`;
 
 const OVER: readonly PtwStatus[] = ['expired', 'closed'];
 const HOUR = 3_600_000;

@@ -197,8 +197,18 @@ describe('while a stop of a consultant or the client side stands', () => {
   });
 
   it('holds nothing back when the contractor stopped its own work', async () => {
+    // Another appointment of the contractor, as a supplier, does not make its stop an overseer's.
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values (gen_random_uuid(), $1, $2, $3, 'supplier', 'record_only', 'active')`,
+      [TENANT, PROJECT, holder.organisationId],
+    );
     const { place } = await stoppedAt(holder);
     await ok(submit(await prepared({ place })));
+    // The other tests judge the holder as a contractor and nothing else.
+    await run(`delete from participants where organisation_id = $1 and party_type = 'supplier'`, [
+      holder.organisationId,
+    ]);
   });
 
   it('is decided with the row taken before the place', async () => {

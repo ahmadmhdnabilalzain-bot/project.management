@@ -322,7 +322,7 @@ BEGIN
 			SELECT 1 FROM public.participants p
 			WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
 				AND p.organisation_id = OLD.suspended_org_id
-				AND p.party_class NOT IN ('contractor', 'subcontractor')
+				AND p.party_class IN ('developer', 'consultant')
 		) THEN
 			RETURN NEW;
 		END IF;
@@ -339,7 +339,7 @@ BEGIN
 				SELECT 1 FROM public.participants p
 				WHERE p.tenant_id = s.tenant_id AND p.project_id = s.project_id
 					AND p.organisation_id = s.suspended_org_id
-					AND p.party_class NOT IN ('contractor', 'subcontractor')
+					AND p.party_class IN ('developer', 'consultant')
 			)
 	) THEN
 		RAISE EXCEPTION 'work of this kind is stopped at this place' USING ERRCODE = 'check_violation';
