@@ -3,12 +3,12 @@ import { registerSensitiveEnvironment } from '../platform/redaction/registered-v
 import { type AppConfig, envSchema, toAppConfig } from './app-config.js';
 import {
   type Environment,
-  fromRepository,
   installationFor,
   moduleSwitchesFor,
   readingClientFolder,
   setOr,
 } from './client-folder-config.js';
+import { fromRepository } from './repository-paths.js';
 import { type ConfigIssue, ConfigValidationError } from './config-error.js';
 
 export { type ConfigIssue, ConfigValidationError };

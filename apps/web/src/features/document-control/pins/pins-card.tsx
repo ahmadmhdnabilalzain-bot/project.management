@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, ErrorState, Heading, Select, Skeleton } from '../../../components/ui';
 import { useSignedInUser } from '../../auth/session-context';
+import { BlockerSearch } from './blocker-search';
 import { usePinnableBlockers } from './pin-queries';
 import { usePinTitle } from './use-pin-title';
 import type { Pins, PinsView } from './use-pins';
@@ -20,6 +21,8 @@ export function PinList({ pins }: { readonly pins: PinsView }) {
           <button
             type="button"
             aria-current={pin.id === pins.chosen?.id ? 'true' : undefined}
+            // While a place is being chosen, choosing a pin would throw it away.
+            disabled={pins.isPlacing}
             onClick={() => {
               pins.showOnSheet(pin);
             }}
@@ -70,7 +73,7 @@ export function PinsCard({ pins }: { readonly pins: Pins }) {
             />
             {t('pins.showClosed')}
           </label>
-          {pins.mayAdd && pins.mode.kind !== 'adding' && <AddPin pins={pins} />}
+          {pins.mayAdd && !pins.isPlacing && <AddPin pins={pins} />}
         </div>
       </Card>
     </section>
@@ -100,7 +103,8 @@ function AddPin({ pins }: { readonly pins: Pins }) {
   const user = useSignedInUser();
   const [isChoosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState('');
-  const blockers = usePinnableBlockers(pins.scope, pins.projectId, isChoosing);
+  const [search, setSearch] = useState('');
+  const blockers = usePinnableBlockers(pins.scope, pins.projectId, isChoosing, search);
 
   if (!isChoosing) {
     return (
@@ -128,7 +132,7 @@ function AddPin({ pins }: { readonly pins: Pins }) {
   }
   // As the server judges it: a company that is a party to the blocker, and one pin to a record.
   const pinned = new Set(pins.pins.map((pin) => pin.record.id));
-  const open = blockers.data.filter(
+  const open = blockers.data.blockers.filter(
     (blocker) =>
       !pinned.has(blocker.id) &&
       [
@@ -142,8 +146,11 @@ function AddPin({ pins }: { readonly pins: Pins }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {(blockers.data.isCut || search !== '') && (
+        <BlockerSearch isCut={blockers.data.isCut} onSearch={setSearch} />
+      )}
       {open.length === 0 ? (
-        <p role="status">{t('pins.nothingToPin')}</p>
+        <p role="status">{t(search === '' ? 'pins.nothingToPin' : 'pins.nothingFound')}</p>
       ) : (
         <Select
           label={t('pins.blocker')}
@@ -166,6 +173,7 @@ function AddPin({ pins }: { readonly pins: Pins }) {
               if (!record) return;
               setChoosing(false);
               setChosen('');
+              setSearch('');
               pins.startAdding(record.id, record.ref);
             }}
           >

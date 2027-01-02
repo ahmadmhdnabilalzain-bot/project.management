@@ -30,7 +30,15 @@ export const reachesReaders = (stepKey: string): boolean => !INTERNAL_STEP_KEYS.
  * A priced submittal is not shared: money is read through its contract alone. A new kind does not
  * compile until it says which it is, and a kind this code has never heard of is not shared.
  */
-const SHARED: Readonly<Record<SubmittalKind, boolean>> = { mas: true, shop_drawing: true };
+const SHARED: Readonly<Record<SubmittalKind, boolean>> = {
+  mas: true,
+  shop_drawing: true,
+  method_statement: true,
+  rams: true,
+  drawing: true,
+  specification: true,
+  material_sample: true,
+};
 
 export const isSharedKind = (kind: string): boolean =>
   Object.hasOwn(SHARED, kind) && SHARED[kind as SubmittalKind];

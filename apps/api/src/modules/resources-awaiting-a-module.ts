@@ -106,7 +106,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   site_certified_item
   site_stock
   soil_investigation
-  stamp
   stock
   subcontract
   subcontract_payment
