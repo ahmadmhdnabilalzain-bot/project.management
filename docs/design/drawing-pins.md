@@ -66,6 +66,9 @@ Editing is the placing company's, with the drawing's discipline and location (A3
 catalogue gives some site roles `drawing_pin:create` without `drawing_pin:edit` (a foreman): they
 place a pin, and cannot move or confirm it.
 
+The screen offers nothing the guard would refuse: the sheet's list says `mayAdd`, and each pin
+`mayChange`, from the caller's roles on that drawing's discipline and location (`pins.access.ts`).
+
 ## A new revision
 
 Inside the publish transaction, every live pin of the drawing gets a placement on the new revision
