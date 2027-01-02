@@ -138,20 +138,27 @@ export class AuthorityPenaltyService {
     });
   }
 
-  /** The first entry grants the row to the client, the host and the penalised company. */
+  /**
+   * The first entry grants the row to the client, the host and the penalised company. Every entry
+   * moves the penalty's version, so a second person cannot overwrite what they have not seen.
+   */
   async recordAmount(
     tx: TenantTransaction,
     caller: Caller,
-    penaltyId: string,
+    change: { readonly id: string; readonly expectedRowVersion: number },
     input: AuthorityPenaltyAmountInput,
   ): Promise<void> {
     const { penalties, audit } = this.deps;
     const { projectId, principal } = caller;
-    const penalty = await this.locked(tx, projectId, penaltyId);
+    const penalty = await this.locked(tx, projectId, change.id);
     const visit = await this.visit(tx, projectId, penalty.inspectionId);
     const parties = await penalties.parties(tx, projectId);
     const granted = amountParties(parties, visit.hostOrgId, [penalty.issuedToOrgId]);
     if (!mayRecordAmount(caller, visit, penalty, granted)) throw forbidden();
+    const existing = await penalties.amountOf(tx, projectId, penalty.id);
+    // An amount is on record and the database does not show it: not theirs to replace (yet).
+    if (penalty.amountRecorded && existing === null) throw forbidden();
+    assertRowVersionMatches(change.expectedRowVersion, penalty.rowVersion);
     if (input.paidOn !== undefined && input.paidOn > dubaiDateOf(this.deps.clock.now())) {
       throw inTheFuture('paidOn');
     }
@@ -162,9 +169,9 @@ export class AuthorityPenaltyService {
       paidOn: input.paidOn ?? null,
       updatedBy: principal.userId,
     };
-    const existing = await penalties.amountOf(tx, projectId, penaltyId);
     if (existing === null) await this.addAmount(tx, caller, penalty, values, granted);
     else await penalties.updateAmount(tx, existing, values);
+    await penalties.update(tx, penalty, { amountRecorded: true }, principal.userId);
     // The audit log is read more widely than the amount: it names the penalty only.
     await audit.record(tx, {
       actorType: 'user',
@@ -207,7 +214,6 @@ export class AuthorityPenaltyService {
       if (orgId === principal.orgId) continue;
       await grants.grant(tx, actor, { ...record, orgId, grantRole: 'copy' });
     }
-    await penalties.update(tx, penalty, { amountRecorded: true }, principal.userId);
   }
 
   private async assertNotice(

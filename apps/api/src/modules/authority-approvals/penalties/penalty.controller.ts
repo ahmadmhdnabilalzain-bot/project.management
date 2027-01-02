@@ -111,30 +111,40 @@ export class AuthorityPenaltyController {
 
   @Route(getAuthorityPenaltyAmountRoute)
   @RequirePermission('authority_inspection:view', registerRoute)
-  amount(
+  async amount(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('penaltyId', idPipe) penaltyId: string,
   ): Promise<AuthorityPenaltyAmount> {
     const { caller, scope } = this.callerOf(request, projectId);
-    return this.database.withScope(scope, (tx) => this.reads.amount(tx, caller, penaltyId));
+    const view = await this.database.withScope(scope, (tx) =>
+      this.reads.amount(tx, caller, penaltyId),
+    );
+    reply.header('etag', formatRowVersionEtag(view.rowVersion));
+    return view;
   }
 
   @Route(recordAuthorityPenaltyAmountRoute)
   @RequirePermission('authority_inspection:view', registerRoute)
   @HttpCode(200)
-  recordAmount(
+  async recordAmount(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('penaltyId', idPipe) penaltyId: string,
     @Body(new ZodValidationPipe(authorityPenaltyAmountInputSchema))
     body: AuthorityPenaltyAmountInput,
   ): Promise<AuthorityPenaltyAmount> {
     const { caller, scope } = this.callerOf(request, projectId);
-    return this.database.withScope(scope, async (tx) => {
-      await this.penalties.recordAmount(tx, caller, penaltyId, body);
+    const expectedRowVersion = parseIfMatch(request.headers['if-match']);
+    const view = await this.database.withScope(scope, async (tx) => {
+      const change = { id: penaltyId, expectedRowVersion };
+      await this.penalties.recordAmount(tx, caller, change, body);
       return this.reads.amount(tx, caller, penaltyId);
     });
+    reply.header('etag', formatRowVersionEtag(view.rowVersion));
+    return view;
   }
 
   private callerOf(request: FastifyRequest, projectId: string) {

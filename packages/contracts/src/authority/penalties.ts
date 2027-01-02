@@ -102,5 +102,7 @@ export const authorityPenaltyAmountSchema = z.strictObject({
   currency: z.literal('AED'),
   receiptNo: z.string().nullable(),
   paidOn: day.nullable(),
+  /** The penalty's version, to send back as `If-Match` when the amount is corrected. */
+  rowVersion: z.int(),
 });
 export type AuthorityPenaltyAmount = z.infer<typeof authorityPenaltyAmountSchema>;

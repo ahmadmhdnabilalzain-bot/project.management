@@ -9,6 +9,7 @@ import {
   type AuthorityPenalty,
   authorityPenaltySchema,
   authorityVisitDetailSchema,
+  authorityInspectionTakenOverV1,
   participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
@@ -92,18 +93,18 @@ async function company(partyType: string, role: string, project = PROJECT): Prom
 }
 
 /** A company on the project's register that signs in nowhere. */
-async function subcontractorOnRecord(): Promise<string> {
+async function subcontractorOnRecord(type = 'domestic_subcontractor'): Promise<string> {
   const organisationId = randomUUID();
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, 'Scaffolders', array['domestic_subcontractor'])`,
-    [organisationId, TENANT],
+     values ($1, $2, 'Scaffolders', array[$3]::text[])`,
+    [organisationId, TENANT, type],
   );
   await run(
     `insert into participants
        (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
-     values ($1, $2, $3, $4, 'domestic_subcontractor', 'record_only', 'active')`,
-    [randomUUID(), TENANT, PROJECT, organisationId],
+     values ($1, $2, $3, $4, $5, 'record_only', 'active')`,
+    [randomUUID(), TENANT, PROJECT, organisationId, type],
   );
   return organisationId;
 }
@@ -156,9 +157,9 @@ const code = async (response: Promise<Reply>) => {
   return [got.statusCode, (JSON.parse(got.body) as { code?: string }).code];
 };
 
-async function visit(): Promise<{ id: string; rowVersion: number }> {
+async function visit(host = liaison): Promise<{ id: string; rowVersion: number }> {
   const body = await ok(
-    send(liaison, 'POST', '/authority-inspections', {
+    send(host, 'POST', '/authority-inspections', {
       authorityKey: 'demo.civil_protection',
       authorityKind: 'civil_defence',
       inspectionType: 'fire_systems_installation',
@@ -196,13 +197,13 @@ async function file(
 }
 
 /** A visit that took place and has a failing result on record. */
-async function decidedVisit(): Promise<string> {
-  const requested = await visit();
+async function decidedVisit(host = liaison): Promise<string> {
+  const requested = await visit(host);
   const url = `/authority-inspections/${requested.id}`;
   const booked = authorityVisitDetailSchema.parse(
     await ok(
       send(
-        liaison,
+        host,
         'POST',
         `${url}/schedule`,
         { scheduledStart: '2026-03-02T06:00:00.000Z' },
@@ -211,16 +212,16 @@ async function decidedVisit(): Promise<string> {
     ),
   );
   const held = authorityVisitDetailSchema.parse(
-    await ok(send(liaison, 'POST', `${url}/mark-held`, undefined, booked.rowVersion)),
+    await ok(send(host, 'POST', `${url}/mark-held`, undefined, booked.rowVersion)),
   );
   await ok(
     send(
-      liaison,
+      host,
       'POST',
       `${url}/record-result`,
       {
         result: 'violation_recorded',
-        reportAttachmentId: await file('authority_inspection', requested.id, liaison),
+        reportAttachmentId: await file('authority_inspection', requested.id, host),
       },
       held.rowVersion,
     ),
@@ -228,8 +229,8 @@ async function decidedVisit(): Promise<string> {
   return requested.id;
 }
 
-const noticeFor = (visitId: string, state?: string) =>
-  file('authority_penalty_notice', visitId, liaison, state);
+const noticeFor = (visitId: string, state?: string, host = liaison) =>
+  file('authority_penalty_notice', visitId, host, state);
 
 const input = (notice: string, extra: object = {}) => ({
   kind: 'fine',
@@ -250,12 +251,28 @@ const create = (person: Person, visitId: string, body: object) =>
 const amountOf = (person: Person, penaltyId: string) =>
   send(person, 'GET', `/authority-penalties/${penaltyId}/amount`);
 
-const record = (person: Person, penaltyId: string, amountMinor = AMOUNT, extra: object = {}) =>
-  send(person, 'PUT', `/authority-penalties/${penaltyId}/amount`, {
-    amountMinor,
-    currency: 'AED',
-    ...extra,
-  });
+const versionOf = async (penaltyId: string): Promise<number> => {
+  const { rows } = await run(`select row_version from authority_penalties where id = $1`, [
+    penaltyId,
+  ]);
+  return (rows[0] as { row_version: number }).row_version;
+};
+
+/** Types the amount over the version that is current, unless the test names a stale one. */
+const record = async (
+  person: Person,
+  penaltyId: string,
+  amountMinor = AMOUNT,
+  extra: object = {},
+  version?: number,
+) =>
+  send(
+    person,
+    'PUT',
+    `/authority-penalties/${penaltyId}/amount`,
+    { amountMinor, currency: 'AED', ...extra },
+    version ?? (await versionOf(penaltyId)),
+  );
 
 const penaltyOf = async (response: Promise<Reply>, expected = 201): Promise<AuthorityPenalty> =>
   authorityPenaltySchema.strict().parse(await ok(response, expected));
@@ -581,44 +598,56 @@ describe('a seat limited to one trade and one place', () => {
   });
 });
 
-describe('a company that becomes active after the amount was typed', () => {
-  /** The event of an activation, delivered to the consumer that grants amounts. */
-  async function activate(person: Person): Promise<void> {
-    await run(`update participants set status = 'active' where id = $1`, [person.participantId]);
-    const eventId = randomUUID();
-    const payload = {
+/** One event, delivered to the consumer that grants amounts. */
+async function deliver(event: {
+  readonly eventType: string;
+  readonly aggregateType: string;
+  readonly aggregateId: string;
+  readonly payload: Record<string, unknown>;
+}): Promise<void> {
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const consumer = penaltyAmountReadersConsumer({
+    database,
+    grants: new RecordGrantService(new AuditWriter()),
+  });
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    ...event,
+    eventId: randomUUID(),
+    tenantId: TENANT,
+    projectId: PROJECT,
+    actor: { type: 'system', id: null },
+  });
+  await runConsumerDelivery(
+    {
+      database,
+      keys: keys.verifyOnly(),
+      clock: { now: () => new Date() },
+      logger: recordingLogger(),
+    },
+    consumer,
+    envelope,
+  );
+}
+
+/** The activation of a participant, as the consumer hears of it. */
+async function activate(person: {
+  readonly participantId: string;
+  readonly organisationId: string;
+}): Promise<void> {
+  await run(`update participants set status = 'active' where id = $1`, [person.participantId]);
+  await deliver({
+    eventType: participantActivatedV1.type,
+    aggregateType: 'participant',
+    aggregateId: person.participantId,
+    payload: {
       participant_id: person.participantId,
       organisation_id: person.organisationId,
-    };
-    const keys = new InMemoryEventKeys();
-    keys.rotateTo('k1');
-    const audit = new AuditWriter();
-    const consumer = penaltyAmountReadersConsumer({
-      database,
-      grants: new RecordGrantService(audit),
-    });
-    const envelope = await signedEnvelopeFor(consumer.name, keys, {
-      eventId,
-      eventType: participantActivatedV1.type,
-      tenantId: TENANT,
-      projectId: PROJECT,
-      aggregateType: 'participant',
-      aggregateId: person.participantId,
-      payload,
-      actor: { type: 'organisation', id: person.organisationId },
-    });
-    await runConsumerDelivery(
-      {
-        database,
-        keys: keys.verifyOnly(),
-        clock: { now: () => new Date() },
-        logger: recordingLogger(),
-      },
-      consumer,
-      envelope,
-    );
-  }
+    },
+  });
+}
 
+describe('a company that becomes active after the amount was typed', () => {
   const invited = async (partyType: string, role: string): Promise<Person> => {
     const person = await company(partyType, role);
     await run(`update participants set status = 'invited' where id = $1`, [person.participantId]);
@@ -663,5 +692,132 @@ describe('a company that becomes active after the amount was typed', () => {
 
     await activate(enabling);
     expect(await status(amountOf(client, penalty.id))).toBe(200);
+  });
+});
+
+describe('an amount when the host of the visit has left', () => {
+  it('is granted to the contractor that takes the chain over, with the notice', async () => {
+    const leaving = await company('main_contractor', 'permits_liaison');
+    const visitId = await decidedVisit(leaving);
+    const notice = await noticeFor(visitId, 'clean', leaving);
+    const penalty = await penaltyOf(create(leaving, visitId, input(notice)));
+    // The penalised company types it, so the host's leaving orphans no record.
+    await ok(record(enabling, penalty.id, AMOUNT));
+    await run(`update participants set status = 'removed' where id = $1`, [leaving.participantId]);
+    await ok(
+      send(client, 'POST', `/authority-inspections/${visitId}/take-over`, {
+        orgId: rival.organisationId,
+      }),
+    );
+    const offered = async () =>
+      authorityPenaltyListSchema.parse(await ok(penaltiesOf(rival, visitId))).items[0]?.may
+        .recordAmount;
+
+    // Until the grant arrives the amount is not theirs to type over.
+    expect(await offered()).toBe(false);
+    expect(await status(record(rival, penalty.id, AMOUNT + 5))).toBe(403);
+    expect(await status(amountOf(rival, penalty.id))).toBe(404);
+
+    const { rows } = await run(
+      `select payload from outbox_event
+        where event_type = 'authority_inspection.taken_over.v1' and aggregate_id = $1`,
+      [visitId],
+    );
+    await deliver({
+      eventType: authorityInspectionTakenOverV1.type,
+      aggregateType: 'authority_inspection',
+      aggregateId: visitId,
+      payload: (rows[0] as { payload: Record<string, unknown> }).payload,
+    });
+
+    const amount = authorityPenaltyAmountSchema.parse(await ok(amountOf(rival, penalty.id)));
+    expect(amount.amountMinor).toBe(AMOUNT);
+    expect(await status(send(rival, 'GET', `/attachments/${notice}`))).toBe(200);
+    expect(await offered()).toBe(true);
+    await ok(record(rival, penalty.id, AMOUNT + 5));
+  });
+});
+
+describe('what guards a penalty', () => {
+  it('refuses an amount typed over a version nobody read, or over none', async () => {
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    const first = authorityPenaltyAmountSchema.parse(await ok(record(liaison, penalty.id)));
+    await ok(record(enabling, penalty.id, AMOUNT + 1, {}, first.rowVersion));
+    expect(await code(record(liaison, penalty.id, AMOUNT + 2, {}, first.rowVersion))).toEqual([
+      409,
+      'STALE_VERSION',
+    ]);
+    const url = `/authority-penalties/${penalty.id}/amount`;
+    const body = { amountMinor: AMOUNT, currency: 'AED' };
+    expect(await status(send(liaison, 'PUT', url, body))).toBe(428);
+    const amount = authorityPenaltyAmountSchema.parse(await ok(amountOf(liaison, penalty.id)));
+    expect(amount.amountMinor).toBe(AMOUNT + 1);
+  });
+
+  it('lets a company granted as the developer type nothing, though its seat records results', async () => {
+    // One company, two appointments: it reads the amount as developer and neither hosted nor paid.
+    const both = await company('enabling_contractor', 'permits_liaison');
+    await run(
+      `update organisations set party_types = array['enabling_contractor','developer'] where id = $1`,
+      [both.organisationId],
+    );
+    await run(
+      `insert into participants
+         (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, $4, 'developer', 'user', 'active')`,
+      [randomUUID(), TENANT, PROJECT, both.organisationId],
+    );
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    await ok(record(liaison, penalty.id));
+    expect(await status(amountOf(both, penalty.id))).toBe(200);
+    expect(await status(record(both, penalty.id, AMOUNT + 1))).toBe(403);
+    await run(
+      `update participants set status = 'removed' where organisation_id = $1 and party_type = 'developer'`,
+      [both.organisationId],
+    );
+  });
+
+  it('refuses a price in the reason of a status', async () => {
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(create(liaison, visitId, input(await noticeFor(visitId))));
+    const change = send(
+      liaison,
+      'POST',
+      `/authority-penalties/${penalty.id}/status`,
+      { status: 'resolved', reason: 'Settled for AED 50,000.' },
+      penalty.rowVersion,
+    );
+    expect(await code(change)).toEqual([422, 'MONEY_IN_TEXT']);
+  });
+
+  it('grants a company that gains a login only what it answers for', async () => {
+    const penalised = await subcontractorOnRecord('testing_lab');
+    const bystander = await subcontractorOnRecord('testing_lab');
+    const visitId = await decidedVisit();
+    const penalty = await penaltyOf(
+      create(liaison, visitId, input(await noticeFor(visitId), { issuedToOrgId: penalised })),
+    );
+    await ok(record(liaison, penalty.id));
+    const holds = async (orgId: string) =>
+      (
+        await run(
+          `select 1 from record_party_grant g
+             join authority_penalty_amounts a on a.id = g.record_id
+            where a.penalty_id = $1 and g.org_id = $2`,
+          [penalty.id, orgId],
+        )
+      ).rowCount;
+    expect(await holds(penalised)).toBe(0);
+    for (const organisationId of [penalised, bystander]) {
+      const { rows } = await run(
+        `update participants set access_mode = 'user' where organisation_id = $1 returning id`,
+        [organisationId],
+      );
+      await activate({ participantId: (rows[0] as { id: string }).id, organisationId });
+    }
+    expect(await holds(penalised)).toBe(1);
+    expect(await holds(bystander)).toBe(0);
   });
 });
