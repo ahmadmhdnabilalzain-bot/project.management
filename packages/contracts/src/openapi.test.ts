@@ -58,6 +58,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/chat/channels',
       '/v1/projects/{projectId}/chat/channels/{conversationId}/members/{userId}',
       '/v1/projects/{projectId}/chat/conversations',
+      '/v1/projects/{projectId}/chat/conversations/{conversationId}',
       '/v1/projects/{projectId}/chat/conversations/{conversationId}/members',
       '/v1/projects/{projectId}/chat/conversations/{conversationId}/messages',
       '/v1/projects/{projectId}/chat/conversations/{conversationId}/read',

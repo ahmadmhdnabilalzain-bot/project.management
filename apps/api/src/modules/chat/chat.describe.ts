@@ -83,8 +83,7 @@ export function describeChats(
           title: name,
           status: row.state,
           dueDate: null,
-          // The project page until the chat screens exist (M21-4b).
-          deepLink: `/projects/${projectId}`,
+          deepLink: `/projects/${projectId}/chat/${row.id}`,
         };
         return [row.id, shown] as const;
       });

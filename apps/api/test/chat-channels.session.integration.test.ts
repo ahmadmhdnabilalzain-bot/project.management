@@ -165,7 +165,7 @@ describe('the members of a channel', () => {
     const id = await channelOf(resident, client, contractor);
     await put(resident, id, contractor, 'admin');
 
-    expect(answer(await put(contractor, id, other))).toEqual([403, 'CHAT_PARTY_NOT_REACHABLE']);
+    expect(answer(await put(contractor, id, other))).toEqual([403, 'CHAT_OWN_COMPANY_ONLY']);
   });
 });
 

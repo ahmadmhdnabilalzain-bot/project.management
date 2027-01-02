@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectScope } from '../../api/query-keys';
 import { Button, Dialog, ErrorState, Skeleton, TextField } from '../../components/ui';
-import { Avatar } from '../../shell/avatar';
 import { matchesPerson, PersonLines } from './people';
+import { PersonAvatar } from './person-avatar';
 import { Problem } from './problem';
 import { useRecipients, useStartConversation } from './queries';
 
@@ -133,7 +133,7 @@ export function NewConversationDialog({
                   start.mutate({ kind: 'dm', userId: person.userId }, { onSuccess: onStarted });
                 }}
               >
-                <Avatar name={person.name} />
+                <PersonAvatar id={person.userId} name={person.name} />
                 <PersonLines person={person} />
               </button>
             )}

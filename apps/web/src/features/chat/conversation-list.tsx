@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextField } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
-import { Avatar } from '../../shell/avatar';
 import { useCompanyName } from './people';
 import { shortMoment } from './moments';
+import { ChannelMark, PersonAvatar } from './person-avatar';
 
 export const CONVERSATION_PATH = '/projects/$projectId/chat/$conversationId';
 
@@ -60,10 +60,17 @@ export function ConversationList({
                 aria-current={conversation.id === selectedId ? 'page' : undefined}
                 className="flex min-h-16 items-center gap-3 px-3 py-2 hover:bg-accent-soft aria-[current=page]:bg-accent-tint"
               >
-                <Avatar name={other?.name ?? conversation.title} />
+                {other === null ? (
+                  <ChannelMark />
+                ) : (
+                  <PersonAvatar id={other.userId} name={other.name} />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={unread > 0 ? 'truncate font-semibold' : 'truncate font-medium'}>
-                    <bdi>{titleOf(conversation)}</bdi>
+                  <span
+                    dir="auto"
+                    className={`truncate rtl:text-right ${unread > 0 ? 'font-semibold' : 'font-medium'}`}
+                  >
+                    {titleOf(conversation)}
                   </span>
                   <span className="truncate text-sm text-text-muted">
                     {other === null ? t('channel') : <bdi>{company(other)}</bdi>}

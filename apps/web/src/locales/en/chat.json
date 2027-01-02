@@ -52,5 +52,13 @@
   "add": "Add",
   "makeAdmin": "Make administrator",
   "removeMember": "Remove from channel",
-  "leave": "Leave channel"
+  "leave": "Leave channel",
+  "unavailable": "This conversation is not available to you.",
+  "messageActions": "Message actions, {{time}}",
+  "actionsFor": "Actions for {{name}}",
+  "choosePerson": "Choose a person",
+  "ownCompanyOnly": "The client side is in this channel, so you add and remove only your own company's people.",
+  "leaveAsk": "Leave this channel? An administrator can add you again.",
+  "leaveConfirm": "Leave",
+  "removeMemberAsk": "Remove {{name}} from this channel?"
 }

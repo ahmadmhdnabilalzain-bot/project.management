@@ -37,10 +37,15 @@ export class ChatConversations {
 
   /** Never a person the rule forbids. */
   async recipients(tx: TenantTransaction, viewer: ChatViewer): Promise<ChatPerson[]> {
+    return (await this.recipientsWithSeats(tx, viewer)).map(toPerson);
+  }
+
+  /** The same people with the seat each is on, for rules about companies. */
+  async recipientsWithSeats(tx: TenantTransaction, viewer: ChatViewer): Promise<ProjectPerson[]> {
     const people = await peopleWhoChat(tx, viewer.projectId);
-    return people
-      .filter((person) => person.userId !== viewer.userId && mayWriteTo(viewer, person))
-      .map(toPerson);
+    return people.filter(
+      (person) => person.userId !== viewer.userId && mayWriteTo(viewer, person),
+    );
   }
 
   async list(
@@ -52,7 +57,7 @@ export class ChatConversations {
     const shown = rows.slice(0, page.limit);
     const last = shown.at(-1);
     return {
-      items: shown.map(describe),
+      items: shown.map((row) => describe(row, viewer)),
       next:
         rows.length > page.limit && last !== undefined
           ? { at: last.position, id: last.conversation.id }
@@ -67,7 +72,7 @@ export class ChatConversations {
   ): Promise<ChatConversation> {
     const row = await findMine(tx, viewer, conversationId);
     if (row === undefined) throw chatNotFound();
-    return describe(row);
+    return describe(row, viewer);
   }
 
   async openDirectMessage(
@@ -81,7 +86,7 @@ export class ChatConversations {
     if (target === undefined || target.userId === viewer.userId) throw chatTargetInvalid();
     const existing = await findMyDirectMessage(tx, viewer, target);
     if (existing !== undefined) {
-      const conversation = describe(existing);
+      const conversation = describe(existing, viewer);
       if (conversation.readOnly) throw chatTargetInvalid();
       return { created: false, conversation };
     }
@@ -124,7 +129,7 @@ export interface ConversationPage {
   readonly next: InstantPosition | null;
 }
 
-function describe(row: MyConversation): ChatConversation {
+function describe(row: MyConversation, viewer: ChatViewer): ChatConversation {
   const { conversation, lastReadSeq, counterpart, history } = row;
   const isDm = conversation.kind === 'dm';
   const lastSeq = conversation.nextSeq - 1;
@@ -135,6 +140,7 @@ function describe(row: MyConversation): ChatConversation {
     title: conversation.title,
     counterpart: counterpart === null ? null : toCounterpart(counterpart),
     readOnly:
+      viewer.principal.suspended === true ||
       conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
     lastSeq,
     lastMessageAt: isShown(history, lastSeq)
