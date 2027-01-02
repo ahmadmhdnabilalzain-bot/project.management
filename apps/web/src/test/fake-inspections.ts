@@ -125,6 +125,7 @@ export const summary = (record: InspectionDetail): InspectionSummary => ({
 
 export const DELIVERY: NonNullable<InspectionDetail['material']> = {
   materialSubmittalId: id(30),
+  submittal: { ref: 'MT1-MAS-ST-0004', mayOpen: true },
   noMasReason: null,
   brand: 'Al Noor',
   model: null,

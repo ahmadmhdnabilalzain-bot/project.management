@@ -25,15 +25,19 @@ export function MaterialFacts({ material }: { readonly material: InspectionMater
 
   return (
     <>
-      {material.materialSubmittalId !== null && (
+      {material.materialSubmittalId !== null && material.submittal && (
         <Fact label={t('material.submittal')}>
-          <Link
-            to="/projects/$projectId/document-control/submittals/$submittalId"
-            params={{ projectId, submittalId: material.materialSubmittalId }}
-            className="inline-flex min-h-11 items-center font-medium text-accent-text underline"
-          >
-            {t('material.openSubmittal')}
-          </Link>
+          {material.submittal.mayOpen ? (
+            <Link
+              to="/projects/$projectId/document-control/submittals/$submittalId"
+              params={{ projectId, submittalId: material.materialSubmittalId }}
+              className="inline-flex min-h-11 items-center font-medium text-accent-text underline"
+            >
+              <bdi>{material.submittal.ref ?? t('material.openSubmittal')}</bdi>
+            </Link>
+          ) : (
+            <bdi>{material.submittal.ref}</bdi>
+          )}
         </Fact>
       )}
       {words.map(

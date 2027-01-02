@@ -344,7 +344,6 @@ export class InspectionService {
     if (materialSubmittalId === undefined) return;
     const found = await this.deps.repository.approvedMaterials(tx, projectId, {
       id: materialSubmittalId,
-      limit: 1,
     });
     if ((offeredMaterials(principal, projectId, found) ?? []).length === 0) {
       throw referenceInvalid('materialSubmittalId');

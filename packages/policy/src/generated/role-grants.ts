@@ -3006,6 +3006,7 @@ export const ROLE_GRANTS: Grants = {
       'snag:verify',
       'snag:view',
       'soil_investigation:view',
+      'submittal:pick_approved',
       'wir:close',
       'wir:create',
       'wir:edit',

@@ -235,25 +235,57 @@ export function raisableDisciplines(
   };
 }
 
-/** An approved material submittal, with what the right to view it is decided on. */
-export interface ApprovedMaterial {
+/** A material submittal, with what a right over it is decided on. */
+export interface NamedSubmittal {
   readonly id: string;
   readonly ref: string | null;
-  readonly titleEn: string | null;
-  readonly titleAr: string | null;
   readonly ownerOrgId: string;
   readonly createdBy: string;
   readonly disciplineCode: string | null;
   readonly locationPath: string | null;
+}
+
+export interface ApprovedMaterial extends NamedSubmittal {
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
   readonly revisionNo: number;
+}
+
+/**
+ * The submittal as a right over it is asked. A company reads it through a grant, which row security
+ * has already asked about, so for reading the caller's organisation is an assigned one.
+ */
+function submittalResource(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): ResourceContext {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    id: one.id,
+    ownerOrgId: one.ownerOrgId,
+    assignedOrgId: principal.orgId,
+    createdBy: one.createdBy,
+    ...(one.disciplineCode === null ? {} : { discipline: one.disciplineCode }),
+    ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
+  };
+}
+
+/** Whether the submittal's own page opens for this person. */
+export function mayViewSubmittal(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): boolean {
+  const resource = submittalResource(principal, projectId, one);
+  return decide({ principal, permission: 'submittal:view', resource }).effect === 'allow';
 }
 
 /**
  * The approved materials a person may pick, in the list and by id alike. Whoever may view the
  * submittal may, and whoever holds the narrow right to pick one of their own company's. A person
  * with neither right gets `undefined`; limits of discipline and place narrow both.
- * A company reads a submittal through a grant, which row security has already asked about, so for
- * reading the caller's organisation is an assigned one.
  */
 export function offeredMaterials(
   principal: Principal,
@@ -270,18 +302,7 @@ export function offeredMaterials(
   );
   if (!anywhere) return undefined;
   return materials
-    .filter((one) =>
-      mayPick({
-        tenantId: principal.tenantId,
-        projectId,
-        id: one.id,
-        ownerOrgId: one.ownerOrgId,
-        assignedOrgId: principal.orgId,
-        createdBy: one.createdBy,
-        ...(one.disciplineCode === null ? {} : { discipline: one.disciplineCode }),
-        ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
-      }),
-    )
+    .filter((one) => mayPick(submittalResource(principal, projectId, one)))
     .map(({ id, ref, titleEn, titleAr, revisionNo }) => ({
       id,
       ref,

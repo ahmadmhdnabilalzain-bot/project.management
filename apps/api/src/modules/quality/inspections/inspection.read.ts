@@ -4,6 +4,7 @@ import {
   type InspectionChoices,
   type InspectionDetail,
   type InspectionList,
+  type InspectionMaterial,
   type InspectionSummary,
 } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
@@ -13,6 +14,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { actionsFor, outcomesFor } from './inspection.actions.js';
 import {
   anywhereResource,
+  mayViewSubmittal,
   offeredMaterials,
   type InspectionKind,
   may,
@@ -122,6 +124,23 @@ export class InspectionReads {
     private readonly clock: Clock,
   ) {}
 
+  private async delivery(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    requestId: string,
+  ): Promise<InspectionMaterial | null> {
+    const delivery = await this.repository.material(tx, requestId);
+    if (delivery === null) return null;
+    const id = delivery.materialSubmittalId;
+    const named = id === null ? null : await this.repository.namedSubmittal(tx, projectId, id);
+    const submittal =
+      named === null
+        ? null
+        : { ref: named.ref, mayOpen: mayViewSubmittal(principal, projectId, named) };
+    return { ...delivery, submittal };
+  }
+
   /** A request the caller may see at all, with how much of it; else `404`. */
   async visible(
     tx: TenantTransaction,
@@ -206,10 +225,8 @@ export class InspectionReads {
         ? offeredMaterials(
             principal,
             projectId,
-            await this.repository.approvedMaterials(tx, projectId, {
-              limit: INSPECTION_LIMITS.choices,
-            }),
-          )
+            await this.repository.approvedMaterials(tx, projectId),
+          )?.slice(0, INSPECTION_LIMITS.choices)
         : undefined;
     return {
       canCreate,
@@ -263,7 +280,7 @@ export class InspectionReads {
     // The delivery is fixed once sent, so a redraft shows a reader nothing new.
     const material =
       request.kind === 'material' && readsDetail
-        ? await this.repository.material(tx, request.id)
+        ? await this.delivery(tx, principal, caller.projectId, request.id)
         : null;
     return {
       ...of(shown),

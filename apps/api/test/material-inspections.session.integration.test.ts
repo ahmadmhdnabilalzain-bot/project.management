@@ -4,6 +4,7 @@
  * inspection is not reachable through these routes.
  */
 import {
+  INSPECTION_LIMITS,
   inspectionChoicesSchema,
   inspectionDetailSchema,
   inspectionListSchema,
@@ -386,11 +387,17 @@ describe('a material inspection', () => {
     );
     expect(await idsFor(engineer)).toContain(shared);
     expect(await idsFor(storekeeper)).not.toContain(shared);
-    // A role with neither right is offered no list, and names none by its id.
+    // Whoever may raise a material request has the list.
     const manager = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'qa_qc_manager');
     await unlimited(manager, 'qa_qc_manager');
-    expect(await offered(manager)).toBeUndefined();
-    const byId = await send(manager, 'POST', '/material-inspections', request(delivery(named)));
+    expect(await idsFor(manager)).toContain(approved);
+    // Naming by id is held to the same rule as the list.
+    const byId = await send(
+      storekeeper,
+      'POST',
+      '/material-inspections',
+      request(delivery({ noMasReason: undefined, materialSubmittalId: shared })),
+    );
     expect(byId.statusCode, byId.body).toBe(422);
     // A discipline limit narrows the list as it narrows the submittals.
     const civil = await submittal('approved', engineer, 'CIVIL');
@@ -425,6 +432,20 @@ describe('a material inspection', () => {
         response.statusCode,
       );
     }
+  });
+
+  it('says the reference of the named submittal, and who may open it', async () => {
+    const approved = await submittal('approved');
+    await run(`update submittals set ref = 'TWR-MAS-9' where id = $1`, [approved]);
+    const named = { noMasReason: undefined, materialSubmittalId: approved };
+    const id = await draft(delivery(named));
+    const seen = async (who: Person) => (await read(who, id)).material?.submittal;
+
+    expect(await seen(storekeeper)).toEqual({ ref: 'TWR-MAS-9', mayOpen: false });
+    expect(await seen(engineer)).toEqual({ ref: 'TWR-MAS-9', mayOpen: true });
+    // A later rejection ends the approval, not the reference of what was named.
+    await revise(approved, 2, 'rejected');
+    expect(await seen(engineer)).toEqual({ ref: 'TWR-MAS-9', mayOpen: true });
   });
 
   it('counts a submittal only while its newest decided revision is approved', async () => {
@@ -516,5 +537,50 @@ describe('a material inspection', () => {
 
     const choices = await get(storekeeper, '/material-inspection-choices');
     expect(choices.json<{ canCreate: boolean }>().canCreate).toBe(true);
+  });
+
+  // Last: it fills the project with a thousand approvals.
+  it('narrows the approved materials to the caller before it cuts the list', async () => {
+    // As many electrical approvals as the list holds, each ahead of the civil one by reference.
+    const civil = await submittal('approved', engineer, 'CIVIL');
+    await run(`update submittals set ref = 'AAA-1' where id = $1`, [civil]);
+    await run(
+      `with made as (
+         insert into submittals (tenant_id, project_id, owner_org_id, created_by, updated_by, kind,
+           handler_user_id, ref)
+         select $1, $2, $3, $4, $4, 'mas', $4, 'ZZZ-' || n from generate_series(1, $5::int) as n
+         returning id, tenant_id, project_id, owner_org_id, created_by),
+       revised as (
+         insert into submittal_revisions (tenant_id, project_id, owner_org_id, created_by,
+           updated_by, submittal_id, revision_no, state, title_en, discipline_code)
+         select tenant_id, project_id, owner_org_id, created_by, created_by, id, 1, 'approved',
+           'Cable', 'ELEC' from made
+         returning tenant_id, project_id, id, owner_org_id)
+       insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       select tenant_id, project_id, 'submittal', id, owner_org_id, 'originator', owner_org_id
+         from made
+       union all
+       select tenant_id, project_id, 'submittal_revision', id, owner_org_id, 'originator',
+         owner_org_id from revised`,
+      [TENANT, PROJECT, engineer.organisationId, engineer.userId, INSPECTION_LIMITS.choices],
+    );
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
+    await run(
+      `update project_member_roles set role_key = 'site_engineer',
+         abac_conditions = '{"disciplines":["CIVIL"],"locations":"all"}' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+
+    const choices = inspectionChoicesSchema.parse(
+      (await get(limited, '/material-inspection-choices')).json(),
+    );
+
+    expect(choices.materialSubmittals?.map((one) => one.id)).toContain(civil);
+    const all = inspectionChoicesSchema.parse(
+      (await get(engineer, '/material-inspection-choices')).json(),
+    );
+    expect(all.materialSubmittals).toHaveLength(INSPECTION_LIMITS.choices);
   });
 });

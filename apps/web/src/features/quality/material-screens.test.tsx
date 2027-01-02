@@ -133,6 +133,27 @@ describe('the material inspections', () => {
   });
 });
 
+describe('the submittal a request names', () => {
+  const opened = async (mayOpen: boolean) => {
+    const record = materialInspection({
+      material: { ...DELIVERY, submittal: { ref: 'MT1-MAS-ST-0004', mayOpen } },
+    });
+    await renderApp({ path: `${LIST}/${record.id}`, apiClient: materialServer(record, []).client });
+    return screen.findByText('MT1-MAS-ST-0004');
+  };
+
+  it('is a link for whoever may view submittals', async () => {
+    expect((await opened(true)).closest('a')).toHaveAttribute(
+      'href',
+      expect.stringContaining('/document-control/submittals/'),
+    );
+  });
+
+  it('is plain text for whoever may not', async () => {
+    expect((await opened(false)).closest('a')).toBeNull();
+  });
+});
+
 describe('a role that views no submittal', () => {
   it('is_offered_no_list_and_told_why', async () => {
     const user = userEvent.setup();
@@ -172,7 +193,7 @@ describe('one material inspection', () => {
     const { call } = await open(record);
     expect(await screen.findByText(DELIVERY.brand)).toBeInTheDocument();
     expect(screen.getByText('12.5 m3')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the submittal' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'MT1-MAS-ST-0004' })).toHaveAttribute(
       'href',
       `/projects/${TEST_PROJECT.projectId}/document-control/submittals/${String(DELIVERY.materialSubmittalId)}`,
     );

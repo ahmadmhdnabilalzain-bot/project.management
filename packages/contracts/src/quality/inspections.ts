@@ -59,6 +59,9 @@ export const INSPECTION_RESULTS = [
 ] as const;
 export type InspectionOutcome = (typeof INSPECTION_RESULTS)[number];
 
+/** The page of a request of each kind: the web's route, and the link a notice carries. */
+export const INSPECTION_PAGES = { work: 'inspections', material: 'materials' } as const;
+
 export const INSPECTION_LIMITS = {
   choices: 1_000,
   text: 2_000,
