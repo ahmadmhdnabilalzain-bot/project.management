@@ -13,6 +13,8 @@ export type CostChange = Partial<Omit<NewCost, 'id' | 'rowVersion'>>;
 
 export interface CostedIncident {
   readonly id: string;
+  /** The company that reported it, which holds the record of any injured person. */
+  readonly ownerOrgId: string;
   readonly status: string;
   readonly occurredAt: Date;
   readonly locationPath: string;
@@ -28,6 +30,7 @@ export class IncidentCostRepository {
     const rows = await tx
       .select({
         id: incidents.id,
+        ownerOrgId: incidents.ownerOrgId,
         status: incidents.status,
         occurredAt: incidents.occurredAt,
         locationPath: sql<string>`(select n.path::text from location_nodes n where n.id = ${incidents.locationNodeId})`,
@@ -37,12 +40,12 @@ export class IncidentCostRepository {
     return rows[0];
   }
 
-  /** The company's live participant on the project. */
-  async participantOf(
+  /** The company's live participants on the project. */
+  async participantsOf(
     tx: TenantTransaction,
     projectId: string,
     organisationId: string,
-  ): Promise<string | undefined> {
+  ): Promise<readonly string[]> {
     const rows = await tx
       .select({ id: participants.id })
       .from(participants)
@@ -53,7 +56,7 @@ export class IncidentCostRepository {
           isNull(participants.deletedAt),
         ),
       );
-    return rows[0]?.id;
+    return rows.map((row) => row.id);
   }
 
   list(tx: TenantTransaction, incidentId: string): Promise<CostRow[]> {

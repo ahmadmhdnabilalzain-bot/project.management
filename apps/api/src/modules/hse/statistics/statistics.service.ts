@@ -22,7 +22,7 @@ import {
   monthsBetween,
   NORMALISER,
 } from './domain/figures.js';
-import { hoursOf, oversees } from './statistics.access.js';
+import { hoursOf, oversees, requiredFor, totalHidesOthers } from './statistics.access.js';
 import type { StatisticsRepository } from './statistics.repository.js';
 
 export interface StatisticsDependencies {
@@ -70,9 +70,11 @@ export class StatisticsService {
     const cases = await repository.cases(tx, projectId, days);
     const nearMisses = await repository.nearMisses(tx, projectId, days);
 
-    const shown = oversees(companies, principal.orgId)
+    const all = oversees(companies, principal.orgId);
+    const shown = all
       ? new Set(companies.map((company) => company.organisationId))
-      : hoursOf(companies, principal.orgId);
+      : await hoursOf(tx, repository, companies, principal.orgId);
+    const showsTotal = all || totalHidesOthers(months, [...hours, ...cases, ...nearMisses], shown);
     const counted = new Set([...hours, ...cases, ...nearMisses].map((one) => one.organisationId));
     const of = <Row extends { organisationId: string }>(rows: readonly Row[], id: string) =>
       rows.filter((row) => row.organisationId === id);
@@ -83,7 +85,15 @@ export class StatisticsService {
       definitionVersion: DEFINITION_VERSION,
       normaliser: NORMALISER,
       ltiMinDaysAway: LTI_MIN_DAYS_AWAY,
-      project: figuresOf({ months, hours, cases, nearMisses }),
+      project: showsTotal
+        ? figuresOf({
+            months,
+            hours,
+            cases,
+            nearMisses,
+            required: requiredFor(companies, cases, nearMisses),
+          })
+        : null,
       organisations: [...counted]
         .filter((id) => shown.has(id))
         .sort()

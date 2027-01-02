@@ -98,7 +98,7 @@ export class StatisticsController {
   }
 
   @Route(confirmManHoursRoute)
-  @RequirePermission('man_hours:view', anywhereRoute('man_hours:view'))
+  @RequirePermission('man_hours:approve', anywhereRoute('man_hours:approve'))
   confirm(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

@@ -105,3 +105,12 @@ describe('built-in host-tenant roles open no money and no staff documents', () =
     expect(reached).toEqual([]);
   });
 });
+
+describe('the hours of a month are confirmed by two roles of the contractor', () => {
+  it('the HSE manager and the project manager, and no other', () => {
+    const holders = ROLE_IDS.filter((id) =>
+      ROLE_GRANTS[id].permissions.includes('man_hours:approve'),
+    );
+    expect([...holders].sort()).toEqual(['hse_manager', 'project_manager']);
+  });
+});

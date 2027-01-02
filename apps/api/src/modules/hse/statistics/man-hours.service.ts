@@ -1,6 +1,7 @@
 /**
  * Entering, correcting and confirming the hours of a month (design `04-hse-incidents.md` §3.10).
- * Nobody confirms what they entered or corrected themselves.
+ * The HSE manager or the project manager confirms (`man_hours:approve`), and nobody confirms what
+ * they entered or corrected themselves.
  */
 import type {
   AddManHours,
@@ -124,7 +125,7 @@ export class ManHoursService {
     const { caller, entryId, expectedRowVersion } = command;
     const { principal, projectId } = caller;
     const { row } = await this.reached(tx, caller, entryId, 'man_hours:view');
-    if (!mayAnywhere(principal, projectId, 'man_hours:create')) throw hseForbidden();
+    if (!mayAnywhere(principal, projectId, 'man_hours:approve')) throw hseForbidden();
     assertRowVersionMatches(expectedRowVersion, row.rowVersion);
     if (row.enteredBy === principal.userId) throw ownConfirmation();
     return this.save(tx, caller, row, 'man_hours.confirmed', {
@@ -142,7 +143,7 @@ export class ManHoursService {
   ): Promise<ReadonlySet<string>> {
     if (!mayAnywhere(principal, projectId, permission)) throw hseForbidden();
     const companies = await this.deps.repository.companies(tx, projectId);
-    return hoursOf(companies, principal.orgId);
+    return hoursOf(tx, this.deps.repository, companies, principal.orgId);
   }
 
   private async reached(

@@ -7,6 +7,7 @@ import {
   manHours,
   participants,
 } from '../../../platform/database/schema/index.js';
+import { contractParties, contractsForParticipant } from '../../contracts/index.js';
 
 export type ManHoursRow = typeof manHours.$inferSelect;
 export type NewManHours = typeof manHours.$inferInsert;
@@ -21,12 +22,15 @@ export interface ProjectCompany {
 
 export interface CountedCase {
   readonly organisationId: string;
+  /** `YYYY-MM`, of the Dubai day it occurred on. */
+  readonly month: string;
   readonly injuryClass: string;
   readonly open: boolean;
 }
 
 export interface CountedNearMiss {
   readonly organisationId: string;
+  readonly month: string;
   readonly open: boolean;
 }
 
@@ -37,6 +41,7 @@ export interface Days {
 }
 
 const occurredOn = sql<string>`(${incidents.occurredAt} at time zone 'Asia/Dubai')::date`;
+const occurredMonth = sql<string>`to_char(${occurredOn}, 'YYYY-MM')`;
 const open = sql<boolean>`${incidents.status} <> 'closed'`;
 
 const within = (projectId: string, days: Days) =>
@@ -45,6 +50,15 @@ const within = (projectId: string, days: Days) =>
     ne(incidents.status, 'void'),
     sql`${occurredOn} between ${days.first} and ${days.last}`,
   );
+
+async function employingContracts(
+  tx: TenantTransaction,
+  participantId: string,
+): Promise<readonly string[]> {
+  const found = await contractsForParticipant(tx, { participantId, role: 'employer' });
+  if (found.status === 'none') return [];
+  return found.status === 'one' ? [found.contractId] : found.contractIds;
+}
 
 export class StatisticsRepository {
   companies(tx: TenantTransaction, projectId: string): Promise<ProjectCompany[]> {
@@ -64,6 +78,23 @@ export class StatisticsRepository {
           isNull(participants.deletedAt),
         ),
       );
+  }
+
+  /** The participants that perform a contract one of these employs them on. */
+  async employedBy(
+    tx: TenantTransaction,
+    participantIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const employed = new Set<string>();
+    for (const participantId of participantIds) {
+      for (const contractId of await employingContracts(tx, participantId)) {
+        const parties = await contractParties(tx, contractId);
+        for (const party of parties.filter((one) => one.role === 'contractor')) {
+          employed.add(party.participantId);
+        }
+      }
+    }
+    return employed;
   }
 
   /** The entries of the months, of some companies or of all. */
@@ -136,6 +167,7 @@ export class StatisticsRepository {
       .select({
         organisationId: participants.organisationId,
         injuryClass: incidentCases.injuryClass,
+        month: occurredMonth,
         open,
       })
       .from(incidentCases)
@@ -150,7 +182,7 @@ export class StatisticsRepository {
   /** Near misses, by the company that reported them. */
   nearMisses(tx: TenantTransaction, projectId: string, days: Days): Promise<CountedNearMiss[]> {
     return tx
-      .select({ organisationId: incidents.ownerOrgId, open })
+      .select({ organisationId: incidents.ownerOrgId, month: occurredMonth, open })
       .from(incidents)
       .where(and(within(projectId, days), eq(incidents.class, 'near_miss')));
   }

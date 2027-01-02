@@ -101,29 +101,56 @@ GRANT SELECT, INSERT ON "incident_costs" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("cost_kind", "amount_minor", "currency", "incurred_on", "note", "language", "claim_status", "claim_reference", "withdrawn_by", "withdrawn_at", "updated_by", "updated_at", "row_version") ON "incident_costs" TO "pm_app";
 --> statement-breakpoint
+ALTER TABLE "incidents" ADD COLUMN "live_costs" integer DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "incidents" ADD CONSTRAINT "incidents_cost_mark_counted" CHECK ("incidents"."has_cost" = ("incidents"."live_costs" > 0));
+--> statement-breakpoint
+GRANT UPDATE ("live_costs") ON "incidents" TO "pm_app";
+--> statement-breakpoint
 -- The incident says only that a cost exists (design 04-hse-incidents §3.9). The database says it,
--- in the transaction of the entry, and nothing takes it back.
-CREATE FUNCTION "incident_has_a_cost"() RETURNS trigger
+-- in the transaction of the entry: it counts the entries that are not withdrawn, because whoever
+-- withdraws one does not see the entries of other contracts.
+CREATE FUNCTION "incident_counts_its_costs"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	change integer;
 BEGIN
-	UPDATE public.incidents SET has_cost = true WHERE id = NEW.incident_id AND NOT has_cost;
+	change := (NEW.withdrawn_at IS NULL)::integer;
+	IF TG_OP = 'UPDATE' THEN
+		change := change - (OLD.withdrawn_at IS NULL)::integer;
+	END IF;
+	IF change <> 0 THEN
+		UPDATE public.incidents
+		SET live_costs = live_costs + change, has_cost = live_costs + change > 0
+		WHERE id = NEW.incident_id;
+		IF NOT FOUND THEN
+			RAISE EXCEPTION 'the incident of a cost could not be marked' USING ERRCODE = 'check_violation';
+		END IF;
+	END IF;
 	RETURN NULL;
 END;
 $$;
 --> statement-breakpoint
-CREATE TRIGGER "incident_costs_mark_incident" AFTER INSERT ON "incident_costs"
-	FOR EACH ROW EXECUTE FUNCTION "incident_has_a_cost"();
+CREATE TRIGGER "incident_costs_mark_incident" AFTER INSERT OR UPDATE ON "incident_costs"
+	FOR EACH ROW EXECUTE FUNCTION "incident_counts_its_costs"();
 --> statement-breakpoint
-CREATE FUNCTION "incident_keeps_its_cost_mark"() RETURNS trigger
+CREATE FUNCTION "incident_cost_mark_is_counted"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-	RAISE EXCEPTION 'has_cost is never taken back' USING ERRCODE = 'check_violation';
+	RAISE EXCEPTION 'only a cost entry changes the cost mark' USING ERRCODE = 'check_violation';
 END;
 $$;
 --> statement-breakpoint
-CREATE TRIGGER "incidents_keep_cost_mark" BEFORE UPDATE OF "has_cost" ON "incidents"
-	FOR EACH ROW WHEN (OLD.has_cost AND NOT NEW.has_cost)
-	EXECUTE FUNCTION "incident_keeps_its_cost_mark"();
+CREATE TRIGGER "incidents_keep_cost_mark" BEFORE UPDATE OF "has_cost", "live_costs" ON "incidents"
+	FOR EACH ROW WHEN (pg_trigger_depth() = 0 AND (OLD.has_cost, OLD.live_costs) IS DISTINCT FROM (NEW.has_cost, NEW.live_costs))
+	EXECUTE FUNCTION "incident_cost_mark_is_counted"();
+--> statement-breakpoint
+-- A count that moves without the mark is no change of the incident: its version stays.
+DROP TRIGGER "incidents_bump_row_version" ON "incidents";
+--> statement-breakpoint
+CREATE TRIGGER "incidents_bump_row_version" BEFORE UPDATE ON "incidents"
+	FOR EACH ROW WHEN (OLD.live_costs = NEW.live_costs OR OLD.has_cost <> NEW.has_cost)
+	EXECUTE FUNCTION "bump_row_version"();
 --> statement-breakpoint
 -- Hours are corrected and confirmed, never deleted.
 GRANT SELECT, INSERT ON "man_hours" TO "pm_app";
