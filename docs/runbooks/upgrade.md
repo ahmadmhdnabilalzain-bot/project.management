@@ -46,6 +46,13 @@ administrator, connected to the application database. Its header lists the varia
 If the migrations have already failed on a missing role, run the script and then the migrations
 again. The log of the failed run names the role.
 
+## The sign-in of an existing installation
+
+A realm that already exists does not change by importing it again, so an upgrade does not bring the
+second factor by itself. Before people are let back in, do the steps under "A realm that already
+exists" in [the second factor](second-factor.md) by hand, give the worker and the API their identity
+settings, and try it with a test person. Until then nobody is asked for a second factor.
+
 ## The key store
 
 Upgrade without restarting the key store. A restarted store starts sealed, and the installation
