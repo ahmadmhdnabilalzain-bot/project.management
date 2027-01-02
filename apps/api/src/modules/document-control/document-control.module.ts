@@ -34,6 +34,8 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SpecSectionController } from './spec-sections/spec-section.controller.js';
+import { SpecSectionService } from './spec-sections/spec-section.service.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
@@ -96,8 +98,28 @@ import { SubcontractorSendController } from './sends/send.controller.js';
 import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
+import { PrecheckController } from './submittals/precheck/precheck.controller.js';
+import { MarkupSealing } from './markup/markup.sealing.js';
+import {
+  DEVIATION_REGISTER,
+  type DeviationRegister,
+  noDeviationRegister,
+} from './submittals/deviation-register.port.js';
+import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { BaselineController } from './baselines/baseline.controller.js';
+import { BaselineService } from './baselines/baseline.service.js';
+import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
+import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
+import { SHEET_READER } from './submittals/precheck/sheet-text.js';
+import { checkSlots } from './submittals/precheck/check-slots.js';
+import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  MATERIAL_SAMPLES,
+  type MaterialSamples,
+  noMaterialSamples,
+} from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -132,6 +154,10 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     MarkupController,
     PinController,
     RfiController,
+    SpecSectionController,
+    PrecheckController,
+    BaselineController,
+    RoutingRuleController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -262,6 +288,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
+      provide: SpecSectionService,
+      inject: [SubmittalRepository, AuditWriter, CursorSigner],
+      useFactory: (submittals: SubmittalRepository, audit: AuditWriter, cursors: CursorSigner) =>
+        new SpecSectionService({
+          submittals,
+          closeout: new CloseoutRepository(),
+          audit,
+          cursors,
+        }),
+    },
+    {
       provide: CloseoutService,
       inject: [Database, MoneyGuard, AuditWriter],
       useFactory: (database: Database, moneyGuard: MoneyGuard, audit: AuditWriter) =>
@@ -355,14 +392,26 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
+    { provide: DEVIATION_REGISTER, useValue: noDeviationRegister },
+    // The register of approved samples is M16; until then nothing is published.
+    { provide: MATERIAL_SAMPLES, useValue: noMaterialSamples },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [
+        RecordGrantService,
+        SubmittalReviewersRepository,
+        Outbox,
+        CLOCK,
+        DEVIATION_REGISTER,
+        MATERIAL_SAMPLES,
+      ],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        deviations: DeviationRegister,
+        samples: MaterialSamples,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -370,8 +419,9 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
-          undefined,
+          new MarkupSealing(deviations),
           submittalDays(clock),
+          samples,
         );
       },
     },
@@ -551,6 +601,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         SubmittalLifecycleService,
         Database,
         Outbox,
+        PrecheckService,
       ],
       useFactory: (
         drafts: SubmittalDraftService,
@@ -559,6 +610,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         lifecycle: SubmittalLifecycleService,
         database: Database,
         outbox: Outbox,
+        checks: PrecheckService,
       ) =>
         new SubmittalCommands(
           drafts,
@@ -566,7 +618,51 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           sending,
           lifecycle,
           copyRequests(database, outbox),
+          checks,
         ),
+    },
+    {
+      // Less memory than a background job: this runs beside the API.
+      provide: SHEET_READER,
+      useFactory: () =>
+        createOverlayCompositor({
+          limits: { timeoutMs: 20_000, maxMemoryBytes: 384 * 1024 * 1024 },
+        }),
+    },
+    {
+      provide: RoutingRuleService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) =>
+        new RoutingRuleService(database, audit),
+    },
+    {
+      provide: BaselineService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) => new BaselineService(database, audit),
+    },
+    {
+      provide: PrecheckService,
+      inject: [Database, ObjectStorage, AuditWriter, SubmittalRepository, SHEET_READER, PinoLogger],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        audit: AuditWriter,
+        submittals: SubmittalRepository,
+        reader: SheetTextReader,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(PrecheckService.name);
+        const slots = checkSlots();
+        return new PrecheckService({
+          database,
+          storage,
+          audit,
+          submittals,
+          reader,
+          slots,
+          logger,
+        });
+      },
     },
   ],
 })
