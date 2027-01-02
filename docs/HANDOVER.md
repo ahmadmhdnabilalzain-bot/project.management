@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 05:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 05:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W37, the tester, at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,41 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 05:45 (it goes before the block of 05:21 and all below).**
+
+- **Proven: 47 of 174,** unchanged (#528, `eda3aae72`). The tester has had no place since 05:16.
+- **`main` `702fa178`:** 32 checks green, the last one (`test`, the summary) waits for a machine, none failed.
+- **Package 4, #746, head `15ba30a4f`:** 15 checks green, 10 wait for a machine, none failed. GitHub gave no machine from about 05:10 to 05:33. Merge it when every check is green. #671 moved to `ba8edef1c` since, by a merge of `main` only. 241 pull requests are open.
+- **Approved since 05:21, for package 5 or later; an arrow means "after that one":**
+  - Daily report: #494 (once one test is in) → #575 `062bd960c` → #632 `f0b4a8e87`.
+  - Programme: #682 `55c60569f`; `platform/work-blockers/work-blockers.test.ts:5` fails the linter in a pull request below it, W28 corrects it there.
+  - Phone: #728 `1b554b6c4`, #777 `2c72b0be8` (moved to `9c27f4d1d` and `02efd407b`, W22 reads the rest).
+  - Others: #607 `a3fa1ae7e`, #711 `aa9de71ee`, #697 `d537909e5`, #764 `7d9af8621`, #634 `044d3c70` (moved to `924ca121b`: `main` and one small fix), #638 `31d3c0204`, #780 `1d829916c` after #776.
+- **Sent back with the points:**
+  - #781 `3441a4cd7` (W12): who wrote a subcontract variation can approve it when a colleague submits it.
+  - #782 `3de20b30e` (W17): safety rates can set one company's cases over another company's hours and show that as final.
+  - #702 `dfe45a036` (W18): text typed on one record stands in the box of the next one.
+  - #667 `dd38637f8` (W23): revoking one gate stops the whole gate simulator.
+  - #629 `fa5bb99df` (W27): the page says that no switch keeps the assistant off for government clients; there is one. #715 `575d6747c` (W27, design of the phone app), head now `2b5bbb93a`. #720 `b9c95d4bf` (W23, design of purchasing).
+  - Tests only: #348 `6e1578f50` (W20), #494 `564320e86` (W4), #730 `e8eef776d` (W14), #766 `a8c67d92e` (W13), #779 `031009716` (W18), #718 `f42d3c8cb` and #576 `dbbe0dd2e` (W19; #576 now `88f228cd0`), #761 `b62fdbd01` (W26, now `9388ef2c3`).
+- **Corrected, second look given out or due:** #770 `453c53c95` (W27), #771 `e7208c7f2` (W6), #743 `366288adf`, #755 `156f02350` and #734 `dda3ef254` (W20), #704 `0406e5d45` and #656 `bbb7edea8` (W11), #768 `15e41be50` (W28), #577 `52ff54a4e` (W16), #663 `f2d83cc40` (W24), #757 (W15), #560 `5d9ccfa58` with #639 `aeea18213`, #747 `defd7f63e` (its full run is not finished).
+- **New pull requests:** #778 `78afdaa49` (more currencies and split phone numbers hidden from the assistant, W19), #779 and #780 (see above), #781 (subcontract variation submitted and decided, W12), #782 (incident costs, hours, safety figures M08-4a, W17), #783 `ef5b2b8fa` (the gate is held while a file is approved, W23), #784 `fa5800685` (error codes of failed statements in the log, W30), #785 `e27aa728a` (a contractor that is not on the contract reads nothing of a variation, W12), #786 `aea997593` (toolbox talks, inductions and the induction state, W5).
+- **Other reviews given out:** W15 #778, #785; W22 #786; W24 #783; W28 #784; W30 #736 `1e859661d`, #749 `a385fec88`, #759 `f639680c4`; W16 #751 `b9d3a697b`; W6 #769; W19 #710, #748, #763, #645; W12 #660; W9 #684, #723; W1 #747.
+- **Wait for a reviewer:** #776 and #664 (W7 reads them), #760, #775, #758, #670 `5bab82721`, #716, #689, #705, #505, #706, #724, #542, #679 (its whole suite runs again after #348), and the libraries of Dependabot.
+- **Main came in since:** #532 `1f11b0411` (so #544, #547 and #650 can go on), #557, #579 `57f2f4c68`, #640 `6c9fa5156` (now onto `main`), #694 `2fa91980a` (the contract revisions of drawings, F-11, are built there), #612 `c49899ce5`.
+- **Lanes:** W1 tests the suspension and reinstatement of a company (`claude/p4-suspend-company`); W5 talks and inductions, then the example data M11-8a; W16 the storage of pay runs (`claude/p5-payroll-run-store`, `7c8b5bfbf`); W21 keeps secret in the audit log who has bid; W27 the image updates of Dependabot.
+
+**Decided on 2 January between 05:21 and 05:45:**
+
+- Phone app: kept drawings lock after 7 days without a successful check and at once after a refused sign-in. Unsent work is never deleted silently.
+- Purchasing: a cancelled order gives its quantity back and the requisition reopens; what a closed order did not deliver needs a new requisition. The waiver of a material check lapses when item, submittal or a larger quantity is entered. A suspended supplier is released by an approver who neither suspended nor proposed it. "Lowest price" is marked only within one currency.
+- Specification: another contractor sees maker and model of an accepted equal, not the submittal behind it.
+- Chat: the title of a channel refuses amounts as a message does.
+- Variations: whoever wrote or changed a subcontract variation never decides on it. The register of deviations and the claims for extra time are hidden from a contractor that is not on the contract, as variations are.
+- Safety figures: rates are empty and provisional while a company has no confirmed hours. The note of a medical cost stays with the company that holds it; the developer's director reads amount and category. Hours are confirmed by the HSE manager or the project manager, never by who entered them. Hours of a company without a login come from the main contractor it works for. Contractors get no project total while fewer than three companies reported.
+- Weekly plan: a contractor may answer a commitment that the owner of the programme recorded for it, never remove it. Consultants and the client side change nothing of a programme but its owner.
+- Inductions: the state of an induction is built together with the talks that fill it (W5).
 
 **State on 2 January, 05:21 (it goes before the block of 04:45 and all below).**
 
