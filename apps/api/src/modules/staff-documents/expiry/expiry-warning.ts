@@ -77,7 +77,7 @@ export function expiryWarningRun(deps: ExpiryWarningDependencies): JobRun {
     ownerOrgId: string,
     rules: Rules,
   ): Promise<number> => {
-    const due = await repository.dueDocuments(tx, addDays(rules.today, FURTHEST_DAYS));
+    const due = await repository.dueDocuments(tx, ownerOrgId, addDays(rules.today, FURTHEST_DAYS));
     const notices: NewNotice[] = due.flatMap(({ offsetsDays, ...document }) => {
       const step = alertStep(
         daysBetween(rules.today, civilDate(document.dueOn)),

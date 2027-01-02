@@ -186,6 +186,52 @@ describe('the expiry warnings', () => {
     for (const id of [draft, old, leaver]) expect(await warningsOf(id)).toEqual([]);
   });
 
+  it('chases a company paper only once it is submitted and until it is renewed', async () => {
+    const holder = await company();
+    const draft = await fixture.create(holder, holder, { expiryDate: '2026-06-10' });
+    const old = await fixture.create(holder, holder, {
+      documentTypeId: fixture.typeId('O-DCD'),
+      expiryDate: '2026-06-10',
+    });
+    await fixture.submit(holder, old);
+    // The renewal, whose own date is far away.
+    const renewal = await fixture.create(holder, holder, {
+      documentTypeId: fixture.typeId('O-DCD'),
+      supersedesId: old,
+      expiryDate: '2031-01-01',
+    });
+    await fixture.submit(holder, renewal);
+
+    await run();
+
+    for (const id of [draft, old, renewal]) expect(await warningsOf(id)).toEqual([]);
+  });
+
+  it('stops chasing the papers held for a company once it has left the project', async () => {
+    const holder = await fixture.company({ partyType: 'main_contractor' });
+    await appoint(holder, 'hr_officer');
+    const sub = await fixture.company({
+      partyType: 'domestic_subcontractor',
+      accessMode: 'record_only',
+    });
+    const soon = { expiryDate: '2026-06-10' };
+    const ofWorker = await fixture.createDocument(holder, await fixture.person(holder, sub), soon);
+    await fixture.submitDocument(holder, ofWorker);
+    const ofCompany = await fixture.create(holder, sub, soon);
+    await fixture.submit(holder, ofCompany);
+
+    await run();
+    for (const id of [ofWorker, ofCompany]) expect(await warningsOf(id)).toHaveLength(1);
+
+    await fixture.postgres.adminPool.query(
+      `update participants set status = 'removed' where organisation_id = $1`,
+      [sub],
+    );
+    await run(new Date('2026-06-12T08:00:00Z'));
+
+    for (const id of [ofWorker, ofCompany]) expect(await warningsOf(id)).toHaveLength(1);
+  });
+
   it('keeps the notices of a company to that company', async () => {
     const holder = await company();
     const other = await company();

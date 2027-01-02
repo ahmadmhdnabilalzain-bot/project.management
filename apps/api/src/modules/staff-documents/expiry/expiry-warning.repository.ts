@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { companyDocuments } from '../company-document.schema.js';
+import { isCurrentCompany } from '../company-currency.js';
 import { companyExpiryDate } from '../company-expiry-date.js';
 import { personDocuments, personRecords } from '../person.schema.js';
 import { complianceSettings, documentTypes } from '../staff-documents.schema.js';
@@ -65,9 +66,14 @@ export class ExpiryWarningRepository {
   /**
    * The submitted documents of the company in scope that expire on or before `until`, expired ones
    * included. A renewed document is no longer `submitted`, and the papers of a person who has
-   * left are not chased. A trade licence takes its date from the company register.
+   * left, or of a company no longer current for the holder, are not chased: nothing there can be
+   * renewed. A trade licence takes its date from the company register.
    */
-  async dueDocuments(tx: TenantTransaction, until: string): Promise<DueDocument[]> {
+  async dueDocuments(
+    tx: TenantTransaction,
+    holderOrgId: string,
+    until: string,
+  ): Promise<DueDocument[]> {
     const personal = await tx
       .select({
         documentId: personDocuments.id,
@@ -82,6 +88,7 @@ export class ExpiryWarningRepository {
           eq(personDocuments.state, 'submitted'),
           isNull(personDocuments.deletedAt),
           ne(personRecords.status, 'offboarded'),
+          isCurrentCompany(holderOrgId, sql`${personRecords.employerOrgId}`),
           isNotNull(personDocuments.expiryDate),
           lte(personDocuments.expiryDate, until),
         ),
@@ -100,6 +107,7 @@ export class ExpiryWarningRepository {
         and(
           eq(companyDocuments.state, 'submitted'),
           isNull(companyDocuments.deletedAt),
+          isCurrentCompany(holderOrgId, sql`${companyDocuments.companyOrgId}`),
           sql`(${expiry}) <= ${until}`,
         ),
       );
