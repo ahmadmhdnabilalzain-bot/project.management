@@ -190,7 +190,9 @@ const windowsAt = async (locationNodeId: string, person = liaison) =>
 async function onlyWindowAt(locationNodeId: string): Promise<CastingWindow> {
   const found = await windowsAt(locationNodeId);
   expect(found).toHaveLength(1);
-  return found[0]!;
+  const [first] = found;
+  if (first === undefined) throw new Error('No window to read.');
+  return first;
 }
 
 const cast = (person: Person, window: CastingWindow, castOn: string, version = window.rowVersion) =>
