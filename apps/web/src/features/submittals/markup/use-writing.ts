@@ -27,18 +27,26 @@ const isUnsent = (note: Writing | undefined): note is Writing =>
   note.value.trim() !== '' &&
   !(note.kind === 'text' && note.value === note.was);
 
+/** Words typed before the page was left or the session lost. */
+function keptWriting(noteKey: string): Writing | undefined {
+  const kept = window.sessionStorage.getItem(noteKey);
+  if (kept === null) return undefined;
+  try {
+    return { ...(JSON.parse(kept) as Writing), id: 0 };
+  } catch {
+    return undefined;
+  }
+}
+
 export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
   const noteKey = `${UNSENT_PREFIX}-note:${owner}`;
-  // Words typed before the page was left or the session lost are offered again.
-  const [writing, setWriting] = useState<Writing | undefined>(() => {
-    const kept = window.sessionStorage.getItem(noteKey);
-    if (kept === null) return undefined;
-    try {
-      return { ...(JSON.parse(kept) as Writing), id: 0 };
-    } catch {
-      return undefined;
-    }
-  });
+  // Offered again, and read anew where the words are another owner's.
+  const [writing, setWriting] = useState(() => keptWriting(noteKey));
+  const [readFor, setReadFor] = useState(noteKey);
+  if (readFor !== noteKey) {
+    setReadFor(noteKey);
+    setWriting(keptWriting(noteKey));
+  }
   const latest = useRef(writing);
   useEffect(() => {
     latest.current = writing;

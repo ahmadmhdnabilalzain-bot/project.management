@@ -14,7 +14,7 @@ import { refusal } from './fake-api';
 import { fakePins, type FakePins } from './fake-pins';
 
 /** Synthetic notes only. */
-const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+export const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 export const CANVAS_FILE = id('0f001');
 export const MY_LAYER = id('0f101');
 
@@ -49,6 +49,10 @@ export interface FakeNotes extends FakePins {
   isEditable?: boolean;
   /** Makes sharing fail. */
   shareFailure?: Error;
+  /** Makes saving fail. */
+  saveFailure?: Error;
+  /** Sharing answers only when this does. */
+  shareGate?: Promise<void>;
 }
 
 /** The drawing and pin routes, with the notes of the revision on screen. */
@@ -61,6 +65,7 @@ export function fakeNotes(server: FakeNotes = {}) {
     const notes = server.notes ?? [];
     const own = () => notes.find((layer) => layer.mine && layer.state === 'draft');
     const save = (document: MarkupDocument) => {
+      if (server.saveFailure) return Promise.reject(server.saveFailure);
       const saved = noteLayer({
         layerId: own()?.layerId ?? MY_LAYER,
         state: 'draft',
@@ -97,8 +102,10 @@ export function fakeNotes(server: FakeNotes = {}) {
         if (server.shareFailure) return Promise.reject(server.shareFailure);
         const mine = own();
         const copy = noteLayer({ ...mine, layerId: id('0f301'), state: 'sealed' });
-        server.notes = [...notes.filter((layer) => layer !== mine), copy];
-        return ok(copy, 201);
+        return (server.shareGate ?? Promise.resolve()).then(() => {
+          server.notes = [...notes.filter((layer) => layer !== mine), copy];
+          return ok(copy, 201);
+        });
       }
       case deleteDrawingNoteRoute.operationId: {
         const { layerId } = options.params as { layerId: string };

@@ -296,3 +296,41 @@ describe('a draft on a slow network', () => {
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
 });
+
+describe('a draft that is on its way to become something else', () => {
+  it('takes no change, undo or redo until every hold is released', async () => {
+    const { draft, write } = store();
+    draft.change([mark(1)]);
+    draft.change([mark(1), mark(2)]);
+    draft.undo();
+    const first = draft.hold();
+    const second = draft.hold();
+
+    expect(draft.change([mark(3)])).toBe(false);
+    draft.undo();
+    draft.redo();
+    first();
+    expect(draft.change([mark(3)])).toBe(false);
+    expect(draft.getSnapshot().annotations).toEqual([mark(1)]);
+    // What was drawn before the hold is still sent.
+    await pause();
+    expect(write).toHaveBeenCalledTimes(1);
+    second();
+    expect(draft.change([mark(3)])).toBe(true);
+  });
+});
+
+describe('a copy kept in the tab', () => {
+  it('is a conflict where it was drawn over another layer of the same version', async () => {
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ rowVersion: 1, layerId: 'gone', schema: 1, annotations: [mark(1)] }),
+    );
+
+    const { draft, write } = store({ layerId: 'new', rowVersion: 1, annotations: [] });
+    await pause();
+
+    expect(draft.getSnapshot()).toMatchObject({ state: 'conflict', annotations: [mark(1)] });
+    expect(write).not.toHaveBeenCalled();
+  });
+});

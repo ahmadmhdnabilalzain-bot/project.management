@@ -43,6 +43,11 @@ export function NoteBar({ notes }: { readonly notes: Notes }) {
           {t('notes.share')}
         </Button>
       )}
+      {share.isPending && (
+        <p role="status" className="w-full text-sm font-medium text-attention">
+          {t('notes.sharing')}
+        </p>
+      )}
       {host.isFull(mine.fileId, host.tool) && canDraw && (
         <p role="alert" className="w-full text-sm font-medium text-attention">
           {t('markup.full')}

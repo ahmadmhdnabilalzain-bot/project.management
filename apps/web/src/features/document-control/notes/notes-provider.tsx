@@ -4,7 +4,7 @@
  */
 import type { DrawingNoteLayer, DrawingNotesResponse } from '@pm/contracts';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { useApiClient } from '../../../api/api-client-context';
 import { useOperationKey } from '../../../api/use-operation-key';
 import { useSignedInUser } from '../../auth/session-context';
@@ -15,6 +15,7 @@ import {
   type FileMarks,
   type MarkHost,
 } from '../../submittals/markup/host';
+import type { DraftStore } from '../../submittals/markup/draft-store';
 import { useDraftStores } from '../../submittals/markup/use-draft-stores';
 import { useWriting } from '../../submittals/markup/use-writing';
 import {
@@ -88,7 +89,7 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
     : undefined;
   const files = new Map(file ? [[file.fileId, file]] : []);
 
-  const tools = useMarkTools();
+  const tools = useMarkTools(revision.revisionId);
   const note = useWriting({
     owner: `${person}:${revision.revisionId}`,
     storeOf,
@@ -110,8 +111,19 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
 
   const read = () => queries.invalidateQueries({ queryKey: notesKey(user, revision) });
 
-  /** The private layer is gone or has become a shared copy: the next mark starts a new one. */
-  const startAfresh = async () => {
+  /**
+   * Ends the private layer: `send` makes it a shared copy or removes it. Its store takes no mark
+   * from here on, where one would belong to neither, and once the server has answered it is
+   * dropped: the next mark starts a new layer. A refusal gives the store back as it was.
+   */
+  const endLayer = async (ending: DraftStore, send: () => Promise<unknown>) => {
+    const release = ending.hold();
+    try {
+      await send();
+    } catch (error) {
+      release();
+      throw error;
+    }
     await queries.refetchQueries({ queryKey: notesKey(user, revision) });
     if (fileId) drop(fileId);
   };
@@ -119,29 +131,43 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
   const share = useMutation({
     mutationFn: async (_: unknown) => {
       if (!store) return;
-      await store.flush();
-      // The layer whose marks are on the screen, never another that has taken its place.
-      const layerId = store.layer();
-      // What is shared is what is on this screen, or nothing.
-      if (!layerId || store.isDirty()) throw new NotAllSavedError();
-      const layer = { layerId, rowVersion: store.version() };
-      await shareNote(client, revision, { ...layer, key: keyFor([layerId, layer.rowVersion]) });
-      await startAfresh();
+      await endLayer(store, async () => {
+        await store.flush();
+        // The layer whose marks are on the screen, never another that has taken its place.
+        const layerId = store.layer();
+        // What is shared is what is on this screen, or nothing.
+        if (!layerId || store.isDirty()) throw new NotAllSavedError();
+        const layer = { layerId, rowVersion: store.version() };
+        await shareNote(client, revision, { ...layer, key: keyFor([layerId, layer.rowVersion]) });
+      });
     },
     onError: read,
   });
 
   const remove = useMutation({
     mutationFn: async (layer: DrawingNoteLayer) => {
-      const isOwn = layer.layerId === store?.layer();
-      if (isOwn) await store.flush();
-      const rowVersion = isOwn ? store.version() : (layer.rowVersion ?? 0);
-      await deleteNote(client, revision, { layerId: layer.layerId, rowVersion });
-      if (isOwn) await startAfresh();
-      else await read();
+      if (layer.layerId !== store?.layer()) {
+        const rowVersion = layer.rowVersion ?? 0;
+        await deleteNote(client, revision, { layerId: layer.layerId, rowVersion });
+        await read();
+        return;
+      }
+      await endLayer(store, async () => {
+        await store.flush();
+        const rowVersion = store.version();
+        await deleteNote(client, revision, { layerId: layer.layerId, rowVersion });
+      });
     },
     onError: read,
   });
+
+  // What was said of one revision's sharing or deleting is not said of another's.
+  const { reset: forgetShare } = share;
+  const { reset: forgetRemove } = remove;
+  useEffect(() => {
+    forgetShare();
+    forgetRemove();
+  }, [revision.revisionId, forgetShare, forgetRemove]);
 
   const notes: Notes = {
     host,

@@ -945,6 +945,7 @@
     "failed": "The revision was not published"
   },
   "notes": {
+    "sharing": "Sharing your notes. Draw again when they are shared.",
     "deleteOwn": "Delete your notes",
     "title": "Notes",
     "yourColour": "Your company’s colour",

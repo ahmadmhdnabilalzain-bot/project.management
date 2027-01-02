@@ -78,6 +78,7 @@ export class DraftStore {
   private sending: Promise<void> | undefined;
   private failures = 0;
   private isDisposed = false;
+  private holds = 0;
   private readonly listeners = new Set<() => void>();
   private readonly warn = (event: Event) => {
     event.preventDefault();
@@ -155,9 +156,20 @@ export class DraftStore {
     return !same(this.annotations, this.stored);
   }
 
-  /** Puts a change on the screen. False when the layer would hold more than one may. */
+  /**
+   * Takes no change until released: for while these marks are on their way to become something
+   * else, when a new mark would belong to neither.
+   */
+  hold(): () => void {
+    this.holds += 1;
+    return () => {
+      this.holds -= 1;
+    };
+  }
+
+  /** Puts a change on the screen. False when it cannot: the layer is full, held or closed. */
   change(next: readonly MarkupAnnotation[]): boolean {
-    if (this.state === 'closed') return false;
+    if (this.state === 'closed' || this.holds > 0) return false;
     if (!markupDocumentSchema.safeParse(toDocument(next)).success) return false;
     this.past = [...this.past.slice(-HISTORY + 1), this.annotations];
     this.future = [];
@@ -167,7 +179,7 @@ export class DraftStore {
 
   undo(): void {
     const previous = this.past.at(-1);
-    if (!previous || this.state === 'closed') return;
+    if (!previous || this.state === 'closed' || this.holds > 0) return;
     this.past = this.past.slice(0, -1);
     this.future = [this.annotations, ...this.future];
     this.show(previous);
@@ -175,7 +187,7 @@ export class DraftStore {
 
   redo(): void {
     const [next, ...rest] = this.future;
-    if (!next || this.state === 'closed') return;
+    if (!next || this.state === 'closed' || this.holds > 0) return;
     this.future = rest;
     this.past = [...this.past, this.annotations];
     this.show(next);

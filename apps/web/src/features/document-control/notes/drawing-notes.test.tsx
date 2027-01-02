@@ -1,5 +1,6 @@
 import {
   deleteDrawingNoteRoute,
+  listDrawingNotesRoute,
   putDrawingNoteLayerRoute,
   putDrawingNoteRoute,
   shareDrawingNoteRoute,
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dropPersonalCache } from '../../../api/personal-cache';
 import { QueryClient } from '@tanstack/react-query';
 import { refusal, TEST_PROJECT } from '../../../test/fake-api';
-import { detail } from '../../../test/fake-drawings';
+import { detail, revision, SUPERSEDED } from '../../../test/fake-drawings';
 import { id, pin } from '../../../test/fake-pins';
 import { fakeNotes, MY_LAYER, noteLayer, type FakeNotes } from '../../../test/fake-notes';
 import { renderApp } from '../../../test/render-app';
@@ -275,4 +276,129 @@ describe('notes on a drawing', () => {
     expect(await list.findByText('ألدر للاستشارات')).toBeVisible();
     expect(list.getByText('مشتركة')).toBeVisible();
   });
+
+  it('does not share a saved layer whose latest marks the server does not have', async () => {
+    const server: FakeNotes = {};
+    const { user, sent } = await open(server);
+    await drawRectangle(user);
+    await waitFor(
+      () => {
+        expect(savedState()).toBe('saved');
+      },
+      { timeout: 5000 },
+    );
+    server.saveFailure = new TypeError('offline');
+    await user.keyboard('{ArrowRight}');
+
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+
+    expect(await screen.findByText(/not all saved yet/)).toBeVisible();
+    expect(sent(shareDrawingNoteRoute.operationId)).toHaveLength(0);
+  }, 20_000);
+
+  it('takes no mark while a share is on its way, and says why', async () => {
+    let answer: () => void = () => undefined;
+    const shareGate = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const { user, sent } = await open({ shareGate });
+    await drawRectangle(user);
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+    expect(await screen.findByText(/Draw again when they are shared/)).toBeVisible();
+
+    await drawRectangle(user);
+    act(() => {
+      answer();
+    });
+
+    const list = within(await card());
+    expect(await list.findByText('Shared', {}, { timeout: 5000 })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText(/Draw again when they are shared/)).not.toBeInTheDocument();
+    });
+    // The refused mark is nowhere: not saved, not kept in the tab, not called a conflict.
+    expect(list.queryByText('Your notes')).not.toBeInTheDocument();
+    expect(sent(putDrawingNoteRoute.operationId)).toHaveLength(1);
+    expect(sent(putDrawingNoteLayerRoute.operationId)).toHaveLength(0);
+    expect(savedState()).toBe('saved');
+  }, 20_000);
+
+  it('gives the layer back for drawing when the share is refused', async () => {
+    const shareFailure = refusal(409, 'STALE_VERSION', shareDrawingNoteRoute.operationId);
+    const { user, sent } = await open({ shareFailure });
+    await drawRectangle(user);
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+    expect(await screen.findByText('The notes were not shared')).toBeVisible();
+
+    await drawRectangle(user);
+
+    await waitFor(
+      () => {
+        expect(sent(putDrawingNoteLayerRoute.operationId)).toHaveLength(1);
+      },
+      { timeout: 5000 },
+    );
+  }, 20_000);
+
+  it.each([
+    ['a colleague’s private layer', noteLayer({ state: 'draft' }), ['drawing:view']],
+    ['the person’s own layer', noteLayer({ state: 'draft', mine: true }), ['drawing:view']],
+    ['a shared copy', noteLayer(), WRITER],
+  ])('offers no deleting of %s without the right to', async (_what, layer, permissions) => {
+    await open({ notes: [layer] }, { permissions });
+
+    const list = within(await card());
+    expect(await list.findByRole('checkbox')).toBeVisible();
+    expect(list.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it('has no notes on a revision that is still work in progress', async () => {
+    const wip = revision({ container: 'wip', publishedAt: null });
+    const { sent } = await open({ detail: detail({ currentRevision: null, revisions: [wip] }) });
+
+    await screen.findByRole('heading', { name: 'Details' });
+    expect(sent(listDrawingNotesRoute.operationId)).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument();
+  });
+
+  it('offers no sharing once the right to draw is gone, though unsent marks remain', async () => {
+    const server: FakeNotes = { saveFailure: new TypeError('offline') };
+    const { user, queryClient } = await open(server);
+    await drawRectangle(user);
+    expect(await screen.findByRole('button', { name: 'Share' })).toBeVisible();
+
+    server.isEditable = false;
+    await act(() => queryClient.invalidateQueries());
+
+    expect(await screen.findByText(/Nothing can be added/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('starts the notes again on another revision and leaves the focus on the choice', async () => {
+    const shareFailure = refusal(409, 'STALE_VERSION', shareDrawingNoteRoute.operationId);
+    const { user } = await open({ shareFailure });
+    await drawRectangle(user);
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+    expect(await screen.findByText('The notes were not shared')).toBeVisible();
+
+    const other = screen.getByRole('link', { name: new RegExp(`^${SUPERSEDED.code}`) });
+    await user.click(other);
+
+    await waitFor(() => {
+      expect(other).toHaveAttribute('aria-current');
+    });
+    expect(other).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByText('The notes were not shared')).not.toBeInTheDocument();
+    });
+    await tools();
+    expect(screen.getByRole('button', { name: 'Rectangle' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  }, 20_000);
 });

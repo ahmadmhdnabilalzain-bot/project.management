@@ -60,10 +60,18 @@ export const MarkHostContext = createContext<MarkHost | undefined>(undefined);
 export const useMarkHost = (): MarkHost | undefined => useContext(MarkHostContext);
 
 /** The tool in hand, the mark picked up and the layers put aside. */
-export function useMarkTools() {
+/** `on` names what is marked up: when it changes, the choices made on the last one are dropped. */
+export function useMarkTools(on = '') {
   const [tool, setTool] = useState<Tool>('pan');
   const [selected, select] = useState<Selected>();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useState(on);
+  if (marked !== on) {
+    setMarked(on);
+    setTool('pan');
+    select(undefined);
+    setHidden(new Set());
+  }
   return {
     tool,
     setTool: (next: Tool) => {

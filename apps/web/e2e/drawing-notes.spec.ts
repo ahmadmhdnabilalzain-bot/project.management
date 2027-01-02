@@ -139,6 +139,21 @@ const sideways = (page: Page) =>
 
 const saveState = (page: Page) => page.getByTestId('save-state');
 
+// The list of revisions is where the person is: choosing there must not take the page from under
+// their keyboard.
+test('choosing another revision by the keyboard leaves the focus on it', async ({ page }) => {
+  await serve(page);
+  await openSheet(page);
+  const other = page.getByRole('link', { name: new RegExp(`^${DETAIL.revisions[1]?.code ?? ''}`) });
+
+  await other.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(new RegExp(`rev=${DETAIL.revisions[1]?.id ?? ''}`));
+  await expect(page.getByRole('toolbar', { name: 'Drawing tools' })).toBeVisible();
+  await expect(other).toBeFocused();
+});
+
 for (const size of [
   { name: 'phone', width: 390, height: 844 },
   { name: 'desktop', width: 1440, height: 900 },

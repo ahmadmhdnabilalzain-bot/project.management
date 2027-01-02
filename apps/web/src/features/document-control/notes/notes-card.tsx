@@ -201,7 +201,8 @@ export function NotesCard() {
       </Heading>
       <Card>
         {notes.data ? (
-          <NoteList notes={notes} />
+          // A question about one revision's layer is not asked over another's.
+          <NoteList key={notes.fileId} notes={notes} />
         ) : notes.error ? (
           <ErrorState
             title={t('notes.loadFailed')}

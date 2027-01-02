@@ -162,9 +162,9 @@ function Drawing({
       />
       {/* The PDF beside what is said of it, so the two are compared in one look. On a narrow
           screen what is said comes first: it is not to be missed below the sheet. */}
-      {/* Its own key: two siblings with one key and React keeps only one of them up to date. */}
+      {/* Not keyed by the revision: that would remount the list the person chooses from and lose
+          their place. The provider starts its own state again when the revision changes. */}
       <NotesProvider
-        key={`notes:${revision?.id ?? 'none'}`}
         projectId={projectId}
         drawingId={drawing.id}
         revisionId={revision?.id ?? ''}
