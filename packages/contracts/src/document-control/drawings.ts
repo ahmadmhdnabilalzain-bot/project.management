@@ -106,6 +106,11 @@ export type ListDrawingsQuery = z.infer<typeof listDrawingsQuerySchema>;
 export const drawingDetailSchema = drawingSchema.extend({
   /** A published revision exists that your company has not been given; nothing else is said of it. */
   publishedRevisionWithheld: z.boolean(),
+  /**
+   * For the company that originates the drawing: the companies with a login that were not given the
+   * current revision, for example because they joined later. Empty for every other company.
+   */
+  currentRevisionMissing: z.array(z.object({ organisationId: z.uuid(), name: z.string() })),
   revisions: z.array(drawingRevisionSchema),
 });
 export type DrawingDetail = z.infer<typeof drawingDetailSchema>;
@@ -331,9 +336,11 @@ export const shareRequestSchema = z.strictObject({
   /** The companies that are to review it. */
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
+/** Companies one request gives a published revision to at most. */
+export const MAX_ISSUE_RECIPIENTS = 20;
 export const issueRequestSchema = z.strictObject({
   /** The companies that are to have the published revision. */
-  recipientOrgIds: z.array(z.uuid()).min(1).max(20),
+  recipientOrgIds: z.array(z.uuid()).min(1).max(MAX_ISSUE_RECIPIENTS),
 });
 export type IssueRequest = z.infer<typeof issueRequestSchema>;
 export const withdrawRequestSchema = z.strictObject({ reason: text(1000) });

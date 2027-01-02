@@ -168,6 +168,7 @@ const revision = (seq: number, container: string, reason: string, day: string) =
 export const DETAIL = {
   ...SHOWN,
   publishedRevisionWithheld: false,
+  currentRevisionMissing: [],
   revisions: [
     revision(2, 'published', 'Issued for construction', '12-12'),
     revision(1, 'archived', 'Issued for construction', '11-30'),
