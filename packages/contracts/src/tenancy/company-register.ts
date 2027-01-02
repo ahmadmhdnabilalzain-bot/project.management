@@ -227,6 +227,55 @@ export const removeMemberRoute = defineRoute({
   },
 });
 
+/*
+ * The reset of a lost second factor (`pm-mfa`): an administrator asks, the worker does it at the
+ * identity provider, and the person sets up a new one at their next confirmation.
+ */
+export const SECOND_FACTOR_RESET_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
+
+export const secondFactorResetSchema = z.object({
+  resetId: z.uuid(),
+  status: z.enum(SECOND_FACTOR_RESET_STATUSES),
+  requestedAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(),
+  /** Why it failed, for whoever runs the installation; `null` unless it failed. */
+  failureCode: z.string().max(64).nullable(),
+  /** The removal was started, so the factor may be gone even though the reset failed. */
+  removalStarted: z.boolean(),
+});
+export type SecondFactorReset = z.infer<typeof secondFactorResetSchema>;
+
+const SECOND_FACTOR = `${COMPANY}/members/{membershipId}/second-factor-reset`;
+
+export const requestSecondFactorResetRoute = defineRoute({
+  operationId: 'requestSecondFactorReset',
+  method: 'post',
+  path: SECOND_FACTOR,
+  summary:
+    "Reset a member's lost second factor. Never your own. Needs a fresh sign-in with your own second factor.",
+  tags,
+  responses: {
+    202: { description: 'Accepted; the worker does it.', schema: z.object({ resetId: z.uuid() }) },
+    409: problem('The person has never signed in, or this installation cannot reset factors.'),
+    ...common,
+  },
+});
+
+export const getSecondFactorResetRoute = defineRoute({
+  operationId: 'getSecondFactorReset',
+  method: 'get',
+  path: SECOND_FACTOR,
+  summary: "The latest reset of a member's second factor, if any.",
+  tags,
+  responses: {
+    200: {
+      description: 'The latest one, or none.',
+      schema: z.object({ reset: secondFactorResetSchema.nullable() }),
+    },
+    ...common,
+  },
+});
+
 export const COMPANY_PEOPLE_ROUTES = [
   listCompaniesRoute,
   createCompanyRoute,
@@ -236,4 +285,6 @@ export const COMPANY_PEOPLE_ROUTES = [
   withdrawInvitationRoute,
   listCompanyMembersRoute,
   removeMemberRoute,
+  requestSecondFactorResetRoute,
+  getSecondFactorResetRoute,
 ] as const;

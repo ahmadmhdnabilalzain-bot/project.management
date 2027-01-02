@@ -301,6 +301,7 @@ describe('sending a submittal for review', () => {
         startRevisionIn: () => Promise.reject(new Error('Nothing else is asked here.')),
       },
       { askAgain: () => Promise.resolve() },
+      { forSubmit: () => Promise.resolve({ assertStands: () => undefined }) },
     );
     const request = {
       caller: { tenantId: IDS.tenantA, userId: actor.userId, orgId: actor.organisationId },
