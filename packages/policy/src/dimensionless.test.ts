@@ -64,7 +64,7 @@ describe('the list of record types without dimensions', () => {
       'baseline:approve',
       'baseline:acknowledge',
     ],
-    progress_report: ['progress_report:submit'],
+    progress_report: ['progress_report:submit', 'progress_report:export'],
     project_position: ['position:create', 'position:edit', 'position:remove'],
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit_site_settings'],

@@ -9,7 +9,9 @@ export type ExportColumnKind =
   | 'token'
   /** `YYYY-MM-DD`. */
   | 'date'
-  | 'integer';
+  | 'integer'
+  /** A share in basis points: 10,000 is 100%. */
+  | 'percent';
 
 export interface ExportColumn {
   readonly header: string;
@@ -23,4 +25,8 @@ export interface ExportTable {
   readonly columns: readonly ExportColumn[];
   /** One cell for each column, in the order of the columns. */
   readonly rows: readonly (readonly ExportCell[])[];
+  /** Lines a reader must see before the rows, each on its own line above the column names. */
+  readonly notes?: readonly string[];
+  /** Further sheets of a spreadsheet. A dataset that has them offers XLSX only. */
+  readonly more?: readonly ExportTable[];
 }

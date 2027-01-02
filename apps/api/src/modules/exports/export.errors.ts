@@ -7,3 +7,6 @@ export const exportNotFound = (): DomainError =>
 
 export const exportNotReady = (): DomainError =>
   new DomainError(PROBLEM_CODES.conflict, 409, 'The file is not ready.');
+
+export const formatNotOffered = (): DomainError =>
+  new DomainError(PROBLEM_CODES.validationFailed, 422, 'This list has no file in this format.');

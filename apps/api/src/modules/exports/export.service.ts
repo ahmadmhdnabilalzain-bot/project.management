@@ -29,7 +29,7 @@ import type { ObjectStorage } from '../../platform/storage/index.js';
 import type { ExportDataset, ExportDatasets, ExportSeat } from './export-dataset.js';
 import { CONTENT_TYPES } from './export-file.js';
 import { rightsOf } from './export-rights.js';
-import { exportNotFound, exportNotReady } from './export.errors.js';
+import { exportNotFound, exportNotReady, formatNotOffered } from './export.errors.js';
 import {
   assertWithinLimits,
   type ExportLoad,
@@ -81,6 +81,7 @@ export class ExportService {
     // Before the key is read, so that a stored answer is not replayed to one who lost the right.
     const dataset = await this.permitted(seat, input.dataset);
     dataset.checkFilters(input.filters);
+    if (dataset.formats?.includes(input.format) === false) throw formatNotOffered();
     const { principal, projectId } = seat;
     const elsewhere = await loadElsewhere(this.deps.database, seat, this.deps.clock.now());
     return this.deps.idempotency.execute(
