@@ -211,7 +211,7 @@ export const PRODUCT_MODULES = {
       { module: 'contracts', because: 'its terms and back-charges hang on a subcontract' },
     ],
     resources: ['subcontract', 'back_charge'],
-    recordTypes: [],
+    recordTypes: ['subcontract_term', 'back_charge'],
   },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
