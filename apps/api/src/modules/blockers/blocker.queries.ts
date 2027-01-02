@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql, ilike } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { notInDisciplines, sameDiscipline } from '../../platform/database/discipline-key.sql.js';
 import { blockers, locationNodes } from '../../platform/database/schema/index.js';
@@ -58,6 +58,16 @@ function atOrUnder(locationId: string): SQL {
       and (below.path = top.path or starts_with(below.path, top.path || '/')))`;
 }
 
+/** The words as typed: a `%` or `_` in them is a character, not a pattern. */
+function saying(words: string): SQL | undefined {
+  const containing = `%${words.replaceAll(/[\\%_]/g, '\\$&')}%`;
+  return or(
+    ilike(blockers.ref, containing),
+    ilike(blockers.titleEn, containing),
+    ilike(blockers.titleAr, containing),
+  );
+}
+
 export function matching(orgId: string, filter: BlockerFilter): SQL | undefined {
   const { after, role } = filter;
   const eqIf = (column: AnyPgColumn, value: string | undefined): SQL | undefined =>
@@ -79,6 +89,7 @@ export function matching(orgId: string, filter: BlockerFilter): SQL | undefined 
     eqIf(blockers.wbsNodeId, filter.wbsNodeId),
     eqIf(blockers.sourceKind, filter.sourceKind),
     eqIf(blockers.causeClass, filter.causeClass),
+    filter.q === undefined ? undefined : saying(filter.q),
     filter.neededBefore === undefined ? undefined : lt(blockers.neededBy, filter.neededBefore),
     filter.lateOn === undefined
       ? undefined

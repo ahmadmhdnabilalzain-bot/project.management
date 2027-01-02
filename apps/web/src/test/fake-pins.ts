@@ -49,6 +49,8 @@ export interface FakePins extends FakeDrawings {
   blockers?: BlockerResponse[];
   /** Makes creating, moving and removing fail. */
   changeFailure?: Error;
+  /** The register never ends, as one of more than a screen reads. */
+  hasEndlessBlockers?: boolean;
 }
 
 /** The drawing routes, with the pins of the sheet and the blockers that can be pinned. */
@@ -86,7 +88,10 @@ export function fakePins(server: FakePins = {}) {
         server.pins = [];
         return ok({ pinId: pin().id });
       case listBlockersRoute.operationId:
-        return ok({ items: server.blockers ?? [], nextCursor: null });
+        return ok({
+          items: server.blockers ?? [],
+          nextCursor: server.hasEndlessBlockers ? 'more' : null,
+        });
       default:
         return drawings.client.call(route, options);
     }

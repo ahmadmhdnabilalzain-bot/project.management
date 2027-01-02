@@ -957,6 +957,11 @@
     "failed": "The revision was not published"
   },
   "pins": {
+    "changed": "Somebody else changed this pin while you were moving it. Cancel to see where it is now.",
+    "search": "Search the blockers",
+    "searchGo": "Search",
+    "cutBlockers": "Only the first 1,000 open blockers are listed. Search by reference or title to find another.",
+    "nothingFound": "No open blocker of your company matches this search.",
     "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
     "saved": "The pin was saved.",
     "removed": "The pin was removed.",

@@ -79,6 +79,14 @@ export const listBlockersQuerySchema = z.strictObject({
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS).optional(),
   causeClass: z.enum(BLOCKER_CAUSE_CLASSES).exclude(['neutral']).optional(),
   late: z.stringbool().optional(),
+  /** Words in the reference or either title. The database takes no NUL in a text. */
+  q: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .refine((words) => !words.includes('\u0000'), 'The query holds a NUL character.')
+    .optional(),
 });
 export type ListBlockersQuery = z.infer<typeof listBlockersQuerySchema>;
 
