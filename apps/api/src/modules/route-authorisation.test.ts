@@ -187,6 +187,28 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'BondController.list':
+    'SecurityService.list: bond:view; row security gives the caller’s contracts.',
+  'BondController.create':
+    'SecurityService.create: bond:create, and the money side of the contract.',
+  'BondController.get': 'SecurityService.get: bond:view; 404 unless a party of its contract.',
+  'BondController.extend': 'SecurityService.extend: bond:edit, and the money side.',
+  'BondController.end': 'SecurityService.end: bond:close, and the money side.',
+  'BondController.value':
+    'SecurityService.readValue: bond:view, the money side, and the amounts right.',
+  'BondController.setValue': 'SecurityService.writeValue: bond:edit, and the money side.',
+  'PolicyController.list':
+    'SecurityService.list: insurance_policy:view; row security gives the caller’s contracts.',
+  'PolicyController.create':
+    'SecurityService.create: insurance_policy:create, and the money side of the contract.',
+  'PolicyController.get':
+    'SecurityService.get: insurance_policy:view; 404 unless a party of its contract.',
+  'PolicyController.extend': 'SecurityService.extend: insurance_policy:edit, and the money side.',
+  'PolicyController.end': 'SecurityService.end: insurance_policy:edit, and the money side.',
+  'PolicyController.value':
+    'SecurityService.readValue: insurance_policy:view, the money side, and the amounts right.',
+  'PolicyController.setValue':
+    'SecurityService.writeValue: insurance_policy:edit, and the money side.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':

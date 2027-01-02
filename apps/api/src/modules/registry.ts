@@ -30,6 +30,7 @@ import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RegulationsModule } from './regulations/regulations.module.js';
 import { RosterModule } from './roster/roster.module.js';
 import { SearchModule } from './search/search.module.js';
+import { SecuritiesModule } from './securities/securities.module.js';
 import { SignaturesModule } from './signatures/signatures.module.js';
 import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
@@ -85,6 +86,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'responsibility', module: ResponsibilityModule },
   { id: 'roster', module: RosterModule },
   { id: 'search', module: SearchModule },
+  { id: 'securities', module: SecuritiesModule },
   { id: 'signatures', module: SignaturesModule },
   { id: 'signatures', module: SigningModule },
   { id: 'site', module: SiteModule },

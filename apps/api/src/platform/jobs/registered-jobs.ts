@@ -7,6 +7,7 @@ import { contactErasureJob } from '../../modules/document-control/sends/contact-
 import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-claim.reminder.job.js';
 import { alertEvaluationJob } from '../../modules/progress/alerts/alert-evaluation.job.js';
 import { seriesReconcileJob } from '../../modules/progress/series/series-reconcile.job.js';
+import { securityExpiryJob } from '../../modules/securities/securities.expiry.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { meetingGenerationJob } from '../../modules/site/meetings/meeting-generation.job.js';
 import { auditVerificationJob } from '../audit/audit-verification.job.js';
@@ -26,6 +27,7 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   exportCleanupJob,
   workflowTimerSweepJob,
   paymentClaimReminderJob,
+  securityExpiryJob,
   auditVerificationJob,
   idempotencyPurgeJob,
   meetingGenerationJob,

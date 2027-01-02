@@ -3,7 +3,7 @@
  * the project may read them; row security is the filter.
  */
 import type { ContractDateKind } from '@pm/contracts';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { contractDateEntries } from './persistence/date-schema.js';
 
@@ -29,6 +29,23 @@ export async function contractDateRows(
     .where(eq(contractDateEntries.contractId, contractId))
     .orderBy(asc(contractDateEntries.seq));
   return rows as ContractDateRow[];
+}
+
+/** The current completion date of each contract that has one. */
+export async function completionDates(
+  tx: TenantTransaction,
+  contractIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (contractIds.length === 0) return new Map();
+  const rows = await tx
+    .selectDistinctOn([contractDateEntries.contractId], {
+      contractId: contractDateEntries.contractId,
+      date: contractDateEntries.dateAfter,
+    })
+    .from(contractDateEntries)
+    .where(inArray(contractDateEntries.contractId, [...contractIds]))
+    .orderBy(contractDateEntries.contractId, desc(contractDateEntries.seq));
+  return new Map(rows.map((row) => [row.contractId, row.date]));
 }
 
 export async function insertContractDate(

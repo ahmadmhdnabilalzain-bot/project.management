@@ -1,4 +1,6 @@
 /** The contract register: the only public surface of the module (design section 5). */
+export { companiesOn } from './contract-companies.repository.js';
+export { completionDates } from './contract-dates.repository.js';
 export { assertAppointmentCanEnd, type EndingAppointment } from './contract-appointment.js';
 export type { ContractCaller } from './contract-caller.js';
 export { ContractDates, type AcceptedExtension } from './contract-dates.service.js';

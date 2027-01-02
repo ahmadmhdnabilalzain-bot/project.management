@@ -138,6 +138,13 @@ export {
 } from '../../../modules/contracts/persistence/schema.js';
 export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
+  bond,
+  expiryNotice,
+  insurancePolicy,
+  securityExtension,
+} from '../../../modules/securities/persistence/schema.js';
+export { bondValue, insuranceValue } from '../../../modules/securities/persistence/value-schema.js';
+export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
   formDefinition,

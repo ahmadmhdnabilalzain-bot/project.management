@@ -82,6 +82,25 @@ export function SubmittalIcon({ className = small }: IconProps) {
   );
 }
 
+export function BondIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 5h16v14H4z" />
+      <path d="M8 9h8M8 13h4" />
+      <circle cx="16" cy="15" r="2" />
+    </Svg>
+  );
+}
+
+export function InsuranceIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 12a9 9 0 0 1 18 0z" />
+      <path d="M12 12v6a2 2 0 0 1-4 0" />
+    </Svg>
+  );
+}
+
 export function ContractIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

@@ -1,0 +1,122 @@
+{
+  "bonds": {
+    "title": "الضمانات",
+    "new": "تسجيل ضمان",
+    "intro": "الضمانات المحفوظة ضمن عقودكم، الأقرب انتهاءً أولاً.",
+    "caption": "الضمانات",
+    "by": "الجهة المصدرة",
+    "type": "نوع الضمان",
+    "emptyTitle": "لا توجد ضمانات بعد",
+    "emptyBody": "تظهر الضمانات هنا بعد تسجيلها ضمن عقد تكون شركتكم طرفاً فيه.",
+    "errorTitle": "تعذّر تحميل الضمانات"
+  },
+  "insurance": {
+    "title": "التأمين",
+    "new": "تسجيل وثيقة تأمين",
+    "intro": "وثائق التأمين المحفوظة ضمن عقودكم، الأقرب انتهاءً أولاً.",
+    "caption": "وثائق التأمين",
+    "by": "شركة التأمين",
+    "type": "فئة التأمين",
+    "emptyTitle": "لا توجد وثائق تأمين بعد",
+    "emptyBody": "تظهر الوثائق هنا بعد تسجيلها ضمن عقد تكون شركتكم طرفاً فيه.",
+    "errorTitle": "تعذّر تحميل وثائق التأمين"
+  },
+  "truncated": "يُعرض أول {{count}} فقط.",
+  "field": {
+    "contract": "العقد",
+    "kind": "نوع الضمان",
+    "class": "فئة التأمين",
+    "issuer": "الجهة المصدرة",
+    "insurer": "شركة التأمين",
+    "insuredParties": "المؤمَّن لهم",
+    "issuedOn": "تاريخ الإصدار",
+    "startsOn": "تاريخ البدء",
+    "expiresOn": "تاريخ الانتهاء",
+    "newExpiry": "تاريخ الانتهاء الجديد",
+    "requiredUntil": "مطلوب حتى",
+    "status": "الحالة",
+    "reason": "السبب",
+    "ending": "كيف انتهى",
+    "endReason": "سبب الانتهاء",
+    "lastWarningOn": "آخر تنبيه"
+  },
+  "kind": {
+    "bid": "ضمان العطاء",
+    "performance": "ضمان حسن التنفيذ",
+    "advance_payment": "ضمان الدفعة المقدمة",
+    "retention": "ضمان المحتجزات",
+    "other": "ضمان آخر"
+  },
+  "class": {
+    "contractors_all_risks": "تأمين جميع أخطار المقاولين",
+    "third_party_liability": "تأمين المسؤولية تجاه الغير",
+    "workmens_compensation": "تأمين تعويض العمال",
+    "professional_indemnity": "تأمين المسؤولية المهنية",
+    "plant_and_equipment": "تأمين المعدات والآليات",
+    "other": "تأمين آخر"
+  },
+  "status": {
+    "active": "ساري",
+    "released": "أُفرج عنه",
+    "called": "سُيِّل",
+    "cancelled": "أُلغي",
+    "expired": "منتهي",
+    "expiresIn_zero": "ينتهي اليوم",
+    "expiresIn_one": "ينتهي خلال يوم واحد",
+    "expiresIn_two": "ينتهي خلال يومين",
+    "expiresIn_few": "ينتهي خلال {{count}} أيام",
+    "expiresIn_many": "ينتهي خلال {{count}} يوماً",
+    "expiresIn_other": "ينتهي خلال {{count}} يوم",
+    "short": "ينتهي قبل الموعد المطلوب",
+    "expiresToday": "ينتهي اليوم"
+  },
+  "detail": {
+    "title": "التفاصيل",
+    "history": "التمديدات",
+    "extended": "نُقل من {{from}} إلى {{to}}",
+    "extend": "تمديد",
+    "end": "تسجيل الإنهاء",
+    "errorTitle": "تعذّر تحميل هذا السجل"
+  },
+  "form": {
+    "record": "تسجيل",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "choose": "اختر",
+    "required": "املأ هذا الحقل.",
+    "noAmounts": "يقرأ هذا جميع أطراف العقد. لا تكتب مبالغ.",
+    "seenByParties": "سيرى جميع أطراف العقد هذا السجل. تُضاف المبالغ والأرقام بعد ذلك وتبقى لدى الطرفين المتعاقدين.",
+    "requiredUntilHint": "اتركه فارغاً للمقارنة بتاريخ إنجاز العقد.",
+    "endsBeforeStart": "تاريخ الانتهاء يسبق تاريخ البدء.",
+    "mustBeLater": "اختر تاريخاً بعد تاريخ الانتهاء الحالي.",
+    "endIsFinal": "لا يمكن تعديل السجل بعد إنهائه."
+  },
+  "command": {
+    "failed": "لم يُحفظ",
+    "refused": "لم يقبل الخادم هذا التغيير.",
+    "overtaken": "تغيّر هذا السجل أثناء عملك. أغلق النموذج وانظر من جديد.",
+    "unconfirmed": "غير مؤكد",
+    "unconfirmedBody": "لم يصل الرد، فقد يكون التغيير قد حُفظ أو لم يُحفظ. حاول مرة أخرى."
+  },
+  "value": {
+    "bondsTitle": "القيمة",
+    "insuranceTitle": "المبالغ",
+    "bondNumber": "رقم الضمان",
+    "policyNumber": "رقم الوثيقة",
+    "valueMinor": "القيمة",
+    "limitMinor": "حد التغطية",
+    "deductibleMinor": "التحمّل",
+    "premiumMinor": "القسط",
+    "valueMinorIn": "القيمة ({{currency}})",
+    "limitMinorIn": "حد التغطية ({{currency}})",
+    "deductibleMinorIn": "التحمّل ({{currency}})",
+    "premiumMinorIn": "القسط ({{currency}})",
+    "none": "لم يُدخل شيء بعد.",
+    "onlyParties": "لا يرى هذا إلا الطرفان المتعاقدان. وتُسجَّل كل قراءة.",
+    "record": "إدخال المبالغ",
+    "change": "تعديل المبالغ",
+    "preview": "أي {{amount}}.",
+    "badAmount": "أدخل مبلغاً بالأرقام.",
+    "errorTitle": "تعذّر تحميل المبالغ"
+  }
+}

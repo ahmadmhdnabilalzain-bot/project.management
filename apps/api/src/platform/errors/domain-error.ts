@@ -9,6 +9,7 @@ import type {
   ProblemParams,
   QualityProblemCode,
   VariationProblemCode,
+  SecuritiesProblemCode,
 } from '@pm/contracts';
 
 /** Every code a `DomainError` can carry. `map-exception.ts` must title each one. */
@@ -20,7 +21,8 @@ export type DomainProblemCode =
   | PaymentClaimProblemCode
   | VariationProblemCode
   | AuthorityProblemCode
-  | HandoverProblemCode;
+  | HandoverProblemCode
+  | SecuritiesProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is

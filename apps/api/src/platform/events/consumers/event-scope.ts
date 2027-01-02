@@ -83,6 +83,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // Payment claims are reached by record grants. Neither carries an amount.
   'payment_claim.reminder_due.v1': 'GRT',
   'payment_claim.stepped.v1': 'GRT',
+  // A bond or a policy is a record of one contract. Nothing subscribes yet.
+  'security.expiry_due.v1': 'CON',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.

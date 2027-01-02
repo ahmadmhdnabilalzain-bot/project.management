@@ -21,6 +21,7 @@ import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 import { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 import { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 import { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+import { securityExpiryDueV1 } from './securities/security-expiry-due.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
 import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
@@ -90,6 +91,7 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+export { securityExpiryDueV1 } from './securities/security-expiry-due.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
@@ -146,6 +148,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   participantActivatedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
+  securityExpiryDueV1,
   meetingChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
