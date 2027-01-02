@@ -4,8 +4,9 @@ import { PARTY_CEILINGS } from './generated/catalogue.js';
 import { isMoneyRole } from './money-roles.js';
 import { PARTY_TYPE_CLASSES, PARTY_TYPE_EXCLUSIONS } from './party-narrowing.js';
 
+const REVIEW = ['boq:submit', 'boq:review', 'boq:approve'] as const;
 const RATES = ['boq:view_price', 'boq:edit_price'] as const;
-const holding = (permission: (typeof RATES)[number]) =>
+const holding = (permission: (typeof RATES | typeof REVIEW)[number]) =>
   (Object.keys(ROLE_GRANTS) as RoleId[]).filter((role) =>
     (ROLE_GRANTS[role].permissions as readonly string[]).includes(permission),
   );
@@ -44,5 +45,25 @@ describe('the rates of a bill of quantities', () => {
 
   it('make a role that reads them a money role', () => {
     for (const role of holding('boq:view_price')) expect(isMoneyRole(role), role).toBe(true);
+  });
+});
+
+describe('the review of a bill of quantities', () => {
+  it('is sent by the contractor, reviewed by the consultant and approved by the client', () => {
+    expect(holding('boq:submit').sort()).toEqual(
+      ['commercial_manager', 'contractor_estimator', 'quantity_surveyor'].sort(),
+    );
+    expect(holding('boq:review')).toEqual(['consultant_quantity_surveyor']);
+    expect(holding('boq:approve')).toEqual(['developer_finance']);
+  });
+
+  it('is approved by nobody who may not read its prices', () => {
+    for (const role of holding('boq:approve')) {
+      expect(holding('boq:view_price'), role).toContain(role);
+    }
+  });
+
+  it.each(['pmc', 'cost_consultant'])('is not approved by the party type %s', (partyType) => {
+    expect(PARTY_TYPE_EXCLUSIONS[partyType]).toContain('boq:approve');
   });
 });
