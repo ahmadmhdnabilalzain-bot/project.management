@@ -55,7 +55,11 @@ export const tocDetailSchema = tocSchema.extend({
 });
 export type TocDetail = z.infer<typeof tocDetailSchema>;
 
-export const tocListSchema = z.strictObject({ data: z.array(tocSchema).max(TOC_LIST_MAX) });
+export const tocListSchema = z.strictObject({
+  data: z.array(tocSchema).max(TOC_LIST_MAX),
+  /** Whether the caller may draft a certificate now. */
+  mayCreate: z.boolean(),
+});
 export type TocList = z.infer<typeof tocListSchema>;
 
 const conditions = typedLine(TOC_CONDITIONS_MAX);
