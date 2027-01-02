@@ -355,18 +355,30 @@ class OnlyAClientsOwnRepositoryTests(Lines):
         self.assertIn("is not a copy", detail)
 
 
-def conditions_on_the_drift_check(workflow: str) -> list[str]:
-    """Where the one step that runs the drift check, or its job, carries an `if`.
+# The only two conditions a job with the drift check may carry: one run is a draft's or it is not.
+DRAFT_SPLIT = ("${{ !github.event.pull_request.draft }}", "github.event.pull_request.draft")
 
-    A condition such as "only where the manifest is" is passed by removing the manifest.
+
+def conditions_on_the_drift_check(workflow: str) -> list[str]:
+    """What lets a run pass without the drift check: an `if` on the step or on its job.
+
+    A condition such as "only where the manifest is" is passed by removing the manifest. The one
+    allowed split is drafts and the rest, and then a job must run the check for each.
     """
-    ((job, step),) = [
+    runs = [
         (job, step)
         for job in yaml.safe_load(workflow)["jobs"].values()
         for step in job.get("steps", ())
         if "scripts/release/run.py drift" in step.get("run", "")
     ]
-    return [where for where, holder in (("step", step), ("job", job)) if "if" in holder]
+    if not runs:
+        return ["missing"]
+    found = ["step" for _, step in runs if "if" in step]
+    conditions = [job.get("if") for job, _ in runs]
+    found += ["job" for condition in conditions if condition not in (None, *DRAFT_SPLIT)]
+    if None not in conditions and not set(DRAFT_SPLIT) <= set(conditions):
+        found.append("drafts or the rest")
+    return found
 
 
 class CiTests(unittest.TestCase):
@@ -387,8 +399,18 @@ class CiTests(unittest.TestCase):
         cases = {
             "first in the step": (f"  a:\n    steps:\n      - if: x\n        {run}\n", ["step"]),
             "after the name": (f"  a:\n    steps:\n      - name: n\n        if: x\n        {run}\n", ["step"]),
-            "on the job": (f"  a:\n    if: x\n    steps:\n      - {run}\n", ["job"]),
+            "on the job": (f"  a:\n    if: x\n    steps:\n      - {run}\n", ["job", "drafts or the rest"]),
             "nowhere": (f"  a:\n    steps:\n      - {run}\n  b:\n    if: x\n    steps: []\n", []),
+            "gone": ("  a:\n    steps: []\n", ["missing"]),
+            "in a job for drafts and one for the rest": (
+                f"  a:\n    if: {DRAFT_SPLIT[0]}\n    steps:\n      - {run}\n"
+                f"  b:\n    if: {DRAFT_SPLIT[1]}\n    steps:\n      - {run}\n",
+                [],
+            ),
+            "not run on a draft": (
+                f"  a:\n    if: {DRAFT_SPLIT[0]}\n    steps:\n      - {run}\n",
+                ["drafts or the rest"],
+            ),
         }
         for name, (jobs, expected) in cases.items():
             with self.subTest(name):
