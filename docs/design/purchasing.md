@@ -152,5 +152,5 @@ Every slice proves, with a test that fails when the guard is removed: another co
 
 ## 10. Open questions for the leader
 
-1. L61-DELIV is not pushed yet. PU-7 and PU-8 ask of it only what its design already says, plus a way for this module to read a delivery line's accepted quantity (a public port).
+1. Receipts read the delivery log through the port `platform/delivery-lines` (P-PURCH4), on branch `claude/p4-deliveries`.
 2. Spec 07 owns the supplier invoice in R4. This design records a minimal one in R3 so that the match exists; R4 takes it over.
