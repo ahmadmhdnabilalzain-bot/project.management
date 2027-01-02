@@ -10,6 +10,7 @@ import {
 import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
+import { isConsultantStep } from './domain/review-chain.js';
 import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
@@ -37,7 +38,7 @@ const OUTCOME_OF_STATE: Readonly<Partial<Record<SubmittalState, SubmittalOutcome
   rejected: 'rejected',
 };
 
-function outcomeOf(state: SubmittalState) {
+export function outcomeOf(state: SubmittalState) {
   const outcome = OUTCOME_OF_STATE[state] ?? null;
   return {
     outcome,
@@ -72,6 +73,8 @@ export function toSubmittalResponse(
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
+    sampleDescription: submittal.sampleDescription,
+    activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,
@@ -81,7 +84,7 @@ export function toSubmittalResponse(
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
     reviewDueOn: submittal.reviewDueOn,
-    resubmissionDueOn: submittal.resubmissionDueOn,
+    resubmissionDueOn: toldDate(submittal.state, submittal.resubmissionDueOn),
     reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
@@ -119,12 +122,32 @@ function filesFor(submittal: Submittal, { caller, access }: SubmittalViewer) {
   });
 }
 
+/**
+ * While one of two parallel reviews is still open, a date the other has fixed says what it answered,
+ * so nobody is told it before the round ends (RULINGS §26). A revision that was sent back keeps that
+ * state when withdrawn, so one that reads `withdrawn` never had its round end.
+ */
+const toldDate = (state: Submittal['state'], date: string | null): string | null =>
+  state === 'in_review' || state === 'withdrawn' ? null : date;
+
+/** The reviewer still to answer is offered the date already fixed, which is theirs to keep to. */
+function proposedDateFor(submittal: Submittal, { caller }: SubmittalViewer): string | null {
+  const reviews = submittal.reviewSteps.some(
+    (step) =>
+      step.status === 'open' &&
+      step.organisationId === caller.orgId &&
+      isConsultantStep(step.stepKey),
+  );
+  const kept = reviews ? submittal.keptResubmissionOn : undefined;
+  return kept ?? submittal.proposedResubmissionOn ?? null;
+}
+
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
     workPackage: submittal.workPackage,
-    proposedResubmissionOn: submittal.proposedResubmissionOn ?? null,
+    proposedResubmissionOn: proposedDateFor(submittal, viewer),
     files: filesFor(submittal, viewer),
     reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
     stampedFiles: stampedFilesFor(submittal.reviewSheets, viewer.caller.orgId),
@@ -135,7 +158,7 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
       ...outcomeOf(revision.state),
       submittedAt: revision.submittedAt?.toISOString() ?? null,
       reviewDueOn: revision.reviewDueOn,
-      resubmissionDueOn: revision.resubmissionDueOn,
+      resubmissionDueOn: toldDate(revision.state, revision.resubmissionDueOn),
     })),
   };
 }
@@ -156,11 +179,13 @@ export function toRevisionDetail(
         .find((revision) => revision.id === submittal.revisionId)
         ?.submittedAt?.toISOString() ?? null,
     reviewDueOn: submittal.reviewDueOn,
-    resubmissionDueOn: submittal.resubmissionDueOn,
+    resubmissionDueOn: toldDate(submittal.state, submittal.resubmissionDueOn),
     titleEn: submittal.titleEn,
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,
     countryOfOrigin: submittal.countryOfOrigin,
+    sampleDescription: submittal.sampleDescription,
+    activityNodeId: submittal.activityNodeId,
     drawingRef: submittal.drawingRef,
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,
