@@ -23,6 +23,7 @@ CREATE TABLE "second_factor_reset" (
 );--> statement-breakpoint
 ALTER TABLE "second_factor_reset" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "second_factor_reset" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "second_factor_reset" ADD CONSTRAINT "second_factor_reset_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "second_factor_reset" ADD CONSTRAINT "second_factor_reset_membership_fk" FOREIGN KEY ("tenant_id","membership_id") REFERENCES "public"."memberships"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "second_factor_reset" ADD CONSTRAINT "second_factor_reset_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "second_factor_reset" ADD CONSTRAINT "second_factor_reset_requested_by_fk" FOREIGN KEY ("tenant_id","requested_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
