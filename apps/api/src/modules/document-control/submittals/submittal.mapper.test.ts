@@ -50,6 +50,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   createdBy: ID,
   contributorIds: [],
   reviewSheets: [],
+  cadReaderOrgIds: [],
   reviewSteps: [],
   rowVersion: 1,
   createdAt: AT,
