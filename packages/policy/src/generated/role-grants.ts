@@ -5160,6 +5160,7 @@ export const ROLE_GRANTS: Grants = {
       'tender_award:approve',
       'tender_award:reject',
       'tender_award:view',
+      'tender_bid:open',
       'tender_bid:view',
       'tender_clarification:view',
       'tender_evaluation:review',

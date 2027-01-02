@@ -507,7 +507,7 @@ Every table in the first two lists has a `TO pm_seal` policy with the tenant and
 `TenderSeal.open` refuses unless **all** of these hold:
 
 1. The tender is `closed` (the deadline has passed by the **database clock**, `clock_timestamp() >= bid_deadline`, read after the tender lock is held, not the application clock) and not `cancelled` (Federal Law 11/2023 Art. 21(1): no submitted bid may be opened after a cancellation decision).
-2. A `tender_openings` row exists for this `envelope_kind` with a **quorum** of confirmations. The default quorum is 2 distinct users. The two must belong to different `tender_party` roles when the tender has both an `employer` and a `runner` that are different organisations (client and consultant). In a subcontract tender, where both belong to the main contractor, the quorum is still two distinct users.
+2. A `tender_openings` row exists for this `envelope_kind` with a **quorum** of confirmations. The default quorum is 2 distinct users. The two must belong to different `tender_party` roles when the tender has both an `employer` and a `runner` that are different organisations (client and consultant). So the tender employer representative holds `tender_bid:open` too, not the runner alone. In a subcontract tender, where both belong to the main contractor, the quorum is still two distinct users.
 3. For the `commercial` envelope of a `two_envelope` tender: the technical evaluation was approved and the bid's `disposition` is `qualified`. **A bid that fails the technical stage keeps its commercial envelope sealed forever** (until retention ends).
 4. If fewer than `min_bidders` bids were submitted, a reason is recorded on the opening.
 

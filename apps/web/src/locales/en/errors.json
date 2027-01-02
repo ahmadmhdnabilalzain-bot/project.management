@@ -192,6 +192,7 @@
     "STAGE_GATE_CLOSED": "This cannot be done at the stage the project is at now.",
     "STAGE_TRANSITION_BLOCKED": "The project cannot move to that stage from where it is now.",
     "TENDER_NOT_DRAFT": "This tender has been issued, so it can no longer be edited.",
+    "OPENING_TOO_EARLY": "The bids cannot be opened before the deadline has passed.",
     "INVITATION_ALREADY_ANSWERED": "You have already answered this invitation.",
     "BID_DEADLINE_PASSED": "The deadline for bids has passed.",
     "BIDDER_NOT_ELIGIBLE": "Acknowledge the invitation before you submit a bid.",
