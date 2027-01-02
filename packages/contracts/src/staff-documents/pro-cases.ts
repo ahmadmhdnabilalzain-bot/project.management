@@ -91,7 +91,7 @@ export const shareWithProSchema = z
   // "Other" says nothing by itself, and such a case completes without a renewed paper.
   .refine((body) => body.requestedAction !== 'other' || body.note !== undefined, {
     path: ['note'],
-    message: 'Say what is needed.',
+    error: 'Say what is needed.',
   });
 export type ShareWithPro = z.infer<typeof shareWithProSchema>;
 
