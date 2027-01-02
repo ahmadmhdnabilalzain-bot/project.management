@@ -65,6 +65,12 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: ['attendance_device'],
   },
+  boq: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['boq'],
+    recordTypes: ['boq_bill'],
+  },
   'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {
     kind: 'switchable',
