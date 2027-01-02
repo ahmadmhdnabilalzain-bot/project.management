@@ -4,7 +4,7 @@ import { Badge } from '../../components/ui';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
 import { BriefFooter, BriefRow, useEitherLanguage } from './brief-row';
-import { unreadFrame, useCardData } from './widget-state';
+import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
 export interface MeetingsWidgetCardProps {
   readonly widget: DashboardWidget;
@@ -22,7 +22,7 @@ export function MeetingsWidgetCard({ widget, projectId }: MeetingsWidgetCardProp
   if (!data) return <WidgetFrame {...unreadFrame(card, t)} />;
   const { meetings, actions } = data;
   if (meetings.length === 0 && actions.length === 0) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t('meetingsCard.empty')} />;
+    return <WidgetFrame {...emptyFrame(card, t('meetingsCard.empty'))} />;
   }
 
   return (

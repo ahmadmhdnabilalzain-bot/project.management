@@ -4,7 +4,7 @@ import { Badge } from '../../components/ui';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
 import { BriefFooter, BriefRow, useEitherLanguage } from './brief-row';
-import { unreadFrame, useCardData } from './widget-state';
+import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
 export interface BlockersWidgetCardProps {
   readonly widget: DashboardWidget;
@@ -21,7 +21,7 @@ export function BlockersWidgetCard({ widget, projectId }: BlockersWidgetCardProp
 
   if (!data) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (data.items.length === 0) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t('blockersCard.empty')} />;
+    return <WidgetFrame {...emptyFrame(card, t('blockersCard.empty'))} />;
   }
 
   return (

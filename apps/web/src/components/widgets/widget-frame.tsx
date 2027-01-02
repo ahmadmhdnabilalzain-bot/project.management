@@ -47,6 +47,9 @@ export type WidgetFrameProps = FrameBase &
         readonly emptyTitle: string;
         readonly emptyDescription?: string;
         readonly emptyAction?: ReactNode;
+        /** For an empty answer that could not be refreshed: "nothing" may no longer be true. */
+        readonly freshness?: WidgetFreshness;
+        readonly onRetry?: () => void;
       }
     | {
         readonly status: 'error';
@@ -152,7 +155,7 @@ export function WidgetFrame(props: WidgetFrameProps) {
         )}
         {props.status === 'ready' && props.children}
       </div>
-      {props.status === 'ready' && props.freshness && (
+      {(props.status === 'ready' || props.status === 'empty') && props.freshness && (
         <Freshness freshness={props.freshness} onRetry={props.onRetry} />
       )}
     </Card>

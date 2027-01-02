@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useEitherLanguage } from './brief-row';
-import { unreadFrame, useCardData } from './widget-state';
+import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
 export interface LabourWidgetCardProps {
   readonly widget: DashboardWidget;
@@ -67,7 +67,7 @@ export function LabourWidgetCard({ widget, projectId }: LabourWidgetCardProps) {
 
   if (!data) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (data.total.deployed === 0 && !data.incomplete) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t('labourCard.empty')} />;
+    return <WidgetFrame {...emptyFrame(card, t('labourCard.empty'))} />;
   }
 
   const isHeldBack = data.incomplete || data.presenceIncomplete;
