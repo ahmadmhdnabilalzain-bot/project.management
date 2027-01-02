@@ -1,7 +1,8 @@
 # Pictures of the demo showcase
 
 Only the demo build imports this folder. Every file is 800 x 600 WebP, but for the
-building of the Progress page (`tower.webp`, 1400 x 933). CC0 1.0 means no rights reserved:
+building of the Progress and sign-in pages (`tower.webp`, 1400 x 933), which the product
+shows too and which therefore lives in `src/pictures/`. CC0 1.0 means no rights reserved:
 <https://creativecommons.org/publicdomain/zero/1.0/>. Sources read 2026-12-23.
 
 | File                          | Source                                             | Licence | What was done                                        |
