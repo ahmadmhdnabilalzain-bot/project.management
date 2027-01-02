@@ -6,6 +6,8 @@
 import {
   type BoqItemInput,
   createBoqBillRoute,
+  createBoqCommentRoute,
+  type RaiseBoqComment,
   createBoqItemRoute,
   createBoqRevisionRoute,
   submitBoqBillRoute,
@@ -107,6 +109,28 @@ export class BoqCommands {
       await work(tx);
       const bill = await this.bills.get(tx, command.caller, billId);
       return { body: bill, location: billPath(command.caller.projectId, billId) };
+    });
+  }
+
+  /** A comment on the revision under review, at most once per key. */
+  async raiseComment(
+    command: BoqCommand,
+    billId: string,
+    body: RaiseBoqComment,
+    work: (tx: TenantTransaction) => Promise<{ id: string; rowVersion: number }>,
+  ): Promise<BoqCommandResult> {
+    await this.database.withScope(command.scope, (tx) =>
+      this.bills.read(tx, command.caller, billId, 'boq:view'),
+    );
+    const mayRaise = (['boq:review', 'boq:approve'] as const).some((permission) =>
+      this.access.may(command.caller, permission),
+    );
+    if (!mayRaise) throw boqForbidden();
+    const route = { template: createBoqCommentRoute.path, params: { billId }, body };
+    return this.run(command, route, async (tx) => {
+      const comment = await work(tx);
+      const location = `${billPath(command.caller.projectId, billId)}/comments/${comment.id}`;
+      return { body: comment, location, rowVersion: comment.rowVersion };
     });
   }
 

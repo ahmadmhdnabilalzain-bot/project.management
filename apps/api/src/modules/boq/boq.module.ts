@@ -15,6 +15,8 @@ import { BoqAccess } from './boq.access.js';
 import { BoqController } from './boq.controller.js';
 import { BoqService } from './boq.service.js';
 import { boqRegistration, buildBoqWorkflow } from './review/boq.registration.js';
+import { BoqCommentController } from './review/boq-comment.controller.js';
+import { BoqCommentService } from './review/boq-comment.service.js';
 import { BoqRevisionService } from './review/boq-revision.service.js';
 import { BoqSubmitService } from './review/boq-submit.service.js';
 import {
@@ -26,7 +28,7 @@ import {
 /** The bill of quantities (`docs/design/bill-of-quantities.md`, slice BOQ-1). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [BoqController],
+  controllers: [BoqController, BoqCommentController],
   providers: [
     {
       provide: BoqAccess,
@@ -72,6 +74,12 @@ import {
         grants: RecordGrantService,
         audit: AuditWriter,
       ) => new BoqSubmitService({ bills, engine, grants, audit }),
+    },
+    {
+      provide: BoqCommentService,
+      inject: [BoqService, BoqAccess, AuditWriter],
+      useFactory: (bills: BoqService, access: BoqAccess, audit: AuditWriter) =>
+        new BoqCommentService({ bills, access, audit, clock: systemClock }),
     },
     {
       provide: BoqRevisionService,

@@ -22,6 +22,12 @@ export const BOQ_PROBLEM_CODES = {
   boqNoReviewer: 'BOQ_NO_REVIEWER',
   /** Every comment is answered before the next revision is sent. */
   boqCommentsOpen: 'BOQ_COMMENTS_OPEN',
+  /** A comment is raised on the revision under review. */
+  boqRevisionNotSubmitted: 'BOQ_REVISION_NOT_SUBMITTED',
+  /** The comment does not wait for this. */
+  boqCommentTurn: 'BOQ_COMMENT_TURN',
+  /** An answer the consultant reads holds no amount. */
+  boqAnswerHasAmount: 'BOQ_ANSWER_HAS_AMOUNT',
   /** The contract is not one your company takes part in. */
   boqContractInvalid: 'BOQ_CONTRACT_INVALID',
 } as const;

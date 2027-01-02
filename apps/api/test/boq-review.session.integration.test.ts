@@ -2,7 +2,7 @@
  * A bill is sent, reviewed by the consultant, approved or returned by the employer, and revised
  * (slice BOQ-2), through real sessions: one person of each party, the refused ones too.
  */
-import type { BoqBillDetail, BoqPriceList } from '@pm/contracts';
+import type { BoqBillDetail, BoqCommentList, BoqPriceList } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BILLS, type BoqApp, errorsOf, ITEM_INPUT, startBoqApp } from './support/boq-app.js';
 import type { Person } from './support/seats.js';
@@ -150,5 +150,82 @@ describe('a bill that is sent', () => {
     expect((await decide(who.consultant, id, 'approved')).statusCode).toBe(200);
     expect((await decide(who.finance, id, 'approved')).statusCode).toBe(200);
     expect(await detail(who.commercial, bill)).toMatchObject({ revisionNo: 2, status: 'approved' });
+  });
+});
+
+describe('the comments of a review', () => {
+  const raise = (person: Person, bill: string, body: object) =>
+    boq.call(person, 'POST', `${bill}/comments`, { body });
+  const commentsFor = async (person: Person, bill: string) =>
+    (await boq.ok(person, 'GET', `${bill}/comments`)).json<BoqCommentList>().comments;
+  const ON_QUANTITY = { onPrice: false, body: 'Check the quantity of blinding.' };
+  const ON_PRICE = { onPrice: true, body: 'AED 450 is above the market.' };
+
+  it('are raised by a reviewer, and one on a price never reaches the consultant', async () => {
+    const { bill, item } = await draftBill();
+    const { who } = boq;
+    const early = await raise(who.consultant, bill, { ...ON_QUANTITY, itemId: item.id });
+    expect(early.statusCode).toBe(404);
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+
+    const about = { itemId: item.id };
+    expect((await raise(who.commercial, bill, { ...ON_QUANTITY, ...about })).statusCode).toBe(403);
+    expect((await raise(who.rival, bill, { ...ON_QUANTITY, ...about })).statusCode).toBe(404);
+    expect((await raise(who.consultant, bill, { ...ON_PRICE, ...about })).statusCode).toBe(403);
+    // A comment the consultant reads holds no amount.
+    const priced = await raise(who.finance, bill, { ...ON_PRICE, ...about, onPrice: false });
+    expect(priced.statusCode).toBe(422);
+    expect((await raise(who.consultant, bill, { ...ON_QUANTITY, ...about })).statusCode).toBe(201);
+    expect((await raise(who.finance, bill, { ...ON_PRICE, ...about })).statusCode).toBe(201);
+
+    expect(await commentsFor(who.consultant, bill)).toMatchObject([
+      { onPrice: false, itemNo: 'A1', status: 'open', actions: [] },
+    ]);
+    expect(await commentsFor(who.commercial, bill)).toMatchObject([
+      { onPrice: false, actions: ['answer'] },
+      { onPrice: true, actions: ['answer'] },
+    ]);
+    expect(await commentsFor(who.finance, bill)).toHaveLength(2);
+    expect((await boq.call(who.rival, 'GET', `${bill}/comments`)).statusCode).toBe(404);
+    expect(boq.logLines.join('')).not.toContain(ON_PRICE.body);
+  });
+
+  it('hold the next revision until each is answered, and the raiser decides', async () => {
+    const { id, bill } = await draftBill();
+    const { who } = boq;
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+    await raise(who.consultant, bill, { ...ON_QUANTITY, itemId: null });
+    await decide(who.consultant, id, 'revise_and_resubmit');
+    await boq.ok(who.commercial, 'POST', `${bill}/revisions`);
+
+    const held = await boq.call(who.commercial, 'POST', `${bill}/submissions`);
+    expect(errorsOf(held).code).toBe('BOQ_COMMENTS_OPEN');
+
+    const [comment] = await commentsFor(who.commercial, bill);
+    const url = `${bill}/comments/${comment?.id ?? ''}`;
+    const answer = (person: Person, text: string, version: number) =>
+      boq.call(person, 'PUT', `${url}/answer`, { version, body: { answer: text } });
+    const judge = (person: Person, accepted: boolean, version: number) =>
+      boq.call(person, 'PUT', `${url}/decision`, { version, body: { accepted } });
+
+    expect((await answer(who.consultant, 'No.', 1)).statusCode).toBe(403);
+    expect((await judge(who.consultant, true, 1)).statusCode).toBe(422);
+    const priced = await answer(who.commercial, 'It costs AED 450.', 1);
+    expect(errorsOf(priced).code).toBe('BOQ_ANSWER_HAS_AMOUNT');
+    expect((await answer(who.commercial, 'Measured again.', 1)).statusCode).toBe(200);
+    expect((await answer(who.commercial, 'Twice.', 1)).statusCode).toBe(409);
+    expect((await judge(who.commercial, true, 2)).statusCode).toBe(403);
+    expect((await judge(who.finance, true, 2)).statusCode).toBe(403);
+    expect((await judge(who.consultant, false, 2)).statusCode).toBe(200);
+    expect((await answer(who.commercial, 'Measured a third time.', 3)).statusCode).toBe(200);
+
+    await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
+    expect(await commentsFor(who.consultant, bill)).toMatchObject([
+      { revisionNo: 1, status: 'answered', actions: ['decide'] },
+    ]);
+    expect((await judge(who.consultant, true, 4)).statusCode).toBe(200);
+    expect(await commentsFor(who.commercial, bill)).toMatchObject([
+      { status: 'closed', actions: [] },
+    ]);
   });
 });

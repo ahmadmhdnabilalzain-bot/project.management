@@ -37,6 +37,13 @@ export const boqNoReviewer = () =>
   refuse(BOQ_PROBLEM_CODES.boqNoReviewer, 422, 'Nobody can take a step of the review.');
 export const boqCommentsOpen = () =>
   refuse(BOQ_PROBLEM_CODES.boqCommentsOpen, 422, 'Answer every comment first.');
+export const boqCommentNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Comment not found.');
+export const boqRevisionNotSubmitted = () =>
+  refuse(BOQ_PROBLEM_CODES.boqRevisionNotSubmitted, 422, 'The revision is not under review.');
+export const boqCommentTurn = () =>
+  refuse(BOQ_PROBLEM_CODES.boqCommentTurn, 422, 'The comment does not wait for this.');
+export const boqAnswerHasAmount = () =>
+  refuse(BOQ_PROBLEM_CODES.boqAnswerHasAmount, 422, 'Write no amount in this answer.');
 export const boqAmountTooLarge = () =>
   refuse(
     BOQ_PROBLEM_CODES.boqAmountTooLarge,
