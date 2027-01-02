@@ -291,6 +291,10 @@ export class MinutesService {
       writes && row === undefined ? await this.deps.minutes.draft(tx, meetingId) : undefined;
     const today = await this.today(tx, projectId);
     const carried = await this.deps.actions.carried(tx, principal.orgId, meeting);
+    const people = await this.deps.minutes.personNames(
+      tx,
+      carried.flatMap((action) => (action.checkerUserId === null ? [] : [action.checkerUserId])),
+    );
     const names = await this.deps.minutes.companyNames(
       tx,
       carried.flatMap((action) => [
@@ -310,7 +314,7 @@ export class MinutesService {
       meetingId,
       draft: draft === undefined ? null : { rowVersion: draft.rowVersion, items: draft.items },
       issued: row === undefined ? null : await this.present(tx, principal, projectId, row),
-      carriedActions: carried.map((action) => toAction(action, names, today)),
+      carriedActions: carried.map((action) => toAction(action, names, people, today)),
       actions,
     };
   }

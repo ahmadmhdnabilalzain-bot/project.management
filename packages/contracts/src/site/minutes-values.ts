@@ -25,12 +25,22 @@ export const MEETING_ACTION_EVENT_KINDS = [
 ] as const;
 export type MeetingActionEventKind = (typeof MEETING_ACTION_EVENT_KINDS)[number];
 
+/** What the checker found (design `specified-against-submitted.md` 5.2). */
+export const ACTION_CHECK_RESULTS = ['done', 'not_done', 'partly'] as const;
+export type ActionCheckResult = (typeof ACTION_CHECK_RESULTS)[number];
+
 /** What a person may do with the minutes of one meeting now; the server decides. */
 export const MINUTES_COMMANDS = ['startDraft', 'editDraft', 'issue'] as const;
 export type MinutesCommand = (typeof MINUTES_COMMANDS)[number];
 
 /** The steps of an action a person may take now; the server decides. */
-export const MEETING_ACTION_COMMANDS = ['reportDone', 'accept', 'sendBack', 'flag'] as const;
+export const MEETING_ACTION_COMMANDS = [
+  'reportDone',
+  'accept',
+  'sendBack',
+  'flag',
+  'check',
+] as const;
 export type MeetingActionCommand = (typeof MEETING_ACTION_COMMANDS)[number];
 
 /** Why a company that was to have a copy of issued minutes has none. */

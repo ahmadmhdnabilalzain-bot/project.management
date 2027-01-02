@@ -3,14 +3,26 @@
  * checking company sees what was reported done, or whose day of the check has come.
  */
 import type { Principal } from '@pm/policy';
-import { and, eq, getTableColumns, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { meetingActions, recordPartyGrant } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
 import type { WorkCandidate, WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
 import { siteDate } from '../weather/weather-days.js';
 import { checksFor, mayDecideActions, mayReportActions, reportsFor } from './actions.access.js';
-import { ActionsRepository } from './actions.repository.js';
+import { ActionsRepository, isSeated } from './actions.repository.js';
 import { selfCheckOf } from './self-check.js';
 
 /** A suspension takes the right to act, not to read: what waits stays in sight (RULINGS §31). */
@@ -22,7 +34,7 @@ const WITH_RESPONSIBLE = ['open', 'sent_back'];
 type Side = 'do' | 'check';
 
 /** The rows that wait for one side of the company, and the day each is due for it. */
-function waitingFor(side: Side, orgId: string, today: string): SQL | undefined {
+function waitingFor(side: Side, { orgId, userId }: Principal, today: string): SQL | undefined {
   if (side === 'do') {
     return and(
       eq(meetingActions.assigneeOrgId, orgId),
@@ -31,6 +43,12 @@ function waitingFor(side: Side, orgId: string, today: string): SQL | undefined {
   }
   return and(
     eq(meetingActions.checkOrgId, orgId),
+    // A named checker is waited for alone, as long as they are on the project.
+    or(
+      isNull(meetingActions.checkerUserId),
+      eq(meetingActions.checkerUserId, userId),
+      not(isSeated(orgId, meetingActions.checkerUserId)),
+    ),
     or(
       eq(meetingActions.status, 'reported_done'),
       and(
@@ -75,7 +93,7 @@ export const meetingActionWork: WorkSource = {
         .where(
           and(
             eq(meetingActions.projectId, projectId),
-            waitingFor(side, principal.orgId, today),
+            waitingFor(side, principal, today),
             placedWithin(day, meetingActions.id, query),
           ),
         )

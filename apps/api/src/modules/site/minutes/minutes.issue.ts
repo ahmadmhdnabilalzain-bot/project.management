@@ -92,6 +92,12 @@ export class MinutesIssue {
         projectId,
         rolesHolding('meeting_action:close'),
       ),
+      issuerUserId: principal.userId,
+      checkers: await this.deps.minutes.seatsWithRole(
+        tx,
+        projectId,
+        rolesHolding('meeting_action:close'),
+      ),
       attended: new Set(
         came.flatMap(({ organisationId, userId }) =>
           userId === null ? [] : [`${organisationId} ${userId}`],
@@ -174,7 +180,8 @@ export class MinutesIssue {
       if (actionId !== null && item.action !== null) {
         const ref = numbers.shift();
         if (ref === undefined) throw new Error('An action has no number.');
-        const { assignee, forCompany, personId, dueOn, checker, checkOn } = item.action;
+        const { assignee, forCompany, personId, dueOn, checker, checkerUserId, checkOn } =
+          item.action;
         await this.deps.minutes.insertAction(tx, {
           ...keys,
           id: actionId,
@@ -190,6 +197,7 @@ export class MinutesIssue {
           assigneeName: personId === null ? null : (names.get(personId) ?? null),
           dueOn,
           checkOrgId: checker,
+          checkerUserId,
           checkOn,
           hasCost: item.hasCost,
           createdBy: principal.userId,

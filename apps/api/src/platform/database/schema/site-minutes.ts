@@ -259,6 +259,8 @@ export const meetingActions = pgTable(
     dueOn: date('due_on').notNull(),
     checkOrgId: uuid('check_org_id').notNull(),
     checkOn: date('check_on').notNull(),
+    /** The person of the checking company who checks; null is anyone there who may. */
+    checkerUserId: uuid('checker_user_id'),
     hasCost: boolean('has_cost').notNull(),
     status: text('status').notNull().default('open'),
     /** Set by the first flag of the checking company, so its notice leaves once. */

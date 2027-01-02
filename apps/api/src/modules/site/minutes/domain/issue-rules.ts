@@ -14,6 +14,9 @@ export interface IssueFacts {
   /** Companies with somebody whose role reports an action done, and decides on one. */
   readonly canAct: ReadonlySet<string>;
   readonly canCheck: ReadonlySet<string>;
+  readonly issuerUserId: string;
+  /** `organisation user` of everyone who may decide on an action of their company. */
+  readonly checkers: ReadonlySet<string>;
   /** `organisation user` of the people invited by name who were recorded as attending. */
   readonly attended: ReadonlySet<string>;
 }
@@ -25,6 +28,7 @@ export interface CheckedAction {
   readonly personId: string | null;
   readonly dueOn: string;
   readonly checker: string;
+  readonly checkerUserId: string | null;
   readonly checkOn: string;
 }
 
@@ -64,11 +68,32 @@ function carriedBy(
   return { assignee: facts.carrier, forCompany: organisationId };
 }
 
+/**
+ * The person named to check. Nobody named: whoever issues, when their company checks another's
+ * work. A company that checks itself is left open, so that a colleague can accept (ledger L-083).
+ */
+function checkingPerson(
+  named: string | null,
+  { checker, assignee }: { checker: string; assignee: string },
+  facts: IssueFacts,
+  refuse: Refuse,
+): string | null {
+  if (named !== null) {
+    if (facts.checkers.has(`${checker} ${named}`)) return named;
+    throw refuse('name a person of the checking company who may check, or the company alone.');
+  }
+  const issuerChecks = checker === facts.issuer && assignee !== facts.issuer;
+  return issuerChecks && facts.checkers.has(`${checker} ${facts.issuerUserId}`)
+    ? facts.issuerUserId
+    : null;
+}
+
 function checkedAction(item: MinuteItemInput, at: number, facts: IssueFacts): CheckedAction | null {
   if (item.kind !== 'action') return null;
   const refuse: Refuse = (reason) => new ActionOwnerError(`Item ${at + 1}: ${reason}`);
   if (item.action === null) throw refuse('name the company that acts and the date.');
   const { organisationId, userId, dueOn, checkOrganisationId, checkOn } = item.action;
+  const named = item.action.checkerUserId;
   const { assignee, forCompany } = carriedBy(organisationId, userId, facts, refuse);
   const checker = checkOrganisationId ?? facts.issuer;
   if (!takingPart(checker, facts, refuse).hasLogin) {
@@ -89,7 +114,8 @@ function checkedAction(item: MinuteItemInput, at: number, facts: IssueFacts): Ch
   if (dueOn < facts.heldOn) throw refuse('the date is before the meeting.');
   const check = checkOn ?? dueOn;
   if (check < dueOn) throw refuse('the day of the check is before the date it is due.');
-  return { assignee, forCompany, personId: userId, dueOn, checker, checkOn: check };
+  const checkerUserId = checkingPerson(named, { checker, assignee }, facts, refuse);
+  return { assignee, forCompany, personId: userId, dueOn, checker, checkerUserId, checkOn: check };
 }
 
 /** The items as they will be issued, or the first thing that is missing. */

@@ -26,6 +26,8 @@ export const minuteActionInputSchema = z.strictObject({
   userId: z.uuid().nullable().default(null),
   dueOn: z.iso.date(),
   checkOrganisationId: z.uuid().nullable().default(null),
+  /** Who of that company checks; left out, whoever issues, when their own company checks. */
+  checkerUserId: z.uuid().nullable().default(null),
   /** The day of the check; the due date unless a later day is named. */
   checkOn: z.iso.date().nullable().default(null),
 });
@@ -86,6 +88,8 @@ export const meetingActionSchema = z.object({
   checkOrganisationId: z.uuid(),
   checkOrganisationName: meetingCompanyNameSchema,
   checkOn: z.iso.date(),
+  /** Null: anyone of the checking company who decides on actions. */
+  checker: z.object({ userId: z.uuid(), name: z.string() }).nullable(),
   hasCost: z.boolean(),
   status: z.enum(MEETING_ACTION_STATUSES),
   seriesId: z.uuid(),

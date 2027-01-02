@@ -360,6 +360,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',
   },
+  'action_checks.note': {
+    guardedBy: 'actionCheckRequestSchema (@pm/contracts), field note',
+  },
+  'action_checks.result': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_action_events.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_action_events.note': {
     guardedBy:
