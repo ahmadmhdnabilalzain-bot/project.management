@@ -123,12 +123,12 @@ ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a
 Design for [specified against submitted](specified-against-submitted.md) §4.4. Built so far: the
 join of step 3.
 
-| Step | What                                                                                                                                                                                               |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | The print route writes the transmittal, as today (section 7), and in the same transaction asks for the pack: a document job with the cover sheet's data and the ids and hashes of the chosen files |
-| 2    | The worker prints the cover sheet from a new template: transmittal number, project, subcontractor, list of files, English or Arabic                                                                |
-| 3    | The worker joins the cover sheet, the review sheet and the stamped files, in that order, into one PDF (`joinPdfs`, confined qpdf)                                                                  |
-| 4    | The pack is filed with the transmittal, not with the submittal revision, whose files the client and the consultants see (section 7); the sender opens it from the list of what was handed over     |
+| Step | What                                                                                                                                                                                                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | The print route writes the transmittal, as today (section 7), whose sheet is already asked for there, and in the same transaction records that a pack is wanted, with the ids and hashes of the chosen files |
+| 2    | The cover sheet is that transmittal sheet: it names the transmittal, the project, the subcontractor and the documents. No second template is made                                                            |
+| 3    | When the sheet is filed, the worker joins it, the review sheet and the stamped files, in that order, into one PDF (`joinPdfs`, confined qpdf). The pack waits for the sheet; it does not render one          |
+| 4    | The pack is filed with the transmittal, not with the submittal revision, whose files the client and the consultants see (section 7); the sender opens it from the list of what was handed over               |
 
 - **Comment list.** The review sheet prints every comment under its number, so the pack holds no
   second list. A separate list would repeat it.
@@ -141,3 +141,5 @@ join of step 3.
 - **Limits.** The files of one pack are read into memory together, so the join takes a limit on their
   total size, a limit on pages, and the memory and time limits of qpdf. The job sets the numbers.
   Annotations on a page stay; bookmarks do not.
+- **Language.** The transmittal sheet is English only, as projects hold no document language yet; an
+  Arabic cover follows when they do.
