@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { InvitationAnswerService } from '../src/modules/tendering/bidding/invitation-answer.service.js';
 import { Browser, closeAuthApps } from './support/auth-session-harness.js';
 import { seatsOn } from './support/seats.js';
 import { issuedTender } from './support/tender-package.js';
@@ -23,6 +24,7 @@ let desert: string;
 let gulfUser: Browser;
 let desertUser: Browser;
 let gulfColleague: Browser;
+let formerAdministrator: { readonly userId: string; readonly browser: Browser };
 let uninvitedUser: Browser;
 let tenderId: string;
 let draftId: string;
@@ -40,14 +42,15 @@ beforeAll(async () => {
     );
     const browser = new Browser(world.app);
     await browser.signIn(person.subject);
-    return browser;
+    return { userId: person.userId, browser };
   };
   gulf = await people.organisation('Gulf Builders');
   desert = await people.organisation('Desert Contracting');
-  gulfUser = await signedIn(gulf);
-  desertUser = await signedIn(desert);
-  gulfColleague = await signedIn(gulf, 'hr_officer');
-  uninvitedUser = await signedIn(await people.organisation('Coast Works'));
+  gulfUser = (await signedIn(gulf)).browser;
+  desertUser = (await signedIn(desert)).browser;
+  gulfColleague = (await signedIn(gulf, 'hr_officer')).browser;
+  formerAdministrator = await signedIn(gulf);
+  uninvitedUser = (await signedIn(await people.organisation('Coast Works'))).browser;
   issuing = issuedTender(world);
   tenderId = await issuing.issued([gulf, desert]);
   draftId = await issuing.drafted([gulf]);
@@ -239,6 +242,67 @@ describe('an invited company answers its invitation', () => {
     expect(refused(await answer(gulfColleague, asked, 'acknowledge'))).toEqual([403, 'FORBIDDEN']);
   });
 
+  /**
+   * Sign-in refuses an ended seat before the route, so the service is asked directly: a seat can
+   * end between that check and the transaction.
+   */
+  it.each([
+    ['inactive', `status = 'inactive'`],
+    ['removed', 'deleted_at = now()'],
+  ])('gives an administrator whose seat is %s no say', async (_, ended) => {
+    const asked = await issuing.issued([gulf]);
+    const seat = (change: string) =>
+      world.run(`update memberships set ${change} where user_id = $1`, [
+        formerAdministrator.userId,
+      ]);
+    await seat(ended);
+    const scope = { tenantId: TENANT, projectId: PROJECT, tenderId: asked, partyOrgId: gulf };
+    const service = world.app.app.get(InvitationAnswerService);
+
+    await expect(service.answer(scope, formerAdministrator.userId, 'declined')).rejects.toThrow(
+      /administrator/,
+    );
+
+    await seat(`status = 'active', deleted_at = null`);
+    const read = await gulfUser.request('GET', bidding(asked));
+    expect(read.json()).toMatchObject({ invitation: { status: 'invited' } });
+  });
+
+  it('takes one of two opposite answers given at once', async () => {
+    const asked = await issuing.issued([gulf]);
+    const read = await gulfUser.request('GET', bidding(asked));
+    const { id } = read.json<{ invitation: { id: string } }>().invitation;
+    const holder = await world.fixture.adminPool.connect();
+    const waiting = async () => {
+      const [row] = await world.run<{ n: number }>(
+        `select count(*)::int as n from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      return row?.n;
+    };
+    const both: ReturnType<typeof answer>[] = [];
+    try {
+      await holder.query('begin');
+      await holder.query('select 1 from tender_invitations where id = $1 for update', [id]);
+      both.push(Promise.resolve(answer(gulfUser, asked, 'acknowledge')));
+      await expect.poll(waiting).toBe(1);
+      both.push(Promise.resolve(answer(gulfUser, asked, 'decline')));
+      await expect.poll(waiting).toBe(2);
+      await holder.query('commit');
+    } finally {
+      holder.release();
+    }
+
+    const [acknowledged, declined] = (await Promise.all(both)) as [
+      Awaited<ReturnType<typeof answer>>,
+      Awaited<ReturnType<typeof answer>>,
+    ];
+
+    expect(answered(acknowledged).status).toBe('acknowledged');
+    expect(refused(declined)).toEqual([422, 'INVITATION_ALREADY_ANSWERED']);
+    expect(await audited(id)).toEqual([{ action: 'tender.invitation_acknowledged' }]);
+  });
+
   it('does not take the other answer afterwards', async () => {
     const response = await answer(gulfUser, open, 'decline');
 
@@ -253,6 +317,9 @@ describe('an invited company answers its invitation', () => {
     expect((await desertUser.request('GET', bidding(open))).statusCode).toBe(404);
     expect((await mine(desertUser)).map((row) => row.tenderId)).not.toContain(open);
     expect((await answer(desertUser, open, 'acknowledge')).statusCode).toBe(404);
+    // The same answer again is told what is on record, and records nothing more.
+    expect(answered(await answer(desertUser, open, 'decline'))).toEqual(declined);
+    expect(await audited(declined.id)).toEqual([{ action: 'tender.invitation_declined' }]);
   });
 
   it('cannot answer after the deadline', async () => {

@@ -28,7 +28,8 @@ BEGIN
      AND i.project_id = nullif(current_setting('app.project_id', true), '')::uuid
      AND i.tender_id = nullif(current_setting('app.tender_id', true), '')::uuid
      AND i.bidder_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
-     AND i.status IN ('invited', 'acknowledged')
+     -- A company that declined is told so again; it reaches nothing else of the tender.
+     AND (i.status IN ('invited', 'acknowledged') OR (i.status = 'declined' AND p_answer = 'declined'))
      AND public.tender_open_to_bidders(i.tender_id)
      FOR UPDATE OF i;
   IF NOT FOUND THEN

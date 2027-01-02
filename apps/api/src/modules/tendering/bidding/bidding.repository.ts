@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import {
   memberships,
   organisationMemberRoles,
@@ -47,7 +47,10 @@ export class BiddingRepository {
     return rows[0];
   }
 
-  /** As the application, not as `pm_bidder`, which reads no membership. */
+  /**
+   * As the application, not as `pm_bidder`, which reads no membership. A seat that was suspended or
+   * removed decides nothing for the company.
+   */
   async isCompanyAdministrator(
     tx: TenantTransaction,
     userId: string,
@@ -61,6 +64,8 @@ export class BiddingRepository {
         and(
           eq(memberships.userId, userId),
           eq(memberships.organisationId, organisationId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
           eq(organisationMemberRoles.roleKey, 'organisation_admin'),
         ),
       )
