@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 22 of the 174 slices of release 1.**
+**Proven: 24 of the 174 slices of release 1.**
 
-**Rows:** 24 passed, 0 failed, 38 not proven.
+**Rows:** 26 passed, 0 failed, 36 not proven.
 
 ## How the product is run
 
@@ -88,9 +88,9 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M09-2 | A library of charts and widget states. Package tests pass (142); no screen of the running app uses it yet | not proven | `6c61d5f` | - |
 | M10-1 | Through the routes: the contractor HR officer registers a reader (secret shown once, never listed), the project manager approves; signed events accepted once, a repeat answers "duplicate"; wrong signature, extra field, unapproved and suspended refused; the one who suspended may not resume, another does; revoked as lost: refused everywhere; revoked as decommissioned: sent to the quarantine route, whose events are not listed as attendance. Everyone else finds no registry. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) | yes |
 | M10-2a | Through the routes: a timekeeper types an entry (unverified), may not co-sign it, the project manager co-signs (verified); rejects another; a correction of the first is typed and co-signed. Consultant, client, site engineer and host administrator are answered not found. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) | yes |
-| M11-1a | Catalogue of document types and staff roles is read; requirements are refused to client and roles without the right. Left: changing types and requirements | not proven | `6c61d5f` | - |
-| M11-2a | HR role given in the company by its administrator; company document created by HR, refused to the administrator without that role, and not found for every other party. Left: submit, renew, archive | not proven | `6c61d5f` | - |
-| M11-4a | HR adds a person and a document and submits it; the number is answered masked; nobody else, client and consultant included, reaches the person or the document. Left: health documents, renewals, archive | not proven | `6c61d5f` | - |
+| M11-1a | Seeded catalogue read: 49 types, 26 staff roles, 50 requirements. The host's administrator creates and renames a type (a stale version is refused, a fixed field is locked) and creates, switches off and deletes a requirement. Everybody else is refused each write; staff roles and requirements are refused to the client and to a company not on the project. Document types are readable by every signed-in company | passed | 2b20d87c | yes |
+| M11-2a | Not built in part (pending builds): revealing a number, attaching a scan, offboarding and deleting a draft have no route. Walked earlier: company document and person document created and submitted by HR, number masked, refused to all others | not proven | `6c61d5f` | - |
+| M11-4a | The contractor's HR officer, given the role by its administrator, adds a person with a staff role and edits them; a stale version is refused. The company administrator without the role, the host, consultant, client, other contractor staff and an outsider are told not found on list, read, edit and add | passed | 2b20d87c | yes |
 | M11-6a | Seat added by the contractor project manager, filled, shown to consultant and client, holding ended, seat removed; consultant and client refused removing it, an outsider and an administrator without a seat get not found; chart and table, English and Arabic at 390 | passed | `2b20d87c` | yes |
 | M12-1a | Rules and a generator job with no route or screen in this build, so nothing to walk in the app. Not run | not proven | - | - |
 | M18-1 | The definition language runs in the app through the form library: lint names what is wrong in English and Arabic, publish refuses it. Package tests: 709 passed. Left: every field type published and filled | not proven | `6c61d5f` | - |
