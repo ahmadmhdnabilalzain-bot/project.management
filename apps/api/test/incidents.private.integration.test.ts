@@ -72,6 +72,8 @@ describe('the injured person', () => {
     const read = await get(employer, `${at}/person`);
     expect(read.statusCode, read.body).toBe(200);
     expect(read.json()).toEqual(PERSON);
+    // No browser or proxy keeps a copy.
+    expect(read.headers['cache-control']).toBe('no-store');
   });
 
   it('is hidden from every other company, whatever it sees of the incident', async () => {
@@ -129,12 +131,53 @@ describe('the injured person', () => {
   });
 });
 
+describe('a user of the holding company limited to another place', () => {
+  const limitedTo = async (userId: string, role: string, locationNodeId: string) => {
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, $2, $3 from project_members where user_id = $1`,
+      [userId, role, { disciplines: 'all', locations: [locationNodeId] }],
+    );
+  };
+
+  it('is refused at the record on the medical routes, though the right is held elsewhere', async () => {
+    const at = await injured();
+    await recorded(employerManager, `${at}/medical`, MEDICAL);
+    // Sees every incident of the company as an officer; manages health and safety elsewhere only.
+    const limited = await colleague(employer, 'hse_officer');
+    await limitedTo(limited.userId, 'hse_manager', await newPlace());
+
+    await refused(get(limited, `${at}/medical`), 403, 'FORBIDDEN');
+    await refused(put(limited, `${at}/medical`, MEDICAL), 403, 'FORBIDDEN');
+    // An officer holds the person rights wherever they see an incident.
+    expect((await get(limited, `${at}/person`)).statusCode).toBe(404);
+  });
+
+  it('does not find the incident on any of the four routes without a right to read it there', async () => {
+    const at = await injured();
+    const elsewhere = await colleague(employer, 'hse_manager');
+    await run(
+      `update project_member_roles set abac_conditions = $2 where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [elsewhere.userId, { disciplines: 'all', locations: [await newPlace()] }],
+    );
+    for (const [path, body] of [
+      ['person', PERSON],
+      ['medical', MEDICAL],
+    ] as const) {
+      await refused(get(elsewhere, `${at}/${path}`), 404, 'NOT_FOUND');
+      await refused(put(elsewhere, `${at}/${path}`, body), 404, 'NOT_FOUND');
+    }
+  });
+});
+
 describe('the medical record', () => {
   it('is written and read by the employer’s HSE manager', async () => {
     const at = await injured();
     await recorded(employerManager, `${at}/medical`, MEDICAL);
     const read = await get(employerManager, `${at}/medical`);
     expect(read.json()).toEqual(MEDICAL);
+    expect(read.headers['cache-control']).toBe('no-store');
   });
 
   it('is closed to the officer who may see who was hurt', async () => {

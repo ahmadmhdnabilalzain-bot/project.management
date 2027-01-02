@@ -1,6 +1,6 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { projectPeople, workers } from './roster.schema.js';
+import { projectPeople, trades, workers } from './roster.schema.js';
 
 /**
  * What another module may do with `worker` (RULINGS §5: its port, never the table). Row security
@@ -55,4 +55,50 @@ export async function rosterEmployers(
       ),
     );
   return new Map(rows.map((row) => [row.workerId, row.employerOrgId]));
+}
+
+/** A worker of the caller who was assigned to the project on a day. */
+export interface ExpectedWorker {
+  readonly workerId: string;
+  readonly fullName: string;
+  readonly employerOrgId: string;
+  readonly tradeCode: string;
+}
+
+/**
+ * The workers the bound organisation holds whose assignment covers the day. Row security returns
+ * nobody else's people, so there is no holder argument to get wrong. One row a worker: an open and
+ * an ended assignment may both cover a day.
+ */
+export async function expectedWorkers(
+  tx: TenantTransaction,
+  projectId: string,
+  day: string,
+): Promise<ExpectedWorker[]> {
+  return tx
+    .selectDistinctOn([workers.id], {
+      workerId: workers.id,
+      fullName: workers.fullName,
+      employerOrgId: projectPeople.employerOrgId,
+      tradeCode: trades.code,
+    })
+    .from(projectPeople)
+    .innerJoin(
+      workers,
+      and(eq(workers.tenantId, projectPeople.tenantId), eq(workers.id, projectPeople.workerId)),
+    )
+    .innerJoin(
+      trades,
+      and(eq(trades.tenantId, projectPeople.tenantId), eq(trades.id, projectPeople.tradeId)),
+    )
+    .where(
+      and(
+        eq(projectPeople.projectId, projectId),
+        ne(projectPeople.status, 'planned'),
+        lte(projectPeople.fromDate, day),
+        or(isNull(projectPeople.toDate), gte(projectPeople.toDate, day)),
+        eq(workers.status, 'active'),
+      ),
+    )
+    .orderBy(workers.id, desc(projectPeople.fromDate));
 }

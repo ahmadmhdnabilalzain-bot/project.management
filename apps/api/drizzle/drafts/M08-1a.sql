@@ -271,7 +271,7 @@ BEGIN
 				SELECT 1 FROM public.participants p
 				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
 					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
-					AND p.party_class NOT IN ('contractor', 'subcontractor')
+					AND p.party_class IN ('developer', 'consultant')
 			)
 		) THEN
 			RAISE EXCEPTION 'a stop changes its company only to a stronger side' USING ERRCODE = 'check_violation';
@@ -290,7 +290,7 @@ BEGIN
 				SELECT 1 FROM public.participants p
 				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
 					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
-					AND p.party_class NOT IN ('contractor', 'subcontractor')
+					AND p.party_class IN ('developer', 'consultant')
 			)
 		) THEN
 			RAISE EXCEPTION 'this company does not lift that stop' USING ERRCODE = 'check_violation';
@@ -302,6 +302,54 @@ $$;
 --> statement-breakpoint
 CREATE TRIGGER "ptw_permits_stop_lifts" BEFORE UPDATE ON "ptw_permits"
 	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_stop_lifts"();
+--> statement-breakpoint
+-- While a stop of the client side or a consultant stands, no other permit of its type is sent or
+-- goes to work in an overlapping place, whoever holds it (leader's ruling on M08). Lifting such a
+-- stop is not held back by another one, or two stops could never be lifted.
+CREATE FUNCTION "ptw_permit_stop_holds"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	here text;
+BEGIN
+	IF NEW.status NOT IN ('pending_checks', 'active') THEN
+		RETURN NEW;
+	END IF;
+	IF TG_OP = 'UPDATE' THEN
+		IF OLD.status = NEW.status THEN
+			RETURN NEW;
+		END IF;
+		IF OLD.status = 'suspended' AND EXISTS (
+			SELECT 1 FROM public.participants p
+			WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
+				AND p.organisation_id = OLD.suspended_org_id
+				AND p.party_class IN ('developer', 'consultant')
+		) THEN
+			RETURN NEW;
+		END IF;
+	END IF;
+	SELECT rtrim(l.path, '/') || '/' INTO here FROM public.location_nodes l
+		WHERE l.tenant_id = NEW.tenant_id AND l.id = NEW.location_node_id;
+	IF EXISTS (
+		SELECT 1 FROM public.ptw_permits s
+		JOIN public.location_nodes l ON l.tenant_id = s.tenant_id AND l.id = s.location_node_id
+		WHERE s.tenant_id = NEW.tenant_id AND s.project_id = NEW.project_id AND s.id <> NEW.id
+			AND s.type_key = NEW.type_key AND s.status = 'suspended' AND s.valid_to > clock_timestamp()
+			AND (starts_with(here, rtrim(l.path, '/') || '/') OR starts_with(rtrim(l.path, '/') || '/', here))
+			AND EXISTS (
+				SELECT 1 FROM public.participants p
+				WHERE p.tenant_id = s.tenant_id AND p.project_id = s.project_id
+					AND p.organisation_id = s.suspended_org_id
+					AND p.party_class IN ('developer', 'consultant')
+			)
+	) THEN
+		RAISE EXCEPTION 'work of this kind is stopped at this place' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "ptw_permits_stop_holds" BEFORE INSERT OR UPDATE OF "status" ON "ptw_permits"
+	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_stop_holds"();
 --> statement-breakpoint
 CREATE TRIGGER "ptw_permits_bump_row_version" BEFORE UPDATE ON "ptw_permits"
 	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();

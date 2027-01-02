@@ -14,6 +14,7 @@ import {
   notInArray,
   or,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm';
 import {
   locationNodes,
@@ -40,6 +41,15 @@ const OCCUPYING: readonly PtwStatus[] = [
   'active',
   'suspended',
 ];
+/**
+ * Whether the company is of the client side or a consultant, by any appointment it has held: its
+ * stop is not got round by a company's own approvals (`ptw_permit_stop_holds`).
+ */
+const overseersStop = (organisationId: SQLWrapper | string, projectId: string) =>
+  sql`exists (select 1 from ${participants} where ${participants.projectId} = ${projectId}
+    and ${participants.organisationId} = ${organisationId}
+    and ${participants.partyClass} in ('developer', 'consultant'))`;
+
 const OVER: readonly PtwStatus[] = ['expired', 'closed'];
 const HOUR = 3_600_000;
 
@@ -146,6 +156,37 @@ export class PermitRepository extends PermitLedger {
         ),
       )
       .orderBy(asc(ptwPermits.ref));
+    return rows.map((row) => ({ ...row.permit, locationPath: row.locationPath }));
+  }
+
+  /** Whether a stop in this company's name is one of the client side or a consultant. */
+  async isOverseersStop(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<boolean> {
+    const { rows } = await tx.execute(
+      sql`select ${overseersStop(organisationId, projectId)} as stands`,
+    );
+    return (rows[0] as { stands: boolean }).stands;
+  }
+
+  /** The other permits of the type that the client side or a consultant has stopped. */
+  async stoppedByOverseers(
+    tx: TenantTransaction,
+    permit: StoredPermit,
+    now: Date,
+  ): Promise<StoredPermit[]> {
+    const rows = await this.permits(tx).where(
+      and(
+        eq(ptwPermits.projectId, permit.projectId),
+        ne(ptwPermits.id, permit.id),
+        eq(ptwPermits.typeKey, permit.typeKey),
+        eq(ptwPermits.status, 'suspended'),
+        gt(ptwPermits.validTo, now),
+        overseersStop(ptwPermits.suspendedOrgId, permit.projectId),
+      ),
+    );
     return rows.map((row) => ({ ...row.permit, locationPath: row.locationPath }));
   }
 

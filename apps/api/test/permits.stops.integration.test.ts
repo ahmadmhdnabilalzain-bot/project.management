@@ -10,14 +10,18 @@ import {
   adviser,
   appDatabase,
   authoriser,
+  aCommandWaits,
   BASE,
   colleague,
   company,
   developer,
+  decide,
   file,
   get,
   holder,
+  holding,
   issuer,
+  newPlace,
   ok,
   prepared,
   PROJECT,
@@ -129,6 +133,142 @@ describe('what a stop holds back', () => {
     await ok(act(rival, id, '/suspend', { reason: 'Sparks over our crew.' }));
     await refused(lift(authoriser, id), 403);
     await ok(lift(adviser, id));
+  });
+});
+
+describe('while a stop of a consultant or the client side stands', () => {
+  const STANDS = 'PTW_STOP_STANDS';
+
+  /** A permit stopped by `stopper`, and one of the same holder ready at the same place. */
+  async function stoppedAt(stopper: typeof holder) {
+    const place = await newPlace();
+    const stopped = await active({ place });
+    await ok(act(stopper, stopped, '/suspend', STOP));
+    return { place, stopped };
+  }
+
+  it('is not sent again for the same place until the stop is lifted', async () => {
+    const { place, stopped } = await stoppedAt(adviser);
+    const next = await prepared({ place });
+    await refused(submit(next), 422, STANDS);
+    // Elsewhere work of the kind goes on.
+    await ok(submit(await prepared()));
+    await ok(lift(await colleague(adviser, 'consultant_hse_adviser'), stopped));
+    await ok(act(holder, next, '/readings', { kind: 'hot_work_area_cleared' }));
+    await ok(submit(next));
+  });
+
+  it('does not go to work when the stop came after it was sent, and does once lifted', async () => {
+    const place = await newPlace();
+    const waiting = await prepared({ place });
+    await ok(submit(waiting));
+    await ok(decide(issuer, waiting));
+    const there = await active({ place });
+    await ok(act(adviser, there, '/suspend', STOP));
+
+    await refused(act(holder, waiting, '/accept'), 422, STANDS);
+    await expect(
+      appDatabase()
+        .withScope(
+          { tenantId: TENANT, projectId: PROJECT, partyOrgId: holder.organisationId },
+          (tx) =>
+            tx.execute(`update ptw_permits set status = 'active' where id = '${waiting}'` as never),
+        )
+        .catch(causeOf),
+    ).resolves.toContain('is stopped at this place');
+    await ok(lift(await colleague(adviser, 'consultant_hse_adviser'), there));
+    await ok(act(holder, waiting, '/accept'));
+  });
+
+  it('lets each of two stops of that side be lifted, and no contractor’s stop beside them', async () => {
+    const place = await newPlace();
+    const one = await active({ place });
+    const two = await active({ place });
+    const own = await active({ place });
+    await ok(act(holder, own, '/suspend', STOP));
+    await ok(act(adviser, one, '/suspend', STOP));
+    await ok(act(adviser, two, '/suspend', STOP));
+
+    await refused(lift(authoriser, own), 422, STANDS);
+    const second = await colleague(adviser, 'consultant_hse_adviser');
+    await ok(lift(second, one));
+    await ok(lift(second, two));
+    await ok(lift(authoriser, own));
+  });
+
+  it('holds nothing back when the contractor stopped its own work', async () => {
+    // Another appointment of the contractor, as a supplier, does not make its stop an overseer's.
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values (gen_random_uuid(), $1, $2, $3, 'supplier', 'record_only', 'active')`,
+      [TENANT, PROJECT, holder.organisationId],
+    );
+    const { place } = await stoppedAt(holder);
+    await ok(submit(await prepared({ place })));
+    // Nor does it keep a consultant from putting their own stop on it, and lifting it.
+    const own = await active();
+    await ok(act(holder, own, '/suspend', STOP));
+    await ok(act(adviser, own, '/suspend', STOP));
+    await ok(lift(await colleague(adviser, 'consultant_hse_adviser'), own));
+    // The database agrees, for the take over and for the lift.
+    const [taken, lifted] = [await active(), await active()];
+    await ok(act(holder, taken, '/suspend', STOP));
+    await ok(act(holder, lifted, '/suspend', STOP));
+    await appDatabase().withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: adviser.organisationId },
+      (tx) =>
+        tx.execute(
+          `update ptw_permits set suspended_org_id = '${adviser.organisationId}' where id = '${taken}'` as never,
+        ),
+    );
+    await liftInDatabase(adviser.organisationId, lifted);
+    // The other tests judge the holder as a contractor and nothing else.
+    await run(`delete from participants where organisation_id = $1 and party_type = 'supplier'`, [
+      holder.organisationId,
+    ]);
+  });
+
+  it('is decided with the row taken before the place', async () => {
+    const id = await prepared();
+    await ok(submit(id));
+    const release = await holding(`select id from ptw_permits where id = '${id}' for update`);
+    const decided = decide(issuer, id);
+    await aCommandWaits();
+    // Waiting for the row, the decision holds no place lock that another command would wait on.
+    const { rows } = await run(
+      `select count(*)::int as n from pg_locks where locktype = 'advisory' and granted
+         and (classid::bigint << 32 | objid::bigint) =
+             hashtextextended($1, 0)`,
+      [`ptw.places:${PROJECT}`],
+    );
+    await release();
+    expect(rows[0]).toEqual({ n: 0 });
+    await ok(decided);
+  });
+});
+
+describe('who takes over a stop, in the database', () => {
+  const takeOver = (organisationId: string, id: string) =>
+    appDatabase().withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: organisationId },
+      (tx) =>
+        tx.execute(
+          `update ptw_permits set suspended_org_id = '${organisationId}' where id = '${id}'` as never,
+        ),
+    );
+
+  it('is a consultant or the client side on a contractor’s stop, and nobody else', async () => {
+    const id = await active();
+    await ok(act(holder, id, '/suspend', STOP));
+    await expect(takeOver(rival.organisationId, id).catch(causeOf)).resolves.toContain(
+      'only to a stronger side',
+    );
+    await takeOver(adviser.organisationId, id);
+    for (const other of [holder, developer]) {
+      await expect(takeOver(other.organisationId, id).catch(causeOf)).resolves.toContain(
+        'only to a stronger side',
+      );
+    }
   });
 });
 
