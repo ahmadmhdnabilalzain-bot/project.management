@@ -220,6 +220,8 @@ const WITH_SCOPE_CALLERS = [
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
   'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',
+  // The text of earlier files: each active participation in turn, as a system job.
+  'modules/document-control/text-backfill/text-backfill.ts',
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
@@ -327,6 +329,8 @@ const PARTY_BINDING_FILES = [
   'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
   'modules/document-control/register/drawing.controller.ts',
+  // Acts as each company that takes part in a project, read from the participants.
+  'modules/document-control/text-backfill/text-backfill.ts',
   // Binds the organisation of the principal, never one from the request.
   'modules/document-control/register/drawing.service.ts',
   // Passes on the principal's organisation its caller gave it.
