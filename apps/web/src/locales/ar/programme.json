@@ -83,7 +83,8 @@
     "found": "يظهر {{shown}} من {{count}}",
     "noCompany": "غير محددة",
     "otherCompany": "شركة لم تعد في القائمة",
-    "companiesUnavailable": "تعذّر عرض الشركات. تبقى الشركة المحددة كما هي."
+    "companiesUnavailable": "تعذّر عرض الشركات. تبقى الشركة المحددة كما هي.",
+    "companyLoading": "جارٍ تحميل الشركة"
   },
   "invalid": {
     "required": "هذا الحقل مطلوب.",

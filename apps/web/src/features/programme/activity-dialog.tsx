@@ -192,14 +192,16 @@ function CompanyField({
     );
   }
   const companies = plan.data?.contractors ?? [];
-  const isElsewhere = value !== '' && !companies.some((company) => company.orgId === value);
+  // Not in the list, or the list is not here yet: the value keeps an option of its own.
+  const isUnlisted = value !== '' && !companies.some((company) => company.orgId === value);
+  const unlisted = plan.isPending ? 'activity.companyLoading' : 'activity.otherCompany';
   return (
     <Select
       label={t('field.responsible')}
       options={[
         { value: '', label: t('activity.noCompany') },
         ...companies.map((company) => ({ value: company.orgId, label: name(company) })),
-        ...(isElsewhere ? [{ value, label: t('activity.otherCompany') }] : []),
+        ...(isUnlisted ? [{ value, label: t(unlisted) }] : []),
       ]}
       value={value}
       onChange={onChange}

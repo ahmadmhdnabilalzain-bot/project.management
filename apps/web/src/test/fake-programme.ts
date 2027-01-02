@@ -219,6 +219,9 @@ export const WEEKLY_PLAN: WeeklyPlan = {
 
 export interface FakeProgramme {
   readonly weeklyPlan?: WeeklyPlan;
+  readonly refuseWeeklyPlan?: Error;
+  /** The weekly plan never answers. */
+  readonly isWeeklyPlanSlow?: boolean;
   readonly lookAhead?: LookAhead;
   readonly refuseLookAhead?: Error;
   readonly versions?: readonly ProgrammeVersion[];
@@ -261,6 +264,8 @@ export function fakeProgramme(server: FakeProgramme = {}) {
           ? Promise.reject(server.refuseLookAhead)
           : answer(200, server.lookAhead ?? LOOK_AHEAD);
       case getWeeklyPlanRoute.operationId:
+        if (server.refuseWeeklyPlan) return Promise.reject(server.refuseWeeklyPlan);
+        if (server.isWeeklyPlanSlow) return new Promise<never>(() => undefined);
         return answer(200, server.weeklyPlan ?? WEEKLY_PLAN);
       case commitActivityRoute.operationId:
       case recordCommitmentResultRoute.operationId:

@@ -104,6 +104,42 @@ describe('the programme screen', () => {
     });
   });
 
+  it('says_the_companies_could_not_be_listed_and_keeps_the_one_named', async () => {
+    const built = programme();
+    const named = '0a000000-0000-4000-8000-00000000beef';
+    const activities = built.activities.map((one) => ({ ...one, responsibleOrgId: named }));
+    const { sent } = await open({
+      programme: { ...built, activities },
+      refuseWeeklyPlan: refusal(403, 'FORBIDDEN', 'getWeeklyPlan'),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByText(/companies could not be listed/)).toBeInTheDocument();
+    expect(dialog.queryByLabelText('Responsible company')).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(changeProgrammeRoute)[0]?.body).toMatchObject({
+        upsertActivities: [{ responsibleOrgId: named }],
+      });
+    });
+  });
+
+  it('does_not_call_a_company_gone_while_the_list_is_still_coming', async () => {
+    const built = programme();
+    const activities = built.activities.map((one) => ({
+      ...one,
+      responsibleOrgId: WEEKLY_PLAN.contractors[0]?.orgId ?? null,
+    }));
+    await open({ programme: { ...built, activities }, isWeeklyPlanSlow: true });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('option', { name: 'Loading the company' })).toBeInTheDocument();
+    expect(dialog.queryByRole('option', { name: /no longer on the list/ })).not.toBeInTheDocument();
+  });
+
   it('asks_nobody_who_may_not_add_activities_to_add_one', async () => {
     await open({ programme: { ...programme(), activities: [], links: [] } }, READER);
 

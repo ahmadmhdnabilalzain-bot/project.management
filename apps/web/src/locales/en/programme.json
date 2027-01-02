@@ -79,7 +79,8 @@
     "found": "{{shown}} of {{count}} shown",
     "noCompany": "Not named",
     "otherCompany": "A company no longer on the list",
-    "companiesUnavailable": "The companies could not be listed. The one named stays as it is."
+    "companiesUnavailable": "The companies could not be listed. The one named stays as it is.",
+    "companyLoading": "Loading the company"
   },
   "invalid": {
     "required": "This is needed.",
