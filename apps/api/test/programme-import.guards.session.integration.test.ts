@@ -187,6 +187,48 @@ describe('importing again', () => {
   });
 });
 
+describe('what an import takes away', () => {
+  const onlyPiling = { ...source([task('100', 'Piling', 3)]), links: [] };
+
+  it('lists_an_activity_the_file_does_not_hold_before_it_is_removed', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xer');
+    const before = await read(main);
+    const opened = await open(main, 'xer');
+    const fileId = await attach(opened.id, fileOf('xer', onlyPiling));
+
+    const asked = (await apply(main, opened.id, fileId)).json<ProgrammeImport>();
+
+    expect(asked.report).toMatchObject({
+      refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+      warnings: [{ code: 'ACTIVITY_REMOVED', ref: 'A101' }],
+    });
+    expect(await read(main)).toEqual(before);
+  });
+
+  it('asks before a link of the file is left out', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xml');
+    // A link to a task the file does not hold: what another project's link looks like.
+    const xml = Buffer.from(fileOf('xml')).toString();
+    const bytes = Buffer.from(
+      xml.replace(
+        '<PredecessorLink>',
+        '<PredecessorLink><PredecessorUID>999</PredecessorUID></PredecessorLink><PredecessorLink>',
+      ),
+    );
+    const opened = await open(main, 'xml');
+    const fileId = await attach(opened.id, bytes);
+
+    const asked = (await apply(main, opened.id, fileId)).json<ProgrammeImport>();
+    const accepted = await apply(main, opened.id, fileId, undefined, true);
+
+    expect(asked.report?.refusal).toBe('PROGRAMME_IMPORT_WOULD_LOSE');
+    expect(asked.report?.warnings.map((warning) => warning.code)).toEqual(['LINK_SKIPPED']);
+    expect(accepted.json<ProgrammeImport>().status, accepted.body).toBe('applied');
+  });
+});
+
 describe('a file that repeats a code', () => {
   it('is refused, and no row of it takes the place of another', async () => {
     const main = await signedIn('main');
@@ -366,8 +408,8 @@ describe('a long list of losses', () => {
 
     expect(response.statusCode, response.body).toBe(200);
     const warnings = response.json<ProgrammeImport>().report?.warnings ?? [];
-    const losses = warnings.filter((warning) => warning.code.endsWith('_LOST'));
-    expect(losses.filter((loss) => loss.ref.startsWith('KEEP-'))).toHaveLength(MANY * 2);
+    const losses = warnings.filter((warning) => /_(LOST|REMOVED)$/.test(warning.code));
+    expect(losses.filter((loss) => loss.ref.startsWith('KEEP-'))).toHaveLength(MANY * 3);
     expect(warnings.slice(0, losses.length)).toEqual(losses);
     expect(warnings.length).toBeGreaterThan(losses.length);
   });
