@@ -13,7 +13,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   approved_sample
   audit_log
   back_charge
-  ball_in_court
   bank_profile
   bid_decision
   bim_link
@@ -25,13 +24,11 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   camp
   cashflow_forecast
   cobie
-  code_basis
   commitment
   competency_requirement
   contract_event
   contract_notice
   ct
-  dashboard
   delay_event
   delivery
   deviation
@@ -121,7 +118,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tp
   trn
   user_session
-  variation
   vat
   vatpolicy
   vatreturn

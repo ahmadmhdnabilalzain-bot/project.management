@@ -18,6 +18,7 @@ export {
 } from './attachments.js';
 export { auditEvents } from './audit-events.js';
 export * from './chat.js';
+export * from './chat-messages.js';
 export {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
@@ -194,6 +195,19 @@ export {
   responsibilityRows,
 } from './responsibility.js';
 export {
+  CRITERION_KINDS,
+  INVITATION_STATUSES,
+  tenderBoqItems,
+  tenderCriteria,
+  tenderDraftItems,
+  tenderInvitations,
+  tenderIssueItems,
+  tenderIssues,
+} from './tendering/tender-package.js';
+export {
+  CONTRACT_FORMS,
+  ENVELOPE_MODES,
+  EVALUATION_METHODS,
   OWNER_TENDER_KINDS,
   TENDER_KINDS,
   TENDER_PARTY_ROLES,
@@ -214,12 +228,29 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export { ncrResponses, ncrs } from './ncrs.js';
 export {
   paymentClaim,
   paymentClaimAmount,
   paymentClaimNotice,
   paymentClaimStep,
 } from '../../../modules/payment-claims/persistence/schema.js';
+export { documentExportJobs } from '../../../modules/exports/export.schema.js';
+export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
+export {
+  contractApprovalPolicy,
+  variation,
+  variationCommercial,
+  variationCostEntry,
+} from '../../../modules/variations/persistence/schema.js';
+export {
+  deviation,
+  deviationCommercial,
+} from '../../../modules/variations/deviation/persistence/schema.js';
 export {
   closeoutItem,
   closeoutItemDueChange,
