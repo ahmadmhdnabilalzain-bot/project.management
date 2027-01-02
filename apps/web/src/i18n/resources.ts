@@ -1,6 +1,7 @@
 import type enAuth from '../locales/en/auth.json';
 import type enCommon from '../locales/en/common.json';
 import type enErrors from '../locales/en/errors.json';
+import type enFailures from '../locales/en/failures.json';
 import type enShell from '../locales/en/shell.json';
 import type enUi from '../locales/en/ui.json';
 import { groupByLanguage } from './locale-files';
@@ -11,7 +12,9 @@ export const DEFAULT_LANGUAGE: Language = 'en';
 
 /**
  * The namespaces every screen needs, owned by the shell and bundled into the initial JavaScript
- * in English: keep them small. Arabic travels apart (`arabic.ts`). Only the shell edits `common.json`; a module puts its strings in its own
+ * in English: keep them small. Arabic travels apart (`arabic.ts`), and so do the sentences for the
+ * server's refusals, one per problem code (`errors.json`, see `problem-sentences.ts`): at first
+ * `errors` holds only `failures.json`, what can be said without them. Only the shell edits `common.json`; a module puts its strings in its own
  * namespace file `locales/{en,ar}/<namespace>.json`, which loads with the module's lazy route
  * (see `lazy-namespace.tsx`) so the initial bundle does not grow with every module.
  * English is the source of truth for key types.
@@ -21,21 +24,21 @@ export const DEFAULT_LANGUAGE: Language = 'en';
 export type ShellNamespaces = {
   readonly auth: typeof enAuth;
   readonly common: typeof enCommon;
-  readonly errors: typeof enErrors;
+  readonly errors: typeof enErrors & typeof enFailures;
   readonly shell: typeof enShell;
   readonly ui: typeof enUi;
 };
 
 // The glob pattern must be a literal for Vite, so it names the shell namespaces once.
-const shellFiles = import.meta.glob('../locales/en/{auth,common,errors,shell,ui}.json', {
+const shellFiles = import.meta.glob('../locales/en/{auth,common,failures,shell,ui}.json', {
   eager: true,
   import: 'default',
 });
-const grouped = groupByLanguage(shellFiles as Record<string, object>);
+const { failures, ...others } = groupByLanguage(shellFiles as Record<string, object>).en;
 
-export const resources = { en: grouped.en as unknown as ShellNamespaces };
+export const resources = { en: { ...others, errors: failures } as unknown as ShellNamespaces };
 
-export const NAMESPACES = Object.keys(grouped.en).sort() as readonly (keyof ShellNamespaces)[];
+export const NAMESPACES = Object.keys(resources.en).sort() as readonly (keyof ShellNamespaces)[];
 
 /**
  * Types of the feature namespaces that load lazily. A module adds its own entry from its own
