@@ -420,6 +420,36 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: record_attendance_event reads the assignments of the transaction project, to resolve a reference.',
   },
+  'public.attendance_import.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'Design 06 section 5.4: decide_attendance_import reads the one pending file of the calling company, in the transaction project only.',
+  },
+  'public.attendance_import.attendance_definer_decide': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason:
+      'Design 06 section 5.4: decide_attendance_import writes status, cosigned_by and cosigned_at; the running role holds no UPDATE, and a check refuses the uploader.',
+  },
+  'public.attendance_import_record.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'Design 06 section 5.4: decide_attendance_import finds the record numbers of the file it refuses, in the transaction project only.',
+  },
+  'public.attendance_import_record.attendance_definer_release': {
+    roles: ['pm_grant_definer'],
+    command: 'DELETE',
+    reason:
+      'Design 06 section 5.4: a refused file was not imported, so decide_attendance_import gives its record numbers back; the running role holds no DELETE.',
+  },
+  'public.attendance_event.attendance_definer_decide': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason:
+      'Design 06 section 5.4: decide_attendance_import changes the verification of the rows of one file; column grant on two columns, transaction project only.',
+  },
   'public.attendance_event.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',

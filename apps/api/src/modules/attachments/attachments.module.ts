@@ -19,6 +19,7 @@ import {
   DRAWING_CONVERSION_RECORD_TYPES,
 } from './canonical-copy-record-types.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
+import { UploadScreen } from './upload-screen.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
 import { RecordFileLinks } from './record-file-links.js';
@@ -58,6 +59,7 @@ import { RetiredObjects } from './retired-objects.js';
       useFactory: (config: AppConfig) => config.attachments.drawingConversion,
     },
     CanonicalCopyOnClean,
+    UploadScreen,
     Outbox,
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
     { provide: AttachmentAccessPolicy, useClass: ParentRecordAccessPolicy },
@@ -68,7 +70,7 @@ import { RetiredObjects } from './retired-objects.js';
       useFactory: createVirusScanner,
     },
   ],
-  exports: [AttachableRecordRegistry, RecordFileLinks, RetiredObjects],
+  exports: [AttachableRecordRegistry, RecordFileLinks, RetiredObjects, UploadScreen],
 })
 export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(

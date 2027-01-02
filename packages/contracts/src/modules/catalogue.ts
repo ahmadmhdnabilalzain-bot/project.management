@@ -56,7 +56,7 @@ export const PRODUCT_MODULES = {
       'attendance_headcount',
       'attendance_review',
     ],
-    recordTypes: ['attendance_device'],
+    recordTypes: ['attendance_device', 'attendance_import'],
   },
   'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {

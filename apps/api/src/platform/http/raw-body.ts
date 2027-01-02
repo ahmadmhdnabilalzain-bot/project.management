@@ -45,3 +45,34 @@ export function registerRawJsonRoutes(
 export function getRawBody(request: FastifyRequest): Buffer | null {
   return Buffer.isBuffer(request.body) ? request.body : null;
 }
+
+/**
+ * Routes that take a file as the whole request body, as the bytes sent. Any other route answers 415
+ * to the content type. Paths are Fastify route patterns; register before the routes are added.
+ */
+export function registerFileRoutes(
+  fastify: FastifyInstance,
+  options: {
+    readonly paths: readonly string[];
+    readonly contentType: string;
+    readonly bodyLimit: number;
+  },
+): void {
+  const { paths, contentType, bodyLimit } = options;
+  fastify.addHook('onRoute', (route) => {
+    if (paths.includes(route.url)) {
+      route.bodyLimit = bodyLimit;
+    }
+  });
+  fastify.addContentTypeParser<Buffer>(
+    contentType,
+    { parseAs: 'buffer' },
+    (request, body, done) => {
+      if (paths.includes(request.routeOptions.url ?? '')) {
+        done(null, body);
+        return;
+      }
+      done(new DomainError(PROBLEM_CODES.unsupportedMediaType, 415, 'Unsupported media type.'));
+    },
+  );
+}

@@ -32,6 +32,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "M10-2a slice B: makes an attendance entry typed by hand and its originator grant, for the company of the transaction's scope and a worker that company holds on the day. Returns an id.",
   },
   {
+    signature: 'pm_grants.decide_attendance_import(uuid, text, uuid)',
+    owner: 'pm_grant_definer',
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-4a: approves or refuses one pending imported file of the company in the transaction's scope, by a member who did not upload it, and sets the verification of that file's rows. Returns nothing.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],

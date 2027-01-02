@@ -349,6 +349,8 @@ export const attendanceIngest = pgTable(
     quarantined: boolean('quarantined').notNull().default(false),
     /** The device's employer had no active participation on the project: kept as evidence, flagged. */
     employerInactive: boolean('employer_inactive').notNull().default(false),
+    /** The imported file this row came from; null for what a device sent itself. */
+    importId: uuid('import_id'),
   },
   (table) => [
     primaryKey({
@@ -364,6 +366,9 @@ export const attendanceIngest = pgTable(
         attendanceDevices.id,
       ],
     }).onDelete('restrict'),
+    index('attendance_ingest_import_idx')
+      .on(table.tenantId, table.importId)
+      .where(sql`${table.importId} is not null`),
     index('attendance_ingest_project_received_idx').on(
       table.tenantId,
       table.projectId,
@@ -374,7 +379,12 @@ export const attendanceIngest = pgTable(
       'attendance_ingest_list_state_valid',
       sql`${table.listState} is null or ${inList(table.listState, LIST_STATES)}`,
     ),
-    check('attendance_ingest_seq_positive', sql`${table.deviceSeq} >= 1`),
+    // The device's own counter is positive; a row of an imported file is negative, so neither can
+    // take the other's place or close its gap.
+    check(
+      'attendance_ingest_seq_positive',
+      sql`case when ${table.importId} is null then ${table.deviceSeq} >= 1 else ${table.deviceSeq} <= -1 end`,
+    ),
     check('attendance_ingest_direction_valid', inList(table.direction, ATTENDANCE_DIRECTIONS)),
     check('attendance_ingest_method_valid', inList(table.verificationMethod, VERIFICATION_METHODS)),
     check(

@@ -37,6 +37,9 @@ const WITH_SCOPE_CALLERS = [
   // principal's organisation.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // An imported file and its mappings: private to the device's owner, the principal's company.
+  'modules/attendance-imports/import.controller.ts',
+  'modules/attendance-imports/import.resource.ts',
   // Presence counts by company: tenant and project of the route and no party. It calls one definer
   // function, which returns company ids and numbers under the small-count rule.
   'modules/attendance-presence/presence.counts.ts',
@@ -267,6 +270,9 @@ const PARTY_BINDING_FILES = [
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
   'modules/attendance-events/attendance-event.resource.ts',
   'modules/attendance-events/attendance-entry.service.ts',
+  // Imports: the principal's organisation, which owns the device.
+  'modules/attendance-imports/import.resource.ts',
+  'modules/attendance-imports/import.scope.ts',
   // Presence reads bind the organisation of the principal, never one from the request.
   'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.

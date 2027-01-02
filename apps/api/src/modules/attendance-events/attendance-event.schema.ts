@@ -41,7 +41,8 @@ const pmRosterDefiner = pgRole('pm_roster_definer').existing();
  * One arrival or departure. A device's is made from one inbox row by
  * `pm_grants.record_attendance_event` in the ingest transaction; one typed by hand (no device) by
  * `pm_grants.record_manual_attendance`, for the holder of the worker. Append-only: no running role
- * may insert, change or delete a row. It names no person: `worker_ref` is
+ * may insert, change or delete a row; only the approval of an imported file changes the
+ * verification of its rows. It names no person: `worker_ref` is
  * what the device sent, or the worker's id, and only the holder of the worker can read the name
  * (`docs/design/named-people-privacy.md`).
  */
@@ -158,6 +159,13 @@ export const attendanceEvents = pgTable(
       sql`substring(uuid_send(${table.id}) from 1 for 6) = substring(int8send(floor(extract(epoch from ${table.deviceTime}) * 1000)::bigint) from 3)`,
     ),
     ...grtPolicies(table, 'attendance_event'),
+    // Only `decide_attendance_import` changes a row, and only its verification.
+    pgPolicy('attendance_definer_decide', {
+      for: 'update',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
     pgPolicy('roster_definer_read', {
       for: 'select',
       to: pmRosterDefiner,

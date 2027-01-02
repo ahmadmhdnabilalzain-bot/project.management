@@ -12,6 +12,7 @@ import { OWNER_ROLE } from './isolation-fitness.js';
 export type NamedPersonProtection = 'unreadable' | 'owner-only' | 'grant-guarded';
 
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
+  'public.attendance_device_worker_map': 'owner-only',
   'public.attendance_event': 'grant-guarded',
   'public.attendance_ingest': 'unreadable',
   'public.attendance_ingest_rejected': 'unreadable',

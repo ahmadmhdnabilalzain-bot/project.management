@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CsvFault, readCsv } from './csv.js';
+import { CsvFault, readCsv } from '../../platform/csv/read-csv.js';
 import { MAX_ROWS, readStructureFile } from './structure-file.js';
 
 const HEADER = 'code,parent_code,name_en,name_ar,node_type,responsible_org';
