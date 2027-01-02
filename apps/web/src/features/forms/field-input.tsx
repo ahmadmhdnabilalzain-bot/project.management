@@ -1,11 +1,11 @@
 import type { FormField, FormFieldOf } from '@pm/forms';
-import type { FormPlace } from '@pm/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select, TextArea, TextField } from '../../components/ui';
 import { CheckInput } from './check-input';
 import { FieldSet, Option } from './field-set';
 import { FilesField, type FileContext } from './files-field';
+import { PlaceField, type PlaceSource } from './place-field';
 import type { Update } from './use-draft';
 import { plain, useWords } from './words';
 
@@ -14,7 +14,7 @@ export interface FieldInputProps {
   readonly answer: unknown;
   readonly isRequired: boolean;
   readonly error: string | undefined;
-  readonly places: readonly FormPlace[];
+  readonly places: PlaceSource;
   readonly files: FileContext;
   readonly onChange: (update: Update<unknown>) => void;
 }
@@ -85,14 +85,12 @@ export function FieldInput(props: FieldInputProps) {
       );
     case 'location':
       return (
-        <Select
+        <PlaceField
           {...shared}
-          placeholder={t('fill.choose')}
-          options={props.places.map((place) => ({ value: place.id, label: words.place(place) }))}
+          source={props.places}
           value={(answer as { lbsNodeId?: string } | undefined)?.lbsNodeId ?? ''}
-          onChange={(event) => {
-            const { value } = event.target;
-            onChange(() => (value === '' ? '' : { lbsNodeId: value }));
+          onChoose={(id) => {
+            onChange(() => (id === '' ? '' : { lbsNodeId: id }));
           }}
         />
       );

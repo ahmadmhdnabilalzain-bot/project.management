@@ -4,6 +4,7 @@ import {
   asc,
   desc,
   eq,
+  ilike,
   inArray,
   isNull,
   lt,
@@ -34,6 +35,15 @@ import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissi
 export type SubmissionRow = typeof formSubmissions.$inferSelect;
 export type RevisionRow = typeof formSubmissionRevisions.$inferSelect;
 export type RevisionSigner = NonNullable<FormSubmissionRevision['signer']>;
+
+const PLACE_COLUMNS = {
+  id: locationNodes.id,
+  code: locationNodes.code,
+  nameEn: locationNodes.nameEn,
+  nameAr: locationNodes.nameAr,
+  path: locationNodes.path,
+};
+export type PlaceRow = Pick<typeof locationNodes.$inferSelect, keyof typeof PLACE_COLUMNS>;
 
 /** A submission with what its definition, its pinned version and its location say. */
 export interface Submission extends SubmissionRow {
@@ -267,25 +277,41 @@ export class SubmissionRepository {
     return new Map(rows.map((row) => [row.id, row.path]));
   }
 
-  /** Places of the project in tree order: all that stand, or only those of `ids`. */
-  places(tx: TenantTransaction, projectId: string, ids?: readonly string[]) {
-    if (ids?.length === 0) return Promise.resolve([]);
+  /** Places of the project among `ids`, one that no longer stands included. */
+  places(tx: TenantTransaction, projectId: string, ids: readonly string[]): Promise<PlaceRow[]> {
+    if (ids.length === 0) return Promise.resolve([]);
     return tx
-      .select({
-        id: locationNodes.id,
-        code: locationNodes.code,
-        nameEn: locationNodes.nameEn,
-        nameAr: locationNodes.nameAr,
-        path: locationNodes.path,
-      })
+      .select(PLACE_COLUMNS)
+      .from(locationNodes)
+      .where(and(eq(locationNodes.projectId, projectId), inArray(locationNodes.id, [...ids])));
+  }
+
+  /** Places that stand, in tree order from `after` on, whose code or name holds `q`. */
+  standingPlaces(
+    tx: TenantTransaction,
+    projectId: string,
+    { q, after, limit }: { q?: string | undefined; after?: PlaceRow | undefined; limit: number },
+  ): Promise<PlaceRow[]> {
+    const holds = q ? `%${q.replaceAll(/[\\%_]/g, '\\$&')}%` : undefined;
+    return tx
+      .select(PLACE_COLUMNS)
       .from(locationNodes)
       .where(
         and(
           eq(locationNodes.projectId, projectId),
-          ids === undefined ? isNull(locationNodes.deletedAt) : inArray(locationNodes.id, [...ids]),
+          isNull(locationNodes.deletedAt),
+          holds === undefined
+            ? undefined
+            : or(
+                ilike(locationNodes.code, holds),
+                ilike(locationNodes.nameEn, holds),
+                ilike(locationNodes.nameAr, holds),
+              ),
+          after && sql`(${locationNodes.path}, ${locationNodes.id}) > (${after.path}, ${after.id})`,
         ),
       )
-      .orderBy(asc(locationNodes.path));
+      .orderBy(asc(locationNodes.path), asc(locationNodes.id))
+      .limit(limit);
   }
 
   /** The files of this submission among `ids`: a file of another record is not among them. */

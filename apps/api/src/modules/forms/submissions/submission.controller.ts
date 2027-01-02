@@ -18,6 +18,10 @@ import {
   listFormSubmissionsRoute,
   type ListFormSubmissionsQuery,
   PROBLEM_CODES,
+  type FormPlaceList,
+  searchFormPlacesQuerySchema,
+  searchFormPlacesRoute,
+  type SearchFormPlacesQuery,
   saveFormValuesRequestSchema,
   saveFormValuesRoute,
   type SaveFormValuesRequest,
@@ -118,6 +122,17 @@ export class SubmissionController {
     @Param('submissionId', idPipe) id: string,
   ): Promise<FormSubmissionDetail> {
     return tagged(reply, await this.submissions.get(contextOf(request, projectId), id));
+  }
+
+  @Route(searchFormPlacesRoute)
+  @RequirePermission('form_submission:edit', submissionRouteResource('form_submission:edit'))
+  places(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('submissionId', idPipe) id: string,
+    @Query(new ZodValidationPipe(searchFormPlacesQuerySchema)) query: SearchFormPlacesQuery,
+  ): Promise<FormPlaceList> {
+    return this.submissions.places(contextOf(request, projectId), id, query);
   }
 
   @Route(createFormSubmissionRoute)

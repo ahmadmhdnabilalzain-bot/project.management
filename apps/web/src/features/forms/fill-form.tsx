@@ -62,7 +62,12 @@ export function FillForm({
         values={values}
         resolution={resolve(submission.versionId, submission.document, values)}
         errors={errors}
-        places={submission.places}
+        places={{
+          projectId,
+          submissionId: submission.id,
+          places: submission.places,
+          morePlaces: submission.morePlaces,
+        }}
         files={{
           projectId,
           submissionId: submission.id,
