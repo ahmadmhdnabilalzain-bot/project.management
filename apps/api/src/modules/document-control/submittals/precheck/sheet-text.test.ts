@@ -55,7 +55,9 @@ describe('the words of the sheets of a PDF', () => {
   it('are not read from a file that is no PDF', async () => {
     const read = await sheetsOf(new TextEncoder().encode('not a drawing'), reader);
 
-    expect(read).toEqual({ sheets: [], fault: 'InvalidPDFException',
+    expect(read).toEqual({
+      sheets: [],
+      fault: 'InvalidPDFException',
       error: expect.any(OverlayError) as unknown,
     });
   });
