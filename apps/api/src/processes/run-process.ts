@@ -1,5 +1,4 @@
 /** The body of every background entrypoint: check, start, then wait for SIGTERM. */
-import type { HintStops } from '../modules/hints/monitoring/stops.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import {
   type DeferredDocumentJobs,
@@ -42,8 +41,6 @@ export type BuildConsumers = (
   mail?: DeferredMail,
   /** What kind of client this is; only the worker, which runs jobs, is told. */
   sector?: 'commercial' | 'government',
-  /** The hint switches the people who run the installation set. */
-  hintStops?: HintStops,
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -130,7 +127,6 @@ export async function startWorker(
     documents,
     mail,
     config.aiClientSector,
-    config.hintStops,
   );
   if (config.relay === null) {
     const only = await startWorkerProcess(config, consumers, { database, documents, mail });

@@ -3,10 +3,15 @@
  * tally is a table of the installation because a verdict itself is seen only by the company that
  * gave it; it holds no words and no company.
  */
-import type { HintCheckState, HintCheckStateReason } from '@pm/contracts';
+import {
+  aiHintCheckSuppressedV1,
+  type HintCheckState,
+  type HintCheckStateReason,
+} from '@pm/contracts';
 import { and, count, eq, gt, ne } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import {
   aiHintCheckStates,
   aiHintCheckVerdicts,
@@ -26,12 +31,21 @@ export async function checkStates(tx: TenantTransaction): Promise<Map<string, Ch
   return new Map(rows.map((row) => [row.checkId, row]));
 }
 
-export async function suppressedChecks(tx: TenantTransaction): Promise<Set<string>> {
-  const states = await checkStates(tx);
-  return new Set(
-    [...states.values()].filter((row) => row.state === 'suppressed').map((row) => row.checkId),
-  );
-}
+const checksIn = async (
+  tx: TenantTransaction,
+  states: readonly HintCheckState[],
+): Promise<Set<string>> => {
+  const rows = [...(await checkStates(tx)).values()];
+  return new Set(rows.filter((row) => states.includes(row.state)).map((row) => row.checkId));
+};
+
+/** Checks that give no new hints. Read for every run, so a switch needs no restart. */
+export const checksOff = (tx: TenantTransaction): Promise<Set<string>> =>
+  checksIn(tx, ['suppressed', 'killed']);
+
+/** Checks whose shown hints are hidden as well. */
+export const killedChecks = (tx: TenantTransaction): Promise<Set<string>> =>
+  checksIn(tx, ['killed']);
 
 export async function setCheckState(
   tx: TenantTransaction,
@@ -55,10 +69,13 @@ export interface VerdictToTally {
   readonly verdict: (typeof HINT_FEEDBACK_VERDICTS)[number];
 }
 
-/** Counts one person's verdict, and switches the check off when the rule says so. */
+/**
+ * Counts one person's verdict, and switches the check off when the rule says so: then the
+ * administrators are told.
+ */
 export async function tallyVerdict(
   tx: TenantTransaction,
-  audit: Pick<AuditWriter, 'record'>,
+  { audit, outbox }: { audit: Pick<AuditWriter, 'record'>; outbox: Pick<Outbox, 'emit'> },
   verdict: VerdictToTally,
 ): Promise<void> {
   const createdAt = new Date();
@@ -75,7 +92,7 @@ export async function tallyVerdict(
     });
 
   const current = (await checkStates(tx)).get(verdict.checkId);
-  if (current?.state === 'suppressed') return;
+  if (current !== undefined && current.state !== 'on') return;
   const windowStart = new Date(createdAt.getTime() - SUPPRESSION_WINDOW_DAYS * 86_400_000);
   // Switched back on by a person: what was said before that does not count again.
   const since =
@@ -103,5 +120,11 @@ export async function tallyVerdict(
     recordType: 'ai_hint_check',
     recordId: verdict.tenantId,
     after: { checkId: verdict.checkId, total: all?.n ?? 0, bad: bad?.n ?? 0 },
+  });
+  await outbox.emit(tx, aiHintCheckSuppressedV1, {
+    aggregateId: verdict.tenantId,
+    aggregateVersion: 1,
+    actor: { type: 'system' },
+    payload: { check_id: verdict.checkId },
   });
 }

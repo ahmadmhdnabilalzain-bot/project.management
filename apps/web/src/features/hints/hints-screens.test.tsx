@@ -261,15 +261,13 @@ async function openSettings(permissions = ['ai_settings:view', 'ai_settings:edit
               state: 'suppressed',
               reason: 'auto_feedback',
               changedAt: '2027-01-02T08:00:00.000Z',
-              stopped: false,
             },
             {
               checkId: 'R1-02',
               title: 'Stair width',
-              state: 'on',
-              reason: null,
-              changedAt: null,
-              stopped: true,
+              state: 'killed',
+              reason: 'manual',
+              changedAt: '2027-01-02T09:00:00.000Z',
             },
           ],
         });
@@ -308,11 +306,15 @@ describe('the checks', () => {
     const user = userEvent.setup();
     const { sent } = await openSettings();
     expect(await screen.findByText('Switched off by the answers it got.')).toBeInTheDocument();
-    expect(screen.getByText('Switched off by the people who run this system.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Stair width/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Stopped: its hints are hidden.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hide its hints: Stair width/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Stop and hide its hints: Exit width' }));
+    await waitFor(() => {
+      expect(sent(putHintCheckRoute)[0]).toMatchObject({ body: { state: 'killed' } });
+    });
     await user.click(screen.getByRole('button', { name: 'Turn on: Exit width' }));
     await waitFor(() => {
-      expect(sent(putHintCheckRoute)[0]).toMatchObject({
+      expect(sent(putHintCheckRoute)[1]).toMatchObject({
         params: { checkId: 'R1-01' },
         body: { state: 'on' },
       });

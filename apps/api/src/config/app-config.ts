@@ -37,8 +37,6 @@ import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.j
 import { checkCryptoEnv, cryptoEnvShape, toCryptoConfig } from './crypto-config.js';
 import { checkKeyStoreEnv, keyStoreEnvShape, toKeyStoreConfig } from './key-store-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
-import type { HintStops } from '../modules/hints/monitoring/stops.js';
-import { hintStopEnvShape, toHintStops } from './hint-stop-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
   CLAMAV_MAX_SCAN_BYTES,
@@ -177,7 +175,6 @@ const baseEnvSchema = z.object({
   /** What kind of client this installation serves. Unset means government: AI stays off. */
   AI_CLIENT_SECTOR: z.enum(['commercial', 'government']).default('government'),
   ...moduleSwitchEnvShape,
-  ...hintStopEnvShape,
   // Event transport (ADR-0013). Only the relay and worker processes need these; the API does not.
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   /** Connection of the relay's own database role (`pm_relay`), separate from the API's (T-35). */
@@ -743,7 +740,6 @@ export interface AppConfig extends InstallationIdentity {
   };
   /** AI is off for government clients and cannot be switched on. */
   readonly aiClientSector: 'commercial' | 'government';
-  readonly hintStops: HintStops;
 }
 
 /** Browser-session settings (ADR-0011). `null` in `AppConfig` when the auth-session module is off. */
@@ -886,7 +882,6 @@ export function toAppConfig(
     attendance: toAttendanceConfig(env),
     contactSealing: toContactSealing(env),
     aiClientSector: env.AI_CLIENT_SECTOR,
-    hintStops: toHintStops(env),
     events: {
       valkeyUrl: env.VALKEY_URL,
       relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,

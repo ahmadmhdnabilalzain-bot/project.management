@@ -6,13 +6,11 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import { checkStates, setCheckState } from './check-states.js';
-import type { HintStops } from './stops.js';
 
 export interface CheckSettingsDependencies {
   readonly database: Pick<Database, 'withTenant'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly catalogue: Catalogue;
-  readonly stops: HintStops;
 }
 
 export interface CheckSettingsCaller {
@@ -69,7 +67,6 @@ export class HintCheckSettingsService {
         state: row?.state ?? 'on',
         reason: row?.reason ?? null,
         changedAt: row?.changedAt.toISOString() ?? null,
-        stopped: this.deps.stops.all || this.deps.stops.checks.has(checkId),
       };
     });
   }

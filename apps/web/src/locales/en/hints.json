@@ -82,6 +82,7 @@
     "title": "Checks",
     "rule": "A check switches itself off when at least 20 answers in 30 days are mostly “wrong” or set aside. You can switch any check off or back on.",
     "auto": "Switched off by the answers it got.",
-    "stopped": "Switched off by the people who run this system."
+    "kill": "Stop and hide its hints",
+    "killed": "Stopped: its hints are hidden."
   }
 }

@@ -51,13 +51,13 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
           reader: new HintReader({
             database,
             sector: config.aiClientSector,
-            stops: config.hintStops,
             corpus: inventedCorpus(),
             model: createFakeReviewAdapter(),
           }),
           comments,
           idempotency,
           audit,
+          outbox: new Outbox(),
         }),
     },
     {
@@ -78,7 +78,6 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
           logger,
           catalogue,
           sector: config.aiClientSector,
-          stops: config.hintStops,
           corpus: inventedCorpus(),
           model: createFakeReviewAdapter(),
           budget: new AiBudgetService({ database, repository, audit }),
@@ -90,14 +89,12 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
     { provide: HINT_CATALOGUE, useFactory: () => loadCatalogue() },
     {
       provide: HintCheckSettingsService,
-      inject: [Database, AuditWriter, APP_CONFIG, HINT_CATALOGUE],
+      inject: [Database, AuditWriter, HINT_CATALOGUE],
       useFactory: (
         database: Database,
         audit: AuditWriter,
-        config: AppConfig,
         catalogue: Catalogue,
-      ): HintCheckSettingsService =>
-        new HintCheckSettingsService({ database, audit, catalogue, stops: config.hintStops }),
+      ): HintCheckSettingsService => new HintCheckSettingsService({ database, audit, catalogue }),
     },
     {
       provide: HINT_SETTINGS,

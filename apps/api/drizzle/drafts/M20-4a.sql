@@ -6,7 +6,7 @@ CREATE TABLE "ai_hint_check_states" (
 	"reason" text NOT NULL,
 	"changed_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "ai_hint_check_states_pk" PRIMARY KEY("tenant_id","check_id"),
-	CONSTRAINT "ai_hint_check_states_state_valid" CHECK ("ai_hint_check_states"."state" in ('on', 'suppressed')),
+	CONSTRAINT "ai_hint_check_states_state_valid" CHECK ("ai_hint_check_states"."state" in ('on', 'suppressed', 'killed')),
 	CONSTRAINT "ai_hint_check_states_reason_valid" CHECK ("ai_hint_check_states"."reason" in ('manual', 'auto_feedback'))
 );
 --> statement-breakpoint

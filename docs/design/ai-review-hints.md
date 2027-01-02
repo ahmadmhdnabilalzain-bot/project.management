@@ -513,12 +513,15 @@ A user's `useful`, `wrong` or `dismissed` verdict is stored without content (H5)
 
 **As built in M20-4a.** A verdict is seen only by the company that gave it, so the count is kept in
 `ai_hint_check_verdicts` (TEN): check, verdict, hint and person ids, no words and no company. A
-suppressed check is not run again; hints it already gave stay. The settings screen shows it and an
-administrator switches it back on; no notice is sent. The kill switches are the environment
-variables `AI_HINTS_KILLED` and `AI_HINTS_DISABLED_CHECKS`, which take effect at a restart, not
-within 30 seconds. There are no class switches (one class exists) and no automatic triggers. The
-gate is scored by `modules/hints/evaluation/score.ts`; evaluation drawings, real-model runs and the
-signed gate record wait for a model.
+suppressed check is not run again; hints it already gave stay. The host administrators get a
+notice, and one of them switches it back on in the settings. The kill switches are rows of the
+database, read at every use, so they take effect at once and without a restart: the installation
+switch of M20-1a for all hints, and the state `killed` for one check, which hides what that check
+already said and stops its queued runs before the model is asked. A run already with the model
+finishes; its hints of a killed check are never shown. Nothing is deleted. There are no class
+switches (one class exists), no switch across installations (each client has its own) and no
+automatic triggers. The gate is scored by `modules/hints/evaluation/score.ts`; evaluation
+drawings, real-model runs and the signed gate record wait for a model.
 
 ### 9.4 Kill switches
 

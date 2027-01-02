@@ -7,7 +7,6 @@ import {
 import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
 import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
 import { hintConsumers } from '../../modules/hints/hint-consumers.js';
-import { type HintStops, NO_STOPS } from '../../modules/hints/monitoring/stops.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { progressConsumers } from '../../modules/progress/series/series.consumer.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
@@ -32,7 +31,6 @@ export function registeredConsumers(
   documents: DeferredDocumentJobs,
   mail: DeferredMail = deferredMail(),
   sector: 'commercial' | 'government' = 'government',
-  hintStops: HintStops = NO_STOPS,
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
   const compositor = oneAtATime(createOverlayCompositor());
@@ -43,7 +41,7 @@ export function registeredConsumers(
     ...drawingRegisterConsumers(logger, switches, database),
     ...pinConsumers(logger, switches, documents, compositor),
     ...submittalConsumers(logger, switches, database),
-    ...hintConsumers(logger, switches, database, documents, sector, hintStops),
+    ...hintConsumers(logger, switches, database, documents, sector),
     ...paymentClaimConsumers(switches, database),
     ...progressConsumers(switches),
   ];

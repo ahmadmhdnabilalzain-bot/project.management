@@ -94,7 +94,11 @@ export const putHintProjectSettingsRoute = defineRoute({
 });
 
 /** Why a check stands where it does: a person chose it, or the installation's verdicts did. */
-export const HINT_CHECK_STATES = ['on', 'suppressed'] as const;
+/**
+ * `suppressed`: no new hints, those shown stay. `killed`: the kill switch of one check, which
+ * hides what it already said. The kill switch of all hints is the installation switch.
+ */
+export const HINT_CHECK_STATES = ['on', 'suppressed', 'killed'] as const;
 export type HintCheckState = (typeof HINT_CHECK_STATES)[number];
 export const HINT_CHECK_STATE_REASONS = ['manual', 'auto_feedback'] as const;
 export type HintCheckStateReason = (typeof HINT_CHECK_STATE_REASONS)[number];
@@ -106,8 +110,6 @@ export const hintCheckSchema = z.strictObject({
   /** Null for a check nobody ever changed. */
   reason: z.enum(HINT_CHECK_STATE_REASONS).nullable(),
   changedAt: z.iso.datetime().nullable(),
-  /** Switched off by the people who run the installation; no choice here turns it on. */
-  stopped: z.boolean(),
 });
 export type HintCheckResponse = z.infer<typeof hintCheckSchema>;
 export const hintCheckListSchema = z.strictObject({ data: z.array(hintCheckSchema) });

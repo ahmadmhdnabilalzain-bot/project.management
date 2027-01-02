@@ -11,12 +11,10 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { ClientSector } from '../../assistant/gate.js';
 import type { CodeCorpusPort } from '../corpus/code-corpus.port.js';
 import { HINTS } from '../hints.feature.js';
-import type { HintStops } from '../monitoring/stops.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
 
 export interface HintGateDependencies {
   readonly sector: ClientSector;
-  readonly stops: HintStops;
   readonly corpus: CodeCorpusPort;
   readonly model: Pick<HintReviewPort, 'processingLocation'>;
 }
@@ -28,7 +26,6 @@ export async function hintsAreOn(
   deps: HintGateDependencies,
   projectId: string,
 ): Promise<boolean> {
-  if (deps.stops.all) return false;
   // No outside model, no real clause text: both wait for decisions that have not been taken.
   if (deps.sector !== 'commercial') return false;
   if (deps.model.processingLocation !== 'in_process') return false;

@@ -8,11 +8,12 @@ import {
   as,
   ask,
   base,
+  database,
   deliver,
+  deliverCheckNotices,
   draft,
   get,
   headers,
-  restart,
   run,
   startHintWorld,
   stopHintWorld,
@@ -20,6 +21,9 @@ import {
   TENANT,
   who,
 } from './hint-run.fixture.js';
+import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
+import { Outbox } from '../../../src/platform/events/outbox.js';
+import { tallyVerdict } from '../../../src/modules/hints/monitoring/check-states.js';
 
 beforeAll(async () => {
   await startHintWorld();
@@ -37,7 +41,6 @@ interface Check {
   readonly checkId: string;
   readonly state: string;
   readonly reason: string | null;
-  readonly stopped: boolean;
 }
 
 const put = async (name: string, checkId: string, state: string) =>
@@ -67,6 +70,15 @@ const sayWrong = async (hintId: string) =>
     { verdict: 'wrong' },
   );
 
+const setAdministrator = (on: boolean) =>
+  run(
+    `update organisation_member_roles r set role_key = $1 from memberships m
+     where m.id = r.membership_id and m.user_id = $2 and r.role_key = $3`,
+    on
+      ? ['tenant_admin', who('administrator').userId, 'organisation_admin']
+      : ['organisation_admin', who('administrator').userId, 'tenant_admin'],
+  );
+
 /** Verdicts of others in the installation, as their feedback would have tallied them. */
 const others = (count: number, verdict: string, age = '1 day') =>
   run(
@@ -78,7 +90,7 @@ const others = (count: number, verdict: string, age = '1 day') =>
 
 describe('switching a check off', () => {
   it('lets the host administrator stop one check and start it again', async () => {
-    expect(await check('R1-01')).toMatchObject({ state: 'on', reason: null, stopped: false });
+    expect(await check('R1-01')).toMatchObject({ state: 'on', reason: null });
     const off = await put('administrator', 'R1-01', 'suppressed');
     expect(off.statusCode, off.body).toBe(200);
     expect(await check('R1-01')).toMatchObject({ state: 'suppressed', reason: 'manual' });
@@ -115,6 +127,23 @@ describe('switching a check off', () => {
       [TENANT],
     );
     expect(audited.rows[0]).toEqual({ n: 1 });
+    await deliverCheckNotices();
+    const told = await run(
+      `select u.id from notification n join users u on u.id = n.recipient_user_id
+       where n.tenant_id = $1 and n.type_key = 'hints.check_suppressed'`,
+      [TENANT],
+    );
+    expect(told.rows).toEqual([{ id: who('administrator').userId }]);
+    const feed = await get('administrator', '/api/v1/me/notifications?language=en');
+    expect(feed.body).toContain('A check of the AI hints switched itself off');
+    expect((await get('contractor', '/api/v1/me/notifications?language=en')).body).not.toContain(
+      'A check of the AI hints',
+    );
+    // Somebody who is no longer an administrator reads it no more.
+    await setAdministrator(false);
+    const after = await get('administrator', '/api/v1/me/notifications?language=en');
+    await setAdministrator(true);
+    expect(after.body).not.toContain('A check of the AI hints');
   });
 
   it('keeps it on below twenty, and for verdicts older than the window', async () => {
@@ -135,22 +164,64 @@ describe('switching a check off', () => {
   });
 });
 
-describe('the kill switches of the people who run the installation', () => {
-  it('stops new runs and hides shown hints of a switched-off check, deleting nothing', async () => {
-    const hint = await hintOnADraft();
-    const revision = await run('select submittal_revision_id as id from ai_hints where id = $1', [
-      hint?.id,
+describe('the kill switch of a check', () => {
+  const hintsOfItsDraft = async (hintId: string) => {
+    const { rows } = await run('select submittal_revision_id as id from ai_hints where id = $1', [
+      hintId,
     ]);
-    const { id } = revision.rows[0] as { id: string };
-    const url = `${base}/ai-hints?submittalRevisionId=${id}`;
-    await restart({ AI_HINTS_DISABLED_CHECKS: 'R1-01' });
-    expect((await get('contractor', url)).json()).toEqual({ data: [] });
-    expect(await check('R1-01')).toMatchObject({ state: 'on', stopped: true });
+    const { id } = rows[0] as { id: string };
+    return `${base}/ai-hints?submittalRevisionId=${id}`;
+  };
 
-    await restart({ AI_HINTS_KILLED: 'true' });
-    expect((await get('contractor', url)).statusCode).toBe(404);
+  it('hides what the check said and stops it, at once, deleting nothing', async () => {
+    const url = await hintsOfItsDraft((await hintOnADraft())?.id ?? '');
+    const shown = async () => (await get('contractor', url)).json<{ data: unknown[] }>().data;
 
-    await restart({});
-    expect((await get('contractor', url)).json<{ data: unknown[] }>().data).toHaveLength(1);
+    await put('administrator', 'R1-01', 'suppressed');
+    expect(await shown()).toHaveLength(1);
+
+    await put('administrator', 'R1-01', 'killed');
+    expect(await shown()).toEqual([]);
+    expect(await hintOnADraft()).toBeUndefined();
+
+    await put('administrator', 'R1-01', 'on');
+    expect(await shown()).toHaveLength(1);
+  });
+
+  it('is not undone into a mere switch-off by a verdict that was under way', async () => {
+    await put('administrator', 'R1-01', 'killed');
+    await others(40, 'wrong', '0 seconds');
+
+    // The route no longer shows the hint, so a late verdict is only a race: count it directly.
+    await database.withTenant(TENANT, (tx) =>
+      tallyVerdict(
+        tx,
+        { audit: new AuditWriter(), outbox: new Outbox() },
+        {
+          tenantId: TENANT,
+          userId: who('contractor').userId,
+          hintId: randomUUID(),
+          checkId: 'R1-01',
+          verdict: 'wrong',
+        },
+      ),
+    );
+
+    expect(await check('R1-01')).toMatchObject({ state: 'killed', reason: 'manual' });
+  });
+
+  it('stops a queued run without asking the model', async () => {
+    const asked = await ask('contractor', await draft(who('consultant').organisationId));
+    const runId = asked.json<{ data: { id: string }[] }>().data[0]?.id ?? '';
+    await run(
+      `insert into ai_hint_check_states (tenant_id, check_id, state, reason, changed_at)
+       select $1, unnest(check_ids), 'killed', 'manual', now() from ai_hint_runs where id = $2`,
+      [TENANT, runId],
+    );
+
+    await deliver(runId);
+
+    const done = await get('contractor', `${base}/ai-hint-runs/${runId}`);
+    expect(done.json()).toMatchObject({ status: 'unavailable', unavailableReason: 'disabled' });
   });
 });

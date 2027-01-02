@@ -52,6 +52,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // Requests for information are reached by record grants.
   'rfi.changed.v1': 'GRT',
   'ai_hint_run.requested.v1': 'GRT',
+  'ai_hint_check.suppressed.v1': 'TEN',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.

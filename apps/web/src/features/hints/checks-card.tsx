@@ -8,16 +8,21 @@ function CheckRow({
   check,
   mayEdit,
   isSaving,
-  onToggle,
+  onSet,
 }: {
   readonly check: HintCheckResponse;
   readonly mayEdit: boolean;
   readonly isSaving: boolean;
-  readonly onToggle: () => void;
+  readonly onSet: (state: HintCheckResponse['state']) => void;
 }) {
   const { t } = useTranslation('hints');
-  const isOn = check.state === 'on' && !check.stopped;
-  const action = t(check.state === 'on' ? 'settings.turnOff' : 'settings.turnOn');
+  const isOn = check.state === 'on';
+  const actions = [
+    isOn
+      ? ({ state: 'suppressed', label: t('settings.turnOff') } as const)
+      : ({ state: 'on', label: t('settings.turnOn') } as const),
+    ...(check.state === 'killed' ? [] : [{ state: 'killed', label: t('checks.kill') } as const]),
+  ];
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-divider py-3 first:border-t-0">
       <span className="flex min-w-0 flex-col gap-1">
@@ -29,26 +34,33 @@ function CheckRow({
           <Badge tone={isOn ? 'success' : 'neutral'}>
             {t(isOn ? 'settings.on' : 'settings.off')}
           </Badge>
-          {check.stopped && t('checks.stopped')}
+          {check.state === 'killed' && t('checks.killed')}
           {check.state === 'suppressed' && check.reason === 'auto_feedback' && t('checks.auto')}
         </span>
       </span>
-      {mayEdit && !check.stopped && (
-        <Button
-          size="sm"
-          variant="secondary"
-          aria-label={`${action}: ${check.title}`}
-          isLoading={isSaving}
-          onClick={onToggle}
-        >
-          {action}
-        </Button>
+      {mayEdit && (
+        <span className="flex flex-wrap gap-2">
+          {actions.map(({ state, label }) => (
+            <Button
+              key={state}
+              size="sm"
+              variant="secondary"
+              aria-label={`${label}: ${check.title}`}
+              isLoading={isSaving}
+              onClick={() => {
+                onSet(state);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </span>
       )}
     </li>
   );
 }
 
-/** Each check: on, or switched off by the administrator or by the installation's own verdicts. */
+/** Each check: on, switched off (by a person or by the verdicts), or stopped with its hints hidden. */
 export function ChecksCard({ mayEdit }: { readonly mayEdit: boolean }) {
   const { t } = useTranslation('hints');
   const user = useSignedInUser();
@@ -74,11 +86,8 @@ export function ChecksCard({ mayEdit }: { readonly mayEdit: boolean }) {
             check={check}
             mayEdit={mayEdit}
             isSaving={save.isPending && save.variables.checkId === check.checkId}
-            onToggle={() => {
-              save.mutate({
-                checkId: check.checkId,
-                state: check.state === 'on' ? 'suppressed' : 'on',
-              });
+            onSet={(state) => {
+              save.mutate({ checkId: check.checkId, state });
             }}
           />
         ))}

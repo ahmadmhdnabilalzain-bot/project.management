@@ -21,6 +21,7 @@ import {
 import type { MarkupService } from '../../document-control/markup/markup.service.js';
 import type { SubmittalAccess } from '../../document-control/submittals/submittal.model.js';
 import { HintNotActionableError } from '../hints.errors.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import { tallyVerdict } from '../monitoring/check-states.js';
 import { aiHintFeedback, aiHints, HINT_RECORD_TYPE } from '../hints.schema.js';
 import { type HintCaller, type HintReader, scopeOf } from '../runs/hint-reading.js';
@@ -30,6 +31,7 @@ export interface HintActionDependencies {
   readonly comments: Pick<MarkupService, 'createDraftFromHint'>;
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
 }
 
 /** A hint is set aside or dealt with only while it is still waiting. */
@@ -204,7 +206,7 @@ export class HintActionService {
         target: [aiHintFeedback.tenantId, aiHintFeedback.hintId, aiHintFeedback.userId],
         set: { ...kept, createdAt: new Date() },
       });
-    await tallyVerdict(tx, this.deps.audit, {
+    await tallyVerdict(tx, this.deps, {
       tenantId: caller.tenantId,
       userId: caller.userId,
       hintId: hint.id,

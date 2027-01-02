@@ -21,7 +21,6 @@ import { AiBudgetService } from '../../../src/modules/assistant/budget/budget.se
 import { loadCatalogue } from '../../../src/modules/hints/catalogue/catalogue.js';
 import { inventedCorpus } from '../../../src/modules/hints/corpus/invented-corpus.js';
 import { HINTS } from '../../../src/modules/hints/hints.feature.js';
-import { NO_STOPS } from '../../../src/modules/hints/monitoring/stops.js';
 import { createFakeReviewAdapter } from '../../../src/modules/hints/review/fake-review.adapter.js';
 import type { HintCaller } from '../../../src/modules/hints/runs/hint-reading.js';
 import { HintRunService } from '../../../src/modules/hints/runs/hint-run.service.js';
@@ -76,7 +75,6 @@ beforeAll(async () => {
     logger: { info: () => undefined },
     catalogue: loadCatalogue(),
     sector: 'commercial',
-    stops: NO_STOPS,
     corpus: inventedCorpus(),
     model: createFakeReviewAdapter(),
     budget: new AiBudgetService({ database, repository: new AiBudgetRepository(HINTS), audit }),
@@ -89,7 +87,6 @@ beforeAll(async () => {
     reader: new HintReader({
       database,
       sector: 'commercial',
-      stops: NO_STOPS,
       corpus: inventedCorpus(),
       model: createFakeReviewAdapter(),
     }),
@@ -104,6 +101,7 @@ beforeAll(async () => {
     }),
     idempotency,
     audit,
+    outbox: new Outbox(),
   });
 });
 

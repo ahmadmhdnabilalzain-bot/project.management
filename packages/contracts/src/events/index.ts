@@ -4,6 +4,7 @@ import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js'
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+import { aiHintCheckSuppressedV1 } from './hints/hint-check-suppressed.v1.js';
 import { aiHintRunRequestedV1 } from './hints/hint-run-requested.v1.js';
 import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 import { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
@@ -57,6 +58,7 @@ export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-act
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+export { aiHintCheckSuppressedV1 } from './hints/hint-check-suppressed.v1.js';
 export { aiHintRunRequestedV1 } from './hints/hint-run-requested.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 export { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
@@ -106,6 +108,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentDrawingConversionRequestedV1,
   documentGeneratedV1,
   rfiChangedV1,
+  aiHintCheckSuppressedV1,
   aiHintRunRequestedV1,
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
