@@ -146,5 +146,12 @@ export const openingSetChanged = (): DomainError =>
     'The bids changed while they were being opened. Confirm again.',
   );
 
+export const technicalReleaseDecided = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.technicalReleaseDecided,
+    409,
+    'The price check of this bid has already been decided.',
+  );
+
 export const bidSealed = (): DomainError =>
   new DomainError(PROBLEM_CODES.bidSealed, 422, 'The prices of this tender are still sealed.');

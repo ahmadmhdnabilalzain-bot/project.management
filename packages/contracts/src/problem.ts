@@ -22,6 +22,7 @@ export const PROBLEM_CODES = {
   openingAlreadyDone: 'OPENING_ALREADY_DONE',
   openingQuorumNotMet: 'OPENING_QUORUM_NOT_MET',
   openingSetChanged: 'OPENING_SET_CHANGED',
+  technicalReleaseDecided: 'TECHNICAL_RELEASE_DECIDED',
   /** 422: the company already acknowledged this invitation, so it cannot decline it. */
   invitationAlreadyAnswered: 'INVITATION_ALREADY_ANSWERED',
   /** 422: the bid deadline of the tender has passed, by the database clock. */

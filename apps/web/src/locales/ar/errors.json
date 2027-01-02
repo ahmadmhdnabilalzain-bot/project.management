@@ -197,6 +197,7 @@
     "OPENING_ALREADY_DONE": "سبق فتح هذه المظاريف.",
     "OPENING_QUORUM_NOT_MET": "عدد العطاءات المستلمة أقل من المطلوب في المناقصة. اذكر السبب قبل فتحها.",
     "OPENING_SET_CHANGED": "تغيّرت العطاءات أثناء فتحها. أعد التأكيد.",
+    "TECHNICAL_RELEASE_DECIDED": "سبق البت في فحص الأسعار لهذا العطاء.",
     "INVITATION_ALREADY_ANSWERED": "سبق أن رددتم على هذه الدعوة.",
     "BID_DEADLINE_PASSED": "انتهى الموعد النهائي لتقديم العطاءات.",
     "BIDDER_NOT_ELIGIBLE": "أقرّوا باستلام الدعوة قبل تقديم العطاء.",

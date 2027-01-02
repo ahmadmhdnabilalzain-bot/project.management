@@ -197,6 +197,7 @@
     "OPENING_ALREADY_DONE": "These envelopes have already been opened.",
     "OPENING_QUORUM_NOT_MET": "Fewer bids than the tender asks for were received. Give a reason before opening them.",
     "OPENING_SET_CHANGED": "The bids changed while they were being opened. Confirm again.",
+    "TECHNICAL_RELEASE_DECIDED": "The price check of this bid has already been decided.",
     "INVITATION_ALREADY_ANSWERED": "You have already answered this invitation.",
     "BID_DEADLINE_PASSED": "The deadline for bids has passed.",
     "BIDDER_NOT_ELIGIBLE": "Acknowledge the invitation before you submit a bid.",

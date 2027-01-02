@@ -158,6 +158,8 @@ const WITH_SCOPE_CALLERS = [
   // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
   // Reads the price comparison in the caller's own scope.
   'modules/tendering/comparison/comparison.controller.ts',
+  // Reads the technical content in the caller's own scope.
+  'modules/tendering/evaluation/technical.controller.ts',
   'modules/tendering/invitations/invitation.controller.ts',
   // Reads one opening in the caller's own scope; the writes go through the idempotency store.
   'modules/tendering/opening/opening.controller.ts',

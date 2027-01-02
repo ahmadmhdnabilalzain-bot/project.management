@@ -136,6 +136,10 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ComparisonService.get: 404 unless on the tender, then tender_price:view.',
   'NormalisationController.add':
     'NormalisationService.add: 404 unless on the tender, then tender_price:edit, stage and price side.',
+  'TechnicalController.get':
+    'TechnicalService.get: 404 unless on the tender, then tender_evaluation:view; row security for content.',
+  'TechnicalController.release':
+    'TechnicalService.release: 404 unless on the tender, then tender_evaluation:review, stage and price side.',
   'OpeningController.confirm':
     'OpeningService.confirm: 404 unless on the tender, then tender_bid:open, then the fresh second factor.',
   'OpeningController.get': 'OpeningService.get: 404 unless on the tender, then tender_bid:open.',

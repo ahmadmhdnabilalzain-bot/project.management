@@ -6,9 +6,8 @@ import { randomUUID } from 'node:crypto';
 import type { ComparisonResponse } from '../src/modules/tendering/comparison/comparison.contract.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
-import { type Bidders, bidders, type Competitor } from './support/tender-bidders.js';
-import { stepUp } from './support/tender-step-up.js';
-import { type CastKey, PROJECT, TENANT, tendersUrl, writeHeaders } from './support/tender-world.js';
+import { tenderReadyToOpen } from './support/opened-tender.js';
+import { type CastKey, PROJECT, TENANT, tendersUrl } from './support/tender-world.js';
 
 const OPENED = [
   'bid_technical_answers',
@@ -18,53 +17,19 @@ const OPENED = [
   'tender_opening_entries_commercial',
 ] as const;
 
-let world: Bidders;
-let openingId: string;
-
-const url = (rest = '') => `${tendersUrl()}/${world.tenderId}/openings${rest}`;
-const post = (who: CastKey, to: string, body?: object) =>
-  world.members[who].browser.request(
-    'POST',
-    to,
-    writeHeaders({ 'idempotency-key': `"${randomUUID()}"` }),
-    undefined,
-    body,
-  );
-const confirm = (who: CastKey) => post(who, url(`/${openingId}/confirmations`));
+type Ready = Awaited<ReturnType<typeof tenderReadyToOpen>>;
+let world: Ready['world'];
+let url: Ready['url'];
+let post: Ready['post'];
+let confirm: Ready['confirm'];
 
 const count = async (table: string) => {
   const [row] = await world.run<{ n: number }>(`select count(*)::int as n from ${table}`);
   return row?.n;
 };
 
-const submit = async (company: Competitor, rate: string) => {
-  await company.acknowledge(world.tenderId);
-  await company.save(world.tenderId, 0, {
-    rate,
-    method: `Method at ${rate}`,
-    qualification: `Excluding hoarding ${rate}`,
-  });
-  const done = await company.submit(world.tenderId, 1);
-  expect(done.statusCode, done.body).toBe(200);
-};
-
 beforeAll(async () => {
-  world = await bidders();
-  await submit(world.gulf, '100');
-  await submit(world.desert, '250');
-  // A later draft never counts.
-  const draft = await world.gulf.save(world.tenderId, 2, { rate: '999' });
-  expect(draft.statusCode, draft.body).toBe(200);
-  await world.alter(
-    `update tenders set status = 'closed', bid_deadline = now() - interval '1 second',
-            clarification_deadline = now() - interval '2 seconds'
-      where id = $1`,
-  );
-  const started = await post('developer', url(), { envelopeKind: 'single' });
-  expect(started.statusCode, started.body).toBe(200);
-  openingId = started.json<{ id: string }>().id;
-  await stepUp(world, 'developer');
-  await stepUp(world, 'consultant');
+  ({ world, url, post, confirm } = await tenderReadyToOpen());
 });
 
 afterAll(async () => {
