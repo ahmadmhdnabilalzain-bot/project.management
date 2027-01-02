@@ -25,7 +25,8 @@ describe('module of each page', () => {
 
   // A required module is on whenever this one is, as `module-boundaries.test.ts` allows the server.
   it('puts a permission under the module that owns its resource, or one it requires', () => {
-    for (const { id, moduleId, requiredPermission } of navEntries) {
+    for (const { id, moduleId, requiredPermission: project, companyPermission } of navEntries) {
+      const requiredPermission = project ?? companyPermission;
       if (requiredPermission === undefined) continue;
       const own: ProductModule = PRODUCT_MODULES[moduleId];
       const required = own.kind === 'switchable' ? own.requires.map((needed) => needed.module) : [];
