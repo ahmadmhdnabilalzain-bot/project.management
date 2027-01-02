@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as Confine from '../../process/confine.js';
 import { confined } from '../../process/confine.js';
 import { buildPageRenderer } from '../../../../test/support/ocr-build.js';
+import { arabicReadingProblem } from './arabic-check.js';
 import { recognitionProblem } from './problem.js';
 import {
   createPageRecognizer,
@@ -137,6 +138,16 @@ describe('the text of a scanned page', () => {
 describe('whether a server can read scans', () => {
   it('can where the program and both languages are installed', async () => {
     expect(await recognitionProblem(TESSERACT)).toBeNull();
+  });
+
+  it('really reads Arabic with the installed program and the shipped picture', async () => {
+    expect(await arabicReadingProblem(TESSERACT)).toBeNull();
+  }, 60_000);
+
+  it('says nothing of Arabic where no program can be confined, which is reported elsewhere', async () => {
+    const unconfined = () => Promise.resolve('no confinement here');
+
+    expect(await arabicReadingProblem('/nowhere/tesseract', unconfined)).toBeNull();
   });
 
   it('says what is needed where the program is missing', async () => {

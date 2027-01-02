@@ -83,6 +83,8 @@ RUN packages='qpdf tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara' \
 # base image) can read and execute the code but cannot change it.
 # Starts every program that reads an uploaded file with no more than it needs.
 COPY apps/api/confine/confine.pl ./confine/
+# The worker reads this at start, to know that the installed Tesseract still reads Arabic.
+COPY apps/api/ocr-check/arabic.png ./ocr-check/
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./package.json
 COPY --from=build /repo/apps/api/dist ./dist
