@@ -220,6 +220,7 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export { secondFactorResets } from '../../../modules/tenancy/second-factor/second-factor-reset.schema.js';
 export {
   inspectionAttempts,
   inspectionChecklistItems,

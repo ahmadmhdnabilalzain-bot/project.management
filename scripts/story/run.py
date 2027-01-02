@@ -112,6 +112,7 @@ def make_environment() -> dict[str, str]:
         "STORY_S3_SWEEP_KEY",
         "STORY_S3_DOCUMENT_KEY",
         "STORY_OIDC_CLIENT_KEY",
+        "STORY_IDENTITY_ADMIN_KEY",
         "STORY_IP_PEPPER",
         "STORY_DB_ROOT_KEY",
         "STORY_S3_ROOT_KEY",

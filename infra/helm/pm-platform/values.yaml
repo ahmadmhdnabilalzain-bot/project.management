@@ -150,6 +150,21 @@ oidc:
     name: ""
     key: OIDC_CLIENT_SECRET
 
+# Lets a company administrator have a lost second factor reset (P-MFA). The worker uses a client
+# of the realm that may manage users and nothing else (`pm-identity-admin` in the realm file).
+identityAdmin:
+  # -- Off: the API says resets are not available, and the operator resets in the provider.
+  enabled: false
+  # -- The identity server as the worker reaches it, without `/realms/...`. Empty: taken from
+  # oidc.issuerUrl.
+  url: ""
+  # -- Client id of that confidential client.
+  clientId: pm-identity-admin
+  clientSecretRef:
+    # -- Secret holding that client's secret. Required when enabled.
+    name: ""
+    key: IDENTITY_ADMIN_CLIENT_SECRET
+
 valkey:
   # -- The API, relay and worker refuse a Valkey URL that is not rediss://. Set true only for a
   # server inside the same private cluster.

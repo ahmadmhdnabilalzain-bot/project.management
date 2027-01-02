@@ -65,6 +65,8 @@ export const PROBLEM_CODES = {
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** 409: the last administrator of a company who can sign in stays. */
   lastAdministrator: 'LAST_ADMINISTRATOR',
+  /** 409: this installation has no way to reset a second factor at its identity provider. */
+  secondFactorResetUnavailable: 'SECOND_FACTOR_RESET_UNAVAILABLE',
   /** 409: the person alone can act on an open review step. */
   openStepHeldAlone: 'OPEN_STEP_HELD_ALONE',
   /** 403: nobody gives or takes their own role. */
