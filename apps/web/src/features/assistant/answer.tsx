@@ -8,6 +8,9 @@ type Answer = NonNullable<AssistantTurnResponse['answer']>;
 type Part = Answer['parts'][number];
 type AnswerRecord = Extract<Part, { kind: 'records' }>['records'][number];
 
+/** A fact that is a calendar day arrives as `yyyy-mm-dd` and is written as the screens write it. */
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 /** One record with its reference, which is its source, and the link to its own page. */
 function RecordItem({
   record,
@@ -18,6 +21,7 @@ function RecordItem({
   language: Language;
   onFollow: (() => void) | undefined;
 }) {
+  const formatters = useFormatters();
   const heading = (
     <>
       <bdi className="font-medium">{record.ref}</bdi>
@@ -44,7 +48,9 @@ function RecordItem({
             <div key={fact.label.en} className="flex gap-1">
               <dt>{fact.label[language]}:</dt>
               <dd>
-                <bdi>{fact.value}</bdi>
+                <bdi>
+                  {CIVIL_DATE.test(fact.value) ? formatters.date(new Date(fact.value)) : fact.value}
+                </bdi>
               </dd>
             </div>
           ))}

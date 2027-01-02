@@ -107,6 +107,9 @@ describe('the assistant panel', () => {
     expect(link).toHaveAttribute('href', RECORD_PATH);
     expect(panel).toHaveTextContent('Ceiling not ready');
     expect(panel).toHaveTextContent('Needed by');
+    // A day is written as the screens write it, never as the server sends it.
+    expect(panel).toHaveTextContent(/1\sFeb\s2027/);
+    expect(panel).not.toHaveTextContent('2027-02-01');
     expect(panel).toHaveTextContent('Only the first are listed.');
     expect(sent(askAssistantRoute)[0]?.body).toEqual({ question: 'Which blockers are open?' });
   });
@@ -153,6 +156,7 @@ describe('the assistant panel', () => {
 
     expect(await within(panel).findByText('عُرضت الأولى فقط.')).toBeInTheDocument();
     expect(panel).toHaveTextContent('مطلوب بحلول');
+    expect(panel).toHaveTextContent(/1\sFeb\s2027/);
   });
 
   it('continues_the_conversation_and_starts_a_new_one_on_request', async () => {
