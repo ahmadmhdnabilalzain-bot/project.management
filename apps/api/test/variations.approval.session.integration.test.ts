@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Variation, VariationDetail } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { DecisionSigning } from '../src/modules/signatures/services/decision-signing.js';
+import { StepSignatureVerifier } from '../src/modules/signatures/services/step-signature-verifier.js';
 import { WORKFLOW_SIGNATURE_VERIFIER } from '../src/modules/platform/workflow/workflow.tokens.js';
 import type { Person } from './support/seats.js';
 import {
@@ -41,9 +42,10 @@ useVariationWorld((builder) => {
       recordAudit: () => Promise.resolve(),
     })
     .overrideProvider(WORKFLOW_SIGNATURE_VERIFIER)
+    // Refused by the real verifier unless a test says that a signature is on record.
     .useValue({
-      verify: () =>
-        signing.accepts ? Promise.resolve() : Promise.reject(new Error('No signature on record.')),
+      verify: (...args: Parameters<StepSignatureVerifier['verify']>) =>
+        signing.accepts ? Promise.resolve() : new StepSignatureVerifier().verify(...args),
     });
 });
 
@@ -164,9 +166,10 @@ describe('the owner’s step', () => {
     const sent = await assessed();
     signing.accepts = false;
     const bare = await decide(who.director, sent.id, { outcome: 'approved' });
-    expect(bare.statusCode, bare.body).toBeGreaterThanOrEqual(400);
+    expect(bare.json(), bare.body).toMatchObject({ code: 'SIGNATURE_REQUIRED' });
     const forged = await decide(who.director, sent.id, { outcome: 'approved', signed: true });
-    expect(forged.statusCode, forged.body).toBeGreaterThanOrEqual(400);
+    expect(forged.statusCode, forged.body).toBe(422);
+    expect(forged.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
     expect(await statusOf(sent.id)).toBe('awaiting_owner');
   });
 

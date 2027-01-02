@@ -153,9 +153,12 @@ import { VariationService } from './variation.service.js';
     },
     {
       provide: DeviationCostService,
-      inject: [VariationDecisions, VariationRecords],
-      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
-        new DeviationCostService({ decisions, records }),
+      inject: [VariationDecisions, VariationRecords, DeviationAssessmentService],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        assessment: DeviationAssessmentService,
+      ) => new DeviationCostService({ decisions, records, assessment }),
     },
     {
       provide: VariationReads,
