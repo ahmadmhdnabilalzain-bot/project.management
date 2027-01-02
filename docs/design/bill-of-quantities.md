@@ -102,7 +102,10 @@ A package with no database and no framework, shared with tendering.
 
 ## 5. Chain of review
 
-A revision uses the ADR-0014 engine with record type `boq_revision`.
+The approval runs on the ADR-0014 engine with record type `boq_bill`, and the submitted revision is
+named in the request. A step can grant only a record that holds grants or a part of it, and the
+grants of a bill are on the bill. Because such a grant covers every revision, a draft revision is
+read only by the company that owns the bill, and that company alone writes the bill.
 
 1. The owner company submits. The working prices are copied to `boq_agreed_price` in the same
    transaction, when the bill has a contract. For a bill under the main contract, the client and
