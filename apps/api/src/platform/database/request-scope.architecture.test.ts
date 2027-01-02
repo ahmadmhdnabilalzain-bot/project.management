@@ -328,7 +328,6 @@ const PARTY_BINDING_FILES = [
   'modules/site/weather/weather.service.ts',
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/boq/demo-seed.ts',
-  'modules/boq/review/boq-comment.controller.ts',
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
