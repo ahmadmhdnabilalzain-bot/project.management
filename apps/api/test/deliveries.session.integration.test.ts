@@ -3,6 +3,7 @@
  * consultant and the client read, another contractor does not learn that a delivery exists.
  */
 import {
+  attachmentListSchema,
   type Delivery,
   deliveryChoicesSchema,
   deliveryListSchema,
@@ -10,6 +11,7 @@ import {
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -19,6 +21,7 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { type MinioFixture, startMinio } from './support/minio.js';
 import { type Person, seatsOn } from './support/seats.js';
 
 const TENANT = randomUUID();
@@ -27,6 +30,7 @@ const BASE = `/api/v1/projects/${PROJECT}`;
 
 let fixture: MigratedPostgres;
 let database: Database;
+let minio: MinioFixture;
 let app: StartedAuthApp;
 let manager: Person;
 let storekeeper: Person;
@@ -72,17 +76,17 @@ async function company(partyType: string, role: string): Promise<Person> {
 }
 
 /** A company of the project that is a record only: nobody of it signs in (L-061). */
-async function onRecord(): Promise<string> {
+async function onRecord(partyType = 'domestic_subcontractor'): Promise<string> {
   const organisation = randomUUID();
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, 'Sub', array['domestic_subcontractor'])`,
-    [organisation, TENANT],
+     values ($1, $2, 'Sub', array[$3]::text[])`,
+    [organisation, TENANT, partyType],
   );
   await run(
     `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
-       access_mode) values ($1, $2, $3, 'domestic_subcontractor', 'active', 'record_only')`,
-    [TENANT, PROJECT, organisation],
+       access_mode) values ($1, $2, $3, $4, 'active', 'record_only')`,
+    [TENANT, PROJECT, organisation, partyType],
   );
   return organisation;
 }
@@ -131,8 +135,22 @@ const attachNote = (delivery: Delivery, status = 'clean') =>
     `insert into attachments (tenant_id, project_id, record_type, record_id, uploaded_by,
        original_filename, declared_content_type, size_bytes, status, storage_key)
      values ($1, $2, 'delivery', $3, $4, 'note.jpg', 'image/jpeg', 100, $5, $6)`,
-    [TENANT, PROJECT, delivery.id, storekeeper.userId, status, `${TENANT}/${randomUUID()}`],
+    [
+      TENANT,
+      PROJECT,
+      delivery.id,
+      storekeeper.userId,
+      status,
+      `t/${TENANT}/${PROJECT}/stored/${randomUUID()}`,
+    ],
   );
+
+const waitingOnLocks = async () => {
+  const { rows } = await run(
+    `select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock'`,
+  );
+  return (rows[0] as { n: number }).n;
+};
 
 const arrived = (delivery: Delivery, qty = 1000) => ({
   lines: delivery.lines.map((line) => ({ lineId: line.id, receivedQty: qty })),
@@ -219,13 +237,28 @@ beforeAll(async () => {
   consultant = await company('lead_consultant', 'resident_engineer');
   client = await company('developer', 'project_director');
   rival = await company('enabling_contractor', 'project_manager');
-  app = await startAuthApp({}, undefined, database);
+  minio = await startMinio('pm-delivery-files');
+  app = await startAuthApp(
+    {
+      S3_ENDPOINT: minio.config.endpoint ?? '',
+      S3_REGION: minio.config.region,
+      S3_BUCKET: minio.config.bucket,
+      S3_ACCESS_KEY_ID: minio.config.accessKeyId,
+      S3_SECRET_ACCESS_KEY: minio.config.secretAccessKey,
+      S3_UPLOAD_ACCESS_KEY_ID: minio.config.upload.accessKeyId,
+      S3_UPLOAD_SECRET_ACCESS_KEY: minio.config.upload.secretAccessKey,
+      S3_FORCE_PATH_STYLE: 'true',
+    },
+    undefined,
+    database,
+  );
   const root = await node(null, 'project', 'P', '/P', 0);
   activity = await node(root, 'package', 'W1', '/P/W1', 1);
 });
 
 afterAll(async () => {
   await closeAuthApps();
+  await minio.stop();
   await fixture.stop();
 });
 
@@ -343,6 +376,7 @@ describe('a delivery', () => {
 
   it('may hold the goods of a company on record, and of no other', async () => {
     const holder = await onRecord();
+    const supplier = await onRecord('supplier');
     const made = await record(note({ holderOrgId: holder }));
     expect(made.holderOrgId).toBe(holder);
     const other = note({ holderOrgId: rival.organisationId });
@@ -351,7 +385,9 @@ describe('a delivery', () => {
     const choices = deliveryChoicesSchema.parse(
       (await get(storekeeper, '/delivery-choices')).json(),
     );
-    expect(choices.holders.map((one) => one.orgId)).toContain(holder);
+    expect(choices.holders.map((one) => one.orgId)).toEqual(
+      expect.arrayContaining([holder, supplier]),
+    );
     expect(choices.workPackages.map((one) => one.id)).toEqual([activity]);
   });
 
@@ -419,5 +455,104 @@ describe('a delivery', () => {
     }
     const theirs = note({ lines: [{ ...line, materialSubmittalId: submittal }] });
     expect(code(await send(rival, 'POST', '/deliveries', theirs))).toBe('REFERENCE_INVALID');
+  });
+
+  it('gives its files to those who read it, and to no other contractor', async () => {
+    const made = await record();
+    await attachNote(made);
+    const list = `/attachments?recordType=delivery&recordId=${made.id}`;
+    const seen = await get(storekeeper, list);
+    expect(seen.statusCode, seen.body).toBe(200);
+    const [file] = attachmentListSchema.parse(seen.json()).items;
+    const download = `/attachments/${String(file?.id)}/download`;
+    for (const reader of [storekeeper, consultant, client]) {
+      const link = await get(reader, download);
+      expect(link.statusCode, link.body).toBe(200);
+    }
+    for (const url of [list, download]) {
+      const refused = await get(rival, url);
+      expect(refused.statusCode, refused.body).toBe(404);
+    }
+  });
+
+  it('lets only one of two changes made at the same time go through', async () => {
+    const made = await record();
+    const cancel = (reason: string) =>
+      send(storekeeper, 'POST', `/deliveries/${made.id}/cancel`, { reason }, made.rowVersion);
+    await as(storekeeper);
+    const holding = await fixture.adminPool.connect();
+    try {
+      await holding.query('begin');
+      await holding.query('select id from deliveries where id = $1 for update', [made.id]);
+      const both = [cancel('Ordered twice.'), cancel('Supplier withdrew.')];
+      await expect.poll(waitingOnLocks, { timeout: 10_000 }).toBe(2);
+      await holding.query('commit');
+      const answers = await Promise.all(both);
+      expect(answers.map((one) => one.statusCode).sort()).toEqual([200, 409]);
+    } finally {
+      // Destroyed, so a transaction that failed half-way does not go back to the pool.
+      holding.release(true);
+    }
+  });
+
+  it('may change only the columns that a change, a receipt or a cancellation writes', async () => {
+    const { rows } = await run(
+      `select table_name, string_agg(column_name, ',' order by column_name) as columns
+       from information_schema.column_privileges
+       where grantee = 'pm_app' and privilege_type = 'UPDATE'
+         and table_name in ('deliveries', 'delivery_lines')
+       group by table_name order by table_name`,
+    );
+    expect(rows).toEqual([
+      {
+        table_name: 'deliveries',
+        columns:
+          'cancel_reason,delivery_note_no,expected_on,holder_org_id,po_ref,received_on,' +
+          'row_version,status,supplier_name,updated_at,updated_by,wbs_node_id',
+      },
+      { table_name: 'delivery_lines', columns: 'batch_no,received_qty,state' },
+    ]);
+  });
+
+  it('records in the audit what was received', async () => {
+    const made = await record();
+    await attachNote(made);
+    expect((await receive(made, arrived(made, 980))).statusCode).toBe(200);
+    // The audit keeps a hash of what was written, so the expected content is hashed the same way.
+    const { rows } = await run(
+      `select after_hash from audit_event where record_id = $1 and action = 'delivery.received'`,
+      [made.id],
+    );
+    expect((rows[0] as { after_hash: string }).after_hash).toBe(
+      hashState({ lines: [{ lineId: made.lines[0]?.id, receivedQty: 980 }] }),
+    );
+  });
+
+  it('holds goods for a contractor or a supplier only, whoever else is on record', async () => {
+    const holder = await onRecord('authority');
+    const choices = deliveryChoicesSchema.parse(
+      (await get(storekeeper, '/delivery-choices')).json(),
+    );
+    expect(choices.holders.map((one) => one.orgId)).not.toContain(holder);
+    const refused = await send(storekeeper, 'POST', '/deliveries', note({ holderOrgId: holder }));
+    expect(code(refused)).toBe('REFERENCE_INVALID');
+  });
+
+  it('stays editable when a material it names is no longer one to pick', async () => {
+    const made = await record();
+    const lapsed = randomUUID();
+    await run('update delivery_lines set material_submittal_id = $2 where delivery_id = $1', [
+      made.id,
+      lapsed,
+    ]);
+    const line = { description: 'Rebar 16 mm', uom: 'kg', expectedQty: 900 };
+    const changed = await send(
+      storekeeper,
+      'PUT',
+      `/deliveries/${made.id}`,
+      note({ lines: [{ ...line, materialSubmittalId: lapsed }] }),
+      made.rowVersion,
+    );
+    expect(changed.statusCode, changed.body).toBe(200);
   });
 });

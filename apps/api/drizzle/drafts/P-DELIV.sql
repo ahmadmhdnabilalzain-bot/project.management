@@ -90,7 +90,14 @@ REVOKE ALL ON "deliveries" FROM PUBLIC;
 --> statement-breakpoint
 REVOKE ALL ON "delivery_lines" FROM PUBLIC;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON "deliveries" TO "pm_app";
+GRANT SELECT, INSERT ON "deliveries" TO "pm_app";
+--> statement-breakpoint
+-- Only what a change, a receipt or a cancellation writes: whose delivery it is never changes.
+GRANT UPDATE ("cancel_reason", "delivery_note_no", "expected_on", "holder_org_id", "po_ref",
+	"received_on", "row_version", "status", "supplier_name", "updated_at", "updated_by",
+	"wbs_node_id") ON "deliveries" TO "pm_app";
 --> statement-breakpoint
 -- Lines of a delivery that is still expected are replaced as a whole, so they may be removed.
-GRANT SELECT, INSERT, UPDATE, DELETE ON "delivery_lines" TO "pm_app";
+GRANT SELECT, INSERT, DELETE ON "delivery_lines" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("batch_no", "received_qty", "state") ON "delivery_lines" TO "pm_app";

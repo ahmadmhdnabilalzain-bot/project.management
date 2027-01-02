@@ -19,7 +19,7 @@ import type { InstantPosition } from '../../platform/http/cursor/instant-positio
 import type { ApprovedMaterialSource } from '../../platform/materials/approved-materials.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
-import { companyNames, projectNodes } from '../../platform/project-tree/names.js';
+import { companyNames } from '../../platform/project-tree/names.js';
 import { type DeliveryCaller, deliveryScope, may, mayChange } from './delivery.access.js';
 import {
   deliveryForbidden,
@@ -27,8 +27,8 @@ import {
   deliveryNoteRequired,
   deliveryNotExpected,
   deliveryNotFound,
-  deliveryReferenceInvalid,
 } from './delivery.errors.js';
+import { checkedHolder, deliveryChoices } from './delivery.input.js';
 import {
   DELIVERY_RECORD_TYPE,
   type DeliveryRepository,
@@ -103,26 +103,8 @@ export class DeliveryService {
     return { items, next };
   }
 
-  async choices(tx: TenantTransaction, caller: DeliveryCaller): Promise<DeliveryChoices> {
-    const mayCreate = may(caller, 'delivery:create');
-    if (!mayCreate && !may(caller, 'delivery:edit')) {
-      return { mayCreate, workPackages: [], holders: [], materialSubmittals: [] };
-    }
-    const { workPackages } = await projectNodes(tx, caller.projectId);
-    const holderIds = await this.deps.repository.recordOnlyHolders(
-      tx,
-      caller.projectId,
-      caller.principal.orgId,
-    );
-    const nameOf = await companyNames(tx, holderIds);
-    return {
-      mayCreate,
-      workPackages: workPackages.filter((one) => one.isNamable).map((one) => one.node),
-      holders: holderIds.map((orgId) => ({ orgId, ...nameOf(orgId) })),
-      materialSubmittals: (await this.pickable(tx, caller)).map(
-        ({ id, ref, titleEn, titleAr }) => ({ id, ref, titleEn, titleAr }),
-      ),
-    };
+  choices(tx: TenantTransaction, caller: DeliveryCaller): Promise<DeliveryChoices> {
+    return deliveryChoices(this.deps, tx, caller);
   }
 
   async create(
@@ -131,7 +113,7 @@ export class DeliveryService {
     input: CreateDeliveryRequest,
   ): Promise<string> {
     this.assertMayCreate(caller);
-    const holderOrgId = await this.assertInput(tx, caller, input);
+    const holderOrgId = await checkedHolder(this.deps, tx, caller, input);
     const { principal, projectId } = caller;
     const { formatted: ref } = await this.deps.numbering.allocateNumber(tx, {
       projectId,
@@ -164,7 +146,9 @@ export class DeliveryService {
     input: PutDeliveryRequest,
   ): Promise<void> {
     const row = await this.expected(tx, caller, change);
-    const holderOrgId = await this.assertInput(tx, caller, input);
+    const stored = await this.deps.repository.lines(tx, row.id);
+    const linked = new Set(stored.flatMap((line) => line.materialSubmittalId ?? []));
+    const holderOrgId = await checkedHolder(this.deps, tx, caller, input, linked);
     await this.touch(tx, caller, row, { ...headerOf(input), holderOrgId });
     await this.deps.repository.replaceLines(tx, row.id, linesOf(caller, row.id, input.lines));
     await this.audit(tx, caller, row.id, 'delivery.edited', {});
@@ -203,7 +187,12 @@ export class DeliveryService {
       receivedOn: this.today(),
       ...(input.deliveryNoteNo === undefined ? {} : { deliveryNoteNo: input.deliveryNoteNo }),
     });
-    await this.audit(tx, caller, row.id, 'delivery.received', {});
+    await this.audit(tx, caller, row.id, 'delivery.received', {
+      lines: lines.map((line) => ({
+        lineId: line.id,
+        receivedQty: received.get(line.id)?.receivedQty,
+      })),
+    });
   }
 
   async cancel(
@@ -264,47 +253,6 @@ export class DeliveryService {
     });
   }
 
-  /** What is named must be the caller's to name, and no text may carry a price. */
-  private async assertInput(
-    tx: TenantTransaction,
-    caller: DeliveryCaller,
-    input: CreateDeliveryRequest,
-  ): Promise<string> {
-    const { supplierName, deliveryNoteNo, poRef, holderOrgId, wbsNodeId, lines } = input;
-    this.deps.moneyGuard.checkAll({
-      supplierName,
-      deliveryNoteNo,
-      poRef,
-      ...Object.fromEntries(
-        lines.flatMap((line, n) => [
-          [`lines.${n}.description`, line.description],
-          [`lines.${n}.uom`, line.uom],
-        ]),
-      ),
-    });
-    const { workPackages } = await projectNodes(tx, caller.projectId);
-    if (!workPackages.some((one) => one.isNamable && one.node.id === wbsNodeId)) {
-      throw deliveryReferenceInvalid('wbsNodeId');
-    }
-    const named = lines.flatMap((line) => line.materialSubmittalId ?? []);
-    if (named.length > 0) {
-      const pickable = new Set((await this.pickable(tx, caller)).map(({ id }) => id));
-      if (!named.every((id) => pickable.has(id))) {
-        throw deliveryReferenceInvalid('materialSubmittalId');
-      }
-    }
-    if (holderOrgId === undefined || holderOrgId === caller.principal.orgId) {
-      return caller.principal.orgId;
-    }
-    const onRecord = await this.deps.repository.recordOnlyHolders(
-      tx,
-      caller.projectId,
-      caller.principal.orgId,
-    );
-    if (!onRecord.includes(holderOrgId)) throw deliveryReferenceInvalid('holderOrgId');
-    return holderOrgId;
-  }
-
   private async view(
     tx: TenantTransaction,
     caller: DeliveryCaller,
@@ -339,11 +287,6 @@ export class DeliveryService {
     id: string,
   ): Promise<Delivery['lines'][number]['material']> {
     return { submittal: await this.deps.materials.named(tx, principal, projectId, id) };
-  }
-
-  /** The approved materials this person may name on a line. */
-  private pickable(tx: TenantTransaction, { principal, projectId }: DeliveryCaller) {
-    return this.deps.materials.pickable(tx, principal, projectId);
   }
 
   private audit(
