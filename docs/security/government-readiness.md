@@ -1,6 +1,6 @@
 # Government-client readiness: GOV-01 to GOV-25
 
-**Status:** 1 January 2027, checked against `main` `e616fd82`. **No item here is claimed as met.** What an official source asks, and how sure we are of it, stays on [government-compliance.md](government-compliance.md): each row there names its source and says VERIFIED or UNVERIFIED. This page says only what the product does about it.
+**Status:** 2 January 2027, checked against `main` `702fa178`. **No item here is claimed as met.** What an official source asks, and how sure we are of it, stays on [government-compliance.md](government-compliance.md): each row there names its source and says VERIFIED or UNVERIFIED. This page says only what the product does about it.
 
 - **Test:** an automated test shows the part named, and no more than that part.
 - **In place:** it is there; no test shows it.
@@ -13,7 +13,7 @@
 | --- | --- | --- | --- |
 | GOV-01 DESC cloud standard | Runs in containers on the host the client chooses | In place: `infra/helm/pm-platform/README.md` | Outside the code: a DESC-certified host, and whether we need our own certificate |
 | GOV-02 ISR | Nothing ISR-specific | none | Outside the code: obtain the text. Missing: a control map beside the threat model |
-| GOV-03 intended use only | Sends tenant content to no analytics or AI service: the product has neither. Production refuses console telemetry | Test, telemetry setting only: `apps/api/src/config/telemetry-config.test.ts` | A written "no secondary use" clause (contract and ADR) |
+| GOV-03 intended use only | Sends tenant content to no analytics or AI service. The product has no analytics. The assistant exists, but only a test model is connected to it: nothing outside is called. Production refuses console telemetry | Test, telemetry setting only: `apps/api/src/config/telemetry-config.test.ts` | A written "no secondary use" clause (contract and ADR) |
 | GOV-04 Dubai data classes | Field classes S1 to S4 and a proposed mapping | In place: `docs/security/data-classification.md` | A classification label per installation and a rule refusing "Secret" data |
 | GOV-05 Dubai data law | Nothing beyond the general access rules | none | Outside the code: counsel |
 | GOV-06 Digital Dubai policies | Nothing specific | none | Outside the code: the cloud policy is not published |
@@ -22,7 +22,7 @@
 | GOV-09 RTA registration | Not a product matter | none | Outside the code: owner |
 | GOV-10 DGE naming | Documents say DGE | In place: `docs/security/government-compliance.md` | Nothing in the product |
 | GOV-11 Abu Dhabi standards | Nothing specific | none | Outside the code: obtain the texts. A "Restricted" label would come with GOV-04 |
-| GOV-12 cloud security policy | Telemetry and outbound traffic are set per installation | Test, chart rule only: `scripts/tests/check_helm_chart.py` | Data-location statement and sub-processor register. The product has no AI, so the rule "AI off until verified" (RULINGS §8) has no switch yet |
+| GOV-12 cloud security policy | Telemetry and outbound traffic are set per installation. The assistant is locked off unless the installation says its client is commercial (`AI_CLIENT_SECTOR`, unset means government); a government client cannot switch it on (RULINGS §8) | Test: `apps/api/test/ai/assistant/assistant.settings.session.integration.test.ts` for the lock, `scripts/tests/check_helm_chart.py` for the chart rule | Data-location statement and sub-processor register |
 | GOV-13 third-party policy | Images are listed, scanned and exceptions expire | Test of the exception rule: `scripts/tests/test_ci_scripts.py`. In place: the `sbom`, `images` and `dependency-audit` jobs of `.github/workflows/ci.yml` | Signed images; a supplier evidence pack |
 | GOV-14 IA Regulation | Tamper-evident audit log | Test: `apps/api/test/audit-log.tamper.integration.test.ts`, `apps/api/test/audit-verification.integration.test.ts` | A control map (T6); an exit plan (GOV-25) |
 | GOV-15 PDPL stays on | Person data is encrypted with keys of its own, with rotation; tenants are walled off in the database | Test: `apps/api/test/key-rotation.integration.test.ts`, `apps/api/test/tenant-isolation.rls-fitness.integration.test.ts` | Outside the code: processor terms. Erasure against the 10-year audit log is a counsel question |
