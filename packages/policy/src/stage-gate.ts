@@ -206,7 +206,7 @@ export const STAGE_FAMILY_RESOURCES = {
     'plant_timesheet',
   ],
   // Requirements of a system are written while it is designed (L-083).
-  designDocuments: ['drawing', 'bim_link', 'requirement'],
+  designDocuments: ['drawing', 'drawing_note', 'bim_link', 'requirement'],
   tendering: [
     'tender_package',
     'tender_invitation',

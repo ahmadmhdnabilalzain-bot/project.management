@@ -11,17 +11,17 @@ interface RowProps<Row> {
   readonly onRemove: () => void;
 }
 
-function useFieldError(list: 'makers' | 'certificates', index: number, errors: FieldErrors) {
+function useFieldError(list: 'makers' | 'certificates', key: string, errors: FieldErrors) {
   const { t } = useTranslation('document-control');
   return (field: string) => {
-    const found = errors.get(`body.${list}.${String(index)}.${field}`);
+    const found = errors.get(`body.${list}.${key}.${field}`);
     return found === undefined ? undefined : t(`requirements.error.${found}`);
   };
 }
 
 export function MakerFields({ index, row, errors, onChange, onRemove }: RowProps<MakerForm>) {
   const { t } = useTranslation('document-control');
-  const error = useFieldError('makers', index, errors);
+  const error = useFieldError('makers', row.key, errors);
   const heading = t('requirements.maker.number', { number: String(index + 1) });
   const field = (name: 'name' | 'origin' | 'note', maxLength: number) => (
     <TextField
@@ -67,7 +67,7 @@ export function CertificateFields({
   onRemove,
 }: RowProps<CertificateForm>) {
   const { t } = useTranslation('document-control');
-  const error = useFieldError('certificates', index, errors);
+  const error = useFieldError('certificates', row.key, errors);
   const heading = t('requirements.certificate.number', { number: String(index + 1) });
   return (
     <Card>

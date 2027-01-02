@@ -99,11 +99,16 @@ export interface FakeRequirements {
   systems?: readonly RequirementSystem[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
+  /** A save answers only once this settles. */
+  holdSaves?: Promise<void>;
+  /** Makes every read of a draft fail once a change was asked for. */
+  failReadsAfterChange?: Error;
 }
 
 export function fakeRequirements(server: FakeRequirements = {}) {
   const drafts = new Map((server.drafts ?? [draft()]).map((row) => [row.systemCode, row]));
   const systems = server.systems ?? [SYSTEM];
+  let hasChanged = false;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     const params = (options.params ?? {}) as { systemCode?: string; revisionNo?: string };
     const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
@@ -123,6 +128,9 @@ export function fakeRequirements(server: FakeRequirements = {}) {
       case listSpecSectionsRoute.operationId:
         return answer(200, { data: [SECTION], page: { limit: 500, nextCursor: null } });
       case readRequirementDraftRoute.operationId: {
+        if (hasChanged && server.failReadsAfterChange) {
+          return Promise.reject(server.failReadsAfterChange);
+        }
         const found = drafts.get(code);
         return found
           ? answer(200, found)
@@ -131,6 +139,7 @@ export function fakeRequirements(server: FakeRequirements = {}) {
       case readRequirementRevisionRoute.operationId:
         return answer(200, revision(Number(params.revisionNo)));
       default: {
+        hasChanged = true;
         if (server.refuseChanges) return Promise.reject(server.refuseChanges);
         if (route.operationId === saveRequirementDraftRoute.operationId) {
           const saved = {
@@ -139,7 +148,7 @@ export function fakeRequirements(server: FakeRequirements = {}) {
             rowVersion: (drafts.get(code)?.rowVersion ?? 0) + 1,
           };
           drafts.set(code, saved);
-          return answer(200, saved);
+          return (server.holdSaves ?? Promise.resolve()).then(() => answer(200, saved));
         }
         if (route.operationId === issueRequirementRoute.operationId) {
           drafts.delete(code);

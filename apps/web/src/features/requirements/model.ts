@@ -216,6 +216,16 @@ const at = (root: unknown, path: readonly PropertyKey[]) =>
 
 const LISTS = new Set(['body.clauses', 'body.makers']);
 
+const ROW_LISTS = ['clauses', 'makers', 'certificates'] as const;
+
+/** A row is named by its key, so that its marks stay with it when rows above are removed. */
+function byRowKey(form: DraftForm, path: readonly PropertyKey[]): readonly PropertyKey[] {
+  const [root, step, index, ...field] = path;
+  const list = ROW_LISTS.find((name) => name === step);
+  if (root !== 'body' || list === undefined || typeof index !== 'number') return path;
+  return [root, list, form[list][index]?.key ?? index, ...field];
+}
+
 export function saveOf(
   form: DraftForm,
 ): { ok: true; save: SaveRequirementDraft } | { ok: false; errors: FieldErrors } {
@@ -232,8 +242,8 @@ export function saveOf(
           ['options', 'standards'].includes(String(issue.path[index - 1]))
         ),
     );
-    const name = path.join('.');
     const value = at(candidate, path);
+    const name = byRowKey(form, path).join('.');
     const isEmpty =
       (typeof value === 'string' && value.trim() === '') ||
       (Array.isArray(value) && value.length === 0);

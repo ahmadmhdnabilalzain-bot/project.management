@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Button, Dialog, ErrorState } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { FileField } from './file-field';
 import { useImport } from './queries';
 
 type Which = 'clauses' | 'makers';
@@ -19,32 +20,6 @@ async function read(file: File): Promise<{ text: string } | { refusal: Refusal }
 
 /** The server names a bad cell as `clausesCsv.line.4.value`. */
 const LINE = /^(clauses|makers)Csv\.line\.(\d+)(?:\.(.+))?$/;
-
-function FileField({
-  label,
-  onChoose,
-}: {
-  readonly label: string;
-  readonly onChoose: (file: File | undefined) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="file"
-        accept=".csv,text/csv"
-        className="min-h-11 text-sm"
-        onChange={(event) => {
-          onChoose(event.target.files?.[0]);
-        }}
-      />
-    </div>
-  );
-}
 
 /** Fills the clauses and the makers of drafts that exist, from two CSV files. */
 export function ImportDialog({

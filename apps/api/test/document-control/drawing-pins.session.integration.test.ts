@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { drawingRevisionSharedV1, type Pin, type PinPage } from '@pm/contracts';
+import { drawingRevisionSharedV1, type Pin, type PinPage, type SheetPinPage } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
@@ -395,7 +395,7 @@ describe('who sees a pin', () => {
     await pinned(two, 'Second');
 
     const theirs = (await onSheet('outsider', two, '?limit=1')).json<PinPage>();
-    expect(theirs).toEqual({ data: [], page: { limit: 1, nextCursor: null } });
+    expect(theirs).toEqual({ data: [], page: { limit: 1, nextCursor: null }, mayAdd: true });
 
     const first = (await onSheet('main', two, '?limit=1')).json<PinPage>();
     const rest = (
@@ -599,6 +599,40 @@ describe('placing and changing', () => {
 
     // Shared with the main contractor for review, and not published yet.
     expect(onDraft.json()).toMatchObject({ status: 422, code: 'PIN_NOT_CURRENT_REVISION' });
+  });
+});
+
+describe('what the sheet offers', () => {
+  /** The sheets are drawn for ARC. */
+  const limitTo = (who: Who, disciplines: 'all' | readonly string[]) =>
+    run(
+      `update project_member_roles set abac_conditions = $2
+        where project_member_id in (select id from project_members where participant_id = $1)`,
+      [cast[who].participantId, JSON.stringify({ disciplines, locations: 'all' })],
+    );
+  const offered = async (who: Who, sheet: Sheet) => {
+    const response = await onSheet(who, sheet);
+    expect(response.statusCode, response.body).toBe(200);
+    const { mayAdd, data } = response.json<SheetPinPage>();
+    return { mayAdd, mayChange: data.map((row) => row.mayChange) };
+  };
+
+  it('offers a pin, and a change, only where the role reaches the drawing', async () => {
+    const sheet = await publishedSheet();
+    await pinned(sheet);
+    const another = await raise('Another');
+    expect(await offered('main', sheet)).toEqual({ mayAdd: true, mayChange: [true] });
+    expect(await offered('consultant', sheet)).toEqual({ mayAdd: false, mayChange: [false] });
+
+    await limitTo('main', ['MEP']);
+    try {
+      expect(await offered('main', sheet)).toEqual({ mayAdd: false, mayChange: [false] });
+      // What is not offered is not taken either.
+      const refused = await pin('main', sheet, another);
+      expect([403, 404], refused.body).toContain(refused.statusCode);
+    } finally {
+      await limitTo('main', 'all');
+    }
   });
 });
 

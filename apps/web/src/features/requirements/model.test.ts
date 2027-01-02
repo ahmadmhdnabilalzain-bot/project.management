@@ -36,29 +36,36 @@ describe('the form of a draft', () => {
 
   it('names every field that cannot be saved', () => {
     const wrong = form();
+    const first = { ...emptyClause(), clause: '1', textEn: 'a', textAr: 'ا', value: '', unit: 'm' };
+    const second = {
+      ...emptyClause(),
+      clause: '2',
+      textEn: 'b',
+      textAr: 'ب',
+      value: '1,5',
+      unit: '',
+    };
     const result = saveOf({
       ...wrong,
       nameEn: ' ',
       specSectionId: '',
-      clauses: [
-        { ...emptyClause(), clause: '1', textEn: 'a', textAr: 'ا', value: '', unit: 'm' },
-        { ...emptyClause(), clause: '2', textEn: 'b', textAr: 'ب', value: '1,5', unit: '' },
-      ],
+      clauses: [first, second],
     });
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect([...result.errors.keys()].sort()).toEqual(
       [
-        'body.clauses.0.value',
-        'body.clauses.1.unit',
-        'body.clauses.1.value',
+        // By row, not by place: a row removed above takes none of these with it.
+        `body.clauses.${first.key}.value`,
+        `body.clauses.${second.key}.unit`,
+        `body.clauses.${second.key}.value`,
         'nameEn',
         'specSectionId',
       ].sort(),
     );
     expect(result.errors.get('nameEn')).toBe('required');
-    expect(result.errors.get('body.clauses.1.value')).toBe('invalid');
+    expect(result.errors.get(`body.clauses.${second.key}.value`)).toBe('invalid');
   });
 
   it('tells an amount of money apart', () => {
@@ -88,6 +95,6 @@ describe('numbers and codes inside Arabic text', () => {
     for (const key of ['at_least', 'at_most', 'equal'] as const) {
       expect(ar.requirements.criterion[key]).toContain('\u2066{{value}} {{unit}}\u2069');
     }
-    expect(ar.requirements.criterion.between).toContain('\u2066{{unit}}\u2069');
+    expect(ar.requirements.criterion.between).toContain('\u2066{{max}} {{unit}}\u2069');
   });
 });

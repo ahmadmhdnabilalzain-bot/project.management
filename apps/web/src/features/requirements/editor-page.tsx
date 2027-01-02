@@ -1,37 +1,23 @@
 import type { RequirementDraft } from '@pm/contracts';
 import { useBlocker, useParams } from '@tanstack/react-router';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Button,
-  Dialog,
-  ErrorState,
-  Heading,
-  PageHeader,
-  SECTION_HEADING_LEVEL,
-  Skeleton,
-} from '../../components/ui';
+import { Button, Dialog, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
-import { CommandError } from '../submittals/command-error';
 import { ClauseFields } from './clause-fields';
 import { HeaderFields } from './header-fields';
 import { IssueDialog } from './issue-dialog';
 import { CertificateFields, MakerFields } from './list-fields';
-import {
-  emptyCertificate,
-  emptyClause,
-  emptyMaker,
-  formOf,
-  saveOf,
-  type DraftForm,
-  type FieldErrors,
-} from './model';
+import { emptyCertificate, emptyClause, emptyMaker } from './model';
 import { REGISTER_PATH } from './paths';
 import { REQUIREMENT_PERMISSIONS } from './permissions';
 import { useDraft, useSaveDraft, useSystems } from './queries';
+import { RowSection } from './row-section';
+import { SaveFailure } from './save-failure';
+import { useDraftForm } from './use-draft-form';
 
 /** The draft of one system. The form starts from what was read and is sent back whole. */
 export function EditorPage() {
@@ -44,10 +30,14 @@ export function EditorPage() {
   // Saving or a conflict starts the form afresh from the server's version.
   const [restarts, setRestarts] = useState(0);
 
-  if (draft.error) {
-    return <ErrorState error={draft.error} onRetry={() => void draft.refetch()} />;
+  if (draft.data === undefined) {
+    // A later read that fails leaves the open form, and what was typed in it.
+    return draft.error ? (
+      <ErrorState error={draft.error} onRetry={() => void draft.refetch()} />
+    ) : (
+      <Skeleton />
+    );
   }
-  if (draft.data === undefined) return <Skeleton />;
   return (
     <Editor
       key={`${systemCode}:${String(restarts)}`}
@@ -80,10 +70,8 @@ function Editor({
   const save = useSaveDraft(user, projectId);
   const systems = useSystems(user, projectId);
   const issued = systems.data?.data.find((row) => row.systemCode === draft.systemCode);
-  const [form, setForm] = useState(() => formOf(draft));
+  const { form, errors, isDirty, change, changeRow, check, markSaved } = useDraftForm(draft);
   const [version, setVersion] = useState(draft.rowVersion);
-  const [errors, setErrors] = useState<FieldErrors>(new Map());
-  const [isDirty, setDirty] = useState(false);
   const [isIssuing, setIssuing] = useState(false);
   const leaving = useBlocker({
     shouldBlockFn: () => isDirty,
@@ -91,63 +79,28 @@ function Editor({
     withResolver: true,
   });
 
-  const change = (changes: Partial<DraftForm>) => {
-    setForm((current) => ({ ...current, ...changes }));
-    setDirty(true);
-  };
-  function changeRow<K extends 'clauses' | 'makers' | 'certificates'>(
-    list: K,
-    key: string,
-    changes: Partial<DraftForm[K][number]> | null,
-  ) {
-    setForm((current) => ({
-      ...current,
-      [list]:
-        changes === null
-          ? current[list].filter((row) => row.key !== key)
-          : current[list].map((row) => (row.key === key ? { ...row, ...changes } : row)),
-    }));
-    setDirty(true);
-  }
-
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    const result = saveOf(form);
-    setErrors(result.ok ? new Map() : result.errors);
-    if (!result.ok) return;
+    const checked = check();
+    if (checked === undefined) return;
     save.mutate(
-      { systemCode: draft.systemCode, version, body: result.save },
+      { systemCode: draft.systemCode, version, body: checked.body },
       {
+        // Only the version is taken over: the form may have been typed in meanwhile.
         onSuccess: (saved) => {
           setVersion(saved.rowVersion);
-          setForm(formOf(saved));
-          setDirty(false);
+          markSaved(checked.sent);
         },
       },
     );
   };
 
-  const listError = (list: 'clauses' | 'makers') => {
-    const found = errors.get(`body.${list}`);
-    return (
-      found !== undefined && (
-        <p role="alert" className="text-critical">
-          {t(`requirements.error.${list}Twice`)}
-        </p>
-      )
+  const listError = (list: 'clauses' | 'makers') =>
+    errors.has(`body.${list}`) && (
+      <p role="alert" className="text-critical">
+        {t(`requirements.error.${list}Twice`)}
+      </p>
     );
-  };
-  const section = (heading: string, add: string, onAdd: () => void, children: ReactNode) => (
-    <section className="flex flex-col gap-3">
-      <Heading level={SECTION_HEADING_LEVEL}>{heading}</Heading>
-      {children}
-      <div>
-        <Button variant="secondary" onClick={onAdd}>
-          {add}
-        </Button>
-      </div>
-    </section>
-  );
 
   return (
     <>
@@ -162,72 +115,73 @@ function Editor({
         <div className="grid gap-3 md:grid-cols-2">
           <HeaderFields projectId={projectId} values={form} errors={errors} onChange={change} />
         </div>
-        {section(
-          t('requirements.clauses'),
-          t('requirements.clause.add'),
-          () => {
+        <RowSection
+          heading={t('requirements.clauses')}
+          add={t('requirements.clause.add')}
+          rows={form.clauses}
+          onAdd={() => {
             change({ clauses: [...form.clauses, emptyClause()] });
-          },
-          <>
-            {listError('clauses')}
-            {form.clauses.map((clause, index) => (
-              <ClauseFields
-                key={clause.key}
-                index={index}
-                clause={clause}
-                errors={errors}
-                onChange={(changes) => {
-                  changeRow('clauses', clause.key, changes);
-                }}
-                onRemove={() => {
-                  changeRow('clauses', clause.key, null);
-                }}
-              />
-            ))}
-          </>,
-        )}
-        {section(
-          t('requirements.makers'),
-          t('requirements.maker.add'),
-          () => {
+          }}
+          row={(clause, index) => (
+            <ClauseFields
+              key={clause.key}
+              index={index}
+              clause={clause}
+              errors={errors}
+              onChange={(changes) => {
+                changeRow('clauses', clause.key, changes);
+              }}
+              onRemove={() => {
+                changeRow('clauses', clause.key, null);
+              }}
+            />
+          )}
+        >
+          {listError('clauses')}
+        </RowSection>
+        <RowSection
+          heading={t('requirements.makers')}
+          add={t('requirements.maker.add')}
+          rows={form.makers}
+          onAdd={() => {
             change({ makers: [...form.makers, emptyMaker()] });
-          },
-          <>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-5 accent-accent"
-                checked={form.orEqual}
-                onChange={(event) => {
-                  change({ orEqual: event.target.checked });
-                }}
-              />
-              {t('requirements.orEqual')}
-            </label>
-            {listError('makers')}
-            {form.makers.map((maker, index) => (
-              <MakerFields
-                key={maker.key}
-                index={index}
-                row={maker}
-                errors={errors}
-                onChange={(changes) => {
-                  changeRow('makers', maker.key, changes);
-                }}
-                onRemove={() => {
-                  changeRow('makers', maker.key, null);
-                }}
-              />
-            ))}
-          </>,
-        )}
-        {section(
-          t('requirements.certificates'),
-          t('requirements.certificate.add'),
-          () => {
+          }}
+          row={(maker, index) => (
+            <MakerFields
+              key={maker.key}
+              index={index}
+              row={maker}
+              errors={errors}
+              onChange={(changes) => {
+                changeRow('makers', maker.key, changes);
+              }}
+              onRemove={() => {
+                changeRow('makers', maker.key, null);
+              }}
+            />
+          )}
+        >
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5 accent-accent"
+              checked={form.orEqual}
+              onChange={(event) => {
+                change({ orEqual: event.target.checked });
+              }}
+            />
+            {t('requirements.orEqual')}
+          </label>
+          {listError('makers')}
+        </RowSection>
+        <RowSection
+          heading={t('requirements.certificates')}
+          add={t('requirements.certificate.add')}
+          rows={form.certificates}
+          onAdd={() => {
             change({ certificates: [...form.certificates, emptyCertificate()] });
-          },
-          form.certificates.map((certificate, index) => (
+          }}
+          row={(certificate, index) => (
             <CertificateFields
               key={certificate.key}
               index={index}
@@ -240,16 +194,9 @@ function Editor({
                 changeRow('certificates', certificate.key, null);
               }}
             />
-          )),
-        )}
-        {save.error && (
-          <div className="flex flex-col items-start gap-2">
-            <CommandError error={save.error} />
-            <Button variant="secondary" onClick={onReload}>
-              {t('requirements.reload')}
-            </Button>
-          </div>
-        )}
+          )}
+        />
+        {save.error && <SaveFailure error={save.error} isDirty={isDirty} onReload={onReload} />}
         {errors.size > 0 && (
           <p role="alert" className="text-critical">
             {t('requirements.error.summary')}

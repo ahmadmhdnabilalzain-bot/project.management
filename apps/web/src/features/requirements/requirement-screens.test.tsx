@@ -97,6 +97,22 @@ describe('the register of specified requirements', () => {
     });
   });
 
+  it('words the file choosers itself, in the language of the screen', async () => {
+    await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'Load files' }));
+    const dialog = screen.getByRole('dialog', { name: 'Load files' });
+    expect(within(dialog).getAllByText('Choose file')).toHaveLength(2);
+    expect(within(dialog).getAllByText('No file chosen')).toHaveLength(2);
+
+    await userEvent.upload(
+      within(dialog).getByLabelText('Clauses file'),
+      new File(['x'], 'clauses.csv', { type: 'text/csv' }),
+    );
+
+    expect(within(dialog).getByText('clauses.csv')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('No file chosen')).toHaveLength(1);
+  });
+
   it('names the bad lines of a file', async () => {
     const wrong = new ApiError({
       code: 'VALIDATION_FAILED',
@@ -139,6 +155,91 @@ describe('the editor of a draft', () => {
     expect(request?.ifMatch).toBe(3);
     expect(request?.body).toMatchObject({ body: { clauses: [{ value: 90 }] } });
     expect(screen.getByRole('button', { name: 'Issue' })).toBeEnabled();
+  });
+
+  it('keeps what is typed while a save runs, and the place of the writer', async () => {
+    let release: () => void = () => undefined;
+    const holdSaves = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { sent } = await open(DRAFT, { holdSaves });
+    const name = await screen.findByLabelText(/^Name in English/);
+    await userEvent.type(name, ' panel');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await userEvent.type(name, ' two');
+    release();
+
+    expect(await screen.findByText('Not saved yet. Save before issuing.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Save draft/ })).not.toHaveAttribute('aria-busy');
+    });
+    expect(screen.queryByText('Draft saved')).not.toBeInTheDocument();
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('Fire alarm panel two');
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+    expect(sent(saveRequirementDraftRoute)[1]?.ifMatch).toBe(4);
+  });
+
+  it('keeps the marks of a refused save with their rows', async () => {
+    await open(DRAFT);
+    const add = await screen.findByRole('button', { name: 'Add a clause' });
+    await userEvent.click(add);
+    await userEvent.click(add);
+    const third = screen.getByRole('group', { name: 'Clause 3' });
+    await userEvent.type(within(third).getByLabelText(/^Clause number/), '3');
+    await userEvent.type(within(third).getByLabelText(/^Text in English/), 'c');
+    await userEvent.type(within(third).getByLabelText(/^Text in Arabic/), 'ج');
+    await userEvent.type(within(third).getByLabelText(/^Value/), '1');
+    await userEvent.type(within(third).getByLabelText(/^Unit/), 'm');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(screen.getAllByText('Fill this in').length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove: Clause 2' }));
+
+    expect(screen.queryByText('Fill this in')).not.toBeInTheDocument();
+    expect(screen.queryByText(/The draft was not saved/)).not.toBeInTheDocument();
+  });
+
+  it('moves the focus to the next row, or to the add button, when a row is removed', async () => {
+    await open(DRAFT);
+    const add = await screen.findByRole('button', { name: 'Add a clause' });
+    await userEvent.click(add);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove: Clause 1' }));
+    const now = screen.getByRole('group', { name: 'Clause 1' });
+    expect(within(now).getByLabelText(/^Clause number/)).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove: Clause 1' }));
+    expect(add).toHaveFocus();
+  });
+
+  it('keeps the form when a save fails and the draft cannot be read again', async () => {
+    const down = refusal(500, 'INTERNAL', 'saveRequirementDraft');
+    await open(DRAFT, { refuseChanges: down, failReadsAfterChange: down });
+    await userEvent.type(await screen.findByLabelText(/^Name in English/), ' panel');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText(/^Name in English/)).toHaveValue('Fire alarm panel');
+  });
+
+  it('offers no reload for a failure that is not a conflict', async () => {
+    await open(DRAFT, {
+      refuseChanges: refusal(422, 'REFERENCE_INVALID', 'saveRequirementDraft'),
+    });
+    await userEvent.type(await screen.findByLabelText(/^Name in English/), ' panel');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await screen.findByRole('alert');
+    expect(
+      screen.queryByRole('button', { name: /Load the saved draft again/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('adds a clause of another kind and marks what is missing', async () => {
@@ -251,6 +352,12 @@ describe('the editor of a draft', () => {
     const reload = await screen.findByRole('button', { name: /Load the saved draft again/ });
     expect(name).toHaveValue('Fire alarm panel');
     await userEvent.click(reload);
+    const question = screen.getByRole('dialog', { name: 'Drop your changes?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Stay here' }));
+    expect(name).toHaveValue('Fire alarm panel');
+
+    await userEvent.click(reload);
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(/^Name in English/)).toHaveValue('Fire alarm');

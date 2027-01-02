@@ -108,6 +108,29 @@ export async function insertSystem(
   return inserted;
 }
 
+/** The latest revision this company issued under the code, whether or not a draft is open. */
+export async function latestOwnRevision(
+  tx: TenantTransaction,
+  projectId: string,
+  ownerOrgId: string,
+  systemCode: string,
+): Promise<StoredRevision | undefined> {
+  const [row] = await tx
+    .select({ revision: requirementRevisions })
+    .from(requirementRevisions)
+    .innerJoin(requirementSystems, eq(requirementSystems.id, requirementRevisions.systemId))
+    .where(
+      and(
+        eq(requirementSystems.projectId, projectId),
+        eq(requirementSystems.ownerOrgId, ownerOrgId),
+        eq(requirementSystems.systemCode, systemCode),
+      ),
+    )
+    .orderBy(desc(requirementRevisions.revisionNo))
+    .limit(1);
+  return row?.revision;
+}
+
 /** Each system with its latest revision. */
 export async function issuedSystems(tx: TenantTransaction, projectId: string) {
   return tx

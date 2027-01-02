@@ -193,6 +193,8 @@ export const requirementRevisions = pgTable(
     issuedBy: uuid('issued_by').notNull(),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
     contentSha256: text('content_sha256').notNull(),
+    /** The version the draft had when it was issued; the next draft starts above it. */
+    draftVersion: integer('draft_version').notNull(),
   },
   (table) => [
     unique('requirement_revisions_no_uq').on(table.tenantId, table.systemId, table.revisionNo),

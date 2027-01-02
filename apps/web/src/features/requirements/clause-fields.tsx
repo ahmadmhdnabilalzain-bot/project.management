@@ -19,7 +19,7 @@ export function ClauseFields({
   const { t } = useTranslation('document-control');
   const heading = t('requirements.clause.number', { number: String(index + 1) });
   const error = (field: string) => {
-    const found = errors.get(`body.clauses.${String(index)}.${field}`);
+    const found = errors.get(`body.clauses.${clause.key}.${field}`);
     return found === undefined ? undefined : t(`requirements.error.${found}`);
   };
   const text = (
