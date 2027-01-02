@@ -1,3 +1,4 @@
+import { ITP_POINT_TYPES } from './itps.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -68,19 +69,26 @@ const lang = z.enum(['en', 'ar']);
 const instant = z.iso.datetime();
 const day = z.iso.date();
 
-export const createInspectionRequestSchema = z.strictObject({
+const requestFields = z.strictObject({
   disciplineCode,
   wbsNodeId: z.uuid(),
   locationNodeId: z.uuid(),
-  /** R-52: without an inspection and test plan point, why this is inspected. */
-  noItpReason: words,
+  /** A point of the caller's own active inspection and test plan: its checklist is copied. */
+  itpPointId: z.uuid().optional(),
+  /** R-52: without a plan point, why this is inspected. */
+  noItpReason: words.optional(),
   notes: words.optional(),
   lang,
 });
+export const createInspectionRequestSchema = requestFields.refine(
+  (request) => (request.itpPointId === undefined) !== (request.noItpReason === undefined),
+  { path: ['noItpReason'], message: 'Give a plan point or the reason for having none.' },
+);
 export type CreateInspectionRequest = z.infer<typeof createInspectionRequestSchema>;
 
-export const editInspectionRequestSchema = createInspectionRequestSchema
-  .omit({ disciplineCode: true })
+export const editInspectionRequestSchema = requestFields
+  // The trade and the point say which inspection this is.
+  .omit({ disciplineCode: true, itpPointId: true })
   // `null` removes the notes.
   .extend({ notes: words.nullable() })
   .partial()
@@ -186,6 +194,19 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
   noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
   lang,
+  /** The plan point this inspects. `null` without one, and for the status and result only. */
+  itpPoint: z
+    .object({
+      itpId: z.uuid(),
+      itpRef: z.string(),
+      pointId: z.uuid(),
+      stepNo: z.number().int(),
+      pointType: z.enum(ITP_POINT_TYPES),
+      title: z.string(),
+      /** When the hold point was released. */
+      releasedAt: instant.nullable(),
+    })
+    .nullable(),
   result: z.enum(['approved', 'approved_with_comments', 'rejected']).nullable(),
   /**
    * What each attempt came to and why, oldest first. Empty for a caller shown the status and

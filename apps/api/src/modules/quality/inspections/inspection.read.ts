@@ -19,6 +19,7 @@ import {
 } from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
 import { companyNames, lookup, projectNodes } from './inspection.names.js';
+import type { HoldPointRepository } from './hold-point.repository.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
 
 export interface Caller {
@@ -112,6 +113,7 @@ export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
     private readonly openStepOf: OpenStepOf,
+    private readonly holdPoints: HoldPointRepository,
   ) {}
 
   /** A request the caller may see at all, with how much of it; else `404`. */
@@ -205,6 +207,25 @@ export class InspectionReads {
     };
   }
 
+  private async planPoint(
+    tx: TenantTransaction,
+    { projectId, itpPointId }: StoredRequest,
+  ): Promise<InspectionDetail['itpPoint']> {
+    if (itpPointId === null) return null;
+    const point = await this.holdPoints.point(tx, projectId, itpPointId);
+    if (point === null) return null;
+    const releasedAt = await this.holdPoints.releasedAt(tx, point.pointId);
+    return {
+      itpId: point.planId,
+      itpRef: point.planRef,
+      pointId: point.pointId,
+      stepNo: point.stepNo,
+      pointType: point.pointType,
+      title: point.title,
+      releasedAt: releasedAt?.toISOString() ?? null,
+    };
+  }
+
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
     const { request, isInvolved, readsDetail } = await this.visible(tx, caller, id);
     const { principal } = caller;
@@ -223,6 +244,7 @@ export class InspectionReads {
     const shown = hidesRedraft && sent ? asLastSent(request, sent) : request;
     const scheduled = await this.repository.scheduledTimes(tx, [shown]);
     const { of, company } = await naming(tx, caller.projectId, [shown], scheduled);
+    const itpPoint = readsDetail ? await this.planPoint(tx, request) : null;
     const isInspector = principal.orgId === request.counterpartOrgId;
     const status = request.status as InspectionDetail['status'];
     const allows = (permission: Permission) =>
@@ -264,6 +286,7 @@ export class InspectionReads {
       noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
       lang: (sent ?? attempt).lang as InspectionDetail['lang'],
+      itpPoint,
       result: attempt.result as InspectionDetail['result'],
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,

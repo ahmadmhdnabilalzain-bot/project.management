@@ -15,13 +15,17 @@ import {
   type BookingSide,
 } from './domain/rules.js';
 import { may } from './inspection.access.js';
-import { ensureInspectionChain, WIR_TEMPLATE_KEY } from './inspection-chain.js';
+import type { HoldPointRepository, PlanPoint } from './hold-point.repository.js';
+import { ensureInspectionChain, WIR_STEP, WIR_TEMPLATE_KEY } from './inspection-chain.js';
 import {
   alreadyDecided,
   checklistIncomplete,
   inspectionForbidden,
   noInspector,
   notBookable,
+  noticeNotMet,
+  predecessorUnreleased,
+  referenceInvalid,
   notEditable,
   openCommentActions,
   slotInvalid,
@@ -32,9 +36,12 @@ import type { InspectionReviewers } from './inspection.reviewers.js';
 import { type Change, INSPECTION_RECORD_TYPE } from './inspection.service.js';
 import type { InspectionStatus } from '@pm/contracts';
 
+const MS_PER_HOUR = 3_600_000;
+
 export interface BookingDependencies {
   readonly repository: InspectionRepository;
   readonly reads: InspectionReads;
+  readonly holdPoints: HoldPointRepository;
   readonly reviewers: InspectionReviewers;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit' | 'systemWithdraw' | 'get'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
@@ -77,6 +84,16 @@ export class InspectionBookingService {
     );
     if (missing.length > 0) throw checklistIncomplete(missing);
     if (await repository.hasOpenActions(tx, request)) throw openCommentActions();
+    const point = await this.planPoint(tx, projectId, request);
+    if (point !== null) {
+      if (point.planStatus !== 'active') throw referenceInvalid('itpPointId');
+      // A work package can be moved in the tree while the request is a draft.
+      if (!(await this.deps.holdPoints.covers(tx, point, request.wbsNodeId))) {
+        throw referenceInvalid('wbsNodeId');
+      }
+      if (await this.deps.holdPoints.blockedBefore(tx, point)) throw predecessorUnreleased();
+      this.assertNotice(point, startsAt);
+    }
     const counterpartOrgId = await reviewers.consultant(tx, projectId);
     if (counterpartOrgId === null) throw noInspector();
     const at = clock.now();
@@ -87,7 +104,11 @@ export class InspectionBookingService {
     });
     // Before the engine: it asks who may inspect, which reads the company and the state.
     await this.touch(tx, change.caller, request.id, { counterpartOrgId, status: 'submitted' });
-    const instanceId = await this.startRound(tx, change.actor, request, counterpartOrgId);
+    const instanceId = await this.startRound(tx, change.actor, request, {
+      inspectionId: request.id,
+      consultantOrg: counterpartOrgId,
+      isHoldPoint: point?.pointType === 'hold',
+    });
     await repository.update(tx, request.id, {
       workflowInstanceId: instanceId,
       updatedBy: principal.userId,
@@ -117,6 +138,11 @@ export class InspectionBookingService {
         ? { startsAt: new Date(input.startsAt), endsAt: new Date(input.endsAt) }
         : { startsAt: latest.startsAt, endsAt: latest.endsAt };
     if (!isValidSlot(times.startsAt, times.endsAt, clock.now())) throw slotInvalid();
+    // The notice the plan asks for binds whoever asks for a time, not the inspector's answer.
+    if (input.action === 'request') {
+      const point = await this.planPoint(tx, change.caller.projectId, request);
+      if (point !== null) this.assertNotice(point, times.startsAt);
+    }
     const kind = (
       {
         accept: 'accepted',
@@ -157,14 +183,16 @@ export class InspectionBookingService {
     tx: TenantTransaction,
     actor: ActorContext,
     request: StoredRequest,
-    counterpartOrgId: string,
+    factsPublic: Readonly<Record<string, string | boolean>>,
   ): Promise<string> {
     const { engine } = this.deps;
-    const factsPublic = { inspectionId: request.id, consultantOrg: counterpartOrgId };
     const round = {
       actor,
       factsPublic,
-      extraConstraints: [{ stepKey: 'inspect', actorNot: ['instance.submitter'] }],
+      extraConstraints: Object.values(WIR_STEP).map((stepKey) => ({
+        stepKey,
+        actorNot: ['instance.submitter'],
+      })),
     };
     if (request.workflowInstanceId !== null) {
       const { state } = await engine.get(tx, request.workflowInstanceId);
@@ -183,6 +211,25 @@ export class InspectionBookingService {
         : { previousInstanceId: request.workflowInstanceId }),
     });
     return snapshot.state.id;
+  }
+
+  private async planPoint(
+    tx: TenantTransaction,
+    projectId: string,
+    request: StoredRequest,
+  ): Promise<PlanPoint | null> {
+    if (request.itpPointId === null) return null;
+    const point = await this.deps.holdPoints.point(tx, projectId, request.itpPointId, {
+      lock: true,
+    });
+    if (point === null) throw referenceInvalid('itpPointId');
+    return point;
+  }
+
+  /** The tenant's calendar holds working days, not hours: notice hours are clock hours. */
+  private assertNotice(point: PlanPoint, startsAt: Date): void {
+    const earliest = this.deps.clock.now().getTime() + point.noticeHours * MS_PER_HOUR;
+    if (startsAt.getTime() < earliest) throw noticeNotMet(point.noticeHours);
   }
 
   private assertSide(

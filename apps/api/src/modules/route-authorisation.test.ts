@@ -485,6 +485,12 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.edit',
   'InspectionController.newAttempt',
   'InspectionController.submit',
+  // Inspection and test plans are site records, as inspections are.
+  'ItpController.activate',
+  'ItpController.close',
+  'ItpController.create',
+  'ItpController.edit',
+  'ItpController.submit',
   'LocationController.list',
   // Non-conformance reports are site records, as inspections are.
   'NcrController.acknowledge',

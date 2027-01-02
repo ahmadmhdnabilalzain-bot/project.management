@@ -24,6 +24,16 @@ export const QUALITY_PROBLEM_CODES = {
   ncrContractAmbiguous: 'NCR_CONTRACT_AMBIGUOUS',
   /** A change to an NCR that is `Closed`, `EffectivenessChecked` or `Void`, including `PUT .../cost`. */
   ncrNotOpen: 'NCR_NOT_OPEN',
+  /** Rewriting or sending an inspection and test plan that is not a draft. */
+  itpNotDraft: 'ITP_NOT_DRAFT',
+  /** Activating a plan that is not approved. */
+  itpNotApproved: 'ITP_NOT_APPROVED',
+  /** Closing a plan that is not active. */
+  itpNotActive: 'ITP_NOT_ACTIVE',
+  /** R-4: sending a plan with no point, or a point without criteria. */
+  itpIncomplete: 'ITP_INCOMPLETE',
+  /** Closing a plan while a hold point of it is not released. */
+  itpHoldPointUnreleased: 'ITP_HOLD_POINT_UNRELEASED',
   /** Issuing an NCR that is not a draft. */
   ncrNotDraft: 'NCR_NOT_DRAFT',
   /** Acknowledging or voiding an NCR that is not `Issued`. */

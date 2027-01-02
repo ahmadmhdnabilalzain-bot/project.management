@@ -11,6 +11,7 @@ export const QUALITY_SERIES = {
   ncr: 'NCR',
   capa: 'CAPA',
   snag: 'SNAG',
+  itp: 'ITP',
 } as const;
 
 export type QualityRecordType = keyof typeof QUALITY_SERIES;

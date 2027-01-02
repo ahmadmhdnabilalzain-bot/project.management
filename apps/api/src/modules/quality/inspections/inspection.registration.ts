@@ -1,6 +1,8 @@
 import { type Clock, systemClock } from '../../../platform/events/clock.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import { ParticipationRepository } from '../../auth-session/index.js';
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
+import { HoldPointRepository } from './hold-point.repository.js';
 import { InspectionRepository } from './inspection.repository.js';
 import { InspectionReviewers } from './inspection.reviewers.js';
 import { INSPECTION_RECORD_TYPE } from './inspection.service.js';
@@ -15,6 +17,7 @@ export function buildInspectionWorkflow(clock: Clock = systemClock): InspectionW
   return new InspectionWorkflow(
     new InspectionRepository(),
     new InspectionReviewers(new ParticipationRepository()),
+    { points: new HoldPointRepository(), outbox: new Outbox() },
     clock,
   );
 }
