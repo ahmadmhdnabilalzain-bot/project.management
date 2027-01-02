@@ -34,6 +34,7 @@
     "responsibility": "المسؤوليات",
     "progress": "التقدم",
     "paymentClaims": "مطالبات الدفع",
+    "attendance": "الحضور",
     "setUp": "الإعداد"
   },
   "projects": {
@@ -73,7 +74,8 @@
     "dashboard": "ما ينتظرك وينتظر شركتك في هذا المشروع",
     "responsibility": "من المسؤول عن كل تخصص وحزمة أعمال.",
     "progress": "التقدم المخطط مقابل الفعلي.",
-    "paymentClaims": "أين تقف كل مطالبة دفع، ومدى تأخرها."
+    "paymentClaims": "أين تقف كل مطالبة دفع، ومدى تأخرها.",
+    "attendance": "من في الموقع اليوم."
   },
   "partyType": {
     "developer": "المطوّر",

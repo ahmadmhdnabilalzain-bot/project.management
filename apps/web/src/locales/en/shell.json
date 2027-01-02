@@ -34,6 +34,7 @@
     "responsibility": "Responsibilities",
     "progress": "Progress",
     "paymentClaims": "Payment claims",
+    "attendance": "Attendance",
     "setUp": "Set-up"
   },
   "projects": {
@@ -73,7 +74,8 @@
     "dashboard": "What waits for you and your company on this project",
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
-    "paymentClaims": "Where each payment claim stands, and how late it is."
+    "paymentClaims": "Where each payment claim stands, and how late it is.",
+    "attendance": "Who is on site today."
   },
   "partyType": {
     "developer": "Developer",
