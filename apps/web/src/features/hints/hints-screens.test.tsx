@@ -232,7 +232,7 @@ describe('the hints beside a submittal', () => {
 
 const PROJECT_ID = TEST_PROJECT.projectId;
 
-async function openSettings(permissions = ['ai_settings:view', 'ai_settings:edit']) {
+async function openSettings(permissions = ['hint_settings:view', 'hint_settings:edit']) {
   const call = vi.fn((route: RouteContract): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     switch (route.operationId) {
@@ -319,7 +319,7 @@ describe('switching the hints on', () => {
   });
 
   it('gives_a_reader_no_way_to_change_anything', async () => {
-    await openSettings(['ai_settings:view']);
+    await openSettings(['hint_settings:view']);
     expect(await screen.findByRole('checkbox', { name: 'Hints are on' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Turn on/ })).not.toBeInTheDocument();
   });

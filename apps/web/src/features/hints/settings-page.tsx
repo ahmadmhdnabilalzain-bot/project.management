@@ -11,7 +11,7 @@ import { useHintSettings } from './settings-queries';
 export function HintSettingsPage() {
   const { t } = useTranslation('hints');
   useDocumentTitle(t('settings.title'));
-  const mayEdit = useCompanyCan()('ai_settings:edit');
+  const mayEdit = useCompanyCan()('hint_settings:edit');
   const user = useSignedInUser();
   const settings = useHintSettings(user);
   const projects = useRegisteredProjects(user);

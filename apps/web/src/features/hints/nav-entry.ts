@@ -9,6 +9,6 @@ export const navEntry: NavEntry = {
   icon: HintIcon,
   to: '/ai-hints',
   scope: 'app',
-  companyPermission: 'ai_settings:view',
+  companyPermission: 'hint_settings:view',
   order: NAV_ORDER.system - 2,
 };
