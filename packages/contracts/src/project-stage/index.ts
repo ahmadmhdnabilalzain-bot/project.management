@@ -24,6 +24,8 @@ export type StageResponse = z.infer<typeof stageSchema>;
 export const stageViewSchema = stageSchema.extend({
   mayOpen: z.boolean(),
   mayMarkEarlyWorks: z.boolean(),
+  /** Whether the stage takes a new submittal: the screens offer none when it does not. */
+  submissionsOpen: z.boolean(),
 });
 export type StageView = z.infer<typeof stageViewSchema>;
 

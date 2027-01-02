@@ -7,6 +7,7 @@ import { limitsOf, type Programme, type ProgrammeActivity } from '@pm/contracts'
 import {
   type CalculatedDates,
   type FileProgramme,
+  type FileWarning,
   ScheduleFileError,
   writeMspXml,
   writeXer,
@@ -106,13 +107,15 @@ export function buildFile(
   format: ProgrammeFileFormat,
   programme: Programme,
   nodes: readonly WbsNodeName[],
-): Uint8Array {
+): { bytes: Uint8Array; notKept: readonly FileWarning[] } {
   const source = {
     programme: toFileProgramme(programme, nodes, format),
     calculated: calculatedOf(programme),
   };
   try {
-    return format === 'xer' ? writeXer(source) : writeMspXml(source).bytes;
+    if (format === 'xer') return { bytes: writeXer(source), notKept: [] };
+    const { bytes, warnings } = writeMspXml(source);
+    return { bytes, notKept: warnings };
   } catch (error) {
     if (!(error instanceof ScheduleFileError) || error.code !== 'FILE_CANNOT_HOLD') throw error;
     throw new ProgrammeError('fileCannotHold', error.message, { cause: error });

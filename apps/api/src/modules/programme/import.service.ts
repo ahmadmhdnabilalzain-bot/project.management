@@ -2,7 +2,7 @@
  * Opening an import, applying its file and writing it back. A file that cannot be taken leaves the
  * programme as it was and says why in the import's report.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   ApplyProgrammeImport,
   CreateProgrammeImport,
@@ -13,6 +13,7 @@ import type {
 import {
   type CodePage,
   type FileProgramme,
+  type FileWarning,
   readMspXml,
   readXer,
   ScheduleFileError,
@@ -22,6 +23,7 @@ import {
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { fromFileProgramme, REPORT_LIMITS, shownRef } from './import.from-file.js';
+import { byCode, lossesOf } from './import.kept.js';
 import { datesOf, type ImportMapping } from './import.mapping.js';
 import type { ProgrammeImportRepository, ProgrammeImportRow } from './import.repository.js';
 import { toImportedProgramme } from './import.to-file.js';
@@ -104,8 +106,10 @@ export class ProgrammeImportService {
     projectId: string,
   ): Promise<ProgrammeImportList> {
     await this.deps.programmes.assertOwns(tx, caller, projectId);
-    const rows = await this.deps.imports.latestApplied(tx, projectId);
-    return { imports: rows.map(toImport) };
+    // Only the import the programme came from can be written back, so only it is listed.
+    const id = await this.deps.imports.appliedImportId(tx, projectId);
+    const row = id === null ? null : await this.deps.imports.find(tx, projectId, id);
+    return { imports: row === null ? [] : [toImport(row)] };
   }
 
   async get(tx: TenantTransaction, projectId: string, id: string): Promise<ProgrammeImport> {
@@ -150,7 +154,9 @@ export class ProgrammeImportService {
       attachmentId: input.attachmentId,
       report: outcome.report,
       mapping: outcome.mapping,
+      fileHash: createHash('sha256').update(bytes).digest('hex'),
     });
+    if (outcome.mapping !== null) await this.deps.imports.markApplied(tx, projectId, row.id);
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
@@ -191,9 +197,22 @@ export class ProgrammeImportService {
       );
     }
     const nodes = await this.deps.programmes.nodes(tx, projectId);
-    const imported = fromFileProgramme(file, nodes, input.defaultWbsNodeId, randomUUID);
-    const { warnings, faults } = imported;
+    const current = await this.deps.programmes.activities(tx, projectId);
+    const imported = fromFileProgramme(
+      file,
+      nodes,
+      input.defaultWbsNodeId,
+      randomUUID,
+      byCode(current),
+    );
+    const { faults } = imported;
+    const lost = lossesOf(current, imported.activities);
+    // Losses first: the cap of the report must not hide them.
+    const warnings = [...lost, ...imported.warnings].slice(0, REPORT_LIMITS.warnings);
     if (faults.length > 0) return unchanged(refused({ faults, warnings }));
+    if (lost.length > 0 && input.discardUnmatched !== true) {
+      return unchanged(refused({ refusal: 'PROGRAMME_IMPORT_WOULD_LOSE', warnings }));
+    }
     try {
       const saved = await this.deps.programmes.replace(
         tx,
@@ -224,8 +243,12 @@ export class ProgrammeImportService {
   /** What an export of the imported file needs from the database. */
   async forExport(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string, id: string) {
     const row = await this.require(tx, projectId, id);
-    if (row.status !== 'applied') {
-      throw new ProgrammeError('fileUnusable', 'Only an applied import can be written back.');
+    // An older file written back would undo what the later one brought.
+    if ((await this.deps.imports.appliedImportId(tx, projectId)) !== row.id) {
+      throw new ProgrammeError(
+        'fileUnusable',
+        'Only the latest applied import can be written back.',
+      );
     }
     return {
       format: formatOf(row),
@@ -238,15 +261,17 @@ export class ProgrammeImportService {
   static writeBack(
     source: Awaited<ReturnType<ProgrammeImportService['forExport']>>,
     original: Uint8Array,
-  ): Uint8Array {
+  ): { bytes: Uint8Array; notKept: readonly FileWarning[] } {
     const { format, mapping, programme, nodes } = source;
     const { codePage } = mapping;
     try {
       const was = read(format, original, codePage);
       const target = toImportedProgramme(programme, nodes, mapping, was, format);
-      return format === 'xer'
-        ? writeXer({ original, codePage, ...target })
-        : writeMspXml({ original, ...target }).bytes;
+      if (format === 'xer') {
+        return { bytes: writeXer({ original, codePage, ...target }), notKept: [] };
+      }
+      const { bytes, warnings } = writeMspXml({ original, ...target });
+      return { bytes, notKept: warnings };
     } catch (error) {
       if (!(error instanceof ScheduleFileError) || error.code !== 'FILE_CANNOT_HOLD') throw error;
       throw new ProgrammeError('fileCannotHold', error.message, { cause: error });

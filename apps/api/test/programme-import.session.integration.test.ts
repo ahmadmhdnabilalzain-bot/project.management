@@ -4,19 +4,11 @@ import { sql } from 'drizzle-orm';
 import type {
   Programme,
   ProgrammeActivity,
-  ProgrammeImport,
   ProgrammeImportList,
   ProgrammeNodes,
 } from '@pm/contracts';
-import {
-  type FileActivity,
-  type FileProgramme,
-  readMspXml,
-  readXer,
-  writeMspXml,
-  writeXer,
-} from '@pm/schedule-files';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { readMspXml, readXer } from '@pm/schedule-files';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from './support/auth-session-harness.js';
 import {
   BASE,
@@ -26,114 +18,28 @@ import {
   people,
   PROJECT,
   read,
-  run,
   send,
   signedIn,
   startProgrammeApp,
   stopProgrammeApp,
-  storage,
   TENANT,
 } from './support/programme-app.js';
-
-const IMPORTS = `${BASE}/imports`;
-const stored = new Map<string, Uint8Array>();
+import {
+  IMPORTS,
+  serveStoredFiles,
+  task,
+  source,
+  fileOf,
+  open,
+  attach,
+  apply,
+  applied,
+  exported,
+} from './support/programme-import.js';
 
 beforeAll(startProgrammeApp);
-beforeAll(() => {
-  // Stands in for the object store; the upload and its scan are the attachment module's own.
-  vi.spyOn(storage(), 'readBytes').mockImplementation((key) => {
-    const found = stored.get(key);
-    return found === undefined ? Promise.reject(new Error('no object')) : Promise.resolve(found);
-  });
-});
+beforeAll(serveStoredFiles);
 afterAll(stopProgrammeApp);
-
-const calendar = {
-  key: '1',
-  name: 'Site week',
-  weekdaysOff: [6, 7],
-  holidays: [],
-  extraWorkingDays: [],
-  hoursPerDay: 8,
-};
-
-const task = (key: string, name: string, durationDays: number): FileActivity => ({
-  key,
-  wbsKey: '20',
-  code: `A${key}`,
-  name,
-  kind: 'task',
-  durationDays,
-  calendarKey: '1',
-  actualStart: null,
-  actualFinish: null,
-  remainingDays: null,
-  startNoEarlierThan: null,
-  startNoLaterThan: null,
-  finishNoEarlierThan: null,
-  finishNoLaterThan: null,
-});
-
-/** A file whose breakdown names the project's root node and a node the project does not have. */
-const source = (
-  activities = [task('100', 'Piling', 3), task('101', 'Raft', 2)],
-): FileProgramme => ({
-  projectStart: '2027-01-04',
-  dataDate: null,
-  mustFinishBy: null,
-  calendars: [calendar],
-  wbs: [
-    { key: '10', parentKey: null, code: 'ROOT', name: 'Tower' },
-    { key: '20', parentKey: '10', code: 'SUB', name: 'Substructure' },
-  ],
-  activities,
-  links: [{ predecessorKey: '100', successorKey: '101', type: 'FS', lagDays: 0 }],
-  warnings: [],
-});
-
-const fileOf = (format: 'xer' | 'xml', programme: FileProgramme = source()): Uint8Array =>
-  format === 'xer' ? writeXer({ programme }) : writeMspXml({ programme }).bytes;
-
-async function open(browser: Browser, format: 'xer' | 'xml'): Promise<ProgrammeImport> {
-  const response = await send(browser, IMPORTS, { format });
-  expect(response.statusCode, response.body).toBe(201);
-  return response.json<ProgrammeImport>();
-}
-
-/** The row a finished upload and scan leave behind. */
-async function attach(importId: string, bytes: Uint8Array, status = 'clean'): Promise<string> {
-  const id = randomUUID();
-  const storageKey = `t/${TENANT}/${PROJECT}/stored/${id}`;
-  stored.set(storageKey, bytes);
-  await run(
-    `insert into attachments
-       (id, tenant_id, project_id, record_type, record_id, uploaded_by, original_filename,
-        declared_content_type, size_bytes, status, storage_key)
-     values ($1, $2, $3, 'programme_import', $4, $5, 'programme', 'text/plain', $6, $7, $8)`,
-    [id, TENANT, PROJECT, importId, people.main.userId, bytes.length, status, storageKey],
-  );
-  return id;
-}
-
-async function apply(browser: Browser, importId: string, attachmentId: string, ifMatch?: number) {
-  const version = ifMatch ?? (await read(browser)).rowVersion;
-  return send(
-    browser,
-    `${IMPORTS}/${importId}/apply`,
-    { attachmentId, defaultWbsNodeId: NODE },
-    { ifMatch: version },
-  );
-}
-
-async function applied(browser: Browser, format: 'xer' | 'xml', bytes = fileOf(format)) {
-  const opened = await open(browser, format);
-  const response = await apply(browser, opened.id, await attach(opened.id, bytes));
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<ProgrammeImport>();
-}
-
-const exported = (browser: Browser, importId: string) =>
-  browser.request('GET', `${IMPORTS}/${importId}/export`);
 
 /** What a change sends: an activity without what the calculation adds. */
 function inputOf(found: ProgrammeActivity | undefined) {
@@ -185,7 +91,7 @@ describe('a programme file through a real session', () => {
       expect(programme.calendars).toHaveLength(1);
 
       const listed = await main.request('GET', IMPORTS);
-      expect(listed.json<ProgrammeImportList>().imports[0]?.id).toBe(done.id);
+      expect(listed.json<ProgrammeImportList>().imports.map((one) => one.id)).toEqual([done.id]);
       const nodes = await main.request('GET', `${BASE}/nodes`);
       expect(nodes.json<ProgrammeNodes>().nodes.map((n) => n.id)).toEqual([NODE]);
 

@@ -184,6 +184,11 @@ export class ProgrammeService {
     return this.deps.repository.nodeNames(tx, projectId);
   }
 
+  /** The activities as stored, for a caller that has already asserted who is asking. */
+  async activities(tx: TenantTransaction, projectId: string) {
+    return this.deps.repository.activities(tx, projectId);
+  }
+
   async assertNode(tx: TenantTransaction, projectId: string, nodeId: string): Promise<void> {
     if (!(await this.deps.repository.knownNodes(tx, projectId, [nodeId])).has(nodeId)) {
       throw new ProgrammeError('referenceInvalid', 'Unknown WBS node.');

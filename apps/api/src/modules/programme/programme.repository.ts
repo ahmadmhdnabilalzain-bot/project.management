@@ -1,6 +1,6 @@
 /** All SQL of the programme. Every method runs inside the caller's project-scoped transaction. */
 import type { ProgrammeActivity, ProgrammeLink, ProgrammeReceipt } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   participants,
@@ -255,17 +255,17 @@ export class ProgrammeRepository {
     projectId: string,
     links: readonly ProgrammeLink[],
   ): Promise<void> {
-    for (const link of links) {
+    for (const batch of batches(links)) {
+      const ends = batch.map((link) =>
+        and(
+          eq(programmeLink.predecessorId, link.predecessorId),
+          eq(programmeLink.successorId, link.successorId),
+          eq(programmeLink.type, link.type),
+        ),
+      );
       await tx
         .delete(programmeLink)
-        .where(
-          and(
-            eq(programmeLink.projectId, projectId),
-            eq(programmeLink.predecessorId, link.predecessorId),
-            eq(programmeLink.successorId, link.successorId),
-            eq(programmeLink.type, link.type),
-          ),
-        );
+        .where(and(eq(programmeLink.projectId, projectId), or(...ends)));
     }
   }
 }
