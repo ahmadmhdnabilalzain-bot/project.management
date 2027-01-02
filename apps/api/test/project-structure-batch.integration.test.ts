@@ -67,7 +67,11 @@ describe('createManyIn', () => {
   });
 
   it.each([
-    ['a code a sibling has', () => [planned('plot', 'X'), planned('plot', 'X')], 'DUPLICATE_SIBLING_CODE'],
+    [
+      'a code a sibling has',
+      () => [planned('plot', 'X'), planned('plot', 'X')],
+      'DUPLICATE_SIBLING_CODE',
+    ],
     [
       'a type under a parent that does not take it',
       () => {
