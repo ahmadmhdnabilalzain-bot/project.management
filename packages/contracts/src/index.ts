@@ -1,5 +1,4 @@
 // Shared building blocks, in alphabetical order.
-export * from './budget/index.js';
 export * from './health.js';
 export * from './openapi-document.js';
 export * from './openapi.js';
@@ -16,6 +15,7 @@ export * from './attachments/index.js';
 export * from './auth/index.js';
 export * from './authority/index.js';
 export * from './blockers/index.js';
+export * from './budget/index.js';
 export * from './chat/index.js';
 export * from './contract/index.js';
 export * from './dashboards/index.js';
