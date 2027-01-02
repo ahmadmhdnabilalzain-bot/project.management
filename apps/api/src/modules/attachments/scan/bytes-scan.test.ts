@@ -9,8 +9,11 @@ const REFUSED = new Error('The store refused the removal.');
 
 function scanning(scan: VirusScanner['scan']) {
   const logger = { warn: vi.fn() };
+  const stored = () => Promise.resolve();
   const storage = {
-    put: () => Promise.resolve(),
+    // The copy for the scanner goes through one of the two, by the identity that may write it.
+    put: stored,
+    putPending: stored,
     delete: () => Promise.reject(REFUSED),
   } as unknown as ObjectStorage;
   const scanner = { scan } as unknown as VirusScanner;
