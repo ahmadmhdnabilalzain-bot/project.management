@@ -39,6 +39,7 @@ export {
   MenuIcon,
   MoreIcon,
   PersonIcon,
+  ResponsibilityIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

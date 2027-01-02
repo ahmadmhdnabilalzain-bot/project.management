@@ -30,6 +30,7 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
+    "responsibility": "Responsibilities",
     "setUp": "Set-up"
   },
   "projects": {
@@ -65,7 +66,8 @@
     "siteWeather": "The weather of each day, and the days that reached your limits.",
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
-    "orgChart": "Companies, seats and who holds them."
+    "orgChart": "Companies, seats and who holds them.",
+    "responsibility": "Who answers for each trade and work package."
   },
   "partyType": {
     "developer": "Developer",

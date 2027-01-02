@@ -241,13 +241,6 @@ import {
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
 import {
-  changeResponsibilityRoute,
-  createResponsibilityRoute,
-  listResponsibilityRoute,
-  resolveResponsibilityRoute,
-  retireResponsibilityRoute,
-} from './modules/platform/responsibility/responsibility.contract.js';
-import {
   changeTenderRoute,
   createTenderRoute,
   getTenderRoute,
@@ -433,11 +426,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   recordEntryRoute,
   cosignEntryRoute,
   reviewQueueRoute,
-  listResponsibilityRoute,
-  resolveResponsibilityRoute,
-  createResponsibilityRoute,
-  changeResponsibilityRoute,
-  retireResponsibilityRoute,
   listTendersRoute,
   getTenderRoute,
   createTenderRoute,
