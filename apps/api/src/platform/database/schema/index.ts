@@ -213,14 +213,17 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export { externalInspectionRecords } from './external-records.js';
 export {
   inspectionAttempts,
   inspectionChecklistItems,
+  inspectionMaterials,
   inspectionRequests,
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
 export { ncrResponses, ncrs } from './ncrs.js';
+export { snagLists, snags, snagStatusHistory } from './snags.js';
 export {
   paymentClaim,
   paymentClaimAmount,

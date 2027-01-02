@@ -4,7 +4,6 @@
  */
 import { ncrCostSchema, type NcrDetail } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tracedDecision } from '../src/modules/quality/ncr/ncr-cost.trace.js';
 import { hashState } from '../src/platform/audit/canonical-json.js';
@@ -20,6 +19,7 @@ import {
   decide,
   developer,
   fields,
+  fixture,
   get,
   inspection,
   issued,
@@ -38,8 +38,8 @@ import {
   send,
   subcontractorOrg,
   TENANT,
-  fixture,
 } from './support/ncr-stage.js';
+import { contract } from './support/ncr-contract.js';
 import type { Person } from './support/seats.js';
 
 const AMOUNT = 1_234_567_89;
@@ -55,29 +55,6 @@ const NO_CONTRACT = { basis: 'rework_at_own_cost', reason: 'They redo the work.'
 let qaManager: Person;
 /** A subcontractor under a subcontract of the main contractor, who is under the main contract. */
 let contracted: string;
-
-async function contract(kind: 'main' | 'subcontract', employerOrg: string, performerOrg: string) {
-  const id = randomUUID();
-  const seat = `(select id from participants where project_id = '${PROJECT}' and organisation_id = $1)`;
-  await backdate(
-    fixture.adminPool,
-    `insert into contract (id, tenant_id, project_id, kind, reference, created_by_participant_id)
-     values ('${id}', '${TENANT}', '${PROJECT}', '${kind}', 'C-${id}', ${seat})`,
-    [employerOrg],
-  );
-  for (const [org, role] of [
-    [employerOrg, 'employer'],
-    [performerOrg, 'contractor'],
-  ]) {
-    await backdate(
-      fixture.adminPool,
-      `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
-       values ('${TENANT}', '${PROJECT}', '${id}', ${seat}, '${role ?? ''}')`,
-      [org],
-    );
-  }
-  return id;
-}
 
 async function versionOf(id: string): Promise<number> {
   const { rows } = await run(`select row_version from ncrs where id = $1`, [id]);

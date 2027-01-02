@@ -476,6 +476,14 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  'MaterialInspectionController.accept',
+  'MaterialInspectionController.cancel',
+  'MaterialInspectionController.commentActions',
+  'MaterialInspectionController.complete',
+  'MaterialInspectionController.create',
+  'MaterialInspectionController.edit',
+  'MaterialInspectionController.newAttempt',
+  'MaterialInspectionController.submit',
   // Non-conformance reports are site records, as inspections are.
   'NcrController.acknowledge',
   'NcrController.close',
@@ -510,6 +518,12 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
+  // Snags are site records too.
+  'SnagController.assign',
+  'SnagController.create',
+  'SnagController.createList',
+  'SnagController.edit',
+  'SnagController.waive',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
   // Contacts and sends belong to the submissions of a project.
   'SubcontractorSendController.addContact',

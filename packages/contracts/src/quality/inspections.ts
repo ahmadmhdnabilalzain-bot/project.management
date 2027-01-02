@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
+import {
+  asMaterialRoute,
+  inspectionMaterialSchema,
+  materialRequestSchema,
+} from './material-inspections.js';
 
 /**
  * Work inspection requests (design `docs/design/04-quality.md` §2.4 and §3.1). The result is a
@@ -87,6 +92,19 @@ export const editInspectionRequestSchema = createInspectionRequestSchema
   .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
 export type EditInspectionRequest = z.infer<typeof editInspectionRequestSchema>;
 
+export const createMaterialInspectionRequestSchema = createInspectionRequestSchema.extend({
+  material: materialRequestSchema,
+});
+export type CreateMaterialInspectionRequest = z.infer<typeof createMaterialInspectionRequestSchema>;
+
+/** The delivery is replaced whole; like the place, it is fixed once the request has been sent. */
+export const editMaterialInspectionRequestSchema = createMaterialInspectionRequestSchema
+  .omit({ disciplineCode: true })
+  .extend({ notes: words.nullable() })
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
+export type EditMaterialInspectionRequest = z.infer<typeof editMaterialInspectionRequestSchema>;
+
 export const putChecklistRequestSchema = z.strictObject({
   items: z
     .array(
@@ -124,7 +142,9 @@ export const putCommentActionsRequestSchema = z.strictObject({
 });
 export type PutCommentActionsRequest = z.infer<typeof putCommentActionsRequestSchema>;
 
-const named = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+/** A name in both languages, as a company or a place carries it. */
+export const namedSchema = z.object({ nameEn: z.string(), nameAr: z.string().nullable() });
+const named = namedSchema;
 /** A place or a work package, with what it is part of, outermost first. */
 export const inspectionNodeSchema = named.extend({
   id: z.uuid(),
@@ -143,7 +163,12 @@ export const inspectionChoicesSchema = z.object({
   disciplines: z.array(z.string()),
   /** The caller has no discipline limit, so may raise one that `disciplines` does not name. */
   anyDiscipline: z.boolean(),
-  locations: z.array(inspectionNodeSchema),
+  locations: z.array(
+    inspectionNodeSchema.extend({
+      /** The only codes a request at this place may carry; absent where any may. */
+      only: z.array(z.string()).optional(),
+    }),
+  ),
   workPackages: z.array(inspectionNodeSchema),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
@@ -208,6 +233,8 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
   isInvolved: z.boolean(),
   /** The caller is told the status and result only: no words, checklist, booking or history. */
   isStatusOnly: z.boolean(),
+  /** The delivery, on a material inspection, for whoever is told more than the status. */
+  material: inspectionMaterialSchema.optional(),
   checklist: z.array(
     z.object({
       itemKey: z.string(),
@@ -409,3 +436,20 @@ export const INSPECTION_ROUTES = [
   completeCommentActionRoute,
   acceptCommentActionRoute,
 ] as const;
+
+export const MATERIAL_INSPECTION = {
+  list: asMaterialRoute(listInspectionsRoute),
+  choices: asMaterialRoute(inspectionChoicesRoute),
+  get: asMaterialRoute(getInspectionRoute),
+  create: asMaterialRoute(createInspectionRoute),
+  edit: asMaterialRoute(editInspectionRoute),
+  checklist: asMaterialRoute(putInspectionChecklistRoute),
+  submit: asMaterialRoute(submitInspectionRoute),
+  book: asMaterialRoute(inspectionSlotRoute),
+  newAttempt: asMaterialRoute(newInspectionAttemptRoute),
+  cancel: asMaterialRoute(cancelInspectionRoute),
+  commentActions: asMaterialRoute(putCommentActionsRoute),
+  complete: asMaterialRoute(completeCommentActionRoute),
+  accept: asMaterialRoute(acceptCommentActionRoute),
+} as const;
+export const MATERIAL_INSPECTION_ROUTES = Object.values(MATERIAL_INSPECTION);

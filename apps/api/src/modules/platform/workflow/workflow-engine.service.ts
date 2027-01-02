@@ -15,6 +15,7 @@ import {
   type Transition,
   withdrawBySystem,
   withdrawReturned,
+  eligibleCandidates,
 } from './domain/index.js';
 import type { DeemedWithheldReason } from './domain/state.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
@@ -29,6 +30,7 @@ import type {
   WorkflowEngineOptions,
   WorkflowSnapshot,
 } from './commands.js';
+import type { ActorContext } from './ports.js';
 import { EffectApplier } from './effects.js';
 import { assertOutsideHook } from './hook-guard.js';
 import { assertFollows } from './instance-chain.js';
@@ -475,6 +477,30 @@ export class WorkflowEngineService {
     const ref = await this.requireRef(tx, instanceId);
     const loaded = await this.options.instances.load(tx, ref);
     return { recordClass: loaded.key.recordClass, state: loaded.state };
+  }
+
+  /**
+   * The open step this person may decide now, or null. A candidate whom a maker-checker rule bars
+   * is not offered it, as they are given no work item.
+   */
+  async openStepFor(
+    tx: TenantTransaction,
+    instanceId: string,
+    actor: Pick<ActorContext, 'userId' | 'organisationId'>,
+  ): Promise<{ readonly stepId: string; readonly rowVersion: number } | null> {
+    const ref = await this.requireRef(tx, instanceId);
+    const { state } = await this.options.instances.load(tx, ref);
+    const { templateKey, templateVersion } = state;
+    const { definition } = await this.options.templates.load(tx, templateKey, templateVersion);
+    const step = state.steps.find(
+      (one) =>
+        one.status === 'open' &&
+        eligibleCandidates(state, definition, one.id).some(
+          (candidate) =>
+            candidate.userId === actor.userId && candidate.organisationId === actor.organisationId,
+        ),
+    );
+    return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
   }
 
   private async mutate(

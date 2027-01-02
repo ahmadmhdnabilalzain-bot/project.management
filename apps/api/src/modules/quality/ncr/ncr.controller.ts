@@ -12,6 +12,8 @@ import {
   issueNcrRoute,
   listNcrsQuerySchema,
   listNcrsRoute,
+  type NcrChoices,
+  ncrChoicesRoute,
   type ListNcrsQuery,
   type NcrDetail,
   ncrEffectivenessRequestSchema,
@@ -42,6 +44,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { inspectionRoute as onProject } from '../inspections/inspection.resource.js';
 import type { RecordCommands } from '../record.commands.js';
+import { NcrChoiceReads } from './ncr.choices.js';
 import { NcrCloseService } from './ncr-close.service.js';
 import { NcrDraftService } from './ncr-draft.service.js';
 import { NcrResponseService } from './ncr-response.service.js';
@@ -60,11 +63,22 @@ export class NcrController {
     @Inject(NcrResponseService) private readonly answers: NcrResponseService,
     @Inject(NcrCloseService) private readonly closing: NcrCloseService,
     @Inject(NcrReads) private readonly reads: NcrReads,
+    @Inject(NcrChoiceReads) private readonly offers: NcrChoiceReads,
     @Inject(NcrCommands) private readonly commands: RecordCommands<NcrDetail>,
     @Inject(NcrActions) private readonly command: NcrActions,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
+
+  @Route(ncrChoicesRoute)
+  @RequirePermission('ncr:view', onProject('ncr:view'))
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<NcrChoices> {
+    const { caller, scope } = callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => this.offers.choices(tx, caller));
+  }
 
   @Route(listNcrsRoute)
   @RequirePermission('ncr:view', onProject('ncr:view'))
@@ -96,7 +110,7 @@ export class NcrController {
   ): Promise<NcrDetail> {
     const { caller, scope } = callerOf(request, projectId);
     const detail = await this.database.withScope(scope, (tx) =>
-      this.reads.detail(tx, caller, ncrId),
+      this.reads.detail(tx, caller, ncrId, scope.participantId),
     );
     reply.header('etag', formatRowVersionEtag(detail.rowVersion));
     return detail;

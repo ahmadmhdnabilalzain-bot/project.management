@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
+import { inspectionNodeSchema, namedSchema } from './inspections.js';
 
 /**
  * Non-conformance reports with their corrective and preventive action (design
@@ -23,6 +24,20 @@ export const NCR_STATUSES = [
   'void',
 ] as const;
 export type NcrStatus = (typeof NCR_STATUSES)[number];
+export const NCR_ACTIONS = [
+  'edit',
+  'issue',
+  'void',
+  'acknowledge',
+  'respond',
+  'rectified',
+  'reinspection',
+  'close',
+  'effectiveness',
+  'decideCost',
+  'decideWithoutContract',
+] as const;
+export type NcrAction = (typeof NCR_ACTIONS)[number];
 export const NCR_SEVERITIES = ['minor', 'major', 'critical'] as const;
 export type NcrSeverity = (typeof NCR_SEVERITIES)[number];
 /** `mir`, `lab_test` and `sample_mismatch` join with the slices that have those records. */
@@ -45,6 +60,7 @@ export type NcrRootCause = (typeof NCR_ROOT_CAUSES)[number];
 export const NCR_COST_STATES = ['not_assessed', 'none', 'pending_decision', 'decided'] as const;
 export type NcrCostState = (typeof NCR_COST_STATES)[number];
 export const NCR_NO_CONTRACT_BASES = ['rework_at_own_cost', 'accepted_as_is', 'rejected'] as const;
+export type NcrNoContractBasis = (typeof NCR_NO_CONTRACT_BASES)[number];
 
 export const NCR_LIMITS = { text: 2_000, category: 64, page: 100, delayDays: 3_650 } as const;
 /** R-16: a root cause narrative is at least one sentence. */
@@ -138,6 +154,8 @@ export const ncrSummarySchema = z.object({
   locationNodeId: z.uuid(),
   responsibleOrgId: z.uuid(),
   issuerOrgId: z.uuid(),
+  location: inspectionNodeSchema,
+  responsibleName: namedSchema,
   causesDelay: z.boolean(),
   delayDaysEstimate: z.number().int().nullable(),
   costState: z.enum(NCR_COST_STATES),
@@ -203,10 +221,47 @@ export const ncrDetailSchema = ncrSummarySchema.extend({
   noContractBasis: z.enum(NCR_NO_CONTRACT_BASES).nullable(),
   noContractReason: z.string().nullable(),
   costDecidedAt: instant.nullable(),
+  issuerName: namedSchema,
+  respondingName: namedSchema.nullable(),
+  workPackage: inspectionNodeSchema.nullable(),
+  affectedWorkPackage: inspectionNodeSchema.nullable(),
+  affectedLocation: inspectionNodeSchema.nullable(),
+  /** The reference of the inspection the report was raised from; null when the caller may not see it. */
+  sourceRef: z.string().nullable(),
+  reinspectionRef: z.string().nullable(),
+  /** The inspections that would check this work again; empty unless `reinspection` is offered. */
+  reinspectionOptions: z.array(z.object({ id: z.uuid(), ref: z.string() })),
+  /** What the caller may do now, besides deciding `openStep`. */
+  actions: z.array(z.enum(NCR_ACTIONS)),
   /** The step the action is accepted or sent back on, for whoever may decide it. */
   openStep: z.object({ stepId: z.uuid(), rowVersion: z.number().int() }).nullable(),
 });
 export type NcrDetail = z.infer<typeof ncrDetailSchema>;
+
+/** What the form of a report offers the caller. */
+export const ncrChoicesSchema = z.object({
+  /** `false`: the caller writes no reports, and the lists are empty. */
+  canCreate: z.boolean(),
+  disciplines: z.array(z.string()),
+  anyDiscipline: z.boolean(),
+  locations: z.array(inspectionNodeSchema.extend({ only: z.array(z.string()).optional() })),
+  workPackages: z.array(inspectionNodeSchema),
+  /** The companies a report can be about. */
+  companies: z.array(namedSchema.extend({ id: z.uuid(), signsIn: z.boolean() })),
+  mainContractors: z.array(namedSchema.extend({ id: z.uuid() })),
+  /** Rejected inspections a report can be raised from. */
+  rejectedInspections: z.array(
+    z.object({
+      id: z.uuid(),
+      ref: z.string(),
+      disciplineCode: z.string(),
+      locationNodeId: z.uuid(),
+      wbsNodeId: z.uuid(),
+      ownerOrgId: z.uuid(),
+    }),
+  ),
+});
+export type NcrChoices = z.infer<typeof ncrChoicesSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -226,6 +281,19 @@ const written = {
   422: problem('The state or a reference does not allow it'),
   428: problem('`If-Match` or `Idempotency-Key` is missing'),
 };
+
+export const ncrChoicesRoute = defineRoute({
+  operationId: 'getNcrChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/ncr-choices',
+  summary: 'What the form of a report offers the caller.',
+  tags,
+  responses: {
+    200: { description: 'The choices', schema: ncrChoicesSchema },
+    403: problem('Not allowed'),
+    404: problem('No such project for this caller'),
+  },
+});
 
 export const listNcrsRoute = defineRoute({
   operationId: 'listNcrs',
@@ -319,6 +387,7 @@ export const effectivenessNcrRoute = change(
 );
 
 export const NCR_ROUTES = [
+  ncrChoicesRoute,
   listNcrsRoute,
   getNcrRoute,
   createNcrRoute,

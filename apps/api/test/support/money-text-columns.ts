@@ -225,6 +225,40 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'external_inspection_records.issuer_name': {
+    guardedBy: 'ExternalRecordService create and replace: MoneyGuard.checkAll',
+  },
+  'external_inspection_records.outcome': { notFreeText: 'A closed list (CHECK constraint).' },
+  'external_inspection_records.record_kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'external_inspection_records.ref': { notFreeText: 'Allocated by the numbering service.' },
+  'external_inspection_records.reference_no': {
+    guardedBy: 'ExternalRecordService create and replace: MoneyGuard.checkAll',
+  },
+  'inspection_materials.batch_or_heat_no': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.brand': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.damage_notes': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.delivery_ref': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.model': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.no_mas_reason': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.po_ref': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_materials.uom': {
+    guardedBy: 'InspectionService.assertDelivery: MoneyGuard.checkAll',
+  },
+  'inspection_requests.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncr_cost_deciders.path': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncr_responses.capa_ref': { notFreeText: 'Allocated by the numbering service.' },
   'ncr_responses.corrective_action': {
@@ -262,6 +296,21 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'ncrs.source_kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncrs.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'ncrs.void_reason': { guardedBy: 'NcrDraftService.withdraw: MoneyGuard.checkAll' },
+  'snag_lists.name_ar': { guardedBy: 'SnagService.createList: MoneyGuard.checkAll' },
+  'snag_lists.name_en': { guardedBy: 'SnagService.createList: MoneyGuard.checkAll' },
+  'snag_status_history.comment': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
+  'snag_status_history.from_status': { notFreeText: 'Written by the server from a closed list.' },
+  'snag_status_history.to_status': { notFreeText: 'Written by the server from a closed list.' },
+  'snags.criticality': { notFreeText: 'A closed list (CHECK constraint).' },
+  'snags.description': { guardedBy: 'SnagService create and edit: MoneyGuard.checkAll' },
+  'snags.discipline_code': { notFreeText: 'A trade code of at most 32 letters, digits, _ and -.' },
+  'snags.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'snags.ref': { notFreeText: 'Allocated by the numbering service.' },
+  'snags.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'snags.title': { guardedBy: 'SnagService create and edit: MoneyGuard.checkAll' },
+  'snags.waived_reason': { guardedBy: 'SnagService.waive: MoneyGuard.checkAll' },
   'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
   'inspection_attempts.notes': {
     guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',

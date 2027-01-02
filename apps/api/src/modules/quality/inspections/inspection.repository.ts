@@ -1,7 +1,9 @@
+import type { InspectionMaterial, MaterialRequest } from '@pm/contracts';
 import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
+  inspectionMaterials,
   inspectionRequests,
   inspectionSlots,
   locationNodes,
@@ -116,6 +118,8 @@ export class InspectionRepository {
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
+          // Search reads under `wir:view`; material inspections are `mir` records.
+          eq(inspectionRequests.kind, 'work'),
           withinReach(reach),
           reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
         ),
@@ -130,6 +134,7 @@ export class InspectionRepository {
     projectId: string,
     reach: InspectionReach,
     filter: {
+      readonly kind: 'work' | 'material';
       /** Only these requests. */
       readonly ids?: readonly string[] | undefined;
       readonly status?: string | undefined;
@@ -142,6 +147,7 @@ export class InspectionRepository {
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
+          eq(inspectionRequests.kind, filter.kind),
           withinReach(reach),
           ids === undefined ? undefined : inArray(inspectionRequests.id, [...ids]),
           status === undefined ? undefined : eq(shownStatus(reach), status),
@@ -375,6 +381,7 @@ export class InspectionRepository {
       readonly projectId: string;
       readonly wbsNodeId: string;
       readonly locationNodeId: string;
+      readonly kind: 'work' | 'material';
     },
   ): Promise<boolean> {
     const rows = await tx
@@ -387,6 +394,7 @@ export class InspectionRepository {
           eq(inspectionRequests.projectId, element.projectId),
           eq(inspectionRequests.wbsNodeId, element.wbsNodeId),
           eq(inspectionRequests.locationNodeId, element.locationNodeId),
+          eq(inspectionRequests.kind, element.kind),
           sql`${wirCommentActions.issuedAt} is not null`,
           inArray(wirCommentActions.status, ['open', 'done']),
         ),
@@ -421,5 +429,61 @@ export class InspectionRepository {
     changes: Partial<typeof wirCommentActions.$inferInsert>,
   ): Promise<void> {
     await tx.update(wirCommentActions).set(changes).where(eq(wirCommentActions.id, id));
+  }
+
+  async material(tx: TenantTransaction, requestId: string): Promise<InspectionMaterial | null> {
+    const [row] = await tx
+      .select()
+      .from(inspectionMaterials)
+      .where(eq(inspectionMaterials.requestId, requestId));
+    if (row === undefined) return null;
+    const { tenantId: _t, projectId: _p, requestId: _r, quantity, ...delivery } = row;
+    return { ...delivery, quantity: Number(quantity) };
+  }
+
+  async saveMaterial(
+    tx: TenantTransaction,
+    owner: { tenantId: string; projectId: string; requestId: string },
+    { quantity, ...delivery }: MaterialRequest,
+  ): Promise<void> {
+    const values = {
+      materialSubmittalId: delivery.materialSubmittalId ?? null,
+      noMasReason: delivery.noMasReason ?? null,
+      brand: delivery.brand,
+      model: delivery.model ?? null,
+      batchOrHeatNo: delivery.batchOrHeatNo ?? null,
+      quantity: String(quantity),
+      uom: delivery.uom,
+      poRef: delivery.poRef ?? null,
+      deliveryRef: delivery.deliveryRef ?? null,
+      damageFound: delivery.damageFound,
+      damageNotes: delivery.damageNotes ?? null,
+    };
+    await tx
+      .insert(inspectionMaterials)
+      .values({ ...owner, ...values })
+      .onConflictDoUpdate({
+        target: [inspectionMaterials.tenantId, inspectionMaterials.requestId],
+        set: values,
+      });
+  }
+
+  /**
+   * Whether the caller reads an approved material submittal of this project. Row security answers
+   * for the caller's company, so one it holds no grant on is not there. Read only, by name: the
+   * table belongs to document control.
+   */
+  async isApprovedMaterial(
+    tx: TenantTransaction,
+    projectId: string,
+    submittalId: string,
+  ): Promise<boolean> {
+    const found = await tx.execute(sql`
+      select 1 from submittals s
+        join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+       where s.id = ${submittalId} and s.project_id = ${projectId} and s.kind = 'mas'
+         and r.state in ('approved', 'approved_with_comments')
+       limit 1`);
+    return found.rows.length > 0;
   }
 }

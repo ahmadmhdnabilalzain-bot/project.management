@@ -24,9 +24,9 @@ import {
   ncrNotOpen,
 } from './ncr.errors.js';
 import type { NcrReads } from './ncr.read.js';
+import { appoints } from './ncr.appointer.js';
+import { FINISHED_NCR } from './ncr.rules.js';
 import type { NcrChanges, StoredNcr } from './ncr.repository.js';
-
-const FINISHED: ReadonlySet<string> = new Set(['closed', 'effectiveness_checked', 'void']);
 
 /** The decision taken without a contract, if this one replaces it. It is no amount. */
 const noContractDecisionOf = (ncr: StoredNcr) =>
@@ -121,10 +121,7 @@ export class NcrCostService {
     const contracts = await costs.performedBy(tx, projectId, ncr.responsibleOrgId, participantId);
     if (contracts.length > 0) throw ncrHasContract();
     const types = await costs.partyTypes(tx, projectId, ncr.responsibleOrgId);
-    // The developer appoints a nominated subcontractor; the contractor that answers, a domestic one.
-    const isAppointer = types.includes('nominated_subcontractor')
-      ? principal.partyType === 'developer'
-      : types.includes('domestic_subcontractor') && principal.orgId === ncr.respondingOrgId;
+    const isAppointer = appoints(principal, types, ncr);
     if (!isAppointer) throw ncrForbidden();
     this.deps.moneyGuard.checkAll({ reason: input.reason });
     await this.settle(tx, caller, ncr, 'no_contract', {
@@ -155,7 +152,7 @@ export class NcrCostService {
     if (!isAllowed) throw ncrForbidden();
     assertRowVersionMatches(expectedRowVersion, ncr.rowVersion);
     if (ncr.status === 'draft') throw ncrNotIssued();
-    if (FINISHED.has(ncr.status)) throw ncrNotOpen();
+    if (FINISHED_NCR.has(ncr.status)) throw ncrNotOpen();
     if (ncr.costState !== 'pending_decision' && ncr.costState !== 'decided') {
       throw ncrHasNoContract();
     }

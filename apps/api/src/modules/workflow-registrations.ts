@@ -14,9 +14,10 @@ import {
 } from './document-control/submittals/submittal.registration.js';
 import {
   buildInspectionWorkflow,
-  inspectionRegistration,
+  inspectionRegistrations,
 } from './quality/inspections/inspection.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
+import { buildSnagWorkflow, snagRegistration } from './quality/snags/snag.registration.js';
 import {
   buildVariationWorkflow,
   variationRegistration,
@@ -38,9 +39,10 @@ const registrations = (
   _logger: EventLogger,
 ): readonly WorkflowRegistration[] => [
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
-  inspectionRegistration(buildInspectionWorkflow()),
+  ...inspectionRegistrations(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
+  snagRegistration(buildSnagWorkflow()),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

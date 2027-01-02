@@ -86,6 +86,37 @@ describe('the inspection requests', () => {
   });
 });
 
+describe('the places a new request offers', () => {
+  it('are_those_that_take_the_chosen_discipline', async () => {
+    const user = userEvent.setup();
+    const { client, call } = server(inspection({ status: 'draft' }), []);
+    const [place] = CHOICES.locations;
+    if (place === undefined) throw new Error('No place in the fake choices.');
+    const narrowed = { ...place, id: '0190c7a1-0000-7000-8000-00000000e001', code: 'W9' };
+    call.mockImplementation((route: RouteContract) =>
+      Promise.resolve({
+        status: 200,
+        data:
+          route.operationId === 'getInspectionChoices'
+            ? { ...CHOICES, locations: [place, { ...narrowed, only: ['CIVIL'] }] }
+            : { items: [], nextCursor: null },
+      }),
+    );
+    await renderApp({ path: LIST, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'New request' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const places = () => within(dialog.getByLabelText('Place')).getAllByRole('option');
+
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'CIVIL');
+    await user.selectOptions(dialog.getByLabelText('Place'), narrowed.id);
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'MEP');
+
+    // The place the new trade does not take is gone, and is no longer chosen.
+    expect(places()).toHaveLength(2);
+    expect(dialog.getByLabelText('Place')).toHaveValue('');
+  });
+});
+
 describe('one inspection request', () => {
   const open = (record: InspectionDetail) => {
     const fake = server(record);
