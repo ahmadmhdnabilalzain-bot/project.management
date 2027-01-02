@@ -193,6 +193,19 @@ export const member = (person: Person, role: string) => ({
   role,
 });
 
+/** The project's gas limits, set by the host's safety role: without them a gas test fails. */
+export async function gasLimits(): Promise<void> {
+  const limits = [
+    ['gas.oxygen.min', 19.5],
+    ['gas.oxygen.max', 23.5],
+    ['gas.flammable.max', 10],
+    ['gas.hydrogen_sulphide.max', 5],
+    ['gas.carbon_monoxide.max', 25],
+    ['gas.max_age_minutes', 60],
+  ].map(([key, value]) => ({ key, value, sourceNote: 'Project HSE plan, rev 2.' }));
+  await ok(send(adviser, 'PUT', '/hse-limits', { limits }));
+}
+
 /** Team, files and confirmations that a hot works permit needs. */
 export async function prepared(options: Asked = {}): Promise<string> {
   const id = await asked(options);

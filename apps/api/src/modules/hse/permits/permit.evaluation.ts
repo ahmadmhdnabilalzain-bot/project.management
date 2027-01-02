@@ -28,8 +28,13 @@ export class PermitEvaluation {
     private readonly limits: HseLimitRepository,
   ) {}
 
-  /** The unfinished permits of an incompatible type in the same place and time. */
-  async conflicts(tx: TenantTransaction, permit: StoredPermit, now: Date): Promise<Conflict[]> {
+  /**
+   * The unfinished permits of an incompatible type in the same place and time. While a renewal is
+   * asked for, the time is the one asked for, and each overlap is weighed again for it.
+   */
+  async conflicts(tx: TenantTransaction, stored: StoredPermit, now: Date): Promise<Conflict[]> {
+    const asked = stored.renewalRequestedTo;
+    const permit = asked && asked > stored.validTo ? { ...stored, validTo: asked } : stored;
     const others = (await this.repository.overlapping(tx, permit, now)).filter(
       (other) =>
         isIncompatible(permit.typeKey as PtwTypeKey, other.typeKey as PtwTypeKey) &&
@@ -37,7 +42,13 @@ export class PermitEvaluation {
     );
     if (others.length === 0) return [];
     const acknowledged = await this.repository.acknowledged(tx, permit.id);
-    const changed = await this.repository.lastChanged(tx, [permit.id, ...others.map((o) => o.id)]);
+    const changed = new Map(
+      await this.repository.lastChanged(tx, [permit.id, ...others.map((o) => o.id)]),
+    );
+    const requestedAt = permit.renewalRequestedAt;
+    if (requestedAt && requestedAt > (changed.get(permit.id) ?? requestedAt)) {
+      changed.set(permit.id, requestedAt);
+    }
     // An overlap was weighed as it stood: a permit sent again or renewed since is weighed again.
     const stands = (at: Date | undefined, otherId: string) =>
       at !== undefined && [permit.id, otherId].every((id) => at >= (changed.get(id) ?? at));

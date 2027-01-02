@@ -25,6 +25,7 @@ import {
   send,
   submit,
   usePermitWorld,
+  gasLimits,
 } from './support/permit-world.js';
 
 usePermitWorld();
@@ -163,6 +164,7 @@ describe('a permit to work, from request to closing', () => {
   });
 
   it('asks the issuer to weigh an overlap with incompatible work', async () => {
+    await gasLimits();
     const place = await newPlace();
     const first = await active({ place });
     const second = await asked({ place, type: 'confined_space' });

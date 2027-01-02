@@ -1,6 +1,6 @@
 /** The project's gas test limits. Each call runs inside `withScope`. */
 import type { HseLimitKey } from '@pm/contracts';
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import { participants, projectHseLimits } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -51,6 +51,16 @@ export class HseLimitRepository {
         ),
       );
     return rows.length > 0;
+  }
+
+  /**
+   * One writer of a project's limits at a time: each is judged against the others as they are
+   * committed.
+   */
+  async lock(tx: TenantTransaction, projectId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`hse.limits:${projectId}`}, 0))`,
+    );
   }
 
   async put(tx: TenantTransaction, row: typeof projectHseLimits.$inferInsert): Promise<void> {

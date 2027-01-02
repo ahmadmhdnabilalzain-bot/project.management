@@ -1,6 +1,20 @@
 /** Every read and write of the permit tables. Each call runs inside `withScope`. */
 import { PTW_RENEWAL_WINDOW_HOURS, type PtwStatus } from '@pm/contracts';
-import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   locationNodes,
   participants,
@@ -78,12 +92,17 @@ export class PermitRepository extends PermitLedger {
     now: Date,
     limit: number,
   ): Promise<(StoredPermit & { readonly position: InstantPosition })[]> {
-    const { ownerOrgId, locationNodeId, status, createdAt, id } = ptwPermits;
+    const { ownerOrgId, locationNodeId, createdAt, id } = ptwPermits;
     const at = (places: readonly string[]) =>
       places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
     const reached = or(
       and(eq(ownerOrgId, reach.organisationId), at(reach.ownPlaces)),
-      and(ne(ownerOrgId, reach.organisationId), ne(status, 'requested'), at(reach.otherPlaces)),
+      and(
+        ne(ownerOrgId, reach.organisationId),
+        // Only a permit that was sent: the same rule as `canSee`.
+        isNotNull(ptwPermits.workflowInstanceId),
+        at(reach.otherPlaces),
+      ),
     );
     const { after } = filter;
     const rows = await this.permits(tx)

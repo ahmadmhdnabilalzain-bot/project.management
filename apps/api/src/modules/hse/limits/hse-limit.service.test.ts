@@ -32,6 +32,7 @@ function service() {
   const deps: unknown = {
     repository: {
       list: vi.fn().mockResolvedValue([project]),
+      lock: vi.fn().mockResolvedValue(undefined),
       hosts: vi.fn().mockResolvedValue(true),
       put,
     },

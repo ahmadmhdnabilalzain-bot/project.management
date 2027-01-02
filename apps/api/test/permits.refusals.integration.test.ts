@@ -67,7 +67,7 @@ describe('a command the state does not allow', () => {
   it('wants the lead time of the type again when the permit is sent', async () => {
     const id = await asked({ type: 'lifting', startsIn: 72 * HOUR });
     // Time passed: the start is now within the day of notice.
-    await asTime(`update ptw_permits set valid_from = now() + interval '1 minute',
+    await asTime(`update ptw_permits set valid_from = now(),
                     valid_to = now() + interval '8 hours' where id = '${id}'`);
     await refused(submit(id), 422, 'PTW_LEAD_TIME_NOT_MET');
   });

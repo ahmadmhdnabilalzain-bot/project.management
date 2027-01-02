@@ -1,52 +1,59 @@
-/**
- * The sweep lists what ended, then looks again under the lock: a permit renewed or closed in
- * between is left as it is.
- */
-import { describe, expect, it, vi } from 'vitest';
-import { type ExpiryDependencies, expiryRun } from './permit-expiry.job.js';
+import { describe, expect, it } from 'vitest';
+import { type Cursor, type EndedPermit, expiryRun } from './permit-expiry.job.js';
 
-const NOW = new Date('2027-03-01T08:00:00Z');
-const LISTED = {
-  id: 'permit',
+const ended = (number: number): EndedPermit => ({
+  id: `permit-${String(number)}`,
   tenant_id: 'tenant',
   project_id: 'project',
   owner_org_id: 'company',
-  valid_to: '2027-03-01 07:00:00+00',
-};
+  valid_to: `2026-01-0${String(number)} 00:00:00+00`,
+});
 
-const ended = { status: 'active', validTo: new Date('2027-03-01T07:00:00Z') };
-
-function sweep(found: object | null) {
-  const move = vi.fn().mockResolvedValue(undefined);
-  const deps: unknown = {
-    database: { withScope: (_: unknown, work: (tx: unknown) => unknown) => work({}) },
-    listEnded: vi.fn().mockResolvedValue([LISTED]),
-    repository: { find: vi.fn().mockResolvedValue(found) },
-    transitions: { move },
-    engine: {},
-    clock: { now: () => NOW },
-    logger: { error: vi.fn() },
-  };
-  const run = expiryRun(deps as ExpiryDependencies);
-  const context: unknown = { signal: new AbortController().signal };
-  return { move, run: () => run(context as Parameters<typeof run>[0]) };
+interface Kept {
+  value: string | undefined;
 }
 
-describe('the expiry sweep, looking again', () => {
-  it('writes down a permit that still ended', async () => {
-    const { move, run } = sweep({ ...ended, workflowInstanceId: null });
-    await expect(run()).resolves.toEqual({ examined: 1, expired: 1, failed: 0 });
-    expect(move).toHaveBeenCalledOnce();
-  });
+const ALL = [ended(1), ended(2), ended(3)];
 
-  it.each([
-    ['was renewed since it was listed', { ...ended, validTo: new Date('2027-03-01T17:00:00Z') }],
-    ['was closed since', { ...ended, status: 'closed' }],
-    ['was written down by another run', { ...ended, status: 'expired' }],
-    ['is gone', null],
-  ])('leaves a permit that %s', async (_, found) => {
-    const { move, run } = sweep(found);
-    await expect(run()).resolves.toEqual({ examined: 1, expired: 0, failed: 0 });
-    expect(move).not.toHaveBeenCalled();
+/** A sweep in which every permit fails, cut off after `allowed` of them. */
+async function sweep(kept: Kept, allowed: number): Promise<string[]> {
+  const looked: string[] = [];
+  let tried = 0;
+  const stop = new AbortController();
+  const run = expiryRun({
+    database: {
+      withScope: () => {
+        tried += 1;
+        if (tried === allowed) stop.abort();
+        return Promise.reject(new Error('slow'));
+      },
+    },
+    listEnded: (_now: Date, limit: number, after?: Cursor) =>
+      Promise.resolve(
+        ALL.filter((one) => after === undefined || one.valid_to > after.valid_to).slice(0, limit),
+      ),
+    clock: { now: () => new Date('2026-02-01T00:00:00Z') },
+    logger: { error: (fields: { permitId: string }) => looked.push(fields.permitId) },
+    batch: 2,
+  } as never);
+  await run({
+    signal: stop.signal,
+    state: {
+      read: () => Promise.resolve(kept.value),
+      write: (value: string | undefined) => {
+        kept.value = value;
+        return Promise.resolve();
+      },
+    },
+  });
+  return looked;
+}
+
+describe('a sweep that is cut off', () => {
+  it('goes on after the last permit it tried, and starts over when a pass is complete', async () => {
+    const kept: Kept = { value: undefined };
+    expect(await sweep(kept, 2)).toEqual(['permit-1', 'permit-2']);
+    expect(await sweep(kept, 10)).toEqual(['permit-3']);
+    expect(kept.value).toBeUndefined();
   });
 });

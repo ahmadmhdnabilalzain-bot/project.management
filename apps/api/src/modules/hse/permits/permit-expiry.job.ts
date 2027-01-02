@@ -42,10 +42,20 @@ export const ENDED_PERMITS_SQL = `
    order by ptw_permits.valid_to, id
    limit $2`;
 
+/** Where a pass stands: the last permit looked at. */
+export type Cursor = Pick<EndedPermit, 'valid_to' | 'id'>;
+
+const writeCursor = (at: Cursor | undefined): string | undefined => at && `${at.valid_to}|${at.id}`;
+
+function readCursor(kept: string | undefined): Cursor | undefined {
+  const [valid_to, id] = kept?.split('|') ?? [];
+  return valid_to && id ? { valid_to, id } : undefined;
+}
+
 export type ListEnded = (
   now: Date,
   limit: number,
-  after?: EndedPermit,
+  after?: Cursor,
 ) => Promise<readonly EndedPermit[]>;
 
 export const listEndedAs =
@@ -111,21 +121,29 @@ async function attempt(
 }
 
 export function expiryRun(deps: ExpiryDependencies): JobRun {
-  return async ({ signal }) => {
+  return async ({ signal, state }) => {
     const batch = deps.batch ?? BATCH;
     const counts = { examined: 0, expired: 0, failed: 0 };
     const now = deps.clock.now();
-    let page: readonly EndedPermit[] = [];
+    let page: readonly EndedPermit[];
+    // A run that was cut off goes on where it stopped, so a slow start cannot hide the rest.
+    let after = readCursor(await state.read());
     // Page by page to the end, so that no permit waits for those before it.
     do {
-      page = await deps.listEnded(now, batch, page.at(-1));
+      page = await deps.listEnded(now, batch, after);
       for (const ended of page) {
-        if (signal.aborted) return counts;
+        if (signal.aborted) {
+          await state.write(writeCursor(after));
+          return counts;
+        }
+        after = ended;
         counts.examined += 1;
         const outcome = await attempt(deps, ended);
         if (outcome !== 'unchanged') counts[outcome] += 1;
       }
     } while (page.length === batch);
+    // The pass is complete: the next one starts at the oldest, with those that failed.
+    await state.write(undefined);
     return counts;
   };
 }
