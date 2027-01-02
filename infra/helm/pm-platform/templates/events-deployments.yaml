@@ -113,6 +113,19 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.database.app.secretRef.name }}
                   key: {{ $.Values.database.app.secretRef.key }}
+            {{- if $.Values.identityAdmin.enabled }}
+            - name: IDENTITY_ADMIN_URL
+              value: {{ include "pm.identityAdminUrl" $ | quote }}
+            - name: IDENTITY_ADMIN_ISSUER
+              value: {{ $.Values.oidc.issuerUrl | quote }}
+            - name: IDENTITY_ADMIN_CLIENT_ID
+              value: {{ $.Values.identityAdmin.clientId | quote }}
+            - name: IDENTITY_ADMIN_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.identityAdmin.clientSecretRef.name }}
+                  key: {{ $.Values.identityAdmin.clientSecretRef.key }}
+            {{- end }}
             # The timer job's own login: it only lists due timers.
             - name: WORKFLOW_TIMERS
               value: {{ ternary "on" "off" $cfg.workflowTimers | quote }}

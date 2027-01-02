@@ -7,14 +7,23 @@ interface Realm {
   readonly revokeRefreshToken?: boolean;
   readonly refreshTokenMaxReuse?: number;
   readonly attributes?: Record<string, string>;
-  readonly clients: { clientId: string; attributes?: Record<string, string> }[];
+  readonly clients: ({ clientId: string; attributes?: Record<string, string> } & Record<
+    string,
+    unknown
+  >)[];
+  readonly requiredActions?: { alias: string; enabled: boolean }[];
+  readonly users?: { username: string; clientRoles?: Record<string, string[]> }[];
+  readonly clientScopeMappings?: Record<string, unknown>;
+  readonly [setting: string]: unknown;
 }
 
+const DEV_REALM = 'infra/docker/keycloak/import/pm-dev-realm.json';
+const STORY_REALM = 'infra/story/realm/pm-story-realm.json';
+const CLIENT_REALM = 'infra/docker/keycloak/client/pm-realm.json';
+const DEMO_REALM = 'infra/docker/keycloak/demo/pm-demo-realm.json';
+
 /** What sign-in relies on in the files that configure the identity provider and the web edge. */
-describe.each([
-  'infra/docker/keycloak/import/pm-dev-realm.json',
-  'infra/docker/keycloak/demo/pm-demo-realm.json',
-])('realm file %s', (file) => {
+describe.each([DEV_REALM, CLIENT_REALM, DEMO_REALM])('realm file %s', (file) => {
   const realm = JSON.parse(root(file)) as Realm;
 
   it('rotates refresh tokens and detects a spent one (D-02)', () => {
@@ -34,6 +43,66 @@ describe.each([
     const { attributes } = realm.clients.find((c) => c.clientId === 'pm-web') ?? {};
     expect(attributes?.['backchannel.logout.url']).toMatch(/(\/api\/auth\/backchannel-logout|\})$/);
     expect(attributes?.['backchannel.logout.session.required']).toBe('true');
+  });
+});
+
+const parsed = (file: string) => JSON.parse(root(file)) as Realm;
+
+/** What decides how strong a sign-in is (P-MFA). */
+const SECOND_FACTOR_SETTINGS = [
+  'authenticationFlows',
+  'authenticatorConfig',
+  'browserFlow',
+  'requiredActions',
+  'bruteForceProtected',
+  'failureFactor',
+  'resetPasswordAllowed',
+  'otpPolicyType',
+  'otpPolicyAlgorithm',
+  'otpPolicyDigits',
+  'otpPolicyPeriod',
+  'otpPolicyLookAheadWindow',
+  'otpPolicyCodeReusable',
+  'supportedLocales',
+  'loginTheme',
+  'clientScopeMappings',
+] as const;
+
+/** What a realm allows the client that resets factors, apart from its key. */
+const resetClient = (realm: Realm) => {
+  const client = realm.clients.find((c) => c.clientId === 'pm-identity-admin');
+  const roles = realm.users?.find((u) => u.username === 'service-account-pm-identity-admin');
+  return { ...client, secret: undefined, clientRoles: roles?.clientRoles };
+};
+
+describe.each([STORY_REALM, CLIENT_REALM])('the second factor in %s', (file) => {
+  const [dev, other] = [parsed(DEV_REALM), parsed(file)];
+
+  it.each(SECOND_FACTOR_SETTINGS)('is set up as in the dev realm: %s', (setting) => {
+    expect(dev[setting]).toBeDefined();
+    expect(other[setting]).toEqual(dev[setting]);
+  });
+
+  it('has the same reset client, which may manage users and nothing else', () => {
+    expect(resetClient(other)).toEqual(resetClient(dev));
+    expect(resetClient(other)).toMatchObject({
+      fullScopeAllowed: false,
+      standardFlowEnabled: false,
+      directAccessGrantsEnabled: false,
+      clientRoles: { 'realm-management': ['manage-users'] },
+    });
+  });
+});
+
+describe('the demo realm', () => {
+  // Demo people are shared: none may lock the others out by setting up a factor (L-080).
+  it('sets up no factor and has no reset client', () => {
+    const demo = parsed(DEMO_REALM);
+    const enabled = (demo.requiredActions ?? []).filter(({ enabled }) => enabled);
+
+    expect(enabled.map(({ alias }) => alias)).not.toContain('CONFIGURE_TOTP');
+    expect(enabled.map(({ alias }) => alias)).not.toContain('CONFIGURE_RECOVERY_AUTHN_CODES');
+    expect(demo.clients.map(({ clientId }) => clientId)).not.toContain('pm-identity-admin');
   });
 });
 

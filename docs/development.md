@@ -1212,6 +1212,12 @@ is mandatory outside the `local` profile and in production. Local examples:
 
 Plain `http` addresses are accepted only with `DEPLOYMENT_PROFILE=local`.
 
+To try a reset of a lost second factor ([runbook](runbooks/second-factor.md)), also set
+`IDENTITY_ADMIN_CLIENT_ID=pm-identity-admin` for the API, and for the worker the same with
+`IDENTITY_ADMIN_URL=http://localhost:8080`,
+`IDENTITY_ADMIN_ISSUER=http://localhost:8080/realms/pm-dev` and, as
+`IDENTITY_ADMIN_CLIENT_SECRET`, the development-only value in the realm file.
+
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
 | `pm-dev` | `pm-web` (confidential) | `dev.user` | `dev-only-password` |

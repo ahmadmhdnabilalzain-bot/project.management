@@ -390,7 +390,13 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
+      ]
     }
   ],
   "users": [
@@ -404,5 +410,16 @@
         ]
       }
     }
-  ]
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "pm-identity-admin",
+        "roles": [
+          "manage-users"
+        ]
+      }
+    ]
+  },
+  "adminEventsEnabled": true
 }

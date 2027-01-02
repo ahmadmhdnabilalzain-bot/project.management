@@ -165,6 +165,10 @@ spec:
         {{- if eq $component "worker" }}
         - port: {{ include "pm.storagePort" $ }}
           protocol: TCP
+        {{- if $.Values.identityAdmin.enabled }}
+        - port: {{ include "pm.urlPort" (include "pm.identityAdminUrl" $) }}
+          protocol: TCP
+        {{- end }}
         {{- if $.Values.documentMail.enabled }}
         - port: {{ $.Values.smtp.port }}
           protocol: TCP
