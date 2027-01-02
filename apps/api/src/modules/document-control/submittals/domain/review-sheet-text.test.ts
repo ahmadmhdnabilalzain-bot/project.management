@@ -39,8 +39,16 @@ describe('text of a review sheet', () => {
 });
 
 describe('the name of a delegate on a sheet', () => {
-  it('names both people when they fit', () => {
-    expect(actingName('Sara Nasser', 'Omar Haddad', 120)).toBe('Sara Nasser for Omar Haddad');
+  // The left-to-right marks: without them a line that starts in Arabic reads right to left.
+  const line = (first: string, second: string) => `\u200e${first}\u200e for ${second}`;
+
+  it.each([
+    ['two Latin names', 'Sara Nasser', 'Omar Haddad'],
+    ['two Arabic names', 'أحمد علي', 'محمد حسن'],
+    ['an Arabic delegate', 'أحمد علي', 'Omar Haddad'],
+    ['an Arabic principal', 'Sara Nasser', 'محمد حسن'],
+  ])('keeps the delegate first with %s', (_why, name, other) => {
+    expect(actingName(name, other, 120)).toBe(line(name, other));
   });
 
   it.each([
@@ -48,9 +56,10 @@ describe('the name of a delegate on a sheet', () => {
     ['the first long', 'a'.repeat(120), 'Omar'],
     ['the second long', 'Sara', 'b'.repeat(120)],
   ])('fits the limit and keeps both people with %s', (_why, name, other) => {
-    const line = actingName(name, other, 120);
+    const both = actingName(name, other, 120);
 
-    expect(line.length).toBeLessThanOrEqual(120);
-    expect(line).toMatch(new RegExp(`^${name.slice(0, 4)}.* for ${other.slice(0, 4)}`));
+    // The marks count within the limit.
+    expect(both.length).toBeLessThanOrEqual(120);
+    expect(both).toMatch(new RegExp(`^\\u200e${name.slice(0, 4)}.* for ${other.slice(0, 4)}`));
   });
 });

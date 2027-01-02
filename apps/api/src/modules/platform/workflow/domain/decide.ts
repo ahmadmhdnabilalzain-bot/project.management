@@ -4,7 +4,7 @@ import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.
 import { advanceAfterDecision } from './lifecycle.js';
 import { violatedRule } from './rules.js';
 import { entryFor, newRun } from './stage.js';
-import { announceNarrowedSiblings, strandsSibling } from './stranding.js';
+import { announceNarrowedSiblings, strandsSibling, takenByDecision } from './stranding.js';
 import {
   type EngineDeps,
   type StepState,
@@ -12,7 +12,7 @@ import {
   type WorkflowState,
   draft,
 } from './state.js';
-import { cancelTimers, resumeDueMoment } from './timers.js';
+import { cancelTimers, closeQuestion } from './timers.js';
 
 export interface DecideInput {
   readonly stepId: string;
@@ -123,7 +123,8 @@ export function assertDecisionAllowed(
       { ruleKey: rule },
     );
   }
-  if (strandsSibling(newRun(draft(current), definition, deps), existing, input.actorId)) {
+  const taken = takenByDecision(input.actorId, input.actingForId ?? null);
+  if (strandsSibling(newRun(draft(current), definition, deps), existing, taken)) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.wouldStrandStep,
       'Your decision would leave another step of this stage with nobody who may take it.',
@@ -169,13 +170,8 @@ export async function decideStep(
   step.decidedBy = input.actorId;
   step.decidedAt = deps.now;
   step.rowVersion += 1;
-  // An open question does not hold back the person who asked it: deciding closes it, and the
-  // record keeps the moment the decision was due.
-  const { sla } = entryFor(run, step.key).step;
-  if (step.awaitingSince !== null && sla !== undefined) {
-    resumeDueMoment(step, sla, deps);
-  }
-  step.awaitingSince = null;
+  // An open question does not hold back the person who asked it: deciding closes it.
+  closeQuestion(step, entryFor(run, step.key).step, deps);
   cancelTimers(state, step.id);
   const decisionId = deps.newId();
   state.decisions.push({
@@ -194,6 +190,7 @@ export async function decideStep(
   });
   run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });
   await advanceAfterDecision(run, step.stageIndex, 'user');
-  announceNarrowedSiblings(run, step.stageIndex, input.actorId);
+  const taken = takenByDecision(input.actorId, input.actingForId ?? null);
+  announceNarrowedSiblings(run, step.stageIndex, taken);
   return { state, effects: run.effects };
 }

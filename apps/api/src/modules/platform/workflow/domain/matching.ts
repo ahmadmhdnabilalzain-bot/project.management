@@ -9,21 +9,21 @@ export interface Waiting {
 }
 
 /**
- * Which of these sibling steps could all still be decided without `excluded`: one person each where
+ * Which of these sibling steps could all still be decided without the `excluded` people: one each where
  * the step asks for distinct actors (a maximum matching, earlier steps first), and any eligible
  * person otherwise. Returns the ids of the steps that are covered.
  */
 export function coverable(
   state: WorkflowState,
   waiting: readonly Waiting[],
-  excluded: string | null = null,
+  excluded: readonly string[] = [],
 ): ReadonlySet<string> {
   const covered = new Set<string>();
   const distinct: { readonly id: string; readonly users: readonly string[] }[] = [];
   for (const { entry, step } of waiting) {
     const users = eligibleOf(state, entry, step.candidates)
       .map((candidate) => candidate.userId)
-      .filter((userId) => !entry.step.distinctActors || userId !== excluded);
+      .filter((userId) => !entry.step.distinctActors || !excluded.includes(userId));
     if (entry.step.distinctActors) {
       distinct.push({ id: step.id, users: [...new Set(users)] });
     } else if (users.length > 0) {

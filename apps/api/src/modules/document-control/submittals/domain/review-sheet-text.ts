@@ -40,15 +40,21 @@ export function sheetLine(text: string | null | undefined, max: number): string 
 }
 
 /**
- * "A for B" on one line of at most `max`. When both do not fit, each is cut as little as leaves the
- * other its half, so that neither person drops off the document.
+ * A mark that is read as a left-to-right letter. The document takes the direction of a name from its
+ * first letter, so an Arabic delegate would turn "A for B" around and name B as the signer.
+ */
+const LTR_MARK = '\u200e';
+
+/**
+ * "A for B" on one line of at most `max`, in that order in any script. When both do not fit, each is
+ * cut as little as leaves the other its half, so that neither person drops off the document.
  */
 export function actingName(name: string, actingFor: string, max: number): string {
-  const joint = ' for ';
-  const room = max - joint.length;
+  const joint = `${LTR_MARK} for `;
+  const room = max - LTR_MARK.length - joint.length;
   const half = Math.floor(room / 2);
   const first = within(name, Math.max(half, room - actingFor.length));
-  return `${first}${joint}${within(actingFor, room - first.length)}`;
+  return `${LTR_MARK}${first}${joint}${within(actingFor, room - first.length)}`;
 }
 
 /** Text that keeps its line breaks; `undefined` when nothing shows. */

@@ -1,12 +1,15 @@
 import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import {
   grtAttachments,
   grtDocumentJobs,
   grtDocumentRenderJobs,
   organisations,
 } from '../../../platform/database/schema/index.js';
+import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ParticipationRepository } from '../../auth-session/index.js';
 import {
   flattenSteps,
   stepOutcomePermissions,
@@ -23,6 +26,7 @@ import {
   submittalClarificationAnswers,
   submittalReviewSteps,
 } from './submittal.schema.js';
+import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 
 export interface OpenedReviewStep {
   readonly tenantId: string;
@@ -85,9 +89,6 @@ function paired(
 
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
-import type { Permission } from '@pm/policy';
-import { ParticipationRepository } from '../../auth-session/index.js';
-import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 /** A company waits for a revision when one of its steps of it is open. */
 export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (
@@ -160,7 +161,9 @@ export class SubmittalReviewRepository {
         stepId: grtDocumentRenderJobs.causeStepId,
         template: grtDocumentRenderJobs.template,
         /** The uploaded file whose canonical copy the document is drawn on. */
-        sourceAttachmentId: grtDocumentJobs.attachmentId,
+        sourceAttachmentId: sql<
+          string | null
+        >`coalesce(${grtDocumentJobs.attachmentId}, ${grtConversionJobs.attachmentId})`,
         jobStatus: grtDocumentRenderJobs.status,
         jobId: grtDocumentRenderJobs.id,
         requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
@@ -183,6 +186,11 @@ export class SubmittalReviewRepository {
       .leftJoin(
         grtDocumentJobs,
         eq(grtDocumentJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
+      )
+      // The stamp of a drawing file is drawn on the PDF made of it.
+      .leftJoin(
+        grtConversionJobs,
+        eq(grtConversionJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
       )
       .where(
         and(

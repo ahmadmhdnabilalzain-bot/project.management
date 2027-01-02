@@ -81,7 +81,13 @@ async function seat(name: Person, org: string, role: string): Promise<void> {
   );
 }
 
-export async function startStory(): Promise<void> {
+/** Takes no argument: `beforeAll(startStory)` would pass it the suite's context. */
+export const startStory = (): Promise<void> => startStoryWith();
+
+export async function startStoryWith(
+  /** Providers a test stands in for. */
+  override?: Parameters<typeof startAuthApp>[4],
+): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
@@ -112,7 +118,7 @@ export async function startStory(): Promise<void> {
       publishedBy: randomUUID(),
     }),
   );
-  app = await startAuthApp({}, undefined, fixture.database);
+  app = await startAuthApp({}, undefined, fixture.database, [], override);
   for (const name of Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]) {
     await join(name, PEOPLE[name].org, PEOPLE[name].role);
   }
