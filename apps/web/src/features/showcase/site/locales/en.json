@@ -76,10 +76,8 @@
     "label": "Status"
   },
   "progress": {
-    "title": "Progress",
+    "title": "Progress by floor",
     "description": "Planned, actual and forecast progress, weighted from the activities of the programme.",
-    "curve": "Progress curve",
-    "caption": "Actual progress is {{actual}} against {{planned}} planned at {{asOf}}. The dotted line runs to the forecast finish on {{date}}.",
     "planned": "Planned",
     "actual": "Actual",
     "forecast": "Forecast",

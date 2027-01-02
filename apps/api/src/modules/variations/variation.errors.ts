@@ -17,6 +17,13 @@ const refuse = (code: Code, status: number, message: string) =>
 export const variationNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Variation not found.');
 export const variationForbidden = () =>
   refuse(PROBLEM_CODES.forbidden, 403, 'You may not do this.');
+/** A consultant reads no price, so does not end a priced proposal (L-086). */
+export const rejectionIsTheOwners = () =>
+  refuse(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only the owner rejects a priced variation. Send it back to the contractor, or pass it on.',
+  );
 export const staleVariation = () =>
   refuse(PROBLEM_CODES.staleVersion, 409, 'It has changed. Read it again and retry.');
 export const unknownLocation = () =>
