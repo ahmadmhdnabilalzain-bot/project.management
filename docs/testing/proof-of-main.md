@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 35 of the 174 slices of release 1.**
+**Proven: 36 of the 174 slices of release 1.**
 
-**Rows:** 37 passed, 0 failed, 25 not proven.
+**Rows:** 38 passed, 0 failed, 24 not proven.
 
 ## How the product is run
 
@@ -78,7 +78,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M03-3a | Two decisions signed after a sign-in, shown Valid to consultant and contractor. Refused to sign: contractor, client and site people (403), the host and the consultant's document controller (not found), a decision sent without a signature (SIGNATURE_REQUIRED), and the reviewer whose sign-in is older than 5 minutes (STEP_UP_REQUIRED); the submittal stays in review. Signature rows cannot be changed or deleted by the app, and an append-only rule stops the database owner | passed | 2b20d87c | yes |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` | yes |
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. With active weights both roll up to the work package (16 % claimed, 14 % certified) and the project (4 %, 3.5 %), as the weights give | passed | `2b20d87c` | yes |
-| M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date. On `2b20d87c` the planned curve of a package rises after the start date; weekly import, return and a revised baseline are still not walked | not proven | `2b20d87c` | - |
+| M04-3a | Through the routes, no screen: the project manager imports a programme file; the planner submits; the consultant's design manager returns it with a comment (refused without one, and to client and contractor); lock is refused before a no objection; resubmit, no objection on the hash shown, lock; client and resident engineer acknowledge; weights activate. A revised programme follows the same steps, needs a reason to lock, and the planned curve reads. Parties without the right find no plan. The weekly import is not part of this slice and was not walked | passed | 2b20d87c | yes |
 | M05-1a | Raised on a phone without a signal with two photos, kept on the device and sent when the signal returned; a draft survives a reload. Seen, dated, cleared, sent back, cleared again and confirmed; escalated; handed to another company. Each party opens it as its role allows; outsiders are told it is not found. English, and Arabic at 390. Open: F-10; a person without the right to see blockers reads "could not be loaded" on the record (corrected in #578) | passed | `2b20d87c` | yes |
 | M05-3a | No route or screen writes the responsibility rows; the blocker walk ran the resolver with none. Not proven | not proven | `6c61d5f` | - |
 | M06-1a | Contractor project manager changes the settings (others read only; a write by the site engineer is refused); site engineer types a weather day with its reason; the limit marks it; client and consultant read it in Arabic at 390; an outsider has no menu entry. The day is typed by hand: the weather feed is not set up | passed | `2b20d87c` | yes |
