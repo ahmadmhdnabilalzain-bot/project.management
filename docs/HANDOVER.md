@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 10:23 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 10:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,29 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 10:50 (it goes before the block of 10:23 and all below).**
+
+- **Proven: 51 of 174,** unchanged. W37 rehearsed package 5 as an upgrade with data: clean, and its stories pass. That is a rehearsal and counts only once it is walked on `main`.
+- **`main` `449da131`:** all 28 checks green.
+- **Package 5, #818, head `8c01e1148`:** 24 checks green, the first part of the API tests and the automatic reviewer are still at work, none failed. Passed on the leader's machine on this head: the demo part of the browser suite (21), parts 1 and 2 of the database tests (but for the DXF converter file of part 1, whose Python program is not installed there); parts 3 to 5 run. It still waits for the second look of W14 at #661, asked a third time at 10:45.
+- **After #818 is merged,** migrations 0129 to 0135 are fixed. #825 (W26, corrections of package 5: a repeated reset of the second factor, the signature on a review sheet, stamps) changed 0133; its column moves into a migration of its own first.
+- **Approved since 10:23, for package 6 or later:** #778 (at `78afdaa49`, now `30f5b7849` with the tests asked for), #785 (`e27aa728a`), #809 (`28d1127bf`, its migration after M21-3b), #679 (`c68b4ac9a`, by W15 and W1, after #348, with the decisions below). Once its small change is in: #817 (W9, two names missing in a list of the fitness tests).
+- **Sent back with the points:** #814 (W13: with two answers the client's "approved" hides the consultant's conditions), #790 (W18: a certificate renewed early stays under "ran out"; the board says "confirmed" after a serial number changed), #719 (`974f857d4`: retarget to `main`, keep only its two tests).
+- **Authors who merged `main` since 10:23:** #500, #505, #506, #537, #566, #591, #602, #608, #625, #636, #638, #643, #649, #652, #659, #674, #680, #689, #691, #692, #696, #705, #717, #718, #721, #724, #748, #765, #766, #768, #770, #775, #779, #783, #786, #791, #793, #808, #810, #811.
+- **Order of the meeting actions:** #500, then #692 (M23-7a), then #696 (M23-7b).
+- **New:** #822 (drafts of drawing marks, W6, follow-up of #818), #823 (partial search matches, W24), #824 (cutting a 3D model open and measuring, W8), #825, #826 (connecting the phone by scanning a code, W27), #827 (widget of the weekly minutes, W9). 260 are open.
+- **Reviews given out:** W15 #822, #689; W1 #825, #826; W17 #821; W19 #819; W9 #820, #795, #797, #801; W14 #661, #802, #815; W4 #786, #810; W2 #800; W13 #765; W10 #782, #605; W23 #551.
+- **Found by W19 in #809, built by W18 now:** the seal of a chat message must hold the id of its conversation, otherwise a whole history could be moved into another one unseen. The hourly anchor in the audit log and the key of the worker in the Helm chart are still missing, so the nightly check verifies nothing in production yet. No installation holds messages.
+- **No place:** W15. W7 has one again since 10:35.
+- **Trap:** branches made before package 5 show a first load of 200.4 KB. Do not correct it again; it comes with #818.
+
+**Decided on 2 January between 10:23 and 10:50:**
+
+- Chat: the nightly check reads messages through the auditor login and holds the key, both only inside the worker; no text of a message reaches a log, a notice or an error.
+- Hand-over of a leaving company: who owns a drawing afterwards may download its CAD file, whoever uploaded it. A company never approves a submittal it now owns: another consultant does, or the client side if there is none. The receiver may recall a review in progress of the company that left.
+- Submittals with the client's approval after the consultant's: the worse of the two answers counts.
+- Assistant: a few plain lists of levels may be hidden as if they were phone numbers; better too much than too little.
 
 **State on 2 January, 10:23 (it goes before the block of 09:49 and all below).**
 
