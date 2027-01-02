@@ -3,7 +3,6 @@ import { assertWhole } from './errors.js';
 import { fraction, toFils } from './money.js';
 import type { LeaveTier, PayRules } from './rules.js';
 
-const ELIGIBLE_AFTER_MONTHS = 6;
 const FULL_YEAR_MONTHS = 12;
 const HUNDREDTHS = 100;
 
@@ -32,8 +31,8 @@ function completedMonths(start: IsoDate, asOf: IsoDate): number {
 }
 
 /**
- * Annual leave earned from `start` to `asOf`, in hundredths of a day (design §6): nothing up to six
- * months, two days a month until one year, then the yearly days pro rata. Unpaid days do not count.
+ * Annual leave earned from `start` to `asOf`, in hundredths of a day (design §6): nothing for the first
+ * months, then days a month until one year, then the yearly days pro rata. Unpaid days do not count.
  */
 export function earnedLeaveHundredths(
   start: IsoDate,
@@ -42,7 +41,7 @@ export function earnedLeaveHundredths(
   rules: PayRules,
 ): number {
   assertWhole(unpaidDays, 'unpaidDays');
-  if (asOf <= addMonths(start, ELIGIBLE_AFTER_MONTHS)) return 0;
+  if (asOf <= addMonths(start, rules.leaveAccrualAfterMonths)) return 0;
   const months = completedMonths(start, asOf);
   if (months < FULL_YEAR_MONTHS) return months * rules.monthlyLeaveAccrualDays * HUNDREDTHS;
   const serviceDays = Math.max(0, dayNumber(asOf) - dayNumber(start) - unpaidDays);

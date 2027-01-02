@@ -1,9 +1,18 @@
+/** Which released rule pack a figure came from (ADR-0006). Stored with every calculation. */
+export interface RulePackPin {
+  readonly pack_id: string;
+  readonly version: string;
+  readonly content_hash: string;
+}
+
 /**
  * The statutory figures a calculation uses. This package holds none: the caller resolves them from
  * a rule pack (ADR-0006) and stores the pack's pin with the result. Every figure needs
  * professional review before it pays anyone.
  */
 export interface PayRules {
+  /** The packs these figures were read from. */
+  readonly rulePacks: readonly RulePackPin[];
   /** Normal daily minutes; a contract may set fewer, never more. */
   readonly normalDailyMinutes: number;
   readonly ramadanReductionMinutes: number;
@@ -20,6 +29,8 @@ export interface PayRules {
   readonly monthDays: number;
   readonly annualLeaveDays: number;
   readonly monthlyLeaveAccrualDays: number;
+  /** Nothing is earned until this many months of service have passed. */
+  readonly leaveAccrualAfterMonths: number;
   /** Paid share by day of sickness or maternity leave, in order. Days beyond the tiers get none. */
   readonly sickTiers: readonly LeaveTier[];
   readonly maternityTiers: readonly LeaveTier[];

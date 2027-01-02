@@ -2,6 +2,7 @@ import type { PayRules } from '../src/index.js';
 
 /** The candidate federal figures of spec 06 §7. Unverified: for tests only. */
 export const RULES: PayRules = {
+  rulePacks: [{ pack_id: 'test', version: '0.0.1', content_hash: 'sha256:test' }],
   normalDailyMinutes: 480,
   ramadanReductionMinutes: 120,
   overtimeDayBp: 12_500,
@@ -15,6 +16,7 @@ export const RULES: PayRules = {
   monthDays: 30,
   annualLeaveDays: 30,
   monthlyLeaveAccrualDays: 2,
+  leaveAccrualAfterMonths: 6,
   sickTiers: [
     { days: 15, paidBp: 10_000 },
     { days: 30, paidBp: 5000 },

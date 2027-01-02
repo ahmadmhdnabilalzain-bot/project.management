@@ -7,5 +7,6 @@ export * from './gratuity.js';
 export * from './leave.js';
 export * from './money.js';
 export * from './pay-line.js';
+export * from './rules-from-pack.js';
 export * from './rules.js';
 export * from './work-days.js';

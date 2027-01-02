@@ -1,7 +1,7 @@
 import { dayNumber, type IsoDate } from './dates.js';
 import { assertWhole, PayrollError } from './errors.js';
 import { fraction, toFils } from './money.js';
-import type { PayRules } from './rules.js';
+import type { PayRules, RulePackPin } from './rules.js';
 
 export interface GratuityInput {
   readonly startDate: IsoDate;
@@ -13,6 +13,8 @@ export interface GratuityInput {
 }
 
 export interface Gratuity {
+  /** Pins of the rule packs the figures came from. */
+  readonly rulePacks: readonly RulePackPin[];
   readonly serviceDays: number;
   /** Days of service that earn at the first and at the later rate. */
   readonly tier1ServiceDays: number;
@@ -46,6 +48,7 @@ export function gratuity(input: GratuityInput, rules: PayRules): Gratuity {
   );
   const cap = capMonths * input.lastBasicFils;
   return {
+    rulePacks: rules.rulePacks,
     serviceDays,
     tier1ServiceDays,
     tier2ServiceDays,
