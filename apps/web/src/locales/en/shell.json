@@ -31,6 +31,9 @@
     "rfis": "Requests for information",
     "variations": "Variations",
     "orgChart": "Organisation",
+    "responsibility": "Responsibilities",
+    "progress": "Progress",
+    "paymentClaims": "Payment claims",
     "setUp": "Set-up",
     "deviations": "Deviations"
   },
@@ -69,6 +72,9 @@
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "variations": "Changes to the contract, and where each one stands.",
     "orgChart": "Companies, seats and who holds them.",
+    "responsibility": "Who answers for each trade and work package.",
+    "progress": "Planned against real progress.",
+    "paymentClaims": "Where each payment claim stands, and how late it is.",
     "deviations": "Departures from the specification, and who accepted them."
   },
   "partyType": {

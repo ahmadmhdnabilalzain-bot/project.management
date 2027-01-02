@@ -161,6 +161,37 @@ describe('a submitted variation', () => {
   });
 });
 
+describe('a rejection', () => {
+  it('of a priced variation is not the consultant’s, who may still send it back', async () => {
+    const sent = await submitted();
+    expect(sent.hasCost).toBe(true);
+    const refusedByUs = await decide(who.consultantQs, sent.id, {
+      outcome: 'rejected',
+      comment: 'Not needed.',
+    });
+    expect(refusedByUs.statusCode, refusedByUs.body).toBe(403);
+    expect(await statusOf(sent.id)).toBe('under_assessment');
+    const returned = await decide(who.consultantQs, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Give the basis of the rate.',
+    });
+    expect(returned.statusCode, returned.body).toBe(200);
+    expect(await statusOf(sent.id)).toBe('returned');
+  });
+
+  it('is the owner’s once the consultant has agreed', async () => {
+    const sent = await assessed();
+    signing.accepts = true;
+    const answer = await decide(who.director, sent.id, {
+      outcome: 'rejected',
+      comment: 'Not this year.',
+      signed: true,
+    });
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(await statusOf(sent.id)).toBe('rejected');
+  });
+});
+
 describe('the owner’s step', () => {
   it('is refused without a signature, and with one that is not on record', async () => {
     const sent = await assessed();

@@ -295,7 +295,7 @@ describe('keeping the matrix', () => {
       f.as(main, (tx, viewer) =>
         service.retire(tx, viewer, row.id, { reason: 'Replaced', expectedRowVersion: 2 }),
       );
-    await expect(retire()).resolves.toMatchObject({ status: 'retired' });
+    await expect(retire()).resolves.toMatchObject({ status: 'retired', retiredReason: 'Replaced' });
     await expect(retire()).rejects.toMatchObject({ code: 'RESPONSIBILITY_ROW_RETIRED' });
     await expect(
       f.db.adminExec('delete from responsibility_rows where id = $1', [row.id]),
