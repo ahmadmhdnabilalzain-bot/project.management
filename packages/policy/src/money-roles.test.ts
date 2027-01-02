@@ -14,12 +14,17 @@ describe('money roles (RULINGS 32)', () => {
     expect(isMoneyRole(role)).toBe(true);
   });
 
-  it.each(['site_engineer', 'foreman', 'timekeeper_hr', 'qa_qc_engineer', 'inspector'] as const)(
-    '%s does not',
-    (role) => {
-      expect(isMoneyRole(role)).toBe(false);
-    },
-  );
+  it.each([
+    'site_engineer',
+    'foreman',
+    'timekeeper_hr',
+    'qa_qc_engineer',
+    'inspector',
+    // Reads the items and quantities of a bill, and none of its prices.
+    'developer_representative',
+  ] as const)('%s does not', (role) => {
+    expect(isMoneyRole(role)).toBe(false);
+  });
 
   it('answers for every role of the list', () => {
     expect(ROLE_IDS.filter((role) => isMoneyRole(role)).length).toBeGreaterThan(5);
