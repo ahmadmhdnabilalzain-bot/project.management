@@ -17,6 +17,13 @@ export const sampleClosed = () =>
 export const sampleLogFull = () =>
   new DomainError(PROBLEM_CODES.recordStateInvalid, 422, 'The sample log is full.');
 
+export const sampleDetailsMissing = () =>
+  new DomainError(
+    PROBLEM_CODES.recordStateInvalid,
+    422,
+    'Save the sample details before you record where the sample was handed in.',
+  );
+
 export const badSampleReference = (path: string, what: string) =>
   new DomainError(PROBLEM_CODES.referenceInvalid, 422, `The ${what} is not valid here.`, {
     fieldErrors: [{ path, message: `The ${what} is not valid here.` }],
