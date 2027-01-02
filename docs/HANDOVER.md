@@ -376,7 +376,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
-**State on 2 January, 12:21 (it goes before the block of 12:21 and all below).**
+**State on 2 January, 12:21, second update (it goes before the first one of 12:21 and all below).**
 
 - **Proven: 56 of 174** (#528, `804ba32a5`, package 5 walked on `main`). New: P-MFA (second factor), M18-3a (filling in and submitting a form) and L61-SITE (inspections of the consultant). The last two were walked through the server only; their screens come with #544. Also passed: notes on drawings, a blocker raised without signal, and the upgrade of an installation with data to package 5 (205 to 222 tables, no row lost).
   - Failed: M03-5a (nobody can create a company stamp; #852, in package 6), M04-6b (#820, in package 6), M11-7b (W5).
@@ -384,13 +384,13 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
   - The upgrade runbook does not say that the lists must be filled again and the second factor set up. W27 corrects it.
 - **Package 6, #860, `3b04367de`:** four checks green, the others run or wait, none failed. The browser suite and all database tests run on the leader's machine; the first browser part passed.
 - **Package 7, on the leader's machine:** #851, #805, #822, #871, #873, #842. #870 was read and waits for #692; #843 and #858 wait for their reviews.
-- **Approved since 12:21:** #605 (`381a646dd`), #842 (`d6a408459`), #840 (`cc933101f`, after the pull requests it stands on), #850 (inside #628), #836 (W28, one rollback note to correct).
+- **Approved since the first update:** #605 (`381a646dd`), #842 (`d6a408459`), #840 (`cc933101f`, after the pull requests it stands on), #850 (inside #628), #836 (W28, one rollback note to correct).
 - **Ready:** #679 (`18f903345`, hand-over, whole API suite passes; W20 adds the name of the sender), the payroll stack on package 6 (#764 `ce4c2986c`, #804 `07c3b3c75`, #833 `e4d9c193f`, #857 `4198845df`).
 - **Given out:** W27 review of #867, the language of the sign-in pages, the warning "telemetry scrubbing failed"; W25 reviews of #865 and #861, the hints onto package 6; W16 a walk of the payroll story, then the payslip; W20 a screen to remove a company; W26 review of #862.
 - **New:** #866 (a submit without an activity names the field), #867 (Ogg voice notes), #868 (the reason of a cancelled inspection is kept), #875 (the contractor values its bill into a payment certificate). 289 are open.
 - **No place:** W1.
 
-**Decided on 2 January between 12:21 and 12:21:**
+**Decided on 2 January after the first update of 12:21:**
 
 - Hand-over of a leaving company: a record keeps the company and the person that sent it; a second line names who holds it since the hand-over.
 - Inspections: the inspecting company reads why a request was cancelled, the client does not (#868).
