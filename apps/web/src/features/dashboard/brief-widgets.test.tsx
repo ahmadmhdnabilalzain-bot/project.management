@@ -138,8 +138,13 @@ describe('the claim status card', () => {
     expect(card.getByText(/With Keystone/)).toBeVisible();
     expect(card.getByText('3 days late')).toBeVisible();
     expect(card.queryByText(/AED|\d,\d{3}/)).not.toBeInTheDocument();
-    // The claims have no screen yet, so nothing is offered that would lead nowhere.
-    expect(card.queryByRole('link')).not.toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Claim 7, ORD-1' })).toHaveAttribute(
+      'href',
+      `${AT}/payment-claims/${id(4)}`,
+    );
+    expect(
+      card.getByRole('link', { name: 'Open the register: Payment claim status' }),
+    ).toHaveAttribute('href', `${AT}/payment-claims`);
   });
 });
 

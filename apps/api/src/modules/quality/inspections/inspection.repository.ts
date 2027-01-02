@@ -16,9 +16,9 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import {
   childWords,
   referenceWords,
-  SEARCH_LIMITS,
   type SearchMatch,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
 import type { InspectionReach } from './inspection.access.js';
@@ -100,7 +100,8 @@ export class InspectionRepository {
     reach: InspectionReach,
     match: SearchMatch,
   ): Promise<readonly string[]> {
-    const { id, ref, ownerOrgId, counterpartOrgId, status, createdAt } = inspectionRequests;
+    const { id, ref, ownerOrgId, counterpartOrgId, status, createdAt, updatedAt } =
+      inspectionRequests;
     const words = match(
       ref,
       storedWords(inspectionRequests),
@@ -120,8 +121,15 @@ export class InspectionRepository {
           reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
         ),
       )
-      .orderBy(desc(createdAt))
-      .limit(SEARCH_LIMITS.candidatesPerKind);
+      // Last change first. A reader of the status alone is told no sign of later work.
+      .orderBy(
+        desc(
+          reach.clientSide
+            ? sql`case when ${readsWords} then ${updatedAt} else ${createdAt} end`
+            : updatedAt,
+        ),
+      )
+      .limit(SEARCH_LIMITS.candidatesReadPerKind);
     return rows.map((row) => row.id);
   }
 
