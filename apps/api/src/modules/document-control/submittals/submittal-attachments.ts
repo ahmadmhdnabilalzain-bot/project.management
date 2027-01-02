@@ -4,10 +4,17 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import type { Database } from '../../../platform/database/database.js';
-import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database/schema/index.js';
+import {
+  grtAttachments,
+  grtDocumentRenderJobs,
+  locationNodes,
+  submittalFiles,
+} from '../../../platform/database/schema/index.js';
+import { DXF_CONTENT_TYPE } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { consultantReviewersOf } from './submittal-cad-readers.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
@@ -64,6 +71,25 @@ async function locationPathOf(tx: TenantTransaction, nodeId: string | null) {
   return node?.path ?? null;
 }
 
+/** True for a drawing under review, uploaded as CAD, that this company reads only as its PDF. */
+async function isCadKeptFrom(tx: TenantTransaction, fileId: string, orgId: string) {
+  const [anothers] = await tx
+    .select({ revisionId: submittalFiles.submittalRevisionId })
+    .from(grtAttachments)
+    .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
+    .where(
+      and(
+        eq(grtAttachments.id, fileId),
+        eq(grtAttachments.declaredContentType, DXF_CONTENT_TYPE),
+        eq(submittalFiles.role, 'primary'),
+        ne(grtAttachments.uploadedOrgId, orgId),
+      ),
+    );
+  if (anothers === undefined) return false;
+  const consultants = await consultantReviewersOf(tx, [anothers.revisionId]);
+  return !(consultants.get(anothers.revisionId) ?? []).includes(orgId);
+}
+
 /**
  * Files on a submittal revision (spec 02 R-24). The record type is the revision, so each round
  * keeps its own files and a company reads only those of a revision it was granted. Only the owning
@@ -77,6 +103,7 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     parentWritePermission: 'submittal:edit',
     // What is reviewed, stamped and signed is the copy, not the upload (RULINGS §19).
     canonicalCopy: true,
+    drawingConversion: true,
     resolve: async ({ tenantId, projectId, partyOrgId }: RecordScope, revisionId) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
@@ -101,6 +128,7 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
       if (partyOrgId === undefined) return false;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        if (await isCadKeptFrom(tx, fileId, partyOrgId)) return false;
         const [sheet] = await tx
           .select({
             stepKey: submittalReviewSteps.stepKey,
