@@ -5,35 +5,21 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Database } from '../src/platform/database/database.js';
-import { seatsOn, type Person } from './support/seats.js';
-import { startWorkflowPostgres } from './support/workflow-postgres.js';
+import {
+  BILL,
+  COMMENT,
+  CONTRACT,
+  ITEM,
+  PROJECT,
+  REVISION,
+  startBoqReviewWorld,
+  TENANT,
+} from './support/boq-review-world.js';
+import type { Person } from './support/seats.js';
 
-const TENANT = randomUUID();
-const PROJECT = randomUUID();
-const CONTRACT = randomUUID();
-const BILL = randomUUID();
-const REVISION = randomUUID();
-const ITEM = randomUUID();
-const COMMENT = randomUUID();
-
-let fixture: Awaited<ReturnType<typeof startWorkflowPostgres>>;
-let database: Database;
-/** `owner` is the contractor whose bill it is; all but `outsider` are on the contract or granted. */
-let who: Record<'owner' | 'employer' | 'consultant' | 'outsider', Person>;
-
-const admin = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
-
-const as = (person: Person, statement: SQL) =>
-  database.withScope(
-    {
-      tenantId: TENANT,
-      projectId: PROJECT,
-      participantId: person.participantId,
-      partyOrgId: person.organisationId,
-    },
-    async (tx) => (await tx.execute(statement)).rows,
-  );
+let world: Awaited<ReturnType<typeof startBoqReviewWorld>>;
+let who: typeof world.who;
+const as = (person: Person, statement: SQL) => world.as(person, statement);
 
 const refusal = async (attempt: Promise<unknown>): Promise<string> => {
   const error = await attempt.then(
@@ -53,126 +39,19 @@ const moveTo = (status: string) =>
 
 /** The submit of a revision: its prices are frozen and it leaves draft, in one transaction. */
 const submit = (person: Person, price: SQL = agreedPrice()) =>
-  database.withScope(
-    {
-      tenantId: TENANT,
-      projectId: PROJECT,
-      participantId: person.participantId,
-      partyOrgId: person.organisationId,
-    },
-    async (tx) => {
-      await tx.execute(price);
-      await tx.execute(moveTo('submitted'));
-    },
-  );
+  world.inScope(person, async (tx) => {
+    await tx.execute(price);
+    await tx.execute(moveTo('submitted'));
+  });
 
 beforeAll(async () => {
-  fixture = await startWorkflowPostgres();
-  database = fixture.createAppDatabase(2);
-  await admin(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
-  await admin(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
-    PROJECT,
-    TENANT,
-  ]);
-  const people = seatsOn(admin, TENANT);
-  who = {
-    owner: await people.seat(PROJECT),
-    employer: await people.seat(PROJECT),
-    consultant: await people.seat(PROJECT),
-    outsider: await people.seat(PROJECT),
-  };
-  // Only a developer opens a contract with no parent.
-  await admin(`update organisations set party_types = array['developer'] where id = $1`, [
-    who.employer.organisationId,
-  ]);
-  await admin(`update participants set party_type = 'developer' where id = $1`, [
-    who.employer.participantId,
-  ]);
-  await seedContract();
-  await seedBill();
-  await admin(
-    `insert into boq_revision (id, tenant_id, project_id, bill_id, revision_no)
-     values ($1, $2, $3, $4, 1)`,
-    [REVISION, TENANT, PROJECT, BILL],
-  );
-  await admin(
-    `insert into boq_item (id, tenant_id, project_id, bill_id, revision_id, sort_no, item_no,
-                           description_en, unit, quantity, kind, lineage_id)
-     values ($1, $2, $3, $4, $5, 1, 'A.1', 'Blinding', 'm3', 10, 'measured', $1)`,
-    [ITEM, TENANT, PROJECT, BILL, REVISION],
-  );
-  await admin(
-    `insert into boq_item_price (item_id, tenant_id, project_id, bill_id, owner_org_id, currency,
-                                 rate_minor, updated_by)
-     values ($1, $2, $3, $4, $5, 'AED', 38500, $6)`,
-    [ITEM, TENANT, PROJECT, BILL, who.owner.organisationId, who.owner.userId],
-  );
+  world = await startBoqReviewWorld();
+  who = world.who;
 }, 180_000);
 
 afterAll(async () => {
-  await fixture.stop();
+  await world.stop();
 });
-
-async function seedContract(): Promise<void> {
-  const client = await fixture.adminPool.connect();
-  try {
-    await client.query('begin');
-    await client.query(
-      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
-              set_config('app.participant_id', $3, true)`,
-      [TENANT, PROJECT, who.employer.participantId],
-    );
-    await client.query(
-      `insert into contract (id, tenant_id, project_id, kind, reference) values ($1, $2, $3, 'main', 'C-1')`,
-      [CONTRACT, TENANT, PROJECT],
-    );
-    for (const [person, role] of [
-      [who.employer, 'employer'],
-      [who.owner, 'contractor'],
-      [who.consultant, 'engineer'],
-    ] as const) {
-      await client.query(
-        `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
-         values ($1, $2, $3, $4, $5)`,
-        [TENANT, PROJECT, CONTRACT, person.participantId, role],
-      );
-    }
-    await client.query('commit');
-  } finally {
-    client.release();
-  }
-}
-
-/** One transaction: a bill without its originator grant is refused at commit. */
-async function seedBill(): Promise<void> {
-  const client = await fixture.adminPool.connect();
-  try {
-    await client.query('begin');
-    await client.query(
-      `insert into boq_bill (id, tenant_id, project_id, owner_org_id, contract_id, title, created_by)
-       values ($1, $2, $3, $4, $5, 'Bill', $6)`,
-      [BILL, TENANT, PROJECT, who.owner.organisationId, CONTRACT, who.owner.userId],
-    );
-    for (const person of [who.owner, who.employer, who.consultant]) {
-      await client.query(
-        `insert into record_party_grant
-           (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
-         values ($1, $2, 'boq_bill', $3, $4, $5, $6)`,
-        [
-          TENANT,
-          PROJECT,
-          BILL,
-          person.organisationId,
-          person === who.owner ? 'originator' : 'copy',
-          who.owner.organisationId,
-        ],
-      );
-    }
-    await client.query('commit');
-  } finally {
-    client.release();
-  }
-}
 
 describe('a frozen price', () => {
   it('is written only as part of sending the revision', async () => {
@@ -189,8 +68,8 @@ describe('a frozen price', () => {
   });
 
   it('is not written by the employer, who may only read it', async () => {
-    // The employer cannot read the working price it would have to repeat.
-    expect(await refusal(as(who.employer, agreedPrice()))).toContain('the working price');
+    // A draft is not the employer's to read, and so not to freeze from.
+    expect(await refusal(as(who.employer, agreedPrice()))).toContain('only a draft');
   });
 
   it('is written by the company that owns the bill when it sends the revision', async () => {
@@ -293,6 +172,13 @@ describe('a revision that was sent', () => {
     }
   });
 
+  it('keeps the contract it was sent under, also for the company that owns the bill', async () => {
+    for (const person of [who.owner, who.consultant]) {
+      const detach = sql`update boq_bill set contract_id = null where id = ${BILL}`;
+      expect(await refusal(as(person, detach))).toContain('the contract of a bill stands');
+    }
+  });
+
   it('is approved by the employer of the contract', async () => {
     expect(await as(who.employer, moveTo('approved'))).toHaveLength(1);
   });
@@ -304,5 +190,42 @@ describe('a revision that was sent', () => {
     expect(await refusal(as(who.consultant, open('draft')))).toContain('opened as a draft');
     expect(await refusal(as(who.owner, open('approved')))).toContain('opened as a draft');
     await as(who.owner, open('draft'));
+  });
+
+  it('shows the consultant what was sent and never the draft being worked on', async () => {
+    const numbers = sql`select revision_no from boq_revision order by revision_no`;
+    expect(await as(who.consultant, numbers)).toEqual([{ revision_no: 1 }]);
+    expect(await as(who.owner, numbers)).toEqual([{ revision_no: 1 }, { revision_no: 2 }]);
+    const [draft] = await as(who.owner, sql`select id from boq_revision where revision_no = 2`);
+    await as(
+      who.owner,
+      sql`insert into boq_item (id, tenant_id, project_id, bill_id, revision_id, sort_no, item_no,
+             description_en, unit, quantity, kind, lineage_id)
+          values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${BILL}, ${draft?.['id']}, 1, 'B.1',
+                  'Not yet sent', 'm3', 1, 'measured', ${randomUUID()})`,
+    );
+    const items = sql`select item_no from boq_item order by item_no`;
+    expect(await as(who.consultant, items)).toEqual([{ item_no: 'A.1' }]);
+    expect(await as(who.owner, items)).toHaveLength(2);
+  });
+
+  it('is waited for: a change made while it is being sent is refused', async () => {
+    const [draft] = await as(who.owner, sql`select id from boq_revision where revision_no = 2`);
+    const revisionId = String(draft?.['id']);
+    const moved = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<undefined>();
+    const sending = world.inScope(who.owner, async (tx) => {
+      await tx.execute(sql`update boq_revision set status = 'submitted' where id = ${revisionId}`);
+      moved.resolve(undefined);
+      await release.promise;
+    });
+    await moved.promise;
+    const change = refusal(
+      as(who.owner, sql`update boq_item set quantity = 2 where revision_id = ${revisionId}`),
+    );
+    await world.blockedStatements(1);
+    release.resolve(undefined);
+    await sending;
+    expect(await change).toContain('only a draft revision');
   });
 });

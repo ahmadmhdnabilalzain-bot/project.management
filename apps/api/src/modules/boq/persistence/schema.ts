@@ -76,6 +76,28 @@ export const boqBill = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * A draft is its owner's alone, though a reviewer's grant covers the whole bill. The trigger
+ * `boq_revision_moves` keeps the column: the owner while the revision is a draft, else nothing.
+ */
+const draftIsOwnersOnly = pgPolicy('boq_draft_private', {
+  as: 'restrictive',
+  for: 'select',
+  to: 'pm_app',
+  using: sql`coalesce(private_to_org_id, ${currentPartyOrgId}) = ${currentPartyOrgId}`,
+});
+
+/** A part of a revision is read only by who reads the revision. */
+const withItsRevision = (name: 'boq_section' | 'boq_item') =>
+  pgPolicy('boq_with_revision', {
+    as: 'restrictive',
+    for: 'select',
+    to: 'pm_app',
+    using: sql.raw(
+      `exists (select 1 from boq_revision r where r.tenant_id = ${name}.tenant_id and r.id = ${name}.revision_id)`,
+    ),
+  });
+
 const billPart = {
   id: uuid('id').primaryKey(),
   tenantId: tenantIdColumn(),
@@ -99,6 +121,7 @@ export const boqRevision = pgTable(
     ...billPart,
     revisionNo: integer('revision_no').notNull(),
     status: text('status').notNull().default('draft'),
+    privateToOrgId: uuid('private_to_org_id'),
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
@@ -110,6 +133,7 @@ export const boqRevision = pgTable(
     ofBill('boq_revision_bill_fk', table),
     check('boq_revision_no_positive', sql`${table.revisionNo} >= 1`),
     check('boq_revision_status_valid', inList(table.status, BOQ_REVISION_STATUSES)),
+    draftIsOwnersOnly,
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();
@@ -159,6 +183,7 @@ export const boqSection = pgTable(
       'boq_section_text_length',
       sql`length(${table.code}) <= 40 and length(${table.title}) <= 2000`,
     ),
+    withItsRevision('boq_section'),
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();
@@ -205,6 +230,7 @@ export const boqItem = pgTable(
       sql`length(${table.itemNo}) between 1 and 40 and length(${table.unit}) between 1 and 20 and length(${table.descriptionEn}) <= 2000 and length(${table.descriptionAr}) <= 2000`,
     ),
     check('boq_item_described', sql`${table.descriptionEn} <> '' or ${table.descriptionAr} <> ''`),
+    withItsRevision('boq_item'),
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();

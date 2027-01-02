@@ -147,7 +147,7 @@ DECLARE
   part record;
 BEGIN
   IF TG_OP = 'DELETE' THEN part := OLD; ELSE part := NEW; END IF;
-  IF (SELECT status FROM boq_revision WHERE tenant_id = part.tenant_id AND id = part.revision_id) IS DISTINCT FROM 'draft' THEN
+  IF (SELECT status FROM boq_revision WHERE tenant_id = part.tenant_id AND id = part.revision_id FOR SHARE) IS DISTINCT FROM 'draft' THEN
     RAISE EXCEPTION 'only a draft revision of a bill changes' USING ERRCODE = 'check_violation';
   END IF;
   RETURN part;
@@ -156,6 +156,11 @@ CREATE TRIGGER "boq_item_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "boq_i
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
 CREATE TRIGGER "boq_section_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "boq_section"
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
+ALTER TABLE "boq_revision" ADD COLUMN "private_to_org_id" uuid;--> statement-breakpoint
+UPDATE "boq_revision" r SET "private_to_org_id" = b."owner_org_id" FROM "boq_bill" b WHERE b."tenant_id" = r."tenant_id" AND b."id" = r."bill_id" AND r."status" = 'draft';--> statement-breakpoint
+CREATE POLICY "boq_draft_private" ON "boq_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (coalesce(private_to_org_id, nullif(current_setting('app.party_org_id', true), '')::uuid) = nullif(current_setting('app.party_org_id', true), '')::uuid);
+CREATE POLICY "boq_with_revision" ON "boq_section" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from boq_revision r where r.tenant_id = boq_section.tenant_id and r.id = boq_section.revision_id));--> statement-breakpoint
+CREATE POLICY "boq_with_revision" ON "boq_item" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from boq_revision r where r.tenant_id = boq_item.tenant_id and r.id = boq_item.revision_id));--> statement-breakpoint
 -- A revision is opened as a draft by the company that owns the bill and never becomes one again.
 -- That company sends it; the employer or the engineer of the contract returns it; only the employer
 -- approves it. Row security decides who reaches the row, this decides what each may make of it.
@@ -171,8 +176,10 @@ BEGIN
     IF NEW.status <> 'draft' OR (caller IS NOT NULL AND caller IS DISTINCT FROM bill.owner_org_id) THEN
       RAISE EXCEPTION 'a revision is opened as a draft by the company that owns the bill' USING ERRCODE = 'check_violation';
     END IF;
+    NEW.private_to_org_id := bill.owner_org_id;
     RETURN NEW;
   END IF;
+  NEW.private_to_org_id := CASE WHEN NEW.status = 'draft' THEN bill.owner_org_id END;
   IF NEW.status = OLD.status THEN RETURN NEW; END IF;
   SELECT coalesce(array_agg(role), '{}') INTO roles FROM contract_party
    WHERE tenant_id = NEW.tenant_id AND contract_id = bill.contract_id AND participant_id = seat;
@@ -184,13 +191,13 @@ BEGIN
   THEN RETURN NEW; END IF;
   RAISE EXCEPTION 'this revision does not move from % to % for this company', OLD.status, NEW.status USING ERRCODE = 'check_violation';
 END $$;--> statement-breakpoint
-CREATE TRIGGER "boq_revision_moves" BEFORE INSERT OR UPDATE OF "status" ON "boq_revision"
+CREATE TRIGGER "boq_revision_moves" BEFORE INSERT OR UPDATE ON "boq_revision"
 FOR EACH ROW EXECUTE FUNCTION "boq_revision_moves"();--> statement-breakpoint
 -- A frozen price is the working price of an item of a draft, and it stays only if that draft is
 -- sent in the same transaction: otherwise it could be written early and left behind.
 CREATE FUNCTION "boq_agreed_price_of_draft"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF (SELECT status FROM boq_revision WHERE tenant_id = NEW.tenant_id AND id = NEW.revision_id) IS DISTINCT FROM 'draft' THEN
+  IF (SELECT status FROM boq_revision WHERE tenant_id = NEW.tenant_id AND id = NEW.revision_id FOR SHARE) IS DISTINCT FROM 'draft' THEN
     RAISE EXCEPTION 'prices are frozen from only a draft revision' USING ERRCODE = 'check_violation';
   END IF;
   IF NOT EXISTS (
@@ -213,6 +220,19 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE CONSTRAINT TRIGGER "boq_agreed_price_sent" AFTER INSERT ON "boq_agreed_price"
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "boq_agreed_price_sent"();--> statement-breakpoint
+-- The contract says who reads the prices and who approves, so it stands once anything was sent.
+CREATE FUNCTION "boq_bill_contract_stands"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NEW.contract_id IS NOT DISTINCT FROM OLD.contract_id THEN RETURN NEW; END IF;
+  IF nullif(current_setting('app.party_org_id', true), '')::uuid IS DISTINCT FROM OLD.owner_org_id
+    OR EXISTS (SELECT 1 FROM boq_revision r WHERE r.tenant_id = OLD.tenant_id AND r.bill_id = OLD.id AND r.status <> 'draft')
+  THEN
+    RAISE EXCEPTION 'the contract of a bill stands once a revision was sent' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;--> statement-breakpoint
+CREATE TRIGGER "boq_bill_contract_stands" BEFORE UPDATE OF "contract_id" ON "boq_bill"
+FOR EACH ROW EXECUTE FUNCTION "boq_bill_contract_stands"();--> statement-breakpoint
 -- A comment is raised in the caller's own company's name. The company that owns the bill answers
 -- it; the company that raised it accepts the answer or sends it back. A closed one stays closed.
 CREATE FUNCTION "boq_comment_turns"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
