@@ -26,6 +26,16 @@ export const routeEntry: readonly RouteEntry[] = [
     async () => (await import('./papers-route.lazy')).lazyRoute,
   ),
   entry(
+    'company-pro-cases',
+    '/company/pro-cases',
+    async () => (await import('./cases-route.lazy')).lazyRoute,
+  ),
+  entry(
+    'company-pro-case',
+    '/company/pro-cases/$caseId',
+    async () => (await import('./case-route.lazy')).lazyRoute,
+  ),
+  entry(
     'company-expiry',
     '/company/expiry',
     async () => (await import('./expiry-route.lazy')).lazyRoute,

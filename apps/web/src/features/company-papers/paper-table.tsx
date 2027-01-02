@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, DataTable, ErrorState } from '../../components/ui';
 import { companyDatedState, paperState, STATE_TONE } from './paper-state';
-import type { Paper, PaperOwner, usePaperChanges } from './queries';
+import { useCompany, type Paper, type PaperOwner, type usePaperChanges } from './queries';
 import { ScanDialog } from './scan-dialog';
+import { SendToProDialog } from './send-to-pro';
 import { usePaperWords } from './words';
 
 const numberOf = (paper: Paper) =>
@@ -35,6 +36,14 @@ export function PaperTable({
   // By id, so that the dialog follows the paper as the list is read again.
   const [filesOf, setFilesOf] = useState<string>();
   const filed = papers.find((paper) => paper.id === filesOf);
+  const { may } = useCompany();
+  const [sending, setSending] = useState<Paper>();
+  const [isSent, setSent] = useState(false);
+  /** Health papers stay with HR: the PRO holds no health permission. */
+  const maySend = (paper: Paper) =>
+    may('pro_case:create') &&
+    paper.state === 'submitted' &&
+    words.types.find((each) => each.id === paper.documentTypeId)?.health === false;
 
   /** The date a paper expires and what that makes it; no state while its type is unread. */
   const standing = (paper: Paper) => {
@@ -142,6 +151,19 @@ export function PaperTable({
                       {t('paper.renew')}
                     </Button>
                   )}
+                  {maySend(paper) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={t('paper.sendNamed', { type })}
+                      onClick={() => {
+                        setSent(false);
+                        setSending(paper);
+                      }}
+                    >
+                      {t('paper.send')}
+                    </Button>
+                  )}
                 </span>
               );
             },
@@ -150,8 +172,10 @@ export function PaperTable({
       />
       {filed && (
         <ScanDialog
-          owner={owner}
-          paper={filed}
+          source={owner}
+          documentId={filed.id}
+          typeName={words.typeName(filed.documentTypeId)}
+          isCurrent={filed.state === 'draft' || filed.state === 'submitted'}
           mayAdd={mayCreate}
           mayRemove={mayEdit}
           onClose={() => {
@@ -159,6 +183,20 @@ export function PaperTable({
           }}
         />
       )}
+      {sending && (
+        <SendToProDialog
+          owner={owner}
+          paper={sending}
+          typeName={words.typeName(sending.documentTypeId)}
+          onSent={() => {
+            setSent(true);
+          }}
+          onClose={() => {
+            setSending(undefined);
+          }}
+        />
+      )}
+      {isSent && <p role="status">{t('cases.sent')}</p>}
       {changes.submit.error !== null && (
         <ErrorState
           title={t('failed')}

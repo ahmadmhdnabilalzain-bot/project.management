@@ -44,6 +44,36 @@ export const PRO_CASE_COMMANDS = [
 ] as const;
 export type ProCaseCommand = (typeof PRO_CASE_COMMANDS)[number];
 
+export const LIVE_PRO_CASE_STATUSES = [
+  'open',
+  'in_progress',
+  'submitted_to_authority',
+  'blocked',
+] as const satisfies readonly ProCaseStatus[];
+
+export interface ProCaseMove {
+  /** Who may: the PRO working the case, or the company's people who asked for it. */
+  readonly by: 'pro' | 'company';
+  readonly from: readonly ProCaseStatus[];
+  readonly to: ProCaseStatus;
+  readonly needsNote?: true;
+}
+
+/** Which move is allowed from which state: the server enforces it, the screens offer it. */
+export const PRO_CASE_MOVES: Readonly<Record<ProCaseCommand, ProCaseMove>> = {
+  start: { by: 'pro', from: ['open'], to: 'in_progress' },
+  'submit-to-authority': { by: 'pro', from: ['in_progress'], to: 'submitted_to_authority' },
+  block: {
+    by: 'pro',
+    from: ['open', 'in_progress', 'submitted_to_authority'],
+    to: 'blocked',
+    needsNote: true,
+  },
+  resume: { by: 'pro', from: ['blocked'], to: 'in_progress' },
+  complete: { by: 'pro', from: ['in_progress', 'submitted_to_authority'], to: 'completed' },
+  cancel: { by: 'company', from: LIVE_PRO_CASE_STATUSES, to: 'cancelled', needsNote: true },
+};
+
 /** `note` is free text of the company: never an identity number. */
 const note = z.string().trim().min(1).max(1000);
 
