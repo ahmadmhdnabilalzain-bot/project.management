@@ -16,7 +16,11 @@ that an upgrade must keep.
 4. Run the database role script, then the migrations: the release's own first, then the client
    copy's. Never the migrations before the script.
 5. Start Keycloak, the API, the relay, the worker and the web with the new images, still behind the
-   maintenance page.
+   maintenance page. Then fill the installation's lists again, so that what the release ships (a new
+   site form, for one) is there: see [Fill the lists](first-administrator.md#fill-the-lists).
+   If the release changed the sign-in realm, copy the change by hand, because importing a realm
+   again does not change one that exists. For the second factor, see
+   [second-factor.md](second-factor.md).
 6. Smoke test: health, version, sign-in, one read in each enabled module, and that one company
    cannot read another's records. Open one record that existed before the upgrade.
 7. Remove the maintenance page. Record the client, the version, the time and the result.

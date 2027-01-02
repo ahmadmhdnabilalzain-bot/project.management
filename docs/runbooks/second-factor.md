@@ -61,6 +61,8 @@ A realm that already exists does not change by importing again. Copy from the fi
 5. The client `pm-identity-admin`, and the role `manage-users` of `realm-management` in **both**
    places: on its service account, and in its scope mappings (the client has "full scope" off).
    With either missing, every reset ends as `RESET_PROVIDER_REFUSED`.
+6. The realm attribute `acr.loa.map`, and `adminEventsEnabled`, which records what is done in the
+   admin console.
 
 Then try it: a test person asked for `pm-mfa` is led through the set-up, and a reset of that person
 ends as done.
