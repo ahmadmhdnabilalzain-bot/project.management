@@ -98,6 +98,5 @@ export const MAX_DECISION_LIST_LIMIT = 100;
 export const DECISION_SETTING_DEFAULTS = {
   defaultLeadTimeWorkingDays: 10,
   minResponseWorkingDays: 2,
-  signatureRequired: false,
   reminderOffsetsWorkingDays: [5, 2, 0],
 } as const;
