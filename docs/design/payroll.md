@@ -122,7 +122,7 @@ not these records.
 | Figure (pack key) | Value | Source | State |
 | --- | --- | --- | --- |
 | `labour.leave.annual.days_per_year` | 30 per year | UR-6, Art. 29 | needs professional review |
-| `labour.leave.annual.days_per_month_partial`, `partial_after_months` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
+| `labour.leave.annual.days_per_month_partial`, `partial_after_months`, `full_after_months` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
 | `labour.leave.sick.pay_tiers` | 15 days full, then 30 half, then 45 unpaid | UR-7, Art. 31 | needs professional review |
 | `labour.leave.maternity.pay_tiers` | 45 days full, then 15 half | UR-8, Art. 30 | needs professional review |
 

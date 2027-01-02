@@ -28,3 +28,10 @@ Pure functions: no database, no clock, no rule registry. Money is whole **fils**
 - A blocked line still shows its parts; `netFils` is `null` when a deduction breaks a limit or
   lacks its paper.
 - An error names the field and never an amount.
+
+## Where the figures come from
+
+`payRulesFrom` reads them from a rule pack through a lookup that the caller supplies, and records
+the pins of the packs it read in `rulePacks`. A pay line and a gratuity statement carry those pins.
+The federal pack is `FEDERAL_LABOUR_PACK` of `@pm/rules`. Nothing in it is verified: a production
+registry refuses it until a professional has checked every figure.

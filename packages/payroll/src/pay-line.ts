@@ -3,7 +3,7 @@ import { type DateRange, datesOfMonth, type IsoDate } from './dates.js';
 import { checkDeductions, type Deduction, type DeductionViolation } from './deductions.js';
 import { assertWhole, PayrollError } from './errors.js';
 import { add, type Fraction, fraction, toFils, WHOLE_BP, ZERO } from './money.js';
-import type { PayRules } from './rules.js';
+import type { PayRules, RulePackPin } from './rules.js';
 import type { WorkDay } from './work-days.js';
 
 /** The allowance columns of the salary file (spec 06 §10.1). */
@@ -81,6 +81,8 @@ export type PayWarning =
   | { readonly limit: 'night_on_rest_day'; readonly date: IsoDate; readonly minutes: number };
 
 export interface PayLine {
+  /** Pins of the rule packs the figures came from. */
+  readonly rulePacks: readonly RulePackPin[];
   readonly status: 'ready' | 'blocked';
   readonly blockers: readonly PayBlocker[];
   readonly warnings: readonly PayWarning[];
@@ -320,6 +322,7 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
   ).filter(({ date }) => inMonth.has(date));
 
   return {
+    rulePacks: rules.rulePacks,
     status: blockers.length === 0 ? 'ready' : 'blocked',
     blockers,
     warnings: [...totals.warnings, ...limits],
