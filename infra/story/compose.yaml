@@ -127,6 +127,8 @@ services:
       SESSION_VALKEY_URL: redis://127.0.0.1:6380
       SESSION_LOCAL_KEK: ${STORY_SESSION_ROOT:?}
       AUTH_IP_PEPPER: ${STORY_IP_PEPPER:?}
+      # Seals the keys of attendance devices at rest; without it a gate cannot be enrolled.
+      ATTENDANCE_DEVICE_SECRET_SEALING_KEY: ${STORY_ATTENDANCE_KEY:?}
       # Sending documents by email is off unless the person running the story sets these.
       MAIL_ADDRESS_SEALING_KEY: ${MAIL_ADDRESS_SEALING_KEY:-}
       S3_ACCESS_KEY_ID: pm_api_dev

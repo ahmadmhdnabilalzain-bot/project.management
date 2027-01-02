@@ -106,4 +106,23 @@ describe('a drawing that was converted', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Converted from DXF' })).not.toBeInTheDocument();
   });
+
+  it('is asked about again by itself while the PDF is being made', async () => {
+    const server: Parameters<typeof fakeDrawings>[0] = {
+      detail: detail(),
+      conversion: { ...READY, status: 'preparing', mayConfirm: false },
+    };
+    const drawings = fakeDrawings(server);
+    await renderApp({ path: base, apiClient: drawings.client, permissions: ['drawing:view'] });
+    const box = await panel();
+
+    server.conversion = READY;
+
+    await waitFor(
+      () => {
+        expect(box).toHaveTextContent('Not yet compared');
+      },
+      { timeout: 8000 },
+    );
+  }, 15_000);
 });
