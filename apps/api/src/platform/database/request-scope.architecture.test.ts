@@ -99,6 +99,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // A reader's own seat, as a notification describer binds it: who reads the signed step.
+  'modules/signatures/signature-revocation.notifications.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
   // Reads across one company's papers, in that company's scope from the company guard.
