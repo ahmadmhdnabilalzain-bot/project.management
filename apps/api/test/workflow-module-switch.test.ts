@@ -19,6 +19,8 @@ import { testConfig } from './support/attachments-fixtures.js';
  * variations, `rfi` (a document control type) by nobody yet.
  * `submittal` is registered by document control, `wir` by quality and `authority_requirement` by
  * authority approvals, `rfi` (a document control type) by nobody yet.
+ * `submittal` is registered by document control, `wir` by quality and `variation` and `deviation` by variations,
+ * `rfi` (a document control type) by nobody yet.
  */
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -35,6 +37,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(WORKFLOW_RECORD_TYPES)
     .useValue(['submittal', 'variation', 'wir', 'ncr', 'rfi'])
     .useValue(['submittal', 'wir', 'authority_requirement', 'rfi'])
+    .useValue(['deviation', 'submittal', 'variation', 'wir', 'rfi'])
     .compile();
   const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());

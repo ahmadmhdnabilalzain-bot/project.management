@@ -634,6 +634,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
   'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
+  'deviation_owner_rules.reserved_severities': {
+    notFreeText: 'a list of severities (CHECK constraint), copied from the policy by trigger',
+  },
   'deviations.category': { notFreeText: 'CHECK list' },
   'deviations.conditions': {
     notFreeText: 'nothing writes it: the insert trigger keeps it NULL, no UPDATE grant',
