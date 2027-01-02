@@ -187,6 +187,21 @@ describe('the programme as another main contractor sees it', () => {
     expect(plan.contractors.map((c) => c.orgId)).toEqual([orgOf('secondMain')]);
   });
 
+  it('gives_no_float_or_late_date_which_would_tell_of_the_work_of_others', async () => {
+    const { activities } = await second<Programme>('');
+
+    for (const activity of activities) {
+      expect(activity).toMatchObject({
+        lateStart: null,
+        lateFinish: null,
+        totalFloatDays: null,
+        freeFloatDays: null,
+      });
+    }
+    const whole = await read(await signedIn('consultant'));
+    expect(whole.activities.every((a) => a.lateFinish !== null)).toBe(true);
+  });
+
   it.each(['otherContractor', 'outsider'] as const)('is_not_there_for_the_%s', async (party) => {
     const response = await (await signedIn(party)).request('GET', BASE);
 
@@ -250,5 +265,49 @@ describe('row security of the programme, read with no filter', () => {
       versions: [],
       commitments: [],
     });
+  });
+});
+
+/** A contractor that is no main contractor, holding a role the guard lets through. */
+describe('an enabling contractor whose planner passes the guard', () => {
+  const seat = (role: string) =>
+    run(
+      `update project_member_roles set role_key = $2
+        where project_member_id in (select id from project_members where participant_id = $1)`,
+      [people.otherContractor.participantId, role],
+    );
+  const OWN = randomUUID();
+  beforeAll(async () => {
+    const main = await signedIn('main');
+    const { rowVersion, calendars } = await read(main);
+    const added = activity(OWN, 'D10', calendars[0]?.id ?? '', {
+      responsibleOrgId: orgOf('otherContractor'),
+    });
+    const change = await send(
+      main,
+      `${BASE}/changes`,
+      { upsertActivities: [added] },
+      { ifMatch: rowVersion },
+    );
+    expect(change.statusCode, change.body).toBe(200);
+    await seat('planner');
+  });
+  afterAll(() => seat('project_manager'));
+
+  it('is_never_taken_for_a_reader_of_the_whole_and_writes_for_nobody_else', async () => {
+    const browser = await signedIn('otherContractor');
+    const answers = [
+      await commit('otherContractor', OWN, 'main'),
+      await commit('otherContractor', OWN, 'secondMain'),
+      await send(browser, `${BASE}/commitments/${theirCommitment.id}/result`, { isDone: true }),
+      await browser.csrf('DELETE', `${BASE}/commitments/${theirCommitment.id}`),
+      await browser.request('GET', BASE),
+      await browser.request('GET', `${BASE}/weekly-plan`),
+    ];
+
+    for (const answer of answers) {
+      expect([403, 404, 422], answer.body).toContain(answer.statusCode);
+      expect(answer.body).not.toContain('SECRET');
+    }
   });
 });

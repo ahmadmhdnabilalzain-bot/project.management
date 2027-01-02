@@ -20,7 +20,7 @@ import { readCalendar } from '../../platform/calendar/calendar-admin.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ProgressRepository } from '../progress/progress.repository.js';
-import { assertOwner, reachOf } from './programme.access.js';
+import { assertOwner, reachOf, type Reach, seenBy } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
 import {
@@ -62,8 +62,8 @@ export class ProgrammeService {
 
   async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
     const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
-    const { participants, repository } = this.deps;
-    const reach = await reachOf(participants, tx, caller, projectId, ownerOrgId);
+    const { repository } = this.deps;
+    const reach = await reachOf(tx, caller, projectId, ownerOrgId);
     const isOwnCompanyView = reach === 'own';
     return {
       projectId,
@@ -72,7 +72,7 @@ export class ProgrammeService {
       ...(isOwnCompanyView ? { projectFinish: null, mustFinishBy: null } : {}),
       isOwnCompanyView,
       calendars: await calendarsOf(this.deps, tx, projectId),
-      activities: await repository.activities(tx, projectId),
+      activities: seenBy(reach, await repository.activities(tx, projectId)),
       links: await repository.links(tx, projectId),
     };
   }
@@ -195,9 +195,9 @@ export class ProgrammeService {
     caller: ProgrammeCaller,
     projectId: string,
     lock: 'share' | 'update' = 'share',
-  ): Promise<'whole' | 'own'> {
+  ): Promise<Reach> {
     const { ownerOrgId } = await this.require(tx, projectId, lock);
-    return reachOf(this.deps.participants, tx, caller, projectId, ownerOrgId);
+    return reachOf(tx, caller, projectId, ownerOrgId);
   }
 
   /** The owner's alone, and no change to the programme lands until the command commits. */

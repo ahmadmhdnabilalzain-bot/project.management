@@ -69,7 +69,7 @@ export class ProgrammeVersionService {
   ): Promise<ProgrammeVersion[]> {
     const reach = await this.deps.programmes.reach(tx, caller, projectId);
     const versions = await this.deps.versions.list(tx, projectId);
-    if (reach === 'whole') return versions;
+    if (reach !== 'own') return versions;
     return versions.map((version) => ({ ...version, projectFinish: null }));
   }
 

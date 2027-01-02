@@ -15,6 +15,7 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
+import { assertMayCommit, type Reach } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeCaller, ProgrammeService } from './programme.service.js';
 import { score, type Week, weekOf } from './weekly-plan.rules.js';
@@ -63,6 +64,7 @@ export class WeeklyPlanService {
     const { programmes, plans } = this.deps;
     // Held to the commit: the count and the one-per-company rule see every other writer.
     const reach = await programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(reach);
     const week = this.weekOf(input.week);
     if (!week.isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
@@ -114,7 +116,7 @@ export class WeeklyPlanService {
     id: string,
     result: CommitmentResult,
   ): Promise<Commitment> {
-    await this.deps.programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
     const { weekStart } = await this.find(tx, projectId, id);
     if (!this.weekOf(weekStart).isOpenForResults) {
       throw new ProgrammeError('weekNotStarted', 'That week has not started.');
@@ -138,7 +140,7 @@ export class WeeklyPlanService {
     projectId: string,
     id: string,
   ): Promise<{ id: string }> {
-    await this.deps.programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
     const commitment = await this.find(tx, projectId, id);
     if (!this.weekOf(commitment.weekStart).isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
@@ -161,10 +163,10 @@ export class WeeklyPlanService {
     tx: TenantTransaction,
     caller: ProgrammeCaller,
     projectId: string,
-    reach: 'whole' | 'own',
+    reach: Reach,
   ) {
     const contractors = await this.deps.plans.contractors(tx, projectId);
-    if (reach === 'whole') return contractors;
+    if (reach !== 'own') return contractors;
     return contractors.filter((company) => company.orgId === caller.orgId);
   }
 
