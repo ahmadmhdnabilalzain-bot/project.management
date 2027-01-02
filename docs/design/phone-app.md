@@ -52,6 +52,9 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   server, so a false address could name a true one. The app therefore keeps and sends a token only if
   its audience names the address the person connected to. Each installation's `pm-mobile` client has
   an audience mapper with its public address; without it the app refuses to sign in.
+- **A code is only redeemed at the issuer that gave it.** The app takes an authorization answer only
+  if its `iss` is the installation's issuer (RFC 9207), so a false sign-in server that passes the
+  person on to a true one gets nothing. The provider must send `iss` (Keycloak does by default).
 - The sign-in needs the `offline_access` role. People made in the realm have it by default; an
   installation must not take it from the default roles.
 - The phone must have a screen lock. Reopening after 15 minutes asks for it (biometric or code).

@@ -1,6 +1,7 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { codeFrom } from '../core/authorization-response';
 import type { Installation } from '../core/installation';
 
 /** Closes the window the sign-in page returned to; only a browser needs it. */
@@ -29,7 +30,7 @@ export async function askForCode(
   const result = await request.promptAsync({
     authorizationEndpoint: `${installation.issuer}/protocol/openid-connect/auth`,
   });
-  const code = result.type === 'success' ? result.params['code'] : undefined;
-  if (code === undefined || request.codeVerifier === undefined) return null;
+  if (result.type !== 'success' || request.codeVerifier === undefined) return null;
+  const code = codeFrom(result.params, installation.issuer);
   return { code, codeVerifier: request.codeVerifier, redirectUri: uri };
 }
