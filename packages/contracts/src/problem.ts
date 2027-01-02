@@ -17,6 +17,10 @@ export const PROBLEM_CODES = {
   stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: the tender is past draft, so its package no longer changes. */
   tenderNotDraft: 'TENDER_NOT_DRAFT',
+  /** 422: the company already acknowledged this invitation, so it cannot decline it. */
+  invitationAlreadyAnswered: 'INVITATION_ALREADY_ANSWERED',
+  /** 422: the bid deadline of the tender has passed, by the database clock. */
+  bidDeadlinePassed: 'BID_DEADLINE_PASSED',
   /** 422: something an issue needs is missing from the tender; the fields name what. */
   tenderPackageEmpty: 'TENDER_PACKAGE_EMPTY',
   /** 422: a drawing revision that is not published as issued for tender. */

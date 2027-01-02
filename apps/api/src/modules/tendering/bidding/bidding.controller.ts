@@ -1,4 +1,4 @@
-import { Controller, Inject, Param, Req } from '@nestjs/common';
+import { Controller, HttpCode, HttpStatus, Inject, Param, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { BidderRoute, type PrincipalRequest } from '../../../platform/authz/index.js';
 import { Database } from '../../../platform/database/database.js';
@@ -13,8 +13,14 @@ import {
   bidderTenderSchema,
   getBidderTenderRoute,
   listMyInvitationsRoute,
+  acknowledgeInvitationRoute,
+  declineInvitationRoute,
+  invitationAnswerSchema,
+  type InvitationAnswerResponse,
 } from './bidding.contract.js';
 import { BiddingRepository } from './bidding.repository.js';
+import { InvitationAnswerService } from './invitation-answer.service.js';
+import type { BidderScope } from '../../../platform/database/scope-transaction.js';
 
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
@@ -33,7 +39,41 @@ export class BiddingController {
   constructor(
     @Inject(BiddingRepository) private readonly repository: BiddingRepository,
     @Inject(Database) private readonly database: Database,
+    @Inject(InvitationAnswerService) private readonly answers: InvitationAnswerService,
   ) {}
+
+  @Route(acknowledgeInvitationRoute)
+  @BidderRoute('tender_invitation:edit')
+  @HttpCode(HttpStatus.OK)
+  acknowledge(
+    @Req() request: FastifyRequest,
+    @Param('projectId', new ZodValidationPipe(idParamSchema)) projectId: string,
+    @Param('tenderId', new ZodValidationPipe(idParamSchema)) tenderId: string,
+  ): Promise<InvitationAnswerResponse> {
+    return this.answer({ ...company(request), projectId, tenderId }, request, 'acknowledged');
+  }
+
+  @Route(declineInvitationRoute)
+  @BidderRoute('tender_invitation:edit')
+  @HttpCode(HttpStatus.OK)
+  decline(
+    @Req() request: FastifyRequest,
+    @Param('projectId', new ZodValidationPipe(idParamSchema)) projectId: string,
+    @Param('tenderId', new ZodValidationPipe(idParamSchema)) tenderId: string,
+  ): Promise<InvitationAnswerResponse> {
+    return this.answer({ ...company(request), projectId, tenderId }, request, 'declined');
+  }
+
+  private async answer(
+    scope: BidderScope,
+    request: FastifyRequest,
+    word: 'acknowledged' | 'declined',
+  ): Promise<InvitationAnswerResponse> {
+    const { principal } = request as unknown as PrincipalRequest;
+    if (principal === undefined) throw tenderNotFound();
+    const answer = await this.answers.answer(scope, principal.userId, word);
+    return invitationAnswerSchema.parse({ ...answer, respondedAt: iso(answer.respondedAt) });
+  }
 
   @Route(listMyInvitationsRoute)
   @BidderRoute()

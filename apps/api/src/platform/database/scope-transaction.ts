@@ -172,3 +172,12 @@ export async function withScope<T>(
     return runWithTenantContext(tenantId.data, () => fn(transaction));
   });
 }
+
+/**
+ * Inside `withBidderScope`: back to the application's own role, for what the platform writes about
+ * a bidder's action (the audit chain). `pm_bidder` is granted none of it. Call it last: what
+ * follows reads and writes as `pm_app`, with no bidder wall.
+ */
+export async function leaveBidderRole(transaction: TenantTransaction): Promise<void> {
+  await transaction.execute(sql`reset role`);
+}

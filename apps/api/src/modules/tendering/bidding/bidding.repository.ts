@@ -1,5 +1,7 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import {
+  memberships,
+  organisationMemberRoles,
   tenderInvitations,
   tenderIssues,
   tenders,
@@ -7,6 +9,13 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { MAX_BOQ_ITEMS } from '../package/package.contract.js';
 import { PackageRepository } from '../package/package.repository.js';
+
+export interface InvitationAnswer extends Record<string, unknown> {
+  readonly id: string;
+  readonly status: string;
+  readonly respondedAt: string | Date | null;
+  readonly outcome: 'answered' | 'unchanged' | 'already' | 'late';
+}
 
 export interface MyInvitation extends Record<string, unknown> {
   readonly invitationId: string;
@@ -26,6 +35,43 @@ export interface MyInvitation extends Record<string, unknown> {
  */
 export class BiddingRepository {
   constructor(private readonly packages = new PackageRepository()) {}
+
+  /** Under `withBidderScope`: the company's own invitation to the tender of the scope. */
+  async answer(
+    tx: TenantTransaction,
+    answer: 'acknowledged' | 'declined',
+  ): Promise<InvitationAnswer | undefined> {
+    const { rows } = await tx.execute<InvitationAnswer>(sql`
+      select invitation_id as "id", answer as "status", answered_at as "respondedAt", outcome
+        from answer_bidder_invitation(${answer})`);
+    return rows[0];
+  }
+
+  /**
+   * As the application, not as `pm_bidder`, which reads no membership. A seat that was suspended or
+   * removed decides nothing for the company.
+   */
+  async isCompanyAdministrator(
+    tx: TenantTransaction,
+    userId: string,
+    organisationId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.organisationId, organisationId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+          eq(organisationMemberRoles.roleKey, 'organisation_admin'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
 
   async invitations(tx: TenantTransaction): Promise<readonly MyInvitation[]> {
     const result = await tx.execute<MyInvitation>(sql`

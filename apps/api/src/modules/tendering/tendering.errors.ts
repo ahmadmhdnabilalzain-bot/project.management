@@ -34,6 +34,24 @@ export const bidderInvalid = (): DomainError =>
 export const tenderNotDraft = (): DomainError =>
   new DomainError(PROBLEM_CODES.tenderNotDraft, 422, 'The tender can no longer be edited.');
 
+export const invitationAlreadyAnswered = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.invitationAlreadyAnswered,
+    422,
+    'The invitation has already been answered.',
+  );
+
+/** Every member of an invited company reads the tender; only its administrator acts for it. */
+export const onlyCompanyAdministrator = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only your company’s administrator can answer the invitation.',
+  );
+
+export const bidDeadlinePassed = (): DomainError =>
+  new DomainError(PROBLEM_CODES.bidDeadlinePassed, 422, 'The bid deadline has passed.');
+
 /** `missing` names what an issue still needs, as the fields of the tender. */
 export const packageIncomplete = (missing: readonly string[]): DomainError =>
   new DomainError(PROBLEM_CODES.tenderPackageEmpty, 422, 'The tender package is incomplete.', {

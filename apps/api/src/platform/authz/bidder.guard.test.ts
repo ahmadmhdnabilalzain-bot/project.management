@@ -39,6 +39,12 @@ class BidsController {
     return { ok: true };
   }
 
+  @Post('answer')
+  @BidderRoute('tender_invitation:edit')
+  answer(): { ok: true } {
+    return { ok: true };
+  }
+
   @Get('two')
   @BidderRoute()
   @RequireOwnData('notification:view')
@@ -113,6 +119,10 @@ describe('@BidderRoute over HTTP', () => {
 
   it('never opens a write', async () => {
     expect(await status('POST', '/v1/bids')).toBe(403);
+  });
+
+  it('opens a write that names what a bidder writes', async () => {
+    expect(await status('POST', '/v1/bids/answer')).toBe(201);
   });
 
   it('refuses a route that declares a second kind of access', async () => {
