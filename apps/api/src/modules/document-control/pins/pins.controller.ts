@@ -25,9 +25,9 @@ import {
   placePinRoute,
   placePinSchema,
   type PlacePin,
+  type SheetPinPage,
   removePinRoute,
 } from '@pm/contracts';
-import { heldPermissions } from '@pm/policy';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -59,8 +59,7 @@ function callerOf(request: PrincipalRequest, projectId: string): PinCaller {
     // The guard answers 401 first; this only protects against a route wired without it.
     throw new DomainError(PROBLEM_CODES.unauthorized, 401, 'Authentication is required.');
   }
-  const mayEdit = heldPermissions(principal, projectId).includes('drawing_pin:edit');
-  return { principal, projectId, mayEdit };
+  return { principal, projectId };
 }
 
 const scopeOf = ({ principal, projectId }: PinCaller) => ({
@@ -86,7 +85,7 @@ export class PinController {
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
     @Query(new ZodValidationPipe(listSheetPinsQuerySchema)) query: ListSheetPinsQuery,
-  ): Promise<PinPage> {
+  ): Promise<SheetPinPage> {
     const caller = callerOf(request, projectId);
     return this.scoped(caller, (tx) => this.pins.onSheet(tx, caller, drawingId, revisionId, query));
   }
