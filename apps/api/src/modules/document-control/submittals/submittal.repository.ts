@@ -30,14 +30,14 @@ import {
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import type { ReviewSheetRecord } from './domain/review-view.js';
-import { proposedResubmission } from './domain/resubmission-due.js';
+import { dateStillAhead, proposedResubmission } from './domain/resubmission-due.js';
 import { consultantReviewersOf } from './submittal-cad-readers.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
-import { literally, namableWorkPackages } from './work-package-rule.js';
+import { literally, namableNodes, namableWorkPackages } from './work-package-rule.js';
 import { parentsOf } from './work-package-parents.js';
 import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
@@ -49,7 +49,11 @@ export interface RevisionFields {
   readonly titleEn?: string | null;
   readonly titleAr?: string | null;
   readonly specSection?: string | null;
+  /** Set by the server from `specSection`, never by a request. */
+  readonly specSectionId?: string | null;
+  readonly activityNodeId?: string | null;
   readonly countryOfOrigin?: string | null;
+  readonly sampleDescription?: string | null;
   readonly drawingRef?: string | null;
   readonly disciplineCode?: string | null;
   readonly wbsNodeId?: string | null;
@@ -77,6 +81,8 @@ export interface RegisterCriteria {
   readonly kinds?: readonly SubmittalKind[] | undefined;
   readonly states?: readonly SubmittalState[] | undefined;
   readonly disciplineCodes?: readonly string[] | undefined;
+  /** Sections of the specification index. */
+  readonly specSectionIds?: readonly string[] | undefined;
   /** Part of the reference or of either title. */
   readonly search?: string | undefined;
   /** A company with an open review step. */
@@ -127,6 +133,41 @@ export interface RegisterPage {
 }
 
 /**
+ * Each submittal's newest revision that row security lets this company read. A discarded one does
+ * not count. `only` and `revisionId` narrow what is sorted through.
+ */
+function latestRevisions(
+  tx: TenantTransaction,
+  { only, revisionId }: { only?: string | undefined; revisionId?: string | undefined } = {},
+) {
+  return tx
+    .selectDistinctOn([submittalRevisions.submittalId])
+    .from(submittalRevisions)
+    .where(
+      and(
+        ne(submittalRevisions.state, 'discarded'),
+        only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
+        revisionId === undefined ? undefined : eq(submittalRevisions.id, revisionId),
+      ),
+    )
+    .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
+    .as('latest');
+}
+
+/** The submittals of one section that a reader's rights cannot tell apart, counted. */
+export interface SectionTally {
+  readonly specSectionId: string;
+  readonly kind: SubmittalKind;
+  readonly ownerOrgId: string;
+  readonly disciplineCode: string | null;
+  readonly locationPath: string | null;
+  readonly count: number;
+  readonly newestId: string;
+  /** To the microsecond, so that the newest of two tallies is the newest submittal. */
+  readonly newestAt: string;
+}
+
+/**
  * Reads and writes of the submittal tables. Every call runs inside `withScope`: row security keeps
  * each company to the records and revisions it holds a grant on.
  */
@@ -156,6 +197,15 @@ export class SubmittalRepository {
       .select({ id: wbsNodes.id })
       .from(wbsNodes)
       .where(and(namableWorkPackages(projectId), eq(wbsNodes.id, id)));
+    return rows.length > 0;
+  }
+
+  /** A live activity of the project's work breakdown, which a method statement is written for. */
+  async activityExists(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .where(and(namableNodes(projectId, 'activity'), eq(wbsNodes.id, id)));
     return rows.length > 0;
   }
 
@@ -222,9 +272,11 @@ export class SubmittalRepository {
     if (submittal === undefined) return null;
     if (submittal.state !== 'in_review') return submittal;
     const calendar = await this.days.calendar(tx);
+    const kept = dateStillAhead(submittal.resubmissionDueOn, this.days.now());
     return {
       ...submittal,
       proposedResubmissionOn: proposedResubmission(calendar, this.days.now()),
+      ...(kept === undefined ? {} : { keptResubmissionOn: kept }),
     };
   }
 
@@ -241,6 +293,52 @@ export class SubmittalRepository {
       { only: id, revisionId },
     );
     return submittal ?? null;
+  }
+
+  /**
+   * What the sections hold, counted in the database: one row for each combination of section,
+   * kind, company, discipline and place, which is all a right to read depends on.
+   */
+  async sectionTallies(
+    tx: TenantTransaction,
+    projectId: string,
+    sectionIds: readonly string[],
+  ): Promise<SectionTally[]> {
+    if (sectionIds.length === 0) return [];
+    const latest = latestRevisions(tx);
+    const newestFirst = sql`order by ${submittals.createdAt} desc, ${submittals.id} desc`;
+    const rows = await tx
+      .select({
+        specSectionId: latest.specSectionId,
+        kind: submittals.kind,
+        ownerOrgId: submittals.ownerOrgId,
+        disciplineCode: latest.disciplineCode,
+        locationPath: locationNodes.path,
+        count: sql`count(*)::int`.mapWith(Number),
+        newestId: sql<string>`(array_agg(${submittals.id} ${newestFirst}))[1]`,
+        newestAt: exactInstant(sql`max(${submittals.createdAt})`),
+      })
+      .from(submittals)
+      .innerJoin(latest, eq(latest.submittalId, submittals.id))
+      .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
+      .where(
+        and(
+          eq(submittals.projectId, projectId),
+          isNull(submittals.deletedAt),
+          inArray(latest.specSectionId, [...sectionIds]),
+        ),
+      )
+      .groupBy(
+        latest.specSectionId,
+        submittals.kind,
+        submittals.ownerOrgId,
+        latest.disciplineCode,
+        locationNodes.path,
+      );
+    // The query keeps only rows of the sections asked for, so none is without one.
+    return rows.flatMap(({ specSectionId, kind, ...row }) =>
+      specSectionId === null ? [] : [{ ...row, specSectionId, kind: kind as SubmittalKind }],
+    );
   }
 
   /** One page of the register, newest first. */
@@ -285,20 +383,9 @@ export class SubmittalRepository {
       revisionId?: string;
     } = {},
   ): Promise<RegisterRow[]> {
-    const latest = tx
-      .selectDistinctOn([submittalRevisions.submittalId])
-      .from(submittalRevisions)
-      .where(
-        and(
-          ne(submittalRevisions.state, 'discarded'),
-          // For one record, only its own revisions are sorted through.
-          only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
-          revisionId === undefined ? undefined : eq(submittalRevisions.id, revisionId),
-        ),
-      )
-      .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
-      .as('latest');
-    const { ids, kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
+    const latest = latestRevisions(tx, { only, revisionId });
+    const { ids, kinds, states, disciplineCodes, specSectionIds, search, waitingOn, reviewLateOn } =
+      criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -314,7 +401,10 @@ export class SubmittalRepository {
           titleEn: latest.titleEn,
           titleAr: latest.titleAr,
           specSection: latest.specSection,
+          specSectionId: latest.specSectionId,
           countryOfOrigin: latest.countryOfOrigin,
+          sampleDescription: latest.sampleDescription,
+          activityNodeId: latest.activityNodeId,
           drawingRef: latest.drawingRef,
           disciplineCode: latest.disciplineCode,
           wbsNodeId: latest.wbsNodeId,
@@ -347,6 +437,7 @@ export class SubmittalRepository {
           ids && inArray(submittals.id, [...ids]),
           states && inArray(state, [...states]),
           disciplineCodes && inDisciplines(latest.disciplineCode, disciplineCodes),
+          specSectionIds && inArray(latest.specSectionId, [...specSectionIds]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           reviewLateOn === undefined
             ? undefined

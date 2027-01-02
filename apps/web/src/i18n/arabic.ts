@@ -6,10 +6,14 @@ import type { ShellNamespaces } from './resources';
  * Imported dynamically by `language-loader.ts` and nowhere else, or they land in the first load.
  */
 // The glob pattern must be a literal for Vite; `locale-files.test.ts` compares it with the English one.
-const files = import.meta.glob('../locales/ar/{auth,common,errors,shell,ui}.json', {
+const files = import.meta.glob('../locales/ar/{auth,common,errors,failures,shell,ui}.json', {
   eager: true,
   import: 'default',
 });
 
-export const arabic = groupByLanguage(files as Record<string, object>)
-  .ar as unknown as ShellNamespaces;
+const { failures, errors, ...others } = groupByLanguage(files as Record<string, object>).ar;
+
+export const arabic = {
+  ...others,
+  errors: { ...failures, ...errors },
+} as unknown as ShellNamespaces;

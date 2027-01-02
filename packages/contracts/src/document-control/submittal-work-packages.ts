@@ -35,6 +35,8 @@ export const listSubmittalWorkPackagesQuerySchema = z.strictObject({
     .max(MAX_WORK_PACKAGE_LIST_LIMIT)
     .default(DEFAULT_WORK_PACKAGE_LIST_LIMIT),
   cursor: z.string().min(1).max(2048).optional(),
+  /** `activity` lists what a method statement or RAMS is written for. */
+  nodeType: z.enum(['package', 'activity']).default('package'),
   /** Part of the code, of either name, or of the codes down to the package (`ST/L1`). */
   q: z.string().trim().min(2).max(100).optional(),
 });
