@@ -15,6 +15,12 @@ export const PROBLEM_CODES = {
   stageGateClosed: 'STAGE_GATE_CLOSED',
   /** 422: the project cannot make this stage move (tender design section 7). */
   stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
+  /** 422: the tender is past draft, so its package no longer changes. */
+  tenderNotDraft: 'TENDER_NOT_DRAFT',
+  /** 422: something an issue needs is missing from the tender; the fields name what. */
+  tenderPackageEmpty: 'TENDER_PACKAGE_EMPTY',
+  /** 422: a drawing revision that is not published as issued for tender. */
+  itemNotIssuedForTender: 'ITEM_NOT_ISSUED_FOR_TENDER',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
@@ -198,6 +204,8 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** The stored evidence is damaged: no bundle can be made from it. A check answers `invalid`. */
+  signatureEvidenceDamaged: 'SIGNATURE_EVIDENCE_DAMAGED',
   /** 422: the signing challenge is older than five minutes. */
   signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
   /** 422: the signing challenge was already used. */

@@ -420,6 +420,24 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: record_attendance_event reads the assignments of the transaction project, to resolve a reference.',
   },
+  'public.attendance_event.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the NOLOGIN owner of attendance_presence_counts and attendance_superseded reads the swipes of the transaction project across holders. Nine columns, no name; the functions return counts, or direction and time for events the caller is granted.',
+  },
+  'public.attendance_event_decision.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: the same two functions read which swipes of the transaction project were confirmed or refused. Five columns, neither who decided nor why.',
+  },
+  'public.record_party_grant.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: attendance_superseded answers only for events the calling company is granted. Five columns of ids, tenant and project only.',
+  },
   'public.project_person.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',
