@@ -231,6 +231,7 @@ export const PRODUCT_MODULES = {
       'document_type',
       'person_document',
       'person_record',
+      'pro_case',
     ],
   },
   tenancy: {
