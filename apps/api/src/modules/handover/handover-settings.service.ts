@@ -71,7 +71,8 @@ export class HandoverSettingsService {
         );
     }
     const record = { type: 'handover_settings', id: caller.projectId };
-    await noteHandover(this.deps.audit, tx, caller, 'handover_settings.changed', record, input);
+    const action = 'handover_settings.changed';
+    await noteHandover(this.deps.audit, tx, caller, action, record, input, before);
     return this.read(tx, caller.projectId);
   }
 

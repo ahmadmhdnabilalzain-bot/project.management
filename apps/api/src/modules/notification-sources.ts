@@ -24,6 +24,7 @@ import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { describeChats } from './chat/chat.describe.js';
 import { chatNotifications } from './chat/chat.notifications.js';
+import { describeCloseoutItems } from './handover/closeout-item.notify-describe.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -107,6 +108,9 @@ export function notificationSources(
         ['ncr', describeNcrs(database, logger)],
         ['deviation', describeDeviations(database, logger)],
         ['variation', describeVariations(database, logger)],
+        ['closeout_item', describeCloseoutItems(database, logger)],
+        ['closeout_waiver', describeCloseoutItems(database, logger, 'waiver')],
+        ['closeout_due_request', describeCloseoutItems(database, logger, 'dueRequest')],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],
