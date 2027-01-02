@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { WorkBlockers, type WorkViewer } from './work-blockers.js';
 
-const tx = {} as TenantTransaction;
+// Only handed on, never used: nothing of a transaction is needed.
+const tx = {} as unknown as TenantTransaction;
 const viewer = { projectId: 'project' } as WorkViewer;
 const blocker = { id: '1', ref: 'BLK-1', wbsNodeId: 'node', titleEn: 'No access', titleAr: null };
 
