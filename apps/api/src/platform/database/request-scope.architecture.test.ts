@@ -59,6 +59,8 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
+  // The bill of quantities, in the scope of the caller.
+  'modules/boq/boq.controller.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',

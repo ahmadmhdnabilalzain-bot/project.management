@@ -82,6 +82,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'BoqController.addItem':
+    'BoqService.addItem: boq:edit; row security gives only the company’s own bills.',
+  'BoqController.create':
+    'BoqService.create: boq:create; a contract only one the company is a party to.',
+  'BoqController.get': 'BoqService.get: boq:view.',
+  'BoqController.importItems': 'BoqImportService.load: boq:edit.',
+  'BoqController.importPrices': 'BoqPriceService.load: boq:edit_price.',
+  'BoqController.items': 'BoqService.items: boq:view.',
+  'BoqController.list':
+    'BoqService.list: boq:view; row security gives only the company’s own bills.',
+  'BoqController.listPrices': 'BoqPriceService.list: boq:view_price.',
+  'BoqController.putPrice': 'BoqPriceService.put: boq:edit_price.',
+  'BoqController.removeItem': 'BoqService.removeItem: boq:edit.',
+  'BoqController.updateItem': 'BoqService.updateItem: boq:edit.',
   'CloseoutItemController.create':
     'CloseoutItemService.create: closeout:create; a contractor only for itself.',
   'CloseoutItemController.generate':

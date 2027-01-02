@@ -7,10 +7,10 @@ import { AttendanceDevicesModule } from './attendance-devices/attendance-devices
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
 import { BlockersModule } from './blockers/blockers.module.js';
+import { BoqModule } from './boq/boq.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { FormsModule } from './forms/forms.module.js';
-import { BoqModule } from './boq/boq.module.js';
 import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
@@ -59,10 +59,10 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
+  { id: 'boq', module: BoqModule },
   { id: 'contracts', module: ContractsModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'forms', module: FormsModule },
-  { id: 'boq', module: BoqModule },
   { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },

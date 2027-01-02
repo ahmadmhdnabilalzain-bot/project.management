@@ -19,7 +19,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   bim_link
   bond
   booking
-  boq
   budget
   calendar
   camp
