@@ -98,6 +98,20 @@ export class AuthorityVisitRepository {
     return row ?? null;
   }
 
+  /**
+   * One lock for a whole chain, on its first visit, for a change to all of them: two such changes
+   * that started from different visits would otherwise wait for each other. `no key update`, so
+   * that a next attempt, whose foreign key reads the first, is not held up.
+   */
+  async lockChain(tx: TenantTransaction, projectId: string, rootId: string): Promise<void> {
+    const t = authorityInspections;
+    await tx
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.id, rootId)))
+      .for('no key update');
+  }
+
   /** One row more than the page holds, so that the reader knows whether there is another. */
   list(
     tx: TenantTransaction,
@@ -322,6 +336,7 @@ export class AuthorityVisitRepository {
     return rows.length > 0;
   }
 
+  /** Each of them signs in: `participants_access_mode_by_type` allows no record-only one. */
   private async mainContractors(tx: TenantTransaction, projectId: string): Promise<string[]> {
     const rows = await tx
       .selectDistinct({ orgId: participants.organisationId })

@@ -37,7 +37,11 @@ export class AuthorityTakeOverService {
     const { visits, runs, audit } = this.deps;
     const { projectId, principal } = caller;
     this.assertMayAsk(caller);
-    const visit = await visits.find(tx, projectId, change.visitId, { lock: true });
+    const asked = await visits.find(tx, projectId, change.visitId);
+    if (asked === null) throw requirementNotFound();
+    await visits.lockChain(tx, projectId, asked.chainRootId);
+    // Read again under the lock: a take-over that went first has already named the new host.
+    const visit = await visits.find(tx, projectId, asked.id, { lock: true });
     if (visit === null) throw requirementNotFound();
     const from = visit.hostOrgId;
     const situation = await visits.situationOf(tx, projectId, from);
