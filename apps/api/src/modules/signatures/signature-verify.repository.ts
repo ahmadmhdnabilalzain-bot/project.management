@@ -5,12 +5,7 @@ import type { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { organisations } from '../../platform/database/schema/organisations.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ColumnKey, StoredSignature } from './domain/verify-stored.js';
-import { prvSignatureDetail } from './signature-detail.schema.js';
-import {
-  grtSignatureEvent,
-  grtSignatureSupersession,
-  grtSignedSubject,
-} from './signature-evidence.schema.js';
+import { findInEither } from './evidence-tables.js';
 import { signatureKey } from './signature-key.schema.js';
 
 /**
@@ -21,39 +16,43 @@ export async function loadStoredSignature(
   tx: TenantTransaction,
   signatureId: string,
 ): Promise<StoredSignature | undefined> {
-  const [row] = await tx
-    .select({ event: grtSignatureEvent, subject: grtSignedSubject })
-    .from(grtSignatureEvent)
-    .innerJoin(grtSignedSubject, eq(grtSignedSubject.id, grtSignatureEvent.subjectId))
-    .where(eq(grtSignatureEvent.id, signatureId));
-  if (row === undefined) return undefined;
+  const found = await findInEither(async ({ event, signedSubject }) => {
+    const [match] = await tx
+      .select({ event, subject: signedSubject })
+      .from(event)
+      .innerJoin(signedSubject, eq(signedSubject.id, event.subjectId))
+      .where(eq(event.id, signatureId));
+    return match;
+  });
+  if (found === undefined) return undefined;
+  const { tables, row } = found;
   const { event } = row;
   const [detail] = await tx
     .select()
-    .from(prvSignatureDetail)
-    .where(eq(prvSignatureDetail.signatureEventId, signatureId));
+    .from(tables.detail)
+    .where(eq(tables.detail.signatureEventId, signatureId));
   const earlier = await tx
     .select({
-      envelope: grtSignatureEvent.envelope,
-      organisationId: grtSignatureEvent.signerOrganisationId,
+      envelope: tables.event.envelope,
+      organisationId: tables.event.signerOrganisationId,
       organisationName: organisations.legalNameEn,
-      evidenceSha256: grtSignatureEvent.evidenceSha256,
-      signedAt: grtSignatureEvent.signedAt,
+      evidenceSha256: tables.event.evidenceSha256,
+      signedAt: tables.event.signedAt,
     })
-    .from(grtSignatureEvent)
-    .innerJoin(organisations, eq(organisations.id, grtSignatureEvent.signerOrganisationId))
+    .from(tables.event)
+    .innerJoin(organisations, eq(organisations.id, tables.event.signerOrganisationId))
     .where(
       and(
-        eq(grtSignatureEvent.recordType, event.recordType),
-        eq(grtSignatureEvent.recordId, event.recordId),
-        lt(grtSignatureEvent.signedAt, event.signedAt),
+        eq(tables.event.recordType, event.recordType),
+        eq(tables.event.recordId, event.recordId),
+        lt(tables.event.signedAt, event.signedAt),
       ),
     )
-    .orderBy(desc(grtSignatureEvent.signedAt));
+    .orderBy(desc(tables.event.signedAt));
   const [superseded] = await tx
-    .select({ by: grtSignatureSupersession.supersededByEventId })
-    .from(grtSignatureSupersession)
-    .where(eq(grtSignatureSupersession.signatureEventId, signatureId));
+    .select({ by: tables.supersession.supersededByEventId })
+    .from(tables.supersession)
+    .where(eq(tables.supersession.signatureEventId, signatureId));
   return {
     ...row,
     detail,

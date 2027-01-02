@@ -2,7 +2,7 @@
  * The words of a DXF drawing and their places: the paper layouts, else the model. Text files only;
  * a binary DXF gives nothing. The file is untrusted, so it is only ever read line by line.
  */
-import type { Word } from './find';
+import type { Word } from '@pm/contracts/title-block';
 
 /** More than any title block needs; a file with more is read this far. */
 const MAX_WORDS = 20_000;

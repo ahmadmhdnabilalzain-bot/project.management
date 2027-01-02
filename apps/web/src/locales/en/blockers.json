@@ -271,6 +271,8 @@
     "photoSize": "This photo is too large. The limit is 10 MB.",
     "bytes": "No room for more photos on this device. Send what waits first.",
     "clear": "Start again",
+    "sent": "Sent:",
+    "openSent": "Open it",
     "waiting": {
       "title": "Waiting to be sent",
       "none": "Nothing is waiting.",

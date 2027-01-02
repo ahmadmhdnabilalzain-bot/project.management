@@ -1,5 +1,6 @@
 import {
   getDrawingRevisionFileRoute,
+  listDrawingNotesRoute,
   getDrawingRoute,
   printDrawingRevisionRoute,
   getDrawingConversionRoute,
@@ -139,6 +140,17 @@ export function fakeDrawings(server: FakeDrawings = {}) {
           ? { ...server.conversion, confirmedAt: '2026-12-22T09:00:00.000Z', mayConfirm: false }
           : null;
         return ok({ conversion: server.conversion ?? null });
+      // The page asks for notes too; a sheet here has none and takes none.
+      case listDrawingNotesRoute.operationId: {
+        const { revisionId } = options.params as { revisionId: string };
+        return ok({
+          revisionId,
+          canvasFileId: null,
+          editable: false,
+          myDraftLayerId: null,
+          data: [],
+        });
+      }
       case getDrawingRevisionFileRoute.operationId:
         if (server.fileFailure) return Promise.reject(server.fileFailure);
         return ok({
