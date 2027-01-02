@@ -158,4 +158,3 @@ A module whose step says `signatureRequired` gives an `EngineRecordSource`
 The step, cycle, outcome, comment, accepted acts and the check routes are the
 same for every record. The variation (`variations/variation.signing.ts`) is the
 first.
-
