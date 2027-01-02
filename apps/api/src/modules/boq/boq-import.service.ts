@@ -12,7 +12,7 @@ import { type BoqAudit, noteBill } from './boq.audit.js';
 import * as repository from './boq.repository.js';
 import type { BoqService } from './boq.service.js';
 import { boqImportRefused, redactedPriceError } from './boq.errors.js';
-import { amountFaults, amountFits } from './boq.import.js';
+import { amountFaults, amountFits, sameQuantity } from './boq.import.js';
 import { boqItemPrice } from './persistence/schema.js';
 
 type Identity = Pick<repository.StoredItem, 'itemNo' | 'unit' | 'kind'>;
@@ -48,6 +48,7 @@ export class BoqImportService {
       tx,
       items.map((item) => item.id),
     );
+    this.assertMayMove(caller, items, kept, before.values());
     this.assertAmounts(items, kept, quantities);
     await repository.clearRevision(tx, revision.id);
     await repository.insertSections(
@@ -69,6 +70,21 @@ export class BoqImportService {
     const result = { sectionCount: sectionIds.length, itemCount: items.length };
     await noteBill(this.audit, tx, caller, 'boq.imported', billId, result);
     return result;
+  }
+
+  /** A file that moves the quantity of a priced line, from who may not see prices, is refused. */
+  private assertMayMove(
+    caller: BoqCaller,
+    items: readonly { id: string; quantity: string }[],
+    kept: readonly (typeof boqItemPrice.$inferSelect)[],
+    before: Iterable<repository.StoredItem>,
+  ): void {
+    const priced = new Set(kept.map((price) => price.itemId));
+    const was = new Map([...before].map((item) => [item.id, item.quantity]));
+    const moves = items.some(
+      (item) => priced.has(item.id) && !sameQuantity(was.get(item.id) ?? '', item.quantity),
+    );
+    if (moves) this.bills.requirePriceSight(caller);
   }
 
   /** A price that stays on an item must still fit the quantity the file gives it. */

@@ -29,7 +29,7 @@ import {
   boqForbidden,
   boqRevisionNotDraft,
 } from './boq.errors.js';
-import { amountFits } from './boq.import.js';
+import { amountFits, sameQuantity } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import { actionsOf, itemView, summaryOf } from './boq.views.js';
 import type { OpenBoqStep } from './review/boq-open-step.js';
@@ -210,6 +210,9 @@ export class BoqService {
         .select({ rateMinor: boqItemPrice.rateMinor })
         .from(boqItemPrice)
         .where(eq(boqItemPrice.itemId, itemId));
+      if (price !== undefined && !sameQuantity(stored.quantity, input.quantity)) {
+        this.requirePriceSight(caller);
+      }
       if (!amountFits(input.quantity, price?.rateMinor ?? null)) throw boqAmountTooLarge();
     }
     await tx.update(boqItem).set(input).where(eq(boqItem.id, itemId));
@@ -249,6 +252,14 @@ export class BoqService {
     if (writes && found.bill.ownerOrgId !== caller.principal.orgId) throw boqForbidden();
     if (permission === 'boq:edit' && found.revision.status !== 'draft') throw boqRevisionNotDraft();
     return found;
+  }
+
+  /**
+   * The quantity of a priced line moves its amount, and a refusal of too large an amount would tell
+   * the rate: only who may see prices changes it. Asked before the amount is looked at.
+   */
+  requirePriceSight(caller: BoqCaller): void {
+    if (!this.deps.access.may(caller, 'boq:view_price')) throw boqForbidden();
   }
 
   private async checkItem(

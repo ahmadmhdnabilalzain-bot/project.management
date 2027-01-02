@@ -36,6 +36,15 @@ describe('the rates of a bill of quantities', () => {
     );
   });
 
+  // A quantity of a priced line moves its amount, so whoever changes a bill also reads its rates.
+  it('are read by every role that may change a bill', () => {
+    const editors = (Object.keys(ROLE_GRANTS) as RoleId[]).filter((role) =>
+      (ROLE_GRANTS[role].permissions as readonly string[]).includes('boq:edit'),
+    );
+    expect(editors.length).toBeGreaterThan(0);
+    for (const role of editors) expect(holding('boq:view_price'), role).toContain(role);
+  });
+
   // The developer class never writes a rate, so only reading has to be taken from these two.
   it.each(['pmc', 'cost_consultant'])('are out of reach of the party type %s', (partyType) => {
     expect(PARTY_TYPE_EXCLUSIONS[partyType]).toContain('boq:view_price');
