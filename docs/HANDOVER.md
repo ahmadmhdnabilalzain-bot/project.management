@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 03:25 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 03:35 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 is next. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `2b20d87c` (#592); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `702fa178` (#655); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -376,6 +376,21 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
+**State on 2 January, 03:35 (it goes before the block of 03:25 and all below).**
+
+- **Package 3, #655, is merged:** `main` is `702fa178`, its content is exactly the head that was tested, and it ends at migration 0119. Its pull requests are closed. #600 and #573 stay open: each holds one later commit (`50ad03a17`, `7f39ff214`) that is not on `main`. Nothing of it counts as proven before W37 has confirmed it on `main` (L-107).
+- **Package 4** (`claude/p4-package-4`) stands on that `main` and gets its pull request now. The second look at #584 says MERGE (`25f7028b0`, the head it holds). Its database tests run on the leader's machine.
+- **Every author merges `main` now.** First those whose branches clashed: #599, #602, #500, #506, #594, #668, #557, #589, #660.
+- **Reviews that came in:** MERGE: #494 `5f177cee7`, #693 `e51fd3173`, #646 `3ed85932`, #584. FIX, tests only: #656, #704 (W4), #590 (W14), #624 (W16). FIX: #729, #732 (payroll, W16: wrong pay in months that do not have 30 days), #716 (W25, one gap in the audit).
+- **Reviews given out:** W12 #734; W1 #742, #738, #733; W7 #736, #743; W27 #726, #712; a local agent #722, #731. #662 belongs to W8, not to W25.
+
+**Decided on 2 January between 03:25 and 03:35:**
+
+- Payroll: a part month counts paid days over the actual days of that month; no paid day gives nothing, every day paid gives the full wage. To be confirmed by a professional (#729, #732).
+- Company accounts: the client's finance may type what it owes into its own books. The product never fills in, compares or hints at the contractor's claim amount there (L-062). One tax registration per company in the first release (#738).
+- Subcontract records: the number is unique within its contract and never changes; the reference of the contract stands beside it wherever the record is named (#741).
+- Handover package: the items of an enabling or other contractor go into the package of the main contractor it works for; one that works directly for the client issues its own (#686).
+
 **State on 2 January, 03:25 (it goes before the blocks of 03:10, 02:45, 01:40 and 00:45 below).** Nothing was merged since 22:41.
 
 - **Package 3, #655,** at `571ba342a`: all five parts of the API tests passed and no check has failed. Left: `lint` and `images` (both running) and the summary `test`. Green on all three means merge.
@@ -536,7 +551,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0108**, and at 0119 once package 3 (#655) is merged; the next free number is then 0120. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0119** (#655). Package 4 takes 0120 to 0128; the next free number is then 0129. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
