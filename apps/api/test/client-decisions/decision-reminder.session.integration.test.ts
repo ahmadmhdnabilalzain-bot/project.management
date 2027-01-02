@@ -127,12 +127,13 @@ describe('the reminders of a decision', () => {
   it('reaches those of the company asked who may decide, and nobody else', async () => {
     const { id } = await sent();
     const [type] = decisionNotifications(fixture.database, recordingLogger());
+    if (type === undefined) throw new Error('No notification type is registered.');
     const event = {
       envelope: { tenantId: IDS.tenantA, projectId: IDS.projectA1 },
       payload: { decision_id: id, owner_org_id: IDS.contractor, offset_days: 2 },
     };
     const told = await fixture.database.withTenant(IDS.tenantA, (tx) =>
-      type!.recipients({ tx, event: event as never }),
+      type.recipients({ tx, event: event as never }),
     );
     expect(told).toEqual([{ userId: userOf('developer'), organisationId: IDS.client }]);
   });
