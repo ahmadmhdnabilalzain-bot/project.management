@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 04:20 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **43 of the 174 slices of release 1** (48 passed rows, five of them are not slices; 2 January, 04:15 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 04:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **43 of the 174 slices of release 1** (48 passed rows, five of them are not slices; 2 January, 04:15 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -376,12 +376,12 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
-**State on 2 January, 04:20 (it goes before the block of 03:47 and all below).**
+**State on 2 January, 04:21 (it goes before the block of 03:47 and all below).**
 
 - **Proven: 43 of 174** (#528, `01d15029f`). New since 03:47, by the tester's commits: chat membership and reach, direct messages, the history of signatures, the closing of a daily report. One row failed: the staff paper screens for a person with only the role `timekeeper_hr` (walked on package 4; W5 corrects it).
-- **`main` `702fa178`:** 17 checks green, 15 wait for a machine, none failed.
-- **Package 4, #746, has a new head: `5d8241936`.** The demo story failed on `5149ebe88`: a browser test did not choose the company on the new page for the portal. A fault of the test, not of the product; two test files are corrected, nothing else differs. All checks run again on the new head: 3 run, 9 wait, none failed (04:15). Merge it when every check is green.
-  - Database tests on the leader's machine: parts 1 to 3 of 5 passed (7,557 tests), but for the DXF converter test of part 1 as written below. Parts 4 and 5 run.
+- **`main` `702fa178`:** 20 checks green, 12 wait for a machine, none failed.
+- **Package 4, #746, has a new head: `5d8241936`.** The demo story failed on `5149ebe88`: a browser test did not choose the company on the new page for the portal. A fault of the test, not of the product; two test files are corrected, nothing else differs. All checks run again on the new head: 3 green, 4 run, 17 wait, none failed (04:21). Merge it when every check is green.
+  - Database tests on the leader's machine: parts 1 to 4 of 5 passed (10,399 tests), but for the DXF converter test of part 1 as written below. Part 5 runs.
 - **Trap:** a story or browser test that signs in by itself needs `pickParty` of `apps/web/story/acts.ts`. Stories in several open pull requests still lack it: acceptance, after-upgrade, paper-check, permits-api, attendance-presence, contract-parties, rfi, search, set-up, submittal variants.
 - **Approved since 03:47, for package 5 or later; an arrow means "after that one":**
   - Payroll and staff: #729 `17485693c` → #732 `cedb00315` → #745 `234593b5f`; #726 `9c117e53d` → #756 `1d7501708` (walked in both languages).
@@ -389,7 +389,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
   - Drawings and submittals: #640 `22cab9381` after #449; #557 and #579 → #609 `196d5f2f8`; #739 `585ed4fab`; #740 `5c664a3a3`.
   - Tender and money: #722 `f7d77bc60`; #731 `19fe7d500`; #741 `f56166482` (now `0e65957c7`); #580 `484bf062b`.
   - Others: #624 `502de8f70`; #687 `7cdf6e62f` (now `1b9da910e`); #712 `d3e12dabd`; #753 `c4d38ce40`; #727 `70bb038e0` (design of the 3D viewer, now `1dffa30ef`).
-  - Have what changed since the approved head read before joining.
+  - Have what changed since the approved head read before joining. Moved again by 04:21: #729 `62f721abb`, #732 `66213b452`, #745 `8d63ecb17`, #756 `232fd74c0`, #566 `ab2c16b64`, #625 `b67f84fbb`, #523 `30974c6f5`, #664 `c522cc6f4`, #681 `ba3b99119`.
 - **Sent back with the points:** #730 (W14), #728 (W27, phone routes without a rate limit), #752 (W8, a hostile model file can use up the worker's memory), #716 (W30, a changed date leaves no trace), #735 (W21, the web server refuses a large bill), #750 (W10), #743 (W21), #605 and #638 (W17), #692 with #696 (W1). Corrected and read again: #734 `3d96500fe` and #736 `c1044b35a` (W22).
 - **Reviews given out:** W7 #761 `7db4e6d43` (second factor, read as an attacker); W2 #760, #758; W30 #757, #759; W11 #675, #701 (second look); W26 #348; W1 #749, #747, #751; W24 #754, #755; W4 #667, #682; W9 #684, #723; W3 #664; W20 #718, #576; W12 #660.
 - **New pull requests:** #749 (material hold on orders), #752 (3D viewer, first slice), #754 (M23-2a), #755 (closing a tender at its deadline), #756 (PRO screens), #757 (plant register), #758 (delivery screens), #759 (receipts against an order), #760 (stop a hint, M20-4a), **#761 (second factor, P-MFA)**, #762 (redaction, after #587, no reviewer), #763 (report in a government client's format, design).
@@ -398,7 +398,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - **Lanes:** W16 the wage file; W11 M04-8; W22 the second check of an approved material (#681); W5 the corrections of the PRO cases; W19 the print pack as one file; W13 `main` into #557, #579, #609, #691 and #721, for which #710 waits.
 - **No place:** W6 (drawings). Its messages are stored in its session.
 
-**Decided on 2 January between 03:47 and 04:20:**
+**Decided on 2 January between 03:47 and 04:21:**
 
 - Tender: a drawing is not marked "issued for tender" when its current published revision is issued for construction. It may follow an earlier tender revision, or a P revision never issued for construction. Shop and as-built drawings are never marked. The print says "ISSUED FOR TENDER - NOT FOR CONSTRUCTION". A pass/fail criterion has the weight 0, so the scored ones add up to 100. Inviting or removing a company changes the version of the tender.
 - Tender: who has bid is secret until the opening. Audit rows of private records get an owner company and a row policy of their own. Needed before a tender is opened to real bidders (slice of W21).
