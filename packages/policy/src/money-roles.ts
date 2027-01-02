@@ -7,7 +7,6 @@ import type { Permission } from './generated/catalogue.js';
 import { ROLE_GRANTS, type RoleId } from './generated/role-grants.js';
 
 const MONEY_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
-  'boq:view',
   'boq:view_price',
   'budget:view',
   'contract:view_value',
