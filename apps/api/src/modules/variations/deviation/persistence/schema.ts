@@ -39,6 +39,7 @@ import { DEVIATION_DECISIONS } from '../domain/types.js';
 import {
   contractorCostInsert,
   contractorCostUpdate,
+  mirrorReadByParties,
   ownNameOnDeviation,
   raisedByParty,
   onVisibleDeviation,
@@ -210,6 +211,7 @@ export const deviationOwnerRule = pgTable(
       sql`${table.reservedSeverities} <@ array['minor', 'major', 'critical']::text[]`,
     ),
     tenantProjectScope(table),
+    mirrorReadByParties(table),
     ...employerPolicyWrites(table),
   ],
 ).enableRLS();
