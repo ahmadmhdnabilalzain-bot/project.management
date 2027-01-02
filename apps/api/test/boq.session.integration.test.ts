@@ -49,6 +49,11 @@ describe('a bill of one company', () => {
     });
   });
 
+  it('asks that no price be kept on the way to the caller', async () => {
+    const response = await boq.call(boq.who.commercial, 'GET', `${BILLS}/${billId}/prices`);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it.each(OTHERS)('does not exist for the %s, on every route', async (name) => {
     const person = boq.who[name];
     const item = (await boq.itemsOf(boq.who.commercial, billId))[0];

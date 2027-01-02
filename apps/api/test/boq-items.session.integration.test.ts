@@ -170,6 +170,40 @@ describe('changing an item', () => {
     expect(listed.filter((bill) => bill.title === 'Once')).toHaveLength(1);
   });
 
+  it('takes a sum only with a quantity of one', async () => {
+    const response = await boq.call(boq.who.commercial, 'POST', `${BILLS}/${billId}/items`, {
+      body: { ...ITEM_INPUT, itemNo: 'S1', kind: 'lump_sum', quantity: '2' },
+    });
+    expect(errorsOf(response).code).toBe('BOQ_KIND_MISMATCH');
+  });
+
+  it('takes no section of another bill', async () => {
+    const other = await boq.newBill(boq.who.commercial, 'Sectioned');
+    await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${other.id}/import`, {
+      body: file(HEAD, 'A,Works', 'A.1,Wall,m2,1,,'),
+    });
+    const [item] = await boq.itemsOf(boq.who.commercial, other.id);
+    const response = await boq.call(boq.who.commercial, 'POST', `${BILLS}/${billId}/items`, {
+      body: { ...ITEM_INPUT, itemNo: 'S2', sectionId: item?.sectionId },
+    });
+    expect(response.statusCode, response.body).toBe(404);
+  });
+
+  it('refuses a replay to a person who has since lost the permission', async () => {
+    const sent = { body: { title: 'Replayed' }, key: randomUUID() };
+    await boq.ok(boq.who.surveyor, 'POST', BILLS, sent);
+    const setRole = (role: string) =>
+      boq.run(
+        `update project_member_roles set role_key = $2
+          where project_member_id = (select id from project_members where user_id = $1)`,
+        [boq.who.surveyor.userId, role],
+      );
+    await setRole('foreman');
+    const replay = await boq.call(boq.who.surveyor, 'POST', BILLS, sent);
+    await setRole('quantity_surveyor');
+    expect(replay.statusCode, replay.body).toBe(403);
+  });
+
   it('refuses a number another item has', async () => {
     const again = await boq.call(boq.who.commercial, 'POST', `${BILLS}/${billId}/items`, {
       body: ITEM_INPUT,
