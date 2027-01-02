@@ -3,6 +3,7 @@ import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -10,6 +11,7 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { PlantEligibility } from './plant-eligibility.js';
 import { PlantAssetService } from './plant-asset.service.js';
 import { PlantCertificateService } from './plant-certificate.service.js';
 import { PlantAccess } from './plant.access.js';
@@ -37,14 +39,31 @@ import { PlantReader } from './plant.reader.js';
       useFactory: (access: PlantAccess) => new PlantReader(access, systemClock),
     },
     {
+      provide: PlantEligibility,
+      inject: [PinoLogger],
+      useFactory: (logger: PinoLogger) => {
+        logger.setContext(PlantEligibility.name);
+        return new PlantEligibility(logger);
+      },
+    },
+    {
       provide: PlantAssetService,
-      inject: [PlantAccess, PlantReader, AuditWriter, NumberingService],
+      inject: [PlantAccess, PlantReader, AuditWriter, NumberingService, PlantEligibility],
       useFactory: (
         access: PlantAccess,
         reader: PlantReader,
         audit: AuditWriter,
         numbering: NumberingService,
-      ) => new PlantAssetService({ access, reader, audit, numbering, clock: systemClock }),
+        eligibility: PlantEligibility,
+      ) =>
+        new PlantAssetService({
+          access,
+          reader,
+          audit,
+          numbering,
+          eligibility,
+          clock: systemClock,
+        }),
     },
     {
       provide: PlantCertificateService,
@@ -54,7 +73,15 @@ import { PlantReader } from './plant.reader.js';
         reader: PlantReader,
         audit: AuditWriter,
         numbering: NumberingService,
-      ) => new PlantCertificateService({ access, reader, audit, numbering, clock: systemClock }),
+      ) =>
+        new PlantCertificateService({
+          access,
+          reader,
+          audit,
+          numbering,
+          outbox: new Outbox({ clock: systemClock }),
+          clock: systemClock,
+        }),
     },
     {
       provide: PlantCommands,
@@ -67,6 +94,7 @@ import { PlantReader } from './plant.reader.js';
       ) => new PlantCommands(assets, certificates, idempotency, access),
     },
   ],
+  exports: [PlantEligibility],
 })
 export class PlantModule implements OnModuleInit {
   constructor(

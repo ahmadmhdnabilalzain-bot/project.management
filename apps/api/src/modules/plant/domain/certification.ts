@@ -18,6 +18,7 @@ export const needsCertificate = (category: PlantCategory): boolean =>
   PLANT_EXAMINATIONS[category] !== undefined;
 
 export interface CertificateFacts {
+  readonly id: string;
   readonly certificateType: PlantCertificateType;
   readonly status: PlantCertificateStoredStatus;
   readonly serialNoOnCertificate: string;
@@ -45,34 +46,91 @@ export interface Certification {
 }
 
 const latest = (certificates: readonly CertificateFacts[]) =>
-  certificates.reduce<string | null>(
-    (best, { validTo }) => (best === null || validTo > best ? validTo : best),
+  certificates.reduce<CertificateFacts | null>(
+    (best, one) => (best === null || one.validTo > best.validTo ? one : best),
     null,
   );
 
-export function certificationOf(
+/**
+ * The certificates that were confirmed and in force on `date`. A replaced one still answers for
+ * the days before its successor began: a timesheet asks about last month.
+ */
+function confirmedOn(own: readonly CertificateFacts[], date: string): CertificateFacts[] {
+  const replacedLater = (old: CertificateFacts) =>
+    own.some(
+      (one) =>
+        one.status === 'verified' &&
+        one.certificateType === old.certificateType &&
+        one.validFrom > date,
+    );
+  return own.filter(
+    (one) =>
+      one.validFrom <= date &&
+      (one.status === 'verified' || (one.status === 'superseded' && replacedLater(one))),
+  );
+}
+
+/** The state on a day, and the certificate that covers the machine on it. */
+function assess(
   asset: {
     readonly category: PlantCategory;
     readonly certRequired: boolean;
     readonly serialNo: string | null;
   },
   certificates: readonly CertificateFacts[],
-  today: string,
-): Certification {
-  if (!asset.certRequired) return { state: 'not_required', validTo: null };
+  date: string,
+): Certification & { readonly certificateId: string | null } {
+  if (!asset.certRequired) return { state: 'not_required', validTo: null, certificateId: null };
   // A certificate of another serial number is another machine's (design 2.5), and one of another
   // kind of examination says nothing about this machine.
   const accepted = PLANT_EXAMINATIONS[asset.category] ?? [];
   const own = certificates.filter(
     (one) => one.serialNoOnCertificate === asset.serialNo && accepted.includes(one.certificateType),
   );
-  const verified = own.filter((one) => one.status === 'verified' && one.validFrom <= today);
-  const until = latest(verified);
-  if (until !== null && until >= today) {
-    const covering = certificateState({ status: 'verified', validTo: until }, today);
-    return { state: covering === 'expiring' ? 'expiring' : 'certified', validTo: until };
+  const last = latest(confirmedOn(own, date));
+  const until = last?.validTo ?? null;
+  if (last !== null && last.validTo >= date) {
+    const covering = certificateState({ status: 'verified', validTo: last.validTo }, date);
+    const state = covering === 'expiring' ? 'expiring' : 'certified';
+    return { state, validTo: until, certificateId: last.id };
   }
-  const waiting = own.some((one) => one.status === 'pending_verification' && one.validTo >= today);
-  if (waiting) return { state: 'unverified', validTo: until };
-  return { state: until === null ? 'missing' : 'expired', validTo: until };
+  const waiting = own.some((one) => one.status === 'pending_verification' && one.validTo >= date);
+  const state = waiting ? 'unverified' : until === null ? 'missing' : 'expired';
+  return { state, validTo: until, certificateId: null };
+}
+
+export function certificationOf(
+  asset: Parameters<typeof assess>[0],
+  certificates: readonly CertificateFacts[],
+  today: string,
+): Certification {
+  const { state, validTo } = assess(asset, certificates, today);
+  return { state, validTo };
+}
+
+export type Eligibility =
+  | {
+      readonly ok: true;
+      readonly reason: null;
+      readonly certificateId: string | null;
+      readonly validTo: string | null;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'missing' | 'expired' | 'unverified';
+      readonly certificateId: null;
+      readonly validTo: string | null;
+    };
+
+/** Design 3.3: whether the machine may be used on `date` as far as its certificates go. */
+export function eligibilityOf(
+  asset: Parameters<typeof assess>[0],
+  certificates: readonly CertificateFacts[],
+  date: string,
+): Eligibility {
+  const { state, validTo, certificateId } = assess(asset, certificates, date);
+  if (state === 'missing' || state === 'expired' || state === 'unverified') {
+    return { ok: false, reason: state, certificateId: null, validTo };
+  }
+  return { ok: true, reason: null, certificateId, validTo };
 }

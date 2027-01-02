@@ -9,6 +9,7 @@ import {
   CERTIFICATES,
   crane,
   examination,
+  file,
   ok,
   refused,
   register,
@@ -72,6 +73,38 @@ describe('the certificate board', () => {
 
     expect(await decides(who.resident)).toBe(true);
     expect(await decides(who.manager)).toBe(false);
+  });
+
+  it('announces a confirmed certificate, and not a refused one', async () => {
+    const confirmed = await craneWith('E-1', '2099-12-31');
+    const fileId = await file(confirmed.certificateId, who.manager);
+    await ok(200, who.resident, 'POST', `${CERTIFICATES}/${confirmed.certificateId}/verification`, {
+      version: confirmed.asset.certificates[0]?.rowVersion ?? 0,
+      body: { attachmentIds: [fileId] },
+    });
+    const refusedOne = await craneWith('E-2', '2099-12-31');
+    await ok(200, who.resident, 'POST', `${CERTIFICATES}/${refusedOne.certificateId}/rejection`, {
+      version: refusedOne.asset.certificates[0]?.rowVersion ?? 0,
+      body: { reason: 'Wrong file' },
+    });
+
+    const { rows } = await run(
+      `select aggregate_id, payload from outbox_event where event_type = $1 and aggregate_id in ($2, $3)`,
+      ['plant_certificate.status_changed.v1', confirmed.certificateId, refusedOne.certificateId],
+    );
+
+    expect(rows).toEqual([
+      {
+        aggregate_id: confirmed.certificateId,
+        payload: {
+          asset_id: confirmed.asset.id,
+          category: 'tower_crane',
+          cert_type: 'third_party_examination',
+          valid_to: '2099-12-31',
+          status: 'verified',
+        },
+      },
+    ]);
   });
 
   it('is refused to a role without the permission and from another project', async () => {

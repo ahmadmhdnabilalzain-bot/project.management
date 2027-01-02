@@ -1,7 +1,7 @@
 # Plant
 
-The plant register of `docs/design/06-plant-and-equipment-hire.md`, slice S1: machines, their
-certificates and where they have stood.
+The plant register of `docs/design/06-plant-and-equipment-hire.md`, slices S1 and S2: machines, their
+certificates, where they have stood, the certificate board and the R-36 port.
 
 ## Rules
 
@@ -10,6 +10,8 @@ certificates and where they have stood.
 | A company records its own machines; a main contractor also those of a company without a login (L-061) | `plant.companies.ts` |
 | Which examinations certify which category (R-36) | `PLANT_EXAMINATIONS` in `@pm/contracts` |
 | Certification is derived from the certificates and the day in the UAE, never stored | `domain/certification.ts` |
+| Other modules ask `PlantEligibility.check` whether a machine may be used on a day; a replaced certificate still answers for the days it ran | `plant-eligibility.ts` |
+| A confirmed certificate is announced as `plant_certificate.status_changed.v1` (E-59) | `plant-certificate.service.ts` |
 | A machine that needs a certificate is not put to work without one in date and confirmed | `plant-asset.service.ts`, `move` |
 | Somebody else than the recorder confirms, and only for exactly the files they looked at, each passed by its check; the audit event names them | `plant-certificate.service.ts`, also a database check |
 | A certificate is never edited, and nothing is deleted | grants of the migration |
@@ -25,4 +27,6 @@ certificates and where they have stood.
 ## Not in this slice
 
 Hire requests and condition reports, timesheets, lift plans, weather limits, QR codes, the list of
-accredited inspection bodies and the warnings before a certificate runs out.
+accredited inspection bodies. The warnings before a certificate runs out, E-59 for `expiring` and
+`expired` on a later day, and the blocker of an expired certificate wait for the watchtower, which
+is not built yet.
