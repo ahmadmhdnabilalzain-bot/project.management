@@ -85,6 +85,7 @@ are written again within a minute.
 | `site.daily-report-lock` | 5 minutes | 4 min | Locks sent daily reports whose time is up, with their hash. Lists them with the `pm_timer` login |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
+| `exports.cleanup` | 15 minutes | 5 min | Deletes the files of expired exports and marks failed the jobs never finished: [the module](../../apps/api/src/modules/exports/README.md) |
 | `site.meeting-generation` | 1 day | 10 min | Makes the next meeting of a recurring series that has none ahead: [below](#meeting-series) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's

@@ -45,8 +45,20 @@ export type AnchorVerdict = 'match' | 'mismatch' | 'missing';
  * but otherwise untrusted. The verifier derives both its hash and its
  * predecessor from these bytes, so a caller cannot restate either.
  */
-export interface ChainLink {
-  readonly envelope: unknown;
+export type ChainLink = { readonly envelope: unknown } | { readonly withheld: WithheldLink };
+
+/**
+ * An earlier signature of another company, in an offline bundle. Its envelope names how and when
+ * that person signed in, so only these facts are passed on. The digest is proven where a later
+ * envelope points to it; what lies behind it rests on the exporter's word.
+ */
+export interface WithheldLink {
+  /** Its place among the record's signatures, the first being 1. */
+  readonly position: number;
+  readonly evidenceSha256: string;
+  readonly signedBy: string;
+  readonly signedAt: string;
+  readonly note: string;
 }
 
 export interface AttachmentCheck {
@@ -114,6 +126,7 @@ export const FINDING_CODES = [
   'SEAL_INVALID',
   'KEY_COMPROMISED',
   'CHAIN_BROKEN',
+  'CHAIN_LINK_WITHHELD',
   'SUBJECT_SNAPSHOT_MISMATCH',
   'ATTACHMENT_HASH_MISMATCH',
   'ATTACHMENTS_ADDED_AFTER',
