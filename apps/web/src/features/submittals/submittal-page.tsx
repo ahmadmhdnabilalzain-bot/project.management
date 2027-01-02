@@ -104,6 +104,16 @@ function Submittal({
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.sampleDescription'), submittal.sampleDescription],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
+    [
+      t('submittals.field.proposedAs'),
+      submittal.proposedAs === null ? null : t(`submittals.proposedAs.${submittal.proposedAs}`),
+    ],
+    [t('submittals.field.companyName'), submittal.companyName],
+    [t('submittals.field.tradeLicenceNo'), submittal.tradeLicenceNo],
+    [t('submittals.field.companyClassification'), submittal.companyClassification],
+    [t('submittals.field.approvedActivities'), submittal.approvedActivities],
+    [t('submittals.field.companyReferences'), submittal.companyReferences],
+    [t('submittals.field.municipalityNote'), submittal.municipalityNote],
     // A path of codes and names reads in the reader's direction, not in that of its first code.
     [
       t('submittals.field.wbsNodeId'),

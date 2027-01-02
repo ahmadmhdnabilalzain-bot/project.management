@@ -329,6 +329,23 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'A short code of capitals and digits (CHECK constraint).',
   },
   'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.approved_activities': {
+    guardedBy: 'createSubmittalRequestSchema.approvedActivities',
+  },
+  'submittal_revisions.company_classification': {
+    guardedBy: 'createSubmittalRequestSchema.companyClassification',
+  },
+  'submittal_revisions.company_name': { guardedBy: 'createSubmittalRequestSchema.companyName' },
+  'submittal_revisions.company_references': {
+    guardedBy: 'createSubmittalRequestSchema.companyReferences',
+  },
+  'submittal_revisions.municipality_note': {
+    guardedBy: 'createSubmittalRequestSchema.municipalityNote',
+  },
+  'submittal_revisions.proposed_as': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_revisions.trade_licence_no': {
+    guardedBy: 'createSubmittalRequestSchema.tradeLicenceNo',
+  },
   'submittal_revisions.sample_description': {
     guardedBy: 'createSubmittalRequestSchema.sampleDescription',
   },

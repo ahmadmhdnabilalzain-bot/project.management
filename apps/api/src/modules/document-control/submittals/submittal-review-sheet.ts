@@ -33,6 +33,7 @@ import {
   INTERNAL_STEP_KEYS,
   isReviewStepKey,
   REVIEW_STEPS,
+  stampsFiles,
 } from './domain/review-chain.js';
 import { hasHseReview } from './domain/review-chain.js';
 import { sendsBack } from './domain/resubmission-due.js';
@@ -296,7 +297,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       theme: { organisation: host ?? deciding },
     } as const;
     await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
-    if (!stamped) return;
+    if (!stamped || !stampsFiles(found.kind as SubmittalKind)) return;
     await requestStampedFiles(
       tx,
       { outbox: this.outbox, stamps: this.stamps },

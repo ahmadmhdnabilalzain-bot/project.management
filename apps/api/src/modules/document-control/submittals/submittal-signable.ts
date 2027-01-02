@@ -1,3 +1,4 @@
+import { proposedCompanyOf } from './domain/proposed-company.js';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import { canonicalBytes, type IntentCode } from '@pm/signature-core';
 import { and, asc, eq, isNull, ne } from 'drizzle-orm';
@@ -148,6 +149,7 @@ export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort =
       outcome,
       commentSha256,
       // Only where there is one, as below.
+      ...proposedCompanyOf(revision),
       ...(revision.sampleDescription === null
         ? {}
         : { sampleDescription: revision.sampleDescription }),

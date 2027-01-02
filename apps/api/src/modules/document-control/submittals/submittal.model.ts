@@ -1,3 +1,4 @@
+import type { PartyProposal } from '@pm/contracts';
 import type { NamedWorkPackage, SubmittalFile } from '@pm/contracts';
 import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
@@ -52,6 +53,13 @@ export interface Submittal {
   readonly specSectionId: string | null;
   readonly countryOfOrigin: string | null;
   readonly sampleDescription: string | null;
+  readonly proposedAs: PartyProposal | null;
+  readonly companyName: string | null;
+  readonly tradeLicenceNo: string | null;
+  readonly companyClassification: string | null;
+  readonly approvedActivities: string | null;
+  readonly companyReferences: string | null;
+  readonly municipalityNote: string | null;
   /** The activity a method statement or RAMS is written for. */
   readonly activityNodeId: string | null;
   readonly drawingRef: string | null;

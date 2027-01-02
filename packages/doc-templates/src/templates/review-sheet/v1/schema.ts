@@ -7,6 +7,7 @@ import { projectReviewCodes, REVIEW_CODES } from '../../../core/review-codes.js'
 export const SUBMITTAL_KINDS = [
   'mas',
   'material_sample',
+  'party_approval',
   'shop_drawing',
   'method_statement',
   'rams',

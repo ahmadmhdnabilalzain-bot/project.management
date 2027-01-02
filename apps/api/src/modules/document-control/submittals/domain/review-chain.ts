@@ -8,6 +8,8 @@ import type { Permission } from '@pm/policy';
 export const SUBMITTAL_TEMPLATE_KEY = '02.submittal_review';
 /** Method statements and RAMS: the consultant and its HSE adviser side by side. */
 export const SUBMITTAL_HSE_TEMPLATE_KEY = '02.submittal_review_hse';
+/** The approval of a subcontractor or supplier: the client decides after the consultant. */
+export const SUBMITTAL_CLIENT_TEMPLATE_KEY = '02.submittal_review_client';
 
 const HSE_ADVISER = 'consultant_hse_adviser';
 
@@ -34,6 +36,12 @@ export const REVIEW_STEPS = {
     permission: 'submittal:review',
     decidedWith: ['submittal:approve', 'submittal:reject'],
   },
+  clientApproval: {
+    party: 'developer',
+    fact: 'clientOrg',
+    permission: 'submittal:review',
+    decidedWith: ['submittal:approve', 'submittal:reject'],
+  },
 } as const satisfies Record<
   string,
   {
@@ -52,6 +60,13 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
 /** The steps that answer the contractor for the consultant. */
 export const isConsultantStep = (key: string): boolean =>
   key === 'consultantReview' || key === 'hseReview';
+
+/**
+ * The steps whose answer reaches the contractor from outside: a return by any of them names a date
+ * to send the submittal again, and is recorded only by somebody still in that seat.
+ */
+export const answersTheContractor = (key: string): boolean =>
+  isConsultantStep(key) || key === 'clientApproval';
 
 /**
  * Whether this person has answered the consultant's other review. The engine refuses them the
@@ -77,6 +92,9 @@ export function twoCanAnswer(
   if (consultant === undefined || adviser === undefined) return true;
   return consultant.some((one) => adviser.some((other) => other !== one));
 }
+
+/** A proposed company is decided, not a document to build from: its files carry no stamp. */
+export const stampsFiles = (kind: SubmittalKind): boolean => kind !== 'party_approval';
 
 export const hasHseReview = (kind: SubmittalKind): boolean =>
   kind === 'method_statement' || kind === 'rams';
@@ -150,6 +168,23 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
 
 const [CONTRACTOR_STAGE, CONSULTANT_STAGE] = DEFAULT_SUBMITTAL_CHAIN.stages;
 
+/** Design 02 §3.4 `client_approval`, after the consultant and only when the consultant approves. */
+export const DEFAULT_SUBMITTAL_CLIENT_CHAIN = {
+  revision: 1,
+  stages: [
+    CONTRACTOR_STAGE,
+    CONSULTANT_STAGE,
+    {
+      step: {
+        ...CONSULTANT_STAGE.step,
+        key: 'clientApproval',
+        label: { en: 'Client approval', ar: 'اعتماد المالك' },
+        assigneeRule: { kind: 'role', role: 'developer_representative' },
+      },
+    },
+  ],
+} as const;
+
 /** Design 02 §4.2: 7 calendar days for a method statement or a RAMS, for both reviews. */
 const HSE_SLA = {
   ...CONSULTANT_STAGE.step.sla,
@@ -182,7 +217,25 @@ export const DEFAULT_SUBMITTAL_HSE_CHAIN = {
 
 /** What one kind of submittal runs on: its template and the steps that need a reviewer. */
 export function reviewChainOf(kind: SubmittalKind) {
-  const chain = hasHseReview(kind)
+  const chain = baseChainOf(kind);
+  return {
+    ...chain,
+    // Nobody decides on what they prepared or sent. The template says it and the submit passes it
+    // to the engine again, so a republished template cannot drop the rule.
+    constraints: chain.stepKeys.map((stepKey) => ({ stepKey, actorNot: ['instance.submitter'] })),
+  };
+}
+export type ReviewChain = ReturnType<typeof reviewChainOf>;
+
+function baseChainOf(kind: SubmittalKind) {
+  if (kind === 'party_approval') {
+    return {
+      templateKey: SUBMITTAL_CLIENT_TEMPLATE_KEY,
+      definition: DEFAULT_SUBMITTAL_CLIENT_CHAIN,
+      stepKeys: ['contractorCheck', 'consultantReview', 'clientApproval'] as const,
+    };
+  }
+  return hasHseReview(kind)
     ? {
         templateKey: SUBMITTAL_HSE_TEMPLATE_KEY,
         definition: DEFAULT_SUBMITTAL_HSE_CHAIN,
@@ -193,14 +246,7 @@ export function reviewChainOf(kind: SubmittalKind) {
         definition: DEFAULT_SUBMITTAL_CHAIN,
         stepKeys: ['contractorCheck', 'consultantReview'] as const,
       };
-  return {
-    ...chain,
-    // Nobody decides on what they prepared or sent. The template says it and the submit passes it
-    // to the engine again, so a republished template cannot drop the rule.
-    constraints: chain.stepKeys.map((stepKey) => ({ stepKey, actorNot: ['instance.submitter'] })),
-  };
 }
-export type ReviewChain = ReturnType<typeof reviewChainOf>;
 
 type Unsigned<T> = Omit<T, 'signatureRequired' | 'signatureMinAcr'>;
 
@@ -219,6 +265,10 @@ function unsigned<T extends object>(step: T): Unsigned<T> {
  */
 export const SUBMITTAL_CHAIN_WITHOUT_SIGNATURE = {
   stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => ({ step: unsigned(step) })),
+};
+
+export const SUBMITTAL_CLIENT_CHAIN_WITHOUT_SIGNATURE = {
+  stages: DEFAULT_SUBMITTAL_CLIENT_CHAIN.stages.map(({ step }) => ({ step: unsigned(step) })),
 };
 
 const [, HSE_GROUP] = DEFAULT_SUBMITTAL_HSE_CHAIN.stages;

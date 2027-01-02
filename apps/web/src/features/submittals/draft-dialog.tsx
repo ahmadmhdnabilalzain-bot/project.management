@@ -1,4 +1,5 @@
 import {
+  PARTY_PROPOSALS,
   PROBLEM_CODES,
   SUBMITTAL_KINDS,
   type SubmittalDetail,
@@ -67,6 +68,10 @@ const CAPITALS = new Set(['countryOfOrigin']);
 const MAX_LENGTHS: Partial<Record<DraftField, number>> = {
   countryOfOrigin: 2,
   sampleDescription: 500,
+  tradeLicenceNo: 60,
+  approvedActivities: 500,
+  companyReferences: 500,
+  municipalityNote: 300,
 };
 
 function DraftForm({
@@ -227,6 +232,24 @@ function DraftForm({
               current={field === 'wbsNodeId' ? (submittal?.workPackage ?? null) : null}
               error={message(field)}
               onChange={set}
+            />
+          );
+        }
+        if (field === 'proposedAs') {
+          return (
+            <Select
+              key={field}
+              label={t(`submittals.field.${field}`)}
+              value={values[field]}
+              error={message(field)}
+              placeholder={t('submittals.proposedAs.none')}
+              options={PARTY_PROPOSALS.map((value) => ({
+                value,
+                label: t(`submittals.proposedAs.${value}`),
+              }))}
+              onChange={(event) => {
+                set(event.target.value);
+              }}
             />
           );
         }

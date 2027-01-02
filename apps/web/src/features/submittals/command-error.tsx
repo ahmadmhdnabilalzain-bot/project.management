@@ -24,6 +24,13 @@ const FIELDS = [
   'specSection',
   'countryOfOrigin',
   'sampleDescription',
+  'proposedAs',
+  'companyName',
+  'tradeLicenceNo',
+  'companyClassification',
+  'approvedActivities',
+  'companyReferences',
+  'municipalityNote',
   'drawingRef',
 ] as const;
 type Field = (typeof FIELDS)[number];

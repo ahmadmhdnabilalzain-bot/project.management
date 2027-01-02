@@ -103,6 +103,7 @@ const en: ReviewSheetMessages = {
   kinds: {
     mas: 'Material submittal',
     material_sample: 'Material sample',
+    party_approval: 'Subcontractor or supplier approval',
     shop_drawing: 'Shop drawing',
     method_statement: 'Method statement',
     rams: 'Risk assessment and method statement',
@@ -180,6 +181,7 @@ const ar: ReviewSheetMessages = {
   kinds: {
     mas: 'تقديم مواد',
     material_sample: 'عينة مواد',
+    party_approval: 'اعتماد مقاول باطن أو مورّد',
     shop_drawing: 'مخطط تنفيذي',
     method_statement: 'أسلوب تنفيذ',
     rams: 'تقييم المخاطر وأسلوب التنفيذ',

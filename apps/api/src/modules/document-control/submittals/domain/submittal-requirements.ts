@@ -11,6 +11,10 @@ export interface SubmittalContent {
   readonly specSection: string | null;
   readonly countryOfOrigin: string | null;
   readonly sampleDescription: string | null;
+  readonly proposedAs: string | null;
+  readonly companyName: string | null;
+  readonly tradeLicenceNo: string | null;
+  readonly approvedActivities: string | null;
   readonly drawingRef: string | null;
   readonly activityNodeId: string | null;
   /** The roles of the files that are uploaded and scanned. */
@@ -26,6 +30,8 @@ export const FILE_ROLES_OF_KIND: Readonly<Record<SubmittalKind, readonly Submitt
   drawing: ['primary', 'supporting'],
   specification: ['primary', 'compliance_statement', 'supporting'],
   material_sample: ['sample_submitted', 'datasheet', 'test_report', 'supporting'],
+  // `primary` is the trade licence of the proposed company.
+  party_approval: ['primary', 'supporting'],
 };
 
 type TextField =
@@ -34,7 +40,11 @@ type TextField =
   | 'specSection'
   | 'countryOfOrigin'
   | 'drawingRef'
-  | 'sampleDescription';
+  | 'sampleDescription'
+  | 'proposedAs'
+  | 'companyName'
+  | 'tradeLicenceNo'
+  | 'approvedActivities';
 
 interface Requirement {
   readonly fields: readonly TextField[];
@@ -55,6 +65,11 @@ const REQUIREMENTS: Readonly<Record<SubmittalKind, Requirement>> = {
   drawing: { fields: ['drawingRef'], files: ['primary'] },
   specification: { fields: ['specSection'], files: ['primary'] },
   material_sample: { fields: ['specSection', 'sampleDescription'], files: ['sample_submitted'] },
+  // A supplier may hold no classification and a new company no reference, so neither is asked.
+  party_approval: {
+    fields: ['proposedAs', 'companyName', 'tradeLicenceNo', 'approvedActivities'],
+    files: ['primary'],
+  },
 };
 
 const blank = (value: string | null): boolean => value === null || value.trim() === '';
