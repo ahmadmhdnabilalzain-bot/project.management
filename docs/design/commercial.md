@@ -48,7 +48,7 @@ so only the main contractor reads it, and the client and consultants get 404.
 | `mobilisation_item` | CON | temporary facility or permit to start, first due date, due date, done date | parties |
 | `cost_code`, `budget_line`, `cost_forecast` | PRV, owner | code tree, budget, forecast to complete | the owning company only |
 | `commitment_allocation` | PRV, owner | share of a contract value on a cost code, for a contract the company employs | the owning company only |
-| `subcontract_term`, `back_charge` | CON, money | scope, retention, advance; cause and amount of a charge | money side of the subcontract |
+| `subcontract_term`, `back_charge` | CON, money | versions of scope, pricing, pay-when-paid and the response window; cause, evidence, basis and amount of a charge | money side of the subcontract, which is the main contractor: a subcontractor has no login. Retention and advance rates are the contract's own terms (C-3) and are not held twice |
 | `payment_certificate`, `_line` | PRV, owner | the computation behind a claim | the contractor that raised it |
 | `subcontract_certificate`, `_line` | CON, money | the certificate of a subcontract | money side |
 
@@ -138,5 +138,5 @@ Arabic, demo data, a browser test, and one test through a real session for every
 | C-3 | Terms, dates and notices, events | `claude/p5-commercial-terms` | register | A notice period term drives a due date; a consultant reads no money term |
 | C-4 | Mobilisation checklist | `claude/p5-commercial-mobilisation` | C-3 | Site possession and temporary facilities are recorded and late ones show |
 | C-5 | Cost codes and budget | `claude/p5-commercial-budget` | register | Each company keeps its budget and committed cost; the other parties get 404 |
-| C-6 | Subcontracts and back-charges | `claude/p5-commercial-subcontracts` | register | Only the main contractor reads terms and charges; client and consultant get 404 |
+| C-6 | Subcontracts and back-charges | `claude/p5-commercial-subcontracts` | register | Only the main contractor reads terms and charges; client and consultant get 404 or 403, never the row. Applying a charge and deemed acceptance come with C-7 |
 | C-7 | Payment and subcontract certificates | `claude/p5-commercial-certificates` | BOQ, C-3, C-6 | Vectors 1 to 4 pass; no amount reaches another party |
