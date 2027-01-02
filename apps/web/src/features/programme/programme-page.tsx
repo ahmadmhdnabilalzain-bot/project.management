@@ -19,13 +19,11 @@ import { ActivityGrid } from './activity-grid';
 import { CalendarDialog } from './calendar-dialog';
 import { FilesDialog } from './files-dialog';
 import { LookAheadDialog } from './look-ahead-dialog';
+import { Paged } from './paged';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgramme, useStartProgramme } from './queries';
 import { SettingsDialog } from './settings-dialog';
 import { VersionsDialog } from './versions-dialog';
-
-/** Rows drawn at once: enough for most sites, and a large file stays usable. */
-const PAGE = 300;
 
 type Open =
   | { readonly what: 'activity'; readonly activity: ProgrammeActivity | undefined }
@@ -174,7 +172,6 @@ function Activities({
 }) {
   const { t } = useTranslation('programme');
   const format = useFormatters();
-  const [shown, setShown] = useState(PAGE);
   const { activities, projectFinish } = programme;
   if (activities.length === 0) {
     return <EmptyState headingLevel={2} title={t('empty.title')} description={t('empty.body')} />;
@@ -187,23 +184,9 @@ function Activities({
           t('summary.finish', { date: format.date(new Date(projectFinish)) })}{' '}
         {t('summary.critical', { count: critical })}
       </p>
-      <ActivityGrid programme={programme} rows={activities.slice(0, shown)} onOpen={onOpen} />
-      {activities.length > shown && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p role="status" className="text-sm text-text-muted">
-            {t('summary.showing', { shown, count: activities.length })}
-          </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setShown(shown + PAGE);
-            }}
-          >
-            {t('summary.more')}
-          </Button>
-        </div>
-      )}
+      <Paged items={activities}>
+        {(rows) => <ActivityGrid programme={programme} rows={rows} onOpen={onOpen} />}
+      </Paged>
     </>
   );
 }

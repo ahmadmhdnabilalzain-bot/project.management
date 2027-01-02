@@ -16,7 +16,7 @@ import { ProgrammeOwnerService } from './programme-owner.service.js';
 import { ProgrammeController } from './programme.controller.js';
 import { ProgrammeRepository } from './programme.repository.js';
 import { ProgrammeService } from './programme.service.js';
-import { Blockers, BlockersModule } from '../blockers/index.js';
+import { WorkBlockers, WorkBlockersModule } from '../../platform/work-blockers/work-blockers.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { LookAheadController } from './look-ahead.controller.js';
 import { LookAheadService } from './look-ahead.service.js';
@@ -26,7 +26,7 @@ import { ProgrammeVersionService } from './version.service.js';
 
 /** The programme written in the app (design programme.md). */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, BlockersModule],
+  imports: [AttachmentsModule, IdempotencyModule, WorkBlockersModule],
   controllers: [
     ProgrammeController,
     ProgrammeExportController,
@@ -38,8 +38,8 @@ import { ProgrammeVersionService } from './version.service.js';
   providers: [
     {
       provide: LookAheadService,
-      inject: [ProgrammeService, Blockers],
-      useFactory: (programmes: ProgrammeService, blockers: Blockers) =>
+      inject: [ProgrammeService, WorkBlockers],
+      useFactory: (programmes: ProgrammeService, blockers: WorkBlockers) =>
         new LookAheadService({ programmes, blockers, clock: systemClock }),
     },
     {

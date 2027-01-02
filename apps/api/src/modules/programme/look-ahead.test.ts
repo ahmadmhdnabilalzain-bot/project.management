@@ -91,3 +91,26 @@ describe('the look-ahead window', () => {
     expect(result.activities.map((a) => a.blockers.map((b) => b.ref))).toEqual([['BLK-1'], []]);
   });
 });
+
+describe('what the look-ahead costs', () => {
+  it('reads_each_link_a_fixed_number_of_times_whatever_the_number_of_activities', () => {
+    let reads = 0;
+    const activities = Array.from({ length: 200 }, (_, n) => activity(`A${n}`));
+    const links = activities.slice(1).map((next, n) => {
+      const counted = link(`A${n}`, next.id, 'FS');
+      return Object.defineProperty(counted, 'successorId', {
+        get: () => {
+          reads += 1;
+          return next.id;
+        },
+      });
+    });
+
+    const result = of(activities, links);
+
+    expect(result.activities.find((a) => a.code === 'A7')?.waitingOn).toMatchObject([
+      { code: 'A6' },
+    ]);
+    expect(reads).toBe(links.length);
+  });
+});
