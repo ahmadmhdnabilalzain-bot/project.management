@@ -11,6 +11,7 @@ const WORDED = [
   'WIR_ALREADY_DECIDED',
   'OPEN_COMMENT_ACTIONS',
   'MIR_MAS_MISMATCH',
+  'MIR_MAS_NOT_APPROVED',
 ] as const;
 
 /** Why a change was not made: the words of the server's code, and what to do if it moved on. */

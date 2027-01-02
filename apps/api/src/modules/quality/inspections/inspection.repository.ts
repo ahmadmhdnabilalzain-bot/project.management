@@ -521,6 +521,26 @@ export class InspectionRepository {
     }));
   }
 
+  /**
+   * Whether the newest decision on a material submittal returned or rejected it. Row security
+   * answers for the caller's company: a submittal it cannot read is not reported as ended.
+   */
+  async approvalHasEnded(
+    tx: TenantTransaction,
+    projectId: string,
+    submittalId: string,
+  ): Promise<boolean> {
+    const { rows } = await tx.execute<{ state: string }>(sql`
+      select r.state from submittals s
+        join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+       where s.id = ${submittalId} and s.project_id = ${projectId} and s.kind = 'mas'
+         and r.state in ('approved', 'approved_with_comments', 'returned', 'rejected')
+       order by r.revision_no desc
+       limit 1`);
+    const [newest] = rows;
+    return newest?.state === 'returned' || newest?.state === 'rejected';
+  }
+
   /** One material submittal in whatever state, or `null` when the caller's company reads none. */
   async namedSubmittal(
     tx: TenantTransaction,

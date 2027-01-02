@@ -54,5 +54,11 @@ refuses approval with `MIR_MAS_MISMATCH` (R-11): reject or return instead. The
 approval named must be an approved material submittal the raiser reads;
 without one the raiser says why.
 
+The consultant's approval looks again: when the newest decision on the named
+submittal returned or rejected it, approval is refused with
+`MIR_MAS_NOT_APPROVED`. The check reads what the consultant's company reads. A
+submittal it holds no grant on is not reported as ended; today an approved
+material submittal takes no later revision, so none can end.
+
 Not built: a submittal picker in the choices, quarantine and goods receipt (R3),
 and files on a material attempt (they come with the files of work inspections).
