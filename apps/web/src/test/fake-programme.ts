@@ -79,6 +79,7 @@ export function programme(changes: Partial<Programme> = {}): Programme {
   return {
     projectId: TEST_PROJECT.projectId,
     rowVersion: 4,
+    isOwnCompanyView: false,
     projectStart: '2027-01-04',
     dataDate: null,
     mustFinishBy: null,
@@ -158,6 +159,7 @@ export const LOOK_AHEAD: LookAhead = {
       isOverdue: true,
       isCritical: false,
       waitingOn: [],
+      isHeldByOthers: false,
       blockers: [],
     },
     {
@@ -170,6 +172,7 @@ export const LOOK_AHEAD: LookAhead = {
       isStarted: false,
       isOverdue: false,
       isCritical: true,
+      isHeldByOthers: false,
       waitingOn: [
         { activityId: id('0a010'), code: 'A10', nameEn: 'Excavate', nameAr: 'حفر', type: 'FS' },
       ],
@@ -226,8 +229,6 @@ export interface FakeProgramme {
   readonly importResult?: ProgrammeImport;
   /** Headers of every downloaded file. */
   readonly fileHeaders?: Readonly<Record<string, string>>;
-  /** Refuses reading the programme with this problem code. */
-  readonly refuseRead?: string;
   /** What applying answers once the request accepts the losses. */
   readonly discardResult?: ProgrammeImport;
   /** Makes every change fail; reading still works. */
@@ -243,9 +244,6 @@ export function fakeProgramme(server: FakeProgramme = {}) {
     const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
     switch (route.operationId) {
       case getProgrammeRoute.operationId:
-        if (server.refuseRead !== undefined) {
-          return Promise.reject(refusal(404, server.refuseRead, route.operationId));
-        }
         return current === null
           ? Promise.reject(refusal(404, 'NOT_FOUND', route.operationId))
           : answer(200, current);

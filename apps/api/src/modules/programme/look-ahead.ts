@@ -24,11 +24,14 @@ export function lookAhead({
   from,
   weeks,
   blockers,
+  heldByOthers = new Set(),
 }: {
   readonly programme: Pick<Programme, 'activities' | 'links'>;
   readonly from: string;
   readonly weeks: number;
   readonly blockers: readonly WorkBlocker[];
+  /** For an own-company view: the predecessors it does not see are only counted as "some". */
+  readonly heldByOthers?: ReadonlySet<string>;
 }): LookAhead {
   const to = windowEnd(from, weeks);
   const byId = new Map(programme.activities.map((activity) => [activity.id, activity]));
@@ -52,6 +55,7 @@ export function lookAhead({
       isOverdue: activity.earlyFinish < from,
       isCritical: activity.critical,
       waitingOn: waitingOn(activity.id),
+      isHeldByOthers: heldByOthers.has(activity.id),
       blockers: (blockersOn.get(activity.wbsNodeId) ?? []).map(({ id, ref, titleEn, titleAr }) => ({
         id,
         ref,

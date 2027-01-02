@@ -17,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { organisations } from './organisations.js';
+import { companyRowsPolicy } from './programme-company.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -88,5 +89,6 @@ export const programmeCommitment = pgTable(
       sql`(${table.isDone} is null) = (${table.markedBy} is null) and (${table.isDone} is null) = (${table.markedAt} is null)`,
     ),
     projectScopePolicy(table),
+    companyRowsPolicy(table.companyOrgId),
   ],
 ).enableRLS();

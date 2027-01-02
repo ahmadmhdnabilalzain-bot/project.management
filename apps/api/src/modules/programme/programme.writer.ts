@@ -1,6 +1,7 @@
 /** Storing what a change made of the programme. Runs inside the caller's scoped transaction. */
 import type { ProgrammeActivity, ProgrammeCalendar } from '@pm/contracts';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { markHeldByOthers } from './held.queries.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeDeps } from './programme.service.js';
 import type { ProgrammeState } from './programme.state.js';
@@ -41,6 +42,8 @@ export async function writeState(
     gone(before.calendars, after.calendars).map(([id]) => id),
   );
   await repository.upsertLinks(tx, scope, differs(before.links, after.links));
+  // Written by the owner, which sees every row: a limited reader could not work this out.
+  await markHeldByOthers(tx, scope.projectId);
 }
 
 export async function calendarsOf(

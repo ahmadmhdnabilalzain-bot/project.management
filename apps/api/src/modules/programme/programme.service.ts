@@ -20,7 +20,7 @@ import { readCalendar } from '../../platform/calendar/calendar-admin.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ProgressRepository } from '../progress/progress.repository.js';
-import { assertNotAnotherContractor, assertOwner } from './programme.access.js';
+import { assertOwner, reachOf, type Reach, seenBy } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
 import {
@@ -62,13 +62,17 @@ export class ProgrammeService {
 
   async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
     const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
-    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, ownerOrgId);
     const { repository } = this.deps;
+    const reach = await reachOf(tx, caller, projectId, ownerOrgId);
+    const isOwnCompanyView = reach === 'own';
     return {
       projectId,
       ...row,
+      // Dates over the whole network: not a limited reader's.
+      ...(isOwnCompanyView ? { projectFinish: null, mustFinishBy: null } : {}),
+      isOwnCompanyView,
       calendars: await calendarsOf(this.deps, tx, projectId),
-      activities: await repository.activities(tx, projectId),
+      activities: seenBy(reach, await repository.activities(tx, projectId)),
       links: await repository.links(tx, projectId),
     };
   }
@@ -182,13 +186,18 @@ export class ProgrammeService {
   }
 
   /** Refuses whoever may not see the programme, without loading it. */
-  async assertReads(
+  /**
+   * Refused as "not found" without a programme. What of it the caller reads; `update` also holds
+   * it to the commit, for a write that a limited reader may make too.
+   */
+  async reach(
     tx: TenantTransaction,
     caller: ProgrammeCaller,
     projectId: string,
-  ): Promise<void> {
-    const row = await this.require(tx, projectId, 'share');
-    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, row.ownerOrgId);
+    lock: 'share' | 'update' = 'share',
+  ): Promise<Reach> {
+    const { ownerOrgId } = await this.require(tx, projectId, lock);
+    return reachOf(tx, caller, projectId, ownerOrgId);
   }
 
   /** The owner's alone, and no change to the programme lands until the command commits. */
@@ -320,21 +329,6 @@ export class ProgrammeService {
     const row = await this.deps.repository.find(tx, projectId, lock);
     if (row === null) throw new ProgrammeError('notFound', 'The project has no programme.');
     return row;
-  }
-
-  /** The breakdown of the project, closed to whoever may not read its programme. */
-  async nodesFor(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string) {
-    const row = await this.deps.repository.find(tx, projectId, 'share');
-    if (row !== null) {
-      await assertNotAnotherContractor(
-        this.deps.participants,
-        tx,
-        caller,
-        projectId,
-        row.ownerOrgId,
-      );
-    }
-    return this.nodes(tx, projectId);
   }
 
   /** RULINGS §15: a suspended party reads and does not write. */

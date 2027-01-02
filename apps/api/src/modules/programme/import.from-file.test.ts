@@ -47,6 +47,7 @@ const EMPTY: Programme = {
   dataDate: null,
   mustFinishBy: null,
   lagCalendar: 'predecessor',
+  isOwnCompanyView: false,
   projectFinish: null,
   calendars: [],
   activities: [],
@@ -205,6 +206,7 @@ describe('the programme in the ids of its file', () => {
     dataDate: null,
     mustFinishBy: null,
     lagCalendar: 'predecessor',
+    isOwnCompanyView: false,
     projectFinish: '2027-01-06',
     calendars: [],
     activities: [

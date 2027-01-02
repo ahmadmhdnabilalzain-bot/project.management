@@ -97,6 +97,8 @@ const settingsShape = {
 export const programmeSchema = z.object({
   projectId: z.uuid(),
   rowVersion: z.int().min(1),
+  /** Another main contractor reads only its own company's activities, and no total over all. */
+  isOwnCompanyView: z.boolean(),
   ...settingsShape,
   projectFinish: civilDate.nullable(),
   calendars: z.array(programmeCalendarSchema),

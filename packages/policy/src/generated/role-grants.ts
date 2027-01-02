@@ -1074,6 +1074,7 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'evm:view_cost': ['A2'],
+      'look_ahead:edit': ['A2_OUTSIDE_MAIN'],
       'look_ahead:view': ['A2_OUTSIDE_MAIN'],
       'milestone:edit': ['A2_OUTSIDE_MAIN'],
       'milestone:view': ['A2_OUTSIDE_MAIN'],

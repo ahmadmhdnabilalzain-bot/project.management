@@ -115,6 +115,7 @@ function Activity({ projectId, activity }: { readonly projectId: string; readonl
           })}
         </p>
       ))}
+      {activity.isHeldByOthers && <p className="text-sm">{t('lookAhead.heldByOthers')}</p>}
       {activity.blockers.map((blocker) => (
         <p key={blocker.id} className="text-sm break-words">
           <Link

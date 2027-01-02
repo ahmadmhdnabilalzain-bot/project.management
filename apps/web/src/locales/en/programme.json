@@ -250,7 +250,8 @@
       "SF": "{{activity}} has to start before this can finish"
     },
     "blocker": "{{ref}}: {{title}}",
-    "blocked": "Blocked"
+    "blocked": "Blocked",
+    "heldByOthers": "Work of another company before it is still open."
   },
   "weeklyPlan": {
     "title": "Weekly plan",
@@ -280,8 +281,5 @@
     "choose": "Choose",
     "commit": "Commit"
   },
-  "anothers": {
-    "title": "Another contractor keeps the programme",
-    "body": "One programme is kept per project, by the main contractor that started it. Yours does not read it."
-  }
+  "ownCompanyView": "Only your company's activities are shown."
 }

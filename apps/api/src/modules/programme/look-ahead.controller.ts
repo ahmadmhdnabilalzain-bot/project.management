@@ -14,7 +14,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { planResource } from '../progress/plan.resource.js';
 import { LookAheadService } from './look-ahead.service.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 
 @Controller()
 export class LookAheadController {
@@ -34,7 +34,7 @@ export class LookAheadController {
     const principal = getRequestPrincipal(request);
     // `callerOf` has refused a request without one.
     if (principal === undefined) throw new Error('An authenticated request has a principal.');
-    return this.database.withScope({ tenantId: caller.tenantId, projectId }, (tx) =>
+    return this.database.withScope(partyScope(caller, projectId), (tx) =>
       this.service.get(tx, caller, { principal, projectId }, Number(query.weeks)),
     );
   }

@@ -13,7 +13,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { planResource } from '../progress/plan.resource.js';
 import { baselineFile } from './baseline.file.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 import { constraintsNotKeptHeader, notKeptHeader } from './programme-export.headers.js';
 import { buildFile, type ProgrammeFileFormat } from './programme.file.js';
 import { ProgrammeService } from './programme.service.js';
@@ -64,7 +64,7 @@ export class ProgrammeExportController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<string> {
     const caller = callerOf(request);
-    const input = await this.database.withScope({ tenantId: caller.tenantId, projectId }, (tx) =>
+    const input = await this.database.withScope(partyScope(caller, projectId), (tx) =>
       this.service.forBaseline(tx, caller, projectId),
     );
     const csv = baselineFile(input);
@@ -81,7 +81,7 @@ export class ProgrammeExportController {
   ): Promise<Buffer> {
     const caller = callerOf(request);
     const { programme, nodes } = await this.database.withScope(
-      { tenantId: caller.tenantId, projectId },
+      partyScope(caller, projectId),
       (tx) => this.service.forExport(tx, caller, projectId),
     );
     // Written after the transaction: a large programme must not hold it open.

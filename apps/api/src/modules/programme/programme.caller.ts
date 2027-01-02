@@ -16,8 +16,9 @@ export function callerOf(request: FastifyRequest): ProgrammeCaller {
 }
 
 /**
- * The scope of work on a company's own rows (class PRV: the imports). The company is the one of
- * the authenticated principal, never one from the request.
+ * The scope of every transaction of the programme: its row security admits rows by the company
+ * (class PRV for the imports, the own-company view for the rest). The company is the one of the
+ * authenticated principal, never one from the request.
  */
 export const partyScope = (
   { tenantId, orgId }: { readonly tenantId: string; readonly orgId: string },

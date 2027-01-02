@@ -305,7 +305,6 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.programmeBaselineText]: 'Name Reads As A Formula',
   [PROBLEM_CODES.programmeBaselineTooLarge]: 'Baseline Too Large',
   [PROBLEM_CODES.programmeBaselineNodeGone]: 'Activities Under A Removed Node',
-  [PROBLEM_CODES.programmeOfAnotherContractor]: 'Programme Of Another Contractor',
   [PROBLEM_CODES.baselineImportInvalid]: 'Programme File Has Faults',
   [PROBLEM_CODES.baselineImportFileUnusable]: 'Programme File Cannot Be Read',
   [PROBLEM_CODES.baselineImportCommitted]: 'Import Already Committed',

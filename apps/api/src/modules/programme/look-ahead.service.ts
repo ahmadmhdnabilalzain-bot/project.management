@@ -4,6 +4,7 @@ import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { WorkBlockers, WorkViewer } from '../../platform/work-blockers/work-blockers.js';
+import { heldByOthers } from './held.queries.js';
 import { lookAhead, windowEnd } from './look-ahead.js';
 import type { ProgrammeCaller, ProgrammeService } from './programme.service.js';
 
@@ -31,6 +32,13 @@ export class LookAheadService {
     const to = windowEnd(from, weeks);
     const due = programme.activities.filter((a) => a.status !== 'done' && a.earlyStart <= to);
     const open = await blockers.openOn(tx, viewer, [...new Set(due.map((a) => a.wbsNodeId))]);
-    return lookAhead({ programme, from, weeks, blockers: open });
+    const held = programme.isOwnCompanyView ? await heldByOthers(tx, viewer.projectId) : undefined;
+    return lookAhead({
+      programme,
+      from,
+      weeks,
+      blockers: open,
+      ...(held === undefined ? {} : { heldByOthers: held }),
+    });
   }
 }

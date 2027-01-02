@@ -58,6 +58,19 @@ describe('the look-ahead of the programme', () => {
     expect(free).not.toHaveClass('border-critical');
   });
 
+  it('says_when_work_of_another_company_still_holds_an_activity', async () => {
+    const activities = LOOK_AHEAD.activities.map((a) => ({
+      ...a,
+      isHeldByOthers: a.code === 'A20',
+    }));
+    const { dialog } = await open({ lookAhead: { ...LOOK_AHEAD, activities } });
+
+    const held = (await dialog.findByText('A20')).closest('li');
+
+    expect(held).toHaveTextContent('Work of another company before it is still open.');
+    expect(dialog.getByText('A10').closest('li')).not.toHaveTextContent('another company');
+  });
+
   it('reads_again_for_another_number_of_weeks_and_closes_without_a_question', async () => {
     const { dialog, asked } = await open();
 

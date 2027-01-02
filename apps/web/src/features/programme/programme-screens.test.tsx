@@ -206,15 +206,6 @@ describe('the programme screen', () => {
     expect(sent(changeProgrammeRoute)).toHaveLength(0);
   });
 
-  it('tells_a_second_main_contractor_whose_programme_it_is_and_offers_no_start', async () => {
-    await open({ refuseRead: 'PROGRAMME_OF_ANOTHER_CONTRACTOR' });
-
-    expect(await screen.findByText('Another contractor keeps the programme')).toBeInTheDocument();
-    expect(screen.queryByText('No programme yet')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start the programme' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Files' })).not.toBeInTheDocument();
-  });
-
   it('asks_twice_before_an_activity_is_deleted', async () => {
     const { sent } = await open();
 
@@ -297,5 +288,29 @@ describe('the programme screen', () => {
     const grid = await screen.findByRole('table', { name: 'أنشطة البرنامج الزمني' });
     expect(grid).toHaveTextContent('عمل A10');
     expect(screen.getByRole('button', { name: 'إضافة نشاط' })).toBeInTheDocument();
+  });
+});
+
+describe('the programme of another company', () => {
+  it('says_it_is_the_own_part_and_offers_no_change_of_the_programme', async () => {
+    const fake = fakeProgramme({
+      programme: { ...programme(), isOwnCompanyView: true, projectFinish: null },
+    });
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}/programme`,
+      permissions: ['schedule:view', 'schedule:edit', 'schedule:import', 'look_ahead:view'],
+      apiClient: fake.client,
+    });
+
+    expect(await screen.findByText("Only your company's activities are shown.")).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^(Calendars|Dates|Add activity)$/ }),
+    ).not.toBeInTheDocument();
+    // Its own activities still download as files; nothing is brought in.
+    await userEvent.click(screen.getByRole('button', { name: 'Files' }));
+    const files = within(await screen.findByRole('dialog'));
+    expect(files.getByRole('button', { name: /XER/ })).toBeVisible();
+    expect(files.queryByText(/Import/)).not.toBeInTheDocument();
   });
 });

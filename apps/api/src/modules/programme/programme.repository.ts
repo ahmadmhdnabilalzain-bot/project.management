@@ -164,15 +164,18 @@ export class ProgrammeRepository {
       .from(programmeActivity)
       .where(eq(programmeActivity.projectId, projectId))
       .orderBy(asc(programmeActivity.earlyStart), asc(programmeActivity.code));
-    return rows.map(({ tenantId: _tenant, projectId: _project, calendarRef, ...row }) => ({
-      ...row,
-      calendarId: calendarRef,
-      kind: row.kind as ProgrammeActivity['kind'],
-      status: row.status as ProgrammeActivity['status'],
-      // The table's checks admit these values only.
-      constraintType: row.constraintType as ProgrammeActivity['constraintType'],
-      constraint2Type: row.constraint2Type as ProgrammeActivity['constraint2Type'],
-    }));
+    // `heldByOthers` is the look-ahead's alone (`heldByOthers` below).
+    return rows.map(
+      ({ tenantId: _tenant, projectId: _project, heldByOthers: _held, calendarRef, ...row }) => ({
+        ...row,
+        calendarId: calendarRef,
+        kind: row.kind as ProgrammeActivity['kind'],
+        status: row.status as ProgrammeActivity['status'],
+        // The table's checks admit these values only.
+        constraintType: row.constraintType as ProgrammeActivity['constraintType'],
+        constraint2Type: row.constraint2Type as ProgrammeActivity['constraint2Type'],
+      }),
+    );
   }
 
   async links(tx: TenantTransaction, projectId: string): Promise<ProgrammeLink[]> {

@@ -8,6 +8,7 @@ import {
   foreignKey,
   index,
   integer,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -16,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { calendar } from './calendar.js';
+import { companyReadPolicy, ownerWritesPolicies, ownStartPolicy } from './programme-company.js';
 import { organisations } from './organisations.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
@@ -65,6 +67,7 @@ export const programme = pgTable(
     }).onDelete('restrict'),
     check('programme_lag_calendar', sql`${table.lagCalendar} in ('predecessor', 'successor')`),
     projectScopePolicy(table),
+    ownStartPolicy(table.ownerOrgId),
   ],
 ).enableRLS();
 
@@ -103,6 +106,8 @@ export const programmeActivity = pgTable(
     totalFloatDays: integer('total_float_days'),
     freeFloatDays: integer('free_float_days'),
     critical: boolean('critical').notNull(),
+    /** Work of another company still holds this one: all a limited reader is told of it. */
+    heldByOthers: boolean('held_by_others').notNull().default(false),
   },
   (table) => [
     primaryKey({
@@ -144,8 +149,16 @@ export const programmeActivity = pgTable(
     ),
     check('programme_activity_status', sql`${table.status} in ('planned', 'started', 'done')`),
     projectScopePolicy(table),
+    companyReadPolicy(table.responsibleOrgId),
+    ...ownerWritesPolicies(),
   ],
 ).enableRLS();
+
+const end = (column: string) =>
+  sql.raw(
+    `exists (select 1 from programme_activity a where a.tenant_id = programme_link.tenant_id and a.project_id = programme_link.project_id and a.id = programme_link.${column})`,
+  );
+const endsSeen = sql`${end('predecessor_id')} and ${end('successor_id')}`;
 
 const linkEnd = (
   name: string,
@@ -184,5 +197,14 @@ export const programmeLink = pgTable(
     check('programme_link_type', sql`${table.type} in ('FS', 'SS', 'FF', 'SF')`),
     check('programme_link_ends', sql`${table.predecessorId} <> ${table.successorId}`),
     projectScopePolicy(table),
+    // A link is seen with both its ends; the ends are under the policy of the activities.
+    ...ownerWritesPolicies(),
+    pgPolicy('programme_link_ends_seen', {
+      as: 'restrictive',
+      for: 'all',
+      to: ['pm_app'],
+      using: endsSeen,
+      withCheck: endsSeen,
+    }),
   ],
 ).enableRLS();

@@ -248,20 +248,6 @@ describe('the programme through a real session', () => {
     }
   });
 
-  it('gives a second main contractor neither the breakdown nor the programme, and says why', async () => {
-    const second = await signedIn('secondMain');
-    const answers = [
-      await second.request('GET', BASE),
-      await second.request('GET', `${BASE}/nodes`),
-      await second.request('GET', `${BASE}/export.xer`),
-    ];
-
-    expect(answers.map((a) => a.statusCode)).toEqual([404, 404, 404]);
-    expect(answers.map((a) => a.json<{ code: string }>().code)).toEqual(
-      Array<string>(3).fill('PROGRAMME_OF_ANOTHER_CONTRACTOR'),
-    );
-  });
-
   it.each([
     ['main', 200],
     ['consultant', 200],

@@ -1,6 +1,7 @@
 /**
- * The weekly plan (design programme.md §6). Who reads the programme reads it; only the programme's
- * company commits and records, for itself or for another company that does site work.
+ * The weekly plan (design programme.md §6). The programme's company commits and records, for itself
+ * or for another company that does site work; another main contractor for itself only, which row
+ * security also holds. Consultants and the developer read: their roles have no right to write.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -14,10 +15,17 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
+import { assertMayCommit, type Reach } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeCaller, ProgrammeService } from './programme.service.js';
 import { score, underMainContractor, type Week, weekOf } from './weekly-plan.rules.js';
-import type { WeeklyPlanRepository } from './weekly-plan.repository.js';
+import type { Company, WeeklyPlanRepository } from './weekly-plan.repository.js';
+
+/** A limited reader commits for its own company only. */
+const ownOnly = (contractors: readonly Company[], caller: ProgrammeCaller, reach: Reach) =>
+  reach === 'own'
+    ? contractors.filter((company) => company.orgId === caller.orgId)
+    : [...contractors];
 
 export class WeeklyPlanService {
   constructor(
@@ -35,7 +43,7 @@ export class WeeklyPlanService {
     projectId: string,
     day: string | undefined,
   ): Promise<WeeklyPlan> {
-    await this.deps.programmes.assertReads(tx, caller, projectId);
+    const reach = await this.deps.programmes.reach(tx, caller, projectId);
     const week = this.weekOf(day);
     const { commitments, contractors } = await this.namedFor(
       tx,
@@ -54,7 +62,7 @@ export class WeeklyPlanService {
           ...company,
           ...score(commitments.filter((item) => item.company.orgId === company.orgId)),
         })),
-      contractors,
+      contractors: ownOnly(contractors, caller, reach),
     };
   }
 
@@ -66,13 +74,14 @@ export class WeeklyPlanService {
   ): Promise<Commitment> {
     const { programmes, plans } = this.deps;
     // Held to the commit: the count and the one-per-company rule see every other writer.
-    await programmes.holdOwned(tx, caller, projectId);
+    const reach = await programmes.reach(tx, caller, projectId, 'update');
+    assertMayCommit(reach);
     const week = this.weekOf(input.week);
     if (!week.isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
     }
     const activity = await plans.activity(tx, projectId, input.activityId);
-    const contractors = await plans.contractors(tx, projectId);
+    const contractors = ownOnly(await plans.contractors(tx, projectId), caller, reach);
     const isDoing = contractors.some((company) => company.orgId === input.companyOrgId);
     if (activity === undefined || activity.status === 'done' || !isDoing) {
       throw new ProgrammeError('referenceInvalid', 'Not open work, or not a company that does it.');
@@ -117,7 +126,7 @@ export class WeeklyPlanService {
     id: string,
     result: CommitmentResult,
   ): Promise<Commitment> {
-    await this.deps.programmes.holdOwned(tx, caller, projectId);
+    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
     const earlier = await this.find(tx, projectId, id);
     const week = this.weekOf(earlier.weekStart);
     if (!week.isOpenForResults) {
@@ -145,7 +154,7 @@ export class WeeklyPlanService {
     projectId: string,
     id: string,
   ): Promise<{ id: string }> {
-    await this.deps.programmes.holdOwned(tx, caller, projectId);
+    assertMayCommit(await this.deps.programmes.reach(tx, caller, projectId, 'update'));
     const commitment = await this.find(tx, projectId, id);
     if (!this.weekOf(commitment.weekStart).isOpenForCommitments) {
       throw new ProgrammeError('weekClosed', 'That week is over.');
