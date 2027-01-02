@@ -190,6 +190,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/programme/import.files.ts',
   'modules/programme/programme-export.controller.ts',
   'modules/programme/programme.controller.ts',
+  // The saved versions: the same, and the service refuses another main contractor.
+  'modules/programme/version.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',
   'modules/progress/baseline/import.controller.ts',
   'modules/progress/baseline/import.files.ts',

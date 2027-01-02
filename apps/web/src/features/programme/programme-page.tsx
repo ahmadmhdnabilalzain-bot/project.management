@@ -21,13 +21,14 @@ import { FilesDialog } from './files-dialog';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgramme, useStartProgramme } from './queries';
 import { SettingsDialog } from './settings-dialog';
+import { VersionsDialog } from './versions-dialog';
 
 /** Rows drawn at once: enough for most sites, and a large file stays usable. */
 const PAGE = 300;
 
 type Open =
   | { readonly what: 'activity'; readonly activity: ProgrammeActivity | undefined }
-  | { readonly what: 'settings' | 'calendar' | 'files' };
+  | { readonly what: 'settings' | 'calendar' | 'files' | 'versions' };
 
 /** The programme of the project: activities, their bars and the critical path. */
 export function ProgrammePage() {
@@ -68,6 +69,14 @@ export function ProgrammePage() {
                 }}
               >
                 {t('files.title')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setOpen({ what: 'versions' });
+                }}
+              >
+                {t('versions.title')}
               </Button>
               {mayEdit && (
                 <>
@@ -135,6 +144,9 @@ export function ProgrammePage() {
         <CalendarDialog programme={data} onClose={close} />
       )}
       {data != null && open?.what === 'files' && <FilesDialog programme={data} onClose={close} />}
+      {data != null && open?.what === 'versions' && (
+        <VersionsDialog programme={data} onClose={close} />
+      )}
     </>
   );
 }

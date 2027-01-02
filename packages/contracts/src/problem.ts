@@ -306,6 +306,7 @@ export const PROBLEM_CODES = {
   programmeFileCannotHold: 'PROGRAMME_FILE_CANNOT_HOLD',
   programmeFileUnusable: 'PROGRAMME_FILE_UNUSABLE',
   programmeOwnerStands: 'PROGRAMME_OWNER_STANDS',
+  programmeVersionsFull: 'PROGRAMME_VERSIONS_FULL',
   programmeBaselineEmpty: 'PROGRAMME_BASELINE_EMPTY',
   programmeBaselineNotLeaf: 'PROGRAMME_BASELINE_NOT_LEAF',
   programmeBaselineTwoCompanies: 'PROGRAMME_BASELINE_TWO_COMPANIES',

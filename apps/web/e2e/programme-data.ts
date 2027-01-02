@@ -75,6 +75,33 @@ const PROGRAMME = {
   })),
 };
 
+const VERSION = {
+  id: id('0e001'),
+  number: 1,
+  name: 'Tender programme',
+  savedAt: '2027-01-02T08:00:00.000Z',
+  dataDate: null,
+  projectFinish: '2027-03-19',
+};
+
+const COMPARISON = {
+  version: VERSION,
+  projectFinish: PROGRAMME.projectFinish,
+  activities: ACTIVITIES.map((item, index) => ({
+    activityId: item.id,
+    code: item.code,
+    nameEn: item.nameEn,
+    nameAr: item.nameAr,
+    movement: index === 1 ? 'moved' : 'same',
+    savedStart: item.earlyStart,
+    savedFinish: index === 1 ? '2027-03-19' : item.earlyFinish,
+    start: item.earlyStart,
+    finish: item.earlyFinish,
+    startMovedDays: 0,
+    finishMovedDays: index === 1 ? 5 : 0,
+  })),
+};
+
 export async function programmeServer(page: Page) {
   const state = { changes: [] as unknown[] };
   const base = `/api/v1/projects/${PROJECT.projectId}/programme`;
@@ -93,6 +120,8 @@ export async function programmeServer(page: Page) {
         return route.fulfill({ json: { nodes: [{ ...NODE, nameAr: 'الأساسات' }] } });
       }
       if (path === '/imports') return route.fulfill({ json: { imports: [] } });
+      if (path === '/versions') return route.fulfill({ json: { versions: [VERSION] } });
+      if (path.endsWith('/comparison')) return route.fulfill({ json: COMPARISON });
       return route.fulfill({ json: PROGRAMME });
     },
   );

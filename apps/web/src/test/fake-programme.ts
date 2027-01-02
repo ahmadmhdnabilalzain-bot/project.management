@@ -1,16 +1,21 @@
 import {
   applyProgrammeImportRoute,
   changeProgrammeRoute,
+  compareProgrammeVersionRoute,
   createProgrammeImportRoute,
   createProgrammeRoute,
   getProgrammeRoute,
   listAttachmentsRoute,
   listProgrammeImportsRoute,
   listProgrammeNodesRoute,
+  listProgrammeVersionsRoute,
   type Programme,
   type ProgrammeActivity,
+  type ProgrammeComparison,
   type ProgrammeImport,
+  type ProgrammeVersion,
   type RouteContract,
+  saveProgrammeVersionRoute,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -88,7 +93,52 @@ export function programme(changes: Partial<Programme> = {}): Programme {
   };
 }
 
+export const VERSION: ProgrammeVersion = {
+  id: id('0e001'),
+  number: 1,
+  name: 'Tender programme',
+  savedAt: '2027-01-02T08:00:00.000Z',
+  dataDate: null,
+  projectFinish: '2027-01-08',
+};
+
+const compared = (
+  code: string,
+  changes: Partial<ProgrammeComparison['activities'][number]>,
+): ProgrammeComparison['activities'][number] => ({
+  activityId: id(`0a${code.padStart(3, '0')}`),
+  code,
+  nameEn: `Work ${code}`,
+  nameAr: `عمل ${code}`,
+  movement: 'same',
+  savedStart: '2027-01-04',
+  savedFinish: '2027-01-08',
+  start: '2027-01-04',
+  finish: '2027-01-08',
+  startMovedDays: 0,
+  finishMovedDays: 0,
+  ...changes,
+});
+
+export const COMPARISON: ProgrammeComparison = {
+  version: VERSION,
+  projectFinish: '2027-01-12',
+  activities: [
+    compared('A10', {}),
+    compared('A20', { movement: 'moved', finish: '2027-01-12', finishMovedDays: 2 }),
+    compared('A30', {
+      movement: 'added',
+      savedStart: null,
+      savedFinish: null,
+      startMovedDays: null,
+      finishMovedDays: null,
+    }),
+  ],
+};
+
 export interface FakeProgramme {
+  readonly versions?: readonly ProgrammeVersion[];
+  readonly comparison?: ProgrammeComparison;
   /** `null`: not started. */
   readonly programme?: Programme | null;
   readonly imports?: readonly ProgrammeImport[];
@@ -127,6 +177,13 @@ export function fakeProgramme(server: FakeProgramme = {}) {
         return answer(200, { items: [{ id: UPLOADED, status: 'clean' }], nextCursor: null });
       case createProgrammeImportRoute.operationId:
         return answer(200, server.importResult);
+      case listProgrammeVersionsRoute.operationId:
+        return answer(200, { versions: server.versions ?? [] });
+      case compareProgrammeVersionRoute.operationId:
+        return answer(200, server.comparison ?? COMPARISON);
+      case saveProgrammeVersionRoute.operationId:
+        if (server.refuseChanges) return Promise.reject(server.refuseChanges);
+        return answer(201, VERSION);
       case applyProgrammeImportRoute.operationId: {
         const accepted = (options.body as { discardUnmatched?: boolean }).discardUnmatched;
         return answer(200, accepted === true ? server.discardResult : server.importResult);

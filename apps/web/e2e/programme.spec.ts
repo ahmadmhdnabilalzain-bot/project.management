@@ -73,3 +73,21 @@ test('at 1440px the table and the bars are seen together, without scrolling', as
   const frame = page.getByRole('region', { name: 'Activities of the programme' });
   expect(await frame.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
 });
+
+for (const language of ['en', 'ar'] as const) {
+  for (const width of [390, 1440]) {
+    test(`versions ${language} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, language);
+
+      await page.getByRole('button', { name: /^(Versions|النسخ المحفوظة)$/ }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: /Tender programme/ }).click();
+
+      await expect(dialog.getByRole('listitem').filter({ hasText: 'A20' })).toBeVisible();
+      expect(await outsideTheViewport(page)).toEqual([]);
+      expect(await seriousViolations(page)).toEqual([]);
+      await picture(page, `programme-versions-${language}-${width}`);
+    });
+  }
+}
