@@ -3,11 +3,21 @@
 -- message and by the read that tells a screen the channel is read only: one function answers both.
 -- A company reads of a channel only what was written while it had a member there: one window of
 -- message numbers for each time, kept by a trigger, read by a restrictive policy of the messages.
--- No route created a member before this migration, so there is nothing to fill.
+-- POST /dms (M21-2a) made members before this migration: their companies get a window from the
+-- first message. The owner has no policy, so row security is not forced while that is read.
+-- A person who moved to another company gets a second row in a channel: chat_member is keyed by the
+-- seat, with one present row for each person.
 -- Rollback: restore chat_channel_writing_guard() of M21-2a; drop the two chat_history policies,
 -- the triggers chat_member_window and chat_seat_window, chat_window_keep, chat_window_seat,
 -- chat_window_reconcile, chat_seat_lock, chat_seq_shown, chat_chain_shown, chat_channel_takes_writing,
--- then the table chat_company_window.
+-- then the table chat_company_window, the index chat_member_present_uq, and the primary key of
+-- chat_member back to (tenant_id, conversation_id, user_id).
+ALTER TABLE "chat_member" DROP CONSTRAINT "chat_member_pk";
+--> statement-breakpoint
+ALTER TABLE "chat_member" ADD CONSTRAINT "chat_member_pk" PRIMARY KEY("tenant_id","conversation_id","user_id","participant_id");
+--> statement-breakpoint
+CREATE UNIQUE INDEX "chat_member_present_uq" ON "chat_member" USING btree ("tenant_id","conversation_id","user_id") WHERE "chat_member"."left_at" is null;
+--> statement-breakpoint
 CREATE TABLE "chat_company_window" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
@@ -128,11 +138,22 @@ $$;
 --> statement-breakpoint
 -- A seat ending and its holder being admitted wait for each other, so that neither reads the
 -- other half done. Taken before anything is read: what follows then sees what was committed.
-CREATE FUNCTION "chat_seat_lock"(p_tenant uuid, p_project uuid, p_user uuid) RETURNS void
-  LANGUAGE sql SET search_path = pg_catalog, pg_temp
+-- Admissions share the lock: two that name the same people do not wait for each other, which
+-- with the audit chain's lock would be a deadlock. A change of the seat itself takes it alone.
+CREATE FUNCTION "chat_seat_lock"(p_tenant uuid, p_project uuid, p_user uuid, p_shared boolean)
+  RETURNS void
+  LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended(concat_ws(':', 'chat_seat', p_tenant, p_project, p_user), 0))
+DECLARE
+  v_key bigint := pg_catalog.hashtextextended(
+    concat_ws(':', 'chat_seat', p_tenant, p_project, p_user), 0);
+BEGIN
+  IF p_shared THEN
+    PERFORM pg_catalog.pg_advisory_xact_lock_shared(v_key);
+  ELSE
+    PERFORM pg_catalog.pg_advisory_xact_lock(v_key);
+  END IF;
+END
 $$;
 --> statement-breakpoint
 -- A member comes, leaves or comes back.
@@ -142,7 +163,7 @@ AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR (OLD.left_at IS NULL) <> (NEW.left_at IS NULL) THEN
     IF NEW.left_at IS NULL THEN
-      PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id);
+      PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id, true);
     END IF;
     PERFORM public.chat_window_reconcile(
       NEW.tenant_id, NEW.project_id, NEW.conversation_id, NEW.participant_id);
@@ -163,7 +184,7 @@ DECLARE
 BEGIN
   PERFORM set_config('app.tenant_id', NEW.tenant_id::text, true);
   PERFORM set_config('app.project_id', NEW.project_id::text, true);
-  PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id);
+  PERFORM public.chat_seat_lock(NEW.tenant_id, NEW.project_id, NEW.user_id, false);
   -- In one order, so that two seats ending together do not wait on each other.
   FOR v_conversation IN
     SELECT m.conversation_id FROM public.chat_member m
@@ -196,9 +217,9 @@ REVOKE ALL ON FUNCTION "chat_window_keep"() FROM PUBLIC;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_window_seat"() FROM PUBLIC;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid, boolean) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid) TO "pm_chat";
+GRANT EXECUTE ON FUNCTION "chat_seat_lock"(uuid, uuid, uuid, boolean) TO "pm_chat";
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "chat_window_reconcile"(uuid, uuid, uuid, uuid) FROM PUBLIC;
 --> statement-breakpoint
@@ -307,3 +328,31 @@ REVOKE CREATE ON SCHEMA public FROM "pm_chat";
 REVOKE ALL ON FUNCTION "chat_channel_takes_writing"(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "chat_channel_takes_writing"(uuid) TO "pm_app", "pm_chat", "pm_migrator";
+--> statement-breakpoint
+-- The companies that are in a conversation already, as chat_window_reconcile counts them. Nothing
+-- was kept from any of them, so each window starts at the first message.
+ALTER TABLE "chat_company_window" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_conversation" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_member" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "project_members" NO FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+INSERT INTO "chat_company_window"
+  ("tenant_id", "project_id", "conversation_id", "participant_id", "from_seq", "from_chain_no", "from_at")
+SELECT DISTINCT m.tenant_id, m.project_id, m.conversation_id, m.participant_id, 1, 1, c.created_at
+  FROM "chat_member" m
+  JOIN "chat_conversation" c ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id
+  JOIN "project_members" s
+    ON s.tenant_id = m.tenant_id AND s.project_id = m.project_id AND s.user_id = m.user_id
+   AND s.participant_id = m.participant_id AND s.deleted_at IS NULL
+ WHERE m.left_at IS NULL;
+--> statement-breakpoint
+ALTER TABLE "project_members" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_member" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_conversation" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_company_window" FORCE ROW LEVEL SECURITY;

@@ -27,8 +27,12 @@ const toRow = ({ leftAt, role, ...seat }: Seat & { role: string; leftAt: Date | 
   left: leftAt !== null,
 });
 
-const ofMember = (conversationId: string, userId: string) =>
+const rowsOf = (conversationId: string, userId: string) =>
   and(eq(chatMembers.conversationId, conversationId), eq(chatMembers.userId, userId));
+
+/** The one row a person is in the channel by now; earlier seats keep theirs as history. */
+const presentRow = (conversationId: string, userId: string) =>
+  and(rowsOf(conversationId, userId), isNull(chatMembers.leftAt));
 
 /** The founder's row goes in first, in its own statement: it admits the others. */
 export async function insertChannel(
@@ -70,16 +74,17 @@ export async function insertMember(
   });
 }
 
-export async function findMember(
+/** One row for each seat the person held in the channel. */
+export async function memberRows(
   tx: TenantTransaction,
   conversationId: string,
   userId: string,
-): Promise<MemberRow | undefined> {
-  const [row] = await tx
+): Promise<MemberRow[]> {
+  const rows = await tx
     .select(memberColumns)
     .from(chatMembers)
-    .where(ofMember(conversationId, userId));
-  return row === undefined ? undefined : toRow(row);
+    .where(rowsOf(conversationId, userId));
+  return rows.map(toRow);
 }
 
 export async function presentMembers(
@@ -99,7 +104,7 @@ export async function setRole(
   userId: string,
   role: Role,
 ): Promise<void> {
-  await tx.update(chatMembers).set({ role }).where(ofMember(conversationId, userId));
+  await tx.update(chatMembers).set({ role }).where(presentRow(conversationId, userId));
 }
 
 export async function markLeft(
@@ -108,14 +113,17 @@ export async function markLeft(
   userId: string,
   at: Date,
 ): Promise<void> {
-  await tx.update(chatMembers).set({ leftAt: at }).where(ofMember(conversationId, userId));
+  await tx.update(chatMembers).set({ leftAt: at }).where(presentRow(conversationId, userId));
 }
 
-/** Back in the channel: the database makes them an ordinary member. */
+/** Back in the channel on the same seat: the database makes them an ordinary member. */
 export async function markReturned(
   tx: TenantTransaction,
   conversationId: string,
-  userId: string,
+  { userId, participantId }: Seat,
 ): Promise<void> {
-  await tx.update(chatMembers).set({ leftAt: null }).where(ofMember(conversationId, userId));
+  await tx
+    .update(chatMembers)
+    .set({ leftAt: null })
+    .where(and(rowsOf(conversationId, userId), eq(chatMembers.participantId, participantId)));
 }
