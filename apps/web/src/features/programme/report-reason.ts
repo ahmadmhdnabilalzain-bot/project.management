@@ -35,7 +35,12 @@ export const WARNING_CODES = [
   'RESPONSIBLE_COMPANY_LOST',
 ] as const;
 
-export const warningKey = (code: string) => {
+/** What an import takes away: told as a loss to come until it is in, then as done. */
+const LOSSES = ['ACTIVITY_REMOVED', 'ARABIC_NAME_LOST', 'RESPONSIBLE_COMPANY_LOST'] as const;
+
+export const warningKey = (code: string, isApplied = false) => {
+  const lost = isApplied ? LOSSES.find((one) => one === code) : undefined;
+  if (lost !== undefined) return `report.done.${lost}` as const;
   const known = WARNING_CODES.find((one) => one === code);
   return known === undefined ? undefined : (`report.warning.${known}` as const);
 };

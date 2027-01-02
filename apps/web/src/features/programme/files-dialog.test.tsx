@@ -131,7 +131,7 @@ describe('the files of a programme', () => {
         refusal: null,
         faults: [],
         warningsLeftOut: 0,
-        warnings: [],
+        warnings: [{ code: 'ARABIC_NAME_LOST', ref: 'A10' }],
       },
     };
     const { dialog, applied } = await openFiles({ importResult: lost, discardResult: done });
@@ -151,6 +151,11 @@ describe('the files of a programme', () => {
       expect(
         applied().map((body) => (body as { discardUnmatched?: boolean }).discardUnmatched),
       ).toEqual([undefined, true]);
+    });
+    // Once it is in, the same loss has happened: it is no longer told as one to come.
+    const list = dialog.getByRole('region', { name: 'Faults and warnings' });
+    await waitFor(() => {
+      expect(list).toHaveTextContent('The Arabic name was not kept: A10');
     });
   });
 
