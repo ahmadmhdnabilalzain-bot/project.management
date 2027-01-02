@@ -21,7 +21,7 @@ export const tableClasses: AreaTableClasses = {
   precheck_settings: 'TEN',
   baseline_set_items: 'WSH',
   baseline_sets: 'WSH',
-  review_routing_rules: 'TEN',
+  review_routing_rules: 'WSH',
   rfi_answers: 'GRT',
   rfi_entries: 'GRT',
   rfis: 'GRT',

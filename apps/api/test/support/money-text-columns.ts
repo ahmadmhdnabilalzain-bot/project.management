@@ -589,6 +589,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'baseline_set_items.file_sha256': { notFreeText: 'A hash copied from the revision.' },
   'baseline_set_items.revision_code': { notFreeText: 'Copied from the numbered revision.' },
   'baseline_set_items.sheet_ref': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
+  'review_routing_rules.discipline_code': {
+    guardedBy: 'routingRuleChangeSchema.disciplineCode',
+  },
   'baseline_sets.approval_reference': {
     guardedBy: 'createBaselineSetSchema.authority.approvalReference',
   },
