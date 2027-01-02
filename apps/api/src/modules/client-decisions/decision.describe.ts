@@ -37,25 +37,20 @@ export function describeDecisions(
         .where(
           and(eq(clientDecisions.projectId, projectId), inArray(clientDecisions.id, [...ids])),
         );
+      // The reader is shown what has gone to their company, as on the screen, and the right to
+      // read is decided on that.
       return rows
-        .filter((row) => access.mayView({ ...row.decision, locationPath: row.locationPath }))
-        .map((row) => {
-          // The reader is shown what has gone to their company, as on the screen.
-          const decision = asSentTo(
-            {
-              ...row.decision,
-              locationPath: row.locationPath,
-              raisedByOrgName: '',
-              affectedOrgName: '',
-              addressedOrgName: '',
-            },
-            access.organisationId,
-          );
+        .map(({ decision, locationPath, projectName }) => ({
+          decision: asSentTo({ ...decision, locationPath }, access.organisationId),
+          projectName,
+        }))
+        .filter((row) => access.mayView(row.decision))
+        .map(({ decision, projectName }) => {
           const first = locale === 'ar' ? decision.titleAr : decision.titleEn;
           const presentation: RecordPresentation = {
             typeLabel: TYPE_LABELS[locale],
             reference: decision.ref ?? '',
-            projectName: row.projectName,
+            projectName,
             title: first ?? decision.titleEn ?? decision.titleAr ?? '',
             status: decision.status,
             dueDate: decision.dueOn,

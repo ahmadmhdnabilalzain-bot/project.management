@@ -30,7 +30,9 @@ their options, links and files, and their way to an answer through the approval 
   `client-decisions.share-decisions-on-activation`).
 - While a decision is returned, or withdrawn after a return, the other companies read the version
   last sent (`decision.sent-version.ts`, column `sent_content`), on the record, the register, the
-  history and in notifications. A file that has gone out cannot be taken off.
+  history and in notifications. Their right to read is decided on that version too, discipline and
+  location included: ask `asSentTo` first, then `mayView`. A file that has gone out cannot be taken
+  off.
 - Withdrawing a replacement that was sent lifts the mark on the decision it replaced.
 - The engine's own decision route cannot name an option, so an approval through it
   is refused with `DECISION_ANSWER_REQUIRED`.

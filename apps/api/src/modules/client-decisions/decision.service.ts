@@ -212,7 +212,7 @@ export class DecisionService {
     const { repository } = this.dependencies;
     const { limit, ...filters } = query;
     return this.inScope(caller, projectId, async (tx) => {
-      const facts = await repository.readingFacts(tx, projectId);
+      const facts = await repository.readingFacts(tx, projectId, caller.orgId);
       const readable = facts.filter((fact) => access.mayView(fact));
       const calendar = await this.dependencies.calendar(tx);
       const today = dubaiDateOf(this.dependencies.clock.now());
@@ -229,8 +229,8 @@ export class DecisionService {
       const shown = found.slice(0, limit);
       // Asked again of each row: one written between the two reads is not shown unasked.
       const items = shown
-        .filter((row) => access.mayView(row))
-        .map((row) => asSentTo(row, caller.orgId));
+        .map((row) => asSentTo(row, caller.orgId))
+        .filter((row) => access.mayView(row));
       // The cursor is the position the database sorted by, which is what the caller is shown.
       const end = shown.at(-1);
       const last = end && asSentTo(end, caller.orgId);
@@ -371,8 +371,10 @@ export class DecisionService {
     id: string,
   ): Promise<Decision> {
     const decision = await this.dependencies.repository.find(tx, projectId, id);
-    if (decision === null || !access.mayView(decision)) throw notFound();
-    return asSentTo(decision, access.organisationId);
+    if (decision === null) throw notFound();
+    const shown = asSentTo(decision, access.organisationId);
+    if (!access.mayView(shown)) throw notFound();
+    return shown;
   }
 
   private async write(

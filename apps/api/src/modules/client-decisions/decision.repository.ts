@@ -33,7 +33,7 @@ import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js
 import { UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** One parameter whatever the number of combinations, matched by a hashed sub-query. */
-function hasFactsOf(readable: readonly DecisionAttributes[]) {
+function hasFactsOf(readable: readonly DecisionAttributes[], shown: Shown) {
   const facts = readable.map((fact) => ({
     o: fact.ownerOrgId,
     c: fact.createdBy ?? '',
@@ -43,8 +43,8 @@ function hasFactsOf(readable: readonly DecisionAttributes[]) {
   return sql`(
       ${clientDecisions.ownerOrgId}::text,
       coalesce(${clientDecisions.createdBy}::text, ''),
-      coalesce(${clientDecisions.disciplineCode}, ''),
-      coalesce(${locationNodes.path}::text, '')
+      coalesce(${shown.discipline}, ''),
+      coalesce(${shown.locationPath}, '')
     ) in (
       select o, c, d, p
         from jsonb_to_recordset(${JSON.stringify(facts)}::jsonb) as fact(o text, c text, d text, p text)
@@ -52,8 +52,8 @@ function hasFactsOf(readable: readonly DecisionAttributes[]) {
 }
 
 /**
- * The columns the list filters and sorts by, as the company reads them: the value last sent where
- * the record holds changes that have not gone to this company.
+ * The columns the list filters, sorts and decides reading by, as the company reads them: the value
+ * last sent where the record holds changes that have not gone to this company.
  */
 function shownTo(orgId: string) {
   const states = sql.join(
@@ -69,8 +69,16 @@ function shownTo(orgId: string) {
     sourceKind: sql<string>`case when ${behind} then ${read('sourceKind')} else ${clientDecisions.sourceKind} end`,
     dueOn: sql<string>`case when ${behind} then ${read('dueOn')}::date else ${clientDecisions.dueOn} end`,
     critical: sql<boolean>`case when ${behind} then ${read('criticalToHandover')}::boolean else ${clientDecisions.criticalToHandover} end`,
+    discipline: sql<
+      string | null
+    >`case when ${behind} then ${read('disciplineCode')} else ${clientDecisions.disciplineCode} end`,
+    locationPath: sql<
+      string | null
+    >`case when ${behind} then ${read('locationPath')} else ${locationNodes.path}::text end`,
   };
 }
+
+type Shown = ReturnType<typeof shownTo>;
 
 /**
  * Undecided with at least one working day behind it: exactly the rows the register marks overdue.
@@ -133,25 +141,29 @@ export class DecisionRepository {
       .for('update');
   }
 
-  /** By due date, the soonest first. */
-  /** The facts the reading rule looks at, once per combination that occurs in the project. */
+  /** The facts the reading rule looks at, once per combination this company is shown. */
   async readingFacts(
     tx: TenantTransaction,
     projectId: string,
+    callerOrgId: string,
   ): Promise<readonly DecisionAttributes[]> {
+    const shown = shownTo(callerOrgId);
     return tx
       .selectDistinct({
         ownerOrgId: clientDecisions.ownerOrgId,
         createdBy: clientDecisions.createdBy,
-        disciplineCode: clientDecisions.disciplineCode,
-        locationPath: locationNodes.path,
+        disciplineCode: shown.discipline,
+        locationPath: shown.locationPath,
       })
       .from(clientDecisions)
       .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
       .where(eq(clientDecisions.projectId, projectId));
   }
 
-  /** `readable`, when given, keeps the rows whose facts are one of these combinations. */
+  /**
+   * By due date, the soonest first. `readable`, when given, keeps the rows whose facts are one of
+   * these combinations.
+   */
   async page(
     tx: TenantTransaction,
     projectId: string,
@@ -181,7 +193,7 @@ export class DecisionRepository {
             flag === 'true' ? late(shown.dueOn, lateBefore) : not(late(shown.dueOn, lateBefore)),
           ),
           when(query.criticalToHandover, (flag) => eq(shown.critical, flag === 'true')),
-          readable === undefined ? undefined : hasFactsOf(readable),
+          readable === undefined ? undefined : hasFactsOf(readable, shown),
           query.mine === undefined ? undefined : eq(clientDecisions.addressedOrgId, callerOrgId),
           after === undefined
             ? undefined

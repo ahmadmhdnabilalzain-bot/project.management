@@ -1,7 +1,8 @@
 /**
  * The version of a decision that last went out. While the decision is returned, the company that
  * raised it changes the record; every other company goes on reading this version until it is sent
- * again, and a decision withdrawn meanwhile never shows those changes.
+ * again, and a decision withdrawn meanwhile never shows those changes. Who may read it is decided
+ * on that same version, or an unsent change of trade or place would show and hide the record.
  */
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Decision } from './decision.model.js';
@@ -10,7 +11,10 @@ import type { DecisionRepository } from './decision.repository.js';
 /** The states in which the record may differ from what was sent. */
 export const UNSENT_CHANGE_STATES = ['returned', 'withdrawn'] as const;
 
-/** What a company may change on a returned decision, as it stood when it was sent. */
+/**
+ * What a company may change on a returned decision, as it stood when it was sent. The path of the
+ * location goes with its node: the reading rule looks at the path.
+ */
 const SENT_FIELDS = [
   'titleEn',
   'titleAr',
@@ -22,6 +26,7 @@ const SENT_FIELDS = [
   'sourceRefId',
   'wbsNodeId',
   'locationNodeId',
+  'locationPath',
   'disciplineCode',
   'leadTimeWorkingDays',
   'dueOn',
@@ -102,13 +107,16 @@ export async function sentNow(
 }
 
 /**
- * The decision as this company reads it. Call it after the right to read has been decided on the
- * record as it is.
+ * The record as this company reads it. Call it before the right to read is decided, so that the
+ * decision is made on what the company is shown.
  */
-export function asSentTo(decision: Decision, organisationId: string): Decision {
-  const { sentContent, status, ownerOrgId } = decision;
+export function asSentTo<T extends Pick<Decision, 'ownerOrgId' | 'status' | 'sentContent'>>(
+  record: T,
+  organisationId: string,
+): T & { readonly readsSentVersion?: boolean } {
+  const { sentContent, status, ownerOrgId } = record;
   const isBehind =
     ownerOrgId !== organisationId && (UNSENT_CHANGE_STATES as readonly string[]).includes(status);
-  if (!isBehind || sentContent === null) return decision;
-  return { ...decision, ...sentContent.fields, readsSentVersion: true };
+  if (!isBehind || sentContent === null) return record;
+  return { ...record, ...sentContent.fields, readsSentVersion: true };
 }

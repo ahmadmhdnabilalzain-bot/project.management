@@ -4,12 +4,18 @@
  */
 import type { DecisionDetail, DecisionListResponse, DecisionUpdateList } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describeDecisions } from '../../src/modules/client-decisions/decision.describe.js';
 import {
   call,
+  fixture,
   run,
   startStoryWith,
   stopStory,
+  userOf,
+  type Person,
 } from '../document-control/submittal-story.fixture.js';
+import { recordingLogger } from '../events/support.js';
+import { IDS } from '../grants/grants-fixture.js';
 import {
   DECISIONS,
   decisionStep,
@@ -78,6 +84,30 @@ const REWRITTEN = {
   options: ['Marble', 'Granite', 'Basalt'],
 };
 
+/** A clean picture on an option, put there by the company that raised the decision. */
+async function placedFile(id: string, optionId: string | undefined): Promise<string> {
+  const upload = await call('manager', 'POST', '/attachments', {
+    body: {
+      recordType: 'client_decision',
+      recordId: id,
+      filename: 'sample.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 12,
+    },
+  });
+  const fileId = upload.json<{ attachment: { id: string } }>().attachment.id;
+  await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
+    fileId,
+    'c'.repeat(64),
+  ]);
+  await run(`update grt_attachments set status = 'clean' where id = $1`, [fileId]);
+  const placed = await call('manager', 'POST', `${DECISIONS}/${id}/files`, {
+    body: { attachmentId: fileId, role: 'option_image', optionId, containsPrices: false },
+  });
+  expect(placed.statusCode, placed.body).toBe(201);
+  return fileId;
+}
+
 describe('a returned decision', () => {
   it('is read as last sent by the others, on the record, the list and the history', async () => {
     const { id } = await returnedAndRewritten();
@@ -109,26 +139,8 @@ describe('a returned decision', () => {
     const sent = await sentDecision('manager');
     const { id } = sent;
     await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
-    const upload = await call('manager', 'POST', '/attachments', {
-      body: {
-        recordType: 'client_decision',
-        recordId: id,
-        filename: 'sample.pdf',
-        contentType: 'application/pdf',
-        sizeBytes: 12,
-      },
-    });
-    const fileId = upload.json<{ attachment: { id: string } }>().attachment.id;
-    await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
-      fileId,
-      'c'.repeat(64),
-    ]);
-    await run(`update grt_attachments set status = 'clean' where id = $1`, [fileId]);
     const optionId = sent.options[0]?.id;
-    const placed = await call('manager', 'POST', `${DECISIONS}/${id}/files`, {
-      body: { attachmentId: fileId, role: 'option_image', optionId, containsPrices: false },
-    });
-    expect(placed.statusCode, placed.body).toBe(201);
+    const fileId = await placedFile(id, optionId);
     await stepped('manager', id, 'submit');
     await stepped('developer', id, 'return', { comment: 'Still too light.' });
     const row = (await readDecision('manager', id)).files.find(
@@ -165,5 +177,115 @@ describe('a replacement that is withdrawn after it was sent', () => {
     const again = await stepped('manager', old.id, 'supersede', body);
     await stepped('manager', again.id, 'submit');
     expect((await readDecision('developer', old.id)).supersededByDecisionId).toBe(again.id);
+  });
+});
+
+/** The trades of the person's roles from now on. */
+const limit = (who: Person, disciplines: 'all' | readonly string[]) =>
+  run(
+    `update project_member_roles r set abac_conditions = $2 from project_members m
+      where r.project_member_id = m.id and m.user_id = $1`,
+    [userOf(who), JSON.stringify({ disciplines, locations: 'all' })],
+  );
+
+const listed = async (who: string, query: string) =>
+  (await call(who, 'GET', `${DECISIONS}?limit=100&${query}`)).json<DecisionListResponse>();
+
+/** Sent, returned, and then changed in everything a list reads it by. */
+async function returnedAndMoved(): Promise<{ id: string; fileId: string }> {
+  const sent = await sentDecision('manager', {
+    disciplineCode: 'ARC',
+    category: 'scope_choice',
+  });
+  const { id } = sent;
+  await stepped('developer', id, 'return', { comment: 'Add a picture.' });
+  const fileId = await placedFile(id, sent.options[0]?.id);
+  await stepped('manager', id, 'submit');
+  await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
+  const { rowVersion } = await readDecision('manager', id);
+  const edited = await call('manager', 'PATCH', `${DECISIONS}/${id}`, {
+    body: {
+      titleEn: 'Rewritten question',
+      disciplineCode: 'MEP',
+      category: 'finish_selection',
+      criticalToHandover: true,
+      dueDate: NEW_DATE,
+      dueReasonCode: 'agreed_in_meeting',
+    },
+    version: rowVersion,
+  });
+  expect(edited.statusCode, edited.body).toBe(200);
+  return { id, fileId };
+}
+
+const noticeOf = async (who: Person, organisationId: string, id: string) =>
+  (
+    await describeDecisions(fixture.database, recordingLogger())(
+      { tenantId: IDS.tenantA, userId: userOf(who), organisationId, locale: 'en' },
+      [{ type: 'client_decision', id, projectId: IDS.projectA1 }],
+    )
+  ).get(id);
+
+describe('an unsent change of trade', () => {
+  it('neither takes the record from a limited reader nor gives it to another', async () => {
+    const { id, fileId } = await returnedAndMoved();
+    const readsAs = async (trade: string) => {
+      await limit('developer', [trade]);
+      const response = await call('developer', 'GET', `${DECISIONS}/${id}`);
+      const list = await listed('developer', 'category=scope_choice');
+      return {
+        status: response.statusCode,
+        listed: list.data.some((row) => row.id === id),
+        file: (await call('developer', 'GET', `/attachments/${fileId}`)).statusCode,
+        told: (await noticeOf('developer', IDS.client, id))?.title,
+      };
+    };
+
+    try {
+      expect(await readsAs('ARC')).toEqual({
+        status: 200,
+        listed: true,
+        file: 200,
+        told: 'Lobby floor finish',
+      });
+      expect(await readsAs('MEP')).toEqual({
+        status: 404,
+        listed: false,
+        file: 404,
+        told: undefined,
+      });
+    } finally {
+      await limit('developer', 'all');
+    }
+  });
+
+  it('leaves the list of the others filtered and paged by what was sent', async () => {
+    const { id } = await returnedAndMoved();
+    const ids = async (who: string, query: string) =>
+      (await listed(who, query)).data.map((row) => row.id);
+
+    expect(await ids('developer', 'category=scope_choice')).toContain(id);
+    expect(await ids('developer', 'category=finish_selection')).not.toContain(id);
+    expect(await ids('developer', 'criticalToHandover=true')).not.toContain(id);
+    expect(await ids('developer', 'criticalToHandover=false')).toContain(id);
+    expect(await ids('manager', 'criticalToHandover=true')).toContain(id);
+
+    // Page by page, by the date each row is shown with: every row once, in that order.
+    const whole = await listed('developer', '');
+    const walked: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: DecisionListResponse = (
+        await call(
+          'developer',
+          'GET',
+          `${DECISIONS}?limit=1${cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`}`,
+        )
+      ).json<DecisionListResponse>();
+      walked.push(...page.data.map((row) => row.id));
+      cursor = page.page.nextCursor;
+    } while (cursor !== null && walked.length <= whole.data.length);
+    expect(walked).toEqual(whole.data.map((row) => row.id));
+    expect(whole.data.find((row) => row.id === id)?.dueDate).toBe('2099-03-01');
   });
 });

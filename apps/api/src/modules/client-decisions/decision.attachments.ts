@@ -13,7 +13,7 @@ import type {
   RecordScope,
 } from '../attachments/attachable-record-registry.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
-import { UNSENT_CHANGE_STATES } from './decision.sent-version.js';
+import { asSentTo, UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -29,6 +29,7 @@ async function fileParent(
       disciplineCode: clientDecisions.disciplineCode,
       locationPath: locationNodes.path,
       createdBy: clientDecisions.createdBy,
+      sentContent: clientDecisions.sentContent,
     })
     .from(clientDecisions)
     .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
@@ -92,8 +93,9 @@ export function decisionFiles(database: Database): AttachableRecordType {
     resolve: async ({ tenantId, projectId, partyOrgId }: RecordScope, id) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
-        const row = await fileParent(tx, projectId, id, { lock: false });
-        if (row === undefined) return undefined;
+        const held = await fileParent(tx, projectId, id, { lock: false });
+        if (held === undefined) return undefined;
+        const row = asSentTo(held, partyOrgId);
         return {
           tenantId,
           projectId,
