@@ -77,6 +77,7 @@ Receipt progress (`none`, `part`, `full`) is computed from the links, not stored
 - An approved order is not edited. A change is a return to draft before issue, which drops the approval.
 - A supplier that is `suspended` or `ended`, or whose trade licence has expired on the day of issue, gets no order (R-21). There is no conditional state (a ruling that departs from R-21): a limit or a condition is a note the approver writes, shown when an order is raised to those who may see suppliers or prices.
 - A suspension is lifted by somebody who may approve suppliers, and never by the person who proposed or suspended it. `ended` is final.
+- A requisition closes by itself when an order is issued and all of it is then on issued or closed orders; only such a close opens again when an order is cancelled. Closed by hand, with a reason, it stays closed, and that is refused while a draft, pending or approved order takes from it. Closing an order needs a reason.
 - A cancelled order gives its quantity back to the requisition lines, and a requisition that was closed by it is `approved` again. What a closed order never received does not come back: that takes a new requisition.
 
 ## 5. Comparison and three-way match
