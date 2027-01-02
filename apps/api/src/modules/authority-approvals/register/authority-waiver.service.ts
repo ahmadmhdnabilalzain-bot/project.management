@@ -115,6 +115,20 @@ export class AuthorityWaiverService {
     });
   }
 
+  /**
+   * An authority has judged the item: a request to waive it is about something that has changed, and
+   * a screen that still shows the old state is told it is stale.
+   */
+  async judged(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    actorId: string,
+  ): Promise<void> {
+    await this.lapseMoved(tx, projectId, [id], actorId);
+    await this.deps.repository.update(tx, id, {}, actorId);
+  }
+
   /** The same for the rows a rerun of the rules changed, whoever or whatever made it run. */
   async lapseMoved(
     tx: TenantTransaction,

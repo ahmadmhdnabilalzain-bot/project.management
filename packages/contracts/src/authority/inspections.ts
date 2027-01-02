@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT } from '../blockers/routes.js';
+import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
 
 /**
@@ -241,10 +243,14 @@ export const authorityVisitListSchema = z.object({
   items: z.array(authorityVisitSchema),
   /** May this caller request a visit. */
   mayCreate: z.boolean(),
+  /** Give it back as `cursor` for the older visits; `null` on the last page. */
+  nextCursor: z.string().nullable(),
 });
 export type AuthorityVisitList = z.infer<typeof authorityVisitListSchema>;
 
 export const listAuthorityVisitsQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   status: z.enum(AUTHORITY_VISIT_STATUSES).optional(),
   authorityKey: authorityKey.optional(),
   inspectionType: slug.optional(),

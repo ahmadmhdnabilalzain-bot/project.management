@@ -9,6 +9,7 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import { nextStatus, resultGaps, type VisitStatus } from '../domain/inspection.js';
 import type { Caller } from '../register/authority.access.js';
+import type { AuthorityWaiverService } from '../register/authority-waiver.service.js';
 import { forbidden, referenceInvalid, requirementNotFound } from '../register/authority.errors.js';
 import type { ActionRuns } from './action-workflow/action.runs.js';
 import { mayRecord } from './inspection.access.js';
@@ -17,6 +18,7 @@ import { type AuthorityVisitRepository, VISIT_RECORD_TYPE } from './inspection.r
 import type { Versioned } from './inspection-visit.service.js';
 
 export interface ResultDependencies {
+  readonly waivers: Pick<AuthorityWaiverService, 'judged'>;
   readonly visits: AuthorityVisitRepository;
   readonly runs: Pick<ActionRuns, 'start'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
@@ -66,6 +68,9 @@ export class AuthorityResultService {
       },
       principal.userId,
     );
+    if (visit.requirementId !== null && input.result !== 'not_held') {
+      await this.deps.waivers.judged(tx, projectId, visit.requirementId, principal.userId);
+    }
     for (const [index, action] of input.actions.entries()) {
       await this.raise(tx, caller, visit.id, change.actor, action, index);
     }

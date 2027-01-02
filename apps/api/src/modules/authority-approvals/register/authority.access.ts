@@ -72,6 +72,17 @@ export const mayAcceptFile = (
   file.fileSuppliedByUserId !== caller.principal.userId &&
   file.fileStatus === 'clean';
 
+/** The same for the report of a passed visit: never by whoever recorded the result. */
+export const mayAcceptReport = (
+  caller: Caller,
+  report: { readonly recordedByUserId: string; readonly fileSuppliedByUserId: string },
+): boolean =>
+  mayAcceptFile(caller, {
+    uploadedByUserId: report.recordedByUserId,
+    fileSuppliedByUserId: report.fileSuppliedByUserId,
+    fileStatus: 'clean',
+  });
+
 /** A senior seat of the host, or a member of the obtaining company who may edit approvals. */
 export const speaksFor = (caller: Caller, obtainedByOrgId: string | null): boolean =>
   isHostOfficer(caller) || (obtainedByOrgId === caller.principal.orgId && may(caller, 'noc:edit'));

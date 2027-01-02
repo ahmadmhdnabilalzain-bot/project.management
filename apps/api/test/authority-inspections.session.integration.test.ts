@@ -22,7 +22,7 @@ import {
   workItemListSchema,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -542,7 +542,10 @@ describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
     await ok(act(liaison, own, 'close'), 403);
     // Nor does a confirmer the record names as the one who did the work (AC-AA-18).
     const marker = (userId: string) =>
-      run('update authority_inspection_actions set done_by = $1 where id = $2', [userId, own.id]);
+      run(
+        'update authority_inspection_actions set done_by = $1, done_user_ids = array[$1::uuid] where id = $2',
+        [userId, own.id],
+      );
     await marker(consultant.userId);
     await ok(act(consultant, own, 'close'), 403);
     await marker(liaison.userId);
@@ -561,7 +564,20 @@ describe('comments, their actions and the register (AC-AA-17, 18, 20)', () => {
     await ok(act(consultant, first, 'close'), 409);
 
     const again = await actionOf(act(sub, back, 'done'));
-    await actionOf(act(consultant, again, 'close'));
+    // Whoever once marked it done never confirms it, also after it was sent back.
+    await run(
+      'update authority_inspection_actions set done_user_ids = done_user_ids || $1::uuid where id = $2',
+      [consultant.userId, again.id],
+    );
+    const marked = (await read(consultant, visit.id)).actions.find((one) => one.id === again.id);
+    expect(marked?.may.close).toBe(false);
+    await ok(act(consultant, marked ?? again, 'close'), 403);
+    await run('update authority_inspection_actions set done_user_ids = $1 where id = $2', [
+      [sub.userId],
+      again.id,
+    ]);
+    const fresh = (await read(consultant, visit.id)).actions.find((one) => one.id === again.id);
+    await actionOf(act(consultant, fresh ?? again, 'close'));
     expect((await requirement(ITEM)).state).toBe('met');
     expect((await list(host, '?hasOpenActions=true')).items).toEqual([]);
   });
@@ -638,6 +654,161 @@ describe('the work items of an action (design §4)', () => {
     await actionOf(act(sub, back, 'done'));
     expect(await waiting(consultant)).toHaveLength(1);
     expect((await action())?.status).toBe('done');
+  });
+
+  it('refuses from My Work the confirmation of whoever once marked it done', async () => {
+    await run(
+      'update authority_inspection_actions set done_user_ids = done_user_ids || $1::uuid where id = $2',
+      [consultant.userId, actionId],
+    );
+    const answer = await answerStep(consultant, actionId, 'confirm', { outcome: 'approved' });
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect((await action())?.status).toBe('done');
+  });
+});
+
+/** The rules a review asked for: each starts from a project with no visit. */
+describe('a chain, its report and who accepts it', () => {
+  beforeEach(async () => {
+    await run('delete from authority_inspection_attendees');
+    await run('delete from authority_inspection_actions');
+    await run('delete from authority_inspections');
+  });
+
+  const url = (visit: AuthorityVisitDetail) => `/authority-inspections/${visit.id}`;
+  const state = async () => (await requirement(ITEM)).state;
+
+  async function judged(
+    result: 'passed' | 'failed',
+    visit?: AuthorityVisitDetail,
+  ): Promise<AuthorityVisitDetail> {
+    const on = visit ?? (await heldVisit({ requirementId: (await requirement(ITEM)).id }));
+    const reportAttachmentId = await report(liaison, on.id);
+    return visitOf(await resultOf(on, { result, reportAttachmentId, actions: [] }));
+  }
+
+  const again = async (visit: AuthorityVisitDetail) =>
+    visitOf(await send(liaison, `${url(visit)}/request-reinspection`), 201);
+
+  it('goes on after the further attempt was cancelled', async () => {
+    const failed = await judged('failed');
+    const second = await again(failed);
+    await ok(send(liaison, `${url(second)}/cancel`, { reason: 'Wrong day.' }, second.rowVersion));
+    expect((await read(liaison, failed.id)).may.reinspect).toBe(true);
+    expect((await again(failed)).attemptNo).toBe(3);
+  });
+
+  it('goes on after the further attempt was not held', async () => {
+    const failed = await judged('failed');
+    const second = await visitOf(
+      send(
+        liaison,
+        `${url(await again(failed))}/schedule`,
+        { scheduledStart: '2026-03-09T06:00:00.000Z' },
+        1,
+      ),
+    );
+    await ok(await resultOf(second, { result: 'not_held', reason: 'Nobody came.', actions: [] }));
+    expect((await again(failed)).attemptNo).toBe(3);
+    expect(await state()).toBe('failed');
+  });
+
+  it('counts a pass only once its report is clean, and reopens a refused one', async () => {
+    const passed = await judged('passed');
+    const scan = (status: string) =>
+      run('update attachments set status = $1 where record_id = $2', [status, passed.id]);
+
+    await scan('quarantined');
+    expect(await state()).toBe('in_progress');
+    expect((await read(liaison, passed.id)).may.reinspect).toBe(false);
+    await scan('infected');
+    expect(await state()).toBe('in_progress');
+    expect((await again(passed)).attemptNo).toBe(2);
+    await run('delete from authority_inspections where attempt_no = 2');
+    await scan('clean');
+    expect(await state()).toBe('met');
+  });
+
+  it('ends a request to waive the item when the authority judges it', async () => {
+    // Only a developer approver who has signed in is counted.
+    await as(host);
+    await run(
+      'update authority_requirements set obtained_by_org_id = $1 where requirement_key = $2 and project_id = $3',
+      [liaison.organisationId, ITEM, PROJECT],
+    );
+    const item = await requirement(ITEM);
+    await ok(
+      send(
+        liaison,
+        `/authority-requirements/${item.id}/request-waiver`,
+        { reason: 'Not asked for on this building.' },
+        item.rowVersion,
+      ),
+    );
+    expect((await requirement(ITEM)).waiverPending).toBe(true);
+    await judged('failed');
+    const after = await requirement(ITEM);
+    expect([after.state, after.waiverPending]).toEqual(['failed', false]);
+    expect(after.rowVersion).toBeGreaterThan(item.rowVersion + 1);
+  });
+
+  it('has the report of a pass accepted by a second person, where the item needs it', async () => {
+    await run(
+      `update authority_requirements set needs_acceptance = true
+        where requirement_key = $1 and project_id = $2`,
+      [ITEM, PROJECT],
+    );
+    const passed = await judged('passed');
+    const item = await requirement(ITEM);
+    expect(item.state).toBe('awaiting_acceptance');
+    const accept = (version: number) =>
+      send(host, `/authority-requirements/${item.id}/accept`, undefined, version);
+    const recorder = (userId: string) =>
+      run('update authority_inspections set result_recorded_by = $1 where id = $2', [
+        userId,
+        passed.id,
+      ]);
+
+    await recorder(host.userId);
+    await ok(accept(item.rowVersion), 403);
+    await recorder(liaison.userId);
+    await ok(accept(item.rowVersion));
+    expect(await state()).toBe('met');
+    await run(
+      `update authority_requirements set needs_acceptance = false
+        where requirement_key = $1 and project_id = $2`,
+      [ITEM, PROJECT],
+    );
+  });
+
+  it('pages the list, and filters before it cuts the page', async () => {
+    const item = (await requirement(ITEM)).id;
+    const first = await heldVisit({ requirementId: item });
+    const reportAttachmentId = await report(liaison, first.id);
+    await ok(
+      await resultOf(first, {
+        result: 'passed_with_comments',
+        reportAttachmentId,
+        actions: [comment(sub.organisationId)],
+      }),
+    );
+    const second = await visitOf(
+      send(liaison, '/authority-inspections', { ...REQUEST, locationNodeId: OTHER_PLACE }),
+      201,
+    );
+
+    const page = await list(liaison, '?limit=1');
+    expect(page.items.map((one) => one.id)).toEqual([second.id]);
+    const next = await list(liaison, `?limit=1&cursor=${String(page.nextCursor)}`);
+    expect([next.items.map((one) => one.id), next.nextCursor]).toEqual([[first.id], null]);
+    const open = await list(liaison, '?limit=1&hasOpenActions=true');
+    expect([open.items.map((one) => one.id), open.nextCursor]).toEqual([[first.id], null]);
+    const none = await list(liaison, '?hasOpenActions=false');
+    expect(none.items.map((one) => one.id)).toEqual([second.id]);
+    await ok(
+      get(liaison, `/authority-inspections?limit=1&status=held&cursor=${page.nextCursor}`),
+      400,
+    );
   });
 });
 

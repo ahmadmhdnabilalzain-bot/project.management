@@ -94,6 +94,9 @@ export const authorityInspections = pgTable(
     resultReason: text('result_reason'),
     resultRecordedAt: timestamp('result_recorded_at', { withTimezone: true }),
     resultRecordedBy: uuid('result_recorded_by'),
+    /** The second person who accepted the report of a pass, where the item needs that. */
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedBy: uuid('accepted_by'),
     authorityReference: text('authority_reference'),
     reportAttachmentId: uuid('report_attachment_id'),
     originalInspectionId: uuid('original_inspection_id'),
@@ -189,6 +192,10 @@ export const authorityInspections = pgTable(
     ),
     check('authority_inspections_initiator_valid', inList(table.initiator, VISIT_INITIATORS)),
     check(
+      'authority_inspections_acceptance',
+      sql`(${table.acceptedBy} is null) = (${table.acceptedAt} is null) and (${table.acceptedBy} is null or ${table.acceptedBy} <> ${table.resultRecordedBy})`,
+    ),
+    check(
       'authority_inspections_result_with_status',
       sql`(${table.result} is null) = (${table.status} <> 'result_recorded')`,
     ),
@@ -268,6 +275,11 @@ export const authorityInspectionActions = pgTable(
     status: text('status').notNull().default('open'),
     doneAt: timestamp('done_at', { withTimezone: true }),
     doneBy: uuid('done_by'),
+    /** Everyone who ever marked it done: none of them confirms it, also after it was sent back. */
+    doneUserIds: uuid('done_user_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     closedBy: uuid('closed_by'),
     ...rowTail(),
@@ -307,7 +319,7 @@ export const authorityInspectionActions = pgTable(
     // The one who did the work does not sign it off (spec 01 R-54).
     check(
       'authority_inspection_actions_closer_differs',
-      sql`${table.closedBy} is null or ${table.closedBy} <> ${table.doneBy}`,
+      sql`${table.closedBy} is null or (${table.closedBy} <> ${table.doneBy} and not ${table.closedBy} = any(${table.doneUserIds}))`,
     ),
     projectScope(table),
   ],
