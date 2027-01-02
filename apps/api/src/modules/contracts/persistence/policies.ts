@@ -75,9 +75,17 @@ const readsMoney = (table: ContractRow): SQL =>
 export const activeEmployerOf = (row: ContractRow): SQL =>
   sql`${onContract(row, [MONEY_WRITER_ROLE])} and ${callerIsActive(row)}`;
 
+/** The contracting contractor, while it takes part. */
+export const activeContractorOf = (row: ContractRow): SQL =>
+  sql`${onContract(row, ['contractor'])} and ${callerIsActive(row)}`;
+
 /** A member who still takes part: a removed or deleted party keeps its row and loses the access. */
 const liveMember = (table: ContractRow): SQL =>
   sql`${onContract(table)} and ${callerHasStatus(table, ['active', 'suspended'])}`;
+
+/** The employer or the consultant on the contract, while it takes part: who reviews a change. */
+export const activeReviewerOf = (row: ContractRow): SQL =>
+  sql`${onContract(row, [MONEY_WRITER_ROLE, 'engineer', 'pmc'])} and ${callerIsActive(row)}`;
 
 /** CON class policy: a live member of the contract, in any role. */
 export const conContractParty = (table: ContractRow) =>

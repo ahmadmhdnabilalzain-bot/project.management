@@ -21,6 +21,8 @@ import {
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { describeChats } from './chat/chat.describe.js';
+import { chatNotifications } from './chat/chat.notifications.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -34,6 +36,8 @@ import {
   proCaseNotifications,
 } from './staff-documents/pro/pro-case.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
+import { describeNcrs } from './quality/ncr/ncr.describe.js';
+import { describeVariations } from './variations/variation.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
@@ -83,12 +87,14 @@ export function notificationSources(
       ...paymentClaimNotifications(database, logger),
       ...expiryNotifications,
       ...proCaseNotifications(database),
+      ...chatNotifications(database),
     ]),
     describers: createRecordDescribers(
       [
         ...new Set([
           'blocker',
           'company_document',
+          'chat_conversation',
           'meeting',
           'meeting_series',
           'organisation',
@@ -107,10 +113,13 @@ export function notificationSources(
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
+        ['ncr', describeNcrs(database, logger)],
+        ['variation', describeVariations(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
+        ['chat_conversation', describeChats(database, logger)],
       ],
     ),
   };

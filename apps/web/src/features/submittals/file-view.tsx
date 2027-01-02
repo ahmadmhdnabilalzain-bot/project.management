@@ -19,16 +19,19 @@ const SheetViewer = lazy(async () => ({
 export function FileView({
   projectId,
   file,
+  pdfId,
 }: {
   readonly projectId: string;
   readonly file: Pick<AttachmentResponse, 'id' | 'filename' | 'contentType'>;
+  /** The PDF made of a drawing file: it is what is read and saved. */
+  readonly pdfId?: string | undefined;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
-  const link = useFileLink(user, projectId, file.id);
+  const link = useFileLink(user, projectId, pdfId ?? file.id);
   // A file that can be marked is read from its copy for review, which the marks are measured on.
   const marks = useMarkup()?.files.get(file.id);
-  const canvasId = marks?.canvasFileId ?? file.id;
+  const canvasId = marks?.canvasFileId ?? pdfId ?? file.id;
   const drawn = useFileLink(user, projectId, canvasId);
   const aspect = useRef(1);
   const layer = useMarkupLayer(file.id, () => aspect.current);
@@ -71,7 +74,7 @@ export function FileView({
         />
       ) : !drawn.data || marks?.isPending ? (
         <Skeleton />
-      ) : file.contentType !== 'application/pdf' ? (
+      ) : file.contentType !== 'application/pdf' && pdfId === undefined ? (
         <Statement>{t('viewer.notPdf', { name: file.filename })}</Statement>
       ) : (
         <Suspense fallback={<Skeleton />}>
