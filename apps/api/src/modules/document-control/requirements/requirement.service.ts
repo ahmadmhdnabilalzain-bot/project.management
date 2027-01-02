@@ -21,6 +21,7 @@ import { contentHash } from './domain/revision-content.js';
 import {
   draftChanged,
   incompleteRequirement,
+  refusedSystem,
   requirementNotFound,
   systemTaken,
   unknownSpecSection,
@@ -87,6 +88,9 @@ export class RequirementService {
     const { caller, projectId } = target;
     return this.scoped(target, async (tx) => {
       mayWrite(save.disciplineCode);
+      // An issue closes the draft, so the trade of an issued system is on its latest revision.
+      const issued = await repository.latestOwnRevision(tx, projectId, caller.orgId, systemCode);
+      if (issued !== undefined) mayWrite(issued.disciplineCode);
       if (!(await repository.hasSection(tx, projectId, save.specSectionId))) {
         throw unknownSpecSection();
       }
@@ -106,6 +110,8 @@ export class RequirementService {
                 ownerOrgId: caller.orgId,
                 systemCode,
                 ...save,
+                // A tab left open on the issued draft holds an older version, and is refused.
+                rowVersion: (issued?.draftVersion ?? 0) + 1,
                 updatedBy: caller.userId,
               })
               // Two people started the same system at the same moment.
@@ -150,10 +156,10 @@ export class RequirementService {
         mayWrite(draft.disciplineCode);
         const body = requirementBodySchema.safeParse({
           ...draft.body,
-          clauses: rows.clauses,
+          clauses: rows.clauses ?? draft.body.clauses,
           makers: rows.makers ?? draft.body.makers,
         });
-        if (!body.success) throw RequestValidationError.fromZod(body.error);
+        if (!body.success) throw refusedSystem(systemCode, body.error.issues);
         const saved = await repository.updateDraft(tx, draft, {
           body: body.data,
           updatedBy: caller.userId,
@@ -210,6 +216,8 @@ export class RequirementService {
             }),
         );
       const earlier = await repository.revisionsOf(tx, projectId, system.id);
+      const latest = earlier.at(-1)?.revision;
+      if (latest !== undefined) mayIssue(latest.disciplineCode);
       const revisionNo = earlier.length + 1;
       const first = revisionNo === 1;
       if (!first && request.reason === undefined) {
@@ -227,6 +235,7 @@ export class RequirementService {
             basis: first ? 'initial' : 'correction',
             reason: first ? null : request.reason,
             issuedBy: caller.userId,
+            draftVersion: draft.rowVersion,
             contentSha256: contentHash({ systemCode, ...header, body: draft.body }),
           },
           draft.body,
@@ -248,7 +257,7 @@ export class RequirementService {
         recordId: system.id,
         after: { revisionNo, contentSha256: revision.contentSha256 },
       });
-      return toRevision(tx, system, revision, earlier.at(-1)?.revision);
+      return toRevision(tx, system, revision, latest);
     });
   }
 

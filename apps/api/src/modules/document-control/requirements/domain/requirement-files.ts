@@ -41,9 +41,9 @@ const CLAUSE_COLUMNS = [
 ];
 const MAKER_COLUMNS = ['system_code', 'maker', 'origin', 'note'];
 
+/** A list is `null` when no line of its file names the system: the draft keeps that list. */
 export interface SystemRows {
-  readonly clauses: RequirementClause[];
-  /** `null` when no makers file was sent: the draft keeps its list. */
+  clauses: RequirementClause[] | null;
   makers: RequirementMaker[] | null;
 }
 
@@ -146,7 +146,7 @@ export function readRequirementFiles(clausesCsv: string, makersCsv?: string): Re
       if (!code.success || !parsed.success) continue;
       let system = systems.get(code.data);
       if (system === undefined) {
-        system = { clauses: [], makers: null };
+        system = { clauses: null, makers: null };
         systems.set(code.data, system);
       }
       keep(system, parsed.data);
@@ -161,7 +161,7 @@ export function readRequirementFiles(clausesCsv: string, makersCsv?: string): Re
     ['system_code', 'clause', 'text_en', 'text_ar', 'mandatory', 'kind'],
     requirementClauseSchema,
     clauseCandidate,
-    (system, row) => system.clauses.push(row),
+    (system, row) => (system.clauses ??= []).push(row),
   );
   if (makersCsv !== undefined) {
     each(
