@@ -123,20 +123,45 @@ describe('the muster', () => {
     expect(seen.gates).toEqual([]);
   });
 
-  it('keeps whoever never swiped out past the shift, marked, for seven days', async () => {
-    const entryAt = async (day: string, time: string) =>
-      (await readsAt(dubai(day, time)).muster(as(MAIN), PROJECT_A1)).accountedFor.find(
-        (entry) => entry.workerReference === WORKERS.main,
-      );
+  it('moves whoever never swiped out to a group of their own, and keeps them for good', async () => {
+    const at = async (day: string, time: string) =>
+      readsAt(dubai(day, time)).muster(as(MAIN), PROJECT_A1);
 
-    // In since 07:30 on the 12th: 16 hours end at 23:30.
-    expect(await entryAt('12', '23:29')).toMatchObject({ noExitRecorded: false });
-    expect(await entryAt('12', '23:31')).toMatchObject({ noExitRecorded: true });
-    expect(await entryAt('19', '07:29')).toMatchObject({ noExitRecorded: true });
-    expect(await entryAt('19', '07:31')).toBeUndefined();
+    // In since 07:30 on the 12th: over a shift at 23:31, an earlier day from midnight.
+    const lateThatDay = await at('12', '23:31');
+    expect(workersOn(lateThatDay.accountedFor)).toContain(WORKERS.main);
+    expect(lateThatDay.noExit.map((each) => each.workerReference)).not.toContain(WORKERS.main);
+
+    const nextDay = await at('13', '00:01');
+    expect(nextDay.accountedFor).toEqual([]);
+    expect(workersOn(nextDay.noExit)).toEqual(
+      [WORKERS.main, WORKERS.specialist, WORKERS.sub].sort(),
+    );
+
+    const muchLater = await readsAt(new Date('2026-06-01T08:00:00+04:00')).muster(
+      as(MAIN),
+      PROJECT_A1,
+    );
+    expect(workersOn(muchLater.noExit)).toContain(WORKERS.main);
     // The live list keeps the shift's rule.
     const live = await readsAt(dubai('13', '07:00')).presence(as(MAIN), PROJECT_A1, { limit: 50 });
     expect(live.data).toEqual([]);
+  });
+
+  it('keeps a night shift that crossed midnight with the people of today', async () => {
+    const night = await readsAt(dubai('12', '13:59')).muster(as(MAIN), PROJECT_A1);
+    const over = await readsAt(dubai('12', '14:01')).muster(as(MAIN), PROJECT_A1);
+
+    expect(workersOn(night.accountedFor)).toContain(WORKERS.specialist);
+    expect(workersOn(over.noExit)).toEqual([WORKERS.specialist]);
+  });
+
+  it('leaves another company’s worker to its holder after a shift', async () => {
+    const owner = await readsAt(dubai('13', '00:01')).muster(as(MAIN), PROJECT_A1);
+    const holder = await readsAt(dubai('13', '00:01')).muster(as(CONSULTANT), PROJECT_A1);
+
+    expect(owner.noExit.map((each) => each.workerReference)).not.toContain(WORKERS.consultant);
+    expect(workersOn(holder.noExit)).toEqual([WORKERS.consultant]);
   });
 
   it('counts as the gate owner’s own only the people it holds', async () => {
@@ -263,9 +288,6 @@ describe('entries typed by hand', () => {
   const decide = (eventId: string, body: CosignRequest) =>
     inScope((tx) => entries().cosignIn(tx, principal(SECOND_USER), PROJECT_A1, eventId, body));
   const musterAt = (time: Date) => readsAt(time).muster(as(MAIN), PROJECT_A1);
-  /** Of this shift: earlier tests leave people with no exit, who stay on the list, marked. */
-  const ofThisShift = <Entry extends { readonly noExitRecorded: boolean }>(list: Entry[]) =>
-    list.filter((entry) => !entry.noExitRecorded);
 
   it('show a waiting arrival as possibly on site, count a confirmed one, drop a refused one', async () => {
     const at = dubai('18', '08:00');
@@ -283,11 +305,11 @@ describe('entries typed by hand', () => {
 
     const muster = await musterAt(dubai('18', '09:00'));
 
-    const unconfirmed = ofThisShift(muster.unconfirmed);
+    const unconfirmed = muster.unconfirmed;
     expect(unconfirmed.map((each) => each.eventId)).toEqual([waiting.id]);
     expect(unconfirmed[0]).toMatchObject({ reason: 'MANUAL_PENDING_COSIGN' });
-    expect(ofThisShift(muster.lowAssurance).map((each) => each.eventId)).toEqual([confirmed.id]);
-    expect(ofThisShift(muster.accountedFor)).toEqual([]);
+    expect(muster.lowAssurance.map((each) => each.eventId)).toEqual([confirmed.id]);
+    expect(muster.accountedFor).toEqual([]);
     // The main contractor's worker never left on the 12th: today's arrival replaces that entry.
     const everywhere = [...muster.accountedFor, ...muster.lowAssurance, ...muster.unconfirmed];
     expect(workersOn(everywhere).filter((worker) => worker === WORKERS.main)).toHaveLength(1);
@@ -299,7 +321,7 @@ describe('entries typed by hand', () => {
       swipe(1, WORKERS.main, { deviceTime: dubai('20', '07:00').toISOString() }),
     ]);
     const before = await musterAt(dubai('20', '09:00'));
-    const [original] = ofThisShift([...before.lowAssurance, ...before.accountedFor]);
+    const [original] = [...before.lowAssurance, ...before.accountedFor];
     const correction = await type({
       workerId: WORKERS.main,
       occurredAt: dubai('20', '08:00').toISOString(),
@@ -311,9 +333,73 @@ describe('entries typed by hand', () => {
 
     const after = await musterAt(dubai('20', '09:00'));
 
-    expect(
-      ofThisShift([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]),
-    ).toEqual([]);
+    expect([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]).toEqual([]);
+  });
+
+  it('take somebody off the group only once an exit is confirmed', async () => {
+    const held = async () => workersOn((await musterAt(dubai('22', '09:00'))).noExit);
+    expect(await held()).toContain(WORKERS.specialist);
+
+    const exit = await type({
+      workerId: WORKERS.specialist,
+      occurredAt: dubai('21', '17:00').toISOString(),
+      direction: 'out',
+      reason: 'FORGOT_TO_SWIPE',
+    });
+    expect(await held()).toContain(WORKERS.specialist);
+    await decide(exit.id, { decision: 'confirmed' });
+
+    expect(await held()).not.toContain(WORKERS.specialist);
+  });
+
+  it('take somebody off the group when a gate records their exit', async () => {
+    const held = async () => workersOn((await musterAt(dubai('23', '09:00'))).noExit);
+    expect(await held()).toContain(WORKERS.sub);
+
+    await post(gate, [scan(WORKERS.sub, 'out', dubai('22', '17:00'))]);
+
+    expect(await held()).not.toContain(WORKERS.sub);
+  });
+
+  it('keep an old arrival that nobody decided, behind a newer one that was refused', async () => {
+    const arrival = (day: string) =>
+      type({
+        workerId: WORKERS.main,
+        occurredAt: dubai(day, '08:00').toISOString(),
+        direction: 'in',
+        reason: 'FORGOT_TO_SWIPE',
+      });
+    const held = async () => (await musterAt(dubai('27', '09:00'))).noExit;
+    const waiting = await arrival('24');
+    const refused = await arrival('25');
+    await decide(refused.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+
+    expect((await held()).find((each) => each.eventId === waiting.id)).toMatchObject({
+      reason: 'MANUAL_PENDING_COSIGN',
+    });
+    await decide(waiting.id, { decision: 'rejected', reason: 'NOT_ON_SITE' });
+    expect(workersOn(await held())).not.toContain(WORKERS.main);
+  });
+
+  it('keep somebody whose old arrival was corrected to an earlier hour', async () => {
+    await post(gate, [scan(WORKERS.sub, 'in', dubai('28', '17:00'))]);
+    const held = async () =>
+      (await musterAt(dubai('30', '09:00'))).noExit.filter(
+        (each) => each.workerReference === WORKERS.sub || each.person !== null,
+      );
+    const wrong = (await held()).find((each) => each.since === dubai('28', '17:00').toISOString());
+    const correction = await type({
+      workerId: WORKERS.sub,
+      occurredAt: dubai('28', '07:00').toISOString(),
+      direction: 'in',
+      reason: 'WRONG_RECORD',
+      correctsEventId: wrong?.eventId ?? '',
+    });
+    await decide(correction.id, { decision: 'confirmed' });
+
+    expect((await held()).find((each) => each.eventId === correction.id)).toMatchObject({
+      since: dubai('28', '07:00').toISOString(),
+    });
   });
 });
 

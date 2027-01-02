@@ -11,9 +11,10 @@ import { PersonList } from './person-list';
 import { useHeadcount, useMuster } from './queries';
 import { usePresentRows } from './use-present-rows';
 
-const GROUPS = ['accountedFor', 'lowAssurance', 'unconfirmed'] as const;
+// The people of earlier days stand last, so that those of today stay readable.
+const GROUPS = ['accountedFor', 'lowAssurance', 'unconfirmed', 'noExit'] as const;
 
-/** The evacuation list. The three groups are never added together. */
+/** The evacuation list. The groups are never added together. */
 export function MusterPage() {
   const { t } = useTranslation('attendance');
   useDocumentTitle(t('muster.title'));
@@ -59,7 +60,10 @@ export function MusterPage() {
             {answer[group].length === 0 ? (
               <p className="text-text-muted">{t('muster.none')}</p>
             ) : (
-              <PersonList label={t(`muster.${group}`)} rows={rows(answer[group])} />
+              <PersonList
+                label={t(`muster.${group}`)}
+                rows={rows(answer[group], group === 'noExit' ? 'noExitSince' : 'since')}
+              />
             )}
           </Card>
         ))}

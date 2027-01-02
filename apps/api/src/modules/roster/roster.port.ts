@@ -37,6 +37,18 @@ export async function workerNames(
   return new Map(rows.map((row) => [row.id, row.fullName]));
 }
 
+/**
+ * Every worker the bound organisation holds or held on the project, whatever the assignment says
+ * today: whoever went in may still be inside.
+ */
+export async function heldWorkerIds(tx: TenantTransaction, projectId: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ workerId: projectPeople.workerId })
+    .from(projectPeople)
+    .where(eq(projectPeople.projectId, projectId));
+  return rows.map((row) => row.workerId);
+}
+
 /** A worker of the caller who was assigned to the project on a day. */
 export interface ExpectedWorker {
   readonly workerId: string;

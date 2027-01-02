@@ -139,6 +139,16 @@ export const attendanceEvents = pgTable(
     index('attendance_event_hand_queue_idx')
       .on(table.tenantId, table.projectId, table.holderOrgId, table.receivedAt, table.id)
       .where(sql`${table.deviceId} is null`),
+    // The muster: a worker's last swipe, and the last arrival that still waits for a decision.
+    index('attendance_event_worker_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.workerId,
+      table.id,
+    ),
+    index('attendance_event_waiting_idx')
+      .on(table.tenantId, table.projectId, table.workerId, table.id)
+      .where(sql`${table.verification} = 'unverified' and ${table.direction} = 'in'`),
     check(
       'attendance_event_person_together',
       sql`num_nulls(${table.workerId}, ${table.holderOrgId}, ${table.employerOrgId}) in (0, 3)`,

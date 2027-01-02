@@ -43,7 +43,9 @@
     "lowAssurance": "To check",
     "lowAssuranceHint": "A card, a code without an attendant, or an entry typed by hand.",
     "unconfirmed": "Possibly on site",
-    "unconfirmedHint": "An arrival nobody has confirmed."
+    "unconfirmedHint": "An arrival nobody has confirmed.",
+    "noExit": "No exit recorded",
+    "noExitHint": "Came in on an earlier day. Each stays until an exit is recorded at a gate or by hand."
   },
   "day": {
     "title": "Late and absent",

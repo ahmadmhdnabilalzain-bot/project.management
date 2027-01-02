@@ -51,12 +51,6 @@ const presentSchema = z.strictObject({
 });
 export type Present = z.infer<typeof presentSchema>;
 
-const musterEntrySchema = presentSchema.extend({
-  /** The arrival is older than the longest shift and no exit followed: check before searching. */
-  noExitRecorded: z.boolean(),
-});
-export type MusterEntry = z.infer<typeof musterEntrySchema>;
-
 /** `complete` false: there were more swipes than one answer reads, so people may be missing. */
 const complete = z.boolean();
 
@@ -71,11 +65,16 @@ export type Presence = z.infer<typeof presenceSchema>;
 export const musterSchema = z.strictObject({
   at: z.iso.datetime(),
   /** Recognised by the device. The only list that is counted. */
-  accountedFor: z.array(musterEntrySchema),
+  accountedFor: z.array(presentSchema),
   /** A card, an unattended code or a hand entry. */
-  lowAssurance: z.array(musterEntrySchema),
+  lowAssurance: z.array(presentSchema),
   /** Possibly on site: an arrival nobody has confirmed. */
-  unconfirmed: z.array(musterEntrySchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
+  unconfirmed: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
+  /**
+   * Came in on an earlier day and no exit followed: still to be found, and in none of the lists
+   * above. They leave only when an exit is recorded, by a gate or by hand.
+   */
+  noExit: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
   /** The active gates the caller's company runs, with when a new swipe last came from each. */
   gates: z.array(
     z.strictObject({
