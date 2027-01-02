@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 24 of the 174 slices of release 1.**
+**Proven: 27 of the 174 slices of release 1.**
 
-**Rows:** 26 passed, 0 failed, 36 not proven.
+**Rows:** 29 passed, 0 failed, 33 not proven.
 
 ## How the product is run
 
@@ -55,14 +55,14 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` | - |
 | P-GRT | Grant service and architecture tests pass; the walk reads records through grants (submittals, claims, meetings) | not proven | `6c61d5f` | - |
 | P-CON | Client's finance role writes a main contract and a consultancy, the contractor's project manager a subcontract. Over the register and every record, EN at 1440 and AR at 390: client sees its two sums, contractor project manager and quantity surveyor their two, consultant, document controller and site engineer none, a company not on the project finds nothing. The value route answers the same parties and refuses the others (403). The completion date, set by the client, is read by all six; contractor and site engineer are refused. Parties show as set at creation; adding or removing one afterwards not tried | passed | 2b20d87c | yes |
-| P-PTY | Party catalogue and appointment tests pass; client, consultant, contractor and subcontractor created through the product | not proven | `6c61d5f` | - |
+| P-PTY | The host's administrator creates consultant, contractor and subcontractor and appoints them on a fresh installation. A second appointment of the same kind and an unknown party type are refused; contractor, consultant, client and site people may neither create nor appoint. Removing a participant not tried | passed | 2b20d87c | yes |
 | P-MG | The contract money wall holds (see P-CON). Amounts typed into text are refused (MONEY_IN_TEXT or validation), in English and Arabic: blocker title, description, edit, acknowledge, re-date, clear, escalate, reassign and cancel texts, contract title, completion date reason, minutes; the record is unchanged. '50k lux' is accepted. Text fields of other modules not tried one by one | passed | 2b20d87c | yes |
 | P-CAL | An operator adds a holiday with the command of the runbook (dry run, then execute) and removes it again; the meeting generated on that date is marked to move. Calendar unit tests pass | passed | `2b20d87c` | yes |
 | P-SCAN | Clean files become Ready; a PDF carrying the standard scanner test string is refused by the virus check (ClamAV). Left: the rescan job and signature updates (the scanner here has old signatures) | not proven | `6c61d5f` | - |
 | P-KEY | Key ceremony, canary, signing and person-data encryption work on the key store (production profile). Left: rotation | not proven | `6c61d5f` | - |
 | L62-PAY-a | Through the routes: draft, amount, submit, accept, certify, client query, answer, certify again, approve, payment recorded. Refused: create by consultant, client and document controller; submit before an engineer is named. The amount is answered to the contractor quantity surveyor only; client, consultant and the contractor project manager get 403, and no list or record answer carries it. Names of people are told to their own company only. Left: return and revise, correct, due date change, reminders, late days | not proven | `6c61d5f` | - |
 | L61-PEOPLE | Through the routes, every person answering. The contractor HR officer adds workers of the record-only subcontractor, reads the named list, changes a trade and ends an assignment; all eight others are answered not found on the list and the add. Headcount for the client and others carries no name; the host administrator and the contractor administrator, without a seat, are answered not found. No screen. | passed | `d43ff81`, 1 January 2027 18:09 UTC (build also holds #564 and #572, which do not touch this) | yes |
-| L59-ONE | Start-up guard tests against a real database pass; the walked installation starts with one tenant. Not tried: a second tenant on the running stack | not proven | `6c61d5f` | - |
+| L59-ONE | A fresh installation holds one client. The first-administrator command run again with another company is refused and changes nothing; the database refuses a second tenant even to its owner, and the app's role may not write the table. Start-up guard tests pass | passed | 2b20d87c | yes |
 | L59-SWITCH | Blockers switched off and on again on the running installation: routes answer MODULE_DISABLED, the menu entry goes, the page says the part is not on, the records are there after switching back. A name that is no module, or a core one, stops the API with the list of those that can be off. Left: jobs of the module while off | not proven | `6c61d5f` | - |
 | L59-VERSION | Every log line carries client, version and commit; public health says nothing of them. `GET /api/health/details` answers the host administrator; another company's administrator and an engineer get 404, signed out 401. State page seen in English at 1440 and Arabic at 390 | passed | `e616fd82`, 1 January 2027 19:16 UTC | yes |
 | M02-1 | Skeleton of the module: boundary and registry tests pass; drawings and submittals of the walk run on it | not proven | `6c61d5f` | - |
@@ -73,7 +73,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M02-9a | Request for information: issue, clarification and reply, answer, reopen with a new round, close, withdraw of an open one; nine routes refused to those who may not, draft and open. The clarification pause is not built (pending builds, P-ENG2) and an overdue request was not walked | not proven | `2b20d87c` | - |
 | M02-11b | Drawing register with search and discipline filter, viewer, English and Arabic at 390; submittal review workspace with the mark-up canvas. Notes on drawings (#449) are not on `main` and are not part of this row | passed | `2b20d87c` | yes |
 | M02-12b | Register with per-party status, submit and review dialogs, all four codes, signing with a new sign-in, comment points and the resubmission gate, English and Arabic. Stamp placement by a person was not found on screen. Placing the stamp by hand is not built | not proven | `2b20d87c` | - |
-| M03-1 | Signatures of the story verify as Valid in the app. Left: a changed statement | not proven | `6c61d5f` | - |
+| M03-1 | On a fresh installation two decisions were signed and show Valid to consultant and contractor. The app's database role may not change or delete a signature; the database owner is stopped by an append-only rule, and a changed statement by two digest rules. With the rule off on the test installation, one bit of the seal flipped: both parties are shown 'Does not check out'; restored: Valid | passed | 2b20d87c | yes |
 | M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` | - |
 | M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` | - |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` | yes |
