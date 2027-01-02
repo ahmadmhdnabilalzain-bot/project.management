@@ -21,6 +21,11 @@ export abstract class AttachmentAccessPolicy {
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
   ): Promise<boolean>;
+  /** Files of the record that the caller is not to be given, whatever their status. */
+  abstract withheldFiles(
+    caller: AttachmentCaller,
+    record: RecordReference,
+  ): Promise<readonly string[]>;
   /**
    * For a grant-protected record only: throws unless its module lets this company add a file now.
    * Run it in the transaction that writes the row; it locks the parent.

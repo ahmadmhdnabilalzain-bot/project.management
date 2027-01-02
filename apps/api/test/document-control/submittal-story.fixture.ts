@@ -29,8 +29,12 @@ const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
   stranger: { org: OTHER_CONTRACTOR, role: 'project_manager' },
+  strangerChecker: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
 } as const;
 export type Person = keyof typeof PEOPLE;
+
+/** The company of the contractor that holds nothing at first. */
+export const IDS_OF = { stranger: OTHER_CONTRACTOR } as const;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
 export const COMMENT = 'Add the slip resistance test report and resubmit.';
@@ -181,7 +185,11 @@ export async function commanded(who: Person, id: string, verb: Command): Promise
 }
 
 /** An upload and its clean scan; the copy only when `copied`. */
-export async function uploaded(revisionId: string, copied = true): Promise<string> {
+export async function uploaded(
+  revisionId: string,
+  copied = true,
+  by: Person = 'engineer',
+): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
@@ -193,8 +201,8 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
       IDS.tenantA,
       IDS.projectA1,
       revisionId,
-      IDS.contractor,
-      userOf('engineer'),
+      PEOPLE[by].org,
+      userOf(by),
       `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
     ],
   );
@@ -204,7 +212,12 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
   if (copied) {
-    await makeCopy(fixture, { attachmentId: id, revisionId, userId: userOf('engineer') });
+    await makeCopy(fixture, {
+      attachmentId: id,
+      revisionId,
+      userId: userOf(by),
+      orgId: PEOPLE[by].org,
+    });
   }
   return id;
 }

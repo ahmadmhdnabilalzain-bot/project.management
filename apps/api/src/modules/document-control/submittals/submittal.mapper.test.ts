@@ -78,6 +78,19 @@ describe('toSubmittalDetail', () => {
     expect(toSubmittalDetail(submittal(), viewer(READER, false)).handlerUserId).toBeNull();
   });
 
+  it('offers the CAD file to the company that holds the revision, whoever uploaded it', () => {
+    const uploadedByAnother = {
+      uploadedOrgId: '44444444-4444-4444-8444-444444444444',
+      copyFailureCode: null,
+      drawing: { status: 'ready', failureCode: null, confirmedAt: null },
+    } as unknown as Submittal['files'][number];
+    const offered = (orgId: string) =>
+      toSubmittalDetail(submittal({ files: [uploadedByAnother] }), viewer(orgId, false)).files[0]
+        ?.drawing?.mayDownloadSource;
+
+    expect([offered(OWNER), offered(READER)]).toEqual([true, false]);
+  });
+
   it('offers submit on a draft of any revision to a caller who may submit', () => {
     expect(toSubmittalDetail(submittal(), viewer(OWNER, true, true)).actions).toEqual([
       'edit',

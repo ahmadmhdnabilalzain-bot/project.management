@@ -15,6 +15,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { consultantReviewersOf } from './submittal-cad-readers.js';
+import { setAsideFiles } from './submittal-file.repository.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
@@ -77,9 +78,12 @@ async function isCadKeptFrom(tx: TenantTransaction, fileId: string, orgId: strin
     .select({ revisionId: submittalFiles.submittalRevisionId })
     .from(grtAttachments)
     .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
+    .innerJoin(submittalRevisions, eq(submittalRevisions.id, submittalFiles.submittalRevisionId))
     .where(
       and(
         eq(grtAttachments.id, fileId),
+        // A hand-over moves the revision, never who uploaded its files.
+        ne(submittalRevisions.ownerOrgId, orgId),
         eq(grtAttachments.declaredContentType, DXF_CONTENT_TYPE),
         eq(submittalFiles.role, 'primary'),
         ne(grtAttachments.uploadedOrgId, orgId),
@@ -152,6 +156,15 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
         const round = rounds.get(revisionId) ?? [];
         const ended = hasEnded(state as SubmittalState, round);
         return mayReadResult({ stepKey, organisationId, stageIndex }, partyOrgId, ended, round);
+      });
+    },
+    // A file taken off a handed-over draft is read by nobody (`domain/draft-files.ts`).
+    withheldFiles: async ({ tenantId, projectId, partyOrgId }: RecordScope, revisionId) => {
+      if (partyOrgId === undefined) return [];
+      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        const row = await fileParent(tx, projectId, revisionId, { lock: false });
+        if (row === undefined) return [];
+        return setAsideFiles(tx, { id: revisionId, ownerOrgId: row.ownerOrgId });
       });
     },
     admitFile: async (tx, { projectId, recordId }) => {

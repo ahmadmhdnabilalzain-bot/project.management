@@ -310,6 +310,8 @@ export class WorkflowEngineService {
    * Opens cycle n+1 on the THEN-CURRENT published template version (ADR-0014 D3): a record returned
    * for days follows today's rules, and the caller cannot pick an older, weaker version. Only a
    * member of the submitting organisation may resubmit; whoever does becomes the cycle's submitter.
+   * A record handed over to another company (docs/design/party-hand-over.md) is resubmitted by the
+   * company that holds it now, which the module names from its own row.
    */
   async resubmit(tx: TenantTransaction, command: ResubmitCommand): Promise<WorkflowSnapshot> {
     return this.mutate(
@@ -317,7 +319,9 @@ export class WorkflowEngineService {
       command,
       'workflow.resubmit',
       (loaded, template, deps) => {
-        if (command.actor.organisationId !== loaded.state.submitterOrganisationId) {
+        const submitting =
+          command.recordOwnerOrganisationId ?? loaded.state.submitterOrganisationId;
+        if (command.actor.organisationId !== submitting) {
           throw new WorkflowRuleError(
             WORKFLOW_RULES.notSubmitter,
             'Only the submitting organisation can resubmit this record.',

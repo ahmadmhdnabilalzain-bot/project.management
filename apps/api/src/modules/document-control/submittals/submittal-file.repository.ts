@@ -8,6 +8,7 @@ import { grtDocumentJobs } from '../../../platform/documents/jobs/document-job.s
 import { grtAttachments, submittalFiles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { isReviewedAsPdf } from './domain/review-files.js';
+import { isOnRevision } from './domain/draft-files.js';
 import type { SubmittalFileRecord } from './submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -23,20 +24,27 @@ export class SubmittalFileRepository {
       readonly userId: string;
     } & Pick<SubmittalFile, 'attachmentId' | 'role'>,
   ): Promise<void> {
-    await tx
-      .insert(submittalFiles)
-      .values({
-        tenantId: file.tenantId,
-        projectId: file.projectId,
-        submittalRevisionId: file.revisionId,
-        attachmentId: file.attachmentId,
-        role: file.role,
-        createdBy: file.userId,
-      })
-      .onConflictDoUpdate({
-        target: [submittalFiles.tenantId, submittalFiles.attachmentId],
-        set: { role: file.role },
-      });
+    // Two statements, not an upsert: the database asks who uploaded a file when it is named, and
+    // an upsert would ask again for a file of a company that left. The draft is locked.
+    const renamed = await tx
+      .update(submittalFiles)
+      .set({ role: file.role })
+      .where(
+        and(
+          eq(submittalFiles.submittalRevisionId, file.revisionId),
+          eq(submittalFiles.attachmentId, file.attachmentId),
+        ),
+      )
+      .returning({ id: submittalFiles.id });
+    if (renamed.length > 0) return;
+    await tx.insert(submittalFiles).values({
+      tenantId: file.tenantId,
+      projectId: file.projectId,
+      submittalRevisionId: file.revisionId,
+      attachmentId: file.attachmentId,
+      role: file.role,
+      createdBy: file.userId,
+    });
   }
 
   async removeFile(tx: TenantTransaction, revisionId: string, attachmentId: string) {
@@ -55,28 +63,6 @@ export class SubmittalFileRepository {
   /** Retires the upload and its copies (`retire-upload.ts`). */
   retireUpload(tx: TenantTransaction, attachmentId: string): Promise<UncheckedObject[]> {
     return retireUpload(tx, attachmentId);
-  }
-
-  /** True when this is an upload of the revision, by its own company, that was not deleted. */
-  async isFileOf(
-    tx: TenantTransaction,
-    revision: { readonly id: string; readonly ownerOrgId: string },
-    attachmentId: string,
-  ): Promise<boolean> {
-    const rows = await tx
-      .select({ id: grtAttachments.id })
-      .from(grtAttachments)
-      .where(
-        and(
-          eq(grtAttachments.id, attachmentId),
-          eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
-          eq(grtAttachments.recordId, revision.id),
-          eq(grtAttachments.uploadedOrgId, revision.ownerOrgId),
-          eq(grtAttachments.origin, 'uploaded'),
-          ne(grtAttachments.status, 'deleted'),
-        ),
-      );
-    return rows.length > 0;
   }
 
   /** The named files of each revision, deleted uploads left out. */
@@ -128,6 +114,69 @@ export class SubmittalFileRepository {
       ]),
     );
   }
+}
+
+export interface RevisionUpload {
+  readonly id: string;
+  readonly status: string;
+  readonly uploadedOrgId: string;
+  /** False for a file that is set aside (`domain/draft-files.ts`). */
+  readonly onRevision: boolean;
+}
+
+/** Every upload of the revision that was not deleted, as row security shows them to `tx`. */
+export async function revisionUploads(
+  tx: TenantTransaction,
+  revision: { readonly id: string; readonly ownerOrgId: string },
+): Promise<RevisionUpload[]> {
+  const rows = await tx
+    .select({
+      id: grtAttachments.id,
+      status: grtAttachments.status,
+      uploadedOrgId: grtAttachments.uploadedOrgId,
+      namedAs: submittalFiles.id,
+    })
+    .from(grtAttachments)
+    .leftJoin(
+      submittalFiles,
+      and(
+        eq(submittalFiles.attachmentId, grtAttachments.id),
+        eq(submittalFiles.submittalRevisionId, revision.id),
+      ),
+    )
+    .where(
+      and(
+        eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
+        eq(grtAttachments.recordId, revision.id),
+        // The canonical copy the system made of an upload is not a second file of the revision.
+        eq(grtAttachments.origin, 'uploaded'),
+        ne(grtAttachments.status, 'deleted'),
+      ),
+    );
+  return rows.map(({ namedAs, ...upload }) => ({
+    ...upload,
+    onRevision: isOnRevision({ ...upload, named: namedAs !== null }, revision.ownerOrgId),
+  }));
+}
+
+/** The set-aside uploads of the revision and the copies made of them. */
+export async function setAsideFiles(
+  tx: TenantTransaction,
+  revision: { readonly id: string; readonly ownerOrgId: string },
+): Promise<string[]> {
+  const setAside = (await revisionUploads(tx, revision))
+    .filter((upload) => !upload.onRevision)
+    .map((upload) => upload.id);
+  if (setAside.length === 0) return [];
+  // The canonical copy of a PDF and the PDF of a drawing file are both copies of an upload.
+  const copies = [grtDocumentJobs, grtConversionJobs].map((jobs) =>
+    tx
+      .select({ id: jobs.resultAttachmentId })
+      .from(jobs)
+      .where(inArray(jobs.attachmentId, setAside)),
+  );
+  const made = (await Promise.all(copies)).flat();
+  return [...setAside, ...made.flatMap(({ id }) => (id === null ? [] : [id]))];
 }
 
 function drawingOf(job: typeof grtConversionJobs.$inferSelect) {

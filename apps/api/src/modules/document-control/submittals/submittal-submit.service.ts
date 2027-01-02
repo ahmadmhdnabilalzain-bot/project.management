@@ -1,11 +1,7 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
-import {
-  grtAttachments,
-  submittalRevisions,
-  submittals,
-} from '../../../platform/database/schema/index.js';
+import { submittalRevisions, submittals } from '../../../platform/database/schema/index.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
@@ -31,13 +27,14 @@ import {
   SubmittalError,
   submittalIncomplete,
 } from './submittal.errors.js';
+import { revisionUploads } from './submittal-file.repository.js';
 import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
-import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalWorkflow } from './submittal.workflow.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
@@ -203,7 +200,11 @@ export class SubmittalSubmitService {
     const previous = await latestInstance(tx, instances, draft.id);
     const round = { actor, factsPublic, extraConstraints: REVIEW_CONSTRAINTS };
     if (previous?.status === 'awaiting_resubmission') {
-      return engine.resubmit(tx, { ...round, instanceId: previous.id });
+      return engine.resubmit(tx, {
+        ...round,
+        instanceId: previous.id,
+        recordOwnerOrganisationId: draft.ownerOrgId,
+      });
     }
     return engine.submit(tx, {
       ...round,
@@ -233,19 +234,11 @@ export class SubmittalSubmitService {
 
   /** Every file is ready and named, and every field the kind needs is filled in. */
   private async assertComplete(tx: TenantTransaction, draft: Submittal): Promise<void> {
-    const files = await tx
-      .select({ id: grtAttachments.id, status: grtAttachments.status })
-      .from(grtAttachments)
-      .where(
-        and(
-          eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
-          eq(grtAttachments.recordId, draft.revisionId),
-          // The canonical copy the system made of an upload is not a second file of the draft.
-          eq(grtAttachments.origin, 'uploaded'),
-          ne(grtAttachments.status, 'deleted'),
-          ne(grtAttachments.status, 'rejected'),
-        ),
-      );
+    const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+    // A set-aside file is no part of the draft, so it neither holds it up nor goes with it.
+    const files = (await revisionUploads(tx, revision)).filter(
+      (upload) => upload.onRevision && upload.status !== 'rejected',
+    );
     // Fails closed: only a scanned, clean file goes to a reviewer.
     if (files.some((file) => file.status !== 'clean')) {
       throw new SubmittalError(

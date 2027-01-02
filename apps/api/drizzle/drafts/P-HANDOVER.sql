@@ -6,6 +6,13 @@
 --   pm_grants.hand_over_records(from, to) makes `to` the originator of each of those and drops every
 --                                         grant of `from` on the project. Same counts.
 --
+-- The drawings, submittals and requests for information of `from` also get `to` in `owner_org_id`, so
+-- that every rule that asks "is this mine?" answers for the receiver. A request that was put to `to`
+-- keeps its asker (a company asks no request of itself), and a payment claim keeps its claimant,
+-- whose amount is keyed to it. Who wrote what stays in created_by, the review steps and the audit log.
+-- Only this definer may change an owner: it may update that one column, and the guard of each table
+-- is not run for it. A migration that recreates one of those triggers keeps its WHEN clause.
+--
 -- A function call after FROM starts its own line: scripts/tests/test_db_roles.py reads the word there
 -- as a role name.
 --
@@ -34,15 +41,46 @@
 -- DROP POLICY hand_over_select ON contract_party; REVOKE SELECT (tenant_id, project_id, contract_id,
 -- participant_id) ON contract_party, SELECT (contract_id) ON payment_claim FROM pm_grant_definer;
 -- REVOKE SELECT (contract_id) ON payment_claim FROM pm_timer.
--- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
+-- The owner: recreate drawings_guard, drawing_revisions_guard, submittals_ref_write_once,
+-- submittal_revisions_evidence and rfis_course without WHEN; DROP POLICY hand_over_select ON drawings
+-- and hand_over_update on the five tables; REVOKE UPDATE (owner_org_id) on them from
+-- pm_grant_definer; ALTER TABLE ... ALTER CONSTRAINT ... NOT DEFERRABLE for the three keys below.
+-- A hand-over already made stays: it is ordinary grant rows and owners. The audit log keeps hashes only, so it
 -- proves a hand-over and its counts to whoever holds them and does not list the records; restore
 -- the pre-migration backup to undo one.
 -- The meeting policies are put back with ALTER POLICY to `owner_org_id` = the acting company, as
 -- 0041 and 0102 have them; a series handed over meanwhile is then run by nobody.
+-- submittal_file_follows_its_revision() is put back by re-running its body from 0058.
 
 GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 -- The reminder of a late claim finds the employer through the contract once the claimant has left.
 GRANT SELECT ("contract_id") ON "payment_claim" TO "pm_timer";--> statement-breakpoint
+-- The owner moves with the records. A key that holds the owner of a parent and its child is checked at
+-- the end of the function, when both have moved.
+ALTER TABLE "drawing_revisions" ALTER CONSTRAINT "drawing_revisions_drawing_fk" DEFERRABLE INITIALLY IMMEDIATE;--> statement-breakpoint
+ALTER TABLE "drawing_revisions" ALTER CONSTRAINT "drawing_revisions_source_submittal_fk" DEFERRABLE INITIALLY IMMEDIATE;--> statement-breakpoint
+ALTER TABLE "submittal_revisions" ALTER CONSTRAINT "submittal_revisions_owner_submittal_fk" DEFERRABLE INITIALLY IMMEDIATE;--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id"), UPDATE ("owner_org_id") ON "drawings" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_update" ON "drawings" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("drawings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("drawings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id"), UPDATE ("owner_org_id") ON "drawing_revisions" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_update" ON "drawing_revisions" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("drawing_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("drawing_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id"), UPDATE ("owner_org_id") ON "submittals" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_update" ON "submittals" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("submittals"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittals"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("submittals"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittals"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id"), UPDATE ("owner_org_id") ON "submittal_revisions" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_update" ON "submittal_revisions" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("submittal_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("submittal_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "owner_org_id", "addressed_org_id"), UPDATE ("owner_org_id") ON "rfis" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_update" ON "rfis" AS PERMISSIVE FOR UPDATE TO "pm_grant_definer" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "hand_over_select" ON "drawings" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("drawings"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawings"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE OR REPLACE TRIGGER "drawings_guard" BEFORE INSERT OR UPDATE ON "public"."drawings"
+	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."drawings_guard"();--> statement-breakpoint
+CREATE OR REPLACE TRIGGER "drawing_revisions_guard" BEFORE INSERT OR UPDATE OR DELETE ON "public"."drawing_revisions"
+	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."drawing_revisions_guard"();--> statement-breakpoint
+CREATE OR REPLACE TRIGGER "submittals_ref_write_once" BEFORE UPDATE ON "public"."submittals"
+	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."submittal_ref_is_write_once"();--> statement-breakpoint
+CREATE OR REPLACE TRIGGER "submittal_revisions_evidence" BEFORE UPDATE ON "public"."submittal_revisions"
+	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."submittal_revision_is_evidence"();--> statement-breakpoint
+CREATE OR REPLACE TRIGGER "rfis_course" BEFORE INSERT OR UPDATE ON "public"."rfis"
+	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."rfi_keeps_its_course"();--> statement-breakpoint
 -- Which companies are parties of a claim's contract: a claim goes to no other.
 GRANT SELECT ("contract_id") ON "payment_claim" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "contract_id", "participant_id") ON "contract_party" TO "pm_grant_definer";--> statement-breakpoint
@@ -196,6 +234,21 @@ BEGIN
 	-- Every grant of the company that leaves: a claim that may not move is then held by nobody.
 	DELETE FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_from_org_id;
+	SET CONSTRAINTS public.drawing_revisions_drawing_fk, public.drawing_revisions_source_submittal_fk,
+		public.submittal_revisions_owner_submittal_fk DEFERRED;
+	UPDATE public.drawings SET owner_org_id = p_to_org_id
+	WHERE tenant_id = v_tenant AND project_id = v_project AND owner_org_id = p_from_org_id;
+	UPDATE public.drawing_revisions SET owner_org_id = p_to_org_id
+	WHERE tenant_id = v_tenant AND project_id = v_project AND owner_org_id = p_from_org_id;
+	UPDATE public.submittals SET owner_org_id = p_to_org_id
+	WHERE tenant_id = v_tenant AND project_id = v_project AND owner_org_id = p_from_org_id;
+	UPDATE public.submittal_revisions SET owner_org_id = p_to_org_id
+	WHERE tenant_id = v_tenant AND project_id = v_project AND owner_org_id = p_from_org_id;
+	UPDATE public.rfis SET owner_org_id = p_to_org_id
+	WHERE tenant_id = v_tenant AND project_id = v_project AND owner_org_id = p_from_org_id
+		AND addressed_org_id <> p_to_org_id;
+	SET CONSTRAINTS public.drawing_revisions_drawing_fk, public.drawing_revisions_source_submittal_fk,
+		public.submittal_revisions_owner_submittal_fk IMMEDIATE;
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."require_host"() FROM PUBLIC;--> statement-breakpoint
@@ -332,4 +385,40 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 					OR (p.status = 'suspended'
 						AND coalesce(current_setting('app.system_writer', true), '') = 'participant_removal'))
 		)
+$$;--> statement-breakpoint
+
+-- The trigger of 0058, changed in one condition: the uploader is asked for when a file is named.
+CREATE OR REPLACE FUNCTION "submittal_file_follows_its_revision"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_row public.submittal_files;
+	v_state text;
+	v_owner uuid;
+BEGIN
+	IF TG_OP = 'DELETE' THEN
+		v_row := OLD;
+	ELSE
+		v_row := NEW;
+	END IF;
+	SELECT r.state, r.owner_org_id INTO v_state, v_owner FROM public.submittal_revisions r
+	WHERE r.tenant_id = v_row.tenant_id AND r.id = v_row.submittal_revision_id FOR SHARE;
+	IF v_state IS DISTINCT FROM 'draft' THEN
+		RAISE EXCEPTION 'the files of a submitted revision cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF TG_OP = 'UPDATE' AND NEW.attachment_id IS DISTINCT FROM OLD.attachment_id THEN
+		RAISE EXCEPTION 'a named file cannot be swapped for another' USING ERRCODE = 'check_violation';
+	END IF;
+	-- Asked when a file is named, not when its role changes: after a hand-over the draft names files
+	-- of the company that left, and whoever holds it may still re-role them.
+	IF (TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND NEW.submittal_revision_id IS DISTINCT FROM OLD.submittal_revision_id))
+		AND NOT EXISTS (
+		SELECT 1 FROM public.grt_attachments a
+		WHERE a.tenant_id = v_row.tenant_id AND a.id = v_row.attachment_id
+			AND a.record_type = 'submittal_revision' AND a.record_id = v_row.submittal_revision_id
+			AND a.uploaded_org_id = v_owner
+	) THEN
+		RAISE EXCEPTION 'a file is named on its own revision, uploaded by its company' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN v_row;
+END;
 $$;

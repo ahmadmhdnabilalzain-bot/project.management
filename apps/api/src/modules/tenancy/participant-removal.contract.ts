@@ -15,9 +15,7 @@ const heldRecordsSchema = z.object({ recordType: z.string(), records: z.number()
 
 export const REMOVAL_NOTICE_CODES = [
   'EVERYTHING_MOVES',
-  'DRAWINGS_NOT_MANAGED',
-  'SUBMITTALS_READ_ONLY',
-  'RFIS_READ_ONLY',
+  'RFIS_LIMITS',
   'CLAIMS_WITHOUT_AMOUNT',
   'NAMED_AS_LATER_REVIEWER',
   'OPEN_BLOCKERS',
@@ -42,8 +40,13 @@ export const removalPreviewSchema = z.object({
       organisationId: z.uuid(),
       nameEn: z.string(),
       nameAr: z.string().nullable(),
-      /** `NAMED_PEOPLE`: the client side and consultants take no records about other people. */
-      blockedBy: z.enum(['NAMED_PEOPLE']).nullable(),
+      /**
+       * `NAMED_PEOPLE`: the client side and consultants take no records about other people.
+       * `REVIEWING`: it has a review open on a record it would own.
+       */
+      blockedBy: z.enum(['NAMED_PEOPLE', 'REVIEWING']).nullable(),
+      /** The numbers of the records it is reviewing; empty unless it is. */
+      reviewing: z.array(z.string()),
       /** Payment claims it would not be given, because it is no party of their contract. */
       claimsThatStay: z.number().int(),
     }),

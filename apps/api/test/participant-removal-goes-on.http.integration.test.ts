@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryDocumentRenderer } from '../src/platform/documents/renderer/index.js';
 import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import { backdate } from './support/backdate.js';
+import { hostedByTheConsultant } from './support/hosted-by.js';
 import { renderAsked } from './support/render-asked.js';
 import { seedWorkPackage } from './support/work-package.js';
 import { IDS } from './grants/grants-fixture.js';
@@ -26,20 +27,6 @@ import {
   uploaded,
   userOf,
 } from './support/submittal-world.js';
-
-/** The database never moves the host mark once set, so the test does with triggers off. */
-async function hostedByTheConsultant(): Promise<void> {
-  const client = await fixture.postgres.adminPool.connect();
-  try {
-    await client.query(`set session_replication_role = replica`);
-    await client.query(`update participants set is_host = (organisation_id = $1)`, [
-      IDS.consultant,
-    ]);
-  } finally {
-    await client.query(`set session_replication_role = origin`);
-    client.release();
-  }
-}
 
 async function question(): Promise<string> {
   const response = await call('engineer', 'POST', `${BASE}/rfis`, {
@@ -122,7 +109,7 @@ beforeAll(async () => {
 afterAll(stopWorld);
 
 describe('a removal while the receiver is busy with the records', () => {
-  it('leaves it to decide the review it has and to answer what it was asked', async () => {
+  it('leaves it the reviews it decided and what it was asked', async () => {
     const submittal = await sent();
     const returned = await sent();
     await decide('checker', submittal, { outcome: 'approved' });
@@ -130,12 +117,20 @@ describe('a removal while the receiver is busy with the records', () => {
     await deliver();
     const asked = await question();
     const onSite = await drawingUnderReview();
-    await hostedByTheConsultant();
+    await hostedByTheConsultant(fixture.postgres.adminPool);
     const { rows } = await run<{ id: string }>(
       `select id from participants where organisation_id = $1 and project_id = $2`,
       [IDS.contractor, IDS.projectA1],
     );
 
+    // It receives nothing it is still reviewing, so those reviews are decided first.
+    await decide('resident', submittal, { outcome: 'approved' });
+    await decide('resident', onSite.submittal, { outcome: 'approved' });
+    await decide('resident', returned, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Send the test report.',
+    });
+    await deliver();
     const removed = await call('lead', 'POST', `${BASE}/participants/${rows[0]?.id}/removal`, {
       body: { reason: 'Left the project.', handOverTo: IDS.consultant },
     });
@@ -171,13 +166,9 @@ describe('a removal while the receiver is busy with the records', () => {
     expect(answered.statusCode, answered.body).toBe(200);
     const seen = await rfi(asked);
     expect(seen.state).toBe('answered');
-    await decide('resident', submittal, { outcome: 'approved' });
-    await deliver();
     expect((await read('resident', submittal)).state).toBe('approved');
 
-    // A shop drawing that was under the receiver's review: it decides, and reads the sheet.
-    await decide('resident', onSite.submittal, { outcome: 'approved' });
-    await deliver();
+    // A shop drawing the receiver reviewed: it still reads it and the sheet.
     expect((await read('resident', onSite.submittal)).state).toBe('approved');
     const sheet = await call('resident', 'GET', `${BASE}/drawings/${onSite.drawing}`);
     expect(sheet.statusCode, sheet.body).toBe(200);
@@ -198,12 +189,6 @@ describe('a removal while the receiver is busy with the records', () => {
     });
     expect((await read('resident', submittal)).stampedFiles).toMatchObject([{ state: 'ready' }]);
 
-    // Returned to an author who is gone: the answer still goes through, and the receiver reads it.
-    await decide('resident', returned, {
-      outcome: 'revise_and_resubmit',
-      comment: 'Send the test report.',
-    });
-    await deliver();
     expect((await read('resident', returned)).state).toBe('returned');
   });
 });

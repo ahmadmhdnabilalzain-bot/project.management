@@ -5,6 +5,7 @@ import {
   readDrawingConversion,
 } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import { conversionNotReady } from '../register/drawing.errors.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RetiredObjects, UncheckedObject } from '../../attachments/retired-objects.js';
 import { FILE_ROLES_OF_KIND } from './domain/submittal-requirements.js';
 import type { DraftTarget, SubmittalDraftService } from './submittal-draft.service.js';
@@ -14,7 +15,7 @@ import {
   SUBMITTAL_ERROR_REASONS,
   SubmittalError,
 } from './submittal.errors.js';
-import type { SubmittalFileRepository } from './submittal-file.repository.js';
+import { revisionUploads, type SubmittalFileRepository } from './submittal-file.repository.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
 
@@ -39,8 +40,10 @@ export class SubmittalFileService {
     target: FileTarget,
   ): Promise<Submittal> {
     return this.drafts.changeDraft(caller, projectId, access, target, async (tx, draft) => {
-      const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
-      if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) throw notFound();
+      // Row security lets the uploading company alone record the comparison, so a file of a
+      // company that left cannot be compared: the holder uploads the drawing again.
+      const upload = await this.uploadOnDraft(tx, draft, target.attachmentId);
+      if (upload?.uploadedOrgId !== draft.ownerOrgId) throw notFound();
       const named = draft.files.find((file) => file.attachmentId === target.attachmentId);
       const job =
         named?.role === 'primary' && named.drawing !== undefined
@@ -74,8 +77,7 @@ export class SubmittalFileService {
           `This kind of submittal has no file of role "${role}".`,
         );
       }
-      const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
-      if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
+      if ((await this.uploadOnDraft(tx, draft, target.attachmentId)) === undefined) {
         throw badReference('file');
       }
       await this.files.setFile(tx, {
@@ -90,9 +92,11 @@ export class SubmittalFileService {
   }
 
   /**
-   * Takes a file off the draft for good, whether or not it has a role: the role goes and the
-   * upload is retired with its copy. An upload kept without a role would hold up the submit, and
-   * one kept at all could be read by the reviewer through the attachment routes.
+   * Takes a file off the draft for good, whether or not it has a role: the role goes, and an
+   * upload of the holder is retired with its copy. An upload kept without a role would hold up
+   * the submit, and one kept at all could be read by the reviewer through the attachment routes.
+   * A file of a company that left cannot be retired: without a name it is set aside, which does
+   * both (`domain/draft-files.ts`).
    */
   async removeFile(
     caller: SubmittalCaller,
@@ -107,15 +111,22 @@ export class SubmittalFileService {
       access,
       target,
       async (tx, draft) => {
-        const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
-        if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
-          throw notFound();
-        }
+        const upload = await this.uploadOnDraft(tx, draft, target.attachmentId);
+        if (upload === undefined) throw notFound();
         await this.files.removeFile(tx, draft.revisionId, target.attachmentId);
-        unchecked = await this.files.retireUpload(tx, target.attachmentId);
+        if (upload.uploadedOrgId === draft.ownerOrgId) {
+          unchecked = await this.files.retireUpload(tx, target.attachmentId);
+        }
       },
     );
     await this.objects.discard(unchecked);
     return submittal;
+  }
+
+  /** The upload, when the draft counts it: not deleted, and not set aside. */
+  private async uploadOnDraft(tx: TenantTransaction, draft: Submittal, attachmentId: string) {
+    const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+    const uploads = await revisionUploads(tx, revision);
+    return uploads.find((upload) => upload.id === attachmentId && upload.onRevision);
   }
 }

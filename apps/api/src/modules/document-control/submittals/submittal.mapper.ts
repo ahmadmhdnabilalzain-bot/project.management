@@ -106,7 +106,10 @@ function filesFor(submittal: Submittal, { caller, access }: SubmittalViewer) {
             drawing: {
               ...drawing,
               failureCode: isOwn ? drawing.failureCode : null,
-              mayDownloadSource: isOwn || submittal.cadReaderOrgIds.includes(caller.orgId),
+              mayDownloadSource:
+                isOwn ||
+                submittal.ownerOrgId === caller.orgId ||
+                submittal.cadReaderOrgIds.includes(caller.orgId),
               mayConfirm:
                 isOwn &&
                 submittal.state === 'draft' &&

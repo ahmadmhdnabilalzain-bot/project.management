@@ -22,6 +22,28 @@ export interface GrantFitnessViolation {
  */
 export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
   'public.record_party_grant': ['DELETE', 'INSERT', 'SELECT'],
+  // The hand-over of a leaving company: the one column it changes (P-HANDOVER).
+  'public.drawings': [
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+    'SELECT(owner_org_id)',
+    'UPDATE(owner_org_id)',
+  ],
+  'public.drawing_revisions': [
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+    'SELECT(owner_org_id)',
+    'UPDATE(owner_org_id)',
+  ],
+  'public.rfis': [
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+    'SELECT(owner_org_id)',
+    'SELECT(addressed_org_id)',
+    'UPDATE(owner_org_id)',
+  ],
   // The hand-over gives a payment claim only to a party of its contract (P-HANDOVER).
   'public.contract_party': [
     'SELECT(contract_id)',
@@ -146,8 +168,16 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(project_id)',
     'SELECT(submittal_id)',
     'SELECT(tenant_id)',
+    'SELECT(owner_org_id)',
+    'UPDATE(owner_org_id)',
   ],
-  'public.submittals': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
+  'public.submittals': [
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+    'SELECT(owner_org_id)',
+    'UPDATE(owner_org_id)',
+  ],
 };
 
 /**

@@ -258,6 +258,7 @@ export class SubmittalDraftService {
       state: submittal.state,
       previousRevision: 'none',
       hasDecision: false,
+      senderLeft: false,
     });
     if (!verdict.ok) {
       throw new SubmittalError(

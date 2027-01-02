@@ -62,7 +62,7 @@ export interface Reassigner {
 /**
  * Resolving a step's role again (ADR-0014 D2). A step is reassigned only by its own company, by a
  * holder of `approval_step:reassign`, or by the host's administrator, who restarts a stuck step and
- * never for a record the host submitted. So the company whose record is under review never touches
+ * never for a record the host submitted or holds now. So the company whose record is under review never touches
  * another company's step. The engine then checks the version and the rules under its locks.
  */
 export class StepReassignService {
@@ -100,8 +100,8 @@ export class StepReassignService {
     }
     const step = await this.findStep(tx, ref, state, request.stepId);
     const organisationId = await this.organisationOf(tx, state, step);
-    const hostAdmin = await this.isHostAdmin(tx, request, state);
-    const { ownerOrgId: _submitting, ...attributes } = await module.policyResource(tx, record);
+    const { ownerOrgId: recordOwner, ...attributes } = await module.policyResource(tx, record);
+    const hostAdmin = await this.isHostAdmin(tx, request, state, recordOwner);
     const decision = decide({
       principal: hostAdmin ? asHostAdmin(request.principal) : request.principal,
       permission: PERMISSION,
@@ -186,16 +186,19 @@ export class StepReassignService {
   }
 
   /**
-   * The `tenant_admin` of the host company, acting for it, on a record the host did not submit.
-   * A company role is held in the company and never on a seat, so it is read here.
+   * The `tenant_admin` of the host company, acting for it, on a record the host neither submitted
+   * nor holds: a hand-over moves the record and not the cycle's submitter. A company role is held
+   * in the company and never on a seat, so it is read here.
    */
   private async isHostAdmin(
     tx: TenantTransaction,
     request: StepReassignRequest,
     state: WorkflowState,
+    recordOwnerOrgId: string | undefined,
   ): Promise<boolean> {
     const { organisationId, userId } = request.actor;
     if (organisationId === state.submitterOrganisationId) return false;
+    if (organisationId === recordOwnerOrgId) return false;
     const grant = await this.dependencies.companies.findCompanyGrant(tx, userId, organisationId);
     return companyRolesFor(grant?.tenantOwned === true, grant?.roleKeys ?? []).includes(
       'tenant_admin',

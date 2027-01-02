@@ -24,6 +24,13 @@ export interface TakeBack {
   readonly actorUserId: string;
 }
 
+/** A review another company has open on a record of the leaving one. */
+export interface OpenReview {
+  readonly organisationId: string;
+  /** The record's number. A record under review has one. */
+  readonly reference: string | null;
+}
+
 /** Every method runs in the leaving company's party scope. */
 export interface DepartureTakeBack {
   readonly recordType: string;
@@ -36,6 +43,8 @@ export interface DepartureTakeBack {
   /** After `lock`: does nothing when the record no longer qualifies. */
   /** False where the record had moved on by itself, so nothing was changed. */
   takeBack(transaction: TenantTransaction, command: TakeBack): Promise<boolean>;
+  /** The reviews other companies have open on records of the leaving one, by record number. */
+  openReviews(transaction: TenantTransaction, orgId: string): Promise<readonly OpenReview[]>;
 }
 
 /** Something of the leaving company that a removal leaves in place: how many, for the host. */
@@ -73,6 +82,29 @@ export class DepartureTakeBacks {
 
   register(handler: DepartureTakeBack): void {
     this.handlers.set(handler.recordType, handler);
+  }
+
+  /**
+   * The record numbers each company is reviewing, read in the leaving company's scope. None of
+   * these companies receives its records.
+   */
+  async reviewsOpen(
+    tx: TenantTransaction,
+    leaving: PartyBinding,
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    if (this.handlers.size === 0) return new Map();
+    return asParty(tx, leaving, async (scoped) => {
+      const found: OpenReview[] = [];
+      for (const handler of this.handlers.values()) {
+        found.push(...(await handler.openReviews(scoped, leaving.partyOrgId)));
+      }
+      return new Map(
+        [...Map.groupBy(found, (review) => review.organisationId)].map(([id, reviews]) => [
+          id,
+          reviews.flatMap((review) => review.reference ?? []).sort(),
+        ]),
+      );
+    });
   }
 
   async list(tx: TenantTransaction, leaving: PartyBinding): Promise<TakeBackRecord[]> {

@@ -28,6 +28,7 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { submittalNotifications } from './document-control/submittals/submittal.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
@@ -80,6 +81,7 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
+      ...submittalNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
       ...progressAlertNotifications(database, logger),

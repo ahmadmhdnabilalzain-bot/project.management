@@ -18,6 +18,7 @@ const at = (
   hasDecision: false,
   submitterId: null,
   sharedOutside: false,
+  senderLeft: false,
   wasSent: true,
   ...over,
 });
@@ -40,6 +41,14 @@ describe('the commands a caller is offered', () => {
     expect(actionsFor(inReview, { ...all, userId: 'a colleague' })).toEqual(['withdraw']);
     expect(actionsFor({ ...inReview, hasDecision: true }, all)).toEqual(['withdraw']);
     expect(actionsFor({ ...inReview, sharedOutside: true }, all)).toEqual(['withdraw']);
+  });
+
+  it('offers a holder of a departed sender its recall only if it may also open a revision', () => {
+    const left = { ...inReview, senderLeft: true, sharedOutside: true, hasDecision: true };
+
+    expect(actionsFor(left, all)).toContain('recall');
+    expect(actionsFor(left, { ...all, mayCreate: false })).not.toContain('recall');
+    expect(actionsFor(left, { ...all, maySubmit: false })).not.toContain('recall');
   });
 
   it('offers no new revision of a draft that was withdrawn before it was ever sent', () => {

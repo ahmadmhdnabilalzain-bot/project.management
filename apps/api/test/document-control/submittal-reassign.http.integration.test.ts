@@ -17,6 +17,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
+import { handedTo } from '../support/handed-to.js';
 import { makeCopy } from '../support/made-copies.js';
 
 const BASE = `/api/v1/projects/${IDS.projectA1}`;
@@ -447,6 +448,19 @@ describe("the host's administrator", () => {
       rowVersion: step.rowVersion + 2,
     });
     expect(await toldAnew(step.stepId)).toHaveLength(events.length);
+  });
+
+  it('may not when the host holds the record now, whoever submitted it', async () => {
+    await makeAdmin('admin');
+    const step = await atTheConsultant();
+    // What a hand-over to the host leaves: the record is the host's, the cycle names who sent it.
+    await handedTo(fixture.postgres.adminPool, IDS.client, step.id);
+    await join('sinceHandOver', { org: IDS.consultant, role: 'resident_engineer' });
+
+    const response = await reassign('admin', step);
+
+    expect(response.statusCode, response.body).toBe(403);
+    expect((await toldAnew(step.stepId)).flat()).not.toContain(users.get('sinceHandOver'));
   });
 
   it('may not when the host submitted the record', async () => {

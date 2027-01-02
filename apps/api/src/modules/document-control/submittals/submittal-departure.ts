@@ -60,6 +60,28 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
   return {
     recordType: SUBMITTAL_RECORD_TYPE,
     list: (tx, orgId) => stillInternal(tx, orgId),
+    openReviews: (tx, orgId) =>
+      tx
+        .selectDistinct({
+          organisationId: submittalReviewSteps.organisationId,
+          reference: submittals.ref,
+        })
+        .from(submittalReviewSteps)
+        .innerJoin(
+          submittalRevisions,
+          eq(submittalRevisions.id, submittalReviewSteps.submittalRevisionId),
+        )
+        .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
+        .where(
+          and(
+            eq(submittalRevisions.ownerOrgId, orgId),
+            ne(submittalReviewSteps.organisationId, orgId),
+            // The letter is written when a step is decided.
+            isNull(submittalReviewSteps.codeLetter),
+            inArray(submittalRevisions.state, ['submitted', 'in_review']),
+            isNull(submittals.deletedAt),
+          ),
+        ),
     lock: (tx, id) => workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id }),
     async takeBack(tx: TenantTransaction, { projectId, recordId, orgId, actorUserId }: TakeBack) {
       const found = await stillInternal(tx, orgId, recordId);

@@ -44,6 +44,11 @@ export interface ResubmitCommand {
   readonly instanceId: string;
   /** The instance `row_version` the caller last saw (If-Match). */
   readonly expectedRowVersion?: number | undefined;
+  /**
+   * The company that holds the record now, read by the module from its own row, never from the
+   * request. It differs from the submitter of the cycle only after a hand-over.
+   */
+  readonly recordOwnerOrganisationId?: string | undefined;
   readonly factsPublic: Readonly<Record<string, Scalar>>;
   readonly commercial?: CommercialInput | undefined;
   readonly extraConstraints?: readonly ExtraConstraint[] | undefined;

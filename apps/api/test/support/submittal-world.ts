@@ -47,6 +47,7 @@ export const PEOPLE = {
   },
   successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
+  // Seated on request with `join`: a second person of that contractor, who checks and closes.
   rivalManager: { org: SECOND_CONTRACTOR, role: 'project_manager', disciplines: 'all' },
   director: { org: IDS.client, role: 'project_director', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
@@ -235,7 +236,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-export async function uploaded(revisionId: string): Promise<string> {
+export async function uploaded(revisionId: string, who: Person = 'engineer'): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
@@ -247,8 +248,8 @@ export async function uploaded(revisionId: string): Promise<string> {
       IDS.tenantA,
       IDS.projectA1,
       revisionId,
-      IDS.contractor,
-      userOf('engineer'),
+      PEOPLE[who].org,
+      userOf(who),
       FILE_BYTES,
       // The form a download signs a link for.
       `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
@@ -260,7 +261,12 @@ export async function uploaded(revisionId: string): Promise<string> {
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
   // A submit is refused until the worker has made the copy for review.
-  await makeCopy(fixture, { attachmentId: id, revisionId, userId: userOf('engineer') });
+  await makeCopy(fixture, {
+    attachmentId: id,
+    revisionId,
+    userId: userOf(who),
+    orgId: PEOPLE[who].org,
+  });
   return id;
 }
 
@@ -336,35 +342,43 @@ export async function sent(): Promise<string> {
 }
 
 /** Names the two files a material submittal needs on the draft that is open. */
-export async function upload(id: string, revisionId?: string): Promise<void> {
-  const on = revisionId ?? (await read('engineer', id)).revisionId;
+export async function upload(
+  id: string,
+  revisionId?: string,
+  who: Person = 'engineer',
+): Promise<void> {
+  const on = revisionId ?? (await read(who, id)).revisionId;
   for (const role of ['datasheet', 'compliance_statement']) {
-    const { rowVersion } = await read('engineer', id);
+    const { rowVersion } = await read(who, id);
     const named = await call(
-      'engineer',
+      who,
       'PUT',
-      `${BASE}/submittals/${id}/files/${await uploaded(on)}`,
+      `${BASE}/submittals/${id}/files/${await uploaded(on, who)}`,
       { body: { role }, version: rowVersion },
     );
     expect(named.statusCode, named.body).toBe(200);
   }
 }
 
-export async function completeAndSend(id: string, revisionId: string): Promise<void> {
-  await upload(id, revisionId);
-  const response = await call('engineer', 'POST', `${BASE}/submittals/${id}/submit`, {
-    version: (await read('engineer', id)).rowVersion,
+export async function completeAndSend(
+  id: string,
+  revisionId: string,
+  who: Person = 'engineer',
+): Promise<void> {
+  await upload(id, revisionId, who);
+  const response = await call(who, 'POST', `${BASE}/submittals/${id}/submit`, {
+    version: (await read(who, id)).rowVersion,
   });
   expect(response.statusCode, response.body).toBe(200);
 }
 
-export async function sendNextRevision(id: string): Promise<void> {
-  const { rowVersion } = await read('engineer', id);
-  const started = await call('engineer', 'POST', `${BASE}/submittals/${id}/revisions`, {
+export async function sendNextRevision(id: string, who: Person = 'engineer'): Promise<void> {
+  const { rowVersion } = await read(who, id);
+  const started = await call(who, 'POST', `${BASE}/submittals/${id}/revisions`, {
     version: rowVersion,
   });
   expect(started.statusCode, started.body).toBe(201);
-  await completeAndSend(id, started.json<SubmittalDetail>().revisionId);
+  await completeAndSend(id, started.json<SubmittalDetail>().revisionId, who);
 }
 
 /** A provider of the running application, for a test that has to put its own in place. */
