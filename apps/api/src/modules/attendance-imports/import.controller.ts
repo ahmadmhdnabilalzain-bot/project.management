@@ -7,6 +7,8 @@ import { RequirePermission, type RequestPrincipal } from '../../platform/authz/i
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { nextLink } from '../../platform/http/next-link.js';
 import { getRawBody } from '../../platform/http/raw-body.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -26,6 +28,8 @@ import {
   getColumnMappingRoute,
   getWorkerMapRoute,
   IMPORT_COSIGN_PATH,
+  type ImportListQuery,
+  importListQuerySchema,
   IMPORT_REJECT_PATH,
   IMPORTS_PATH,
   listImportsRoute,
@@ -39,6 +43,7 @@ import {
   type WorkerMap,
   workerMapSchema,
 } from './import.contract.js';
+import { IMPORT_CURSOR } from './import.cursor.js';
 import { attendanceImportResource } from './import.resource.js';
 import { DeviceMappings } from './device-mappings.js';
 import { importScope } from './import.scope.js';
@@ -67,6 +72,7 @@ export class AttendanceImportController {
     @Inject(AttendanceImportService) private readonly imports: AttendanceImportService,
     @Inject(DeviceMappings) private readonly mappings: DeviceMappings,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @InjectPinoLogger(AttendanceImportController.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -125,11 +131,34 @@ export class AttendanceImportController {
   async list(
     @CurrentPrincipal() principal: RequestPrincipal,
     @Param('projectId', uuidPipe) projectId: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Query(new ZodValidationPipe(importListQuerySchema)) { limit, cursor }: ImportListQuery,
   ): Promise<AttendanceImportList> {
-    const data = await this.database.withScope(importScope(principal, projectId), (tx) =>
-      this.imports.list(tx, principal, projectId),
+    // A cursor is of the person it was given to, in one company and one project.
+    const scope = {
+      tenantId: principal.tenantId,
+      filters: { projectId, orgId: principal.orgId, userId: principal.userId },
+    };
+    const after =
+      cursor === undefined ? undefined : this.cursors.decode(IMPORT_CURSOR, scope, cursor);
+    const page = await this.database.withScope(importScope(principal, projectId), (tx) =>
+      this.imports.list(tx, principal, projectId, {
+        limit,
+        ...(after === undefined ? {} : { after }),
+      }),
     );
-    return { data };
+    const nextCursor =
+      page.next === null ? null : this.cursors.encode(IMPORT_CURSOR, scope, page.next);
+    if (nextCursor !== null) {
+      reply.header(
+        'link',
+        nextLink(IMPORTS_PATH.replace('{projectId}', projectId), {
+          limit: String(limit),
+          cursor: nextCursor,
+        }),
+      );
+    }
+    return { data: page.data, page: { limit, nextCursor } };
   }
 
   @Route(uploadImportRoute)

@@ -1,6 +1,9 @@
 -- M10-4a: a terminal's file is imported by one person and approved by another.
--- Rollback: forward-fix only once events were imported. Before that: drop the four tables and
--- attendance_ingest.import_id, restore record_attendance_event from 0072 and the reason check.
+-- Rollback: forward-fix only once events were imported. Before that: drop the four tables,
+-- pm_grants.decide_attendance_import and attendance_ingest.import_id (with it the changed check
+-- attendance_ingest_seq_positive, restored as `device_seq >= 1`), restore
+-- record_attendance_event from 0072 and the check attendance_event_reason_valid, and revoke the
+-- definer's new column grants.
 CREATE TABLE "attendance_column_mapping" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -111,6 +114,7 @@ GRANT UPDATE ("status", "cosigned_by", "cosigned_at") ON "attendance_import" TO 
 GRANT SELECT ("import_id") ON "attendance_ingest" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "unverified_reason") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
 GRANT UPDATE ("verification", "unverified_reason") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("status") ON "attendance_devices" TO "pm_grant_definer";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "pm_grants"."record_attendance_event"(p_device_id uuid, p_device_seq bigint)
 RETURNS boolean
@@ -307,6 +311,15 @@ BEGIN
 	END IF;
 	IF v_import.uploaded_by = p_user THEN
 		RAISE EXCEPTION 'nobody approves the file they uploaded' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_import_second_person';
+	END IF;
+	-- Approval counts the rows as the gate's, so the gate must still be trusted. A refusal is
+	-- always allowed.
+	IF p_decision = 'approved' AND NOT EXISTS (
+		SELECT 1 FROM public.attendance_devices d
+		WHERE d.tenant_id = v_tenant AND d.project_id = v_project AND d.id = v_import.device_id
+			AND d.status = 'active'
+	) THEN
+		RAISE EXCEPTION 'a file is approved only while its device is active' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_import_device_not_active';
 	END IF;
 	IF NOT EXISTS (
 		SELECT 1 FROM public.memberships m

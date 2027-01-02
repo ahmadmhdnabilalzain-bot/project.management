@@ -33,7 +33,7 @@ const PROBLEMS: Readonly<Record<ImportErrorReason, Problem>> = {
   DEVICE_NOT_ACTIVE: {
     code: PROBLEM_CODES.deviceStateInvalid,
     status: 422,
-    detail: 'A file is imported for an active device only.',
+    detail: 'A file is imported and approved for an active device only.',
   },
   MAPPING_UNKNOWN: {
     code: PROBLEM_CODES.importMappingInvalid,
@@ -98,6 +98,7 @@ const CONSTRAINT_REASONS: Readonly<Record<string, ImportErrorReason>> = {
   attendance_import_not_waiting: IMPORT_ERROR_REASONS.notWaiting,
   attendance_import_second_person: IMPORT_ERROR_REASONS.ownFile,
   attendance_import_outsider: IMPORT_ERROR_REASONS.notMember,
+  attendance_import_device_not_active: IMPORT_ERROR_REASONS.deviceNotActive,
 };
 
 /** Runs `write`, and turns a refusal by a known constraint into its import error. */

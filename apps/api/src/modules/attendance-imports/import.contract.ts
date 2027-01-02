@@ -1,4 +1,9 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import {
+  defineRoute,
+  LIST_CURSOR_MAX,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+} from '@pm/contracts';
 import { z } from 'zod';
 import { WORKER_REF_REGEX } from '../../platform/database/schema/attendance-devices.js';
 import { IMPORT_STATUSES } from './vocabulary.js';
@@ -73,8 +78,15 @@ export const attendanceImportSchema = z.strictObject({
 });
 export type AttendanceImport = z.infer<typeof attendanceImportSchema>;
 
+export const importListQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+});
+export type ImportListQuery = z.infer<typeof importListQuerySchema>;
+
 export const attendanceImportListSchema = z.strictObject({
   data: z.array(attendanceImportSchema),
+  page: z.strictObject({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type AttendanceImportList = z.infer<typeof attendanceImportListSchema>;
 
@@ -140,7 +152,10 @@ export const listImportsRoute = defineRoute({
   path: IMPORTS_PATH,
   summary: 'Your company’s imported files, newest first',
   tags: ['attendance'],
-  responses: { 200: { description: 'The imports.', schema: attendanceImportListSchema } },
+  responses: {
+    200: { description: 'One page of imports.', schema: attendanceImportListSchema },
+    400: invalid,
+  },
 });
 
 export const uploadImportRoute = defineRoute({
@@ -174,6 +189,7 @@ const decide = (operationId: string, path: string, summary: string) =>
       403: problem('FORBIDDEN: nobody decides a file they uploaded.'),
       404: missing,
       409: problem('CONFLICT: decided already.'),
+      422: problem('DEVICE_STATE_INVALID: a file is approved only while its device is active.'),
     },
   });
 

@@ -138,6 +138,8 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     // Whether a missing list state counts, and who stands in for a record-only owner.
     'SELECT(credential_class)',
     'SELECT(enrolled_by_org_id)',
+    // For `pm_grants.decide_attendance_import`: a file is approved only while its gate is active.
+    'SELECT(status)',
   ],
   'public.worker': ['SELECT(tenant_id)', 'SELECT(id)', 'SELECT(owner_org_id)'],
   'public.project_person': [

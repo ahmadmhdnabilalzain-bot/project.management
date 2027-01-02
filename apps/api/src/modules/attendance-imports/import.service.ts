@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import {
   attendanceColumnMappings,
@@ -10,6 +10,7 @@ import {
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
+import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { ScanFailedError } from '../attachments/scan/virus-scanner.js';
 import type { UploadScreen } from '../attachments/upload-screen.js';
 import { DeviceFileError, type DeviceFileRow, readDeviceFile } from './device-file.js';
@@ -157,18 +158,35 @@ export class AttendanceImportService {
     return this.require(tx, caller, projectId, importId);
   }
 
+  /** One page of the caller’s company’s imports, newest first, from after a position. */
   async list(
     tx: TenantTransaction,
     caller: ImportCaller,
     projectId: string,
-  ): Promise<AttendanceImport[]> {
+    { limit, after }: { limit: number; after?: InstantPosition },
+  ): Promise<{ data: AttendanceImport[]; next: InstantPosition | null }> {
     const rows = await tx
-      .select()
+      .select({
+        ...getTableColumns(attendanceImports),
+        position: exactInstant(attendanceImports.uploadedAt),
+      })
       .from(attendanceImports)
-      .where(eq(attendanceImports.projectId, projectId))
+      .where(
+        and(
+          eq(attendanceImports.projectId, projectId),
+          after === undefined
+            ? undefined
+            : sql`(${attendanceImports.uploadedAt}, ${attendanceImports.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`,
+        ),
+      )
       .orderBy(desc(attendanceImports.uploadedAt), desc(attendanceImports.id))
-      .limit(100);
-    return rows.map((row) => toImport(row, caller));
+      .limit(limit + 1);
+    const shown = rows.slice(0, limit);
+    const last = shown.at(-1);
+    return {
+      data: shown.map((row) => toImport(row, caller)),
+      next: rows.length > limit && last !== undefined ? { at: last.position, id: last.id } : null,
+    };
   }
 
   private async readRows(

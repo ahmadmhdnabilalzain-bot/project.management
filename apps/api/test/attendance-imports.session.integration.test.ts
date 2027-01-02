@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Muster } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
+import type { AttendanceImportList } from '../src/modules/attendance-imports/import.contract.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import {
@@ -376,6 +377,76 @@ describe('importing a terminal’s file', () => {
     ]);
   });
 
+  it.each([
+    ['suspended', `suspended_at = now(), suspend_reason = 'faulty', suspended_by = $2`],
+    ['revoked', `revoked_at = now(), revoke_reason = 'lost', revoked_by = $2`],
+  ])('approves no file once its gate is %s, and still refuses it', async (status, marks) => {
+    const admin = await signedIn(security);
+    const device = await gate('active');
+    const mapped = await admin.request(
+      'PUT',
+      `${BASE}/devices/${device}/worker-map`,
+      headers(),
+      undefined,
+      { entries: [{ externalPersonId: 'B-1', workerId: WORKER }] },
+    );
+    expect(mapped.statusCode, mapped.body).toBe(200);
+    const uploaded = await upload(
+      await signedIn(typist),
+      await setMapping(admin, device),
+      file('29,B-1,16/03/2026 07:00,IN'),
+      device,
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    const { id } = uploaded.json<{ id: string }>();
+    await run(`update attendance_devices set status = '${status}', ${marks} where id = $1`, [
+      device,
+      manager.userId,
+    ]);
+
+    const approved = await decide(await signedIn(manager), id, 'cosign');
+
+    expect(approved.statusCode, approved.body).toBe(422);
+    expect(approved.json()).toMatchObject({ code: 'DEVICE_STATE_INVALID' });
+    expect(await eventsOf(id)).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
+    ]);
+
+    const rejected = await decide(await signedIn(manager), id, 'reject');
+    expect(rejected.json(), rejected.body).toMatchObject({ status: 'rejected' });
+  });
+
+  it('pages the list of imports with a cursor of one person only', async () => {
+    const admin = await signedIn(security);
+    const device = await gate('active');
+    const mappingId = await setMapping(admin, device);
+    const browser = await signedIn(typist);
+    for (const record of [31, 32, 33]) {
+      const sent = await upload(
+        browser,
+        mappingId,
+        file(`${record},B-1,17/03/2026 07:00,IN`),
+        device,
+      );
+      expect(sent.statusCode, sent.body).toBe(201);
+    }
+    const page = (as: Browser, query: string) => as.request('GET', `${IMPORTS}?${query}`);
+    const everything = (await page(browser, 'limit=100')).json<AttendanceImportList>();
+
+    const first = await page(browser, 'limit=2');
+    const { data, page: paging } = first.json<AttendanceImportList>();
+    expect(first.headers.link).toContain('rel="next"');
+    const second = await page(browser, `limit=2&cursor=${String(paging.nextCursor)}`);
+
+    expect([...data, ...second.json<AttendanceImportList>().data].map((row) => row.id)).toEqual(
+      everything.data.slice(0, 4).map((row) => row.id),
+    );
+    const others = await page(await signedIn(manager), `cursor=${String(paging.nextCursor)}`);
+    expect(others.statusCode, others.body).toBe(400);
+    const made = Buffer.from(JSON.stringify({ at: 'x' })).toString('base64url');
+    expect((await page(browser, `cursor=${made}.${made}`)).statusCode).toBe(400);
+  });
+
   it.each(['suspended', 'revoked'])('takes no file of a %s device', async (status) => {
     const mappingId = await setMapping(await signedIn(security));
     const device = await gate(status);
@@ -554,7 +625,7 @@ describe('importing a terminal’s file', () => {
     expect([403, 404]).toContain(mapping.statusCode);
     expect([403, 404]).toContain(map.statusCode);
     expect([403, 404]).toContain(cosign.statusCode);
-    if (list.statusCode === 200) expect(list.json()).toEqual({ data: [] });
+    if (list.statusCode === 200) expect(list.json()).toMatchObject({ data: [] });
     else expect([403, 404]).toContain(list.statusCode);
   });
 });
