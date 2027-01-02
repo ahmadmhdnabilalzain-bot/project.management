@@ -1,4 +1,10 @@
-import { DELIVERY_LINE_STATES, DELIVERY_STATUSES } from '@pm/contracts';
+import {
+  ADJUSTMENT_KINDS,
+  DELIVERY_LINE_STATES,
+  DELIVERY_STATUSES,
+  DISPOSITIONS,
+  MOVEMENT_TYPES,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -13,6 +19,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from './actor-keys.js';
@@ -22,6 +29,7 @@ import { currentTenantId } from './current-tenant.js';
 import { organisations } from './organisations.js';
 import { wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
+import { users } from './users.js';
 
 const tenantProjectScope = (table: {
   readonly tenantId: AnyPgColumn;
@@ -130,6 +138,10 @@ export const deliveryLines = pgTable(
      */
     materialSubmittalId: uuid('material_submittal_id'),
     state: text('state', { enum: DELIVERY_LINE_STATES }).notNull().default('expected'),
+    /** The material inspection that decides on this line. A plain id: quality's record. */
+    inspectionId: uuid('inspection_id'),
+    disposition: text('disposition', { enum: DISPOSITIONS }),
+    dispositionReason: text('disposition_reason'),
   },
   (table) => [
     foreignKey({
@@ -142,6 +154,145 @@ export const deliveryLines = pgTable(
     check('delivery_lines_state_valid', inList(table.state, DELIVERY_LINE_STATES)),
     check('delivery_lines_expected_positive', sql`${table.expectedQty} > 0`),
     check('delivery_lines_received_positive', sql`${table.receivedQty} > 0`),
+    unique('delivery_lines_scope_uq').on(table.tenantId, table.projectId, table.id),
+    // One inspection decides on one line: its result is the whole line's (DR-9).
+    uniqueIndex('delivery_lines_inspection_uq')
+      .on(table.tenantId, table.inspectionId)
+      .where(sql`${table.inspectionId} is not null`),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/**
+ * Stock on hand of one approved material, per company that keeps the record and company whose
+ * goods they are (design §3.6). What awaits inspection or is quarantined is summed from the
+ * delivery lines when read, so that only one number is stored and can drift.
+ */
+export const siteStockBalances = pgTable(
+  'site_stock_balances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    holderOrgId: uuid('holder_org_id').notNull(),
+    /** The approved material submittal. A plain id, as on the delivery line. */
+    materialSubmittalId: uuid('material_submittal_id').notNull(),
+    uom: text('uom').notNull(),
+    onHand: quantity('on_hand').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'site_stock_balances_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }),
+    foreignKey({
+      name: 'site_stock_balances_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    foreignKey({
+      name: 'site_stock_balances_holder_fk',
+      columns: [table.tenantId, table.holderOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    unique('site_stock_balances_material_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.ownerOrgId,
+      table.holderOrgId,
+      table.materialSubmittalId,
+    ),
+    unique('site_stock_balances_scope_uq').on(table.tenantId, table.projectId, table.id),
+    index('site_stock_balances_recent_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+    index('site_stock_balances_owner_idx').on(table.tenantId, table.ownerOrgId),
+    index('site_stock_balances_holder_idx').on(table.tenantId, table.holderOrgId),
+    check('site_stock_balances_not_negative', sql`${table.onHand} >= 0`),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/** Every movement of a balance. The application may only add rows (DS-5). */
+export const siteStockLedger = pgTable(
+  'site_stock_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    balanceId: uuid('balance_id').notNull(),
+    type: text('movement_type', { enum: MOVEMENT_TYPES }).notNull(),
+    delta: quantity('qty_delta').notNull(),
+    deliveryLineId: uuid('delivery_line_id'),
+    issuedToWbsNodeId: uuid('issued_to_wbs_node_id'),
+    adjustmentKind: text('adjustment_kind', { enum: ADJUSTMENT_KINDS }),
+    reason: text('reason'),
+    occurredOn: date('occurred_on').notNull(),
+    actorUserId: uuid('actor_user_id').notNull(),
+    actorOrgId: uuid('actor_org_id').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'site_stock_ledger_balance_fk',
+      columns: [table.tenantId, table.projectId, table.balanceId],
+      foreignColumns: [
+        siteStockBalances.tenantId,
+        siteStockBalances.projectId,
+        siteStockBalances.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'site_stock_ledger_line_fk',
+      columns: [table.tenantId, table.projectId, table.deliveryLineId],
+      foreignColumns: [deliveryLines.tenantId, deliveryLines.projectId, deliveryLines.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'site_stock_ledger_wbs_fk',
+      columns: [table.tenantId, table.projectId, table.issuedToWbsNodeId],
+      foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'site_stock_ledger_actor_fk',
+      columns: [table.tenantId, table.actorUserId],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    foreignKey({
+      name: 'site_stock_ledger_actor_org_fk',
+      columns: [table.tenantId, table.actorOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    // A line enters stock once, however often its result arrives (DR-8).
+    uniqueIndex('site_stock_ledger_receipt_uq')
+      .on(table.tenantId, table.deliveryLineId)
+      .where(sql`${table.type} = 'receipt'`),
+    index('site_stock_ledger_balance_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.balanceId,
+      table.recordedAt.desc(),
+      table.id.desc(),
+    ),
+    index('site_stock_ledger_line_idx').on(table.tenantId, table.projectId, table.deliveryLineId),
+    index('site_stock_ledger_wbs_idx').on(table.tenantId, table.projectId, table.issuedToWbsNodeId),
+    index('site_stock_ledger_actor_idx').on(table.tenantId, table.actorUserId),
+    index('site_stock_ledger_actor_org_idx').on(table.tenantId, table.actorOrgId),
+    check('site_stock_ledger_type_valid', inList(table.type, MOVEMENT_TYPES)),
+    check('site_stock_ledger_delta_moves', sql`${table.delta} <> 0`),
+    check(
+      'site_stock_ledger_sign',
+      sql`(${table.type} <> 'receipt' or ${table.delta} > 0) and (${table.type} <> 'issue' or ${table.delta} < 0)`,
+    ),
+    check(
+      'site_stock_ledger_adjustment_reasoned',
+      sql`${table.type} <> 'adjustment' or (${table.adjustmentKind} is not null and length(btrim(coalesce(${table.reason}, ''))) >= 10)`,
+    ),
     tenantProjectScope(table),
   ],
 ).enableRLS();

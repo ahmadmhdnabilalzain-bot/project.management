@@ -167,6 +167,7 @@ const WITH_SCOPE_CALLERS = [
   // Deliveries: the scope of the request, as the guard built it from the seat.
   'modules/deliveries/delivery.attachments.ts',
   'modules/deliveries/delivery.controller.ts',
+  'modules/deliveries/stock.controller.ts',
   'modules/quality/external-records/external-record.attachments.ts',
   'modules/quality/external-records/external-record.controller.ts',
   'modules/quality/inspections/inspection.controller.ts',

@@ -22,6 +22,11 @@ import { InspectionRepository } from './inspections/inspection.repository.js';
 import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
+import { materialInspectionSource } from './inspections/material-inspection-source.js';
+import {
+  MaterialInspectionRegistry,
+  MaterialInspectionsModule,
+} from '../../platform/materials/material-inspections.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { externalRecordAttachments } from './external-records/external-record.attachments.js';
@@ -46,6 +51,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
 @Module({
   imports: [
     ApprovedMaterialsModule,
+    MaterialInspectionsModule,
     AttachmentsModule,
     IdempotencyModule,
     MoneyGuardModule,
@@ -171,9 +177,12 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
     },
     {
       provide: InspectionWorkflow,
-      inject: [InspectionRepository, InspectionReviewers],
-      useFactory: (repository: InspectionRepository, reviewers: InspectionReviewers) =>
-        new InspectionWorkflow(repository, reviewers, systemClock),
+      inject: [InspectionRepository, InspectionReviewers, MaterialInspectionRegistry],
+      useFactory: (
+        repository: InspectionRepository,
+        reviewers: InspectionReviewers,
+        outcomes: MaterialInspectionRegistry,
+      ) => new InspectionWorkflow(repository, reviewers, systemClock, outcomes),
     },
     {
       provide: QualityNumbering,
@@ -194,6 +203,8 @@ export class QualityModule implements OnModuleInit {
     @Inject(InspectionRepository) private readonly repository: InspectionRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(ApprovedMaterialRegistry) private readonly materials: ApprovedMaterialRegistry,
+    @Inject(MaterialInspectionRegistry)
+    private readonly materialInspections: MaterialInspectionRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -201,5 +212,6 @@ export class QualityModule implements OnModuleInit {
     this.attachable.register(externalRecordAttachments(this.database, this.external));
     this.search.register(inspectionSearchSource(this.repository));
     this.materials.register(approvedMaterialSource(this.repository));
+    this.materialInspections.register(materialInspectionSource);
   }
 }

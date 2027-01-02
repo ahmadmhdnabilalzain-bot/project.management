@@ -8,6 +8,14 @@ import {
   type Delivery,
   type DeliveryChoices,
   type DeliveryList,
+  disposeDeliveryLineRoute,
+  disposeLineRequestSchema,
+  type DisposeLineRequest,
+  getInspectionChoicesForLineRoute,
+  type InspectionChoiceList,
+  linkInspectionRequestSchema,
+  type LinkInspectionRequest,
+  linkLineInspectionRoute,
   getDeliveryChoicesRoute,
   getDeliveryRoute,
   listDeliveriesQuerySchema,
@@ -46,6 +54,7 @@ import {
 import { type DeliveryCaller, deliveryResource } from './delivery.access.js';
 import { deliveryForbidden } from './delivery.errors.js';
 import { type DeliveryChange, DeliveryService } from './delivery.service.js';
+import { LineInspectionService } from './line-inspection.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 const CURSOR = instantList('deliveries', 'createdAt desc,id desc');
@@ -67,6 +76,7 @@ export class DeliveryController {
     @Inject(Database) private readonly database: Database,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(LineInspectionService) private readonly lines: LineInspectionService,
   ) {}
 
   @Route(listDeliveriesRoute)
@@ -204,6 +214,51 @@ export class DeliveryController {
   ): Promise<Delivery> {
     return this.change({ request, reply, projectId, deliveryId }, (tx, at) =>
       this.service.cancel(tx, at.caller, at.change, body),
+    );
+  }
+
+  @Route(getInspectionChoicesForLineRoute)
+  @requires('delivery:edit')
+  inspectionChoices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('deliveryId', idPipe) deliveryId: string,
+    @Param('lineId', idPipe) lineId: string,
+  ): Promise<InspectionChoiceList> {
+    const { caller, scope } = this.callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) =>
+      this.lines.choices(tx, caller, deliveryId, lineId),
+    );
+  }
+
+  @Route(linkLineInspectionRoute)
+  @requires('delivery:edit')
+  linkInspection(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('deliveryId', idPipe) deliveryId: string,
+    @Param('lineId', idPipe) lineId: string,
+    @Body(new ZodValidationPipe(linkInspectionRequestSchema)) body: LinkInspectionRequest,
+  ): Promise<Delivery> {
+    return this.change({ request, reply, projectId, deliveryId }, (tx, at) =>
+      this.lines.link(tx, at.caller, { ...at.change, lineId }, body),
+    );
+  }
+
+  @Route(disposeDeliveryLineRoute)
+  @HttpCode(200)
+  @requires('delivery:edit')
+  disposeLine(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('deliveryId', idPipe) deliveryId: string,
+    @Param('lineId', idPipe) lineId: string,
+    @Body(new ZodValidationPipe(disposeLineRequestSchema)) body: DisposeLineRequest,
+  ): Promise<Delivery> {
+    return this.change({ request, reply, projectId, deliveryId }, (tx, at) =>
+      this.lines.dispose(tx, at.caller, { ...at.change, lineId }, body),
     );
   }
 

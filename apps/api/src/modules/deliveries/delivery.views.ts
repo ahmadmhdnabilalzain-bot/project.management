@@ -73,6 +73,7 @@ export const linesOf = (
 export function lineView(
   line: DeliveryLineRow,
   materials: ReadonlyMap<string, Delivery['lines'][number]['material']>,
+  inspection: Delivery['lines'][number]['inspection'],
 ): Delivery['lines'][number] {
   const { receivedQty, expectedQty, materialSubmittalId } = line;
   return {
@@ -86,6 +87,7 @@ export function lineView(
       receivedQty !== null && receivedQty > expectedQty * (1 + OVER_DELIVERY_TOLERANCE),
     batchNo: line.batchNo,
     state: line.state,
+    inspection,
     material: materialSubmittalId === null ? null : (materials.get(materialSubmittalId) ?? null),
   };
 }
