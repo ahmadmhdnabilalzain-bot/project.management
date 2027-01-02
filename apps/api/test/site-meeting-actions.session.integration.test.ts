@@ -454,6 +454,51 @@ describe('a company that asks itself', () => {
   });
 });
 
+describe('a colleague who cannot sign in', () => {
+  it('is_not_waited_for_when_a_company_checks_its_own_work', async () => {
+    const held = await meeting('NEVER');
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    await colleagueOf(consultant, 'resident_engineer');
+    await fixtureRun(
+      `update users set identity_id = null where id in
+         (select user_id from project_members where participant_id = $1 and user_id <> $2)`,
+      [consultant.person.participantId, consultant.person.userId],
+    );
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+    const closed = await taken(consultant, id, 'accept');
+
+    expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: true });
+  });
+});
+
+describe('the notice of a step', () => {
+  it('is_not_given_to_the_person_who_took_it', async () => {
+    const held = await meeting('ACTOR');
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    await backdate(id);
+    await taken(consultant, id, 'flag');
+    await deliverNotices();
+
+    const notices = async (who: Party) => {
+      const answer = await read(who, '/api/v1/me/notifications?limit=100');
+      expect(answer.statusCode, answer.body).toBe(200);
+      const { data } = answer.json<{ data: { record: { id: string } }[] }>();
+      return data.filter((notice) => notice.record.id === id).length;
+    };
+    expect(await notices(second)).toBe(1);
+    expect(await notices(consultant)).toBe(0);
+  });
+});
+
 describe('the steps of an action', () => {
   it('are_refused_to_a_suspended_company', async () => {
     const { manager } = await contractorTeam();

@@ -1,7 +1,15 @@
 import type { AttachmentStatus } from '@pm/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, type BadgeTone, Button, buttonStyles, Card, Skeleton } from '../../components/ui';
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  buttonStyles,
+  Card,
+  ErrorState,
+  Skeleton,
+} from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { useSaveAttachment } from '../submittals/document-queries';
 import { useActionFiles, useAddActionFile } from './actions-queries';
@@ -37,7 +45,13 @@ export function ActionFiles({
   return (
     <Card title={t('files.title')}>
       {files.data === undefined && !files.error && <Skeleton />}
-      {files.error && <CommandError error={files.error} />}
+      {files.data === undefined && files.error && (
+        <ErrorState
+          title={t('files.failed')}
+          error={files.error}
+          onRetry={() => void files.refetch()}
+        />
+      )}
       {files.data?.length === 0 && <p className="text-text-muted">{t('files.none')}</p>}
       <ul>
         {files.data?.map((file) => (
@@ -61,7 +75,7 @@ export function ActionFiles({
           </li>
         ))}
       </ul>
-      {mayAdd && (
+      {mayAdd && files.data !== undefined && (
         <div className="mt-3 flex flex-col items-start gap-1">
           {/* The browser words its own file control in its own language, so it is drawn here. */}
           <input

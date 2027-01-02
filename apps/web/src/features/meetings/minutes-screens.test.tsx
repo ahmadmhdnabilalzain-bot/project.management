@@ -74,6 +74,31 @@ describe('writing the minutes', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('names the meeting and its date in the heading', async () => {
+    await open(MINUTES);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Weekly progress meeting.*5\sJan\s2027/,
+      }),
+    ).toBeDefined();
+  });
+
+  it('keeps the keyboard in the list when an item is removed', async () => {
+    const user = userEvent.setup();
+    await open(MINUTES);
+    const add = await screen.findByRole('button', { name: 'Add a note' });
+    await user.click(add);
+    await user.click(add);
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Kind of item 1' }));
+
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a note' }));
+  });
+
   it('says what is missing and sends nothing', async () => {
     const user = userEvent.setup();
     const { sent } = await open(MINUTES);
@@ -449,6 +474,32 @@ describe('the files of an action', () => {
   it('offers to add one to who may report it', async () => {
     await open(ONE_ACTION, { detail: { ...actionDetail(), actions: ['reportDone'] } });
     expect(await screen.findByLabelText('Add a file')).toBeDefined();
+  });
+});
+
+describe('the page of an action', () => {
+  it('has a short heading, with what was asked as its body', async () => {
+    await open(ONE_ACTION);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meeting action' })).toBeDefined();
+    expect(screen.getByText('Survey the facade embeds').tagName).toBe('P');
+  });
+
+  it('says that the files could not be read, and offers to try again, not to add one', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(ONE_ACTION, {
+      files: refused('INTERNAL_ERROR', 500),
+      detail: { ...actionDetail(), actions: ['reportDone'] },
+    });
+
+    expect(await screen.findByText('The files could not be loaded')).toBeDefined();
+    expect(screen.queryByText('Nothing was changed.')).toBeNull();
+    expect(screen.queryByLabelText('Add a file')).toBeNull();
+    const before = sent('listAttachments').length;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(sent('listAttachments').length).toBeGreaterThan(before);
+    });
   });
 });
 

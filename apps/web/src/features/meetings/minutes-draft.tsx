@@ -1,5 +1,5 @@
 import { MINUTE_ITEM_KINDS, type MeetingMinutesResponse } from '@pm/contracts';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog } from '../../components/ui';
@@ -71,9 +71,21 @@ export function MinutesDraft({
     withResolver: true,
   });
   const refusal = useRefusalSentence(change.error);
+  // A removed item takes the focus with it: it goes to the item now in its place.
+  const list = useRef<HTMLElement>(null);
+  const removedAt = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const at = removedAt.current;
+    if (at === undefined) return;
+    removedAt.current = undefined;
+    const left = list.current?.querySelectorAll('[data-minute-item]') ?? [];
+    const next = left[Math.min(at, left.length - 1)] ?? list.current?.querySelector('[data-add]');
+    next?.querySelector<HTMLElement>('select')?.focus();
+    if (next instanceof HTMLButtonElement) next.focus();
+  });
 
   return (
-    <section aria-label={t('minutes.draft')} className="flex flex-col gap-3">
+    <section ref={list} aria-label={t('minutes.draft')} className="flex flex-col gap-3">
       <p className="text-text-muted">{t('minutes.draftHint')}</p>
       {items.map((item, at) => (
         <MinuteItemForm
@@ -86,6 +98,7 @@ export function MinutesDraft({
             edit(items.map((old) => (old.key === next.key ? next : old)));
           }}
           onRemove={() => {
+            removedAt.current = at;
             edit(items.filter((old) => old.key !== item.key));
           }}
         />
@@ -94,6 +107,7 @@ export function MinutesDraft({
         {MINUTE_ITEM_KINDS.map((kind) => (
           <Button
             key={kind}
+            data-add
             variant="secondary"
             onClick={() => {
               edit([...items, blankItem(kind, crypto.randomUUID())]);

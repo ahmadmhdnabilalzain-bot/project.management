@@ -123,7 +123,7 @@ export function minutesPageData(
 export interface FakeMinutes {
   readonly page?: MeetingMinutesResponse;
   readonly latest?: IssuedMinutesResponse | Error | null;
-  readonly files?: readonly AttachmentResponse[];
+  readonly files?: readonly AttachmentResponse[] | Error;
   readonly byId?: IssuedMinutesResponse | Error;
   readonly detail?: MeetingActionDetailResponse;
   readonly list?: readonly MeetingActionResponse[];
@@ -160,7 +160,16 @@ export function fakeMinutes({
       case 'getMeetingAction':
         return ok(detail);
       case 'listAttachments':
-        return ok({ items: files, nextCursor: null });
+        return files instanceof Error
+          ? Promise.reject(files)
+          : ok({ items: files, nextCursor: null });
+      case 'getMeeting':
+        return ok({
+          titleEn: 'Weekly progress meeting',
+          titleAr: 'اجتماع المتابعة الأسبوعي',
+          scheduledAt: '2027-01-05T06:00:00.000Z',
+          actions: [],
+        });
       case 'listMeetings':
         return ok({ items: [], nextCursor: null, canCreate: false });
       case 'putMinutesDraft': {

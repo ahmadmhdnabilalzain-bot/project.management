@@ -68,7 +68,7 @@ function Action({
   return (
     <>
       <PageHeader
-        title={textOf(action, language)}
+        title={t('actions.one')}
         breadcrumbs={[
           { label: t('actions.title'), to: ACTIONS_PATH.replace('$projectId', projectId) },
           { label: action.ref },
@@ -86,6 +86,9 @@ function Action({
           </Button>
         ))}
       />
+      <p dir="auto" className="mb-4 max-w-3xl wrap-anywhere">
+        {textOf(action, language)}
+      </p>
       <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="xl:order-2">
           <ActionDetails projectId={projectId} action={action} />

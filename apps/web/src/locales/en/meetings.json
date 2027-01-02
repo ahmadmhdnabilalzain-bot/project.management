@@ -207,7 +207,8 @@
     "refusals": {
       "actionOwner": "Choose another company or person for this action.",
       "invalid": "This item cannot be kept as it is."
-    }
+    },
+    "draftOf": "Minutes: {{meeting}}, {{date}}"
   },
   "actions": {
     "title": "Meeting actions",
@@ -244,7 +245,8 @@
       "sent_back": "Sent back",
       "flagged": "Flagged as not done"
     },
-    "details": "Details"
+    "details": "Details",
+    "one": "Meeting action"
   },
   "actionStatus": {
     "open": "Open",
@@ -266,6 +268,7 @@
       "scan_failed": "Check failed",
       "rejected": "Refused",
       "deleted": "Removed"
-    }
+    },
+    "failed": "The files could not be loaded"
   }
 }
