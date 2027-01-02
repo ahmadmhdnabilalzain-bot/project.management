@@ -1,4 +1,5 @@
 import {
+  BUDGET_ROUTES,
   ASSISTANT_ROUTES,
   addContractPartyRoute,
   createContractRoute,
@@ -566,6 +567,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   listHandoverAttestationsRoute,
   recordHandoverAttestationRoute,
   revokeHandoverAttestationRoute,
+  ...BUDGET_ROUTES,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,

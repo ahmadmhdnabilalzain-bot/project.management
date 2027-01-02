@@ -4602,6 +4602,7 @@ export const ROLE_GRANTS: Grants = {
       'attachment:view',
       'attendance_headcount:view',
       'authority_inspection:view',
+      'budget:edit',
       'budget:view',
       'calendar:view',
       'cashflow_forecast:create',

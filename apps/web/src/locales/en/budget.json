@@ -1,0 +1,53 @@
+{
+  "title": "Budget",
+  "intro": "Your company's cost codes, budget and committed cost. No other company sees them.",
+  "new": "New cost code",
+  "edit": "Change cost code",
+  "editShort": "Change",
+  "editOf": "Change cost code {{code}}",
+  "caption": "Cost codes",
+  "errorTitle": "The budget could not be loaded",
+  "emptyTitle": "No cost codes yet",
+  "emptyBody": "Record a cost code with its budget. Then say which of your contracts are committed on it.",
+  "notSet": "Not set",
+  "withoutForecast_one": "{{count}} cost code has no forecast and is left out of the forecast total.",
+  "withoutForecast_other": "{{count}} cost codes have no forecast and are left out of the forecast total.",
+  "field": {
+    "code": "Cost code",
+    "name": "Cost code and name",
+    "budget": "Budget",
+    "committed": "Committed",
+    "forecast": "Forecast at completion",
+    "toComplete": "Forecast less committed",
+    "actions": "Actions",
+    "budgetIn": "Budget in {{currency}}",
+    "forecastIn": "Forecast at completion in {{currency}}"
+  },
+  "form": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Record",
+    "required": "Enter a value.",
+    "codeHint": "Letters, digits, dots and hyphens, for example 03.10.",
+    "badCode": "Use letters, digits, dots, hyphens or underscores, 24 at most.",
+    "badAmount": "Enter an amount, for example 25000.00.",
+    "budgetHint": "The amount you plan to spend on this code.",
+    "forecastHint": "Leave empty while you do not know it.",
+    "preview": "You entered {{amount}}."
+  },
+  "commitments": {
+    "title": "Commitments on {{code}}",
+    "short": "Commitments",
+    "of": "Commitments on {{code}}",
+    "hint": "Enter, in {{currency}}, what of each contract falls on this cost code, also for a contract in another currency. Leave a contract empty to take it off.",
+    "noContracts": "Your company is not the employer of any contract in the register.",
+    "tooMany": "A cost code takes {{count}} contracts at most."
+  },
+  "command": {
+    "failed": "Not saved",
+    "refused": "The server did not accept the change.",
+    "overtaken": "Somebody changed this cost code meanwhile. Close and open it again.",
+    "unconfirmed": "Not confirmed",
+    "unconfirmedBody": "The change may or may not have been saved. Try again."
+  }
+}

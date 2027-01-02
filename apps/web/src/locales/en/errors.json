@@ -231,7 +231,11 @@
     "NOT_ACCEPTED": "The company's administrator has not signed in yet.",
     "COMPANY_DECIDES_ITSELF": "This company's own administrators do this.",
     "SEATS_HELD": "This person has seats on projects. End the seats first, then send again.",
-    "PROJECT_CODE_TAKEN": "Another project already has this code."
+    "PROJECT_CODE_TAKEN": "Another project already has this code.",
+    "BUDGET_CODE_TAKEN": "Your company already has this cost code.",
+    "BUDGET_CURRENCY_MISMATCH": "Your company keeps its budget in another currency.",
+    "BUDGET_CONTRACT_INVALID": "A commitment is a contract on which your company is the employer.",
+    "BUDGET_FULL": "The budget holds as many cost codes as it may."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

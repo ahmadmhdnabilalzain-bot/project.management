@@ -2,6 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { DEMO_COST_CODES } from '../src/modules/budget/demo-budget.js';
+import { seedDemoBudgets } from '../src/modules/budget/demo-seed.js';
+import { systemClock } from '../src/platform/events/clock.js';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -375,5 +378,40 @@ describe('the demo payment claims', () => {
       [PARTY.mainContractor],
     );
     expect(signed).toEqual([{ actor_user_id: USER.mainContractor }]);
+  });
+});
+
+describe('the demo budgets', () => {
+  it('are each the company’s own, committed on the contracts it employs, once', async () => {
+    const budgets = () =>
+      seedDemoBudgets(
+        { database: world.database, audit: world.app.get(AuditWriter), clock: systemClock },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: new Map(
+            [...companyOfParticipant].map(([id, reference]) => [
+              reference,
+              reference === 'dev-cedar-plateau' ? PARTY.developer : id,
+            ]),
+          ),
+        },
+      );
+    await budgets();
+    await budgets();
+
+    const rows = await world.rows<{ code: string; committed: string }>(
+      `select c.code, coalesce(sum(a.amount_minor), 0)::text as committed
+         from cost_code c left join commitment_allocation a on a.cost_code_id = c.id
+        group by c.code order by c.code`,
+    );
+    const expected = DEMO_COST_CODES.map((spec) => ({
+      code: spec.code,
+      committed: String(
+        (spec.commitments ?? []).reduce((sum, [, amountAed]) => sum + amountAed, 0) * 100,
+      ),
+    })).sort((a, b) => a.code.localeCompare(b.code));
+    expect(rows).toEqual(expected);
   });
 });

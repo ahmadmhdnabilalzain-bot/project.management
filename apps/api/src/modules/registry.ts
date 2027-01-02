@@ -24,6 +24,7 @@ import { ProjectStructureModule } from './project-structure/project-structure.mo
 import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { TenderingModule } from './tendering/tendering.module.js';
+import { BudgetModule } from './budget/budget.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
@@ -64,6 +65,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
+  { id: 'budget', module: BudgetModule },
   { id: 'chat', module: ChatModule },
   { id: 'contracts', module: ContractsModule },
   { id: 'dashboards', module: DashboardsModule },

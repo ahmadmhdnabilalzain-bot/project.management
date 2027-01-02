@@ -47,6 +47,7 @@ export {
   SheetIcon,
   RfiIcon,
   SubmittalIcon,
+  BudgetIcon,
   SlidersIcon,
   WeatherIcon,
   type IconComponent,
