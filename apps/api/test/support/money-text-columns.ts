@@ -393,6 +393,20 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'Set by the server from the session, its seat or its key.',
   },
   'grt_signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_revocation.evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'grt_signature_revocation.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
+  'grt_signature_revocation.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
+  'grt_signature_revocation.seal_kid': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'grt_signature_revocation_request.reason_code': {
+    notFreeText: 'A closed list (CHECK constraint).',
+  },
+  'grt_signature_revocation_request.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
   'grt_signature_supersession.record_type': {
     notFreeText: 'A record type a module registered in code.',
   },
@@ -428,6 +442,16 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'Set by the server from the session, its seat or its key.',
   },
   'signature_event.statement_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_revocation.evidence_sha256': { notFreeText: 'A hash the server computes.' },
+  'signature_revocation.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_revocation.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'signature_revocation.seal_kid': {
+    notFreeText: 'Set by the server from the session, its seat or its key.',
+  },
+  'signature_revocation_request.reason_code': { notFreeText: 'A closed list (CHECK constraint).' },
+  'signature_revocation_request.record_type': {
+    notFreeText: 'A record type a module registered in code.',
+  },
   'signature_supersession.record_type': {
     notFreeText: 'A record type a module registered in code.',
   },
