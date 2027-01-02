@@ -9,6 +9,7 @@ import {
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -26,6 +27,14 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [VARIATION_PROBLEM_CODES.variationContractKindNotSupported]: 'Contract Not Valid For A Variation',
+  [VARIATION_PROBLEM_CODES.variationNotEditable]: 'Variation No Longer Editable',
+  [VARIATION_PROBLEM_CODES.variationAlreadyDecided]: 'Step No Longer Possible',
+  [VARIATION_PROBLEM_CODES.proposalIncomplete]: 'Proposal Incomplete',
+  [VARIATION_PROBLEM_CODES.variationReviewerMissing]: 'Variation Reviewer Missing',
+  [VARIATION_PROBLEM_CODES.deviationAlreadyDecided]: 'Step No Longer Possible',
+  [VARIATION_PROBLEM_CODES.deviationLocationRequired]: 'Location Required',
+  [VARIATION_PROBLEM_CODES.approvalDelegationUnavailable]: 'Approval Delegation Unavailable',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',
@@ -79,6 +88,9 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.idempotencyKeyInvalid]: 'Idempotency Key Invalid',
   [PROBLEM_CODES.stageGateClosed]: 'Stage Gate Closed',
   [PROBLEM_CODES.stageTransitionBlocked]: 'Stage Change Not Allowed',
+  [PROBLEM_CODES.tenderNotDraft]: 'Tender Is Not a Draft',
+  [PROBLEM_CODES.tenderPackageEmpty]: 'Tender Package Incomplete',
+  [PROBLEM_CODES.itemNotIssuedForTender]: 'Item Not Issued for Tender',
   [PROBLEM_CODES.referenceInvalid]: 'Reference Invalid',
   [PROBLEM_CODES.chatPartyNotReachable]: 'Cannot Start This Conversation',
   [PROBLEM_CODES.conversationReadOnly]: 'Conversation Is Read Only',
@@ -150,6 +162,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [QUALITY_PROBLEM_CODES.authorityInspectionNotOpen]: 'Authority Inspection Not Open',
   [QUALITY_PROBLEM_CODES.authorityActionNotOpen]: 'Authority Action Not Open',
   [QUALITY_PROBLEM_CODES.ncrHasNoContract]: 'NCR Has No Contract',
+  [QUALITY_PROBLEM_CODES.ncrHasContract]: 'NCR Has A Contract',
+  [QUALITY_PROBLEM_CODES.ncrContractAmbiguous]: 'NCR Contract Not Named',
   [QUALITY_PROBLEM_CODES.ncrNotOpen]: 'NCR Not Open',
   [QUALITY_PROBLEM_CODES.ncrNotDraft]: 'NCR Not Draft',
   [QUALITY_PROBLEM_CODES.ncrNotIssued]: 'NCR Not Issued',
@@ -185,6 +199,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer]: 'No Reviewer Available',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady]: 'File Still Being Prepared',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalDrawingNotConverted]: 'Drawing Not Converted',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinAlreadyPlaced]: 'Already Pinned',
   [DOCUMENT_CONTROL_PROBLEM_CODES.pinNotCurrentRevision]: 'Not The Current Revision',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
@@ -204,6 +219,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
   [PROBLEM_CODES.signatureRequired]: 'Signature Required',
   [PROBLEM_CODES.signatureSubjectNotVisible]: 'Signature Subject Not Visible',
+  [PROBLEM_CODES.signatureEvidenceDamaged]: 'Signature Evidence Damaged',
   [PROBLEM_CODES.signatureChallengeExpired]: 'Signing Request Expired',
   [PROBLEM_CODES.signatureChallengeUsed]: 'Signing Request Used',
   [PROBLEM_CODES.signatureKeyUnavailable]: 'Signing Unavailable',

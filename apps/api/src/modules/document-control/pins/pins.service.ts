@@ -7,6 +7,7 @@ import type {
   Pin,
   PinPage,
   PlacePin,
+  SheetPinPage,
 } from '@pm/contracts';
 import { z } from 'zod';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -17,6 +18,7 @@ import type { CursorList, CursorSigner } from '../../../platform/http/cursor/sig
 import type { PinnedRecord, PinSources, PinViewer } from '../../../platform/pins/pin-sources.js';
 import * as drawings from '../register/drawing.repository.js';
 import { notFound } from '../register/drawing.errors.js';
+import { pinRights, type PinRights } from './pins.access.js';
 import {
   alreadyPinned,
   mayNotPin,
@@ -25,6 +27,7 @@ import {
   recordUnknown,
 } from './pins.errors.js';
 import * as repository from './pins.repository.js';
+import { pinView, type Shown } from './pins.views.js';
 import type { PlacedPin } from './pins.repository.js';
 import type { SheetSizes } from './sheet-sizes.js';
 
@@ -34,10 +37,7 @@ const PIN_CURSOR: CursorList<{ after: string }> = {
   position: z.strictObject({ after: z.string().max(80) }),
 };
 
-export interface PinCaller extends PinViewer {
-  /** Holds `drawing_pin:edit` somewhere; what it may change is still its own company's. */
-  readonly mayEdit: boolean;
-}
+export type PinCaller = PinViewer;
 
 export interface PinServiceDependencies {
   readonly sources: PinSources;
@@ -45,11 +45,6 @@ export interface PinServiceDependencies {
   readonly sizes: SheetSizes;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly cursors: CursorSigner;
-}
-
-/** A pin with the record the caller may read. */
-interface Shown extends PlacedPin {
-  readonly record: PinnedRecord;
 }
 
 /**
@@ -66,14 +61,19 @@ export class PinService {
     drawingId: string,
     revisionId: string,
     query: ListSheetPinsQuery,
-  ): Promise<PinPage> {
+  ): Promise<SheetPinPage> {
     await this.heldRevision(tx, drawingId, revisionId);
     const rows = await repository.onRevision(tx, revisionId);
     const includeClosed = query.includeClosed === 'true';
     const shown = (await this.readable(tx, caller, rows)).filter(
       ({ record }) => includeClosed || !record.closed,
     );
-    return this.page(tx, caller, shown, query, { revisionId, includeClosed: query.includeClosed });
+    const page = await this.page(tx, caller, shown, query, {
+      revisionId,
+      includeClosed: query.includeClosed,
+    });
+    const { mayAdd } = await pinRights(tx, caller, drawingId);
+    return { ...page, mayAdd };
   }
 
   async ofRecord(
@@ -125,7 +125,8 @@ export class PinService {
       placedBy: userId,
     });
     await this.note(tx, caller, 'drawing_pin.placed', pin.id, { drawingId });
-    return this.view(caller, { pin, placement, record }, true);
+    const { mayChange } = await pinRights(tx, caller, drawingId);
+    return pinView({ pin, placement, record }, mayChange);
   }
 
   /** Moves a pin on the current revision, or confirms a place that waited for a person. */
@@ -162,7 +163,8 @@ export class PinService {
     });
     const changed = await repository.touchPin(tx, pin);
     await this.note(tx, caller, 'drawing_pin.moved', pinId, { drawingId });
-    return this.view(caller, { pin: changed, placement, record }, true);
+    // The guard of this route asked the same question.
+    return pinView({ pin: changed, placement, record }, true);
   }
 
   async remove(
@@ -282,13 +284,17 @@ export class PinService {
     const items = rest.slice(0, query.limit);
     const last = items.at(-1);
     const data: Pin[] = [];
+    // A record's pins lie on several drawings; each drawing is asked about once.
+    const rights = new Map<string, PinRights>();
     for (const row of items) {
-      const { subjectType, subjectId, ownerOrgId } = row.pin;
+      const { subjectType, subjectId, ownerOrgId, drawingId } = row.pin;
+      const onDrawing = rights.get(drawingId) ?? (await pinRights(tx, caller, drawingId));
+      rights.set(drawingId, onDrawing);
       const mayChange =
-        caller.mayEdit &&
+        onDrawing.mayChange &&
         ownerOrgId === caller.principal.orgId &&
         ((await this.source(subjectType)?.mayPin(tx, caller, subjectId)) ?? false);
-      data.push(this.view(caller, row, mayChange));
+      data.push(pinView(row, mayChange));
     }
     return {
       data,
@@ -299,21 +305,6 @@ export class PinService {
             ? this.deps.cursors.encode(PIN_CURSOR, scope, { after: keyOf(last) })
             : null,
       },
-    };
-  }
-
-  private view(caller: PinCaller, { pin, placement, record }: Shown, mayChange: boolean): Pin {
-    return {
-      id: pin.id,
-      drawingId: pin.drawingId,
-      revisionId: placement.revisionId,
-      page: placement.pageNo,
-      x: placement.x,
-      y: placement.y,
-      status: placement.status,
-      record: { type: pin.subjectType, id: pin.subjectId, ...record },
-      mayChange: mayChange && caller.mayEdit,
-      rowVersion: pin.rowVersion,
     };
   }
 
