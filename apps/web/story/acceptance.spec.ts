@@ -7,6 +7,9 @@ import {
   type Response,
 } from '@playwright/test';
 import english from '../src/locales/en/common.json' with { type: 'json' };
+import dashboard from '../src/locales/en/dashboard.json' with { type: 'json' };
+import errors from '../src/locales/en/errors.json' with { type: 'json' };
+import meetings from '../src/locales/en/meetings.json' with { type: 'json' };
 import {
   childListsOf,
   expand,
@@ -20,15 +23,27 @@ import { CONTRACTS, NAMES, SEES, type Name } from './contract-money';
 
 // The acceptance run (M01-5, demo design T-24 and T-26): every person signs in and opens every page
 // of their navigation, then asks every read the API publishes, for every record anyone was answered.
-// No answer may fail, and none may hold an amount that is not its reader's (L-039, L-062). The
-// register walk has run before this and written the five contracts.
+// Each is answered their project and its contracts, no answer may fail, and no answer or page may
+// hold the amount of a contract that is not its reader's (L-039). The register walk has run before
+// this and written the five contracts. No payment claim is in the data, so nothing is said of one.
 
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const FIRST = '20000000-0000-4000-8000-000000000001';
 const SECOND = '20000000-0000-4000-8000-000000000002';
 const PROJECTS = [FIRST, SECOND];
 const SERVER_ERROR = 500;
+const OK = 200;
+const FORBIDDEN = 403;
 const TOO_MANY = 429;
+/** What the screens say to somebody they turn away. A page in the menu is one its reader may open. */
+const REFUSALS = [
+  errors.code.NO_ACCESS,
+  errors.code.NOT_FOUND,
+  errors.status['404'],
+  meetings.noAccessTitle,
+  dashboard.updates.forbiddenTitle,
+  dashboard.work.forbiddenTitle,
+];
 /** The product limits requests per minute (ADR-0011 D11), and this walk is quicker than a person. */
 const ATTEMPTS = 3;
 
@@ -152,6 +167,33 @@ async function walk(page: Page, person: Person): Promise<Walk> {
   return found;
 }
 
+/** A page as its reader sees it: no error, no refusal, and no amount that is not theirs. */
+async function check(page: Page, person: Person, link: string): Promise<void> {
+  await open(page, link);
+  await expect(page.getByRole('heading', { level: 1 }), link).toBeVisible();
+  await expect.soft(page.getByRole('alert'), `${link} shows an error`).toHaveCount(0);
+  await expect
+    .soft(page.getByRole('heading', { name: english.notFound.title }), `${link} leads nowhere`)
+    .toHaveCount(0);
+  const text = await page.locator('body').innerText();
+  for (const refusal of REFUSALS) {
+    expect.soft(text, `${link} turns ${person.login} away`).not.toContain(refusal);
+  }
+  expect.soft(tracesIn(text, forbidden(person)), `${link} shows an amount`).toEqual([]);
+}
+
+/** The contracts of the person's project: all five on the second, none on the first. */
+async function contractsOf(page: Page, { project }: Person) {
+  const answer = await read(page, `/api/v1/projects/${project}/contracts?limit=200`);
+  expect(answer.status(), 'the list of contracts').toBe(OK);
+  const { items } = (await answer.json()) as { items: { id: string; title: string }[] };
+  // A sixth contract fails here, and is not left unasked by a walk that opens five of a list.
+  expect(items.map((item) => item.title).sort()).toEqual(
+    (project === SECOND ? NAMES.map((name) => CONTRACTS[name].title) : []).sort(),
+  );
+  return items;
+}
+
 // Every person opens every page and asks every read, with the pauses the limit asks for.
 test.describe.configure({ mode: 'serial', timeout: 15 * 60_000 });
 
@@ -167,6 +209,26 @@ test('every_record_anybody_is_answered_is_known', async ({ browser }) => {
 });
 
 for (const person of PEOPLE) {
+  // Without this a person who is refused everything passes the walk: a refusal holds no amount.
+  test(`is_answered_their_project_and_its_contracts: ${person.login}`, async ({ browser }) => {
+    const page = await signIn(browser, person);
+    const project = await read(page, `/api/v1/projects/${person.project}`);
+    expect(project.status(), 'their project').toBe(OK);
+    const items = await contractsOf(page, person);
+    for (const name of person.project === SECOND ? NAMES : []) {
+      const id = items.find((item) => item.title === CONTRACTS[name].title)?.id ?? '';
+      const sees = person.sees.includes(name);
+      const address = `/api/v1/projects/${person.project}/contracts/${id}/commercial`;
+      const value = await read(page, address);
+      expect(value.status(), `the value of ${name}`).toBe(sees ? OK : FORBIDDEN);
+      // The screen of the contract: its reader sees the amount there, nobody else does.
+      await check(page, person, `/projects/${person.project}/contracts/${id}`);
+      if (sees) {
+        await expect(page.getByText(CONTRACTS[name].sum.toLocaleString('en-US'))).toBeVisible();
+      }
+    }
+  });
+
   test(`opens_every_page_of_their_navigation: ${person.login}`, async ({ browser }) => {
     const page = await signIn(browser, person);
     const faults: string[] = [];
@@ -187,12 +249,7 @@ for (const person of PEOPLE) {
     process.stdout.write(`${person.login}: ${links.length} pages in the menu\n`);
 
     for (const link of [`/projects/${person.project}`, ...links]) {
-      await open(page, link);
-      await expect(page.getByRole('heading', { level: 1 }), link).toBeVisible();
-      await expect.soft(page.getByRole('alert'), `${link} shows an error`).toHaveCount(0);
-      await expect
-        .soft(page.getByRole('heading', { name: english.notFound.title }), `${link} leads nowhere`)
-        .toHaveCount(0);
+      await check(page, person, link);
     }
     expect(faults).toEqual([]);
   });

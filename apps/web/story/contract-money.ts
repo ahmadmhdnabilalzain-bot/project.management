@@ -14,7 +14,7 @@ export const CONTRACTS = {
 export type Name = keyof typeof CONTRACTS;
 export const NAMES = Object.keys(CONTRACTS) as Name[];
 
-/** Who is sent which amount (RULINGS §14, L-062): both contracting parties, with the right. */
+/** Who is sent which amount (RULINGS §14): both contracting parties, with the right. */
 export const SEES: Readonly<Record<Party, readonly Name[]>> = {
   client: ['main', 'services', 'lead'],
   // The consultancy is the consultant's own, and still no consultant role reads an amount in R1.
