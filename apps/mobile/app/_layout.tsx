@@ -3,6 +3,7 @@ import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { Redirect, Stack, usePathname } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SIGNED_IN_SCREENS } from '../src/core/routes';
 import { AppProvider, useApp } from '../src/state/app';
 import { LanguageProvider } from '../src/state/language';
 import { useSync } from '../src/state/use-sync';
@@ -47,7 +48,13 @@ function Screens() {
           contentStyle: { backgroundColor: palette.canvas },
           title: '',
         }}
-      />
+      >
+        <Stack.Protected guard={phase === 'ready'}>
+          {SIGNED_IN_SCREENS.map((name) => (
+            <Stack.Screen key={name} name={name} />
+          ))}
+        </Stack.Protected>
+      </Stack>
       {away === null ? null : <Redirect href={away} />}
     </>
   );
