@@ -135,7 +135,7 @@
     "importRefused": "Nothing was loaded. The rows to correct are listed below.",
     "empty": "Add at least one item before sending.",
     "noReview": "Only a bill of your main contract is sent for review.",
-    "noReviewer": "The other side has nobody who may review a bill. Ask the project administrator.",
+    "noReviewer": "Nobody can review this bill yet. The contract needs an engineer, and the engineer and the employer each need a person who may review it. Ask the project administrator.",
     "commentsOpen": "Answer every open comment before sending again.",
     "answerHasAmount": "Write no amount of money in this text."
   },
