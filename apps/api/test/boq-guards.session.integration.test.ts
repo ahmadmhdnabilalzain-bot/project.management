@@ -65,6 +65,11 @@ describe('another company that holds a grant on the bill', () => {
       body: file(HEAD, 'A2,x,m³,1,1,'),
     });
     expect(imported.statusCode).toBe(403);
+    // Nor does it change or send the bill: its role would, on a bill of its own.
+    const another = await boq.call(rival, 'POST', `${bill}/items`, { body: ITEM_INPUT });
+    expect(another.statusCode).toBe(403);
+    expect((await boq.call(rival, 'POST', `${bill}/submissions`)).statusCode).toBe(403);
+    expect((await boq.call(rival, 'POST', `${bill}/revisions`)).statusCode).toBe(403);
     expect(await ratesOf(id)).toEqual([RATE]);
   });
 });

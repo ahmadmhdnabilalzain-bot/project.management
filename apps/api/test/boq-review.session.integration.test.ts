@@ -88,7 +88,9 @@ describe('a bill that is sent', () => {
     const { id, bill, item } = await draftBill();
     const { who } = boq;
 
-    const sent = (await boq.ok(who.commercial, 'POST', `${bill}/submissions`)).json<BoqBillDetail>();
+    const sent = (
+      await boq.ok(who.commercial, 'POST', `${bill}/submissions`)
+    ).json<BoqBillDetail>();
 
     expect(sent.status).toBe('submitted');
     expect(sent.actions).not.toContain('edit');
