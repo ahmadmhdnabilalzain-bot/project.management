@@ -145,6 +145,15 @@ describe("a project's dashboard", () => {
     expect(await court.findByText('Nothing is waiting')).toBeVisible();
   });
 
+  it('says there is no dashboard for a role that is refused, with nothing to try again', async () => {
+    const fake = story();
+    fake.failures['getDefaultDashboard'] = refusal(403, 'FORBIDDEN', 'getDefaultDashboard');
+    await open(fake);
+
+    expect(await screen.findByText('You have no dashboard on this project')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
   it('says so when the page itself cannot be read', async () => {
     const fake = story();
     fake.failures['getDefaultDashboard'] = refusal(500, 'INTERNAL', 'getDefaultDashboard');

@@ -63,7 +63,15 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
 
   if (!list) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (list.items.length === 0) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+    return (
+      <WidgetFrame
+        title={title}
+        status="empty"
+        emptyTitle={t(empty)}
+        onRetry={card.retry}
+        {...card.failedRefresh}
+      />
+    );
   }
 
   return (
