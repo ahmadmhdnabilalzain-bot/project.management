@@ -61,8 +61,7 @@ const requested = async (): Promise<string> => {
 const withdraw = (id: string) =>
   ok<TocDetail>(200, who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
 
-const dateIt = async (person: Person, id: string) =>
-  expect((await dated(person, await get(person, id), TODAY)).statusCode).toBe(200);
+const dateIt = async (person: Person, id: string) => { expect((await dated(person, await get(person, id), TODAY)).statusCode).toBe(200); };
 
 const setStatus = (person: Person, status: 'active' | 'removed') =>
   run(`update participants set status = $2 where id = $1`, [person.participantId, status]);
@@ -131,6 +130,28 @@ describe('who inspects', () => {
     expect((await withdraw(next)).status).toBe('withdrawn');
   });
 
+  it('stops the lead design manager once a supervision consultant is appointed', async () => {
+    const id = await requested();
+    const opened = await get(who.lead, id);
+    expect(opened.step?.stepKey).toBe('inspect');
+    const supervision = await supervisionConsultant();
+
+    expect((await get(who.lead, id)).step).toBeNull();
+    const attempt = await call(
+      who.lead,
+      'POST',
+      `${BASE}/workflow/steps/${opened.step?.stepId ?? ''}/decisions`,
+      {
+        body: { outcome: 'revise_and_resubmit', comment: 'Mine.' },
+        version: opened.step?.rowVersion ?? 0,
+      },
+    );
+    expect(attempt.json(), attempt.body).toMatchObject({ code: 'FORBIDDEN' });
+
+    await setStatus(supervision.engineer, 'removed');
+    await withdraw(id);
+  });
+
   it('records no decision of a company that joined the contractor’s side', async () => {
     const id = await requested();
 
@@ -196,10 +217,17 @@ describe('a second round', () => {
   it('keeps what was attested once the works are taken over', async () => {
     await refused(
       422,
-      'CLOSEOUT_WORKS_TAKEN_OVER',
+      'HANDOVER_ATTESTATION_FINAL',
       who.director,
       'POST',
       `${BASE}/handover-attestations/${attestationId}/revoke`,
     );
+    const list = await ok<{ mayAttest: boolean }>(
+      200,
+      who.director,
+      'GET',
+      `${BASE}/handover-attestations`,
+    );
+    expect(list.mayAttest).toBe(false);
   });
 });

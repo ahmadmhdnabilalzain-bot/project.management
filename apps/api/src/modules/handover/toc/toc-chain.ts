@@ -20,6 +20,11 @@ export const TOC_STEPS = {
 } as const;
 export type TocStepKey = (typeof TOC_STEPS)[keyof typeof TOC_STEPS];
 
+/** The steps the consultant takes; the issuer takes the others. */
+export function isConsultantStep(key: string): boolean {
+  return key === TOC_STEPS.inspect || key === TOC_STEPS.recommend;
+}
+
 const decisions = (permission: string) => [
   { outcome: 'approved', permission },
   { outcome: 'revise_and_resubmit', permission },
