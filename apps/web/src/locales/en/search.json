@@ -14,6 +14,8 @@
   "allKinds": "All",
   "showAll": "Show all {{count}}",
   "firstShown": "The first {{count}} are shown. Add a word to narrow the search.",
+  "partly": "Holds only some of the words",
+  "noneWhole": "No record holds all the words. These hold some of them.",
   "noRef": "No number yet",
   "updated": "Changed {{when}}",
   "kind": {

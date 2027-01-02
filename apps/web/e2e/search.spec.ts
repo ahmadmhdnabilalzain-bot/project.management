@@ -43,6 +43,7 @@ const FOUND: SearchResponse = {
       items: [
         hit('0a001', 'RFI-MT1-0007', 'Waterproofing at the podium expansion joint'),
         hit('0a002', null, 'Termination height of the waterproofing upstand at the planters'),
+        { ...hit('0a003', 'RFI-MT1-0002', 'Drain outlets on the podium slab'), partial: true },
       ],
     },
     {
@@ -75,9 +76,12 @@ for (const width of WIDTHS) {
     const rfis = page.getByRole('region', { name: /Requests for information/ });
     await expect(rfis.getByRole('link', { name: 'Show all 7' })).toBeVisible();
     await expect(rfis.locator('mark').first()).toHaveText('waterproofing');
+    await expect(rfis.getByRole('heading', { name: 'Holds only some of the words' })).toBeVisible();
     expect(await outsideTheViewport(page)).toEqual([]);
     expect(await seriousViolations(page)).toEqual([]);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/search-en-${String(width)}.png` });
+    if (SHOTS) {
+      await page.screenshot({ path: `${SHOTS}/search-en-${String(width)}.png`, fullPage: true });
+    }
 
     await switchToArabic(page);
     await expect(page.getByRole('heading', { level: 1, name: 'البحث' })).toBeVisible();
@@ -86,6 +90,8 @@ for (const width of WIDTHS) {
     );
     expect(await outsideTheViewport(page)).toEqual([]);
     expect(await seriousViolations(page)).toEqual([]);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/search-ar-${String(width)}.png` });
+    if (SHOTS) {
+      await page.screenshot({ path: `${SHOTS}/search-ar-${String(width)}.png`, fullPage: true });
+    }
   });
 }

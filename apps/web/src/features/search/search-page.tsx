@@ -44,12 +44,14 @@ export function SearchPage() {
             <div role="status" aria-label={t('searching')}>
               <Skeleton className="h-40" />
             </div>
-          ) : results.data.total === 0 ? (
+          ) : results.data.groups.length === 0 ? (
             <EmptyState headingLevel={2} title={t('noneTitle')} description={t('noneBody')} />
           ) : (
             <>
               <p role="status" className="text-sm text-text-muted">
-                {t('count', { count: results.data.total })}
+                {results.data.total > 0
+                  ? t('count', { count: results.data.total })
+                  : t('noneWhole')}
               </p>
               {results.data.groups.map((group) => (
                 <ResultGroup
@@ -99,9 +101,7 @@ function SearchBox({ view, onSame }: { readonly view: SearchView; readonly onSam
         }}
         className="min-w-0 flex-1 basis-64"
       />
-      <Button type="submit">
-        {t('submit')}
-      </Button>
+      <Button type="submit">{t('submit')}</Button>
     </form>
   );
 }

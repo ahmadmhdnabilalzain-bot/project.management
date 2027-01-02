@@ -10,6 +10,7 @@ import { renderApp } from '../../test/render-app';
 
 const PAGE = `/projects/${TEST_PROJECT.projectId}/search`;
 const ID = '00000000-0000-4000-8000-000000000001';
+const OTHER_ID = '00000000-0000-4000-8000-000000000002';
 
 const hit = (over: Partial<SearchResponse['groups'][number]['items'][number]> = {}) => ({
   id: ID,
@@ -114,6 +115,44 @@ describe('search', () => {
     await open(`${PAGE}?q=zinc`, { total: 0, groups: [] });
 
     expect(await screen.findByText('Nothing found')).toBeInTheDocument();
+  });
+
+  it('lists_partial_matches_apart_and_leaves_them_out_of_the_count', async () => {
+    await open(`${PAGE}?q=zinc%20membrane`, {
+      total: 1,
+      groups: [
+        {
+          kind: 'rfi',
+          total: 1,
+          items: [hit(), hit({ id: OTHER_ID, ref: 'RFI-MT1-0002', partial: true })],
+        },
+      ],
+    });
+
+    const rfis = await screen.findByRole('region', { name: 'Requests for information (1)' });
+    const [whole, partly] = within(rfis).getAllByRole('list');
+    if (!whole || !partly) throw new Error('Two lists are expected.');
+    expect(within(whole).getByRole('link', { name: /RFI-MT1-0001/ })).toBeInTheDocument();
+    expect(within(whole).queryByRole('link', { name: /RFI-MT1-0002/ })).not.toBeInTheDocument();
+    expect(within(partly).getByRole('link', { name: /RFI-MT1-0002/ })).toBeInTheDocument();
+    const heading = within(rfis).getByRole('heading', { name: 'Holds only some of the words' });
+    expect(partly.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(screen.queryByRole('link', { name: /Show all/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('1 result');
+  });
+
+  it('shows_partial_matches_where_no_record_holds_every_word', async () => {
+    await open(`${PAGE}?q=zinc%20membrane`, {
+      total: 0,
+      groups: [{ kind: 'rfi', total: 0, items: [hit({ partial: true })] }],
+    });
+
+    const rfis = await screen.findByRole('region', { name: 'Requests for information' });
+    expect(within(rfis).getByRole('link', { name: /RFI-MT1-0001/ })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing found')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No record holds all the words. These hold some of them.',
+    );
   });
 
   it('keeps_a_number_typed_in_the_address_as_words', async () => {
