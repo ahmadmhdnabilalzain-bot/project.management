@@ -967,6 +967,7 @@
     "errorTitle": "The sample could not be loaded",
     "choose": "Choose",
     "material": "Material",
+    "placeGone": "{{place}} (no longer available)",
     "listSeparator": ", ",
     "locationsTruncated": "The project holds more places than are listed here.",
     "formError": {

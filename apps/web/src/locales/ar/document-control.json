@@ -1035,6 +1035,7 @@
     "errorTitle": "تعذر تحميل العينة",
     "choose": "اختر",
     "material": "المادة",
+    "placeGone": "{{place}} (لم يعد متاحًا)",
     "listSeparator": "، ",
     "locationsTruncated": "في المشروع مواقع أكثر من المعروضة هنا.",
     "formError": {
