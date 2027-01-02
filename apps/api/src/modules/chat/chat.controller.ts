@@ -28,11 +28,7 @@ import {
   postMessageRequestSchema,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import {
-  getRequestPrincipal,
-  getRequestScope,
-  RequirePermission,
-} from '../../platform/authz/index.js';
+import { RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/row-version.js';
 import { Database } from '../../platform/database/database.js';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
@@ -45,10 +41,10 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
 import { ChatCommands } from './chat.commands.js';
 import { ChatConversations } from './chat.conversations.js';
 import { asChatAnswer } from './chat.database-errors.js';
-import { chatForbidden, ChatRateLimitedError } from './chat.errors.js';
 import { ChatMessages } from './chat.messages.js';
 import type { ChatViewer } from './chat.model.js';
 import { chatResource } from './chat.resource.js';
+import { asViewer, limited, viewerOf } from './chat.viewer.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
 const CONVERSATIONS = instantList('chat-conversations', 'activity desc,id asc');
@@ -85,13 +81,13 @@ export class ChatController {
     @Query(new ZodValidationPipe(listConversationsQuerySchema)) query: ListConversationsQuery,
   ): Promise<ChatConversationListResponse> {
     // Bound to the tenant, the project and the person: another's cursor is refused.
-    const viewer = this.viewer(request, projectId);
+    const viewer = viewerOf(request, projectId);
     const scope = listScope(viewer.tenantId, { ...query, projectId, userId: viewer.userId });
     const after =
       query.cursor === undefined
         ? undefined
         : this.cursors.decode(CONVERSATIONS, scope, query.cursor);
-    const page = await this.database.withScope(viewer.scope, (tx) =>
+    const page = await asViewer(this.database, viewer, (tx) =>
       this.conversations.list(tx, viewer, { limit: query.limit, after }),
     );
     return {
@@ -148,14 +144,14 @@ export class ChatController {
     @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
     @Body(new ZodValidationPipe(postMessageRequestSchema)) body: PostMessageRequest,
   ): Promise<ChatMessage> {
-    const viewer = this.viewer(request, projectId);
+    const viewer = viewerOf(request, projectId);
     const result = await limited(reply, () =>
       asChatAnswer(() => this.commands.post(viewer, conversationId, body, key)),
     );
     reply.status(result.status);
     void reply.headers(result.headers);
     // Read again, as a repeat of the key must: the message as it is now, for a member.
-    const message = await this.database.withScope(viewer.scope, (tx) =>
+    const message = await asViewer(this.database, viewer, (tx) =>
       this.messages.get(tx, result.messageId),
     );
     return this.tagged(reply, message);
@@ -218,50 +214,12 @@ export class ChatController {
     return message;
   }
 
-  /**
-   * The caller on this project. A person whose seat is on another project, or who has none, has
-   * no scope here and is refused.
-   */
-  private viewer(request: FastifyRequest, projectId: string): ChatViewer {
-    const principal = getRequestPrincipal(request);
-    const scope = getRequestScope(request);
-    if (
-      principal === undefined ||
-      scope?.projectId !== projectId ||
-      scope.userId === undefined ||
-      scope.participantId === undefined
-    ) {
-      throw chatForbidden();
-    }
-    const { userId, participantId } = scope;
-    return {
-      principal,
-      tenantId: principal.tenantId,
-      projectId,
-      userId,
-      participantId,
-      scope,
-    };
-  }
-
   private scoped<T>(
     request: FastifyRequest,
     projectId: string,
     work: (tx: TenantTransaction, viewer: ChatViewer) => Promise<T>,
   ): Promise<T> {
-    const viewer = this.viewer(request, projectId);
-    return asChatAnswer(() => this.database.withScope(viewer.scope, (tx) => work(tx, viewer)));
-  }
-}
-
-/** Sends `Retry-After` with a refusal of the send limits. */
-async function limited<T>(reply: FastifyReply, work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof ChatRateLimitedError) {
-      void reply.header('retry-after', String(error.retryAfterSeconds));
-    }
-    throw error;
+    const viewer = viewerOf(request, projectId);
+    return asViewer(this.database, viewer, (tx) => work(tx, viewer));
   }
 }

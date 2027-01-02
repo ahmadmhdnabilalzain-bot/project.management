@@ -61,6 +61,12 @@ import {
   toContactSealing,
   toMailServer,
 } from './mail-config.js';
+import {
+  checkIdentityAdminEnv,
+  type IdentityAdminConfig,
+  identityAdminEnvShape,
+  toIdentityAdmin,
+} from './identity-admin-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
@@ -179,6 +185,9 @@ const workerShape = {
   DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   /** The interpreter that has `cad-converter/requirements.txt` installed. */
   DRAWING_CONVERTER_PYTHON: z.string().startsWith('/').default('/opt/pm-cad/bin/python'),
+  /** Scanned pages of uploaded files are read for search, on this server, in Arabic and English. */
+  DOCUMENT_OCR_ENABLED: z.enum(['true', 'false']).default('false'),
+  TESSERACT_PATH: z.string().startsWith('/').default('/usr/bin/tesseract'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** The API's scanner settings: the worker scans again what waits. */
   ...scannerEnvShape,
@@ -186,6 +195,7 @@ const workerShape = {
   ...auditEnvShape,
   ...contactSealingEnvShape,
   ...mailServerEnvShape,
+  ...identityAdminEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -259,6 +269,7 @@ const relaySchema = z.object(relayShape).superRefine((env, context) => {
 
 const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkCommon(env, context);
+  checkIdentityAdminEnv(env, effectiveProfile(env) === 'production', context);
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkWorkerStorage(
     env,
@@ -345,6 +356,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly maxUploadBytes: number;
   /** The interpreter of the drawing converter; `null` while drawings are not converted. */
   readonly drawingConverterPython: string | null;
+  /** The program that reads scanned pages; `null` while scans are not read. */
+  readonly tesseractPath: string | null;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
@@ -354,6 +367,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly mail: MailServerConfig | null;
   /** Half-set mail settings, for the readiness of the worker; `null`: none. */
   readonly mailProblem: MailProblem | null;
+  /** The client that takes away a lost second factor; `null`: resets are off. */
+  readonly identityAdmin: IdentityAdminConfig | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -499,10 +514,12 @@ export function loadWorkerConfig(
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     drawingConverterPython:
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
+    tesseractPath: env.DOCUMENT_OCR_ENABLED === 'true' ? env.TESSERACT_PATH : null,
     workflowTimers: toWorkflowTimers(env),
     contactSealing: toContactSealing(env),
     mail: mailProblem === null ? toMailServer(env) : null,
     mailProblem,
+    identityAdmin: toIdentityAdmin(env),
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.

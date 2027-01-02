@@ -32,7 +32,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ct
   delay_event
   delivery
-  deviation
   dispute_matter
   dlc
   dlp
@@ -69,7 +68,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   margin
   material_check
   midday_schedule
-  milestone
   mobilisation
   mr
   my_work
@@ -89,7 +87,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   po
   portal_link
   pour
-  progress_report
   project_stage
   ptw
   qr_code
@@ -108,7 +105,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   site_certified_item
   site_stock
   soil_investigation
-  stamp
   stock
   subcontract
   subcontract_payment

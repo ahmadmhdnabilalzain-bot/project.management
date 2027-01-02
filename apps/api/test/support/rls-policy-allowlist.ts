@@ -240,6 +240,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.assistant_conversations.purge_read': {
+    roles: ['pm_assistant_purge'],
+    command: 'SELECT',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function reaches the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
+  'public.assistant_conversations.purge_delete': {
+    roles: ['pm_assistant_purge'],
+    command: 'DELETE',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function deletes within the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',
@@ -515,6 +527,23 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'UPDATE',
     reason:
       'ADR-0005 Amendment 10: the trigger that closes a channel its last person left writes its state as pm_chat; those two columns, tenant and project of the transaction. Mutation-tested in chat-channel-admins.integration.test.ts.',
+  },
+  'public.chat_company_window.chat_company_window_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0020 D4, ruling R10: the history policy of the messages and the window trigger read as pm_chat, in the tenant and project of the transaction. Mutation-tested in chat-history.session.integration.test.ts.',
+  },
+  'public.chat_company_window.chat_company_window_pm_chat_insert': {
+    roles: ['pm_chat'],
+    command: 'INSERT',
+    reason:
+      'ADR-0020 D4: the trigger opens a window as pm_chat; tenant and project of the transaction. No runtime role writes the table.',
+  },
+  'public.chat_company_window.chat_company_window_pm_chat_update': {
+    roles: ['pm_chat'],
+    command: 'UPDATE',
+    reason: 'ADR-0020 D4: the trigger closes a window as pm_chat; its two end columns only.',
   },
   'public.participants.participants_pm_chat_read': {
     roles: ['pm_chat'],

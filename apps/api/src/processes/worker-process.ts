@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import type { DeferredFactorAdmin } from '../modules/tenancy/second-factor/factor-admin.js';
+import { keycloakFactorAdmin } from '../modules/tenancy/second-factor/keycloak-factor-admin.js';
 import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
@@ -6,6 +8,7 @@ import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
+import { createPageRecognizer, recognitionProblem } from '../platform/documents/ocr/index.js';
 import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
@@ -101,6 +104,7 @@ export async function startWorkerProcess(
     database: deferred,
     documents,
     mail,
+    factors,
     confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
@@ -114,6 +118,8 @@ export async function startWorkerProcess(
     readonly documents?: DeferredDocumentJobs;
     /** Receives the mail server and the sealing key, when this process has both. */
     readonly mail?: DeferredMail;
+    /** Receives the identity provider's client, when this process is given one. */
+    readonly factors?: DeferredFactorAdmin;
     /** Tests only say what this server can confine. */
     readonly confinement?: () => Promise<string | null>;
   } = {},
@@ -140,6 +146,12 @@ export async function startWorkerProcess(
       }),
     );
   }
+  if (config.tesseractPath !== null) {
+    // Enabled and not there is a broken installation: the worker does not start without saying so.
+    const problem = await recognitionProblem(config.tesseractPath);
+    if (problem !== null) throw new Error(problem);
+    documents?.bindRecognizer(createPageRecognizer({ tesseractPath: config.tesseractPath }));
+  }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
   } else if (documents !== undefined && config.moduleSwitches.isEnabled('document-control')) {
@@ -154,6 +166,7 @@ export async function startWorkerProcess(
       addresses: new ContactAddresses(config.contactSealing),
     });
   }
+  if (config.identityAdmin !== null) factors?.bind(keycloakFactorAdmin(config.identityAdmin));
   const { mailProblem } = config;
   if (mailProblem !== null) {
     logger.error(

@@ -79,6 +79,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ExportService.own: the job of the person who asked, 404 for anyone else.',
   'ExportController.download':
     "ExportService.download: the person's own job, then the list's right again, then an audit line.",
+  'AuthorityController.saveProfile':
+    'AuthorityProfileService.save: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.refresh':
+    'AuthorityProfileService.refresh: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.patch':
+    "AuthorityRegisterService.patch: the host's administrator sets the obtainer; the host or the obtaining company (noc:edit) answers applicability; 403 without noc:view.",
+  'AuthorityController.requestWaiver':
+    "AuthorityWaiverService.request: the host's administrator or the obtaining company (noc:edit); 403 without noc:view.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -98,6 +106,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'DeviationService.withdraw: deviation:edit, and the company that raised it.',
   'DeviationController.supersede':
     'DeviationService.supersede: deviation:review; the database asks for a reviewer on the contract.',
+  'DeviationController.startAssessment':
+    'DeviationService.lock: deviation:review, and a consultant of the main contract.',
   'DeviationCostController.read':
     'DeviationCostService.read: the money side of the contract, deviation:view.',
   'DeviationCostController.put':
@@ -158,6 +168,13 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'CloseoutItemService.setApplicability: closeout:approve.',
   'CloseoutItemController.submit':
     'CloseoutSubmissionService.submit: closeout:submit, and only the providing company.',
+  'CloseoutItemController.requestWaiver':
+    'CloseoutExceptionService.requestWaiver: closeout:create; a contractor only for its own item.',
+  'CloseoutItemController.requestDueDate':
+    'CloseoutExceptionService.requestDueDate: closeout:submit, and only the providing company.',
+  'CloseoutItemController.reopen':
+    'CloseoutExceptionService.reopen: closeout:reopen, and nobody of the contractor side.',
+  'HandoverController.meter': 'HandoverMeterService.read: toc:view.',
   'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
   'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',
   'HandoverController.list': 'HandoverAttestationService.list: toc:view.',
@@ -454,6 +471,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.create',
   'DrawingController.createRevision',
   'DrawingController.issue',
+  'DrawingController.issueForConstruction',
   // What the add form offers: read with the right to add, so refused when adding is.
   'DrawingController.options',
   'DrawingController.publish',
@@ -489,9 +507,16 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'NcrController.withdraw',
   'NcrCostController.decide',
   'NcrCostController.decideWithoutContract',
+  // Checking a draft's files is a step of sending it.
+  'PrecheckController.run',
+  // The programme is a site record too.
+  'ProgrammeController.change',
+  'ProgrammeController.create',
+  'ProgrammeOwnerController.byClient',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  'ProgressReportController.freeze',
   // Requests for information are submissions too.
   'RfiController.answer',
   'RfiController.close',

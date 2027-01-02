@@ -24,8 +24,12 @@ export const TENANCY_RULES = {
   lastAdministrator: 'LAST_ADMINISTRATOR',
   unknownRole: 'UNKNOWN_ROLE',
   notAccepted: 'NOT_ACCEPTED',
+  hostCompanyStays: 'HOST_COMPANY_STAYS',
+  companySuspended: 'COMPANY_SUSPENDED',
+  lastClientCompany: 'LAST_CLIENT_COMPANY',
   openStepHeldAlone: 'OPEN_STEP_HELD_ALONE',
   projectCodeTaken: 'PROJECT_CODE_TAKEN',
+  secondFactorResetUnavailable: 'SECOND_FACTOR_RESET_UNAVAILABLE',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -51,7 +55,23 @@ const RULE_PROBLEMS = {
   },
   [TENANCY_RULES.ownRole]: { code: PROBLEM_CODES.ownRole, status: HTTP_FORBIDDEN },
   [TENANCY_RULES.projectCodeTaken]: { code: PROBLEM_CODES.projectCodeTaken, status: HTTP_CONFLICT },
+  [TENANCY_RULES.secondFactorResetUnavailable]: {
+    code: PROBLEM_CODES.secondFactorResetUnavailable,
+    status: HTTP_CONFLICT,
+  },
   [TENANCY_RULES.notAccepted]: { code: PROBLEM_CODES.notAccepted, status: HTTP_CONFLICT },
+  [TENANCY_RULES.companySuspended]: {
+    code: PROBLEM_CODES.companySuspended,
+    status: HTTP_CONFLICT,
+  },
+  [TENANCY_RULES.hostCompanyStays]: {
+    code: PROBLEM_CODES.hostCompanyStays,
+    status: HTTP_CONFLICT,
+  },
+  [TENANCY_RULES.lastClientCompany]: {
+    code: PROBLEM_CODES.lastClientCompany,
+    status: HTTP_CONFLICT,
+  },
   [TENANCY_RULES.duplicate]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.illegalTransition]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.participantNotActive]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },

@@ -35,6 +35,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_roster_definer` | owner of the function that counts the people deployed on a project | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_tender_party` | owner of the functions that write and read tender membership | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_chat` | owner of the functions that say who is a member of a conversation and who may be admitted | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_assistant_purge` | owner of the function that removes assistant conversations past their retention | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
 [`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD`, `PM_TIMER_PASSWORD` and `PM_AUDITOR_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
@@ -74,6 +75,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `objectStorage.documentCredentialsSecretRef` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | worker, for the document jobs |
 | `objectStorage.auditAnchorCredentialsSecretRef` | `AUDIT_ANCHOR_S3_ACCESS_KEY_ID`, `AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY` | worker, for the audit anchors; only with `auditAnchorBucket` |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
+| `identityAdmin.clientSecretRef` (optional) | `IDENTITY_ADMIN_CLIENT_SECRET` | worker only |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker, republish Job |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
 | `keyStore.caSecretRef` | `ca.crt` | API and key guard, as a file |

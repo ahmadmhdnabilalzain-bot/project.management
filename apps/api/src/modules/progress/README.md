@@ -42,11 +42,66 @@ was taken by the end of that day in Dubai, in the curve and in the overview alik
   certification, so a repeated or late event changes nothing.
 - The job `progress.series-reconcile` rebuilds every leaf each day. It builds missing rows (there is
   no backfill in the migration).
-- `PROGRESS_READMODEL_DRIFT` in the log: a row was wrong although the consumer had nothing left to
-  apply for it. It is repaired; find out how it was written wrong.
+- `PROGRESS_READMODEL_DRIFT` in the log: a row was wrong and the change behind it was over an hour
+  old, or there was none. It is repaired. It is a hint, not a proof of a fault: look at the
+  consumer's backlog and dead letters first, then at how the row was written.
 - `PROGRESS_RECONCILE_FAILED`: one leaf could not be rebuilt. The next run tries again.
 - A curve that lags a claim by more than a few seconds: look at the outbox and the dead letters of
   the consumer.
+
+## Milestones and the countdown
+
+`milestones/`: dated points of the project, kept by the main contractor, certified by the
+consultant, read by both and the client. No amount of money exists here. The kind `handover` is the
+one the countdown runs to; the count stops when it is certified (L-042). The forecast is the latest
+carry-forward finish of the linked activities, else the date typed in. A certified milestone does
+not change.
+
+## Delay alerts
+
+`alerts/`: the rules are pure functions in `@pm/progress` (`alerts.ts`); `evaluate-project.ts`
+applies them to one project and holds the project's advisory lock, so two evaluators queue.
+
+- **When:** on a claim, a certification, new weights or a locked baseline
+  (`progress.alert-evaluator` consumer), on a milestone change (same transaction), and every hour
+  from 06:00 to midnight in Dubai (`progress.alert-evaluation` job).
+- **Life:** one open row per rule and subject. It is raised or escalated with
+  `progress_alert.raised.v1`, and closes after two separate days without its condition with
+  `progress_alert.cleared.v1`.
+- **Who reads:** `alert-visibility.ts`, used by the list and the notifications alike. An activity's
+  alert follows the activity; a milestone's or the project's is for those who see every activity.
+- **Who is told:** `alert-audience.ts` (L-039), then filtered by the rule above.
+- **Dates of an activity:** the programme's start and finish; where the baseline holds only a curve,
+  the last day at nothing and the first day at the whole.
+- **Not built:** the two rules about logged delays (there is no delay record yet), per-project rule
+  settings, and the look-ahead list.
+
+Troubleshooting:
+
+- `PROGRESS_ALERTS_FAILED` in the log names the project; the next run tries again.
+- An alert that does not close: its condition still holds, or it has had one clean day only
+  (`clear_streak`, `last_clean_on`).
+- A person who is not told: check their seat can read the alert, then their role in
+  `alert-audience.ts`.
+
+## Frozen reports
+
+`reports/`: `POST .../progress-reports` seals one snapshot and one report per profile (design §5,
+slice M04-7a). `gather` reads one repeatable-read state of the database, `freeze` writes it in the
+idempotent transaction. The snapshot tables refuse every later change, for any role, and take no
+row after the freeze has committed.
+
+- The cut-off is taken after the first read: claims dated up to the data date and decisions up to
+  today. A record committed later is a late entry.
+- Tree and curve follow one rule: work claimed up to the data date, as certified when sealed. So
+  the sealed curve dates a certified value by the work, not by the decision as the live curve does,
+  and `certifiedAfterDataDate` names the activities certified later. Both are read from the ledger,
+  never from the stored series.
+- The hash is SHA-256 of the canonical JSON of the snapshot, in the order of `snapshot.ts`. The
+  stored rows give the same hash again; that is the check for a report that looks wrong.
+- Sealed sections: milestones and `certifiedAfterDataDate`. Daily-report, delay, look-ahead and open-item sections are
+  **absent**, and absent never means "none".
+- Review, certification, revisions and documents are not built (states: `Frozen` only).
 
 ## Demo seed
 

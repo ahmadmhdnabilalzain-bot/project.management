@@ -22,7 +22,7 @@ export class AttachmentRecordInvalidError extends DomainError {
 export class AttachmentContentTypeNotAllowedError extends DomainError {
   constructor(contentType: string) {
     super(
-      PROBLEM_CODES.unsupportedMediaType,
+      PROBLEM_CODES.attachmentTypeNotAccepted,
       415,
       `Files of type "${contentType}" are not accepted.`,
     );
@@ -67,6 +67,26 @@ export class AttachmentUploadContentMismatchError extends DomainError {
       PROBLEM_CODES.uploadContentMismatch,
       422,
       'The uploaded file does not match what was declared and was rejected.',
+    );
+  }
+}
+
+export class AttachmentMediaTooLongError extends DomainError {
+  constructor(maxSeconds: number) {
+    super(
+      PROBLEM_CODES.attachmentMediaTooLong,
+      422,
+      `The recording is longer than ${String(maxSeconds / 60)} minutes and was refused.`,
+    );
+  }
+}
+
+export class AttachmentMediaUnreadableError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.attachmentMediaUnreadable,
+      422,
+      'The recording cannot be checked and was refused. Send the file as the phone saved it.',
     );
   }
 }

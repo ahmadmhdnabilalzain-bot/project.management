@@ -167,4 +167,20 @@ describe('drawing register', () => {
     expect(await screen.findByText('مخطط دورات المياه للطابق الخامس')).toBeInTheDocument();
     expect(screen.getAllByText('12 ديسمبر 2026').length).toBeGreaterThan(0);
   });
+
+  it.each([
+    ['en', 'Issued for construction, no contract revision published yet', 'Current'],
+    ['ar', 'صدر للتنفيذ، ولم تُنشر مراجعة تعاقدية بعد', 'ساري'],
+  ] as const)(
+    'calls_no_preliminary_revision_current_while_a_contract_one_is_awaited (%s)',
+    async (language, sentence, current) => {
+      const awaited = drawing({ drawingType: 'ifc', contractRevisionPending: true });
+
+      await open({ pages: [[awaited]] }, PATH, language);
+
+      const row = await screen.findByRole('row', { name: /MT-AR-L05-202/ });
+      expect(row).toHaveTextContent(sentence);
+      expect(row).not.toHaveTextContent(current);
+    },
+  );
 });

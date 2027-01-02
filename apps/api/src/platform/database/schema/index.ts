@@ -5,6 +5,7 @@ export {
   aiFeatureSettings,
   aiProjectFeatureSettings,
 } from './assistant.js';
+export { assistantConversations, assistantTurns, REFUSED_TURN } from './assistant-conversations.js';
 export {
   ATTACHMENT_REFUSAL_REASONS,
   type AttachmentRefusalReason,
@@ -56,8 +57,12 @@ export {
   type VerificationStatus,
 } from './progress-ledger.js';
 export * from './progress-import.js';
+export * from './progress-milestones.js';
 export * from './progress-plan.js';
+export * from './progress-reports.js';
 export * from './progress-series.js';
+export * from './calendar.js';
+export * from './programme.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -96,15 +101,29 @@ export { idempotencyKey } from '../../idempotency/idempotency-key.schema.js';
 export { keyCanary, personDataKey } from '../../crypto/person-data-key.schema.js';
 export { signatureKey } from '../../../modules/signatures/signature-key.schema.js';
 export {
+  orgStampSignatories,
+  orgStamps,
+  orgStampVersions,
+} from '../../../modules/signatures/stamps/stamp.schema.js';
+export {
+  signatureChallenge,
+  signatureEvent,
+  signatureSupersession,
+  signedSubject,
   grtSignatureChallenge,
   grtSignatureEvent,
   grtSignatureSupersession,
   grtSignedSubject,
 } from '../../../modules/signatures/signature-evidence.schema.js';
-export { prvSignatureDetail } from '../../../modules/signatures/signature-detail.schema.js';
+export {
+  prvSignatureDetail,
+  prvWshSignatureDetail,
+} from '../../../modules/signatures/signature-detail.schema.js';
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtDocumentPages, grtTextJobs } from '../../documents/jobs/text-job.schema.js';
+export { grtOcrJobs } from '../../documents/jobs/ocr-job.schema.js';
 export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
@@ -112,6 +131,10 @@ export {
 } from '../../documents/jobs/document-render.schema.js';
 export * from '../../../modules/platform/workflow/persistence/schema/index.js';
 export { authorityRequirements } from '../../../modules/authority-approvals/authority-requirements.schema.js';
+export {
+  authorityDocuments,
+  authorityProjectProfiles,
+} from '../../../modules/authority-approvals/register/authority-documents.schema.js';
 export {
   notificationPreferences,
   notifications,
@@ -137,6 +160,11 @@ export {
   formVersionCounter,
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export {
+  formSubmissionDraftFiles,
+  formSubmissionRevisions,
+  formSubmissions,
+} from '../../../modules/forms/persistence/schema/form-submissions.schema.js';
 export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
@@ -152,6 +180,16 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
+export { specSections } from '../../../modules/document-control/spec-sections/spec-section.schema.js';
+export {
+  precheckSettings,
+  submittalPrecheckResults,
+} from '../../../modules/document-control/submittals/precheck/precheck.schema.js';
+export {
+  baselineSetItems,
+  baselineSets,
+} from '../../../modules/document-control/baselines/baseline.schema.js';
+export { reviewRoutingRules } from '../../../modules/document-control/submittals/routing/routing-rule.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
@@ -213,6 +251,7 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export { secondFactorResets } from '../../../modules/tenancy/second-factor/second-factor-reset.schema.js';
 export {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -242,12 +281,16 @@ export {
 export {
   deviation,
   deviationCommercial,
+  deviationOwnerRule,
 } from '../../../modules/variations/deviation/persistence/schema.js';
 export {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
+  closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';

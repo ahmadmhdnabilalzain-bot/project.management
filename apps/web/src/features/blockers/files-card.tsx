@@ -14,6 +14,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
 import { saveFile } from '../document-control/file-access';
+import { PlayRecording } from '../media/play-recording';
 import { useDownload, useFiles, useUpload } from './file-queries';
 import { useNames } from './names';
 import { BLOCKER_PERMISSIONS } from './permissions';
@@ -80,6 +81,7 @@ export function FilesCard({
                     {format.date(new Date(file.createdAt))}
                   </span>
                 </span>
+                <PlayRecording projectId={projectId} file={file} />
                 <span className="flex items-center gap-3">
                   <Badge tone={TONE[file.status]}>{t(`files.status.${file.status}`)}</Badge>
                   {file.status === 'clean' && (

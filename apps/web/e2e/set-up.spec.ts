@@ -64,6 +64,7 @@ const PARTICIPATION = {
   isHost: false,
   shortCode: 'EC',
   waitingFor: 'activation',
+  statusReason: null,
 };
 
 const SEAT = {
@@ -79,7 +80,11 @@ const SEAT = {
 /** As long as a trade licence may write it, with nowhere to break. */
 const LONG_NAME = 'Alphabetacontracting'.repeat(4);
 
-async function open(page: Page, companies: readonly (typeof GUEST)[] = [HOST, GUEST]) {
+async function open(
+  page: Page,
+  companies: readonly (typeof GUEST)[] = [HOST, GUEST],
+  participations: readonly object[] = [PARTICIPATION],
+) {
   await signIn(page, { companyPermissions: PERMISSIONS });
   await page.route(
     (url) => url.pathname.startsWith('/api/v1/companies'),
@@ -96,7 +101,7 @@ async function open(page: Page, companies: readonly (typeof GUEST)[] = [HOST, GU
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/members')) return route.fulfill({ json: page1([SEAT]) });
       return route.fulfill({
-        json: page1(path.endsWith('/participants') ? [PARTICIPATION] : [PROJECT_RECORD]),
+        json: page1(path.endsWith('/participants') ? participations : [PROJECT_RECORD]),
       });
     },
   );
@@ -215,6 +220,37 @@ for (const width of [390, 1440]) {
       await page.goto('/set-up/companies');
       await expect(page.getByRole('cell').getByRole('button')).toBeVisible();
       await shot(page, `no-companies-${at}`);
+    });
+  }
+}
+
+const SUSPENDED = {
+  ...PARTICIPATION,
+  participantId: '0190c7a1-0000-7000-8000-0000000000e9',
+  partyType: 'enabling_contractor',
+  status: 'suspended',
+  waitingFor: null,
+  statusReason: `Insurance lapsed on 1 January ${LONG_NAME}`,
+};
+const ACTIVE = { ...PARTICIPATION, status: 'active', waitingFor: null };
+
+for (const width of [834, 1440]) {
+  for (const language of ['en', 'ar'] as const) {
+    test(`suspending a company at ${String(width)} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await open(page, [HOST, GUEST], [ACTIVE, SUSPENDED]);
+      await page.goto(`/set-up/projects/${PROJECT_RECORD.id}`);
+      if (language === 'ar') await switchToArabic(page);
+      await expect(page.getByText(/Insurance lapsed/)).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      await shot(page, `standing-${String(width)}-${language}`);
+
+      await page.getByRole('button', { name: /^(Suspend|إيقاف) / }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(page.getByLabel(/Reason|السبب/)).toBeFocused();
+      expect(await seriousViolations(page)).toEqual([]);
+      await shot(page, `suspend-${String(width)}-${language}`);
     });
   }
 }

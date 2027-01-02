@@ -13,7 +13,7 @@ import {
   createDocumentTypeSchema,
   type DocumentTypeListResponse,
   type DocumentTypeResponse,
-  idParamSchema,
+  staffDocumentIdParamSchema,
   type ListDocumentTypesQuery,
   listDocumentTypesQuerySchema,
   type ListStaffRolesQuery,
@@ -21,7 +21,7 @@ import {
   type PatchDocumentType,
   patchDocumentTypeSchema,
   type StaffRoleListResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { readReference } from './staff-documents.resources.js';
 import { StaffRoleService } from './staff-role.service.js';
 import {
@@ -29,7 +29,7 @@ import {
   listDocumentTypesRoute,
   listStaffRolesRoute,
   patchDocumentTypeRoute,
-} from './staff-documents.routes.js';
+} from '@pm/contracts';
 
 /** HTTP transport for the document types and staff roles. */
 @Controller()
@@ -75,7 +75,8 @@ export class ComplianceCatalogueController {
   async updateType(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-    @Param('documentTypeId', new ZodValidationPipe(idParamSchema)) documentTypeId: string,
+    @Param('documentTypeId', new ZodValidationPipe(staffDocumentIdParamSchema))
+    documentTypeId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Body(new ZodValidationPipe(patchDocumentTypeSchema)) body: PatchDocumentType,
   ): Promise<DocumentTypeResponse> {
@@ -89,8 +90,9 @@ export class ComplianceCatalogueController {
     return updated;
   }
 
+  // The names of the jobs. Whoever keeps people's papers picks one, the matrix or not.
   @Route(listStaffRolesRoute)
-  @RequireReference('document_requirement:view')
+  @RequireReference('document_type:view', { throughRole: true })
   async listRoles(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

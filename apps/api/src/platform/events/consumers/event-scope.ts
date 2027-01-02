@@ -39,9 +39,13 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // Tenant-wide reference data: ids of a matrix row, no project.
   'compliance.requirement_changed.v1': 'TEN',
   'baseline_programme.locked.v1': 'WSH',
+  'progress_alert.cleared.v1': 'WSH',
+  'progress_alert.raised.v1': 'WSH',
+  'progress_alert_run.recorded.v1': 'WSH',
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',
+  'authority_requirement.removed_from_gate.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
   'ncr.issued.v1': 'WSH',
   'ncr.closed.v1': 'WSH',
@@ -59,10 +63,14 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'rfi.changed.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
+  'document.text_requested.v1': 'GRT',
+  'document.ocr_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
   'company.invitation_renewed.v1': 'TEN',
+  'second_factor_reset.requested.v1': 'TEN',
+  'second_factor_reset.removed.v1': 'TEN',
   'drawing.revision_shared.v1': 'GRT',
   'document.drawing_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',
@@ -74,6 +82,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
+  'participant.suspended.v1': 'WSH',
+  'participant.reinstated.v1': 'WSH',
   // Payment claims are reached by record grants. Neither carries an amount.
   'payment_claim.reminder_due.v1': 'GRT',
   'payment_claim.stepped.v1': 'GRT',

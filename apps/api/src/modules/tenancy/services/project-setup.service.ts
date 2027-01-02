@@ -6,12 +6,7 @@
  * own company's other people, and sees their own company only.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  PROBLEM_CODES,
-  partyClassOf,
-  type PartyType,
-  projectSeatRemovedByHostV1,
-} from '@pm/contracts';
+import { partyClassOf, type PartyType, projectSeatRemovedByHostV1 } from '@pm/contracts';
 import { isMoneyRole, ROLE_IDS, roleConditions, type RoleId } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -49,7 +44,15 @@ import type {
   SeatList,
 } from '@pm/contracts';
 import type { ListQuery } from '@pm/contracts';
-import { cursorList, lockMembers, type PeopleActor, readPage, refused } from './company-access.js';
+import {
+  cursorList,
+  lockMembers,
+  type PeopleActor,
+  readPage,
+  refused,
+  requireHostAdmin,
+} from './company-access.js';
+import { toParticipation } from './participation.js';
 import { OpenReviewSteps } from './open-review-steps.js';
 import { ParticipantService } from './participant.service.js';
 import { openRoles, ProjectMemberService } from './project-member.service.js';
@@ -68,21 +71,6 @@ const toProject = (row: ProjectRow): Project => ({
   stage: row.stage,
 });
 
-const toParticipation = (
-  row: ParticipantRow,
-  waitingFor: Participation['waitingFor'],
-): Participation => ({
-  waitingFor,
-  participantId: row.id,
-  organisationId: row.organisationId,
-  organisationName: row.organisationName,
-  organisationNameAr: row.organisationNameAr,
-  partyType: row.partyType as Participation['partyType'],
-  status: row.status as Participation['status'],
-  isHost: row.isHost,
-  shortCode: row.shortCode,
-});
-
 /** A guest company's administrator sees and changes their own company's rows, and no other. */
 function requireOwnCompany(actor: PeopleActor, organisationId: string, what: string): void {
   if (!actor.isHostCompany && organisationId !== actor.orgId) throw new TenancyNotFoundError(what);
@@ -99,16 +87,6 @@ type SeatAct = 'seat' | 'unseat' | 'give' | 'take';
 
 /** A key that is no seat role is refused later, by the assignment itself. */
 const opensMoney = (roleKey: string): boolean => isRole(roleKey) && isMoneyRole(roleKey);
-
-function requireHostAdmin(actor: PeopleActor): void {
-  if (!actor.isHostAdmin) {
-    throw new DomainError(
-      PROBLEM_CODES.forbidden,
-      403,
-      "Only the host's administrator sets a project up.",
-    );
-  }
-}
 
 @Injectable()
 export class ProjectSetupService {

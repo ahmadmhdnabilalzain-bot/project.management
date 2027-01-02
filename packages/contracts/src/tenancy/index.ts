@@ -278,6 +278,7 @@ export type Participant = z.infer<typeof participantSchema>;
 export const PARTICIPANT_TRANSITIONS = {
   accept: { from: ['invited'], to: 'active' },
   suspend: { from: ['active'], to: 'suspended' },
+  reinstate: { from: ['suspended'], to: 'active' },
   remove: { from: ['invited', 'active', 'suspended'], to: 'removed' },
 } as const satisfies Record<
   string,

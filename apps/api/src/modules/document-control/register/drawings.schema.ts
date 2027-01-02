@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -67,6 +68,11 @@ export const drawings = pgTable(
     revisionPhase: text('revision_phase', { enum: REVISION_PHASES })
       .notNull()
       .default('preliminary'),
+    /** When and by whom a design drawing was issued for construction; `NULL` if it never was. */
+    constructionIssuedAt: timestamp('construction_issued_at', { withTimezone: true }),
+    constructionIssuedBy: uuid('construction_issued_by'),
+    /** Maintained by the database with `current_published_revision_id`. */
+    currentIsContract: boolean('current_is_contract').notNull().default(false),
     status: text('status', { enum: DRAWING_STATUSES }).notNull().default('active'),
     ...envelopeColumns(),
     ...actorColumns(),
@@ -101,6 +107,15 @@ export const drawings = pgTable(
       check('drawings_type_valid', inList(table.drawingType, DRAWING_TYPES)),
       check('drawings_status_valid', inList(table.status, DRAWING_STATUSES)),
       check('drawings_revision_phase_valid', inList(table.revisionPhase, REVISION_PHASES)),
+      // An IFC drawing is the one in the contract phase (the guard trigger sets it at insert).
+      check(
+        'drawings_contract_is_ifc',
+        sql`(${table.drawingType} = 'ifc') = (${table.revisionPhase} = 'contract')`,
+      ),
+      check(
+        'drawings_construction_issue_complete',
+        sql`(${table.constructionIssuedAt} is null) = (${table.constructionIssuedBy} is null) and (${table.constructionIssuedAt} is null or ${table.drawingType} = 'ifc')`,
+      ),
       pgPolicy('tenant_project_scope', {
         for: 'all',
         to: 'pm_app',

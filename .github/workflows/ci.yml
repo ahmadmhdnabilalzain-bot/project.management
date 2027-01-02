@@ -8,8 +8,12 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Patch releases are cut from `release/x.y`, so its commits need the same required checks.
+  # zizmor reads that name as "this run publishes" and flags every cache. It does not: nothing
+  # this file builds is shipped, and a release branch restores only caches written by itself
+  # or by main, never by a pull request. The release workflow builds without any.
   push:
-    branches: [main]
+    branches: [main, "release/**"]
 
 # Least privilege: every job only needs to read the repository.
 permissions:
@@ -102,6 +106,24 @@ jobs:
       - &governance-3
         name: Unit tests
         run: python3 scripts/run_script_tests.py
+      # In a client's copy (L-059) every path that differs from its release must be under
+      # client/. The command tells a copy from the master by the history, so it always runs: a
+      # step that ran only where the manifest is would be skipped by removing it. The tags and
+      # the history are fetched with the job's read-only token, as for the draft check below.
+      # `draft-checks` has the whole history already, and git refuses to unshallow that.
+      - &governance-drift
+        name: Check a client copy changed only client/
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          history=()
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then history=(--unshallow); fi
+          # shellcheck disable=SC2016
+          git -c credential.helper= \
+            -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f' \
+            fetch --quiet "${history[@]}" --tags origin
+          python3 scripts/release/run.py drift
       - &governance-4
         name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
@@ -280,6 +302,7 @@ jobs:
       - *governance-1
       - *governance-2
       - *governance-3
+      - *governance-drift
       - *governance-4
       - *governance-5
       - *governance-6
@@ -392,7 +415,7 @@ jobs:
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.SKIP != 'true'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see the note at `push`
         if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
@@ -422,7 +445,7 @@ jobs:
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.SKIP != 'true'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see the note at `push`
         if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
@@ -442,7 +465,9 @@ jobs:
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
     if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
-    runs-on: ubuntu-latest
+    # Not `ubuntu-latest`: since Ubuntu 26.04 it installs Tesseract 5.5, which drops Arabic lines.
+    # 24.04 has 5.3, the release line of the API image (Debian bookworm).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       # A failure in one part must not hide the failures of the others.
@@ -450,11 +475,14 @@ jobs:
       matrix:
         include:
           - { part: packages and web, command: "pnpm turbo run test --filter=!@pm/api" }
-          - { part: api 1 of 5, command: "pnpm --filter @pm/api run test --shard=1/5" }
-          - { part: api 2 of 5, command: "pnpm --filter @pm/api run test --shard=2/5" }
-          - { part: api 3 of 5, command: "pnpm --filter @pm/api run test --shard=3/5" }
-          - { part: api 4 of 5, command: "pnpm --filter @pm/api run test --shard=4/5" }
-          - { part: api 5 of 5, command: "pnpm --filter @pm/api run test --shard=5/5" }
+          - { part: api 1 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=1/6" }
+          - { part: api 2 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=2/6" }
+          - { part: api 3 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=3/6" }
+          - { part: api 4 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=4/6" }
+          - { part: api 5 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=5/6" }
+          - { part: api 6 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=6/6" }
+          # A client's copy runs these tests with its own name and switched-off modules (L-059).
+          - { part: client copy, api: true, command: scripts/ci/test_as_client_copy.sh }
     env:
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
@@ -464,22 +492,25 @@ jobs:
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see the note at `push`
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # The overlay tests run the same programs as the API image (qpdf) and compare what a second
-      # renderer paints (Poppler).
+      # renderer paints (Poppler). The tests of scanned pages run the real Tesseract.
       - name: Install PDF tools
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf poppler-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qpdf poppler-utils \
+            tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
       - name: Build the packages the API imports
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         run: pnpm turbo run build --filter='@pm/api^...'
       # The DXF tests run the real converter, with exactly the libraries it pins.
       - name: Install the drawing converter
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         working-directory: apps/api/cad-converter
         run: |
           python3 -m venv .venv
@@ -487,7 +518,7 @@ jobs:
       # This machine has a newer Python than the API image (Debian bookworm, 3.11), and no job
       # builds the image with the converter on. A pin without a 3.11 wheel fails here instead.
       - name: Check the converter libraries install on the image's Python
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         working-directory: apps/api/cad-converter
         run: |
           # The image's platform: Debian 12 has glibc 2.36, and pip takes no wheel that needs more.
@@ -538,7 +569,7 @@ jobs:
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.SKIP != 'true'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see the note at `push`
         if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
@@ -565,7 +596,7 @@ jobs:
           persist-credentials: false
       # Version comes from the packageManager field, as in the code jobs.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 # zizmor: ignore[cache-poisoning] see the note at `push`
         with:
           node-version-file: .nvmrc
       # Reads pnpm-lock.yaml (no install needed). Prints every advisory, then

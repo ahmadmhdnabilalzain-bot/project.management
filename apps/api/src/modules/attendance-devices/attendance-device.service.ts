@@ -14,7 +14,7 @@ import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device
 import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
 import type { DeviceViewPolicy, LoadedDevice } from './attendance-device.resource.js';
 import type { AttendanceDeviceRepository, DeviceChanges } from './attendance-device.repository.js';
-import type { EnrolDeviceRequest, ListDevicesQuery } from './attendance-device.contract.js';
+import type { EnrolDeviceRequest, ListDevicesQuery } from '@pm/contracts';
 import {
   credentialAad,
   encodeDeviceSecret,

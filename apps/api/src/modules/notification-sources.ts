@@ -6,6 +6,8 @@ import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
+import { authorityRemovedFromGateNotification } from './authority-approvals/register/authority.notifications.js';
+import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
 import {
   blockerChangeNotifications,
@@ -15,23 +17,35 @@ import {
   companyAdministratorInvitedNotification,
   projectSeatRemovedByHostNotification,
   companyInvitationRenewedNotification,
+  companyReinstatedNotification,
+  companySuspendedNotification,
+  describeAppointments,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import {
+  describeSecondFactorResets,
+  SECOND_FACTOR_RESET_RECORD,
+  secondFactorRemovedNotification,
+} from './tenancy/second-factor/second-factor-reset.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { describeChats } from './chat/chat.describe.js';
 import { chatNotifications } from './chat/chat.notifications.js';
+import { describeCloseoutItems } from './handover/closeout-item.notify-describe.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
+import { describeDeviations } from './variations/deviation/deviation.describe.js';
 import { describeVariations } from './variations/variation.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
+import { describeProgressAlerts } from './progress/alerts/alert.describe-record.js';
+import { progressAlertNotifications } from './progress/alerts/alert.notifications.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
 import {
@@ -67,15 +81,20 @@ export function notificationSources(
       workflowRecordReturned,
       workflowRecordClosed,
       workflowRecordWithdrawn,
+      authorityRemovedFromGateNotification(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      secondFactorRemovedNotification,
+      companySuspendedNotification,
+      companyReinstatedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
+      ...progressAlertNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
       [
@@ -85,19 +104,29 @@ export function notificationSources(
           'meeting',
           'meeting_series',
           'organisation',
+          'participant',
           'payment_claim',
+          'progress_alert',
           'rfi',
           ...onEngine,
         ]),
       ],
       [
+        ['authority_requirement', describeAuthorityRequirements(database, logger)],
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
+        [SECOND_FACTOR_RESET_RECORD, describeSecondFactorResets(database)],
+        ['participant', describeAppointments(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
+        ['deviation', describeDeviations(database, logger)],
         ['variation', describeVariations(database, logger)],
+        ['closeout_item', describeCloseoutItems(database, logger)],
+        ['closeout_waiver', describeCloseoutItems(database, logger, 'waiver')],
+        ['closeout_due_request', describeCloseoutItems(database, logger, 'dueRequest')],
         ['payment_claim', describePaymentClaims(database, logger)],
+        ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],

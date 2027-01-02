@@ -6,11 +6,11 @@ slices M13-1a, M13-2a and part of M13-3a).
 
 ## Money wall (L-086, L-090)
 
-| Table                                            | Class | Read by                                                                                          |
-| ------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------ |
-| `variations`                                     | WSH   | every party of the project, once served or submitted; a draft only by the company that raised it |
-| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                      |
-| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                        |
+| Table                                            | Class | Read by                                                                                                                                                          |
+| ------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variations`                                     | WSH   | once served or submitted: the parties of its contract, the client side and the consultants; another contractor nothing. A draft: only the company that raised it |
+| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                                                                                      |
+| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                                                                                        |
 
 The register row holds no amount, only `has_cost`. A consultant, the cost
 consultant included, learns that there is a price and nothing else. A refused
@@ -39,12 +39,17 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 - Only `approval/variation.workflow.ts` moves the status after a submission.
   The database refuses the other moves (triggers `variations_keep_history` and
   `variations_guard_review`).
+- Once a price is submitted only the owner rejects: the consultant may send it
+  back or pass it on.
 
 ## The deviation register (`deviation/`)
 
 Departures from the specification. The register row (`deviations`, WSH) is read
 by every party; its cost effect (`deviation_commercial`, CON) by the employer and
-the contractor alone, and stated by the contractor while the row is `raised`.
+the contractor alone, and stated by the contractor while the row is `raised` or
+under assessment. A first cost during the assessment takes the decision to the
+owner: the database sets the flag, and the chain starts again with the owner's
+step (`deviation.chain_restarted`).
 
 - The consultant and the contractor raise any kind; the owner's side and the
   subcontractors only a mismatch with an approved sample
@@ -53,10 +58,20 @@ the contractor alone, and stated by the contractor while the row is `raised`.
   mismatch with an approved sample stays open to whoever sees it.
 - The raiser changes or withdraws its finding. A consultant on the contract
   marks a duplicate.
-- Assessment, the owner's decision, conversion to a variation and closing are not
-  built. The database refuses them and grants no decision column.
-  `domain/owner-rule.ts` and `closingBlock` are their rules, tested and not yet
-  called.
+- A consultant on the contract starts the assessment (`deviation-assessment.service.ts`):
+  it states the gravity and the clause, the record is numbered `DEV-…`, and the
+  chain `05.deviation` begins. The design manager of the lead consultant decides;
+  the person who raised the finding does not.
+- The database sets `owner_approval_required` (trigger `deviations_keep_history`):
+  any cost, `critical`, an authority approval, value engineering, or the contract's
+  policy. The consultant cannot read the policy, so its two flags without money are
+  mirrored into `deviation_owner_rules`, which only the parties of the contract read.
+- A deviation follows the same policy switch as a variation. Delegation cannot be set through
+  the API today, so the consultant's acceptance alone is reachable only on a stored row.
+- The owner's step needs a signature that cannot be made yet, so such a deviation
+  stays at `awaiting_owner`.
+- Conversion to a variation, closing, conditions of an acceptance and baseline
+  links are not built. `closingBlock` is the closing rule, tested and not yet called.
 
 ## Where to look
 
@@ -74,6 +89,11 @@ and every response carries a request id that the logs repeat.
 
 ## Not here yet
 
-Prior approval and the emergency path, the assessment of a deviation, extensions
-of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
+Prior approval and the emergency path, closing a deviation, extensions of time (M13-4a), the owner's queue (M13-5a) and the screens (M13-6b). Delegation and the
 clarification pause wait for the engine work (P-ENG2).
+
+## The owner's signature
+
+The owner step asks for a signature. `variation.signing.ts` says what it stands
+for: the record and the quoted price. The price goes with `signing_salt` into
+the private part of the evidence; other companies read the hash only.
