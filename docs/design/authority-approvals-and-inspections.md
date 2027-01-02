@@ -469,6 +469,18 @@ A structural no-objection is valid for a limited period. DDA's structural inspec
 
 **Constraint.** An open window is invisible to look-ahead, which is correct. An **expired** window with no cast recorded registers a constraint through P-04 (`ConstraintProvider.forActivity`): "casting window expired, re-inspection needed" on the linked activity. A project setting `casting_window_enforcement` (`warn` default, or `block`) lets quality ask `AuthorityClearance.forPour` (section 5.3) before it accepts a new pour request. With `block` the answer `expired` or `none` makes the quality use case return `422 CASTING_WINDOW_NOT_OPEN`.
 
+**As built (M12-4a, casting windows).**
+
+- The rule is `authority.clock.casting_window`, schema 1: `days` and `inspectionTypes`. The types
+  that open a window are listed on it, because no `authority.inspection_type` entry is read yet.
+- The last of the days still counts: the window ends at the UAE midnight that closes it. No source
+  says whether day seven is inclusive (section 14.3); a verified rule may change this.
+- `expired` is read from the clock and not stored, so no job is needed for the state. A window
+  stores no host: the company that hosts the visit now records the pour.
+- `GET /casting-windows` (paged) and `POST /casting-windows/{windowId}/record-cast` with `If-Match`.
+- Not built: the alerts and their job, the notice to the consultant of a late pour,
+  `casting_window.changed.v1`, `AuthorityClearance`, the constraint provider and the screen.
+
 #### 2.6.6 The inspection type entry
 
 `authority.inspection_type.<slug>`, for example `structural_pour`, `piling`, `shoring`, `demolition`, `periodic_site`, `hse_site`, `fire_systems_installation`, `electrical_connection`, `pre_completion_joint`, `final_survey`, `phase_closure_report`, `other`:

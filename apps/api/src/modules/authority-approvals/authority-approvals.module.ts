@@ -1,5 +1,13 @@
+import { CastingWindowController } from './casting/casting-window.controller.js';
+import { CastingWindowRepository } from './casting/casting-window.repository.js';
+import { CastingWindowService } from './casting/casting-window.service.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
-import { createRuleRegistry, DEMO_AUTHORITY_PACK, type RuleRegistry } from '@pm/rules';
+import {
+  createRuleRegistry,
+  DEMO_AUTHORITY_PACK,
+  DEMO_CASTING_PACK,
+  type RuleRegistry,
+} from '@pm/rules';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -74,6 +82,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
     AuthorityInspectionController,
     AuthorityPenaltyController,
     AuthorityChargeController,
+    CastingWindowController,
   ],
   providers: [
     AuthorityRequirementRepository,
@@ -84,7 +93,10 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
       useFactory: (config: AppConfig): RuleRegistry =>
         config.deploymentProfile === 'production'
           ? createRuleRegistry({ packs: [], context: 'production' })
-          : createRuleRegistry({ packs: [DEMO_AUTHORITY_PACK], context: 'non_production' }),
+          : createRuleRegistry({
+              packs: [DEMO_AUTHORITY_PACK, DEMO_CASTING_PACK],
+              context: 'non_production',
+            }),
     },
     {
       provide: AuthorityRequirementGenerator,
@@ -268,6 +280,22 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
           clock: systemClock,
         }),
     },
+    { provide: CastingWindowRepository, useFactory: () => new CastingWindowRepository() },
+    {
+      provide: CastingWindowService,
+      inject: [
+        CastingWindowRepository,
+        AuthorityRegisterRepository,
+        AUTHORITY_RULE_REGISTRY,
+        AuditWriter,
+      ],
+      useFactory: (
+        windows: CastingWindowRepository,
+        register: AuthorityRegisterRepository,
+        registry: RuleRegistry,
+        audit: AuditWriter,
+      ) => new CastingWindowService({ windows, register, registry, audit, clock: systemClock }),
+    },
     {
       provide: AuthorityResultService,
       inject: [
@@ -276,6 +304,7 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
         AuthorityWaiverService,
         MoneyGuard,
         AuditWriter,
+        CastingWindowService,
       ],
       useFactory: (
         visits: AuthorityVisitRepository,
@@ -283,11 +312,13 @@ export const AUTHORITY_RULE_REGISTRY = Symbol('AUTHORITY_RULE_REGISTRY');
         waivers: AuthorityWaiverService,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
+        castingWindows: CastingWindowService,
       ) =>
         new AuthorityResultService({
           visits,
           runs,
           waivers,
+          castingWindows,
           moneyGuard,
           audit,
           clock: systemClock,

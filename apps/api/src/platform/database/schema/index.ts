@@ -130,6 +130,7 @@ export {
   authorityPenalties,
   authorityPenaltyAmounts,
 } from '../../../modules/authority-approvals/penalties/penalties.schema.js';
+export { castingWindows } from '../../../modules/authority-approvals/casting/casting-windows.schema.js';
 export { authorityCharges } from '../../../modules/authority-approvals/charges/charges.schema.js';
 export {
   notificationPreferences,

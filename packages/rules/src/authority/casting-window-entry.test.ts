@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { castingWindowEntrySchema, CASTING_WINDOW_KEY } from './casting-window-entry.js';
-import { DEMO_AUTHORITY_PACK } from './demo-pack.js';
+import { DEMO_CASTING_PACK } from './demo-pack.js';
 import { validateAuthorityPack } from './validate-pack.js';
 
 const VALID = {
@@ -11,7 +11,7 @@ const VALID = {
 };
 
 const withRule = (value: unknown) => ({
-  ...DEMO_AUTHORITY_PACK,
+  ...DEMO_CASTING_PACK,
   rules: [{ key: CASTING_WINDOW_KEY, value: { type: 'parameters', value } }],
 });
 
@@ -33,7 +33,7 @@ describe('the casting window rule', () => {
   });
 
   it('is in the demo pack, so the demo shows it', () => {
-    const rule = DEMO_AUTHORITY_PACK.rules.find((one) => one.key === CASTING_WINDOW_KEY);
+    const rule = DEMO_CASTING_PACK.rules.find((one) => one.key === CASTING_WINDOW_KEY);
     expect(rule?.value).toMatchObject({ type: 'parameters' });
   });
 });

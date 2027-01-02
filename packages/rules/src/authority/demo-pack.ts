@@ -173,14 +173,6 @@ const REQUIREMENTS: Readonly<Record<string, RequirementEntryV1>> = {
   }),
 };
 
-/** DEMO: not the figure of any authority. */
-const CASTING_WINDOW: CastingWindowEntry = {
-  schema: 1,
-  title: { en: 'DEMO: Casting window', ar: null },
-  days: 7,
-  inspectionTypes: ['structural_pour'],
-};
-
 export const DEMO_AUTHORITY_PACK_ID = 'demo-authority-requirements';
 
 /** Today's date is not read: the pack is effective from a fixed day so its content hash is stable. */
@@ -200,13 +192,35 @@ export const DEMO_AUTHORITY_PACK: PackManifest = sealPack({
       verified: false,
     },
   ],
+  rules: Object.entries(REQUIREMENTS).map(([slug, value]) => ({
+    key: `authority.requirement.${slug}`,
+    value: { type: 'parameters', value },
+    kind: 'contractual_default',
+    source: 'demo-synthetic',
+  })),
+});
+
+assertValidAuthorityPack(DEMO_AUTHORITY_PACK);
+
+/**
+ * A pack of its own, so the pin on a demo requirement does not change with it.
+ * DEMO: the days are not the figure of any authority.
+ */
+const CASTING_WINDOW: CastingWindowEntry = {
+  schema: 1,
+  title: { en: 'DEMO: Casting window', ar: null },
+  days: 7,
+  inspectionTypes: ['structural_pour'],
+};
+
+export const DEMO_CASTING_PACK: PackManifest = sealPack({
+  pack_id: 'demo-authority-casting',
+  title: `${DEMO_TITLE_PREFIX}: synthetic casting window, not the rule of any real authority`,
+  jurisdiction: DEMO_AUTHORITY_PACK.jurisdiction,
+  version: '1.0.0',
+  effective_from: '2026-01-01',
+  sources: DEMO_AUTHORITY_PACK.sources,
   rules: [
-    ...Object.entries(REQUIREMENTS).map(([slug, value]) => ({
-      key: `authority.requirement.${slug}`,
-      value: { type: 'parameters' as const, value },
-      kind: 'contractual_default' as const,
-      source: 'demo-synthetic',
-    })),
     {
       key: CASTING_WINDOW_KEY,
       value: { type: 'parameters', value: CASTING_WINDOW },
@@ -216,4 +230,4 @@ export const DEMO_AUTHORITY_PACK: PackManifest = sealPack({
   ],
 });
 
-assertValidAuthorityPack(DEMO_AUTHORITY_PACK);
+assertValidAuthorityPack(DEMO_CASTING_PACK);
