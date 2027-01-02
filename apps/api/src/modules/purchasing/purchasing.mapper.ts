@@ -70,6 +70,7 @@ export const toOrder = (row: OrderRow): OrderSummary => ({
   supplierCondition: row.supplierCondition,
   status: row.status as OrderSummary['status'],
   issuedAt: instant(row.issuedAt),
+  materialApproval: 'not_checked',
   ...approvalOf(row),
 });
 

@@ -146,6 +146,11 @@ export const orderSummarySchema = z.strictObject({
   status: z.enum(ORDER_STATUSES),
   issuedAt: z.iso.datetime().nullable(),
   ...approval,
+  /**
+   * Said on every order until the material hold is built (PU-9): nothing has compared its lines
+   * with approved materials, so no screen may read silence as approval.
+   */
+  materialApproval: z.literal('not_checked'),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 export const orderDetailSchema = orderSummarySchema.extend({

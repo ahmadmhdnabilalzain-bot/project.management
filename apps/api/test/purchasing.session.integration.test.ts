@@ -171,6 +171,8 @@ describe('from a requisition to an issued order', () => {
       201,
     );
     expect(draft).toMatchObject({ ref: 'PO-TWR-0001', totalMinor: 1_000_000, currency: 'AED' });
+    // Nothing has checked the materials yet (PU-9), and the order says so.
+    expect(draft.materialApproval).toBe('not_checked');
     const url = `${ORDERS}/${draft.id}`;
     const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
     const approved = await move<OrderDetail>(who.manager, url, 'approve', pending);
