@@ -23,6 +23,7 @@ export { Heading, SECTION_HEADING_LEVEL, type HeadingLevel } from './heading';
 export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
+  GateIcon,
   BellIcon,
   BuildingIcon,
   CalendarIcon,

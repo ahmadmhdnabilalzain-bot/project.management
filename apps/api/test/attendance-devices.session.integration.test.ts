@@ -133,3 +133,29 @@ describe('resuming a device in a signed-in session', () => {
     expect(response.statusCode, response.body).toBe(404);
   });
 });
+
+describe('where a gate may stand', () => {
+  const PATH = `/api/v1/projects/${PROJECT}/attendance/gate-locations`;
+  const as = async (roleKey: string) => {
+    const person = await people.colleague(PROJECT, approver, roleKey);
+    const browser = new Browser(app);
+    await browser.signIn(person.subject);
+    return browser;
+  };
+
+  it('is listed for whoever may enrol a device, who prepares no record', async () => {
+    const response = await (await as('security_supervisor')).request('GET', PATH);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({
+      data: [{ id: LOCATION, code: 'GATE', nameEn: 'Gate', level: 1 }],
+      page: { nextCursor: null },
+    });
+  });
+
+  it('is refused to whoever may not', async () => {
+    const response = await (await as('timekeeper_hr')).request('GET', PATH);
+
+    expect(response.statusCode, response.body).toBe(404);
+  });
+});
