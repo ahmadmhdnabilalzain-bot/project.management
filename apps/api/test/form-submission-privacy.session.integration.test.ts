@@ -2,7 +2,11 @@
  * What another company never sees of a filled-in form (M18-3a): the draft of a correction, the
  * version that moves with it, and a file that no submitted revision names.
  */
-import { attachmentListSchema, formSubmissionDetailSchema } from '@pm/contracts';
+import {
+  attachmentListSchema,
+  formSubmissionDetailSchema,
+  formSubmissionListSchema,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -62,6 +66,68 @@ describe('the draft stays with its company', () => {
     expect(await workingRows(consultant, first.id)).toBe(0);
     expect(await read(consultant, first.id)).toEqual(before);
     expect(before.rowVersion).toBe(before.revisionNo);
+  });
+});
+
+/** The files of a form that row security gives a company, without any route in between. */
+const fileRows = (person: Person, formId: string) =>
+  database.withScope(
+    { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId },
+    async (tx) => {
+      const { rows } = await tx.execute(
+        sql`select id from grt_attachments where record_id = ${formId}::uuid order by id`,
+      );
+      return rows.map((row) => row['id'] as string);
+    },
+  );
+
+describe('a file of an open correction', () => {
+  const withPhotos = (...photos: string[]) => answers({ walkways_clear: { value: 'yes', photos } });
+
+  it('is_in_no_row_another_company_reads_until_the_correction_is_submitted', async () => {
+    const made = await draft(answers());
+    const original = await attach(filler, made.id);
+    await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: withPhotos(original) },
+      made.rowVersion,
+    );
+    const first = await submit(made.id);
+    const opened = await send(
+      filler,
+      'POST',
+      `/form-submissions/${made.id}/correct`,
+      { reason: 'One more photo.' },
+      first.rowVersion,
+    );
+    const added = await attach(filler, made.id);
+    const saved = await send(
+      filler,
+      'PUT',
+      `/form-submissions/${made.id}/values`,
+      { values: withPhotos(original, added) },
+      formSubmissionDetailSchema.parse(opened.json()).rowVersion,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    expect(await fileRows(consultant, made.id)).toEqual([original]);
+    expect(await fileRows(filler, made.id)).toEqual([original, added].sort());
+
+    await submit(made.id);
+
+    expect(await fileRows(consultant, made.id)).toEqual([original, added].sort());
+    expect(await fileRows(rival, made.id)).toEqual([]);
+
+    // Another company reads the newest revision, and the form once.
+    expect((await read(consultant, made.id)).revisionNo).toBe(2);
+    const list = await get(consultant, '/form-submissions?limit=100');
+    expect(list.statusCode, list.body).toBe(200);
+    const listed = formSubmissionListSchema
+      .parse(list.json())
+      .items.filter((one) => one.id === made.id);
+    expect(listed.map((one) => one.revisionNo)).toEqual([2]);
   });
 });
 

@@ -79,6 +79,7 @@ export function submission(changes: Partial<FormSubmissionDetail> = {}): FormSub
     document: DOCUMENT,
     values: {},
     places: [{ id: PLACE_ID, code: 'B1', nameEn: 'Block 1', nameAr: 'المبنى ١' }],
+    morePlaces: false,
     revisions: [],
     isMine: true,
     ...changes,

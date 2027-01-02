@@ -47,6 +47,12 @@
     "notSubmittedMarked": "Not submitted. Fix what is marked.",
     "offline": "No connection. Your answers are kept on this device."
   },
+  "places": {
+    "search": "Search for {{field}}",
+    "narrow": "Type part of a code or a name to find other places.",
+    "none": "No place matches.",
+    "unreachable": "Places cannot be searched now. Those loaded with the form are offered."
+  },
   "check": {
     "yes": "Yes",
     "no": "No",

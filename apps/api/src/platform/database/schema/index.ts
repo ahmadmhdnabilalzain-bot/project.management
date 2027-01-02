@@ -137,6 +137,7 @@ export {
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
 export {
+  formSubmissionDraftFiles,
   formSubmissionRevisions,
   formSubmissions,
 } from '../../../modules/forms/persistence/schema/form-submissions.schema.js';

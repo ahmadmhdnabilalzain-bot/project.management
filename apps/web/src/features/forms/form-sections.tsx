@@ -1,7 +1,7 @@
-import type { FormPlace } from '@pm/contracts';
 import type { FormDefinition, FormField, FormSection, Resolution } from '@pm/forms';
 import { useTranslation } from 'react-i18next';
 import { Button, Heading } from '../../components/ui';
+import type { PlaceSource } from './place-field';
 import { FieldInput } from './field-input';
 import type { FileContext } from './files-field';
 import type { Update } from './use-draft';
@@ -19,7 +19,7 @@ export interface SectionsProps {
   readonly values: Values;
   readonly resolution: Resolution;
   readonly errors: ReadonlyMap<string, string>;
-  readonly places: readonly FormPlace[];
+  readonly places: PlaceSource;
   readonly files: FileContext;
   /** Changes are steps from what is there, so that a late one undoes nothing typed meanwhile. */
   readonly onChange: (update: Update<Values>) => void;

@@ -91,6 +91,8 @@ export function useStart(scope: ProjectScope, projectId: string) {
   const refresh = useRefresh(scope, projectId);
   const keyFor = useOperationKey();
   return useMutation({
+    // Without a connection it fails at once, and is sent again only on the person's word.
+    networkMode: 'always',
     mutationFn: async (versionId: string): Promise<FormSubmissionDetail> => {
       const { data, status } = await client.call(createFormSubmissionRoute, {
         params: { projectId },
@@ -176,6 +178,8 @@ export function useCommands(scope: ProjectScope, projectId: string, submissionId
   });
 
   const correct = useMutation({
+    // Without a connection it fails at once, and is sent again only on the person's word.
+    networkMode: 'always',
     mutationFn: async ({
       reason,
       rowVersion,

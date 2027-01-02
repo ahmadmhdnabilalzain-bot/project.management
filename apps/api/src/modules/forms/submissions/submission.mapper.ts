@@ -44,12 +44,12 @@ const toRevision = (
 export function toDetail(
   row: Submission,
   revisions: readonly RevisionRow[],
-  places: FormSubmissionDetail['places'],
+  offered: Pick<FormSubmissionDetail, 'places' | 'morePlaces'>,
   principal: Principal,
   signers: ReadonlyMap<string, RevisionSigner>,
 ): FormSubmissionDetail {
   return {
-    places,
+    ...offered,
     ...toSummary(row),
     document: row.document as Record<string, unknown>,
     values: row.draftValues ?? revisions.at(-1)?.values ?? {},

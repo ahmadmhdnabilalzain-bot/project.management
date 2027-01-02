@@ -173,6 +173,11 @@ export const inspectionAttempts = pgTable(
     /** The request's reason as it was sent: a redraft may reword it before anyone may know. */
     sentNoItpReason: text('sent_no_itp_reason'),
     returnedAt: instant('returned_at'),
+    /**
+     * The form version the questions were first read from. The foreign key to `form_version` is in
+     * the migration: this schema does not reach into the forms module.
+     */
+    checklistVersionId: uuid('checklist_version_id'),
   },
   (table) => [
     unique('inspection_attempts_tenant_project_id_uq').on(
