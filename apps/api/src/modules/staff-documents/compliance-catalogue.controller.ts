@@ -90,8 +90,9 @@ export class ComplianceCatalogueController {
     return updated;
   }
 
+  // The names of the jobs. Whoever keeps people's papers picks one, the matrix or not.
   @Route(listStaffRolesRoute)
-  @RequireReference('document_requirement:view')
+  @RequireReference('document_type:view', { throughRole: true })
   async listRoles(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
