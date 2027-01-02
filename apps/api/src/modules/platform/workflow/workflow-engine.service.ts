@@ -15,6 +15,8 @@ import {
   type Transition,
   withdrawBySystem,
   withdrawReturned,
+  eligibleCandidates,
+  type Candidate,
 } from './domain/index.js';
 import type { DeemedWithheldReason } from './domain/state.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
@@ -475,6 +477,24 @@ export class WorkflowEngineService {
     const ref = await this.requireRef(tx, instanceId);
     const loaded = await this.options.instances.load(tx, ref);
     return { recordClass: loaded.key.recordClass, state: loaded.state };
+  }
+
+  /**
+   * The people who may decide a step now: its candidates minus those a maker-checker rule bars.
+   * They are the ones who hold a work item for it.
+   */
+  async mayDecide(
+    tx: TenantTransaction,
+    instanceId: string,
+    stepId: string,
+  ): Promise<readonly Candidate[]> {
+    const { state } = await this.get(tx, instanceId);
+    const { definition } = await this.options.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    return eligibleCandidates(state, definition, stepId);
   }
 
   private async mutate(

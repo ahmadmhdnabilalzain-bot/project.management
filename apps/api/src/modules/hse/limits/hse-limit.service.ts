@@ -41,6 +41,7 @@ export class HseLimitService {
   ): Promise<HseLimitList> {
     const host = await this.deps.repository.hosts(tx, projectId, principal.orgId);
     if (!host || !wholeProject(principal, projectId, 'ptw:suspend')) throw permitForbidden();
+    await this.deps.repository.lock(tx, projectId);
     return this.write(tx, principal, { projectId, ownerOrgId: null, input });
   }
 
@@ -53,6 +54,7 @@ export class HseLimitService {
   ): Promise<HseLimitList> {
     // Only contractors’ roles hold `ptw:authorise`.
     if (!wholeProject(principal, projectId, 'ptw:authorise')) throw permitForbidden();
+    await this.deps.repository.lock(tx, projectId);
     const stored = await this.deps.repository.list(tx, projectId, principal.orgId);
     input.limits.forEach((limit, index) => {
       const project = stored.find((one) => one.key === limit.key && !one.own);

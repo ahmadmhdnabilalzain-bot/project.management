@@ -75,17 +75,14 @@ import { PermitWorkflow } from './permits/permit.workflow.js';
           clock: systemClock,
           openStepOf: async (tx, instanceId, organisationId, userId) => {
             const { state } = await engine.get(tx, instanceId);
-            const step = state.steps.find(
-              (one) =>
-                one.status === 'open' &&
-                one.candidates.some(
-                  (candidate) =>
-                    candidate.userId === userId && candidate.organisationId === organisationId,
-                ),
-            );
-            return step
-              ? { stepId: step.id, stepKey: step.key, rowVersion: step.rowVersion }
-              : null;
+            for (const step of state.steps.filter((one) => one.status === 'open')) {
+              const deciders = await engine.mayDecide(tx, instanceId, step.id);
+              const mine = deciders.some(
+                (one) => one.userId === userId && one.organisationId === organisationId,
+              );
+              if (mine) return { stepId: step.id, stepKey: step.key, rowVersion: step.rowVersion };
+            }
+            return null;
           },
         }),
     },

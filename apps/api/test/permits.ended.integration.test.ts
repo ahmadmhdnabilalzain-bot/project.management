@@ -135,7 +135,10 @@ describe('a permit that ended', () => {
     } as never);
     if (!('run' in job)) throw new Error('The job is not available.');
     try {
-      await job.run({ signal: new AbortController().signal } as never);
+      await job.run({
+        signal: new AbortController().signal,
+        state: { read: async () => undefined, write: async () => undefined },
+      } as never);
     } finally {
       await pool.end();
     }

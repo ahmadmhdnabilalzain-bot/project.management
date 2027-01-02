@@ -66,6 +66,8 @@ export class PermitRenewal {
     }
     if (userId === requestedBy) throw permitForbidden();
     await this.deps.evaluation.require(tx, { ...permit, validTo }, 'renew', now);
+    // Read under the place lock that the checks took: an overlap accepted before it is void.
+    const renewedAt = this.deps.clock.now();
     await this.deps.repository.addRenewal(tx, {
       tenantId: permit.tenantId,
       projectId: permit.projectId,
@@ -75,7 +77,7 @@ export class PermitRenewal {
       validTo,
       requestedBy,
       renewedBy: userId,
-      renewedAt: now,
+      renewedAt,
     });
     await this.deps.transitions.move(tx, permit, {
       to: 'active',

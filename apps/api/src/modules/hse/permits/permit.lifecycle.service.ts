@@ -62,12 +62,15 @@ export class PermitLifecycle {
     if (!leadTimeMet(type.leadDays, permit.validFrom, now)) throw leadTimeNotMet();
     const sent: StoredPermit = { ...permit, inductionAttested: input.teamInducted };
     await this.deps.evaluation.require(tx, sent, 'request', now);
+    // The times of a sent permit count from under the place lock, as an overlap's do.
+    await this.deps.repository.lockPlaces(tx, permit.projectId);
+    const sentAt = this.deps.clock.now();
     const { userId } = change.caller.principal;
     // Before the engine: it asks who may issue, which reads the holder and the state.
     await this.deps.transitions.move(tx, permit, {
       to: 'pending_checks',
       cause: { kind: 'user', userId },
-      at: now,
+      at: sentAt,
       action: 'ptw.submitted',
       changes: {
         inductionAttested: input.teamInducted,
@@ -87,11 +90,14 @@ export class PermitLifecycle {
     change: Change,
     input: AcknowledgeConflict,
   ): Promise<void> {
-    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:issue');
+    const { permit } = await ownPermit(this.deps, tx, change, 'ptw:issue');
     if (permit.status === 'requested' || permit.status === 'rejected') throw notPendingChecks();
     const { userId } = change.caller.principal;
     if (userId === permit.holderUserId || userId === permit.createdBy) throw permitForbidden();
     this.deps.moneyGuard.checkAll({ reason: input.reason });
+    // Behind any renewal or sending of the other permit: its new time is read, not its old one.
+    await this.deps.repository.lockPlaces(tx, permit.projectId);
+    const now = this.deps.clock.now();
     const conflicts = await this.deps.evaluation.conflicts(tx, permit, now);
     if (!conflicts.some((one) => one.permit.id === input.conflictingPermitId)) {
       throw referenceInvalid('conflictingPermitId');
