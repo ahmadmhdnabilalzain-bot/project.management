@@ -54,5 +54,13 @@ export async function sha256Of(file: Blob): Promise<string> {
  * A browser leaves the type empty for some files; the server then refuses what it does not take.
  * No two browsers agree on a type for a DXF, so its name decides.
  */
+/** A type the browser gets wrong or does not know is told by the file's ending. */
+const BY_ENDING = [
+  [/\.dxf$/i, 'image/vnd.dxf'],
+  // Windows with a spreadsheet program installed calls a CSV an Excel file.
+  [/\.csv$/i, 'text/csv'],
+] as const;
+
 export const contentTypeOf = (file: File): string =>
-  /\.dxf$/i.test(file.name) ? 'image/vnd.dxf' : file.type || 'application/octet-stream';
+  BY_ENDING.find(([ending]) => ending.test(file.name))?.[1] ??
+  (file.type || 'application/octet-stream');
