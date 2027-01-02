@@ -15,7 +15,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../../platform/idempotency/index.js';
 import { commandRequest, principalOf, send } from '../plan-http.js';
-import { runPlanCommand } from '../plan.commands.js';
+import { replayPlanCommand, runPlanCommand } from '../plan.commands.js';
 import { progressReportResource } from './report.resource.js';
 import { ProgressReportService } from './report.service.js';
 
@@ -38,12 +38,13 @@ export class ProgressReportController {
     @Body(new ZodValidationPipe(freezeProgressSchema)) body: FreezeProgress,
   ): Promise<unknown> {
     const command = commandRequest(request, projectId);
+    const shape = { route: freezeProgressReportRoute, params: {}, body, status: 201 } as const;
+    // The key first: the gathering is long, and may refuse what was accepted before.
+    const replayed = await replayPlanCommand(this.idempotency, command, shape);
+    if (replayed !== null) return send(reply, replayed);
     const snapshot = await this.service.gather(command.caller.tenantId, projectId, body);
-    const result = await runPlanCommand(
-      this.idempotency,
-      command,
-      { route: freezeProgressReportRoute, params: {}, body, status: 201 },
-      (tx) => this.service.freeze(tx, command.caller, projectId, body, snapshot),
+    const result = await runPlanCommand(this.idempotency, command, shape, (tx) =>
+      this.service.freeze(tx, command.caller, projectId, body, snapshot),
     );
     return send(reply, result);
   }

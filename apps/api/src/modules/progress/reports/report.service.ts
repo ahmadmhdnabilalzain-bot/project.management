@@ -71,7 +71,15 @@ export class ProgressReportService {
       const { rootId, children } = view.tree;
       const scopes = [rootId, ...(children.get(rootId) ?? [])];
       const attributes = await this.deps.reads.leafAttributes(tx, projectId);
-      const curves = await this.deps.series.curves(tx, projectId, view.tree, scopes, dataDate);
+      // From the ledger, as the tree is: the two sealed figures must agree.
+      const curves = await this.deps.series.curves(
+        tx,
+        projectId,
+        view.tree,
+        scopes,
+        dataDate,
+        'ledger',
+      );
       const milestones = await this.deps.milestones.list(tx, projectId);
       return sealedSnapshot({
         projectId,

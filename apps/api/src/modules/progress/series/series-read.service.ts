@@ -59,7 +59,8 @@ export class SeriesReadService {
 
   /**
    * The weekly curve of each of `scopeIds`, from one load of the ledger and the plan. Also the
-   * curve a frozen report seals (design §5.2).
+   * curve a frozen report seals (design §5.2), which passes `'ledger'`: a stored row follows the
+   * ledger a moment later, and a seal can never be corrected.
    */
   async curves(
     tx: TenantTransaction,
@@ -67,6 +68,7 @@ export class SeriesReadService {
     tree: WbsTree,
     scopeIds: readonly string[],
     dataDate: string,
+    source: 'stored' | 'ledger' = 'stored',
   ): Promise<ReadonlyMap<string, ScopeCurve>> {
     const weights = await this.deps.reads.activeWeights(tx, projectId);
     const leavesOf = new Map(
@@ -80,7 +82,7 @@ export class SeriesReadService {
     );
     const all = [...new Set([...leavesOf.values()].flat().map((leaf) => leaf.id))];
     const baseline = await this.deps.reads.baselinePlan(tx, projectId, all);
-    const stored = await this.seriesOf(tx, projectId, all);
+    const stored = await this.seriesOf(tx, projectId, all, source);
     const loaded = { baseline, stored, weightSetVersion: weights?.versionNo ?? null };
     return new Map(
       [...leavesOf].map(([scopeId, leaves]) => [
@@ -98,8 +100,12 @@ export class SeriesReadService {
     tx: TenantTransaction,
     projectId: string,
     ids: readonly string[],
+    source: 'stored' | 'ledger',
   ): Promise<ReadonlyMap<string, StoredLeafSeries>> {
-    const stored = await this.deps.series.leaves(tx, projectId);
+    const stored =
+      source === 'stored'
+        ? await this.deps.series.leaves(tx, projectId)
+        : new Map<string, StoredLeafSeries>();
     const unbuilt = ids.filter((id) => !stored.has(id));
     const ledgers = await this.deps.series.ledgers(tx, projectId, unbuilt);
     const computedAt = this.deps.clock.now();

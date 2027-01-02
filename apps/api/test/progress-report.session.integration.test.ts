@@ -11,11 +11,13 @@ import {
 } from '@pm/contracts';
 import { addDays } from '@pm/progress';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SeriesRepository } from '../src/modules/progress/series/series.repository.js';
 import { snapshotHash } from '../src/modules/progress/reports/snapshot.js';
 import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import {
   type CastKey,
   NODES,
+  OTHER_PROJECT,
   PROJECT,
   type PlanWorld,
   startPlanWorld,
@@ -155,9 +157,13 @@ describe('freezing a period (AC-16)', () => {
     const response = await freeze('planner', body, key);
     expect(response.statusCode, response.body).toBe(201);
     const { data } = frozenReportsSchema.parse(response.json());
+    const gathered = vi.spyOn(world.database, 'withScopeSnapshot');
     const replay = await freeze('planner', body, key);
 
     expect(replay.json()).toEqual(response.json());
+    // Answered from the key, before anything is gathered again.
+    expect(gathered).not.toHaveBeenCalled();
+    gathered.mockRestore();
     expect(data.map((report) => report.number)).toEqual(['PRG-TWR-0002', 'PRG-TWR-0003']);
     expect(new Set(data.map((report) => report.snapshotHash)).size).toBe(1);
     const listed = await get('developer', 'progress-reports');
@@ -214,13 +220,61 @@ describe('freezing a period (AC-16)', () => {
     expect(nodeOf(detail, NODES.a1)).toMatchObject({ claimedBp: 2000, certifiedBp: 2000 });
   });
 
+  it('seals a curve that agrees with the tree while the stored series lags behind', async () => {
+    // What the consumer has not applied yet: a row that still says nothing was done.
+    await world.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+      new SeriesRepository().save(
+        tx,
+        { tenantId: TENANT, projectId: PROJECT, wbsNodeId: NODES.a1 },
+        { claimed: [], certified: [] },
+      ),
+    );
+
+    const response = await freeze('planner', { periodStart: addDays(today, -6) });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const [report] = frozenReportsSchema.parse(response.json()).data;
+    const detail = await read(report?.id ?? '');
+    const week = detail.snapshot.points.find(
+      (point) => point.scopeNodeId === NODES.root && point.weekEnding === today,
+    );
+    const { claimedBp, certifiedBp } = nodeOf(detail, NODES.root) ?? {};
+    expect(claimedBp).toBeGreaterThan(0);
+    expect(week).toMatchObject({ claimedBp, certifiedBp });
+  });
+
+  it('leaves out a certificate given after the data date', async () => {
+    const planned = { kind: 'contractual', nameEn: 'Slab', plannedDate: addDays(today, -10) };
+    const created = await post('planner', 'milestones', { ...planned, code: 'M1' });
+    expect(created.statusCode, created.body).toBe(201);
+    const certified = await post(
+      'wholeResident',
+      `milestones/${created.json<{ id: string }>().id}/certify`,
+      { certifiedDate: today },
+      { 'if-match': '"1"' },
+    );
+    expect(certified.statusCode, certified.body).toBe(200);
+
+    const response = await freeze('planner', {
+      periodStart: addDays(today, -30),
+      dataDate: addDays(today, -2),
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const [report] = frozenReportsSchema.parse(response.json()).data;
+    const detail = await read(report?.id ?? '');
+    expect(detail.snapshot.sections.milestones).toMatchObject([
+      { code: 'M1', certifiedDate: null, status: 'overdue' },
+    ]);
+  });
+
   it('refuses the same profile and period twice, and seals nothing for it', async () => {
     const response = await freeze('planner');
 
     expect(response.statusCode, response.body).toBe(422);
     expect(codeOf(response)).toBe('PROGRESS_REPORT_EXISTS');
     await expect(world.run('select count(*)::int as n from progress_snapshot')).resolves.toEqual([
-      { n: 3 },
+      { n: 5 },
     ]);
   });
 
@@ -257,6 +311,18 @@ describe('who freezes and who reads', () => {
     const response = await freeze(who, { periodStart: addDays(today, -3) });
 
     expect(response.statusCode, response.body).toBe(status);
+  });
+
+  it('does not tell a person who is not on the project that it exists', async () => {
+    const person = await seatsOn((text, values) => world.run(text, values), TENANT).seat(
+      OTHER_PROJECT,
+    );
+    const outsider = new Browser(world.app);
+    await outsider.signIn(person.subject);
+
+    const response = await outsider.request('GET', url('progress-reports'));
+
+    expect(response.statusCode, response.body).toBe(404);
   });
 
   it('wants a session', async () => {
