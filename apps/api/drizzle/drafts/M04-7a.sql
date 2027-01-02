@@ -124,6 +124,16 @@ CREATE TRIGGER "progress_snapshot_point_kept" BEFORE TRUNCATE ON "progress_snaps
   FOR EACH STATEMENT EXECUTE FUNCTION "progress_snapshot_refuse_change"();--> statement-breakpoint
 CREATE TRIGGER "progress_snapshot_section_kept" BEFORE TRUNCATE ON "progress_snapshot_section"
   FOR EACH STATEMENT EXECUTE FUNCTION "progress_snapshot_refuse_change"();--> statement-breakpoint
+-- The mark below is the database's to set: a writer that chose it could open another
+-- transaction's way to add rows after the commit.
+CREATE FUNCTION "progress_snapshot_mark_writer"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  NEW.created_txid := txid_current();
+  RETURN NEW;
+END $$;--> statement-breakpoint
+CREATE TRIGGER "progress_snapshot_writer" BEFORE INSERT ON "progress_snapshot"
+  FOR EACH ROW EXECUTE FUNCTION "progress_snapshot_mark_writer"();--> statement-breakpoint
 -- Nothing is added to a snapshot once the freeze that wrote it has committed.
 CREATE FUNCTION "progress_snapshot_refuse_addition"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$

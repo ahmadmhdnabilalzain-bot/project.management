@@ -58,6 +58,8 @@ export async function loadProjectFacts(
   reads: ProgressReadRepository,
   projectId: string,
   today: IsoDate,
+  // A frozen report asks for a past day: only the work claimed by then counts (design §3.6).
+  claims: 'current' | 'asOfDay' = 'current',
 ): Promise<ProjectFacts> {
   const nodes = await reads.nodes(tx, projectId);
   if (nodes.length === 0) return { leaves: new Map(), workingDays: null, varianceBp: null };
@@ -66,7 +68,10 @@ export async function loadProjectFacts(
   const baseline = await reads.baselinePlan(tx, projectId, ids);
   const programme = await reads.programmeItems(tx, projectId);
   const attributes = await reads.leafAttributes(tx, projectId);
-  const values = await reads.currentValues(tx, projectId);
+  const values =
+    claims === 'current'
+      ? await reads.currentValues(tx, projectId)
+      : await reads.valuesAt(tx, projectId, today, ids);
   const calendar = baseline === null ? null : workCalendar(baseline.calendar);
   const plannedPpm =
     baseline === null || calendar === null
