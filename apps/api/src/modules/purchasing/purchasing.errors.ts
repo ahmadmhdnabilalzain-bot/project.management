@@ -35,7 +35,14 @@ const PROBLEMS = {
     codes.purchaseSupplierNotAllowed,
     'A conditional supplier needs a written condition on the order.',
   ),
-  reference: rule(PROBLEM_CODES.referenceInvalid, 'A supplier or requisition line is not yours.'),
+  materialNotApproved: rule(
+    codes.purchaseMaterialNotApproved,
+    'A line has no approved material. Name an approved submittal, or have the approver waive it.',
+  ),
+  reference: rule(
+    PROBLEM_CODES.referenceInvalid,
+    'A supplier, requisition line or material submittal is not yours.',
+  ),
 };
 
 export type PurchasingRefusal = keyof typeof PROBLEMS;

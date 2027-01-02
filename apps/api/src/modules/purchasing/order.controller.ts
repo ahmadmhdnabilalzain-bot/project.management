@@ -18,6 +18,8 @@ import {
   orderRoutes,
   orderSchema,
   reasonSchema,
+  type WaiverInput,
+  waiverSchema,
 } from './purchasing.contract.js';
 import { buyerOf, PurchasingGateway } from './purchasing.http.js';
 import type { OrderStep } from './purchasing.rules.js';
@@ -52,7 +54,7 @@ export class OrderController {
   ) {
     const at = { name: 'purchasing.orders', path: ORDERS_PATH };
     return this.gateway.list(buyerOf(request, projectId), reply, at, query, (tx, limit, after) =>
-      this.service.list(tx, limit, after),
+      this.service.list(tx, buyerOf(request, projectId), limit, after),
     );
   }
 
@@ -189,6 +191,25 @@ export class OrderController {
       id,
       expected: parseIfMatch(ifMatch),
     });
+  }
+
+  @Route(orderRoutes.waiveMaterial)
+  @RequirePermission('po:approve', purchasingResource)
+  waiveMaterial(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(waiverSchema)) body: WaiverInput,
+  ): Promise<OrderDetail> {
+    const buyer = buyerOf(request, projectId);
+    const at = { id, expected: parseIfMatch(ifMatch) };
+    const route = orderRoutes.waiveMaterial;
+    const command = { route, pathParams: { recordId: id }, status: 200 as const };
+    return this.gateway.once(buyer, request, reply, command, (tx) =>
+      this.service.waiveMaterial(tx, buyer, at, body),
+    );
   }
 
   private step(

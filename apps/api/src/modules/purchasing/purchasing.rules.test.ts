@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSecondPerson,
+  lineMaterial,
+  orderMaterial,
   nextStatus,
   ORDER_STEPS,
   REQUISITION_STEPS,
@@ -53,5 +55,30 @@ describe('a supplier on the day an order goes out', () => {
     const conditional = { ...good, status: 'conditional' } as const;
     expect(supplierRefusal(conditional, null, today)).toBe('condition_missing');
     expect(supplierRefusal(conditional, 'Cash on delivery', today)).toBeNull();
+  });
+});
+
+describe('the material hold', () => {
+  const approvals = new Map([
+    ['steel', true],
+    ['tiles', false],
+  ]);
+  const needing = (submittalId: string | null) => ({ needsMaterialApproval: true, submittalId });
+
+  it('holds a line until it names an approved material', () => {
+    const lines = ['steel', 'tiles', 'unknown', null].map(needing);
+    expect(lines.map((line) => lineMaterial(line, approvals))).toEqual([
+      'approved',
+      'held',
+      'held',
+      'held',
+    ]);
+  });
+
+  it('holds the order while one line is held, and clears a waived line', () => {
+    const waived = { needsMaterialApproval: false, submittalId: 'tiles' };
+    expect(lineMaterial(waived, approvals)).toBe('waived');
+    expect(orderMaterial([needing('steel'), waived], approvals)).toBe('cleared');
+    expect(orderMaterial([needing('steel'), needing(null)], approvals)).toBe('held');
   });
 });

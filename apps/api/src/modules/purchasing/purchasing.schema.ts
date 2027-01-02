@@ -1,27 +1,20 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   check,
   date,
   foreignKey,
   index,
   integer,
-  numeric,
-  pgPolicy,
-  pgRole,
   pgTable,
   text,
   timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { inList, tenantIdColumn } from '../../platform/database/schema/common.js';
-import {
-  currentPartyOrgId,
-  currentProjectId,
-} from '../../platform/database/schema/current-scope.js';
-import { currentTenantId } from '../../platform/database/schema/current-tenant.js';
+import { inList } from '../../platform/database/schema/common.js';
 import { projects } from '../../platform/database/schema/projects.js';
 import {
   DEFAULT_CURRENCY,
@@ -29,87 +22,20 @@ import {
   REQUISITION_STATUSES,
   SUPPLIER_STATUSES,
 } from './vocabulary.js';
+import {
+  approval,
+  quantity,
+  record,
+  scopeColumns,
+  scopePolicies,
+  secondPerson,
+} from './purchasing.columns.js';
 
 /**
  * Purchasing (design `docs/design/purchasing.md`). Every table is class PRV: the buying company
  * (`owner_org_id`) reads and writes its rows and nobody else does (PU-1). Lines are fixed once
  * their header has left draft; a trigger in the migration holds that.
  */
-
-const pmApp = pgRole('pm_app').existing();
-
-interface Scoped {
-  readonly tenantId: unknown;
-  readonly projectId: unknown;
-  readonly ownerOrgId: unknown;
-}
-
-const scopePolicies = (table: Scoped) => {
-  const inProject = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-  const ownRows = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
-  return [
-    pgPolicy('tenant_project_scope', {
-      for: 'all',
-      to: pmApp,
-      using: inProject,
-      withCheck: inProject,
-    }),
-    pgPolicy('prv_owner_org', {
-      as: 'restrictive',
-      for: 'all',
-      to: pmApp,
-      using: ownRows,
-      withCheck: ownRows,
-    }),
-  ];
-};
-
-const scopeColumns = () => ({
-  id: uuid('id').primaryKey().defaultRandom(),
-  tenantId: tenantIdColumn(),
-  projectId: uuid('project_id').notNull(),
-  ownerOrgId: uuid('owner_org_id').notNull(),
-});
-
-const record = () => ({
-  ...scopeColumns(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  createdBy: uuid('created_by').notNull(),
-  updatedBy: uuid('updated_by').notNull(),
-  rowVersion: integer('row_version').notNull().default(1),
-});
-
-/** Who wrote, sent and decided a record that a second person approves (PU-4). */
-const approval = () => ({
-  preparedBy: uuid('prepared_by').notNull(),
-  /**
-   * Everyone who ever wrote or sent the record, kept by the database and never by the application:
-   * none of them approves it (PU-4).
-   */
-  authoredBy: uuid('authored_by')
-    .array()
-    .notNull()
-    .default(sql`'{}'::uuid[]`),
-  submittedBy: uuid('submitted_by'),
-  approvedBy: uuid('approved_by'),
-  approvedAt: timestamp('approved_at', { withTimezone: true }),
-  /** Why it was sent back or cancelled. */
-  decisionNote: text('decision_note'),
-});
-
-const quantity = () => numeric('quantity', { precision: 18, scale: 3 }).notNull();
-
-interface Approved extends Scoped {
-  readonly approvedBy: unknown;
-  readonly authoredBy: unknown;
-}
-
-const secondPerson = (name: string, table: Approved) =>
-  check(
-    `${name}_second_person`,
-    sql`${table.approvedBy} is null or not (${table.approvedBy} = any(${table.authoredBy}))`,
-  );
 
 export const purchaseSuppliers = pgTable(
   'purchase_supplier',
@@ -289,6 +215,13 @@ export const purchaseOrderLines = pgTable(
     amountMinor: bigint('amount_minor', { mode: 'number' })
       .notNull()
       .generatedAlwaysAs(sql`round(quantity * unit_price_minor)::bigint`),
+    /** The material submittal this line is bought against (document control, no cross-module key). */
+    submittalId: uuid('submittal_id'),
+    /** PU-9: only the order's approver switches this off, and says why. */
+    needsMaterialApproval: boolean('needs_material_approval').notNull().default(true),
+    waivedBy: uuid('waived_by'),
+    waivedAt: timestamp('waived_at', { withTimezone: true }),
+    waiverReason: text('waiver_reason'),
   },
   (table) => [
     unique('purchase_order_line_no_uq').on(table.tenantId, table.orderId, table.lineNo),
@@ -323,6 +256,12 @@ export const purchaseOrderLines = pgTable(
       'purchase_order_line_price_valid',
       sql`${table.unitPriceMinor} between 0 and 100000000000`,
     ),
+    check(
+      'purchase_order_line_waiver_complete',
+      sql`num_nonnulls(${table.waivedBy}, ${table.waivedAt}, ${table.waiverReason})
+        = case when ${table.needsMaterialApproval} then 0 else 3 end`,
+    ),
+    check('purchase_order_line_waiver_reason', sql`btrim(${table.waiverReason}) <> ''`),
     ...scopePolicies(table),
   ],
 ).enableRLS();

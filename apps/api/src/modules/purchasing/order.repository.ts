@@ -39,6 +39,29 @@ export class OrderRepository {
       .orderBy(asc(lines.lineNo));
   }
 
+  /** What decides the material hold of each line of these orders. */
+  gates(tx: TenantTransaction, orderIds: readonly string[]) {
+    return tx
+      .select({
+        orderId: lines.orderId,
+        submittalId: lines.submittalId,
+        needsMaterialApproval: lines.needsMaterialApproval,
+      })
+      .from(lines)
+      .where(inArray(lines.orderId, [...orderIds]));
+  }
+
+  async waive(
+    tx: TenantTransaction,
+    at: { readonly orderId: string; readonly lineNo: number },
+    waiver: { readonly waivedBy: string; readonly waivedAt: Date; readonly waiverReason: string },
+  ): Promise<void> {
+    await tx
+      .update(lines)
+      .set({ needsMaterialApproval: false, ...waiver })
+      .where(and(eq(lines.orderId, at.orderId), eq(lines.lineNo, at.lineNo)));
+  }
+
   async insert(tx: TenantTransaction, values: typeof orders.$inferInsert): Promise<OrderRow> {
     const [row] = await tx.insert(orders).values(values).returning();
     if (row === undefined) throw new Error('An order insert returned no row.');

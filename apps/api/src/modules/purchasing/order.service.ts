@@ -5,7 +5,7 @@ import type { InstantPosition } from '../../platform/http/cursor/instant-positio
 import type { NumberingService } from '../../platform/numbering/index.js';
 import type { ApprovalFlow } from './approval-flow.js';
 import { type Buyer, seesPrices } from './purchasing.actor.js';
-import type { OrderDetail, OrderInput } from './purchasing.contract.js';
+import type { OrderDetail, OrderInput, WaiverInput } from './purchasing.contract.js';
 import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.js';
 import { toOrder, toOrderDetail } from './purchasing.mapper.js';
 import { pageOf } from './purchasing.paging.js';
@@ -14,6 +14,7 @@ import type { purchaseOrders } from './purchasing.schema.js';
 import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { SupplierRepository } from './supplier.repository.js';
 import type { SupplierStatus } from './vocabulary.js';
+import type { MaterialHold } from './material-hold.js';
 
 export type OrderFlow = ApprovalFlow<OrderRow, Partial<typeof purchaseOrders.$inferInsert>>;
 
@@ -39,11 +40,23 @@ export class OrderService {
     private readonly flow: OrderFlow,
     private readonly numbering: NumberingService,
     private readonly clock: Clock,
+    private readonly hold: MaterialHold,
   ) {}
 
-  async list(tx: TenantTransaction, limit: number, after: InstantPosition | undefined) {
+  async list(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    limit: number,
+    after: InstantPosition | undefined,
+  ) {
     const { rows, next } = pageOf(await this.repository.list(tx, limit + 1, after), limit);
-    return { data: rows.map(toOrder), next };
+    const gates = await this.repository.gates(
+      tx,
+      rows.map((row) => row.id),
+    );
+    const approvals = await this.hold.approvals(tx, buyer, gates);
+    const of = (id: string) => gates.filter((gate) => gate.orderId === id);
+    return { data: rows.map((row) => toOrder(row, of(row.id), approvals)), next };
   }
 
   async get(tx: TenantTransaction, buyer: Buyer, id: string): Promise<OrderDetail> {
@@ -70,7 +83,7 @@ export class OrderService {
         preparedBy: principal.userId,
       }),
     );
-    await this.writeLines(tx, row, lines);
+    await this.writeLines(tx, buyer, row, lines);
     await this.flow.record(tx, buyer, row, 'created');
     return this.detail(tx, buyer, row);
   }
@@ -93,8 +106,19 @@ export class OrderService {
       updatedBy: userId,
       updatedAt: this.clock.now(),
     });
-    await this.writeLines(tx, changed, lines);
+    await this.writeLines(tx, buyer, changed, lines);
     return this.detail(tx, buyer, changed);
+  }
+
+  /** PU-9: the approver, never an author, lets one line pass without an approved material. */
+  async waiveMaterial(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    at: { readonly id: string; readonly expected: number },
+    waiver: WaiverInput,
+  ): Promise<OrderDetail> {
+    const order = await this.flow.current(tx, at.id, at.expected);
+    return this.detail(tx, buyer, await this.hold.waive(tx, buyer, order, waiver));
   }
 
   async take(
@@ -110,6 +134,7 @@ export class OrderService {
       async (current) => {
         if (step !== 'issue') return undefined;
         await this.requireAllowedSupplier(tx, current);
+        await this.hold.requireCleared(tx, buyer, current.id);
         return { issuedAt: this.clock.now() };
       },
     );
@@ -134,9 +159,11 @@ export class OrderService {
 
   private async writeLines(
     tx: TenantTransaction,
+    buyer: Buyer,
     header: OrderRow,
     lines: OrderInput['lines'],
   ): Promise<void> {
+    await this.hold.requireOwnMaterials(tx, buyer, lines);
     const { tenantId, projectId, ownerOrgId, id: orderId } = header;
     await refusedAsPurchasingError(() =>
       this.repository.replaceLines(
@@ -155,6 +182,10 @@ export class OrderService {
   }
 
   private async detail(tx: TenantTransaction, buyer: Buyer, row: OrderRow): Promise<OrderDetail> {
-    return toOrderDetail(row, await this.repository.lines(tx, row.id), seesPrices(buyer));
+    const lines = await this.repository.lines(tx, row.id);
+    return toOrderDetail(row, lines, {
+      priced: seesPrices(buyer),
+      approvals: await this.hold.approvals(tx, buyer, lines),
+    });
   }
 }

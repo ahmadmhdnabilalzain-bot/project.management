@@ -38,6 +38,11 @@ import { RfiRepository } from './rfis/rfi.repository.js';
 import { rfiSearchSource } from './rfis/rfi.search.js';
 import { drawingSearchSource } from './register/drawing.search.js';
 import { submittalSearchSource } from './submittals/submittal.search.js';
+import { materialSubmittalSource } from './submittals/material-submittals.js';
+import {
+  MaterialSubmittals,
+  MaterialSubmittalsModule,
+} from '../../platform/material-submittals/material-submittals.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { RfiService } from './rfis/rfi.service.js';
 import {
@@ -108,6 +113,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
 @Module({
   imports: [
     SearchSourcesModule,
+    MaterialSubmittalsModule,
     AttachmentsModule,
     IdempotencyModule,
     MoneyGuardModule,
@@ -554,10 +560,12 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(MaterialSubmittals) private readonly materials: MaterialSubmittals,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
+    this.materials.provide(materialSubmittalSource);
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
