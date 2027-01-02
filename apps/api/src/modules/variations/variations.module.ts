@@ -31,6 +31,9 @@ import { DeviationService } from './deviation/deviation.service.js';
 import { deviationRegistration } from './deviation/deviation.registration.js';
 import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
 import { DeviationWorkflow } from './deviation/deviation.workflow.js';
+import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -44,10 +47,11 @@ import { allows, VariationDecisions } from './variation.decisions.js';
 import { VariationReads } from './variation.reads.js';
 import { VariationRecords } from './variation.records.js';
 import { VariationService } from './variation.service.js';
+import { variationSigningSource } from './variation.signing.js';
 
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
-  imports: [IdempotencyModule, WorkflowModule],
+  imports: [IdempotencyModule, SigningModule, WorkflowModule],
   controllers: [
     VariationController,
     VariationMoneyController,
@@ -256,11 +260,14 @@ export class VariationsModule implements OnModuleInit {
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
     @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
     @Inject(EotWorkflow) private readonly claims: EotWorkflow,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(VariationPriceStore) private readonly prices: VariationPriceStore,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
     this.workflows.register(deviationRegistration(this.deviations));
     this.workflows.register(eotRegistration(this.claims));
+    this.signable.register(engineRecordSigning(variationSigningSource(this.prices)));
   }
 }
