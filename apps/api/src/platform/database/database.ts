@@ -59,6 +59,17 @@ export class Database implements OnApplicationShutdown {
     return withScope(this.client, scope, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
+  /** `withScope` in which every statement reads the same state, and nothing can be written. */
+  withScopeSnapshot<T>(
+    scope: RequestScope,
+    fn: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withScope(this.client, scope, fn, {
+      statementTimeoutMs: this.statementTimeoutMs,
+      readOnlySnapshot: true,
+    });
+  }
+
   /** Rejects unless the connected login is one row-level security binds. */
   assertRestrictedRuntimeRole(): Promise<void> {
     return assertRestrictedRuntimeRole(this.pool);

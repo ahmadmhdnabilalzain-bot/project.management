@@ -45,11 +45,16 @@ import { MilestoneController } from './milestones/milestone.controller.js';
 import { MilestoneRepository } from './milestones/milestone.repository.js';
 import { MilestoneService } from './milestones/milestone.service.js';
 
+import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import { ProgressReportController } from './reports/report.controller.js';
+import { ProgressReportRepository } from './reports/report.repository.js';
+import { ProgressReportService } from './reports/report.service.js';
+
 const CLOCK = Symbol('PROGRESS_CLOCK');
 
 /** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, ProjectStructureModule],
+  imports: [AttachmentsModule, IdempotencyModule, NumberingModule, ProjectStructureModule],
   controllers: [
     ProgressController,
     ProgressReadController,
@@ -58,6 +63,7 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     BaselineController,
     MilestoneController,
     AlertController,
+    ProgressReportController,
   ],
   providers: [
     { provide: CLOCK, useValue: systemClock },
@@ -151,6 +157,40 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           milestones: new MilestoneRepository(),
           evaluator: evaluatorOf(new Outbox({ clock }), () => clock.now()),
           calendars,
+          audit,
+          clock,
+        }),
+    },
+    {
+      provide: ProgressReportService,
+      inject: [
+        Database,
+        ProgressReadRepository,
+        ProgressReadService,
+        SeriesReadService,
+        MilestoneService,
+        NumberingService,
+        AuditWriter,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        reads: ProgressReadRepository,
+        progress: ProgressReadService,
+        series: SeriesReadService,
+        milestones: MilestoneService,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new ProgressReportService({
+          database,
+          reports: new ProgressReportRepository(),
+          reads,
+          progress,
+          series,
+          milestones,
+          numbering,
           audit,
           clock,
         }),

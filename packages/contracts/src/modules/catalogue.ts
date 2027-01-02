@@ -180,13 +180,14 @@ export const PRODUCT_MODULES = {
   progress: {
     kind: 'switchable',
     requires: [],
-    resources: ['baseline', 'milestone', 'progress', 'schedule'],
+    resources: ['baseline', 'milestone', 'progress', 'progress_report', 'schedule'],
     recordTypes: [
       'baseline_import',
       'baseline_programme',
       'milestone',
       'progress_alert',
       'progress_entry',
+      'progress_report',
       'progress_verification',
       'progress_weight_set',
     ],

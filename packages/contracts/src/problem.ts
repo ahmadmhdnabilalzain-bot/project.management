@@ -291,6 +291,8 @@ export const PROBLEM_CODES = {
   progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
   /** 422: the programme and its weights are the main contractor's, and the project has none. */
   progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
+  progressReportExists: 'PROGRESS_REPORT_EXISTS',
+  progressReportNotReady: 'PROGRESS_REPORT_NOT_READY',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */

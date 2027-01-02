@@ -59,6 +59,7 @@ export {
 export * from './progress-import.js';
 export * from './progress-milestones.js';
 export * from './progress-plan.js';
+export * from './progress-reports.js';
 export * from './progress-series.js';
 export {
   PROGRESS_METHODS,
