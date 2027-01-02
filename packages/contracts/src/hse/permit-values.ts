@@ -202,6 +202,7 @@ export const PTW_INCOMPATIBLE: readonly (readonly [PtwTypeKey, PtwTypeKey])[] = 
 /** What a caller may do with a permit now; the server says, the screen offers no other. */
 export const PERMIT_ACTIONS = [
   'edit',
+  'record',
   'submit',
   'acknowledge',
   'accept',
