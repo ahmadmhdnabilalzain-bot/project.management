@@ -30,6 +30,7 @@ const REPORT_COLUMNS = {
   id: progressReport.id,
   number: progressReport.number,
   profileKey: progressReport.profileKey,
+  profileVersion: progressReport.profileVersion,
   periodStart: progressReport.periodStart,
   periodEnd: progressReport.periodEnd,
   state: progressReport.state,

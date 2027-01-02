@@ -145,6 +145,7 @@ export const progressReport = pgTable(
     projectId: uuid('project_id').notNull(),
     number: text('number').notNull(),
     profileKey: text('profile_key').notNull(),
+    profileVersion: integer('profile_version').notNull().default(1),
     periodStart: date('period_start').notNull(),
     periodEnd: date('period_end').notNull(),
     revisionNo: integer('revision_no').notNull().default(1),

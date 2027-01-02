@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
 import { milestoneSchema } from './milestones.js';
+import {
+  missingFieldSchema,
+  snapshotIdentitySchema,
+  VERIFICATION_STATUSES,
+} from './report-profiles.js';
 
 /**
  * Frozen progress reports (design `live-progress-report.md` §5, slice M04-7a). Percentages are
@@ -43,6 +48,8 @@ export const progressReportSchema = z.strictObject({
   id: z.uuid(),
   number: z.string(),
   profileKey: z.enum(REPORT_PROFILES),
+  /** The layout the report was sealed under, so a later export uses the same one (AC-19). */
+  profileVersion: z.number().int().min(1),
   periodStart: day,
   periodEnd: day,
   state: z.enum(REPORT_STATES),
@@ -105,6 +112,8 @@ export const snapshotSectionsSchema = z.strictObject({
    * in a note wherever it shows that figure.
    */
   certifiedAfterDataDate: z.array(z.uuid()),
+  /** Absent on a report sealed before identity was: it is never filled from today's data. */
+  identity: snapshotIdentitySchema.optional(),
 });
 export type SnapshotSections = z.infer<typeof snapshotSectionsSchema>;
 
@@ -123,6 +132,9 @@ export type ProgressSnapshot = z.infer<typeof progressSnapshotSchema>;
 
 export const progressReportDetailSchema = progressReportSchema.extend({
   snapshot: progressSnapshotSchema,
+  /** `template_pending`: every export says the format is not officially verified (AC-18). */
+  verificationStatus: z.enum(VERIFICATION_STATUSES),
+  missingFields: z.array(missingFieldSchema),
 });
 export type ProgressReportDetail = z.infer<typeof progressReportDetailSchema>;
 
