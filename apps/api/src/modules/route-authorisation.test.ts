@@ -28,6 +28,7 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'DisabledIngestController.ingest':
     'Attendance is off: no user session, only a valid device signature gets 503 instead of 404.',
   'DisabledIngestController.quarantine': 'Attendance is off: as for ingest.',
+  'DisabledIngestController.heartbeat': 'Attendance is off: as for ingest.',
   'ModuleSwitchesController.getDisabledModules':
     'Ids of switched-off modules only, which the refusing routes reveal anyway.',
   'BackchannelLogoutController.backchannelLogout':
@@ -57,6 +58,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':
+    'Device request: no user session, the service verifies the signature.',
+  'AttendanceIngestController.heartbeat':
     'Device request: no user session, the service verifies the signature.',
   'HealthController.getHealth': 'Liveness probe, returns no tenant data.',
   'HealthController.getReady': 'Readiness probe, returns no tenant data.',

@@ -216,6 +216,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       status: device.status,
       credentialClass: device.credentialClass,
       ownerActive: device.ownerActive,
+      lastSeq: device.lastSeq,
       credential:
         credential === undefined
           ? null
@@ -291,6 +292,13 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     }
     this.rejectedScans.set(key, scan);
     return Promise.resolve(true);
+  }
+
+  readonly heardFrom = new Map<string, Date>();
+
+  markUpToDate(_tx: TenantTransaction, deviceId: string, receivedAt: Date): Promise<void> {
+    this.heardFrom.set(deviceId, receivedAt);
+    return Promise.resolve();
   }
 
   insertIngestEvent(_tx: TenantTransaction, event: NewIngestEvent): Promise<boolean> {

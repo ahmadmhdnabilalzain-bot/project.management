@@ -4,7 +4,11 @@ import { Public } from '../../platform/authz/public.decorator.js';
 import { getRawBody } from '../../platform/http/raw-body.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ModuleDisabledError } from '../../platform/modules/module-disabled.error.js';
-import { ingestRoute, quarantineIngestRoute } from './attendance-device.contract.js';
+import {
+  heartbeatRoute,
+  ingestRoute,
+  quarantineIngestRoute,
+} from './attendance-device.contract.js';
 import { IngestRateLimitedError } from './attendance-device.errors.js';
 import { DisabledIngestService } from './disabled-ingest.service.js';
 
@@ -24,6 +28,12 @@ export class DisabledIngestController {
   @Route(quarantineIngestRoute)
   @Public()
   quarantine(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    return this.refuse(request, reply);
+  }
+
+  @Route(heartbeatRoute)
+  @Public()
+  heartbeat(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     return this.refuse(request, reply);
   }
 

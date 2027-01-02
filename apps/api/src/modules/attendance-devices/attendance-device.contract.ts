@@ -1,3 +1,4 @@
+import { heartbeatResponseSchema } from './device-heartbeat.js';
 import {
   defineRoute,
   LIST_CURSOR_MAX,
@@ -229,6 +230,24 @@ export const ingestRoute = defineRoute({
     ),
     401: problem('The device could not be authenticated.'),
     403: problem('DEVICE_REVOKED, or the device is not active.'),
+    429: problem('RATE_LIMITED: see Retry-After.'),
+  },
+});
+
+export const heartbeatRoute = defineRoute({
+  operationId: 'attendanceDeviceHeartbeat',
+  method: 'post',
+  path: '/v1/attendance-heartbeat',
+  summary: 'A gate says it is alive and how many events it still holds (device HMAC)',
+  tags: ['attendance-ingest'],
+  responses: {
+    200: {
+      description: 'The server time and the last sequence held.',
+      schema: heartbeatResponseSchema,
+    },
+    400: problem('VALIDATION_FAILED.'),
+    401: problem('The device could not be authenticated, or the request is not recent.'),
+    403: problem('The device is not active.'),
     429: problem('RATE_LIMITED: see Retry-After.'),
   },
 });
