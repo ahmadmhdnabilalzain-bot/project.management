@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 41 of the 174 slices of release 1.**
+**Proven: 42 of the 174 slices of release 1.**
 
-**Rows:** 46 passed, 1 failed, 47 not proven.
+**Rows:** 47 passed, 1 failed, 46 not proven.
 
 ## How the product is run
 
@@ -117,7 +117,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M13-2a | Consultant assessment moves it to the owner; the owner's step refuses an unsigned decision. Signing was not done: it asks for a second factor, which these people do not have, and the module says the step cannot be completed yet. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
 | M13-3a | Deviation raised by the parties to the contract only; cost read by contractor and client alone; raiser withdraws, another company cannot. Owner decision, conversion and closing are not built. Conversion, close rules and report links are part of this slice and are not built. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
 | M14-2a | The lead consultant drafts an owner's MEP tender, sets criteria, quantities and deadlines, invites a company, adds a drawing issued for tender and issues it; frozen afterwards; the contractor reads nothing. The drawing's "issued for tender" code can be set through the API only: no screen offers it. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
-| M21-2a | Direct message: reach rules, send, a retry with the same key posts once, edit and delete by the sender only, outsiders answered not found. Hash chain and rate limits were not walked. No screen. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
+| M21-2a | Direct messages through the routes, no screen: reach rules; send; a retry with the same key stores one message; edit and delete by the sender only, with a stale version refused; outsiders answered not found; ten messages in twenty seconds, then refused; the sixth new conversation of one person within an hour, refused. The stored chain of 17 entries verifies with the installation's key; an altered first text and a dropped last entry are reported. No job or command runs that check yet: the nightly verifier of ADR-0020 is not built. | passed | `702fa178d`, 2 January 2027 (main, fresh installation) | yes |
 | M21-3a | The other person of a direct message gets a notice with no message text; the sender gets none. Channels and record threads were not walked. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
 | P-DOC2 | Payment claims as XLSX and PDF, requests for information as PDF, English and Arabic; each party as its role allows; no amount in any file; nobody fetches another person's export. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | passed | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | yes |
 | Drawing notes (#449) | On a published drawing: a private layer is read by its company only, a shared copy by everyone who reads the revision and can be deleted by nobody. No screen walked. Not walked: a screen. Walked on package 3; main holds the identical tree, so it was not built and run a second time. | not proven | `702fa178d`, 2 January 2027 (main, same tree as the walked `571ba342a`) | - |
