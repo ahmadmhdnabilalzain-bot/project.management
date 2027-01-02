@@ -274,6 +274,30 @@ describe('a missed milestone', () => {
     }
   });
 
+  it('leaves out only the person told of the more urgent kind, and names the activity in Arabic', async () => {
+    // A watch alert of an activity, which the planner is told of and the developer is not.
+    const [added] = await world.run<{ id: string }>(
+      `insert into progress_alert
+       select (jsonb_populate_record(a, jsonb_build_object(
+                'id', gen_random_uuid(), 'rule_key', 'activity.start_late', 'severity', 'watch',
+                'subject_type', 'leaf', 'subject_id', $2::uuid, 'responsible_org_id', null))).*
+         from progress_alert a where a.subject_id = $1
+       returning id`,
+      [missed.id, NODES.a1],
+    );
+    await world.run(`update wbs_nodes set name_ar = 'أعمال الخرسانة' where id = $1`, [NODES.a1]);
+    try {
+      const { watch, late } = await notification({ watch: true, late: true });
+      const found = (await alerts('planner')).find((alert) => alert.subjectId === NODES.a1);
+
+      expect(watch.map((person) => person.userId)).toEqual([world.members.planner.userId]);
+      expect(late.map((person) => person.userId)).toEqual([world.members.developer.userId]);
+      expect(found?.subjectNameAr).toBe('أعمال الخرسانة');
+    } finally {
+      await world.run('delete from progress_alert where id = $1', [added?.id]);
+    }
+  });
+
   it('shows nothing to a person whose company takes no part in the project', async () => {
     const readerOf = await alertReaders(world.database)(TENANT, PROJECT);
     const principal = {
