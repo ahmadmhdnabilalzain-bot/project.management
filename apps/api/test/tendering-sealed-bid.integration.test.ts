@@ -185,18 +185,18 @@ describe('a company submits its bid', () => {
   });
 
   it('keeps that submission while it drafts a newer version', async () => {
-    const saved = await gulf.save(world.tenderId, 6, { rate: '14000', method: METHOD });
+    const saved = await gulf.save(world.tenderId, 6, { rate: '738291647', method: METHOD });
 
     expect(saved.json()).toMatchObject({ version: 7, status: 'submitted', receipt });
     expect((await gulf.read(world.tenderId)).json()).toMatchObject({
-      bid: { version: 7, submittedVersion: 6, totalMinor: '140000' },
+      bid: { version: 7, submittedVersion: 6, totalMinor: '7382916470' },
     });
   });
 
   it('is told nothing of the company that submitted before it', async () => {
     await desert.acknowledge(world.tenderId);
     expect((await desert.read(world.tenderId)).statusCode).toBe(404);
-    await desert.save(world.tenderId, 0, { rate: '99999' });
+    await desert.save(world.tenderId, 0, { rate: '864297531' });
 
     const submitted = await desert.submit(world.tenderId, 1);
 
@@ -212,7 +212,7 @@ describe('a company submits its bid', () => {
       ],
     );
     const seen = (await desert.read(world.tenderId)).body;
-    for (const theirs of [gulf.orgId, RATE, '14000', METHOD, receipt]) {
+    for (const theirs of [gulf.orgId, RATE, '738291647', METHOD, receipt]) {
       expect(seen).not.toContain(theirs);
     }
   });
@@ -227,7 +227,7 @@ describe('a company submits its bid', () => {
     ].join('\n');
 
     expect(audit).toHaveLength(2);
-    for (const word of [METHOD, 'unitRateMinor', '99999', '14000']) {
+    for (const word of [METHOD, 'unitRateMinor', '864297531', '738291647']) {
       expect(written).not.toContain(word);
     }
   });
