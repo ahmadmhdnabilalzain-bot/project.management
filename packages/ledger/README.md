@@ -21,6 +21,10 @@ database, no clock.
   different approver. A caller fills `source` from the owning module, never from a request body,
   and passes authenticated user ids as people.
 - Posting, reversal and year end copy named fields only: nothing else on the object enters the books.
+- One source entry per document **and event** (accrual, payment). After a reversal it may be posted
+  again.
+- A year-end entry is taken back in its own month only (reopen it first), and not while a later
+  year is closed. A closed retained earnings account takes no closing line.
 - Tax rates are not here: they come from a rule pack (ADR-0006).
 
 Check: `pnpm --filter @pm/ledger lint typecheck test build`.

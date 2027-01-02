@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { closePeriod, closeYear, post, reverse, type Ledger } from './ledger.js';
+import { buildChart } from './chart.js';
+import { closePeriod, closeYear, post, reopenPeriod, reverse, type Ledger } from './ledger.js';
 import { nextMonth } from './periods.js';
 import { balanceSheet, profitAndLoss, trialBalance } from './reports.js';
-import { books, cr, draft, dr } from './test-books.js';
+import { ACCOUNTS, books, cr, draft, dr } from './test-books.js';
 
 const about = { preparedBy: 'amal', postedBy: 'badr' };
 const sale = (date: string, amount: bigint) =>
@@ -82,6 +83,37 @@ describe('the year end', () => {
     expect(entry).not.toHaveProperty('source');
     expect(() => closeYear(year(), '2026-12', { preparedBy: ' ', postedBy: 'b' })).toThrow(
       'PERSON_REQUIRED',
+    );
+  });
+
+  it('is not taken back while a later year stands closed on it', () => {
+    const first = closeYear(year(), '2026-12', about);
+    const second = closeYear(first.ledger, '2027-12', about);
+    const back = { ...about, date: '2026-12-31', reason: 'x' };
+    expect(() => reverse(second.ledger, first.entry.number, back)).toThrow(
+      'A_LATER_YEAR_IS_CLOSED',
+    );
+    const undone = reverse(second.ledger, second.entry.number, { ...back, date: '2027-12-31' });
+    expect(reverse(undone.ledger, first.entry.number, back).entry.closing).toBe(true);
+  });
+
+  it('is taken back in its own month only, so a closed month is reopened first', () => {
+    const { ledger, entry } = closeYear(year(), '2026-12', about);
+    const late = { ...about, date: '2027-01-15', reason: 'x' };
+    expect(() => reverse(ledger, entry.number, late)).toThrow('YEAR_END_MONTH_ONLY');
+    const closed = closeThrough(ledger, '2026-12');
+    const inside = { ...about, date: '2026-12-31', reason: 'x' };
+    expect(() => reverse(closed, entry.number, inside)).toThrow('YEAR_END_MONTH_ONLY');
+    const open = reopenPeriod(closed, '2026-12', 'an audit adjustment');
+    expect(reverse(open, entry.number, inside).entry.month).toBe('2026-12');
+  });
+
+  it('puts no line on a closed retained earnings account', () => {
+    const chart = buildChart(
+      ACCOUNTS.map((one) => (one.code === '3100' ? { ...one, closed: true } : one)),
+    );
+    expect(() => closeYear({ ...year(), chart }, '2026-12', about)).toThrow(
+      'RETAINED_EARNINGS_CLOSED',
     );
   });
 });

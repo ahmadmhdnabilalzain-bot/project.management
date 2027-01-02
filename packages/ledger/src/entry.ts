@@ -30,12 +30,14 @@ export interface Line {
 }
 
 /**
- * The document an entry was made from, with the two people its own module recorded for it. A caller
+ * The event of a document an entry was made from, with the two people its own module recorded for it. A caller
  * fills this from that module, never from what a person sends.
  */
 export interface Source {
   readonly type: string;
   readonly id: string;
+  /** What happened to it, such as `accrual` or `payment`. One entry for each. */
+  readonly event: string;
   readonly preparedBy: string;
   readonly approvedBy: string;
 }
@@ -85,8 +87,8 @@ export function draftProblems(chart: Chart, draft: Draft): Problem[] {
 }
 
 /** Whether the document may be posted by one person: two others or more already stood behind it. */
-export const isApproved = ({ type, id, preparedBy, approvedBy }: Source): boolean =>
-  [type, id, preparedBy, approvedBy].every((value) => value.trim() !== '') &&
+export const isApproved = ({ type, id, event, preparedBy, approvedBy }: Source): boolean =>
+  [type, id, event, preparedBy, approvedBy].every((value) => value.trim() !== '') &&
   preparedBy.trim() !== approvedBy.trim();
 
 export const reversedLines = (lines: readonly Line[]): Line[] =>

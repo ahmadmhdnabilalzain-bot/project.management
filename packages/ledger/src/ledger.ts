@@ -67,12 +67,16 @@ export const openLedger = (chart: Chart, calendar: Calendar): Ledger => ({
 
 type Unnumbered = Omit<PostedEntry, 'number' | 'month' | 'late'>;
 
+/** A copy to the bottom, so that what a caller still holds cannot change the books. */
+const frozenLine = ({ foreign, ...line }: Line): Line =>
+  Object.freeze({ ...line, ...(foreign && { foreign: Object.freeze({ ...foreign }) }) });
+
 function append(ledger: Ledger, entry: Unnumbered): Posted {
   const posted: PostedEntry = Object.freeze({
     ...entry,
     ...postingMonth(ledger.calendar, entry.date),
     number: ledger.entries.length + 1,
-    lines: Object.freeze(entry.lines.map((line) => Object.freeze({ ...line }))),
+    lines: Object.freeze(entry.lines.map(frozenLine)),
   });
   return { entry: posted, ledger: { ...ledger, entries: [...ledger.entries, posted] } };
 }
@@ -96,7 +100,14 @@ const holdsSource = (ledger: Ledger, source: Source): boolean =>
       entry.reverses === undefined &&
       entry.source?.type === source.type &&
       entry.source.id === source.id &&
+      entry.source.event === source.event &&
       !isReversed(ledger, entry.number),
+  );
+
+const isLaterYearClosed = (ledger: Ledger, month: Month): boolean =>
+  ledger.entries.some(
+    (e) =>
+      e.closing && e.reverses === undefined && e.month > month && !isReversed(ledger, e.number),
   );
 
 export function post(ledger: Ledger, draft: Draft, postedBy: string): Posted {
@@ -134,6 +145,13 @@ export function reverse(
   if (about.date < original.date || month < original.month) {
     throw new LedgerError('REVERSAL_BEFORE_ENTRY');
   }
+  if (original.closing) {
+    if (isLaterYearClosed(ledger, original.month)) {
+      throw new LedgerError('A_LATER_YEAR_IS_CLOSED');
+    }
+    // Anywhere else it would move the result into another year; a closed month is reopened first.
+    if (month !== original.month) throw new LedgerError('YEAR_END_MONTH_ONLY');
+  }
   const { date, reason, preparedBy, postedBy } = about;
   return append(ledger, {
     date,
@@ -153,12 +171,8 @@ export function closeYear(ledger: Ledger, month: Month, people: People): Posted 
   if (!isYearEnd(ledger.calendar, month)) throw new LedgerError('NOT_A_YEAR_END');
   const date = lastDayOf(month);
   if (postingMonth(ledger.calendar, date).late) throw new LedgerError('MONTH_CLOSED');
-  const laterYear = ledger.entries.some(
-    (e) =>
-      e.closing && e.reverses === undefined && e.month > month && !isReversed(ledger, e.number),
-  );
   // Its closing entry took the balances up to its own end, these included.
-  if (laterYear) throw new LedgerError('A_LATER_YEAR_IS_CLOSED');
+  if (isLaterYearClosed(ledger, month)) throw new LedgerError('A_LATER_YEAR_IS_CLOSED');
   const lines = closingLines(ledger.chart, netBalances(ledger, month));
   requireTwoPeople(people);
   const { preparedBy, postedBy } = people;

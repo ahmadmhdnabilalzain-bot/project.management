@@ -5,9 +5,10 @@ import type { LedgerError } from './errors.js';
 import { closePeriod, post, reopenPeriod, reverse, type Ledger } from './ledger.js';
 import { ACCOUNTS, books, capital, cr, draft, dr } from './test-books.js';
 
-const documentOf = (type: string, id: string) => ({
+const documentOf = (type: string, id: string, event = 'accrual') => ({
   type,
   id,
+  event,
   preparedBy: 'dana',
   approvedBy: 'badr',
 });
@@ -201,6 +202,7 @@ describe('two people, and nothing smuggled in', () => {
     { approvedBy: '' },
     { preparedBy: ' ' },
     { type: '' },
+    { event: ' ' },
     { id: ' ' },
   ])('let one person post only a document that two stood behind, not %o', (fault) => {
     const source = { ...documentOf('pay_run', 'r1'), ...fault };
@@ -223,5 +225,34 @@ describe('two people, and nothing smuggled in', () => {
     const { entry } = reverse(posted(), 1, smuggled);
     expect(entry).not.toHaveProperty('source');
     expect(entry.memo).toBe('A test entry');
+  });
+});
+
+describe('one entry for one event of a document', () => {
+  const with_ = (event: string) => ({
+    ...capital('2026-01-10'),
+    source: documentOf('payment_claim', 'pc-1', event),
+  });
+
+  it('posts what is owed and what was paid, each once', () => {
+    const accrued = post(books(), with_('accrual'), 'amal').ledger;
+    const paid = post(accrued, with_('payment'), 'amal').ledger;
+    expect(paid.entries).toHaveLength(2);
+    expect(() => post(paid, with_('payment'), 'amal')).toThrow('SOURCE_ALREADY_POSTED');
+  });
+});
+
+describe('a posted entry', () => {
+  it('shares no object with the draft it came from', () => {
+    const foreign = { currency: 'USD', amount: 100n, rate: '3.6725' };
+    const source = documentOf('supplier_invoice', 'si-9');
+    const lines = [dr('1000', 367n, { foreign }), cr('3000', 367n)];
+    const { entry } = post(books(), draft('2026-01-10', lines, { source }), 'amal');
+    foreign.rate = '4';
+    source.id = 'si-10';
+    expect(entry.lines[0]?.foreign?.rate).toBe('3.6725');
+    expect(entry.source?.id).toBe('si-9');
+    expect(Object.isFrozen(entry.lines[0]?.foreign)).toBe(true);
+    expect(Object.isFrozen(entry.source)).toBe(true);
   });
 });
