@@ -37,6 +37,17 @@ describe('company roles in the database (RULINGS 15)', () => {
     await expect(grant('timekeeper_hr')).resolves.toBeDefined();
   });
 
+  it("takes the four finance roles, for a company's own books", async () => {
+    for (const role of [
+      'finance_manager',
+      'developer_finance',
+      'consultant_finance',
+      'tax_officer',
+    ]) {
+      await expect(grant(role)).resolves.toBeDefined();
+    }
+  });
+
   it('holds a closed list of role keys', async () => {
     await expect(grant('site_engineer')).rejects.toMatchObject({
       constraint: 'organisation_member_roles_role_key_valid',

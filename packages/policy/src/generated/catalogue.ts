@@ -574,6 +574,7 @@ export const PERMISSIONS = [
   'pdc:create',
   'pdc:edit',
   'pdc:early_deposit',
+  'journal:view',
   'journal:review',
   'journal:approve',
   'journal:export',

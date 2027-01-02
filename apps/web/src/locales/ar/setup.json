@@ -32,12 +32,25 @@
     "ownAdminsNote": "لهذه الشركة مديروها، وهم يدعون غيرهم.",
     "notFound": "لا توجد شركة كهذه، أو لا يمكنكم الاطلاع عليها."
   },
+  "memberRoles": {
+    "button": "الأدوار",
+    "open": "أدوار {{name}}",
+    "title": "أدوار {{name}}",
+    "body": "يفتح الدور الجزء الخاص به من عمل الشركة في جميع المشاريع.",
+    "give": "منح",
+    "take": "سحب",
+    "done": "إغلاق"
+  },
   "roles": {
     "tenant_admin": "مدير النظام",
     "read_only_auditor": "مدقق، قراءة فقط",
     "organisation_admin": "مدير الشركة",
     "hr_officer": "مسؤول الموارد البشرية",
     "timekeeper_hr": "مسجّل الدوام",
+    "finance_manager": "المدير المالي",
+    "developer_finance": "المالية (المطوّر)",
+    "consultant_finance": "المالية (الاستشاري)",
+    "tax_officer": "مسؤول الضرائب",
     "none": "عضو"
   },
   "actions": {
@@ -225,6 +238,7 @@
     "certifier": "المصادق على المستخلصات",
     "development_manager": "مدير التطوير",
     "developer_finance": "المالية (المطوّر)",
+    "consultant_finance": "المالية (الاستشاري)",
     "legal_officer": "المسؤول القانوني",
     "tax_officer": "مسؤول الضرائب",
     "treasury_officer": "مسؤول الخزينة",

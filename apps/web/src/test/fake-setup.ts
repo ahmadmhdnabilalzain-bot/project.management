@@ -189,6 +189,9 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'withdrawCompanyInvitation':
       case 'removeCompanyMember':
         return ok({});
+      case 'appointCompanyRole':
+      case 'removeCompanyRole':
+        return ok(member());
       default:
         return Promise.reject(new Error(`No fake for ${route.operationId}.`));
     }
