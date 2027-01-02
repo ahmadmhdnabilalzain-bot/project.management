@@ -11,6 +11,7 @@ import {
   contactSealingEnvShape,
   toContactSealing,
 } from './mail-config.js';
+import { identityAdminEnvShape } from './identity-admin-config.js';
 import { blankToUndefined } from './env-values.js';
 import {
   certificateCheckEnvShape,
@@ -171,6 +172,7 @@ const baseEnvSchema = z.object({
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
   ...attendanceEnvShape,
   ...contactSealingEnvShape,
+  IDENTITY_ADMIN_CLIENT_ID: identityAdminEnvShape.IDENTITY_ADMIN_CLIENT_ID,
   ...scannerEnvShape,
   /** What kind of client this installation serves. Unset means government: AI stays off. */
   AI_CLIENT_SECTOR: z.enum(['commercial', 'government']).default('government'),
@@ -721,6 +723,8 @@ export interface AppConfig extends InstallationIdentity {
   readonly attendance: AttendanceConfig;
   /** Seals the addresses of contacts; `null`: none can be added. */
   readonly contactSealing: ContactSealingConfig | null;
+  /** The worker has a client that can take away a lost second factor. */
+  readonly isSecondFactorResetEnabled: boolean;
   /** Which modules this installation has off (L-059, L-060). */
   readonly moduleSwitches: ModuleSwitches;
   /** Event transport settings (ADR-0013). The URLs are unset for a process that does not run the relay or workers. */
@@ -868,6 +872,7 @@ export function toAppConfig(
     keyStore: toKeyStoreConfig(env),
     server: { host: env.HOST, port: env.PORT },
     swaggerUiEnabled: !isProduction && effectiveProfile(env) === 'local',
+    isSecondFactorResetEnabled: env.IDENTITY_ADMIN_CLIENT_ID !== undefined,
     trustProxyHops: env.TRUST_PROXY_HOPS,
     readinessTimeoutMs: env.READINESS_TIMEOUT_MS,
     database: {

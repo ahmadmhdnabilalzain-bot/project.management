@@ -18,7 +18,7 @@ export const instantList = (name: string, sort: string): CursorList<InstantPosit
 });
 
 /** The column of an instant as `InstantPosition.at` carries it. */
-export const exactInstant = (column: AnyColumn): SQL<string> =>
+export const exactInstant = (column: AnyColumn | SQL): SQL<string> =>
   sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /** What a list cursor is bound to: the tenant and everything the request filters by. */
