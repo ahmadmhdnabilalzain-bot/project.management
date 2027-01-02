@@ -584,6 +584,7 @@ export const PERMISSIONS = [
   'blocker:view',
   'blocker:create',
   'blocker:edit',
+  'blocker:acknowledge',
   'blocker:assign',
   'blocker:close',
   'deviation:view',
