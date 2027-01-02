@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 06:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **49 of the 174 slices of release 1** (2 January, 05:59 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 09:47 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **49 of the 174 slices of release 1** (2 January, 05:59 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `702fa178` (#655); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `449da131` (#746); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -375,6 +375,30 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 09:47 (it goes before the block of 06:21 and all below).**
+
+- **A gap of three hours.** The leader's own session stood still from 06:30 to 09:44 UTC in the middle of a command. No handover was written and nobody handed out work, so most workers were idle from about 07:00 to 08:30 on. Nothing was lost: all their work is on GitHub. At 09:50 every worker got a list of its own (merge `main`, two or three named reviews, its next slice, then the oldest ready pull request without a verdict), so that a silent leader no longer stops them.
+- **Package 4, #746, is merged:** `main` is `449da131d`, its tree equals the tested head `114fce2a4`, 29 checks green. Its 21 pull requests are closed. It ends at migration 0128. W37 walks it now; nothing of it counts as proven yet.
+- **Proven: 49 of 174,** unchanged (#528, `814cdc31f`), all measured before package 4.
+- **Package 5 is #818,** branch `claude/nifty-galileo-ulmd49`, head `409e01611`, 497 files, ready, migrations 0129 to 0135. It holds #557, #579, #609 (kinds of submittal, checks before sending, routing), #532 and #650 (filled-in forms, inspections of the consultant), #761 and #661 (second factor, signing any record; today variations), #637 (register of stamps), #640 (note layers), #540, #585, #641, #622 (release tools), #724, #753, #784 and the designs #521 and #580.
+  - Passed locally: type checks, lint, 6,616 unit and 2,688 web tests. Running locally: the browser suite and all database tests.
+  - **Do not merge before** every check is green, those local runs are read, and the second look at #661 (W14, head `204b58b46`) says MERGE.
+  - Joined by hand: the record class of a signed form, the names of the new kinds in the assistant, the registration of variations in the worker, the column type of stamps.
+- **Found by W37 in a rehearsal:** signed return, resubmission, approval and rejection of a variation work with the second factor, Arabic included. A decision on a deviation cannot be signed yet (W12 builds it), and the minutes have no approval step and no PDF yet (W3 builds them for M06-3a).
+- **Approved since 06:21, for package 6 or later:** #781 (at `ba648454d`) and #794 (at `109ca7a22`) by W2, #793 (at `a886b4344`, every check green at `7457e003f`) by W26, #757 (at `d4f66d086`) by W15, #755 by W20. All but #793 have moved since or have follow-ups: read what changed.
+- **Ready with every check green on their own head, a last look is given out:** #551 `62254bfbe` (permits, W23), #787 `805a7507c` (suspend a company, W5).
+- **Sent back:** #792 (showed another contractor that a deviation has a cost; corrected at `84a095284`, W2 looks again), #765 (four guards without a test; now `0135b48d6`, W13), #743 and #734 (tests, W20).
+- **For package 6, their authors merge `main` now:** #494 and its stack, #500, #506, #523, #544, #547, #550, #553, #566, #577, #581, #594 with #668, #595, #597 with #613, #606, #616, #680, #618, #619 with the hints, #625, #348, #679, #762; and, clean already, #694, #742, #687, #747, #773, which were left out of package 5 for its size.
+- **New pull requests:** #795 to #817. Among them #800 (inspection and test plans, W22), #802, #815, #816 (who has bid stays secret; opening of the sealed bids, W21), #804 (a stored pay run, W16), #806 (books of a company, W14), #808 (Arabic in scans, W24), #810 and #812 (safety observations, permit screens), #811 (subcontract terms, W30), #813 and #817 (bill of quantities, W9), #814 (approval of subcontractors and suppliers, W13). About 230 are open.
+- **No place:** W7 (#628, #715, #706 and #542 wait with it).
+- **Trap:** the handover branch differs from `main` in documents, so never bring `main` into it with `-s ours`: that drops the new code. Merge normally and keep the three texts of this branch.
+
+**Decided on 2 January between 06:21 and 09:47:**
+
+- Numbers of variations, claims for extra time and deviations are counted within their contract, as the design says: a gap in a project-wide count tells one contractor about the records of another. Numbers that exist stay (W12).
+- Plant: when the company that recorded a machine leaves the project, the right to keep it goes to the company that owns it, else to the main contractor it worked for (W18).
+- Payroll: a pay run is a module of its own that can be switched off; it needs the staff documents.
 
 **State on 2 January, 06:21 (it goes before the block of 05:45 and all below).**
 
@@ -749,7 +773,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0119** (#655). Package 4 takes 0120 to 0128; the next free number is then 0129. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0128** (#746). Package 5 takes 0129 to 0135; the next free number is then 0136. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
