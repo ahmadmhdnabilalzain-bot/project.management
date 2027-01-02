@@ -194,6 +194,43 @@ describe('the owner signs an approval', () => {
     expect([403, 404], rival.body).toContain(rival.statusCode);
   });
 
+  it('takes no other outcome and no other comment than the ones the challenge was for', async () => {
+    const variation = await awaitingOwner();
+    const step = await openStep(who.director, variation.id);
+    await stepUp(who.director);
+    const issued = await call(who.director, 'POST', `${BASE}/signatures/challenges`, {
+      body: {
+        recordType: 'variation',
+        recordId: variation.id,
+        stepId: step.stepId,
+        intentCode: 'approve_record',
+        outcome: 'approved',
+        comment: 'As priced.',
+      },
+      version: variation.rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const signature = signatureOf(issued.json<SignatureChallengeResponse>().challengeId);
+    const decide = (body: object) =>
+      call(who.director, 'POST', `${BASE}/workflow/steps/${step.stepId}/decisions`, {
+        body: { ...body, signature },
+        version: step.rowVersion,
+      });
+
+    for (const other of [
+      { outcome: 'rejected', comment: 'As priced.' },
+      { outcome: 'approved', comment: 'Not as priced.' },
+      { outcome: 'approved' },
+    ]) {
+      const refused = await decide(other);
+      expect(refused.statusCode, refused.body).toBeGreaterThanOrEqual(400);
+      expect(refused.statusCode, refused.body).toBeLessThan(500);
+    }
+    expect(await count('signature_event', variation.id)).toBe(0);
+    const asSigned = await decide({ outcome: 'approved', comment: 'As priced.' });
+    expect(asSigned.statusCode, asSigned.body).toBe(200);
+  });
+
   it('signs no step of another record, and answers no company off the contract', async () => {
     const variation = await awaitingOwner();
     const other = await awaitingOwner();
