@@ -1,4 +1,5 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
+import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
@@ -12,6 +13,7 @@ import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+import { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 import { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
@@ -27,6 +29,11 @@ import { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import {
+  progressAlertClearedV1,
+  progressAlertRaisedV1,
+  progressAlertRunRecordedV1,
+} from './progress/progress-alert.v1.js';
 import { meetingChangedV1 } from './site/meeting-changed.v1.js';
 import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -60,6 +67,11 @@ export { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export {
+  progressAlertClearedV1,
+  progressAlertRaisedV1,
+  progressAlertRunRecordedV1,
+} from './progress/progress-alert.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
@@ -71,6 +83,7 @@ export { documentRenderAgainRequestedV1 } from './documents/document-render-agai
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
 export { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
+export { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -79,6 +92,7 @@ export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-remind
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
+export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -111,6 +125,10 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressEntryRecordedV1,
   progressWeightSetActivatedV1,
   progressNodeCertifiedV1,
+  progressAlertClearedV1,
+  progressAlertRaisedV1,
+  progressAlertRunRecordedV1,
+  authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
@@ -124,6 +142,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderRequestedV1,
   documentSendRequestedV1,
   documentTextRequestedV1,
+  documentOcrRequestedV1,
   participantActivatedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,

@@ -2,6 +2,7 @@ import type { ConsumerDefinition } from '../../events/consumers/define-consumer.
 import { confinementProblem } from '../../process/confine.js';
 import { CANONICAL_COPY_CONSUMER } from './canonical-copy.consumer.js';
 import { DOCUMENT_TEXT_CONSUMER } from './document-text.consumer.js';
+import { DOCUMENT_OCR_CONSUMER } from './document-ocr.consumer.js';
 import { DOCUMENT_RENDER_CONSUMER } from './document-render.consumer.js';
 import { DXF_CONVERSION_CONSUMER } from './dxf-conversion.consumer.js';
 
@@ -14,6 +15,7 @@ const READS_UPLOADS: ReadonlySet<string> = new Set([
   DOCUMENT_RENDER_CONSUMER,
   DXF_CONVERSION_CONSUMER,
   DOCUMENT_TEXT_CONSUMER,
+  DOCUMENT_OCR_CONSUMER,
 ]);
 
 export interface Runnable {

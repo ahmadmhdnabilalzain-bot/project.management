@@ -16,10 +16,32 @@ export async function picture(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
+export type Party = 'Client' | 'Consultant' | 'Main contractor';
+
+/** The product's own sign-in page: the party first, then the identity provider's form (L-061). */
+export async function pickParty(page: Page, party: Party) {
+  await page.getByRole('button', { name: party, exact: true }).click();
+}
+
 /** A one-page PDF with a line of text: synthetic, and made by the same browser that will read it. */
 export async function pdf(browser: Browser, words: string): Promise<Buffer> {
   const page = await browser.newPage();
   await page.setContent(`<h1>${words}</h1><p>Synthetic document of the story stack.</p>`);
+  const bytes = await page.pdf({ format: 'A4' });
+  await page.close();
+  return bytes;
+}
+
+/** A PDF whose page is a picture of the words, as a scanner makes: it holds no text. */
+export async function scannedPdf(browser: Browser, words: readonly string[]): Promise<Buffer> {
+  const page = await browser.newPage({ viewport: { width: 794, height: 1123 } });
+  await page.setContent(
+    `<body style="font:32px sans-serif">${words.map((line) => `<p dir="auto">${line}</p>`).join('')}</body>`,
+  );
+  const picture = (await page.screenshot()).toString('base64');
+  await page.setContent(
+    `<body style="margin:0"><img style="width:100%" src="data:image/png;base64,${picture}"></body>`,
+  );
   const bytes = await page.pdf({ format: 'A4' });
   await page.close();
   return bytes;
