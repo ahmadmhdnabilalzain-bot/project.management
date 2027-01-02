@@ -276,3 +276,57 @@ describe('the scan of a company document', () => {
     expect((await open(employer, document, id)).status).toBe(404);
   });
 });
+
+describe('the scans of a company that left the project', () => {
+  it('can be opened, and none is added, confirmed or removed', async () => {
+    const subcontractor = await world.recordOnlySubcontractor();
+    const person = await world.newPerson(employer, { employerOrganisationId: subcontractor });
+    const made = await employer.post(`people/${person.id}/documents`, {
+      documentTypeId: await world.typeId('P-RESVISA'),
+      number: NUMBER,
+      issueDate: '2026-01-01',
+      expiryDate: '2028-01-01',
+    });
+    const paper = await employer.post('company-documents', {
+      companyOrganisationId: subcontractor,
+      documentTypeId: await world.typeId('O-CLASS-DM'),
+      expiryDate: '2028-01-01',
+    });
+    expect([made.status, paper.status], made.text + paper.text).toEqual([201, 201]);
+    const documents = [
+      `people/${person.id}/documents/${made.body.id}`,
+      `company-documents/${paper.body.id}`,
+    ];
+    const scans: { document: string; added: string; pending: string }[] = [];
+    for (const document of documents) {
+      const added = await addScan(employer, document);
+      const asked = await employer.post(`${document}/scans`, FILE);
+      expect(asked.status, asked.text).toBe(201);
+      const slot = asked.body as unknown as Slot;
+      storage.simulateUpload(keyOf(slot.upload.url), BYTES, FILE.contentType);
+      scans.push({ document, added: added.id, pending: slot.scan.id });
+    }
+
+    await world.run(`update participants set status = 'removed' where organisation_id = $1`, [
+      subcontractor,
+    ]);
+
+    for (const { document, added, pending } of scans) {
+      const refused = [
+        await employer.post(`${document}/scans`, FILE),
+        await employer.call(
+          'POST',
+          employer.path(`${document}/scans/${pending}/complete`),
+          {},
+          { sha256: createHash('sha256').update(BYTES).digest('hex') },
+        ),
+        await remove(employer, document, added),
+      ];
+      expect(refused.map((reply) => [reply.status, reply.body.code])).toEqual(
+        refused.map(() => [422, 'REFERENCE_INVALID']),
+      );
+      const reason = document.startsWith('people/') ? REASON : {};
+      expect((await open(employer, document, added, reason)).status).toBe(200);
+    }
+  });
+});

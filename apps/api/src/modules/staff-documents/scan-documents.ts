@@ -3,6 +3,7 @@ import type { RevealReason } from '@pm/contracts';
 import type { CompanyActor } from './company-actor.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { PrivateRecord } from '../attachments/private-files.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { CompanyDocumentService } from './company-document.service.js';
 import { PersonDocumentRevealService } from './person-document-reveal.js';
 import { PersonDocumentService } from './person-document.service.js';
@@ -43,6 +44,7 @@ export class ScanDocuments {
       authorise: async (tx, action) => {
         const { row } = await find(tx, action);
         requireCurrent(row.state, action);
+        if (action !== 'view') await this.people.assertPersonCurrent(tx, actor, personId);
       },
       // The route asked for the identity permission; the document was judged just before.
       recordOpened: async (tx, reason) => {
@@ -58,6 +60,7 @@ export class ScanDocuments {
       authorise: async (tx, action) => {
         const { row } = await this.companies.find(tx, documentId);
         requireCurrent(row.state, action);
+        if (action !== 'view') await assertCompanyCurrent(tx, actor, row.companyOrgId);
       },
       recordOpened: (tx) => this.companies.recordScanOpened(tx, actor, documentId),
     };
