@@ -61,7 +61,11 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   (biometric or code) when it starts and when it returns after 15 minutes away, and not right after a
   sign-in. The screen underneath stays as it was, so nothing half-written is lost. Where the app
   cannot tell how long it was away (a crash, a clock turned back, a keystore that refuses), it asks.
-  The lock covers the screen only: unsent work goes on being sent.
+  The lock covers the screen only: unsent work goes on being sent. The app is also covered while
+  it is not in front. The sign-in always asks for the password (`prompt=login`), which is why no
+  lock is asked right after it. **Limits:** the time away is read from the phone's clock, so a
+  person holding the unlocked phone who turns it back gets no prompt; Android may picture the app
+  for its switcher before the cover is drawn.
 - Every API request carries `Authorization: Bearer`. A person with more than one company also names
   one (`X-PM-Company`); the server checks it every time.
 - Signing steps that ask for a second proof (step-up) are not done on the phone: it says to use the web.

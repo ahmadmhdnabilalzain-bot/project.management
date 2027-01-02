@@ -16,12 +16,15 @@ export interface DeviceLock {
   ask(prompt: string): Promise<boolean>;
 }
 
-export type LockState = 'checking' | 'open' | 'locked' | 'no-lock';
+/** `away`: was open, and covered since it was left. Coming back decides what follows. */
+export type LockState = 'checking' | 'open' | 'away' | 'locked' | 'no-lock';
 
 export class ScreenLock {
   private state: LockState = 'checking';
   /** Kept in memory too, so that a keystore that refuses to write does not keep the app open. */
   private leftAt: number | null = null;
+  /** Set while the app is in the background, whatever its state. */
+  private awaySince: number | null = null;
   private asking: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
   /** Leaving and coming back follow each other quickly; neither may overtake the other. */
@@ -47,6 +50,7 @@ export class ScreenLock {
 
   /** At start and whenever the app is in front again. */
   comeBack(): Promise<void> {
+    this.awaySince = null;
     return this.inTurn(async () => {
       const isSet = await this.isSet();
       if (isSet !== true) {
@@ -65,14 +69,10 @@ export class ScreenLock {
 
   /** Going to the background. Only an open app notes it: leaving a locked one never opens it. */
   leave(): Promise<void> {
+    const at = this.deps.now();
+    this.awaySince = at;
     return this.inTurn(async () => {
-      if (this.state !== 'open') return;
-      this.leftAt = this.deps.now();
-      try {
-        await this.deps.store.write(LEFT_KEY, String(this.leftAt));
-      } catch (error) {
-        this.deps.report('The time the app was left could not be stored', error);
-      }
+      if (this.state === 'open') await this.cover(at);
     });
   }
 
@@ -81,7 +81,7 @@ export class ScreenLock {
     return this.inTurn(async () => {
       if ((await this.isSet()) !== true) return;
       await this.takeLeft();
-      this.become('open');
+      await this.open();
     });
   }
 
@@ -94,11 +94,27 @@ export class ScreenLock {
 
   private async ask(prompt: string): Promise<void> {
     try {
-      if (await this.deps.device.ask(prompt)) this.become('open');
+      if (await this.deps.device.ask(prompt)) await this.inTurn(() => this.open());
     } catch (error) {
       this.deps.report('The screen lock could not be asked for', error);
     } finally {
       this.asking = null;
+    }
+  }
+
+  /** Opens the app, or keeps it covered if it is behind: the time away counts from when it left. */
+  private async open(): Promise<void> {
+    if (this.awaySince === null) this.become('open');
+    else await this.cover(this.awaySince);
+  }
+
+  private async cover(leftAt: number): Promise<void> {
+    this.leftAt = leftAt;
+    this.become('away');
+    try {
+      await this.deps.store.write(LEFT_KEY, String(leftAt));
+    } catch (error) {
+      this.deps.report('The time the app was left could not be stored', error);
     }
   }
 

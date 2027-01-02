@@ -26,6 +26,9 @@ export async function askForCode(
     redirectUri: uri,
     scopes: ['openid', 'offline_access'],
     usePKCE: true,
+    // The password is asked every time: a browser that is still signed in must not open the app
+    // for whoever holds the phone, and a sign-in is what opens it without the phone's lock.
+    prompt: AuthSession.Prompt.Login,
   });
   const result = await request.promptAsync({
     authorizationEndpoint: `${installation.issuer}/protocol/openid-connect/auth`,

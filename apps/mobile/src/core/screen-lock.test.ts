@@ -78,6 +78,55 @@ describe('the screen lock', () => {
     expect(lock.current()).toBe('locked');
   });
 
+  it('covers the app as soon as it is left, before anything is asked', async () => {
+    const { lock } = await opened();
+
+    await lock.leave();
+
+    expect(lock.current()).toBe('away');
+  });
+
+  it('counts the time away from a sign-in that finished behind the background', async () => {
+    const { start, wait } = phone();
+    const lock = start();
+    await lock.comeBack();
+    await lock.leave();
+
+    await lock.signedIn();
+    expect(lock.current()).toBe('away');
+    wait(LOCK_AFTER_MS);
+    await lock.comeBack();
+
+    expect(lock.current()).toBe('locked');
+  });
+
+  it('opens on return when the phone accepted the person while the app was behind', async () => {
+    const { start, wait } = phone();
+    const lock = start();
+    await lock.comeBack();
+    // The phone's own code screen sends the app to the background.
+    await lock.leave();
+    await lock.unlock('Unlock');
+    expect(lock.current()).toBe('away');
+
+    wait(1);
+    await lock.comeBack();
+
+    expect(lock.current()).toBe('open');
+  });
+
+  it('opens at once when it is unlocked after having been away and back', async () => {
+    const { start } = phone();
+    const lock = start();
+    await lock.comeBack();
+    await lock.leave();
+    await lock.comeBack();
+
+    await lock.unlock('Unlock');
+
+    expect(lock.current()).toBe('open');
+  });
+
   it('asks when the clock was turned back', async () => {
     const { lock, wait } = await opened();
     await lock.leave();
@@ -166,6 +215,12 @@ describe('the screen lock', () => {
 
     expect(lock.current()).toBe('locked');
     expect(reports).toHaveLength(1);
+
+    await lock.unlock('Unlock');
+    await lock.leave();
+    wait(1);
+    await lock.comeBack();
+    expect(lock.current()).toBe('open');
   });
 
   it('shows nothing on a phone without a screen lock, until one is set', async () => {

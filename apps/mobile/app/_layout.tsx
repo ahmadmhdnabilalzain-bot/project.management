@@ -73,8 +73,9 @@ export default function Layout() {
     <SafeAreaProvider>
       <LanguageProvider>
         <AppProvider>
-          <Screens />
-          <LockGate />
+          <LockGate>
+            <Screens />
+          </LockGate>
         </AppProvider>
       </LanguageProvider>
     </SafeAreaProvider>
