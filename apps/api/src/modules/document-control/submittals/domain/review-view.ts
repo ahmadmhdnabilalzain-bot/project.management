@@ -15,7 +15,7 @@ import {
   type SubmittalState,
   type WorkflowStepStatus,
 } from '@pm/contracts';
-import { INTERNAL_STEP_KEYS } from './review-chain.js';
+import { answeredTheOtherReview, INTERNAL_STEP_KEYS } from './review-chain.js';
 import { commentRequired } from './submittal-state.js';
 
 /** One opened step of the current round, as stored. */
@@ -34,6 +34,8 @@ export interface ReviewStepRecord {
   readonly decidedAt: Date | null;
   readonly rowVersion: number;
   readonly candidateUserIds: readonly string[];
+  /** Who answered it; null while nobody has. */
+  readonly decidedById: string | null;
   /** Who sent the round: the one person who may recall it. */
   readonly submitterId: string;
   /** Who sent it or prepared it, as the engine knows them. */
@@ -97,26 +99,37 @@ export function mayReadResult(
   );
 }
 
-/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+/**
+ * A withdrawn round had ended only if a step had sent it back and no review beside that one was
+ * still open: it may be withdrawn mid-review, and the withdrawal cancels what had not answered.
+ */
 export function hasEnded(
   state: SubmittalState,
-  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+  steps: readonly Pick<ReviewStepRecord, 'outcome' | 'status' | 'stageIndex'>[],
 ): boolean {
   if (state !== 'withdrawn') return ENDED_STATES.has(state);
-  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
+  return steps.some(
+    (sent) =>
+      (sent.outcome === 'revise_and_resubmit' || sent.outcome === 'rejected') &&
+      !steps.some(
+        (beside) => beside.status === 'cancelled' && beside.stageIndex === sent.stageIndex,
+      ),
+  );
 }
 
 function choicesOf(
   step: ReviewStepRecord,
   viewer: ReviewViewer,
   round: ReviewRound,
+  answers: readonly { readonly stepKey: string; readonly actorId: string | null }[],
 ): SubmittalReviewStep['choices'] {
   const mayDecide =
     step.status === 'open' &&
     step.organisationId === viewer.orgId &&
     step.candidateUserIds.includes(viewer.userId) &&
     !step.submitterIds.includes(viewer.userId) &&
-    !round.contributorIds.includes(viewer.userId);
+    !round.contributorIds.includes(viewer.userId) &&
+    !answeredTheOtherReview(step.stepKey, viewer.userId, answers);
   if (!mayDecide) return [];
   return SUBMITTAL_OUTCOMES.flatMap((outcome) => {
     const permission = step.outcomePermissions.get(outcome);
@@ -137,6 +150,7 @@ export function reviewStepsFor(
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
   const ended = hasEnded(round.state, steps);
+  const answers = steps.map(({ stepKey, decidedById }) => ({ stepKey, actorId: decidedById }));
   return steps.map((step) => {
     const readable = mayReadResult(step, viewer.orgId, ended, steps);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
@@ -155,7 +169,7 @@ export function reviewStepsFor(
       decidedAt: step.decidedAt?.toISOString() ?? null,
       signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
-      choices: choicesOf(step, viewer, round),
+      choices: choicesOf(step, viewer, round, answers),
     };
   });
 }

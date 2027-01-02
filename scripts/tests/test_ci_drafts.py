@@ -47,7 +47,7 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(
             triggers["pull_request"]["types"], ["opened", "synchronize", "reopened", "ready_for_review"]
         )
-        self.assertEqual(triggers["push"], {"branches": ["main"]})
+        self.assertEqual(triggers["push"], {"branches": ["main", "release/**"]})
 
     def test_a_newer_push_cancels_the_run_of_a_pull_request_and_never_one_of_main(self) -> None:
         self.assertEqual(
@@ -127,6 +127,18 @@ class DraftTests(unittest.TestCase):
         (step,) = [
             s for s in self.jobs["governance"]["steps"] if s.get("name") == "Fetch main for the migration draft check"
         ]
+        self.assert_after_step(step, {"false": [], "true": ["--depth=1"]}, shallow_after=lambda before: before)
+
+    def test_the_drift_step_fetches_the_history_in_both_jobs(self) -> None:
+        # `draft-checks` already has all of it, and git refuses to unshallow a complete clone.
+        (step,) = [s for s in self.jobs["governance"]["steps"] if s.get("name") == "Check a client copy changed only client/"]
+        command = "python3 scripts/release/run.py drift"
+        self.assertTrue(step["run"].rstrip().endswith(command))
+        fetch_only = {**step, "run": step["run"].rstrip().removesuffix(command)}
+        self.assert_after_step(fetch_only, {"false": [], "true": ["--depth=1"]}, shallow_after=lambda _: "false")
+
+    def assert_after_step(self, step: dict, clones: dict, shallow_after) -> None:
+        """Runs a step's script in a full and in a shallow clone of a repository of two commits."""
         with tempfile.TemporaryDirectory() as folder:
             origin, clone = Path(folder) / "origin", Path(folder) / "clone"
             git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
@@ -138,16 +150,17 @@ class DraftTests(unittest.TestCase):
             run("init", "--initial-branch=main")
             for message in ("one", "two"):
                 run("commit", "--allow-empty", "-m", message)
-            for depth, shallow in (([], "false"), (["--depth=1"], "true")):
+            for shallow, depth in clones.items():
                 with self.subTest(shallow=shallow):
                     run("clone", *depth, origin.as_uri(), str(clone), cwd=Path(folder))
                     subprocess.run(
                         ["bash", "-e", "-c", step["run"]],
                         cwd=clone, check=True, capture_output=True, env={**os.environ, **step["env"], "GH_TOKEN": "x"},
                     )  # fmt: skip
-                    self.assertEqual(run("rev-parse", "--is-shallow-repository", cwd=clone).strip(), shallow)
+                    self.assertEqual(
+                        run("rev-parse", "--is-shallow-repository", cwd=clone).strip(), shallow_after(shallow)
+                    )
                     shutil.rmtree(clone)
-
 
 if __name__ == "__main__":
     unittest.main()

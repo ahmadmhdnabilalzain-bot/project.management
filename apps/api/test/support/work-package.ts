@@ -9,7 +9,12 @@ type Query = (text: string, values: unknown[]) => Promise<unknown>;
 export async function seedWorkPackage(
   query: Query,
   owner: { readonly tenantId: string; readonly projectId: string; readonly userId: string },
-  names: { readonly nameEn?: string; readonly nameAr?: string; readonly code?: string } = {},
+  names: {
+    readonly nameEn?: string;
+    readonly nameAr?: string;
+    readonly code?: string;
+    readonly nodeType?: 'package' | 'activity';
+  } = {},
 ): Promise<string> {
   const id = randomUUID();
   const code = names.code ?? id.slice(0, 8).toUpperCase();
@@ -23,7 +28,7 @@ export async function seedWorkPackage(
   await query(
     `insert into wbs_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en,
        name_ar, path, depth, sort_order, created_by, updated_by)
-     select $1, $2, $3, id, 'package', $5, $6, $7, path || '/' || $5, 1, 0, $4, $4
+     select $1, $2, $3, id, $8, $5, $6, $7, path || '/' || $5, 1, 0, $4, $4
        from wbs_nodes where project_id = $3 and parent_id is null`,
     [
       id,
@@ -33,6 +38,7 @@ export async function seedWorkPackage(
       code,
       names.nameEn ?? 'Ceilings',
       names.nameAr ?? null,
+      names.nodeType ?? 'package',
     ],
   );
   return id;

@@ -6,6 +6,7 @@ import { type AcrLevel, StepUpRequiredError } from '../../../platform/authz/step
 import type { ColumnEncryption } from '../../../platform/crypto/column-encryption.js';
 import type { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { RecordClass } from '../evidence-tables.js';
 import { checkCommit, type CommitRefusal, FRESHNESS_SECONDS } from '../domain/commit-checks.js';
 import type { Authentication, DecisionToSign, SignableRecord, SignerDirectory } from '../ports.js';
 import {
@@ -25,12 +26,22 @@ import { buildSignatureRows, type SigningClient } from './evidence.js';
 import type { SignableRecords } from './signable-records.js';
 
 /** What the database refuses when another signature of the record got there first. */
-const CHAIN_CONFLICTS = new Set(['signature_time_not_later', 'grt_signature_event_chain_uq']);
+const CHAIN_CONFLICTS = new Set([
+  'signature_time_not_later',
+  'grt_signature_event_chain_uq',
+  'signature_event_chain_uq',
+]);
 
 export interface CommitRequest extends DecisionToSign {
   readonly challengeId: string;
   /** The step being decided, which the challenge must be for; null outside a step. */
   readonly stepId: string | null;
+  /**
+   * The record being acted on: a challenge for another one is refused before it is read. A step
+   * fixes its own record; outside one nothing else ties the challenge to the act, so a route
+   * always gives it (`DecisionSigning` demands it by type).
+   */
+  readonly record?: { readonly recordType: string; readonly recordId: string };
   /** The permission the signer acts with, which picks the role the statement names. */
   readonly permission: Permission;
   readonly localeShown: 'en' | 'ar';
@@ -77,7 +88,12 @@ export class CommitService {
     request: CommitRequest,
     authentication: Authentication,
   ): Promise<CommittedSignature> {
-    const { challenge, record, now } = await this.check(tx, scope, request, authentication);
+    const { challenge, record, recordClass, now } = await this.check(
+      tx,
+      scope,
+      request,
+      authentication,
+    );
     const intent = findIntentText(challenge.intentCode, challenge.intentVersion);
     if (intent === undefined) throw new Error('The challenge names an intent nobody registered.');
 
@@ -114,7 +130,7 @@ export class CommitService {
     } finally {
       dataKey.keyMaterial.fill(0);
     }
-    await this.write(tx, rows);
+    await this.write(tx, recordClass, rows);
     const { id, evidenceSha256 } = rows.event;
     const { recordType, recordId } = record;
     return { id, evidenceSha256, signedAt, recordType, recordId, challengeId: challenge.id };
@@ -144,15 +160,25 @@ export class CommitService {
     scope: SigningScope,
     request: CommitRequest,
     authentication: Authentication,
-  ): Promise<{ challenge: ChallengeRow; record: SignableRecord; now: Date }> {
+  ): Promise<{
+    challenge: ChallengeRow;
+    record: SignableRecord;
+    recordClass: RecordClass;
+    now: Date;
+  }> {
     const challenge = await lockChallenge(tx, request.challengeId);
     const stepId = (challenge?.context as { stepId: string | null } | undefined)?.stepId;
     // Before the record is loaded and locked: a challenge for another step would lock another
     // record after the engine's lock of this one.
-    if (challenge?.projectId !== scope.projectId || stepId !== request.stepId) {
+    if (
+      challenge?.projectId !== scope.projectId ||
+      stepId !== request.stepId ||
+      !isFor(challenge, request.record)
+    ) {
       throw refused('NOT_FOUND', request.minimumAcr);
     }
-    const found = await this.dependencies.records.find(challenge.recordType)?.load(tx, {
+    const port = this.dependencies.records.find(challenge.recordType);
+    const found = await port?.load(tx, {
       recordId: challenge.recordId,
       stepId,
       outcome: request.outcome,
@@ -173,7 +199,7 @@ export class CommitService {
       minimumAcr: request.minimumAcr,
       now,
     });
-    if (refusal !== null || record === undefined) {
+    if (refusal !== null || port === undefined || record === undefined) {
       throw refused(refusal ?? 'NOT_FOUND', request.minimumAcr);
     }
     if (!(await signInIsAudited(tx, authentication.eventId, scope.signer.userId))) {
@@ -182,7 +208,7 @@ export class CommitService {
     if (await hasSignedStep(tx, record, scope.signer.userId, record.context)) {
       throw new SignatureRefusedError('referenceInvalid', 'You have signed this step already.');
     }
-    return { challenge, record, now };
+    return { challenge, record, recordClass: port.recordClass, now };
   }
 
   private async activeKid(tx: TenantTransaction): Promise<string> {
@@ -196,9 +222,13 @@ export class CommitService {
     }
   }
 
-  private async write(tx: TenantTransaction, rows: SignatureRows): Promise<void> {
+  private async write(
+    tx: TenantTransaction,
+    recordClass: RecordClass,
+    rows: SignatureRows,
+  ): Promise<void> {
     try {
-      await insertSignature(tx, rows);
+      await insertSignature(tx, recordClass, rows);
     } catch (error) {
       const constraint = (error as { cause?: { constraint?: string } }).cause?.constraint;
       if (constraint === 'signature_challenge_expired') {
@@ -216,6 +246,10 @@ export class CommitService {
     }
   }
 }
+
+const isFor = (challenge: ChallengeRow, record: CommitRequest['record']): boolean =>
+  record === undefined ||
+  (challenge.recordType === record.recordType && challenge.recordId === record.recordId);
 
 function refused(refusal: CommitRefusal, minimumAcr: AcrLevel): Error {
   switch (refusal) {

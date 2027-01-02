@@ -13,7 +13,7 @@ import { ImpactFields, Part, PlaceField, TitleFields, useFieldProps } from './fo
 import { checkNew, type Errors, type Values } from './form-model';
 import { dubaiToday, useNames } from './names';
 import { OutboxFullError, type Outbox, type Photo } from './offline/outbox';
-import { draftsChanged, sendDrafts, type BlockerDraft } from './offline/session';
+import { draftsChanged, seenSent, sendDrafts, type BlockerDraft } from './offline/session';
 import { oneAfterAnother } from './one-after-another';
 import { RECORD_PATH, REGISTER_PATH } from './paths';
 import { BLOCKER_PERMISSIONS } from './permissions';
@@ -123,6 +123,7 @@ export function NewForm({ clientId, projectId, initial, directory, outbox, done 
     await queries.invalidateQueries({ queryKey: blockersKey(user, projectId) });
     if (can(BLOCKER_PERMISSIONS.view)) {
       await navigate({ to: RECORD_PATH, params: { projectId, blockerId } });
+      seenSent(blockerId);
     }
   };
 

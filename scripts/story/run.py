@@ -35,8 +35,9 @@ ENV_FILE = STATE / "env"
 COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT / "infra/story/compose.yaml")]
 # A machine behind its own proxy or registry mirror adds what its image builds need in a file of
 # its own, named by this variable; the file is never part of the repository.
-if os.environ.get("STORY_COMPOSE_EXTRA"):
-    COMPOSE += ["-f", os.environ["STORY_COMPOSE_EXTRA"]]
+# Several files are separated as paths are.
+for extra in filter(None, os.environ.get("STORY_COMPOSE_EXTRA", "").split(os.pathsep)):
+    COMPOSE += ["-f", extra]
 
 DEMO_OVERLAY = ROOT / "infra/story/demo/compose.yaml"
 # The variables the demo's set-up adds: one password per card, and the key of the private link.
@@ -113,6 +114,7 @@ def make_environment() -> dict[str, str]:
         "STORY_S3_SWEEP_KEY",
         "STORY_S3_DOCUMENT_KEY",
         "STORY_OIDC_CLIENT_KEY",
+        "STORY_IDENTITY_ADMIN_KEY",
         "STORY_IP_PEPPER",
         "STORY_DB_ROOT_KEY",
         "STORY_S3_ROOT_KEY",
@@ -169,6 +171,14 @@ def psql(sql: str) -> None:
             "ON_ERROR_STOP=1", stdin=sql)
 
 
+def set_database_passwords(values: dict[str, str]) -> None:
+    """The role script of the development stack gives known passwords: replaced before use.
+    First every login gets one nobody knows, then the ones the product uses get theirs."""
+    psql("SELECT format('ALTER ROLE %I PASSWORD %L', rolname, gen_random_uuid()) FROM pg_roles\n"
+         "WHERE rolcanlogin AND rolname <> 'postgres' \\gexec\n")
+    psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
+
+
 def wait_until_ready(urls: tuple[str, ...]) -> None:
     deadline = time.monotonic() + READY_SECONDS
     for url in urls:
@@ -211,11 +221,7 @@ def up(demo: bool = False, seeded: bool = True) -> None:
             "renderer")
     compose("run", "--rm", "-T", "minio-setup")
     values = read_environment()
-    # The role script of the development stack gives known passwords: replaced before use.
-    # First every login gets one nobody knows, then the ones the product uses get theirs.
-    psql("SELECT format('ALTER ROLE %I PASSWORD %L', rolname, gen_random_uuid()) FROM pg_roles\n"
-         "WHERE rolcanlogin AND rolname <> 'postgres' \\gexec\n")
-    psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
+    set_database_passwords(values)
     compose("run", "--rm", "-T", "migrate")
     if demo:
         seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
