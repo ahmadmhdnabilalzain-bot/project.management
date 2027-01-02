@@ -82,7 +82,7 @@ describe('the seal of the reviewing company on a signed review', () => {
     await withdrawStamps();
   });
 
-  it('is drawn on the stamped file when a signatory signs, and the drawing is on record', async () => {
+  it('is drawn on the stamped file and the review sheet when a signatory signs, once on record', async () => {
     await registeredStamp();
     const { id, revisionId } = await waitingForConsultant();
     const open = await openStep('resident', id);
@@ -115,6 +115,16 @@ describe('the seal of the reviewing company on a signed review', () => {
     expect(rows).toHaveLength(1);
     expect((rows[0] as { content: { images: unknown } }).content.images).toEqual({
       seal: SEAL.toString('base64'),
+    });
+    const { rows: sheet } = await run(
+      `select s.content from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+        where j.record_id = $1 and j.template = 'review-sheet'`,
+      [revisionId],
+    );
+    expect(sheet).toHaveLength(1);
+    expect((sheet[0] as { content: { images: unknown } }).content.images).toEqual({
+      'stamp.image': SEAL.toString('base64'),
     });
     const { rows: audited } = await run(
       `select actor_id, record_type, record_id from audit_event where action = 'stamp.seal_drawn'`,

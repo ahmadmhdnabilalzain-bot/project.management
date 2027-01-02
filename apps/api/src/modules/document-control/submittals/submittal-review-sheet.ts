@@ -251,7 +251,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
         comment === undefined
           ? []
           : [{ text: comment, requiresAction: actionRequiredByDefault(decision.outcome) }],
-      // The company's own stamp image and seal are M03-5a; until then the sheet draws the words.
+      // With the company's seal the picture takes the place of the words.
       stamp: { name: deciding },
       ...signature,
     };
@@ -266,7 +266,6 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       locale: LOCALE,
       theme: { organisation: host ?? deciding },
     } as const;
-    await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
     // The seal goes only with a signature: a decision taken without one carries the words alone.
     const seal =
       signed === undefined
@@ -278,6 +277,12 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
             recordId: revision.id,
             signedAt: decision.decidedAt,
           });
+    await requestDocumentRender(tx, this.outbox, {
+      ...act,
+      template: reviewSheetV1,
+      data,
+      ...(seal === undefined ? {} : { images: { 'stamp.image': seal } }),
+    });
     await requestStampedFiles(tx, this.outbox, {
       ...act,
       seal,
