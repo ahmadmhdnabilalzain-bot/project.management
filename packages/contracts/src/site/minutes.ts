@@ -73,6 +73,19 @@ export const putMinutesDraftRequestSchema = z.strictObject({
 });
 export type PutMinutesDraftRequest = z.infer<typeof putMinutesDraftRequestSchema>;
 
+/** "Assign now": one action line, live while the meeting still runs (design decision D-4). */
+export const assignActionNowRequestSchema = z
+  .strictObject({
+    textEn: text,
+    textAr: text,
+    action: minuteActionInputSchema,
+  })
+  .refine((line) => line.textEn !== null || line.textAr !== null, {
+    error: 'text in English or Arabic is required',
+    path: ['textEn'],
+  });
+export type AssignActionNowRequest = z.infer<typeof assignActionNowRequestSchema>;
+
 export const meetingActionSchema = z.object({
   id: z.uuid(),
   ref: z.string(),
@@ -217,6 +230,14 @@ export const getMinutesRoute = defineRoute({
     200: { description: 'The minutes.', schema: issuedMinutesSchema },
     404: NOT_FOUND,
   },
+});
+export const assignActionNowRoute = defineRoute({
+  operationId: 'assignActionNow',
+  method: 'post',
+  path: `${BASE}/meetings/{meetingId}/minutes/draft/actions`,
+  summary: 'Add an action line to the draft and make it live now (Idempotency-Key required)',
+  tags: ['site'],
+  responses: { 201: minutes, ...COMMAND_ERRORS },
 });
 export const giveMinutesCopyRequestSchema = z.strictObject({ organisationId: z.uuid() });
 export type GiveMinutesCopyRequest = z.infer<typeof giveMinutesCopyRequestSchema>;

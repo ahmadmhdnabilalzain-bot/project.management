@@ -73,6 +73,7 @@ function refusalOf(
   { action, today, own }: { action: ActionRow; today: string; own: SelfCheck },
 ): string | undefined {
   if (action.status === 'accepted') return 'The action is accepted.';
+  if (action.status === 'cancelled') return 'The action is cancelled.';
   if (check.result === 'done' && own.leftToAColleague) return NOT_ONE_PERSON;
   if (outcome.needsNote && check.note === null) return 'Say what was found.';
   const next = check.nextCheckOn;
@@ -377,6 +378,7 @@ export class ActionsService {
         organisationName: companyOf(names, event.byOrgId),
         at: event.at.toISOString(),
         selfChecked: event.selfChecked,
+        changes: event.changes ?? null,
       })),
       actions: taking.active
         ? this.commandsOf(principal, projectId, action, {

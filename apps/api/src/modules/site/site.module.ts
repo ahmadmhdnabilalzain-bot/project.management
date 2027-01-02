@@ -155,6 +155,7 @@ import { WeatherService } from './weather/weather.service.js';
           shortCodes,
           audit,
           actions,
+          outbox: new Outbox(),
           now: () => new Date(),
         }),
     },

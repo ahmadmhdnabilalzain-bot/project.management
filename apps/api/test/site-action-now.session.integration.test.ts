@@ -1,0 +1,285 @@
+/**
+ * "Assign now" (design decision D-4): an action of the running meeting is live at once, and the
+ * issued minutes confirm it, change it or cancel it. Never a second action for one line.
+ */
+import { randomUUID } from 'node:crypto';
+import {
+  type MeetingMinutesResponse,
+  meetingActionDetailSchema,
+  meetingActionListSchema,
+  meetingDetailSchema,
+} from '@pm/contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  asCompany,
+  BASE,
+  client,
+  consultant,
+  contractor,
+  deliverNotices,
+  inDays,
+  issue,
+  meeting,
+  minutesUrl,
+  outsider,
+  parsed,
+  type Party,
+  read,
+  write,
+} from './support/minutes-world.js';
+
+const assignUrl = (meetingId: string) => `${minutesUrl(meetingId)}/draft/actions`;
+
+const line = (textEn: string, action: object = {}) => ({
+  textEn,
+  action: { organisationId: contractor.person.organisationId, dueOn: inDays(3), ...action },
+});
+
+/** A meeting of the consultant that is open, with everybody recorded present. */
+async function running(code: string) {
+  let found = await meeting(code, { close: false });
+  const url = `${BASE}/meetings/${found.id}`;
+  const post = async (method: 'POST' | 'PUT', path: string, body: object) => {
+    const answer = await write(consultant, method, `${url}${path}`, body, found.rowVersion);
+    expect([200, 201], answer.body).toContain(answer.statusCode);
+    found = meetingDetailSchema.parse(answer.json());
+  };
+  await post('POST', '/agenda-items', { titleEn: 'Progress' });
+  await post('POST', '/issue-agenda', {});
+  await post('POST', '/open', {});
+  await post('PUT', '/attendance', {
+    entries: found.attendees.map((one) => ({ attendeeId: one.id, attendance: 'present' })),
+  });
+  const close = () => post('POST', '/close', {});
+  return { id: found.id, close };
+}
+
+const assign = async (meetingId: string, body: object) =>
+  parsed(await write(consultant, 'POST', assignUrl(meetingId), body), 201);
+
+const actionsOf = async (who: Party, meetingId: string, query = '') => {
+  const answer = await read(who, `${BASE}/meeting-actions?limit=100${query}`);
+  expect(answer.statusCode, answer.body).toBe(200);
+  return meetingActionListSchema
+    .parse(answer.json())
+    .items.filter((action) => action.meetingId === meetingId);
+};
+
+const detail = async (who: Party, actionId: string) => {
+  const answer = await read(who, `${BASE}/meeting-actions/${actionId}`);
+  expect(answer.statusCode, answer.body).toBe(200);
+  return meetingActionDetailSchema.parse(answer.json());
+};
+
+/** The titles of the caller's notices about one action, in the Arabic the people here read. */
+const noticesOf = async (who: Party, actionId: string) => {
+  await deliverNotices();
+  const answer = await read(who, '/api/v1/me/notifications?limit=100');
+  expect(answer.statusCode, answer.body).toBe(200);
+  const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
+  return data.filter((notice) => notice.record.id === actionId).map((notice) => notice.title);
+};
+
+/** Saves the draft with these items and issues it, once the meeting is held. */
+async function issued(meetingId: string, page: MeetingMinutesResponse, items?: object[]) {
+  let draft = page.draft;
+  if (items !== undefined) {
+    const url = `${minutesUrl(meetingId)}/draft`;
+    draft = parsed(await write(consultant, 'PUT', url, { items }, draft?.rowVersion)).draft;
+  }
+  return parsed(await issue(consultant, meetingId, draft?.rowVersion ?? 0)).issued;
+}
+
+describe('assigning an action while the meeting runs', () => {
+  it('is_live_at_once_for_the_company_that_acts_and_in_the_draft_for_the_chair', async () => {
+    const open = await running('NOW');
+
+    const page = await assign(open.id, line('Move the hoist'));
+
+    expect(page.draft?.items).toMatchObject([{ kind: 'action', textEn: 'Move the hoist' }]);
+    expect(page.actions).toContain('assignNow');
+    const theirs = await actionsOf(contractor, open.id);
+    expect(theirs).toMatchObject([{ textEn: 'Move the hoist', status: 'open' }]);
+    expect((await detail(contractor, theirs[0]?.id ?? '')).actions).toEqual(['reportDone']);
+    // The readers of the minutes are given it when the minutes are issued, not before.
+    expect(await actionsOf(client, open.id)).toEqual([]);
+    expect(await actionsOf(outsider, open.id)).toEqual([]);
+  });
+
+  it('is_for_the_chair_alone_on_a_meeting_that_has_begun_and_has_no_minutes', async () => {
+    const open = await running('WHO');
+    const theirs = await write(contractor, 'POST', assignUrl(open.id), line('Not yours'));
+    expect(theirs.statusCode, theirs.body).toBe(403);
+
+    const coming = await meeting('SOON', { close: false });
+    const early = await write(consultant, 'POST', assignUrl(coming.id), line('Too early'));
+    expect(early.statusCode, early.body).toBe(422);
+
+    const page = await assign(open.id, line('Send the log'));
+    await open.close();
+    await issued(open.id, page);
+    const late = await write(consultant, 'POST', assignUrl(open.id), line('Too late'));
+    expect(late.statusCode, late.body).toBe(409);
+  });
+
+  it('refuses_what_the_minutes_would_refuse_and_writes_nothing', async () => {
+    const open = await running('BAD');
+
+    const answer = await write(
+      consultant,
+      'POST',
+      assignUrl(open.id),
+      line('For nobody', { organisationId: randomUUID() }),
+    );
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(await actionsOf(consultant, open.id)).toEqual([]);
+    expect(parsed(await read(consultant, minutesUrl(open.id))).draft).toBeNull();
+  });
+});
+
+describe('issuing minutes that hold an action already live', () => {
+  it('confirms_it_without_a_second_one_and_without_a_step', async () => {
+    const open = await running('SAME');
+    const page = await assign(open.id, line('Send the method statement'));
+    const [before] = await actionsOf(consultant, open.id);
+    await open.close();
+
+    const minutes = await issued(open.id, page);
+
+    expect(minutes?.items[0]?.action).toMatchObject({ id: before?.id, ref: before?.ref });
+    expect(await actionsOf(consultant, open.id)).toHaveLength(1);
+    expect((await detail(contractor, before?.id ?? '')).history).toEqual([]);
+    expect(await actionsOf(client, open.id)).toHaveLength(1);
+  });
+
+  it('takes_the_cost_mark_without_a_step_since_nothing_asked_of_anyone_changed', async () => {
+    const open = await running('COST');
+    const page = await assign(open.id, line('Price the change'));
+    const [before] = await actionsOf(consultant, open.id);
+    await open.close();
+
+    await issued(open.id, page, [{ ...page.draft?.items[0], hasCost: true }]);
+
+    const after = await detail(contractor, before?.id ?? '');
+    expect(after).toMatchObject({ hasCost: true, history: [] });
+  });
+
+  it('changes_it_to_what_the_minutes_say_and_shows_the_difference', async () => {
+    const open = await running('CHG');
+    const page = await assign(open.id, line('Send the log'));
+    const [before] = await actionsOf(consultant, open.id);
+    await open.close();
+
+    await issued(open.id, page, [
+      {
+        ...page.draft?.items[0],
+        textEn: 'Send the full log',
+        action: { ...page.draft?.items[0]?.action, dueOn: inDays(5), checkOn: inDays(6) },
+      },
+    ]);
+
+    const after = await detail(contractor, before?.id ?? '');
+    expect(after).toMatchObject({
+      ref: before?.ref,
+      textEn: 'Send the full log',
+      dueOn: inDays(5),
+      checkOn: inDays(6),
+    });
+    expect(after.history).toMatchObject([
+      {
+        kind: 'changed',
+        changes: [
+          { field: 'textEn', from: 'Send the log', to: 'Send the full log' },
+          { field: 'dueOn', from: inDays(3), to: inDays(5) },
+          { field: 'checkOn', from: inDays(3), to: inDays(6) },
+        ],
+      },
+    ]);
+    const told = await noticesOf(contractor, before?.id ?? '');
+    expect(told).toEqual(['غيّر المحضر إجراءً مسندًا إليكم']);
+    expect(await noticesOf(consultant, before?.id ?? '')).toEqual([]);
+  });
+
+  it('cancels_it_when_its_line_is_gone', async () => {
+    const open = await running('GONE');
+    const first = await assign(open.id, line('Dropped'));
+    const page = await assign(open.id, line('Kept'));
+    const dropped = (await actionsOf(consultant, open.id)).find((one) => one.textEn === 'Dropped');
+    await open.close();
+
+    await issued(open.id, page, [{ ...page.draft?.items[1] }]);
+
+    expect(first.draft?.items).toHaveLength(1);
+    const after = await detail(contractor, dropped?.id ?? '');
+    expect(after.status).toBe('cancelled');
+    expect(after.actions).toEqual([]);
+    expect((await detail(consultant, dropped?.id ?? '')).actions).toEqual([]);
+    expect(after.history).toMatchObject([{ kind: 'cancelled' }]);
+    expect((await actionsOf(contractor, open.id, '&open=true')).map((one) => one.textEn)).toEqual([
+      'Kept',
+    ]);
+    const report = await write(
+      contractor,
+      'POST',
+      `${BASE}/meeting-actions/${dropped?.id}/report-done`,
+      { note: 'Done' },
+      after.rowVersion,
+    );
+    expect(report.statusCode, report.body).toBe(422);
+    const told = await noticesOf(contractor, dropped?.id ?? '');
+    expect(told).toEqual(['ألغى المحضر إجراءً مسندًا إليكم']);
+  });
+
+  it('replaces_it_when_its_line_asks_another_company', async () => {
+    const open = await running('OTH');
+    const page = await assign(open.id, line('Check the drawings'));
+    const [before] = await actionsOf(consultant, open.id);
+    await open.close();
+
+    const minutes = await issued(open.id, page, [
+      {
+        ...page.draft?.items[0],
+        action: { organisationId: consultant.person.organisationId, dueOn: inDays(3) },
+      },
+    ]);
+
+    expect(minutes?.items[0]?.action?.id).not.toBe(before?.id);
+    expect(minutes?.items[0]?.action?.ref).not.toBe(before?.ref);
+    expect((await detail(contractor, before?.id ?? '')).status).toBe('cancelled');
+  });
+
+  it('leaves_accepted_work_accepted_when_its_line_is_gone', async () => {
+    const open = await running('DONE');
+    await assign(open.id, line('Already done'));
+    const page = await assign(open.id, line('Still to do'));
+    const done = (await actionsOf(consultant, open.id)).find(
+      (one) => one.textEn === 'Already done',
+    );
+    const accepted = await write(
+      consultant,
+      'POST',
+      `${BASE}/meeting-actions/${done?.id}/accept`,
+      { note: 'Seen on site' },
+      done?.rowVersion,
+    );
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    await open.close();
+
+    await issued(open.id, page, [{ ...page.draft?.items[1] }]);
+
+    expect((await detail(contractor, done?.id ?? '')).status).toBe('accepted');
+  });
+
+  it('lets_only_the_company_that_raised_it_change_what_it_asks_in_the_database', async () => {
+    const open = await running('DBW');
+    await assign(open.id, line('As asked'));
+    const [action] = await actionsOf(consultant, open.id);
+    const reword = `update meeting_actions set text_en = 'Something else' where id = '${action?.id}'`;
+
+    await expect(asCompany(contractor, reword)).rejects.toMatchObject({
+      cause: { constraint: 'meeting_actions_wording_by_raiser' },
+    });
+    await expect(asCompany(consultant, reword)).resolves.toBeDefined();
+  });
+});
