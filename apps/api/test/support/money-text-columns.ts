@@ -15,6 +15,15 @@ export type TextColumnDeclaration =
 /** Keyed `table.column`. */
 export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclaration>> = {
   'ai_project_feature_settings.feature': { notFreeText: 'CHECK list' },
+  'chat_thread_message_revision_wsh.body': {
+    guardedBy: 'ChatThreads.post on the shared scope: MoneyGuard.checkAll',
+  },
+  'chat_thread_message_revision_wsh.body_mac': { notFreeText: 'a keyed hash the server computes' },
+  'chat_thread_message_revision_wsh.chain_mac': { notFreeText: 'a keyed hash the server computes' },
+  'chat_thread_message_wsh.body_mac': { notFreeText: 'a keyed hash the server computes' },
+  'chat_thread_message_wsh.chain_mac': { notFreeText: 'a keyed hash the server computes' },
+  'chat_thread_wsh.chain_head': { notFreeText: 'a keyed hash the server computes' },
+  'chat_thread_wsh.record_type': { notFreeText: 'a registered record type key' },
   'closeout_item.category': { notFreeText: 'CHECK list' },
   'closeout_item.discipline_code': { notFreeText: 'capitals and digits (CHECK constraint)' },
   'closeout_item.not_applicable_reason': {

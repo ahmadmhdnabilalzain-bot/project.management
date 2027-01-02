@@ -78,6 +78,7 @@ export {
   CHAT_CONSULTANT_PARTY_TYPES,
   CHAT_PARTY_NOT_REACHABLE,
   canStartConversation,
+  chatReadersMayBeToldAmounts,
   chatSideOf,
   type ChatParty,
   type ChatSide,

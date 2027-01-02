@@ -500,3 +500,11 @@ Facts this ADR relies on, and how far they were verified in this session:
 - **Also:** the unread count and the time of the last message count only what is shown, and a notice of a message goes only to companies that may read it. The conversation says where something is kept back (`hidden`), so that the screen can state "Messages before <date> are not shown to your company".
 - **What still shows.** Message numbers have no gaps in a channel, so the first number a company reads tells it how many came before. The member list shows when each person was added.
 - **Attachments and search** (later slices) must read through `chat_message`: an attachment's policy asks for its message, and a search index is read with a join to it.
+
+## Amendment 3 — 2027-01-02: amounts in messages (M21-3b)
+
+- **Status:** Accepted by the leader, 2027-01-02.
+- **Rule:** a message holds no amount where a contractor and somebody of the client side or a consultant both read it (L-062). "Both read" is judged at the moment of sending or editing, over the companies then in the conversation, suspended ones included. Inside one company, among contractors and between the client and its consultants, amounts pass.
+- **On a record:** the shared thread never takes an amount; a company's own thread does.
+- **Nothing old opens:** a company that joins later reads only from then on (Amendment 2).
+- **Not covered:** the title of a channel.

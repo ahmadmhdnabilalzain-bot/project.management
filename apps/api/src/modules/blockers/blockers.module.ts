@@ -4,6 +4,9 @@ import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs
 import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { DiscussableRecords } from '../../platform/discussions/discussable-records.js';
+import { DiscussionsModule } from '../../platform/discussions/discussions.module.js';
+import { blockerDiscussion } from './blocker.discussion.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -38,6 +41,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
 @Module({
   imports: [
     AttachmentsModule,
+    DiscussionsModule,
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,
@@ -137,6 +141,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(DiscussableRecords) private readonly discussable: DiscussableRecords,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
@@ -146,6 +151,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
+    this.discussable.register(blockerDiscussion(this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>

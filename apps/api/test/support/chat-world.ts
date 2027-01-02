@@ -63,7 +63,12 @@ export async function seatAs(name: string, partyType: string): Promise<void> {
 export const as = <T>(
   name: string,
   work: (tx: TenantTransaction) => Promise<T>,
-  override: Partial<{ projectId: string; participantId: string; userId: string | undefined }> = {},
+  override: Partial<{
+    projectId: string;
+    participantId: string;
+    userId: string | undefined;
+    partyOrgId: string;
+  }> = {},
 ): Promise<T> => {
   const person = who(name);
   const scope = {
