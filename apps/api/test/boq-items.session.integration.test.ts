@@ -45,12 +45,12 @@ describe('a file of quantities', () => {
     });
     expect(await boq.itemsOf(boq.who.commercial, id)).toEqual([]);
 
-    const loaded = (
-      await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/import`, {
-        body: file(...rows(false)),
-      })
-    ).json<object>();
-    expect(loaded).toEqual({ sectionCount: 1, itemCount: 500 });
+    const loaded = await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/import`, {
+      body: file(...rows(false)),
+    });
+    // The status the contract names: the screen takes any other for a load that failed.
+    expect(loaded.statusCode).toBe(200);
+    expect(loaded.json<object>()).toEqual({ sectionCount: 1, itemCount: 500 });
     const detail = (
       await boq.ok(boq.who.commercial, 'GET', `${BILLS}/${id}`)
     ).json<BoqBillDetail>();
@@ -85,12 +85,11 @@ describe('a file of quantities', () => {
     const load = (...items: string[]) =>
       boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/import`, { body: file(HEAD, ...items) });
     await load('1,Wall,m2,10,,', '2,Floor,m2,20,,');
-    const priced = (
-      await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/prices/import`, {
-        body: file(HEAD, '1,x,m2,10,25.50,', '2,x,m2,20,30,', '9,x,m2,1,1,'),
-      })
-    ).json<object>();
-    expect(priced).toEqual({ priced: 2, unmatched: 1 });
+    const priced = await boq.ok(boq.who.commercial, 'POST', `${BILLS}/${id}/prices/import`, {
+      body: file(HEAD, '1,x,m2,10,25.50,', '2,x,m2,20,30,', '9,x,m2,1,1,'),
+    });
+    expect(priced.statusCode).toBe(200);
+    expect(priced.json<object>()).toEqual({ priced: 2, unmatched: 1 });
 
     await load('2,Floor screed,m2,40,,', '1,Wall,m3,10,,');
 
