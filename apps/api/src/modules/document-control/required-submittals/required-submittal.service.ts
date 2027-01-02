@@ -167,6 +167,13 @@ export class RequiredSubmittalService {
       if (row === undefined) {
         throw new DomainError(PROBLEM_CODES.notFound, 404, 'This line does not exist.');
       }
+      if (row.ownerOrgId !== caller.principal.orgId) {
+        throw new DomainError(
+          PROBLEM_CODES.forbidden,
+          403,
+          'Only the company that accepted this line withdraws it.',
+        );
+      }
       mayWrite(row.disciplineCode);
       if (row.state === 'withdrawn') return toResponse(row);
       const [changed] = await tx

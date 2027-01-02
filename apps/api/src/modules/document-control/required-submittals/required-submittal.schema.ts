@@ -17,7 +17,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
-import { currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';
@@ -103,14 +106,14 @@ export const requiredSubmittals = pgTable(
       pgPolicy('consultant_insert', {
         ...restrictive,
         for: 'insert',
-        withCheck: writesForAConsultant,
+        withCheck: sql`${writesForAConsultant} and ${table.ownerOrgId} = ${currentPartyOrgId}`,
       }),
       pgPolicy('consultant_update', {
         ...restrictive,
         for: 'update',
         using: sql`true`,
-        // The one change a row takes: it is withdrawn, and stays withdrawn.
-        withCheck: sql`${writesForAConsultant} and ${table.state} = 'withdrawn'`,
+        // The one change a row takes: its company withdraws it, and it stays withdrawn.
+        withCheck: sql`${writesForAConsultant} and ${table.ownerOrgId} = ${currentPartyOrgId} and ${table.state} = 'withdrawn'`,
       }),
     ];
   },

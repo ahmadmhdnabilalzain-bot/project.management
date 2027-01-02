@@ -31,6 +31,8 @@ import {
 import { drawingWords, words } from './file-words.fixture.js';
 
 const SECTION = '5ec5ec00-0000-4000-8000-000000000001';
+/** The second consultant of the story. */
+const MEP = 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7';
 const BOOK = [
   'SECTION 09 30 13 CERAMIC TILING 1.2 ACTION SUBMITTALS A. Product Data: For each type.',
   'B. Shop Drawings: Show layouts. C. Warranty terms. 1.3 QUALITY ASSURANCE A. Installer.',
@@ -57,70 +59,6 @@ async function sentWithBook(id: string, pages: readonly string[]): Promise<strin
 let submittal: string;
 let file: string;
 
-/** The consultant holds a submittal once the contractor's own check has passed it. */
-async function sent(id: string): Promise<void> {
-  await commanded('engineer', id, 'submit');
-  await decided('checker', id, { outcome: 'approved' });
-}
-
-/** Sends a submittal whose data sheet holds these words. */
-async function sentWithBook(id: string, pages: readonly string[]): Promise<string> {
-  const attachment = await addFile(id, 'datasheet');
-  await words(attachment, pages);
-  await addFile(id, 'compliance_statement');
-  await sent(id);
-  return attachment;
-}
-
-/** A submittal whose file holds the book, and the file. */
-let submittal: string;
-let file: string;
-
-/** Files pages of words for a file, as the text job does. */
-async function words(attachmentId: string, pages: readonly string[]): Promise<void> {
-  await run(
-    `insert into grt_text_jobs (id, tenant_id, project_id, record_type, record_id, attachment_id,
-       requested_org_id, source_sha256)
-     select gen_random_uuid(), tenant_id, project_id, record_type, record_id, id,
-       uploaded_org_id, sha256 from grt_attachments where id = $1`,
-    [attachmentId],
-  );
-  for (const [index, body] of pages.entries()) {
-    await run(
-      `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
-         attachment_id, requested_org_id, page_no, part_no, body)
-       select tenant_id, project_id, record_type, record_id, attachment_id, requested_org_id,
-         $2, 1, $3
-       from grt_text_jobs where attachment_id = $1`,
-      [attachmentId, index + 1, body],
-    );
-  }
-}
-
-/** A clean file with these words on the revision of a drawing, uploaded by its company. */
-async function drawingWords(who: Person, drawingId: string, pages: readonly string[]) {
-  const org = who === 'checker' ? IDS.contractor : IDS.consultant;
-  const id = randomUUID();
-  const key = (area: string) => `t/${IDS.tenantA}/${IDS.projectA1}/${area}/protected-${id}`;
-  await run(
-    `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
-       uploaded_org_id, original_filename, declared_content_type, size_bytes, storage_key)
-     select $1, r.tenant_id, r.project_id, 'drawing_revision', r.id, $3, $4, 'notes.pdf',
-       'application/pdf', 10, $5
-     from drawing_revisions r where r.drawing_id = $2`,
-    [id, drawingId, userOf(who), org, key('pending')],
-  );
-  await run(
-    `update grt_attachments set status = 'quarantined', sha256 = repeat('a', 64), storage_key = $2
-     where id = $1`,
-    [id, key('stored')],
-  );
-  await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
-  const { rowCount } = await run('select 1 from grt_attachments where id = $1', [id]);
-  expect(rowCount).toBe(1);
-  await words(id, pages);
-}
-
 beforeAll(async () => {
   await startStory();
   await run(
@@ -128,7 +66,18 @@ beforeAll(async () => {
      values ($1, $2, $3, $4, '093013', 'Tiling', 'manual')`,
     [SECTION, IDS.tenantA, IDS.projectA1, IDS.consultant],
   );
-  for (const who of ['designLead', 'librarian', 'electricalLead', 'outsider'] as const) {
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'MEP consultant', '{mep_consultant}')`,
+    [MEP, IDS.tenantA],
+  );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'mep_consultant', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, MEP],
+  );
+  for (const who of ['designLead', 'librarian', 'electricalLead', 'outsider', 'mepLead'] as const) {
     await join(who);
   }
   // Sent, so that the consultant holds it.
@@ -333,6 +282,34 @@ describe('a line', () => {
 describe('the list', () => {
   it.each(['designLead', 'librarian'] as const)('is read by the %s', async (who) => {
     expect((await listFor(who)).map((row) => row.clause)).toEqual(['1.2 A']);
+  });
+
+  it('is changed by the company that accepted the line, and by no other', async () => {
+    const [row] = await listFor('mepLead');
+
+    expect((await withdraw('mepLead', row?.id ?? '')).statusCode).toBe(403);
+    // Row security says the same, whatever the service does.
+    await expect(
+      fixture.asParty(MEP, (tx) =>
+        tx.execute(
+          sql`update required_submittals set state = 'withdrawn', withdrawn_by = accepted_by,
+            withdrawn_at = now() where state = 'accepted'`,
+        ),
+      ),
+    ).rejects.toThrow();
+    await expect(
+      fixture.asParty(MEP, (tx) =>
+        tx.execute(
+          sql`insert into required_submittals (tenant_id, project_id, owner_org_id, section_no,
+              clause, kind, title_en, discipline_code, source, source_id, source_file_id, page_no,
+              line_key, accepted_by)
+            select tenant_id, project_id, owner_org_id, section_no, '9.9 Z', kind, 'Forged',
+              discipline_code, source, source_id, source_file_id, page_no, repeat('b', 64),
+              accepted_by from required_submittals limit 1`,
+        ),
+      ),
+    ).rejects.toThrow();
+    expect((await listFor('designLead')).map((one) => one.state)).toEqual(['accepted']);
   });
 
   it('keeps a withdrawn line, and takes the same line again', async () => {
