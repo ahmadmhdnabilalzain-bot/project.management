@@ -72,7 +72,7 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
 
   async resolve(
     tx: TenantTransaction,
-    _step: StepDefinition,
+    step: StepDefinition,
     context: AssigneeContext,
   ): Promise<readonly Candidate[]> {
     const id = context.factsPublic['inspectionId'];
@@ -84,6 +84,7 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
       projectId: context.projectId,
       organisationId,
       record: request,
+      step,
     });
     // The policy already leaves out whoever created the request (maker-checker, R-54).
     return users.map((userId) => ({ userId, organisationId }));

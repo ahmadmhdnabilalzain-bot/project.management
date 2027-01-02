@@ -289,7 +289,8 @@ append-only in the database. An assignee may decide without waiting.
 ## Delegation
 
 A person hands their steps to a colleague of the same company, with an end date (ADR-0014 D2):
-`POST` and `DELETE /v1/projects/{projectId}/workflow/delegations`.
+`POST /v1/projects/{projectId}/workflow/delegations` and
+`DELETE /v1/projects/{projectId}/workflow/delegations/{id}`.
 
 - Only one's own steps, and only to an active member of the project from the same company.
 - Both people are judged when the delegate acts (Q-3, R-7). The delegate needs their own

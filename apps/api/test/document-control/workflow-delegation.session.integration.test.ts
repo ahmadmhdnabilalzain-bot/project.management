@@ -61,6 +61,15 @@ const seatOf = (userId: string, roleKey: string, disciplines: string) =>
     [userId, roleKey, `{"disciplines": ${disciplines}, "locations": "all"}`],
   );
 
+const roleOf = async (userId: string): Promise<string> => {
+  const { rows } = await run(
+    `select r.role_key from project_member_roles r
+       join project_members m on m.id = r.project_member_id where m.user_id = $1`,
+    [userId],
+  );
+  return (rows[0] as { role_key: string }).role_key;
+};
+
 const audited = async (action: string): Promise<number> =>
   (await run(`select 1 from audit_event where action = $1`, [action])).rows.length;
 
@@ -248,6 +257,23 @@ describe('handing your review to a colleague', () => {
     expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(204);
   });
 
+  it('lists nothing for a colleague whose own role may not decide', async () => {
+    const granted = await delegate('resident', userOf('deputy'));
+    expect(granted.statusCode, granted.body).toBe(201);
+    const role = await roleOf(userOf('deputy'));
+    await seatOf(userOf('deputy'), 'consultant_document_controller', '"all"');
+    try {
+      // Still a reader of the record: it is the decision they may not make.
+      expect((await read('deputy', submittal)).state).not.toBeNull();
+      expect(await listed('deputy')).toBe(0);
+    } finally {
+      await seatOf(userOf('deputy'), role, '"all"');
+    }
+    expect(await listed('deputy')).toBe(1);
+    const { id } = granted.json<{ id: string }>();
+    expect((await call('resident', 'DELETE', `/workflow/delegations/${id}`)).statusCode).toBe(204);
+  });
+
   it('lets the colleague decide, and records whom the decision was for', async () => {
     expect((await delegate('resident', userOf('deputy'))).statusCode).toBe(201);
     const step = await openStep('resident', submittal);
@@ -274,8 +300,17 @@ describe('handing your review to a colleague', () => {
 
   it('records one decision when the colleague and the person act at the same moment', async () => {
     const other = await sentForReview();
+    // Out of reach while the step opens, so that the delegation alone gives them a part in it.
+    const role = await roleOf(userOf('deputy'));
+    await seatOf(userOf('deputy'), role, '["ZZ"]');
     expect((await decide('checker', other, APPROVE)).statusCode).toBe(200);
+    await seatOf(userOf('deputy'), role, '"all"');
     const step = await openStep('resident', other);
+    const named = await run(
+      `select 1 from grt_workflow_step where id = $1 and candidates @> $2::jsonb`,
+      [step.stepId, JSON.stringify([{ userId: userOf('deputy') }])],
+    );
+    expect(named.rows).toEqual([]);
     const both = await Promise.all([
       decide('resident', other, APPROVE, step),
       decide('deputy', other, APPROVE, step),

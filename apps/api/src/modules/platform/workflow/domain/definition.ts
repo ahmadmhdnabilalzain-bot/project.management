@@ -166,6 +166,15 @@ export function isUsableActorRef(
   return flat.some((other) => other.step.key === key && other.stageIndex < constrained.stageIndex);
 }
 
+/**
+ * Whether somebody could record at least one outcome the step offers. Asked of a step narrowed to
+ * one outcome, it is whether they could record that one (the ceiling of what they may lend).
+ */
+export const recordsAnOutcome = (
+  step: StepDefinition,
+  may: (permission: string) => boolean,
+): boolean => [...stepOutcomePermissions(step).values()].some(may);
+
 /** The outcomes a step allows, with the permission each needs (the step's own when an outcome names none). */
 export function stepOutcomePermissions(step: StepDefinition): ReadonlyMap<string, string> {
   return new Map(

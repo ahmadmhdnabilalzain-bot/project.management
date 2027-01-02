@@ -1,7 +1,8 @@
 -- P-ENG2: a project may publish its own version of a workflow template (ADR-0014 D3, ER-5).
--- Rollback: dropping the column would make a published project template apply to every project of
--- the tenant. Delete the rows that name a project first, then drop the column; the rows without one
--- stay tenant-wide, as before.
+-- Rollback: while no row names a project, drop the index, the constraint and the column. Once one
+-- does, restore the backup taken before the upgrade: template versions are append-only (a trigger
+-- refuses every delete), instances point at them, and without the column a project's own chain
+-- would apply to every project of the tenant.
 ALTER TABLE "workflow_template_version" ADD COLUMN "scope_project_id" uuid;
 --> statement-breakpoint
 ALTER TABLE "workflow_template_version" ADD CONSTRAINT "workflow_template_version_scope_project_fk"

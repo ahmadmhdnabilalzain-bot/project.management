@@ -282,3 +282,30 @@ describe('who is told of a review sheet', () => {
     expect(told('failed', 6)).not.toHaveProperty('isLate');
   });
 });
+
+describe('what a stand-in is offered', () => {
+  const open = step({
+    status: 'open',
+    outcome: null,
+    codeLetter: null,
+    outcomePermissions: new Map([
+      ['approved', 'submittal:approve'],
+      ['rejected', 'submittal:reject'],
+    ]),
+  });
+  const choices = (record: ReviewStepRecord) =>
+    reviewStepsFor([record], viewer(CONSULTANT), {
+      state: 'in_review',
+      contributorIds: [],
+    }).flatMap((seen) => seen.choices.map((choice) => choice.outcome));
+
+  it('is only what the person they stand in for may still record', () => {
+    const lent = new Map([[REVIEWER, new Set(['submittal:approve'])]]);
+
+    expect(choices({ ...open, standInMay: lent })).toEqual(['approved']);
+  });
+
+  it('does not narrow a person who is named themselves', () => {
+    expect(choices({ ...open, standInMay: new Map() })).toEqual(['approved', 'rejected']);
+  });
+});

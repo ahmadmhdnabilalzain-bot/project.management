@@ -51,6 +51,12 @@ describe('the name of a delegate on a sheet', () => {
     expect(actingName(name, other, 120)).toBe(line(name, other));
   });
 
+  it('leaves no direction mark behind when the cut takes the last Arabic letter', () => {
+    const name = `\u200f${'a'.repeat(118)}\u0623`;
+
+    expect(actingName(name, 'Omar', 120)).not.toContain('\u200f');
+  });
+
   it.each([
     ['both long', 'a'.repeat(120), 'b'.repeat(120)],
     ['the first long', 'a'.repeat(120), 'Omar'],

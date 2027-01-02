@@ -1,3 +1,4 @@
+import type { Principal } from '@pm/policy';
 import { dubaiDateOf } from '../../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
@@ -5,6 +6,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { delegatesOf } from './domain/delegation.js';
 import type { DelegationRepository } from './persistence/delegation-repository.js';
 import type { ActorContext } from './ports.js';
+import type { StepDecisionService } from './step-decision.service.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
 
 const HTTP_NOT_FOUND = 404;
@@ -21,7 +23,8 @@ export interface WaitingStep {
  */
 export class DelegatedWork {
   constructor(
-    private readonly engine: Pick<WorkflowEngineService, 'get' | 'actingFor'>,
+    private readonly engine: Pick<WorkflowEngineService, 'get'>,
+    private readonly decisions: Pick<StepDecisionService, 'delegateMayRecord'>,
     private readonly delegations: Pick<DelegationRepository, 'inForce'>,
     private readonly clock: Clock,
   ) {}
@@ -43,13 +46,14 @@ export class DelegatedWork {
     tx: TenantTransaction,
     { instanceId, stepId }: WaitingStep,
     actor: Pick<ActorContext, 'userId' | 'organisationId'>,
+    principal: Principal,
   ): Promise<boolean> {
     try {
       const { state } = await this.engine.get(tx, instanceId);
       const step = state.steps.find((candidate) => candidate.id === stepId);
       // While a question waits, the step is nobody's to decide.
       if (step?.status !== 'open' || step.awaitingSince !== null) return false;
-      return (await this.engine.actingFor(tx, state, step, actor)) !== null;
+      return await this.decisions.delegateMayRecord(tx, { state, step, actor, principal });
     } catch (error) {
       // A record this person cannot see is no work of theirs; anything else is a fault.
       if (error instanceof DomainError && error.status === HTTP_NOT_FOUND) return false;

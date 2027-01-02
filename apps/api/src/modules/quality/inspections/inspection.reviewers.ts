@@ -3,6 +3,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
+import { recordsAnOutcome, type StepDefinition } from '../../platform/workflow/index.js';
 import { type InspectionAttributes, may } from './inspection.access.js';
 
 const DECIDING: readonly Permission[] = ['wir:inspect'];
@@ -39,12 +40,16 @@ export class InspectionReviewers {
       readonly projectId: string;
       readonly organisationId: string;
       readonly record: InspectionAttributes;
+      /** The step asked about: only who could record one of its outcomes. */
+      readonly step?: StepDefinition;
     },
   ): Promise<string[]> {
-    const { tenantId, projectId, organisationId, record } = search;
-    return this.seated(tx, { tenantId, projectId, organisationId }, (principal) =>
-      DECIDING.every((permission) => may(principal, projectId, permission, record)),
-    );
+    const { tenantId, projectId, organisationId, record, step } = search;
+    return this.seated(tx, { tenantId, projectId, organisationId }, (principal) => {
+      const holds = (permission: string) =>
+        may(principal, projectId, permission as Permission, record);
+      return DECIDING.every(holds) && (step === undefined || recordsAnOutcome(step, holds));
+    });
   }
 
   /** The users of a company on a project whose session would pass `qualifies`. */
