@@ -1,7 +1,8 @@
 /** Files that state something the reader must not guess at: each is read fully or refused. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FILE_LIMITS } from './limits.js';
 import { readXer } from './xer/read.js';
+import { XerDocument } from './xer/document.js';
 import { writeXer } from './xer/write.js';
 import { ARABIC, ARABIC_1256, bytesOf, refusal, utf8 } from '../test/refusal.js';
 
@@ -199,6 +200,24 @@ describe('an XER made to cost memory', () => {
     const programme = readXer(utf8(xer()));
 
     expect(refusal(() => writeXer({ original: padded(), programme })).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('is refused by the document itself, before it holds one line', () => {
+    expect(refusal(() => new XerDocument(padded())).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('has only its table, field and row lines split, whatever else holds tabs', () => {
+    const junk = 'junk' + '\t'.repeat(1000);
+    const original = utf8(`${xer()}${junk}\r\n`);
+    const split = vi.spyOn(String.prototype, 'split');
+
+    const document = new XerDocument(original);
+
+    const splitLines = split.mock.contexts.map(String);
+    split.mockRestore();
+    expect(splitLines.length).toBeGreaterThan(0);
+    expect(splitLines.filter((line) => !/^%[TFR]/.test(line))).toEqual([]);
+    expect(Buffer.from(document.toBytes())).toEqual(Buffer.from(original));
   });
 
   it('may not hold more links than the limit', () => {
