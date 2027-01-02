@@ -12,6 +12,7 @@ const row = (name: string, over: Partial<RankedRow> = {}): RankedRow => ({
   responsibleOrgId: name,
   note: null,
   status: 'active',
+  retiredReason: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   rowVersion: 1,
