@@ -256,3 +256,80 @@ describe('Project XML written back', () => {
     expect(() => writeMspXml({ original, programme })).toThrow(ScheduleFileError);
   });
 });
+
+/** The order of the official MSPDI schema (mspdi_pj12.xsd), of the elements these tests write. */
+const SCHEMA_ORDER = [
+  'UID',
+  'ID',
+  'Name',
+  'OutlineLevel',
+  'Duration',
+  'EarlyStart',
+  'EarlyFinish',
+  'LateStart',
+  'LateFinish',
+  'TotalSlack',
+  'PercentComplete',
+  'ConstraintType',
+  'CalendarUID',
+  'PredecessorLink',
+  'Baseline',
+];
+const BASELINE = '<Baseline><Number>0</Number></Baseline>';
+
+describe('the order of the elements of a written task', () => {
+  const ordered =
+    '<Task><UID>5</UID><ID>5</ID><Name>Fence</Name><OutlineLevel>2</OutlineLevel>' +
+    `<Duration>PT40H0M0S</Duration><PercentComplete>0</PercentComplete>${BASELINE}</Task>`;
+  const source = XML.replace(task(5, 2, work('Fence')), ordered);
+  const bytes = new TextEncoder().encode(source);
+  const read_ = readMspXml(bytes);
+  const link = { predecessorKey: '2', successorKey: '5', type: 'FS', lagDays: 1 } as const;
+  const dates = {
+    earlyStart: '2027-01-11',
+    earlyFinish: '2027-01-15',
+    lateStart: null,
+    lateFinish: null,
+    totalFloatDays: null,
+  };
+  const written = text(
+    writeMspXml({
+      original: bytes,
+      programme: { ...read_, links: [...read_.links, link] },
+      calculated: new Map([['5', dates]]),
+    }).bytes,
+  );
+  const fence = /<Task><UID>5<\/UID>.*?<\/Task>/s.exec(written)?.[0] ?? '';
+
+  it('puts_a_new_link_before_the_baseline_and_the_dates_before_the_progress', () => {
+    const names = [...fence.matchAll(/<(\w+)>/g)].map((match) => match[1] ?? '');
+    const places = names.filter((name) => SCHEMA_ORDER.includes(name) && name !== 'UID');
+    const ranks = places.map((name) => SCHEMA_ORDER.indexOf(name));
+
+    expect(places).toContain('PredecessorLink');
+    expect(places).toContain('EarlyStart');
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+  });
+});
+
+describe('a deleted link', () => {
+  it('leaves_the_file', () => {
+    const result = writeMspXml({ original, programme: { ...was, links: [] } });
+
+    expect(text(result.bytes)).not.toContain('PredecessorLink');
+    expect(readMspXml(result.bytes).links).toEqual([]);
+  });
+});
+
+describe('a changed lag', () => {
+  it('is_written_before_the_lag_format_of_a_link_that_had_none', () => {
+    const source = XML.replace('<LinkLag>4800</LinkLag>', '<LagFormat>7</LagFormat>');
+    const bytes = new TextEncoder().encode(source);
+    const read_ = readMspXml(bytes);
+    const links = read_.links.map((link) => ({ ...link, lagDays: 2 }));
+
+    const result = writeMspXml({ original: bytes, programme: { ...read_, links } });
+
+    expect(text(result.bytes)).toContain('<LinkLag>9600</LinkLag><LagFormat>7</LagFormat>');
+  });
+});
