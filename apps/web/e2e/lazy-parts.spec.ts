@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HOME, MODEL, readyModel } from './model-data';
 import { PROJECT, fakeServer, seriousViolations } from './support';
 
 /**
  * A part of a page that travels apart and does not arrive, as when the signal drops: the page
  * stays, and the part says what is missing.
  */
-const HOME = `/projects/${PROJECT.projectId}`;
-
 test('a project page stays when its figures cannot be fetched', async ({ page }) => {
   await fakeServer(page, { signedIn: true });
   await page.route('**/features/overview/overview.lazy*', (route) => route.abort('failed'));
@@ -30,44 +29,8 @@ test('the page stays when the list of projects cannot be fetched', async ({ page
   await expect(page.getByRole('heading', { level: 1, name: PROJECT.name })).toBeVisible();
 });
 
-const MODEL = `${HOME}/document-control/drawings/d/model/r`;
 /** The viewer and `three`, which only a model that is ready may fetch. */
 const VIEWER = /\/model-view\b|\/three[._-]/;
-
-/** A signed-in person whose drawing has a model that is ready, of one storey. */
-async function readyModel(page: Page) {
-  await fakeServer(page, { signedIn: true });
-  await page.route(
-    (url) => url.pathname.endsWith('/revisions/r/model'),
-    (route) =>
-      route.fulfill({
-        json: {
-          model: {
-            status: 'ready',
-            failureCode: null,
-            mayPrepareAgain: false,
-            manifest: {
-              version: 1,
-              offset: [0, 0, 0],
-              elements: 1,
-              triangles: 12,
-              parts: [
-                {
-                  storey: 'Ground',
-                  level: 0,
-                  elements: 1,
-                  triangles: 12,
-                  bytes: 100,
-                  min: [0, 0, 0],
-                  max: [1, 1, 1],
-                },
-              ],
-            },
-          },
-        },
-      }),
-  );
-}
 
 const fetchedBy = (page: Page) => {
   const paths: string[] = [];

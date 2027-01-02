@@ -1,4 +1,5 @@
 import type * as Three from 'three';
+import { Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModelView } from './model-view';
 
@@ -7,7 +8,7 @@ interface Eye {
   quaternion: { toArray(): number[] };
   far: number;
 }
-const made = vi.hoisted(() => ({ cameras: [] as Eye[] }));
+const made = vi.hoisted(() => ({ cameras: [] as Eye[], planes: [] as unknown[] }));
 // jsdom has no graphics card: the renderer is replaced, and the camera it is given is kept.
 vi.mock('three', async (actual) => ({
   ...(await actual<typeof Three>()),
@@ -16,8 +17,10 @@ vi.mock('three', async (actual) => ({
     setSize = vi.fn();
     dispose = vi.fn();
     forceContextLoss = vi.fn();
+    clippingPlanes: unknown[] = [];
     render = (_: unknown, camera: Eye) => {
       made.cameras.push(camera);
+      made.planes = this.clippingPlanes;
     };
   },
 }));
@@ -33,6 +36,7 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
           'position',
           new three.BufferAttribute(new Float32Array([0, 0, 0, size, 0, 0, 0, size, size]), 3),
         );
+        shape.setAttribute('_element', new three.BufferAttribute(new Float32Array(3), 1));
         shape.addEventListener('dispose', geometry.disposed);
         const scene = new three.Group();
         scene.add(new three.Mesh(shape, new three.MeshBasicMaterial()));
@@ -147,6 +151,66 @@ describe('the drawing of a model', () => {
 
     expect(geometry.disposed).toHaveBeenCalledTimes(1);
     expect(view.elements(new Set([1])).map((element) => element.globalId)).toEqual(['id-2']);
+    view.dispose();
+  });
+
+  // A canvas of a known size: a press is given in its pixels.
+  const sized = () => {
+    const canvas = document.createElement('canvas');
+    Object.defineProperty(canvas, 'clientWidth', { value: 400 });
+    Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+    return canvas;
+  };
+  /** Where a point of the model is on the picture, by the camera that drew it. */
+  const onScreen = (x: number, y: number, z: number) => {
+    const camera = made.cameras.at(-1) as unknown as Three.PerspectiveCamera;
+    camera.updateMatrixWorld();
+    const seen = new Vector3(x, y, z).project(camera);
+    return { x: ((seen.x + 1) / 2) * 400, y: ((1 - seen.y) / 2) * 400 };
+  };
+
+  /** The one triangle of `bytes(10)` seen from the front: (0,0,0), (10,0,0), (0,10,10). */
+  const front = async () => {
+    const view = createModelView(sized());
+    view.resize(400, 400);
+    await view.add(0, bytes(10));
+    view.look('front');
+    return view;
+  };
+
+  it('snaps a measured point to the corner beside the press', async () => {
+    const view = await front();
+    // Just inside the lower left corner of the triangle.
+    const corner = onScreen(0, 0, 0);
+
+    expect(view.point(corner.x + 6, corner.y - 4)).toEqual([0, 0, 0]);
+    view.dispose();
+  });
+
+  it('measures where the press is when no corner is near, and nothing beside the model', async () => {
+    const view = await front();
+    const inside = onScreen(4, 3, 3);
+
+    const [x, y, z] = view.point(inside.x, inside.y) ?? [NaN, NaN, NaN];
+
+    expect([x, y, z]).toEqual([expect.closeTo(4, 1), expect.closeTo(3, 1), expect.closeTo(3, 1)]);
+    expect(view.point(1, 1)).toBeUndefined();
+    view.dispose();
+  });
+
+  it('presses through what was cut away', async () => {
+    const view = await front();
+    const inside = onScreen(4, 3, 3);
+
+    expect(view.pick(inside.x, inside.y)?.globalId).toBe('id-10');
+    view.cut({ axis: 'y', value: 2 });
+
+    expect(made.planes).toHaveLength(1);
+    expect(view.pick(inside.x, inside.y)).toBeUndefined();
+    expect(view.point(inside.x, inside.y)).toBeUndefined();
+    view.cut(undefined);
+    expect(made.planes).toHaveLength(0);
+    expect(view.pick(inside.x, inside.y)?.globalId).toBe('id-10');
     view.dispose();
   });
 });

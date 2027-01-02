@@ -4,8 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { ElementList } from './element-list';
+import { MeasurePanel } from './measure-panel';
 import { storeysOf, type PickedElement, type Storey } from './model-parts';
+import { boundsOf, type Cut } from './model-tools';
 import type { Viewpoint } from './model-view';
+import { SectionControl } from './section-control';
+import { useMeasurement } from './use-measurement';
 import { useModelPart, type RevisionOfDrawing } from './use-model';
 import { useModelView } from './use-model-view';
 
@@ -46,6 +50,12 @@ export function ModelViewer({
   useEffect(() => {
     view?.show(shown);
   }, [view, shown, loaded]);
+  const bounds = useMemo(() => boundsOf(manifest.parts), [manifest]);
+  const [cut, setCut] = useState<Cut>();
+  useEffect(() => {
+    view?.cut(cut);
+  }, [view, cut]);
+  const measurement = useMeasurement(view);
   // From what is to be shown, not from what the picture shows: that changes a moment later.
   const onScreen = useCallback(() => view?.elements(shown) ?? [], [view, shown]);
 
@@ -55,8 +65,14 @@ export function ModelViewer({
     const next = new Set(hidden);
     if (!next.delete(key)) next.add(key);
     setHidden(next);
-    // What was picked may be on the storey that just went.
+    // What was picked or measured may be on the storey that just went.
     setPicked(undefined);
+    measurement.clear();
+  };
+  const cutAt = (next: Cut | undefined) => {
+    setCut(next);
+    setPicked(undefined);
+    measurement.clear();
   };
 
   return (
@@ -75,28 +91,42 @@ export function ModelViewer({
             {t('model.zoomOut')}
           </Button>
         </div>
-        <canvas
-          key={attempt}
-          ref={canvas}
-          aria-label={t('model.canvas')}
-          // Focusable for the arrow keys.
-          role="application"
-          tabIndex={0}
-          // The page does not scroll under a finger that turns the model.
-          className="block h-[60vh] w-full touch-none rounded-card border border-border bg-surface"
-          onPointerDown={(event) => {
-            pressed.current = { x: event.clientX, y: event.clientY };
-          }}
-          onPointerUp={(event) => {
-            const start = pressed.current;
-            pressed.current = undefined;
-            if (!start) return;
-            const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
-            if (moved > PICK_SLACK_PX) return;
-            const box = event.currentTarget.getBoundingClientRect();
-            setPicked(view?.pick(event.clientX - box.left, event.clientY - box.top));
-          }}
-        />
+        <div className="relative">
+          <canvas
+            key={attempt}
+            ref={canvas}
+            aria-label={t('model.canvas')}
+            // Focusable for the arrow keys.
+            role="application"
+            tabIndex={0}
+            // The page does not scroll under a finger that turns the model.
+            className="block h-[60vh] w-full touch-none rounded-card border border-border bg-surface"
+            onPointerDown={(event) => {
+              pressed.current = { x: event.clientX, y: event.clientY };
+            }}
+            onPointerUp={(event) => {
+              const start = pressed.current;
+              pressed.current = undefined;
+              if (!start) return;
+              const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+              if (moved > PICK_SLACK_PX) return;
+              const box = event.currentTarget.getBoundingClientRect();
+              const x = event.clientX - box.left;
+              const y = event.clientY - box.top;
+              if (measurement.points) measurement.add(x, y);
+              else setPicked(view?.pick(x, y));
+            }}
+          />
+          {measurement.points && (
+            // Marks what "the point in the middle" takes.
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 grid place-items-center text-2xl"
+            >
+              +
+            </span>
+          )}
+        </div>
         <p role="status" className="mt-2 text-text-muted">
           {state === 'loading' &&
             t('model.loading', {
@@ -116,6 +146,15 @@ export function ModelViewer({
         {total < manifest.parts.length && <p className="mt-2">{t('model.leftOut')}</p>}
       </div>
       <div className="flex flex-col gap-4">
+        <SectionControl bounds={bounds} cut={cut} onCut={cutAt} />
+        <MeasurePanel
+          points={measurement.points}
+          onToggle={measurement.toggle}
+          onCentre={() => {
+            const picture = canvas.current;
+            if (picture) measurement.add(picture.clientWidth / 2, picture.clientHeight / 2);
+          }}
+        />
         <section aria-live="polite" className="rounded-card border border-border p-4">
           <h2 className="font-semibold">{t('model.element')}</h2>
           {picked ? <Element element={picked} /> : <p>{t('model.press')}</p>}

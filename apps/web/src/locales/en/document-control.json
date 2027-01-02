@@ -1030,6 +1030,24 @@
     "search": "Search by name, tag or class",
     "found": "Showing {{shown}} of {{total}}",
     "lookupFailed": "Whether this file is a 3D model could not be read.",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "section": {
+      "label": "Section",
+      "none": "No cut",
+      "y": "Cut at a height",
+      "x": "Cut from the side",
+      "z": "Cut from the front",
+      "position": "Where the cut is",
+      "at": "{{at}} m of {{span}} m"
+    },
+    "measure": {
+      "open": "Measure",
+      "first": "Press the first point. Corners are caught.",
+      "second": "Press the second point.",
+      "again": "Press again to start a new measurement.",
+      "centre": "Add the point in the middle of the picture",
+      "distance": "Distance: {{metres}} m",
+      "notSurveyed": "Not a surveyed dimension."
+    }
   }
 }
