@@ -7,6 +7,10 @@ export const SEARCH_LIMITS = {
    * the caller may open few of them, or the full match drops most.
    */
   candidatesReadPerKind: 10_000,
+  /** Partial matches of one kind that are ranked to fill a short result. */
+  partialCandidatesPerKind: 200,
+  /** Records of one kind read at most for partial matches, on top of the full ones. */
+  partialCandidatesReadPerKind: 1_000,
   perPersonPerMinute: 30,
   /** Searches of one tenant that run at the same moment, across every instance of the API. */
   perTenantAtOnce: 4,

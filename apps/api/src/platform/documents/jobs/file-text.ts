@@ -7,11 +7,11 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
-import { childWords, SEARCH_LIMITS, type SearchMatch } from '../../search/index.js';
+import { childWords, type SearchMatch } from '../../search/index.js';
 import { grtDocumentJobs } from './document-job.schema.js';
 import { grtDocumentPages } from './text-job.schema.js';
 
-/** Matching parts read of one search record: enough for a snippet and for words spread out. */
+/** Parts read of one search record at most: the bound when a query holds many words. */
 const PARTS_PER_RECORD = 5;
 
 /** Files a person may open: every file of a record, or `fileId` and its copy alone. */
@@ -31,10 +31,11 @@ export const fileTextWords = (recordType: string, recordIds: SQL) =>
   );
 
 /**
- * The parts that hold a word of the query, by search record. Of one record, parts that hold
- * different words of the query come first, so that many pages with one word never crowd out the
- * page with another. Every record gets its first part before any gets a second, and one search
- * reads a bounded number of them.
+ * The parts that hold the query's words, by search record: for each word, one part that holds it,
+ * so that no page with one word crowds out the page with another. A part that answers the whole
+ * query by itself comes before one that does not (a phrase must stand within a part), then the
+ * part with the most words. One record gives at most `PARTS_PER_RECORD` of them, so a search
+ * reads at most that many parts of each record and no more than the query has words.
  */
 export async function fileText(
   tx: TenantTransaction,
@@ -46,11 +47,12 @@ export async function fileText(
   if (readable.length === 0) return text;
   const pages = grtDocumentPages;
   const held = match.wordsHeld(sql`${pages}.search_words`);
+  const answers = match.answers(sql`${pages}.search_words`);
   const result = await tx.execute(sql`
     with found as (
       select readable."parentId", ${pages.body} as body,
         ${pages.attachmentId} as file, ${pages.pageNo} as page, ${pages.partNo} as part,
-        ${held} as held
+        ${held} as held, ${answers} as answers
       from ${pages}
       join jsonb_to_recordset(${JSON.stringify(readable)}::jsonb)
         as readable("recordId" uuid, "parentId" uuid, "fileId" uuid)
@@ -63,22 +65,24 @@ export async function fileText(
             where ${grtDocumentJobs.attachmentId} = readable."fileId")
         )
       where ${pages.recordType} = ${recordType}
-    ), turns as (
-      select *, row_number() over (
-          partition by "parentId", held order by file, page, part
-        ) as turn
-      from found
-      where cardinality(held) > 0
+    ), by_word as (
+      select found.*, row_number() over (
+          partition by "parentId", word
+          order by answers desc, cardinality(held) desc, file, page, part
+        ) as nth
+      from found cross join lateral unnest(held) as w(word)
+    ), kept as (
+      select distinct "parentId", body, file, page, part, answers, cardinality(held) as words
+      from by_word where nth = 1
     ), numbered as (
       select "parentId", body, row_number() over (
-          partition by "parentId" order by turn, file, page, part
+          partition by "parentId" order by answers desc, words desc, file, page, part
         ) as n
-      from turns
+      from kept
     )
     select "parentId", body from numbered
     where n <= ${PARTS_PER_RECORD}
-    order by n, "parentId"
-    limit ${SEARCH_LIMITS.candidatesPerKind}`);
+    order by n, "parentId"`);
   for (const row of result.rows as { parentId: string; body: string }[]) {
     text.set(row.parentId, [...(text.get(row.parentId) ?? []), row.body]);
   }

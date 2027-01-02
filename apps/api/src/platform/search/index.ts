@@ -9,6 +9,8 @@ export {
 export { SearchSourceRegistry, SearchSourcesModule } from './search-source.registry.js';
 export {
   matchingWords,
+  type PartialSearch,
+  partialSearch,
   type RankedRecord,
   rankRecords,
   searchMatch,

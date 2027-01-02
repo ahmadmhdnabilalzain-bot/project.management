@@ -24,6 +24,21 @@ an older match is not found, and the `Search` log line names the kind in `boundR
 Nothing is copied into a search index, so there is no second place where visibility is decided, and
 a record is searchable the moment it is saved.
 
+## Records with only some of the words
+
+When a kind has fewer full matches than the limit, records that hold some of the words fill the
+rest, after the full ones and marked `partial: true`. `total` counts full matches only. The same
+three steps decide who sees them, and a record holding a `-word` is never one. There are none for a
+single word, a query with `or`, or a phrase (a hyphenated number is read as a phrase). It is a
+second prefilter, of the records holding any of the words, and it ranks the newest
+`partialCandidatesPerKind` that match.
+
+## Words in files
+
+Of a record's files, one part is read for each word of the query, and at most five parts: a part
+that answers the whole query by itself first, then the part with the most words. A query of more
+than five words that stand on more than five different pages finds the record only partly.
+
 ## Adding a kind
 
 Add a generated `search_words` column to the table in a migration (as the search migration does;

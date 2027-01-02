@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQueryTree } from './query-tree.js';
+import { parseQueryTree, queryParts } from './query-tree.js';
 
 const word = (text: string) => ({ word: `'${text}'` });
 
@@ -30,6 +30,16 @@ describe('the words a query requires', () => {
   it('asks for nothing when the query only left words out', () => {
     expect(parseQueryTree('T')).toBeNull();
     expect(parseQueryTree('')).toBeNull();
+  });
+
+  it('names the phrases and the parts left out of a whole query', () => {
+    expect(
+      queryParts("'zr' <-> '45' & 'pump' & !'gypsum' & !( 'red' <-> 'okapi' ) | 'a' <2> 'b'"),
+    ).toEqual({
+      phrases: ["'zr' <-> '45'", "'red' <-> 'okapi'", "'a' <2> 'b'"],
+      excluded: ["'gypsum'", "( 'red' <-> 'okapi' )"],
+    });
+    expect(queryParts('')).toEqual({ phrases: [], excluded: [] });
   });
 
   it('refuses what it cannot read, and never guesses', () => {
