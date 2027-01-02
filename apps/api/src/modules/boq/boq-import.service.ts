@@ -1,6 +1,6 @@
 /**
- * Loading a whole bill from a file. An item of the same number, unit and kind keeps its identity
- * and its price; every other item of the draft is replaced, and its price goes with it.
+ * Loading a whole bill from a file. An item of the same number, unit and kind keeps its identity,
+ * its price and its build-up; every other item of the draft is replaced, and its price goes with it.
  */
 import { randomUUID } from 'node:crypto';
 import type { BoqImportResult } from '@pm/contracts';
@@ -14,6 +14,7 @@ import type { BoqService } from './boq.service.js';
 import { boqImportRefused, redactedPriceError } from './boq.errors.js';
 import { amountFaults, amountFits, sameQuantity } from './boq.import.js';
 import { boqItemPrice } from './persistence/schema.js';
+import { buildUpsOf, insertBuildUps } from './rates/rates.repository.js';
 
 type Identity = Pick<repository.StoredItem, 'itemNo' | 'unit' | 'kind'>;
 const identityOf = ({ itemNo, unit, kind }: Identity) => JSON.stringify([itemNo, unit, kind]);
@@ -50,6 +51,10 @@ export class BoqImportService {
     );
     this.assertMayMove(caller, items, kept, before.values());
     this.assertAmounts(items, kept, quantities);
+    const buildUps = await buildUpsOf(
+      tx,
+      items.map((item) => item.id),
+    );
     await repository.clearRevision(tx, revision.id);
     await repository.insertSections(
       tx,
@@ -67,6 +72,7 @@ export class BoqImportService {
       items.map((item) => ({ ...item, ...scope })),
     );
     await this.restore(tx, kept);
+    await insertBuildUps(tx, buildUps);
     const result = { sectionCount: sectionIds.length, itemCount: items.length };
     await noteBill(this.audit, tx, caller, 'boq.imported', billId, result);
     return result;

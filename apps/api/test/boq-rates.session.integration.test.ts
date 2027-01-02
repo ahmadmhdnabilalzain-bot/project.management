@@ -9,6 +9,8 @@ import {
   type BoqApp,
   type BoqSeat,
   errorsOf,
+  file,
+  HEAD,
   ITEM_INPUT,
   startBoqApp,
 } from './support/boq-app.js';
@@ -148,6 +150,21 @@ describe('the company that owns the bill', () => {
       body: other,
     });
     expect((await readAs(boq.who.commercial, made.buildUp)).components).toEqual([]);
+  });
+
+  it('keeps it on an item that a quantity file keeps', async () => {
+    const { bill, buildUp, id } = await draft();
+    await save(buildUp);
+    await use(buildUp, 1);
+
+    await boq.ok(boq.who.commercial, 'POST', `${bill}/import`, {
+      body: file(HEAD, 'A1,Blinding concrete,m³,10,,'),
+    });
+
+    const [item] = await boq.itemsOf(boq.who.commercial, id);
+    const kept = await readAs(boq.who.commercial, `${bill}/items/${item?.id ?? ''}/build-up`);
+    expect(kept).toMatchObject({ rateMinor: RATE, isUsed: true, rowVersion: 1 });
+    expect(kept.components).toHaveLength(3);
   });
 
   it('has no build-up for a lump sum', async () => {

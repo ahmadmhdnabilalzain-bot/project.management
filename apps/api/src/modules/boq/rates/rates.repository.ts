@@ -66,31 +66,56 @@ export async function saveBuildUp(
   }
 }
 
+type StoredHead = typeof boqRateBuildUp.$inferSelect;
+type StoredComponent = typeof boqRateComponent.$inferSelect;
+export interface KeptBuildUps {
+  readonly heads: readonly StoredHead[];
+  readonly components: readonly StoredComponent[];
+}
+
+/** Read whole, to be put back after the items they hang from are written again. */
+export async function buildUpsOf(
+  tx: TenantTransaction,
+  itemIds: readonly string[],
+): Promise<KeptBuildUps> {
+  const ids = [...itemIds];
+  const heads = await tx.select().from(boqRateBuildUp).where(inArray(boqRateBuildUp.itemId, ids));
+  if (heads.length === 0) return { heads, components: [] };
+  const components = await tx
+    .select()
+    .from(boqRateComponent)
+    .where(inArray(boqRateComponent.itemId, ids));
+  return { heads, components };
+}
+
+export async function insertBuildUps(
+  tx: TenantTransaction,
+  { heads, components }: KeptBuildUps,
+): Promise<void> {
+  try {
+    for (let at = 0; at < heads.length; at += CHUNK) {
+      await tx.insert(boqRateBuildUp).values(heads.slice(at, at + CHUNK));
+    }
+    for (let at = 0; at < components.length; at += CHUNK) {
+      await tx.insert(boqRateComponent).values(components.slice(at, at + CHUNK));
+    }
+  } catch (error) {
+    throw redactedPriceError(error);
+  }
+}
+
 /** The build-ups of the items of a returned revision, copied to the items of the next one. */
 export async function copyBuildUps(
   tx: TenantTransaction,
   newIdOf: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const ids = [...newIdOf.keys()];
   const moved = <T extends { itemId: string }>(row: T): T => ({
     ...row,
     itemId: newIdOf.get(row.itemId) ?? row.itemId,
   });
-  const heads = await tx.select().from(boqRateBuildUp).where(inArray(boqRateBuildUp.itemId, ids));
-  if (heads.length === 0) return;
-  const parts = await tx
-    .select()
-    .from(boqRateComponent)
-    .where(inArray(boqRateComponent.itemId, ids));
-  try {
-    for (let at = 0; at < heads.length; at += CHUNK) {
-      await tx.insert(boqRateBuildUp).values(heads.slice(at, at + CHUNK).map(moved));
-    }
-    const copies = parts.map((part) => ({ ...moved(part), id: randomUUID() }));
-    for (let at = 0; at < copies.length; at += CHUNK) {
-      await tx.insert(boqRateComponent).values(copies.slice(at, at + CHUNK));
-    }
-  } catch (error) {
-    throw redactedPriceError(error);
-  }
+  const { heads, components } = await buildUpsOf(tx, [...newIdOf.keys()]);
+  await insertBuildUps(tx, {
+    heads: heads.map(moved),
+    components: components.map((part) => ({ ...moved(part), id: randomUUID() })),
+  });
 }
