@@ -70,6 +70,7 @@
     "@pm/progress": "workspace:*",
     "@pm/regulations": "workspace:*",
     "@pm/rules": "workspace:*",
+    "@pm/schedule": "workspace:*",
     "@pm/signature-core": "workspace:*",
     "bullmq": "6.7.10",
     "drizzle-orm": "0.45.4",
