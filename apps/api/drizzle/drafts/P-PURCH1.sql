@@ -15,7 +15,8 @@ CREATE TABLE "purchase_order_line" (
 	CONSTRAINT "purchase_order_line_no_uq" UNIQUE("tenant_id","order_id","line_no"),
 	CONSTRAINT "purchase_order_line_once_uq" UNIQUE("tenant_id","order_id","requisition_line_id"),
 	CONSTRAINT "purchase_order_line_quantity_positive" CHECK ("purchase_order_line"."quantity" > 0),
-	CONSTRAINT "purchase_order_line_price_valid" CHECK ("purchase_order_line"."unit_price_minor" between 0 and 100000000000)
+	CONSTRAINT "purchase_order_line_price_valid" CHECK ("purchase_order_line"."unit_price_minor" between 0 and 100000000000),
+	CONSTRAINT "purchase_order_line_amount_valid" CHECK ("purchase_order_line"."amount_minor" <= 10000000000000)
 );
 --> statement-breakpoint
 ALTER TABLE "purchase_order_line" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

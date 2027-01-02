@@ -19,6 +19,7 @@ import {
 } from './support/auth-session-harness.js';
 import { type Person, seatsOn } from './support/seats.js';
 import { startWorkflowPostgres } from './support/workflow-postgres.js';
+import { whileHeld } from './support/lock-race.js';
 
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
@@ -483,5 +484,140 @@ describe('what stays inside the buying company', () => {
     const second = await ok<{ data: Supplier[] }>(call(who.officer, 'GET', next));
     expect(second.data[0]?.id).not.toBe(first.data[0]?.id);
     await refused(call(who.rival, 'GET', next), 400, 'VALIDATION_FAILED');
+  });
+
+  /** An order in the given status, for four tonnes of a fresh requisition. */
+  async function orderAt(status: 'draft' | 'approved', party: Supplier, quantity = '4') {
+    const requisition = await approvedRequisition();
+    let order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id, quantity) }),
+      201,
+    );
+    if (status === 'approved') {
+      const url = `${ORDERS}/${order.id}`;
+      order = await move<OrderDetail>(who.officer, url, 'submit', order);
+      order = await move<OrderDetail>(who.manager, url, 'approve', order);
+    }
+    return { requisition, order };
+  }
+
+  it.each([
+    ['suspended', `status = 'suspended'`],
+    ['given a new licence date', `licence_expires_on = '2030-01-01'`],
+  ])('issues nothing to a supplier %s at the same moment', async (_, change) => {
+    const party = await supplier();
+    const { order } = await orderAt('approved', party);
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) =>
+        holder.query(`update purchase_supplier set ${change}, updated_by = $2 where id = $1`, [
+          party.id,
+          who.officer.userId,
+        ]),
+      () => call(who.officer, 'POST', `${ORDERS}/${order.id}/issue`, { version: order.rowVersion }),
+    );
+    expect(race.waited).toBe(true);
+    await refused(race.second, 422, 'PURCHASE_SUPPLIER_NOT_ALLOWED');
+  });
+
+  it('holds the supplier still while an order leaves draft', async () => {
+    const party = await supplier();
+    const { order } = await orderAt('draft', party);
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) =>
+        holder.query(
+          `update purchase_order set status = 'pending', submitted_by = $2 where id = $1`,
+          [order.id, who.officer.userId],
+        ),
+      () =>
+        run(`update purchase_supplier set name = 'Another', updated_by = $2 where id = $1`, [
+          party.id,
+          who.officer.userId,
+        ]),
+    );
+    expect(race.waited).toBe(true);
+    await expect(race.second).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('gives the last of a requisition line to one of two orders taking it at once', async () => {
+    const party = await supplier();
+    const { requisition, order } = await orderAt('draft', party, '1');
+    const other = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id, '1') }),
+      201,
+    );
+    // Ten were asked for: six and six are more than that.
+    const takeSix = 'update purchase_order_line set quantity = 6 where order_id = $1';
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(takeSix, [order.id]),
+      () => run(takeSix, [other.id]),
+    );
+    expect(race.waited).toBe(true);
+    await expect(race.second).rejects.toMatchObject({
+      constraint: 'purchase_order_line_within_requisition',
+    });
+  });
+
+  it('locks requisitions in one order, so crosswise orders wait and do not deadlock', async () => {
+    const party = await supplier();
+    const pair = [await approvedRequisition(), await approvedRequisition()].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    );
+    const [low, high] = pair as [RequisitionDetail, RequisitionDetail];
+    const lock = 'select 1 from purchase_requisition where id = $1 for update';
+    const body = orderFor(high, party.id, '1');
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(lock, [low.id]),
+      () =>
+        call(who.officer, 'POST', ORDERS, {
+          body: { ...body, lines: [...body.lines, ...orderFor(low, party.id, '1').lines] },
+        }),
+      // The waiting order holds nothing of the later requisition yet.
+      (holder) => holder.query(`${lock} nowait`, [high.id]),
+    );
+    expect(race.waited).toBe(true);
+    const created = await race.second;
+    expect(created.statusCode, created.body).toBe(201);
+  });
+
+  it('refuses a line that comes to more than a line may, in the service and the database', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, {
+        body: {
+          ...REQUISITION,
+          lines: [{ description: 'Cement', unit: 'bag', quantity: '1000' }],
+        },
+      }),
+      201,
+    );
+    const url = `${REQUISITIONS}/${draft.id}`;
+    const sent = await move<RequisitionDetail>(who.engineer, url, 'submit', draft);
+    const requisition = await move<RequisitionDetail>(who.surveyor, url, 'approve', sent);
+    const party = await supplier();
+    const body = orderFor(requisition, party.id, '1000');
+    const priced = (unitPriceMinor: number) => ({
+      ...body,
+      lines: body.lines.map((line) => ({ ...line, unitPriceMinor })),
+    });
+    for (const quantity of ['1000', '999999999']) {
+      const lines = priced(100_000_000_000).lines.map((line) => ({ ...line, quantity }));
+      await refused(
+        call(who.officer, 'POST', ORDERS, { body: { ...body, lines } }),
+        422,
+        'PURCHASE_AMOUNT_TOO_LARGE',
+      );
+    }
+    const order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: priced(1) }),
+      201,
+    );
+    await expect(
+      run('update purchase_order_line set unit_price_minor = 100000000000 where order_id = $1', [
+        order.id,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_order_line_amount_valid' });
   });
 });

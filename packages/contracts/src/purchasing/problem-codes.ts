@@ -8,6 +8,8 @@ export const PURCHASING_PROBLEM_CODES = {
   purchaseOrderExceedsRequisition: 'PURCHASE_ORDER_EXCEEDS_REQUISITION',
   /** The supplier is suspended, its licence has expired, or a condition is missing. */
   purchaseSupplierNotAllowed: 'PURCHASE_SUPPLIER_NOT_ALLOWED',
+  /** A line comes to more than one order line may hold. */
+  purchaseAmountTooLarge: 'PURCHASE_AMOUNT_TOO_LARGE',
 } as const;
 
 export type PurchasingProblemCode =

@@ -21,6 +21,15 @@ export class SupplierRepository {
     return row;
   }
 
+  /**
+   * The row as it stands once no other transaction is changing it, held so until this one ends:
+   * a suspension or a new licence date cannot slip between the judgement and the issue.
+   */
+  async hold(tx: TenantTransaction, id: string): Promise<SupplierRow | undefined> {
+    const [row] = await tx.select().from(suppliers).where(eq(suppliers.id, id)).for('share');
+    return row;
+  }
+
   async insert(tx: TenantTransaction, values: typeof suppliers.$inferInsert): Promise<SupplierRow> {
     const [row] = await tx.insert(suppliers).values(values).returning();
     if (row === undefined) throw new Error('A supplier insert returned no row.');

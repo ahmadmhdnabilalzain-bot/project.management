@@ -323,6 +323,7 @@ export const purchaseOrderLines = pgTable(
       'purchase_order_line_price_valid',
       sql`${table.unitPriceMinor} between 0 and 100000000000`,
     ),
+    check('purchase_order_line_amount_valid', sql`${table.amountMinor} <= 10000000000000`),
     ...scopePolicies(table),
   ],
 ).enableRLS();

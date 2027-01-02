@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSecondPerson,
+  lineAmountAllowed,
   nextStatus,
   ORDER_STEPS,
   REQUISITION_STEPS,
@@ -53,5 +54,13 @@ describe('a supplier on the day an order goes out', () => {
     const conditional = { ...good, status: 'conditional' } as const;
     expect(supplierRefusal(conditional, null, today)).toBe('condition_missing');
     expect(supplierRefusal(conditional, 'Cash on delivery', today)).toBeNull();
+  });
+});
+
+describe('the most an order line comes to', () => {
+  it('is counted exactly, to the last minor unit', () => {
+    expect(lineAmountAllowed('100', 100_000_000_000)).toBe(true);
+    expect(lineAmountAllowed('100.001', 100_000_000_000)).toBe(false);
+    expect(lineAmountAllowed('999999999', 100_000_000_000)).toBe(false);
   });
 });

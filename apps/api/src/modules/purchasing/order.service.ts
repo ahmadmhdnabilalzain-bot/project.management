@@ -9,7 +9,12 @@ import type { OrderDetail, OrderInput } from './purchasing.contract.js';
 import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.js';
 import { toOrder, toOrderDetail } from './purchasing.mapper.js';
 import { pageOf } from './purchasing.paging.js';
-import { ORDER_STEPS, type OrderStep, supplierRefusal } from './purchasing.rules.js';
+import {
+  lineAmountAllowed,
+  ORDER_STEPS,
+  type OrderStep,
+  supplierRefusal,
+} from './purchasing.rules.js';
 import type { purchaseOrders } from './purchasing.schema.js';
 import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { SupplierRepository } from './supplier.repository.js';
@@ -122,7 +127,7 @@ export class OrderService {
 
   /** R-21: the supplier is judged on the day the order goes out, by the calendar of Dubai. */
   private async requireAllowedSupplier(tx: TenantTransaction, order: OrderRow): Promise<void> {
-    const supplier = await this.suppliers.find(tx, order.supplierId);
+    const supplier = await this.suppliers.hold(tx, order.supplierId);
     if (supplier === undefined) throw new PurchasingError('reference');
     const refusal = supplierRefusal(
       { ...supplier, status: supplier.status as SupplierStatus },
@@ -138,6 +143,9 @@ export class OrderService {
     lines: OrderInput['lines'],
   ): Promise<void> {
     const { tenantId, projectId, ownerOrgId, id: orderId } = header;
+    if (lines.some((line) => !lineAmountAllowed(line.quantity, line.unitPriceMinor))) {
+      throw new PurchasingError('amount');
+    }
     await refusedAsPurchasingError(() =>
       this.repository.replaceLines(
         tx,
