@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AssignActionNowRequest,
   IssuedMinutesResponse,
   MeetingMinutesResponse,
   MinutesCommand,
@@ -8,6 +9,7 @@ import type {
 import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/index.js';
@@ -26,6 +28,7 @@ import { toAction } from '../actions/action.view.js';
 import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
+import { assignNow } from './assign-now.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
@@ -41,7 +44,8 @@ export interface MinutesDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
-  readonly actions: Pick<ActionsRepository, 'carried'>;
+  readonly actions: Pick<ActionsRepository, 'carried' | 'liveOfMeeting' | 'update' | 'addEvent'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly now: () => Date;
 }
 
@@ -104,6 +108,24 @@ export class MinutesService {
     const series = await this.deps.meetings.series(tx, meeting.seriesId);
     if (series === undefined) throw new Error('A meeting is readable and its series is not.');
     return { meeting, series };
+  }
+
+  /** The chair's action, live before the minutes are issued. Starts the draft if there is none. */
+  async assignNow(
+    tx: TenantTransaction,
+    target: MinutesTarget,
+    line: AssignActionNowRequest,
+  ): Promise<void> {
+    const writable = await this.assertMayChange(tx, target);
+    const { meeting } = writable;
+    await this.assertNotIssued(tx, target);
+    if ((await this.deps.minutes.draft(tx, meeting.id, { lock: true })) === undefined) {
+      // Refuses a meeting that has not begun; a draft exists only for one that has.
+      await this.start(tx, target);
+    }
+    // Read again after the lock: a line assigned while the minutes were issued is refused.
+    await this.assertNotIssued(tx, target);
+    await assignNow(this.deps, tx, target.principal, writable, line);
   }
 
   async start(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
@@ -305,7 +327,7 @@ export class MinutesService {
     );
     const actions: MinutesCommand[] = [];
     if (writes && taking.active && row === undefined && isWritableIn(meeting.status)) {
-      actions.push(draft === undefined ? 'startDraft' : 'editDraft');
+      actions.push(draft === undefined ? 'startDraft' : 'editDraft', 'assignNow');
       if (draft && meeting.status === 'held' && mayIssueMinutes(principal, projectId)) {
         actions.push('issue');
       }

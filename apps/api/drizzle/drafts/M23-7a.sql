@@ -58,3 +58,35 @@ SELECT public.grt_declare_child_table('action_checks'::regclass, 'meeting_action
 GRANT SELECT, INSERT ON "action_checks" TO "pm_app";--> statement-breakpoint
 -- A check may name the next day to look.
 GRANT UPDATE ("check_on") ON "meeting_actions" TO "pm_app";
+--> statement-breakpoint
+-- "Assign now": an action may be live before its minutes are issued. Issuing confirms it, changes
+-- it, or cancels it, so the raiser writes the wording and a cancelled state and two steps exist.
+ALTER TABLE "meeting_actions" DROP CONSTRAINT "meeting_actions_status_valid";--> statement-breakpoint
+ALTER TABLE "meeting_actions" ADD CONSTRAINT "meeting_actions_status_valid" CHECK ("meeting_actions"."status" in ('open', 'reported_done', 'accepted', 'sent_back', 'cancelled'));--> statement-breakpoint
+ALTER TABLE "meeting_action_events" DROP CONSTRAINT "meeting_action_events_kind_valid";--> statement-breakpoint
+ALTER TABLE "meeting_action_events" ADD CONSTRAINT "meeting_action_events_kind_valid" CHECK ("meeting_action_events"."kind" in ('reported_done', 'accepted', 'sent_back', 'flagged', 'changed', 'cancelled'));--> statement-breakpoint
+ALTER TABLE "meeting_action_events" ADD COLUMN "changes" jsonb;--> statement-breakpoint
+CREATE UNIQUE INDEX "meeting_actions_live_line_uq" ON "meeting_actions" USING btree ("tenant_id","meeting_id","item_key") WHERE "meeting_actions"."status" <> 'cancelled';--> statement-breakpoint
+-- The three parties update a row; what was asked, of whom and by when is the raiser's to change.
+CREATE FUNCTION "meeting_actions_wording_by_raiser"() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF (NEW.text_en, NEW.text_ar, NEW.due_on, NEW.assignee_user_id, NEW.assignee_name,
+      NEW.checker_user_id, NEW.has_cost)
+     IS DISTINCT FROM
+     (OLD.text_en, OLD.text_ar, OLD.due_on, OLD.assignee_user_id, OLD.assignee_name,
+      OLD.checker_user_id, OLD.has_cost)
+     -- The application always writes as a company; repair by the schema owner names none.
+     AND nullif(current_setting('app.party_org_id', true), '')::uuid <> OLD.owner_org_id
+  THEN
+    RAISE EXCEPTION 'only the company that raised an action changes what it asks'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'meeting_actions_wording_by_raiser';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "meeting_actions_wording_by_raiser" BEFORE UPDATE ON "meeting_actions"
+  FOR EACH ROW EXECUTE FUNCTION "meeting_actions_wording_by_raiser"();--> statement-breakpoint
+GRANT UPDATE ("text_en", "text_ar", "due_on", "assignee_user_id", "assignee_name", "checker_user_id", "has_cost") ON "meeting_actions" TO "pm_app";

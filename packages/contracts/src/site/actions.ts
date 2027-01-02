@@ -8,6 +8,7 @@ import { meetingActionSchema } from './minutes.js';
 import {
   ACTION_CHECK_RESULTS,
   MEETING_ACTION_COMMANDS,
+  MEETING_ACTION_CHANGE_FIELDS,
   MEETING_ACTION_EVENT_KINDS,
 } from './minutes-values.js';
 
@@ -55,6 +56,16 @@ export const meetingActionDetailSchema = meetingActionSchema.extend({
       at: z.iso.datetime(),
       /** Accepted by the company that did it, by the person who reported it or without a report. */
       selfChecked: z.boolean(),
+      /** What the issued minutes changed, for a `changed` step. */
+      changes: z
+        .array(
+          z.object({
+            field: z.enum(MEETING_ACTION_CHANGE_FIELDS),
+            from: z.string().nullable(),
+            to: z.string().nullable(),
+          }),
+        )
+        .nullable(),
     }),
   ),
   /** Each time the checker looked, oldest first. */

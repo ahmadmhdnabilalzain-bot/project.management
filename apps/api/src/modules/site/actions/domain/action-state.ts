@@ -70,10 +70,11 @@ export function actionCommands(position: ActionPosition): MeetingActionCommand[]
   const commands: MeetingActionCommand[] = [];
   if (mayReport && isWithResponsible(status)) commands.push('reportDone');
   // A checker may accept what they found done although nobody reported it.
-  if (mayCheck && status !== 'accepted' && !position.leftToAColleague) commands.push('accept');
+  const over = status === 'accepted' || status === 'cancelled';
+  if (mayCheck && !over && !position.leftToAColleague) commands.push('accept');
   if (mayCheck && status === 'reported_done') commands.push('sendBack');
   if (mayCheck && isWithResponsible(status) && today >= checkOn && !flagged) commands.push('flag');
   // Recording what was found is open at any time: "done" is refused apart, where it must be.
-  if (mayCheck && status !== 'accepted') commands.push('check');
+  if (mayCheck && !over) commands.push('check');
   return commands;
 }

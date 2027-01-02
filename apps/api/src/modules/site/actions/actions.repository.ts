@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   ne,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -68,7 +69,9 @@ export const isSeated = (orgId: string, userId: AnyColumn): SQL => sql`exists (
     and ${participants.deletedAt} is null
 )`;
 
-const isFlagged = and(isNotNull(meetingActions.flaggedAt), ne(meetingActions.status, 'accepted'));
+/** Neither accepted nor cancelled: somebody still has something to do. */
+const isOpen = notInArray(meetingActions.status, ['accepted', 'cancelled']);
+const isFlagged = and(isNotNull(meetingActions.flaggedAt), isOpen);
 
 /** One condition for each filter of the list; an absent filter adds none. */
 function filtersOf(orgId: string, filters: ActionFilters): (SQL | undefined)[] {
@@ -76,7 +79,7 @@ function filtersOf(orgId: string, filters: ActionFilters): (SQL | undefined)[] {
   const sideColumn = side === 'do' ? meetingActions.assigneeOrgId : meetingActions.checkOrgId;
   return [
     seriesId === undefined ? undefined : eq(meetingActions.seriesId, seriesId),
-    open === true ? ne(meetingActions.status, 'accepted') : undefined,
+    open === true ? isOpen : undefined,
     flagged === undefined
       ? undefined
       : flagged
@@ -141,7 +144,7 @@ export class ActionsRepository {
       .where(
         and(
           eq(meetingActions.seriesId, meeting.seriesId),
-          ne(meetingActions.status, 'accepted'),
+          isOpen,
           lt(meetings.scheduledAt, meeting.scheduledAt),
         ),
       )
@@ -159,16 +162,36 @@ export class ActionsRepository {
   async update(
     tx: TenantTransaction,
     actionId: string,
-    values: {
-      readonly status?: string;
-      readonly flaggedAt?: Date | null;
-      readonly checkOn?: string;
-    },
+    values: Partial<
+      Pick<
+        typeof meetingActions.$inferInsert,
+        | 'status'
+        | 'flaggedAt'
+        | 'checkOn'
+        | 'textEn'
+        | 'textAr'
+        | 'dueOn'
+        | 'assigneeUserId'
+        | 'assigneeName'
+        | 'checkerUserId'
+        | 'hasCost'
+      >
+    >,
   ): Promise<void> {
     await tx
       .update(meetingActions)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(meetingActions.id, actionId));
+  }
+
+  /** Locked: the actions a meeting has made, before its minutes say what becomes of them. */
+  async liveOfMeeting(tx: TenantTransaction, meetingId: string): Promise<readonly ActionRow[]> {
+    return tx
+      .select()
+      .from(meetingActions)
+      .where(and(eq(meetingActions.meetingId, meetingId), ne(meetingActions.status, 'cancelled')))
+      .orderBy(asc(meetingActions.id))
+      .for('update');
   }
 
   async checks(tx: TenantTransaction, actionId: string): Promise<readonly ActionCheckRow[]> {
