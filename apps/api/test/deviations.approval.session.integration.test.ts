@@ -146,7 +146,12 @@ describe('the consultant’s step', () => {
     const { openStep, ownerApprovalRequired } = await read(who.designManager, id);
     expect(ownerApprovalRequired).toBe(false);
     expect(openStep).not.toBeNull();
-    for (const person of [who.manager, who.director, who.resident, who.consultantQs, who.rival]) {
+    // A contractor that is not on the contract is not told that there is a finding at all.
+    const unseen = await call(who.rival, 'GET', `${DEVIATIONS}/${id}`);
+    expect(unseen.statusCode, unseen.body).toBe(404);
+    const refused = await decide(who.rival, id, 'approved', openStep);
+    expect([403, 404], refused.body).toContain(refused.statusCode);
+    for (const person of [who.manager, who.director, who.resident, who.consultantQs]) {
       expect((await read(person, id)).openStep, nameOf(person)).toBeNull();
       const answer = await decide(person, id, 'approved', openStep);
       expect([403, 404], `${nameOf(person)} ${answer.body}`).toContain(answer.statusCode);
@@ -189,7 +194,10 @@ describe('a deviation with a cost', () => {
     expect(agreed.statusCode, agreed.body).toBe(200);
     expect(await read(who.manager, id)).toMatchObject({ status: 'awaiting_owner' });
     for (const name of WALLED) {
-      expect(JSON.stringify(await read(who[name], id))).not.toContain(String(AMOUNT));
+      // The walled include the other contractor, which is answered that there is no such finding.
+      const response = await call(who[name], 'GET', `${DEVIATIONS}/${id}`);
+      expect(response.statusCode, `${name} ${response.body}`).toBe(name === 'rival' ? 404 : 200);
+      expect(response.body).not.toContain(String(AMOUNT));
     }
     const unsigned = await decide(who.director, id, 'approved');
     expect(unsigned.json(), unsigned.body).toMatchObject({ code: 'SIGNATURE_REQUIRED' });

@@ -28,6 +28,7 @@ export {
 export {
   contractParties,
   contractsForParticipant,
+  contractsOfParticipant,
   employersOf,
   getContract,
   listContracts,

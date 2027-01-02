@@ -5,12 +5,15 @@
 import { randomUUID } from 'node:crypto';
 import type { DeviationDetail, DeviationList } from '@pm/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { describeDeviations } from '../src/modules/variations/deviation/deviation.describe.js';
 import { seatsOn, type Person } from './support/seats.js';
 import {
   AMOUNT,
   BASE,
   call,
+  company,
   contractId,
+  database,
   logLines,
   nameOf,
   PROJECT,
@@ -18,6 +21,7 @@ import {
   TENANT,
   useVariationWorld,
   WALLED,
+  WALLED_READERS,
   who,
 } from './support/variation-session.js';
 
@@ -66,7 +70,7 @@ describe('raising a deviation', () => {
   it('is open to the contractor and read by every party', async () => {
     const { id, status, hasCost } = await raise();
     expect({ status, hasCost }).toEqual({ status: 'raised', hasCost: false });
-    for (const name of [...WALLED, 'director', 'finance'] as const) {
+    for (const name of [...WALLED_READERS, 'director', 'finance'] as const) {
       const response = await call(who[name], 'GET', `${DEVIATIONS}/${id}`);
       expect(response.statusCode, `${name} ${response.body}`).toBe(200);
     }
@@ -117,10 +121,12 @@ describe('ending a deviation', () => {
   it('lets the raiser alone change and withdraw its finding', async () => {
     const { id, rowVersion } = await raise();
     const edit = { body: { titleEn: 'Another title' }, version: rowVersion };
-    for (const person of [who.consultantQs, who.director, who.rival, who.surveyor]) {
+    for (const person of [who.consultantQs, who.director, who.surveyor]) {
       const response = await call(person, 'PATCH', `${DEVIATIONS}/${id}`, edit);
       expect(response.statusCode, nameOf(person)).toBe(403);
     }
+    const unseen = await call(who.rival, 'PATCH', `${DEVIATIONS}/${id}`, edit);
+    expect(unseen.statusCode, unseen.body).toBe(404);
     const edited = await call(who.manager, 'PATCH', `${DEVIATIONS}/${id}`, edit);
     expect(edited.statusCode, edited.body).toBe(200);
     const withdrawn = await call(who.manager, 'POST', `${DEVIATIONS}/${id}/withdraw`, {
@@ -133,6 +139,7 @@ describe('ending a deviation', () => {
   it('lets the consultant on the contract mark a duplicate, and no contractor', async () => {
     const { id, rowVersion } = await raise();
     const duplicate = { body: { reason: 'Already recorded.' }, version: rowVersion };
+    // The rival is refused by its role, before any finding is looked for.
     for (const person of [who.manager, who.rival, who.director, who.consultantQs]) {
       const response = await call(person, 'POST', `${DEVIATIONS}/${id}/supersede`, duplicate);
       expect(response.statusCode, nameOf(person)).toBe(403);
@@ -172,7 +179,8 @@ describe('the cost effect', () => {
     for (const name of [...WALLED, 'resident'] as const) {
       for (const method of ['GET', 'PUT'] as const) {
         const response = await call(who[name], method, costUrl(id), { body: costBody });
-        expect(response.statusCode, `${method} ${name}`).toBe(403);
+        // The rival is not on the contract: for it there is no finding at all.
+        expect(response.statusCode, `${method} ${name}`).toBe(name === 'rival' ? 404 : 403);
         expect(response.body).not.toContain(String(AMOUNT));
       }
     }
@@ -212,5 +220,121 @@ describe('the cost effect', () => {
     const elsewhere = costUrl(id).replace(contractId, randomUUID());
     expect((await call(who.surveyor, 'GET', elsewhere)).statusCode).toBe(404);
     expect((await call(who.surveyor, 'GET', costUrl(randomUUID()))).statusCode).toBe(404);
+  });
+});
+
+describe('another main contractor of the project, which is not on the contract', () => {
+  const TITLE = 'Screed of another maker 5520871';
+
+  it('reads nothing of a finding, not even that it exists', async () => {
+    const { id, rowVersion } = await raise({ titleEn: TITLE });
+    const list = await call(otherManager, 'GET', DEVIATIONS);
+    expect(list.statusCode, list.body).toBe(200);
+    expect(list.body).not.toContain(id);
+    expect(list.body).not.toContain(TITLE);
+
+    const answers = [
+      await call(otherManager, 'GET', `${DEVIATIONS}/${id}`),
+      await call(otherManager, 'PATCH', `${DEVIATIONS}/${id}`, {
+        body: { titleEn: 'Mine' },
+        version: rowVersion,
+      }),
+      await call(otherManager, 'POST', `${DEVIATIONS}/${id}/withdraw`, {
+        body: { reason: 'Mine.' },
+        version: rowVersion,
+      }),
+      await call(otherManager, 'GET', costUrl(id)),
+    ];
+    for (const answer of answers) {
+      expect([403, 404], answer.body).toContain(answer.statusCode);
+      expect(answer.body).not.toContain(TITLE);
+    }
+    expect(answers[0]?.statusCode).toBe(404);
+    for (const inbox of ['/api/v1/me/work-items', '/api/v1/me/notifications']) {
+      const shown = await call(otherManager, 'GET', inbox);
+      expect(shown.body, inbox).not.toContain(id);
+    }
+  });
+
+  it('is the only kind of outsider: a consultant or PMC that is no party still reads it', async () => {
+    const { id } = await raise();
+
+    for (const [type, role, name] of [
+      ['mep_consultant', 'certifier', 'Ductline'],
+      ['pmc', 'developer_representative', 'Meridian'],
+    ] as const) {
+      const outside = await seatsOn(run, TENANT).seat(PROJECT);
+      await company(outside, type, role, name);
+      const response = await call(outside, 'GET', `${DEVIATIONS}/${id}`);
+      expect(response.statusCode, `${type} ${response.body}`).toBe(200);
+    }
+  });
+
+  it('still reads the mismatch with a sample that it raised itself', async () => {
+    const location = randomUUID();
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       values ($1, $2, $3, 'plot', 'TB', 'Tower B', '/TB', 0, $4, $4)`,
+      [location, TENANT, PROJECT, otherManager.userId],
+    );
+    const made = await call(otherManager, 'POST', DEVIATIONS, {
+      body: body({ sourceKind: 'sample_mismatch', locationNodeId: location }),
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const { id } = made.json<DeviationDetail>();
+
+    const own = await call(otherManager, 'GET', `${DEVIATIONS}/${id}`);
+
+    expect(own.statusCode, own.body).toBe(200);
+    expect((await call(who.certifier, 'GET', `${DEVIATIONS}/${id}`)).statusCode).toBe(200);
+
+    // Decided and priced by others: the raiser learns neither.
+    // No step of this slice reaches a decision, so the history rule is off while one is set up.
+    await run('alter table deviations disable trigger deviations_keep_history');
+    await run(
+      `update deviations set status = 'accepted', decision = 'accepted', decided_at = now(),
+         has_cost = true, owner_approval_required = true where id = $1`,
+      [id],
+    );
+    await run('alter table deviations enable trigger deviations_keep_history');
+    const masked = { status: 'under_assessment', hasCost: false, ownerApprovalRequired: null };
+    const seen = await call(otherManager, 'GET', `${DEVIATIONS}/${id}`);
+    expect(seen.json(), seen.body).toMatchObject({ ...masked, actions: [] });
+    expect((await call(who.certifier, 'GET', `${DEVIATIONS}/${id}`)).json()).toMatchObject({
+      status: 'accepted',
+      hasCost: true,
+      ownerApprovalRequired: true,
+    });
+    const listedAs = async (person: Person, query: string) =>
+      (await call(person, 'GET', `${DEVIATIONS}?${query}`)).json<DeviationList>().items;
+    expect(await listedAs(otherManager, 'status=under_assessment')).toEqual([
+      expect.objectContaining({ id, ...masked }),
+    ]);
+    // A notice names the record with the same status as the record itself.
+    const noticeTo = async (person: Person) => {
+      const describe = describeDeviations(database, { warn: () => undefined });
+      const viewer = {
+        tenantId: TENANT,
+        userId: person.userId,
+        organisationId: person.organisationId,
+        locale: 'en' as const,
+      };
+      return (await describe(viewer, [{ type: 'deviation', id, projectId: PROJECT }])).get(id)
+        ?.status;
+    };
+    expect(await noticeTo(otherManager)).toBe('under_assessment');
+    expect(await noticeTo(who.certifier)).toBe('accepted');
+    // A filter tells no more than the record does.
+    for (const query of ['status=accepted', 'hasCost=true']) {
+      expect(await listedAs(otherManager, query), query).toEqual([]);
+      expect(
+        (await listedAs(who.certifier, query)).map((item) => item.id),
+        query,
+      ).toContain(id);
+    }
+    expect((await listedAs(otherManager, 'hasCost=false')).map((item) => item.id)).toContain(id);
+    const cost = await call(otherManager, 'GET', costUrl(id));
+    expect([403, 404], cost.body).toContain(cost.statusCode);
   });
 });

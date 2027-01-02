@@ -9,6 +9,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
+import { statusFor, wholeContractsFor } from './deviation.sight.js';
 import { deviation } from './persistence/schema.js';
 import { allows } from '../variation.decisions.js';
 
@@ -29,6 +30,10 @@ export function describeDeviations(
         .from(deviation)
         .innerJoin(projects, eq(projects.id, deviation.projectId))
         .where(and(eq(deviation.projectId, projectId), inArray(deviation.id, [...ids])));
+      const whole = await wholeContractsFor(tx, {
+        partyType: seat.principal.partyType,
+        participantId: seat.scope.participantId ?? '',
+      });
       return rows.map(({ row, projectName }) => {
         const title = locale === 'ar' ? (row.titleAr ?? row.titleEn) : (row.titleEn ?? row.titleAr);
         const presentation: RecordPresentation = {
@@ -36,7 +41,7 @@ export function describeDeviations(
           reference: row.ref ?? '',
           projectName,
           title: title ?? '',
-          status: row.status,
+          status: statusFor(whole, row),
           dueDate: null,
           deepLink: `/projects/${projectId}/deviations/${row.id}`,
         };

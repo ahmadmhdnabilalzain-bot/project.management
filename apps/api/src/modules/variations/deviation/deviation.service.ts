@@ -34,6 +34,7 @@ import {
 } from './deviation.errors.js';
 import * as repository from './deviation.repository.js';
 import type { StoredDeviation } from './deviation.repository.js';
+import { seesWhole, wholeContractsFor } from './deviation.sight.js';
 import { toDeviation, toDeviationDetail } from './deviation.views.js';
 import { deviationActionsOf } from './domain/lifecycle.js';
 import { raisableKinds } from './domain/raisable.js';
@@ -70,11 +71,15 @@ export class DeviationService {
   ): Promise<DeviationPage> {
     await this.deps.decisions.require(tx, caller, 'deviation:view');
     // One row more than the page says whether another page exists.
-    const rows = await repository.listDeviationRows(tx, filter, after, limit + 1);
+    const whole = await wholeContractsFor(tx, {
+      partyType: caller.principal.partyType,
+      participantId: caller.participantId,
+    });
+    const rows = await repository.listDeviationRows(tx, filter, after, limit + 1, whole);
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
     return {
-      items: shown.map(({ row }) => toDeviation(row)),
+      items: shown.map(({ row }) => toDeviation(row, seesWhole(whole, row))),
       next:
         rows.length > limit && last !== undefined ? { at: last.position, id: last.row.id } : null,
     };
@@ -260,7 +265,14 @@ export class DeviationService {
         actions.push(action);
       }
     }
+    const whole = seesWhole(
+      await wholeContractsFor(tx, {
+        partyType: caller.principal.partyType,
+        participantId: caller.participantId,
+      }),
+      row,
+    );
     const openStep = await openStepOf(this.deps.engine, tx, caller, row.workflowInstanceId);
-    return toDeviationDetail(row, actions, openStep);
+    return toDeviationDetail(row, actions, openStep, whole);
   }
 }

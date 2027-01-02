@@ -1,7 +1,7 @@
 /**
  * The access rules of the deviation tables (design variations §4.2).
  *
- * The register row is WSH: every party of the project reads it. It is changed by the company that
+ * The register row is WSH and holds no money; another contractor does not read it. It is changed by the company that
  * raised it or by a party of the main contract, and the `deviations_keep_history` trigger keeps the
  * finding itself to its raiser. The cost row uses the money wall of the contract register.
  */
@@ -18,6 +18,7 @@ import {
   onContract,
   pmApp,
 } from '../../../contracts/index.js';
+import { itsPeople } from '../../persistence/policies.js';
 
 interface RegisterColumns {
   readonly tenantId: AnyPgColumn;
@@ -25,6 +26,20 @@ interface RegisterColumns {
   readonly raisedByOrgId: AnyPgColumn;
   readonly raisedByParticipantId: AnyPgColumn;
 }
+
+/**
+ * Who reads a finding at all: the parties of the contract, the client side, the consultants, and
+ * whoever raised it, which may be another contractor that saw a mismatch with a sample. To anyone
+ * else it does not exist.
+ */
+export const findingReaders = (table: RegisterColumns) =>
+  pgPolicy('deviation_readers', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    // CASE, not a disjunction: policies never use OR (RULINGS R9).
+    using: sql`case when ${table.raisedByOrgId} = ${currentPartyOrgId} then true else ${itsPeople(table)} end`,
+  });
 
 export const ownNameOnDeviation = (table: RegisterColumns) =>
   pgPolicy('deviation_own_name', {

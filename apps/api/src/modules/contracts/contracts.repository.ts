@@ -117,6 +117,18 @@ export async function contractParties(
   return rows as ContractPartyRow[];
 }
 
+/** Every contract the participant is a party of. Not an authorisation check. */
+export async function contractsOfParticipant(
+  tx: TenantTransaction,
+  participantId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ contractId: contractParty.contractId })
+    .from(contractParty)
+    .where(eq(contractParty.participantId, participantId));
+  return rows.map((row) => row.contractId);
+}
+
 export type ParticipantContracts =
   | { readonly status: 'none' }
   | { readonly status: 'one'; readonly contractId: string }
