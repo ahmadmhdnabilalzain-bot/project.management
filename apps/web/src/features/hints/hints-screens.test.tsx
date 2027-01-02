@@ -3,6 +3,8 @@ import {
   adoptHintRoute,
   getHintProjectSettingsRoute,
   getHintSettingsRoute,
+  listHintChecksRoute,
+  putHintCheckRoute,
   giveHintFeedbackRoute,
   listHintsRoute,
   listRegisteredProjectsRoute,
@@ -249,6 +251,28 @@ async function openSettings(permissions = ['ai_settings:view', 'ai_settings:edit
           governmentLocked: false,
           rowVersion: 2,
         });
+      case listHintChecksRoute.operationId:
+      case putHintCheckRoute.operationId:
+        return ok({
+          data: [
+            {
+              checkId: 'R1-01',
+              title: 'Exit width',
+              state: 'suppressed',
+              reason: 'auto_feedback',
+              changedAt: '2027-01-02T08:00:00.000Z',
+              stopped: false,
+            },
+            {
+              checkId: 'R1-02',
+              title: 'Stair width',
+              state: 'on',
+              reason: null,
+              changedAt: null,
+              stopped: true,
+            },
+          ],
+        });
       case getHintProjectSettingsRoute.operationId:
       case putHintProjectSettingsRoute.operationId:
         return ok({
@@ -278,6 +302,30 @@ async function openSettings(permissions = ['ai_settings:view', 'ai_settings:edit
       .map(([, options]) => options);
   return { sent };
 }
+
+describe('the checks', () => {
+  it('says_why_a_check_is_off_and_switches_it_back_on', async () => {
+    const user = userEvent.setup();
+    const { sent } = await openSettings();
+    expect(await screen.findByText('Switched off by the answers it got.')).toBeInTheDocument();
+    expect(screen.getByText('Switched off by the people who run this system.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Stair width/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Turn on: Exit width' }));
+    await waitFor(() => {
+      expect(sent(putHintCheckRoute)[0]).toMatchObject({
+        params: { checkId: 'R1-01' },
+        body: { state: 'on' },
+      });
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('offers_no_switch_to_one_who_may_only_look', async () => {
+    await openSettings(['ai_settings:view']);
+    expect(await screen.findByText('Exit width')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Exit width/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('switching the hints on', () => {
   it('asks_for_a_budget_before_hints_go_on_and_sends_the_accepted_statement', async () => {

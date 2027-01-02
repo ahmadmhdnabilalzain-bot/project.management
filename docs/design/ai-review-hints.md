@@ -511,6 +511,15 @@ A user's `useful`, `wrong` or `dismissed` verdict is stored without content (H5)
 2. **Automatic suppression, per tenant.** The tenant's own verdicts decide. When, over a rolling 30 days, a check has at least 20 verdicts in the tenant and `(wrong + dismissed) / total` is at least 0.60, the check is set to `suppressed` for that tenant in `ai_tenant_check_state`, the tenant admin is notified, and the check stays off until an admin or the next gate record re-enables it. The 60 percent figure follows ADR-0008 D9 ("a category whose dismiss rate stays above 60 percent for a month is switched off"), and the 20-verdict floor is this design's addition so that a small sample cannot suppress a check. The rule reads only the tenant's own rows, so it is no cross-tenant read.
 3. **The authoring queue.** A monthly report of check ids and counts goes to the engineers who write evaluation sets. They write a **synthetic** reproduction of a failure. **Real tenant documents never enter the evaluation set**, and no tenant data trains or evaluates any model (D12). There is no contribution path in R1.
 
+**As built in M20-4a.** A verdict is seen only by the company that gave it, so the count is kept in
+`ai_hint_check_verdicts` (TEN): check, verdict, hint and person ids, no words and no company. A
+suppressed check is not run again; hints it already gave stay. The settings screen shows it and an
+administrator switches it back on; no notice is sent. The kill switches are the environment
+variables `AI_HINTS_KILLED` and `AI_HINTS_DISABLED_CHECKS`, which take effect at a restart, not
+within 30 seconds. There are no class switches (one class exists) and no automatic triggers. The
+gate is scored by `modules/hints/evaluation/score.ts`; evaluation drawings, real-model runs and the
+signed gate record wait for a model.
+
 ### 9.4 Kill switches
 
 | Switch | Scope | Where it lives | Effect |

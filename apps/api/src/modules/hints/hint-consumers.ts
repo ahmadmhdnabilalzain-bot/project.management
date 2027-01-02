@@ -12,6 +12,7 @@ import type { ClientSector } from '../assistant/gate.js';
 import { loadCatalogue } from './catalogue/catalogue.js';
 import { inventedCorpus } from './corpus/invented-corpus.js';
 import { HINTS } from './hints.feature.js';
+import { type HintStops, NO_STOPS } from './monitoring/stops.js';
 import { createFakeReviewAdapter } from './review/fake-review.adapter.js';
 import { hintRunConsumer } from './runs/hint-run.consumer.js';
 
@@ -22,12 +23,14 @@ export function hintConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
   sector: ClientSector,
+  stops: HintStops = NO_STOPS,
 ): readonly ConsumerDefinition[] {
   if (!switches.isEnabled('hints')) return [];
   const audit = new AuditWriter();
   return [
     hintRunConsumer({
       sector,
+      stops,
       documents,
       audit,
       catalogue: loadCatalogue(),

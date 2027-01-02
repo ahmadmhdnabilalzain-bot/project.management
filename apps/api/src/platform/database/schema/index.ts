@@ -151,6 +151,8 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export {
+  aiHintCheckStates,
+  aiHintCheckVerdicts,
   aiHintClauseRefs,
   aiHintFeedback,
   aiHintRuns,

@@ -39,6 +39,8 @@ describe('buildOpenApiDocument', () => {
       '/ready',
       '/v1/ai-settings/assistant',
       '/v1/ai-settings/hints',
+      '/v1/ai-settings/hints/checks',
+      '/v1/ai-settings/hints/checks/{checkId}',
       '/v1/projects/{projectId}/ai-hint-runs/{runId}',
       '/v1/projects/{projectId}/ai-hints',
       '/v1/projects/{projectId}/ai-hints/{hintId}',

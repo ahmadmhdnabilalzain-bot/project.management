@@ -19,6 +19,7 @@ import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
 import { costOf } from '../../assistant/model/model.port.js';
 import { hintSubject } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
+import { suppressedChecks } from '../monitoring/check-states.js';
 import {
   aiHintClauseRefs,
   aiHintRuns,
@@ -94,7 +95,8 @@ async function prepare(
   const file = subject?.files.find((candidate) => candidate.attachmentId === run.attachmentId);
   if (!stillAsks || file?.sha256 == null)
     return { kind: 'stop', tenantId, runId, reason: 'policy' };
-  const checks = runnableChecks(deps.catalogue, deps.corpus)
+  const off = [deps.stops.checks, await suppressedChecks(tx)];
+  const checks = runnableChecks(deps.catalogue, deps.corpus, ...off)
     .filter((check) => run.checkIds.includes(check.checkId))
     .map((check) => ({
       id: check.checkId,

@@ -44,9 +44,18 @@ export function loadCatalogue(entries: unknown = CATALOGUE_V1): Catalogue {
   return { checks, hash: createHash('sha256').update(JSON.stringify(checks)).digest('hex') };
 }
 
-/** The checks whose every clause the corpus holds: only their hints could be shown. */
-export function runnableChecks(catalogue: Catalogue, corpus: CodeCorpusPort): HintCheck[] {
-  return catalogue.checks.filter(({ clauseIds }) =>
-    clauseIds.every((id) => corpus.find(id) !== undefined),
+/**
+ * The checks that may run: every clause held by the corpus, so that their hints could be shown,
+ * and none of the checks switched off.
+ */
+export function runnableChecks(
+  catalogue: Catalogue,
+  corpus: CodeCorpusPort,
+  ...off: readonly ReadonlySet<string>[]
+): HintCheck[] {
+  return catalogue.checks.filter(
+    ({ checkId, clauseIds }) =>
+      !off.some((set) => set.has(checkId)) &&
+      clauseIds.every((id) => corpus.find(id) !== undefined),
   );
 }

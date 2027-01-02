@@ -2,7 +2,12 @@ import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/comm
 import {
   getHintProjectSettingsRoute,
   getHintSettingsRoute,
+  type HintCheckResponse,
   type HintProjectSettingsResponse,
+  listHintChecksRoute,
+  putHintCheckRoute,
+  updateHintCheckRequestSchema,
+  type UpdateHintCheckRequest,
   PROBLEM_CODES,
   putHintProjectSettingsRoute,
   putHintSettingsRoute,
@@ -29,10 +34,13 @@ import {
   type SettingsCaller,
 } from '../../assistant/settings/settings.service.js';
 
+import { HintCheckSettingsService } from '../monitoring/check-settings.service.js';
+
 /** The shared settings service, set up for the hints. */
 export const HINT_SETTINGS = Symbol('HINT_SETTINGS');
 
 const projectPipe = new ZodValidationPipe(z.uuid());
+const checkPipe = new ZodValidationPipe(z.string().max(10));
 
 function callerOf(request: FastifyRequest): SettingsCaller {
   const principal = getRequestPrincipal(request);
@@ -51,7 +59,28 @@ function tagged<T extends { rowVersion: number }>(reply: FastifyReply, body: T):
 /** HTTP transport of the hint switches: the host administrator's, as the assistant's are. */
 @Controller()
 export class HintSettingsController {
-  constructor(@Inject(HINT_SETTINGS) private readonly settings: AssistantSettingsService) {}
+  constructor(
+    @Inject(HINT_SETTINGS) private readonly settings: AssistantSettingsService,
+    @Inject(HintCheckSettingsService) private readonly checks: HintCheckSettingsService,
+  ) {}
+
+  @Route(listHintChecksRoute)
+  @CompanyRoute()
+  @RequirePermission('ai_settings:view', installationAiSettings)
+  async listChecks(@Req() request: FastifyRequest): Promise<{ data: HintCheckResponse[] }> {
+    return { data: await this.checks.list(callerOf(request)) };
+  }
+
+  @Route(putHintCheckRoute)
+  @CompanyRoute()
+  @RequirePermission('ai_settings:edit', installationAiSettings)
+  async putCheck(
+    @Req() request: FastifyRequest,
+    @Param('checkId', checkPipe) checkId: string,
+    @Body(new ZodValidationPipe(updateHintCheckRequestSchema)) body: UpdateHintCheckRequest,
+  ): Promise<{ data: HintCheckResponse[] }> {
+    return { data: await this.checks.set(callerOf(request), checkId, body.state) };
+  }
 
   @Route(getHintSettingsRoute)
   @CompanyRoute()

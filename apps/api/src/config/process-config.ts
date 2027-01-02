@@ -42,6 +42,8 @@ import {
   processModuleSwitches,
   readingClientFolder,
 } from './client-folder-config.js';
+import type { HintStops } from '../modules/hints/monitoring/stops.js';
+import { hintStopEnvShape, toHintStops } from './hint-stop-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
 import {
   CLAMAV_MAX_SCAN_BYTES,
@@ -108,6 +110,7 @@ const commonShape = {
   EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS: integerVariable(1_000, 3_600_000).default(300_000),
   ...telemetryEnvShape,
   ...moduleSwitchEnvShape,
+  ...hintStopEnvShape,
 };
 
 const relayShape = {
@@ -351,6 +354,7 @@ export interface WorkerConfig extends ProcessConfig {
   readonly orphanSweep: SweepMode;
   /** Unset means government: no AI runs. */
   readonly aiClientSector: 'commercial' | 'government';
+  readonly hintStops: HintStops;
   readonly workflowTimers: WorkflowTimerConfig;
   /** Opens the addresses of contacts; `null` when no key is set. */
   readonly contactSealing: ContactSealingConfig | null;
@@ -501,6 +505,7 @@ export function loadWorkerConfig(
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     aiClientSector: env.AI_CLIENT_SECTOR,
+    hintStops: toHintStops(env),
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     drawingConverterPython:
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,

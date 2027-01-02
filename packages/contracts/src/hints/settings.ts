@@ -93,7 +93,51 @@ export const putHintProjectSettingsRoute = defineRoute({
   },
 });
 
+/** Why a check stands where it does: a person chose it, or the installation's verdicts did. */
+export const HINT_CHECK_STATES = ['on', 'suppressed'] as const;
+export type HintCheckState = (typeof HINT_CHECK_STATES)[number];
+export const HINT_CHECK_STATE_REASONS = ['manual', 'auto_feedback'] as const;
+export type HintCheckStateReason = (typeof HINT_CHECK_STATE_REASONS)[number];
+
+export const hintCheckSchema = z.strictObject({
+  checkId: z.string(),
+  title: z.string(),
+  state: z.enum(HINT_CHECK_STATES),
+  /** Null for a check nobody ever changed. */
+  reason: z.enum(HINT_CHECK_STATE_REASONS).nullable(),
+  changedAt: z.iso.datetime().nullable(),
+  /** Switched off by the people who run the installation; no choice here turns it on. */
+  stopped: z.boolean(),
+});
+export type HintCheckResponse = z.infer<typeof hintCheckSchema>;
+export const hintCheckListSchema = z.strictObject({ data: z.array(hintCheckSchema) });
+export const updateHintCheckRequestSchema = z.strictObject({ state: z.enum(HINT_CHECK_STATES) });
+export type UpdateHintCheckRequest = z.infer<typeof updateHintCheckRequestSchema>;
+
+export const listHintChecksRoute = defineRoute({
+  operationId: 'listHintChecks',
+  method: 'get',
+  path: '/v1/ai-settings/hints/checks',
+  summary: 'The checks of the AI hints and which are switched off',
+  tags: ['hints'],
+  responses: { 200: { description: 'The checks.', schema: hintCheckListSchema } },
+});
+
+export const putHintCheckRoute = defineRoute({
+  operationId: 'putHintCheck',
+  method: 'put',
+  path: '/v1/ai-settings/hints/checks/{checkId}',
+  summary: 'Switch one check of the AI hints off, or back on',
+  tags: ['hints'],
+  responses: {
+    200: { description: 'The checks after the change.', schema: hintCheckListSchema },
+    404: problem('NOT_FOUND: no such check.'),
+  },
+});
+
 export const HINT_SETTINGS_ROUTES = [
+  listHintChecksRoute,
+  putHintCheckRoute,
   getHintSettingsRoute,
   putHintSettingsRoute,
   getHintProjectSettingsRoute,

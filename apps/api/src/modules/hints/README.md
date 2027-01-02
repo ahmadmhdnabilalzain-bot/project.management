@@ -34,12 +34,12 @@ hints only for that long. Every run and hint is seen by its owning company alone
 `actions/hint-action.service.ts`. Every action reads the hint through `runs/hint-reading.ts`, so it
 is open only to who reads the hint now.
 
-| Action    | Effect                                                                          |
-| --------- | ------------------------------------------------------------------------------- |
-| dismiss   | Set aside; only the company that holds it ever knows                            |
-| address   | A sender marks a hint on its own files as dealt with                            |
-| adopt     | A reviewer's own draft comment, through the comment write path and money guard  |
-| feedback  | `useful` or `wrong`, with a reason from a closed list and no free text          |
+| Action   | Effect                                                                         |
+| -------- | ------------------------------------------------------------------------------ |
+| dismiss  | Set aside; only the company that holds it ever knows                           |
+| address  | A sender marks a hint on its own files as dealt with                           |
+| adopt    | A reviewer's own draft comment, through the comment write path and money guard |
+| feedback | `useful` or `wrong`, with a reason from a closed list and no free text         |
 
 A sender's hint never becomes a comment. An adopted comment carries `aiAssisted` and an opaque
 reference to the hint, which no other company can open.
@@ -49,6 +49,14 @@ reference to the hint, which no other company can open.
 `corpus/code-corpus.port.ts` is where the words of a cited clause come from. Only an invented
 corpus exists, for tests and the fake model. A real text loads only with a recorded written
 permission (ADR-0008 H1). A check whose clause the corpus does not hold does not run.
+
+## Switching checks off
+
+- The administrator switches a check off or on in the settings (`ai_hint_check_states`).
+- The installation's own verdicts switch one off: 20 in 30 days, 60% of them "wrong" or set aside
+  (`monitoring/`). The count is `ai_hint_check_verdicts`, which holds no words and no company.
+- `AI_HINTS_KILLED` and `AI_HINTS_DISABLED_CHECKS` belong to whoever runs the system (restart).
+- `evaluation/score.ts` scores labelled results against the accuracy gate.
 
 ## When something is wrong
 

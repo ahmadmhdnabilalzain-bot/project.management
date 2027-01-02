@@ -227,6 +227,12 @@ export async function startHintWorld(): Promise<void> {
   app = await startAuthApp({ AI_CLIENT_SECTOR: 'commercial' }, undefined, database);
 }
 
+/** The API started again with other settings, on the same data. */
+export async function restart(env: Record<string, string>): Promise<void> {
+  await closeAuthApps();
+  app = await startAuthApp({ AI_CLIENT_SECTOR: 'commercial', ...env }, undefined, database);
+}
+
 export async function stopHintWorld(): Promise<void> {
   await closeAuthApps();
   await fixture.stop();

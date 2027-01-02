@@ -116,6 +116,8 @@ export class HintReader {
       .from(aiHintFeedback)
       .where(and(inArray(aiHintFeedback.hintId, ids), eq(aiHintFeedback.userId, caller.userId)));
     return rows.flatMap((row) => {
+      // A check switched off by the people who run the installation hides its hints too.
+      if (this.deps.stops.checks.has(row.checkId)) return [];
       const clauses = refs
         .filter((ref) => ref.hintId === row.id)
         .flatMap((ref) => {
