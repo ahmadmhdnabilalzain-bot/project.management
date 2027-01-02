@@ -10,7 +10,6 @@ import {
   base,
   database,
   deliver,
-  deliverCheckNotices,
   draft,
   get,
   headers,
@@ -21,6 +20,7 @@ import {
   TENANT,
   who,
 } from './hint-run.fixture.js';
+import { deliverCheckNotices } from './hint-check-notices.fixture.js';
 import { AuditWriter } from '../../../src/platform/audit/audit-writer.js';
 import { Outbox } from '../../../src/platform/events/outbox.js';
 import { tallyVerdict } from '../../../src/modules/hints/monitoring/check-states.js';

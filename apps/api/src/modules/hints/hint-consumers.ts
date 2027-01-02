@@ -30,6 +30,7 @@ export function hintConsumers(
       sector,
       documents,
       audit,
+      logger,
       catalogue: loadCatalogue(),
       corpus: inventedCorpus(),
       model: createFakeReviewAdapter(),

@@ -25,8 +25,9 @@ permissions:
 
 # Pull requests: a newer push cancels the older run. Otherwise one group per commit,
 # because GitHub replaces a PENDING run in a shared group.
+# A draft has its own group: its late event must not cancel the run of the ready pull request.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

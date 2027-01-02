@@ -66,14 +66,14 @@ export class HintSettingsController {
 
   @Route(listHintChecksRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:view', installationAiSettings)
+  @RequirePermission('hint_settings:view', installationAiSettings)
   async listChecks(@Req() request: FastifyRequest): Promise<{ data: HintCheckResponse[] }> {
     return { data: await this.checks.list(callerOf(request)) };
   }
 
   @Route(putHintCheckRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:edit', installationAiSettings)
+  @RequirePermission('hint_settings:edit', installationAiSettings)
   async putCheck(
     @Req() request: FastifyRequest,
     @Param('checkId', checkPipe) checkId: string,
@@ -84,7 +84,7 @@ export class HintSettingsController {
 
   @Route(getHintSettingsRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:view', installationAiSettings)
+  @RequirePermission('hint_settings:view', installationAiSettings)
   async get(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -94,7 +94,7 @@ export class HintSettingsController {
 
   @Route(putHintSettingsRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:edit', installationAiSettings)
+  @RequirePermission('hint_settings:edit', installationAiSettings)
   async put(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -108,7 +108,7 @@ export class HintSettingsController {
 
   @Route(getHintProjectSettingsRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:view', installationAiSettings)
+  @RequirePermission('hint_settings:view', installationAiSettings)
   async getProject(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -120,7 +120,7 @@ export class HintSettingsController {
 
   @Route(putHintProjectSettingsRoute)
   @CompanyRoute()
-  @RequirePermission('ai_settings:edit', installationAiSettings)
+  @RequirePermission('hint_settings:edit', installationAiSettings)
   async putProject(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

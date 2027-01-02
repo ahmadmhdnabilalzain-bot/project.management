@@ -8,7 +8,7 @@
   "none": "Nothing was found to point out.",
   "unavailable": {
     "disabled": "Hints were switched off before the files were read.",
-    "budget": "This month’s AI budget did not cover the files.",
+    "budget": "This month’s AI budget did not cover all the files.",
     "provider_error": "The files could not be read. Ask again later.",
     "invalid_output": "The answer could not be used. Ask again later.",
     "policy": "These files may not be sent for hints."

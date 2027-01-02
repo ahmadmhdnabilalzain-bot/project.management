@@ -13,6 +13,7 @@ import type { ConsumedEvent } from '../../../platform/events/consumers/handler.j
 import { inboxJobStore, markHandled } from '../../../platform/events/consumers/inbox-job-store.js';
 import { defineOutsideEffectConsumer } from '../../../platform/events/consumers/outside-effect.js';
 import type { ConsumerDefinition } from '../../../platform/events/consumers/define-consumer.js';
+import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
@@ -46,6 +47,7 @@ export interface HintConsumerDependencies extends HintGateDependencies {
   readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly guard: Pick<MoneyGuard, 'check'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly logger: Pick<EventLogger, 'warn'>;
 }
 
 type Input =
@@ -62,6 +64,8 @@ type Input =
       readonly runId: string;
       readonly file: { readonly storageKey: string; readonly sha256: string };
       readonly checks: readonly HintCheck[];
+      /** An earlier attempt got as far as this one. */
+      readonly retried: boolean;
     };
 
 type Result =
@@ -72,6 +76,14 @@ type Result =
       readonly validation: Validation;
       readonly usage: { readonly inputTokens: number; readonly outputTokens: number };
     };
+
+const faultOf = (error: unknown): { errorClass: string; errorCode: string | null } => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return {
+    errorClass: error instanceof Error ? error.constructor.name : typeof error,
+    errorCode: typeof code === 'string' ? code : null,
+  };
+};
 
 const payloadOf = (event: ConsumedEvent) => aiHintRunRequestedV1.payload.parse(event.payload);
 
@@ -111,6 +123,7 @@ async function prepare(
     runId,
     file: { storageKey: file.storageKey, sha256: file.sha256 },
     checks,
+    retried: run.status === 'running',
   };
 }
 
@@ -126,13 +139,18 @@ async function review(
   // No model is called for money that was already given back: it may be another run's by now.
   const turn = { tenantId: input.tenantId, turnId: input.runId, userId: null };
   if (!(await deps.budget.renew(turn, RUNNING_RESERVATION_SECONDS))) {
-    return { kind: 'stop', reason: 'budget' };
+    // A retry finds the money given back by the attempt that failed, not a budget used up.
+    return { kind: 'stop', reason: input.retried ? 'provider_error' : 'budget' };
   }
   let reply;
   try {
     reply = await deps.model.reviewHints({ document, checks: input.checks, signal });
-  } catch {
-    // The reason alone is kept: what a provider says may quote the document.
+  } catch (error) {
+    // The class and code alone: what a provider says may quote the document.
+    deps.logger.warn(
+      { runId: input.runId, tenantId: input.tenantId, ...faultOf(error) },
+      'Hint review call failed',
+    );
     return { kind: 'stop', reason: 'provider_error' };
   }
   return {
