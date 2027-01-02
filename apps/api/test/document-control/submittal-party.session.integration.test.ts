@@ -51,7 +51,8 @@ async function withClient(): Promise<string> {
   return id;
 }
 
-const codeOf = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
+const codeOf = (response: { readonly body: string }) =>
+  (JSON.parse(response.body) as { code: string }).code;
 
 /** Whose sheet or stamp was asked for, and whether its chain is complete. */
 async function papers(id: string): Promise<unknown[]> {
