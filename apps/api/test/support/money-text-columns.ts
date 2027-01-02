@@ -40,6 +40,56 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_item_round_file.name': {
     notFreeText: 'copied from a guarded file name, or a drawing number and revision',
   },
+  'emergency_entries.contact_name': {
+    guardedBy: 'createEmergencyEntrySchema.target.contactName (moneyFreeText)',
+  },
+  'emergency_entries.emergency_kind': { notFreeText: 'CHECK list' },
+  'emergency_entries.entry_kind': { notFreeText: 'CHECK list' },
+  'emergency_entries.instruction_ar': {
+    guardedBy: 'createEmergencyEntrySchema.instructionAr (moneyFreeText)',
+  },
+  'emergency_entries.instruction_en': {
+    guardedBy: 'createEmergencyEntrySchema.instructionEn (moneyFreeText)',
+  },
+  'emergency_entries.label_ar': { guardedBy: 'createEmergencyEntrySchema.labelAr (moneyFreeText)' },
+  'emergency_entries.label_en': { guardedBy: 'createEmergencyEntrySchema.labelEn (moneyFreeText)' },
+  'emergency_entries.phone': { notFreeText: 'digits only, CHECK pattern' },
+  'emergency_entries.phone_basis': { notFreeText: 'CHECK list' },
+  'emergency_entries.retired_reason': { guardedBy: 'retireEmergencySchema.reason (moneyFreeText)' },
+  'emergency_entries.status': { notFreeText: 'CHECK list' },
+  'emergency_external_contacts.address_ar': {
+    guardedBy: 'emergencyExternalBodySchema.addressAr (moneyFreeText)',
+  },
+  'emergency_external_contacts.address_en': {
+    guardedBy: 'emergencyExternalBodySchema.addressEn (moneyFreeText)',
+  },
+  'emergency_external_contacts.label_ar': {
+    guardedBy: 'emergencyExternalBodySchema.labelAr (moneyFreeText)',
+  },
+  'emergency_external_contacts.label_en': {
+    guardedBy: 'emergencyExternalBodySchema.labelEn (moneyFreeText)',
+  },
+  'emergency_external_contacts.phone': { notFreeText: 'digits only, CHECK pattern' },
+  'emergency_external_contacts.public_number_code': { notFreeText: 'CHECK list' },
+  'emergency_external_contacts.retired_reason': {
+    guardedBy: 'retireEmergencySchema.reason (moneyFreeText)',
+  },
+  'emergency_external_contacts.service_kind': { notFreeText: 'CHECK list' },
+  'emergency_external_contacts.source_url': {
+    notFreeText: 'the address of a page, http or https only',
+  },
+  'emergency_external_contacts.status': { notFreeText: 'CHECK list' },
+  'emergency_external_contacts.verification': { notFreeText: 'CHECK list' },
+  'emergency_plans.site_address_ar': {
+    guardedBy: 'updateEmergencyPlanSchema.siteAddressAr (moneyFreeText)',
+  },
+  'emergency_plans.site_address_en': {
+    guardedBy: 'updateEmergencyPlanSchema.siteAddressEn (moneyFreeText)',
+  },
+  'emergency_plans.site_gate_note': {
+    guardedBy: 'updateEmergencyPlanSchema.siteGateNote (moneyFreeText)',
+  },
+  'emergency_plans.status': { notFreeText: 'CHECK list' },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
