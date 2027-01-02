@@ -14,6 +14,10 @@ import type {
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  insertRevision,
+  insertSystem,
+} from '../src/modules/document-control/requirements/requirement.repository.js';
 import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
 import { TemplateRepository } from '../src/modules/platform/workflow/index.js';
 import { verifyStored } from '../src/modules/signatures/domain/verify-stored.js';
@@ -712,4 +716,110 @@ describe('an old sign-in with one database connection', () => {
     // Far below the pool's ten second wait for a connection.
     expect(Date.now() - started).toBeLessThan(5_000);
   }, 60_000);
+});
+
+/** A fire alarm system with one mandatory clause: at least 85 dB. */
+async function issuedSystem(): Promise<string> {
+  const section = randomUUID();
+  await run(
+    `insert into spec_sections (id, tenant_id, project_id, owner_org_id, section_no, title_en, source)
+     values ($1, $2, $3, $4, '28 31 00', 'Fire detection', 'manual')`,
+    [section, IDS.tenantA, IDS.projectA1, IDS.consultant],
+  );
+  const scope = { tenantId: IDS.tenantA, projectId: IDS.projectA1, ownerOrgId: IDS.consultant };
+  const header = {
+    nameEn: 'Fire alarm',
+    nameAr: 'إنذار الحريق',
+    disciplineCode: 'ELE',
+    specSectionId: section,
+  };
+  const by = users.get('resident') ?? '';
+  return fixture.asParty(IDS.consultant, async (tx) => {
+    const system = await insertSystem(tx, {
+      ...scope,
+      ...header,
+      systemCode: 'FA-1',
+      createdBy: by,
+    });
+    if (system === undefined) throw new Error('No system.');
+    await insertRevision(
+      tx,
+      {
+        ...scope,
+        ...header,
+        systemId: system.id,
+        revisionNo: 1,
+        orEqual: false,
+        basis: 'initial',
+        draftVersion: 1,
+        issuedBy: by,
+        contentSha256: 'ab'.repeat(32),
+      },
+      {
+        orEqual: false,
+        clauses: [
+          {
+            clause: '2.1',
+            text: { en: 'Sound level', ar: 'مستوى الصوت' },
+            mandatory: true,
+            kind: 'at_least',
+            value: 85,
+            unit: 'dB',
+          },
+        ],
+        makers: [],
+        certificates: [],
+      },
+    );
+    return system.id;
+  });
+}
+
+describe('a signed approval over an unmet requirement', () => {
+  it('covers the reasons given, and what was offered', async () => {
+    const systemId = await issuedSystem();
+    const { id, revisionId } = await waitingForConsultant({ offered: systemId });
+    const open = await openStep('resident', id);
+    const reasons = [{ clause: '2.1', reason: 'Accepted for the plant rooms only.' }];
+    await stepUp('resident');
+    const issued = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'approve_record',
+        outcome: 'approved',
+        clauseReasons: reasons,
+      },
+      version: (await read('resident', id)).rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const challenge = issued.json<SignatureChallengeResponse>();
+    const signature = signatureBody(challenge.challengeId);
+    const decide = (clauseReasons: typeof reasons) =>
+      call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: { outcome: 'approved', clauseReasons, signature },
+        version: open.rowVersion,
+      });
+
+    const other = await decide([{ clause: '2.1', reason: 'Accepted everywhere.' }]);
+    const decided = await decide(reasons);
+
+    expect(challenge.clauseReasons).toEqual(reasons);
+    expect(other.statusCode, other.body).toBe(409);
+    expect(other.json()).toMatchObject({ code: 'STALE_VERSION' });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const { rows } = await run(
+      `select convert_from(d.snapshot, 'UTF8') as signed
+         from grt_signature_event e
+         join prv_signature_detail d on d.signature_event_id = e.id
+        where e.record_id = $1`,
+      [id],
+    );
+    expect(JSON.parse((rows[0] as { signed: string }).signed)).toMatchObject({
+      answers: { clauseReasons: reasons },
+      offer: { systemId, maker: 'Southgate Devices', values: [{ clause: '2.1', number: 80 }] },
+    });
+    expect(revisionId).not.toBe('');
+  });
 });

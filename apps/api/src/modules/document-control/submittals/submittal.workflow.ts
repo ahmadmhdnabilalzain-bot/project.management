@@ -29,6 +29,7 @@ import {
 } from '../../platform/workflow/index.js';
 import { sendsBack } from './domain/resubmission-due.js';
 import { keepTerms, proposedTerms } from './resubmission-terms.js';
+import { recordOfferDecision } from './offer/offer.decision.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isSharedKind, reachesReaders } from './domain/reader-rule.js';
 import {
@@ -274,8 +275,9 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     return proposedTerms(tx, this.days, decision);
   }
 
-  recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
-    return keepTerms(tx, this.days, terms);
+  async recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
+    await keepTerms(tx, this.days, terms);
+    await recordOfferDecision(tx, terms);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

@@ -23,6 +23,12 @@ interface Outcome {
 const judge = (reason: JudgeReason): Outcome => ({ verdict: 'judge', reason });
 const met = (yes: boolean): Outcome => ({ verdict: yes ? 'complies' : 'deviates' });
 
+/** Words beside a value that passes may deny or limit it, and only a person can tell. */
+function unlessLimited(outcome: Outcome, words: string | undefined): Outcome {
+  const passes = outcome.verdict === 'complies' || outcome.verdict === 'better';
+  return passes && (words ?? '').trim() !== '' ? judge('qualified') : outcome;
+}
+
 /** Arabic-Indic and Persian digits, and the Arabic decimal mark, read as the digits they are. */
 function westernDigits(text: string): string {
   return text
@@ -172,14 +178,10 @@ function compareClause(requirement: Requirement, offered: OfferedValue): Outcome
     case 'judged':
       return judge('text_requirement');
     case 'standard':
-      return compareStandards(requirement, offered);
+      return unlessLimited(compareStandards(requirement, offered), offered.text);
     case 'yes_no':
       if (offered.yes === undefined) return judge('wrong_value_type');
-      // A text beside the answer may deny or limit it, and only a person can tell.
-      if (offered.yes === requirement.expected && (offered.text ?? '').trim() !== '') {
-        return judge('qualified');
-      }
-      return met(offered.yes === requirement.expected);
+      return unlessLimited(met(offered.yes === requirement.expected), offered.text);
     case 'one_of': {
       if (offered.text === undefined) return judge('wrong_value_type');
       const value = canonical(offered.text);
@@ -191,9 +193,14 @@ function compareClause(requirement: Requirement, offered: OfferedValue): Outcome
         : { verdict: 'deviates' };
     }
     default:
-      return requirement.unit === 'IP'
-        ? compareRating(requirement, offered)
-        : compareNumber(requirement, offered);
+      if (requirement.unit !== 'IP') {
+        return unlessLimited(compareNumber(requirement, offered), offered.text);
+      }
+      // A rating may be written as its text; beside a number, the text is words about it.
+      return unlessLimited(
+        compareRating(requirement, offered),
+        offered.number === undefined ? undefined : offered.text,
+      );
   }
 }
 

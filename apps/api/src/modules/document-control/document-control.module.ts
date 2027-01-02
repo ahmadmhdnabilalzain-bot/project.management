@@ -95,6 +95,8 @@ import { SubcontractorSendController } from './sends/send.controller.js';
 import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
+import { SubmittalOfferController } from './submittals/offer/offer.controller.js';
+import { SubmittalOfferService } from './submittals/offer/offer.service.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
 import { MarkupSealing } from './markup/markup.sealing.js';
 import {
@@ -160,6 +162,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RequirementController,
     SubcontractorSendController,
     SubmittalController,
+    SubmittalOfferController,
     WorkPackageController,
   ],
   providers: [
@@ -387,6 +390,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       inject: [SubmittalDraftService, RetiredObjects, AuditWriter],
       useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects, audit: AuditWriter) =>
         new SubmittalFileService(drafts, new SubmittalFileRepository(), objects, audit),
+    },
+    {
+      provide: SubmittalOfferService,
+      inject: [SubmittalDraftService, CLOCK],
+      useFactory: (drafts: SubmittalDraftService, clock: Clock) =>
+        new SubmittalOfferService(drafts, clock),
     },
     {
       provide: SubmittalReviewersRepository,

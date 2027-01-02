@@ -1,3 +1,4 @@
+import type { DecisionAnswers } from '../platform/workflow/ports.js';
 import type { SignatureFileRelation, WorkflowDecisionOutcome } from '@pm/contracts';
 import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { Attachment, IntentCode } from '@pm/signature-core';
@@ -109,6 +110,8 @@ export interface DecisionToSign {
   readonly commentSha256: string | null;
   /** A UAE date the decision fixes for sending the record again, where the record keeps one. */
   readonly resubmissionDueOn?: string | undefined;
+  /** What the reviewer answers about an offer, where the record has one. */
+  readonly answers?: DecisionAnswers | undefined;
 }
 
 /**

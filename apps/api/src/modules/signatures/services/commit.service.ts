@@ -158,6 +158,7 @@ export class CommitService {
       outcome: request.outcome,
       commentSha256: request.commentSha256,
       resubmissionDueOn: request.resubmissionDueOn,
+      answers: request.answers,
       forUpdate: true,
     });
     const record = found?.projectId === scope.projectId ? found : undefined;

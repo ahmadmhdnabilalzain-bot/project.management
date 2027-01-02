@@ -307,3 +307,33 @@ describe('what a rule would wrongly call a deviation is judged', () => {
     expect(makerStanding(vendorList, maker)).toBe('listed');
   });
 });
+
+describe('words beside a value that passes', () => {
+  const words = { text: '30 h, standby only, not in alarm' };
+  const hours = { kind: 'at_least', value: 24, unit: 'h' } as const;
+  const range = { kind: 'between', min: 0, max: 55, unit: 'C' } as const;
+  const rating = { kind: 'at_least', value: 54, unit: 'IP' } as const;
+  const detector = { kind: 'standard', standards: ['EN 54-7'], match: 'all' } as const;
+
+  it.each([
+    ['a number that meets', hours, { number: 24, unit: 'h' }],
+    ['a number that is better', hours, { number: 30, unit: 'h' }],
+    ['a number inside a range', range, { number: 20, unit: 'C' }],
+    ['a rating that meets', rating, { number: 54, unit: 'IP' }],
+    ['a rating that is better', rating, { number: 65, unit: 'IP' }],
+    ['a standard that is named', detector, { standards: ['EN 54-7'] }],
+  ] as const)('leaves %s to a person', (_, rule, offered) => {
+    const values = { '1': { ...offered, ...words } };
+    expect(compareOffer(spec(clause(rule)), { values }).clauses[0]).toMatchObject({
+      verdict: 'judge',
+      reason: 'qualified',
+    });
+    expect(verdict(rule, { ...offered, text: ' ' })).not.toBe('judge');
+  });
+
+  it('keeps what deviates as it is', () => {
+    expect(verdict(hours, { number: 12, unit: 'h', ...words })).toBe('deviates');
+    expect(verdict(rating, { number: 44, unit: 'IP', ...words })).toBe('deviates');
+    expect(verdict(detector, { standards: ['EN 54-5'], ...words })).toBe('deviates');
+  });
+});

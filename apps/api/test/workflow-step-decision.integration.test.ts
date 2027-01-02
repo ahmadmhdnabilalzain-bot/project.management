@@ -5,7 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
 import { InstanceRepository } from '../src/modules/platform/workflow/persistence/instance-repository.js';
 import type { ActorContext } from '../src/modules/platform/workflow/ports.js';
-import { StepDecisionService } from '../src/modules/platform/workflow/step-decision.service.js';
+import {
+  StepDecisionService,
+  type StepDecisionRequest,
+} from '../src/modules/platform/workflow/step-decision.service.js';
 import {
   actor,
   createHarness,
@@ -125,6 +128,7 @@ const approve = (
     outcome?: WorkflowDecisionOutcome;
     actor?: ActorContext;
     comment?: string;
+    answers?: StepDecisionRequest['answers'];
   } = {},
 ) =>
   inScope(harness, overrides.actor ?? actor.reviewer, (tx) =>
@@ -135,6 +139,7 @@ const approve = (
       stepId,
       outcome: overrides.outcome ?? 'approved',
       comment: overrides.comment,
+      answers: overrides.answers,
       expectedStepRowVersion: overrides.rowVersion ?? 1,
     }),
   );
@@ -187,6 +192,20 @@ describe('deciding a step', () => {
       ).resolves.toMatchObject({ status: 'decided' });
     },
   );
+
+  it('refuses answers about an offer on a record that asks for none, and decides nothing', async () => {
+    const open = await openStep();
+
+    await expect(
+      approve(open.id, {
+        rowVersion: open.rowVersion,
+        answers: { clauseReasons: [], acceptEqual: true },
+      }),
+    ).rejects.toMatchObject({ fieldErrors: [{ path: 'acceptEqual' }] });
+    await expect(approve(open.id, { rowVersion: open.rowVersion })).resolves.toMatchObject({
+      status: 'decided',
+    });
+  });
 
   it('answers 409 for a decided step before it asks for the missing reason', async () => {
     const open = await openStep();

@@ -51,6 +51,7 @@ import type {
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalWorkflow } from './submittal.workflow.js';
+import { pinOffer } from './offer/offer.service.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import {
@@ -169,6 +170,7 @@ export class SubmittalSubmitService {
     await ensureReviewChain(tx, caller.tenantId, reviewChainOf(draft.kind));
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
+    await pinOffer(tx, projectId, draft.revisionId);
     const at = clock.now();
     const snapshot = await this.startRound(tx, actor, draft, facts);
     const updated = await tx

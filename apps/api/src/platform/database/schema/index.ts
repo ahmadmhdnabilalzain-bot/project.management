@@ -171,6 +171,13 @@ export {
   requirementSystems,
 } from '../../../modules/document-control/requirements/requirement.schema.js';
 export {
+  acceptedEquals,
+  submittalComparisonSnapshots,
+  submittalOfferCertificates,
+  submittalOffers,
+  submittalOfferValues,
+} from '../../../modules/document-control/submittals/offer/offer.schema.js';
+export {
   markupAnnotations,
   markupDrafts,
   markupLayers,

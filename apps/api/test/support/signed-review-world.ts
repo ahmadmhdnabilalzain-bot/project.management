@@ -226,6 +226,23 @@ export const openStep = async (who: Person, id: string) => {
 interface Drafted {
   /** The hash of one more file, named on the draft and removed again before it is sent. */
   readonly removedBeforeSending?: string;
+  /** The system an offer is made against: one value, short of its one mandatory clause. */
+  readonly offered?: string;
+}
+
+async function saveOffer(id: string, systemId: string): Promise<void> {
+  const saved = await call('engineer', 'PUT', `/submittals/${id}/offer`, {
+    body: {
+      systemId,
+      maker: 'Southgate Devices',
+      model: null,
+      origin: null,
+      values: [{ clause: '2.1', number: 80, unit: 'dB' }],
+      certificates: [],
+    },
+    version: (await read('engineer', id)).rowVersion,
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
 }
 
 export async function nameFile(id: string, attachmentId: string, role: string): Promise<void> {
@@ -238,7 +255,7 @@ export async function nameFile(id: string, attachmentId: string, role: string): 
 }
 
 /** A submittal as sent, waiting for the contractor's own check. */
-export async function sentToTheCheck({ removedBeforeSending }: Drafted = {}): Promise<{
+export async function sentToTheCheck(drafted: Drafted = {}): Promise<{
   id: string;
   revisionId: string;
 }> {
@@ -253,7 +270,7 @@ export async function sentToTheCheck({ removedBeforeSending }: Drafted = {}): Pr
   });
   expect(created.statusCode, created.body).toBe(201);
   const { id, revisionId } = created.json<SubmittalDetail>();
-  await attachAndSend(id, revisionId, removedBeforeSending);
+  await attachAndSend(id, revisionId, drafted);
   return { id, revisionId };
 }
 
@@ -269,7 +286,7 @@ export async function sendNextRevision(id: string): Promise<void> {
 async function attachAndSend(
   id: string,
   revisionId: string,
-  removedBeforeSending?: string,
+  { removedBeforeSending, offered }: Drafted = {},
 ): Promise<void> {
   for (const role of ['datasheet', 'compliance_statement']) {
     await nameFile(id, await uploaded(revisionId), role);
@@ -287,6 +304,7 @@ async function attachAndSend(
     });
     expect(dropped.statusCode, dropped.body).toBe(200);
   }
+  if (offered !== undefined) await saveOffer(id, offered);
   const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
     version: (await read('engineer', id)).rowVersion,
   });

@@ -1,4 +1,5 @@
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import { offerOfRevision } from './offer/offer.repository.js';
 import { canonicalBytes, type IntentCode } from '@pm/signature-core';
 import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
@@ -123,7 +124,8 @@ async function assertDateSigned(
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
 export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort => ({
   recordType: SUBMITTAL_RECORD_TYPE,
-  async load(tx, { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn }) {
+  async load(tx, request) {
+    const { recordId, stepId, forUpdate, outcome, commentSha256, resubmissionDueOn } = request;
     if (stepId === null) return undefined;
     const ref = await refOf(tx, recordId, forUpdate);
     const revision = await revisionOfStep(tx, recordId, stepId);
@@ -133,6 +135,7 @@ export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort =
       await assertDateSigned(tx, days, { stepKey: revision.stepKey, outcome }, resubmissionDueOn);
     }
     const { attachments, fileNames, ready, unready } = await filesOf(tx, revision.id);
+    const offered = await offerOfRevision(tx, revision.id);
     const signed = {
       revisionNo: revision.revisionNo,
       titleEn: revision.titleEn,
@@ -153,6 +156,16 @@ export const signableSubmittalWith = (days: SubmittalDays): SignableRecordPort =
         : { sampleDescription: revision.sampleDescription }),
       // Only where there is one, so that what was signed before dates were kept reads as it did.
       ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
+      // What was offered, against which requirements, and what is answered about it.
+      ...(offered === null
+        ? {}
+        : {
+            offer: {
+              ...offered.offer,
+              requirementRevisionId: offered.stored.requirementRevisionId,
+            },
+          }),
+      ...(request.answers === undefined ? {} : { answers: request.answers }),
     };
     return {
       recordType: SUBMITTAL_RECORD_TYPE,

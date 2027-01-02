@@ -23,6 +23,7 @@ import { SignatureRefusedError, SigningRateLimitedError } from '../signature.err
 import type { ChallengeService } from './challenge.service.js';
 import { DEFAULT_SIGNING_ACR, type DecisionSigning } from './decision-signing.js';
 import { INTENTS_FOR } from './step-signature-verifier.js';
+import { decisionAnswers } from '../../platform/workflow/decision-answers.js';
 
 /** Creating challenges is a human-paced act (design 11.1). */
 export const CHALLENGES_PER_MINUTE = 10;
@@ -86,6 +87,7 @@ export class StepChallengeCommands {
       if (recent.made >= CHALLENGES_PER_MINUTE) {
         throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
       }
+      const answers = decisionAnswers(body);
       const signer = {
         tenantId: principal.tenantId,
         userId: actor.userId,
@@ -104,6 +106,7 @@ export class StepChallengeCommands {
           outcome: body.outcome,
           commentSha256: comment?.sha256 ?? null,
           resubmissionDueOn: body.resubmissionDueOn,
+          answers,
         },
       );
       const { name, roleKey } = await this.dependencies.signers.describe(tx, {
@@ -125,6 +128,9 @@ export class StepChallengeCommands {
         outcome: body.outcome,
         comment: comment?.text ?? null,
         resubmissionDueOn: body.resubmissionDueOn ?? null,
+        ...(answers === undefined
+          ? {}
+          : { clauseReasons: [...answers.clauseReasons], acceptEqual: answers.acceptEqual }),
         revisionNo: challenge.shown?.revisionNo ?? null,
         title: challenge.shown?.title ?? null,
         files: challenge.attachments.map((file) => ({

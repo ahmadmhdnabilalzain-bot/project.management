@@ -83,6 +83,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.attachmentsTooLarge]: 'Files Too Large',
   [DOCUMENT_CONTROL_PROBLEM_CODES.specSectionUnknown]: 'Section Not In The Index',
   [DOCUMENT_CONTROL_PROBLEM_CODES.specSectionDuplicate]: 'Section Already Listed',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.comparisonReasonRequired]: 'Reason Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.requirementIncomplete]: 'Requirements Incomplete',
   [DOCUMENT_CONTROL_PROBLEM_CODES.requirementSystemTaken]: 'System Already Issued',
   [DOCUMENT_CONTROL_PROBLEM_CODES.sendingNotSetUp]: 'Sending Not Set Up',
