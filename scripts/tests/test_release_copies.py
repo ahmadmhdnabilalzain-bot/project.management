@@ -6,12 +6,13 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from release_world import World, no_gh, v
 
-from release import github, upgrade
+from release import upgrade, github, upgrade
 from release.cli import main, read_clients
 from release.drift import base_release, drifted
 from release.errors import ReleaseError
@@ -133,6 +134,20 @@ class UpgradeTests(Copies):
             self.assertEqual(copy.read("origin/upgrade/v1.0.1", "app/shared.txt"), "fixed")
             self.assertEqual(drifted(copy, "v1.0.1", "origin/upgrade/v1.0.1"), [])
             self.assertIsNotNone(copy.read("origin/upgrade/v1.0.1", "client/settings.json"))
+
+    def test_the_pull_request_lists_everything_since_the_release_the_copy_is_on(self) -> None:
+        copy = self.new_client("v1.0.0")
+        self.commit("feat: a table", {"apps/api/drizzle/meta/_journal.json": self.journal("0000_start", "0001_a")})
+        self.release("v1.1.0", new_settings=("FROM_1_1",))
+        self.commit("feat: more", {"app/new.txt": "x\n"})
+        self.release("v1.2.0", new_settings=("FROM_1_2",))
+
+        with mock.patch.object(upgrade.github, "open_pull_request", return_value="url") as opened:
+            self.upgrade("v1.2.0", copy)
+
+        body = opened.call_args.args[3]
+        self.assertIn("- New migrations: 0001_a\n", body)
+        self.assertIn("- New settings: FROM_1_1, FROM_1_2\n", body)
 
     def test_running_it_again_changes_nothing_before_and_after_the_merge(self) -> None:
         copy = self.new_client("v1.0.0")

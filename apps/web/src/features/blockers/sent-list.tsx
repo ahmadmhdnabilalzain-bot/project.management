@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../../shell/permissions';
-import { onDraftsChanged, sentDrafts } from './offline/session';
+import { onDraftsChanged, seenSent, sentDrafts } from './offline/session';
 import { RECORD_PATH } from './paths';
 import { BLOCKER_PERMISSIONS } from './permissions';
 
@@ -26,7 +26,14 @@ export function SentList({ projectId }: { readonly projectId: string }) {
           {can(BLOCKER_PERMISSIONS.view) && (
             <>
               {' '}
-              <Link to={RECORD_PATH} params={{ projectId, blockerId }} className="underline">
+              <Link
+                to={RECORD_PATH}
+                params={{ projectId, blockerId }}
+                onClick={() => {
+                  seenSent(blockerId);
+                }}
+                className="underline"
+              >
                 {t('offline.openSent')}
               </Link>
             </>

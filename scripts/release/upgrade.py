@@ -13,8 +13,8 @@ from release.drift import CLIENT_FOLDER, base_release, require_no_drift
 from release.errors import ReleaseError
 from release.git import Repository, redact
 from release.publish import Publisher
-from release.record import ReleaseRecord, read_record
-from release.versions import Version
+from release.record import ReleaseRecord, migrations, read_record
+from release.versions import Version, released
 
 GUIDE = f"{CLIENT_FOLDER}README.md"
 
@@ -98,12 +98,12 @@ def upgrade(
     _require_reachable(record, base)
     _require_fixes_kept(copy, record, base, target)
     require_no_drift(copy, str(base), head)
+    body = _pull_request_body(copy, record, base)
 
     branch = f"upgrade/{version}"
     title = f"chore: upgrade to {version}"
     if copy.has(f"refs/remotes/origin/{branch}"):
         _require_our_branch(copy, f"refs/remotes/origin/{branch}", head, target, title)
-        body = _pull_request_body(record, base)
         return _waiting(client, branch, title, body, publish, gh)
 
     commit = _merge(copy, head, target, title)
@@ -111,9 +111,7 @@ def upgrade(
 
     def push_and_open() -> str:
         copy.run("push", "--atomic", "origin", f"{commit}:refs/heads/{branch}", f"refs/tags/{version}")
-        return github.open_pull_request(
-            client.repository, branch, title, _pull_request_body(record, base), gh
-        )
+        return github.open_pull_request(client.repository, branch, title, body, gh)
 
     url = publish(f"push {branch} to {redact(client.repository)} and open a pull request", push_and_open)
     if publish.dry_run:
@@ -209,13 +207,24 @@ def _merge(copy: Repository, head: str, target: str, title: str) -> str:
     return copy.run("commit-tree", tree, "-p", head, "-p", target, "-m", title)
 
 
-def _pull_request_body(record: ReleaseRecord, base: Version) -> str:
+def _pull_request_body(copy: Repository, record: ReleaseRecord, base: Version) -> str:
+    """What the upgrade brings: everything since the release the copy is on, not the last step."""
+    target = Version.parse(record.version)
+    before = set(migrations(copy, str(base)))
+    added = [name for name in migrations(copy, str(target)) if name not in before]
+    settings = [
+        name
+        for release in released(copy, merged_into=f"refs/tags/{target}^{{commit}}")
+        if base < release <= target
+        for name in read_record(copy, release).newSettings
+    ]
+    settings = list(dict.fromkeys(settings + record.newSettings))
     return (
         f"Upgrade from {base} to {record.version}.\n\n"
         "**Merge with a merge commit, never squash or rebase**, or later upgrades lose the link "
         "to the release.\n\n"
-        f"- New migrations: {', '.join(record.newMigrations) or 'none'}\n"
-        f"- New settings: {', '.join(record.newSettings) or 'none'}\n"
+        f"- New migrations: {', '.join(added) or 'none'}\n"
+        f"- New settings: {', '.join(settings) or 'none'}\n"
         f"- Old images can be redeployed afterwards: {'yes' if record.codeRollbackSafe else 'no'} "
         "(check every release since the running one)\n"
     )

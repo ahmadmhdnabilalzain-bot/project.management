@@ -13,6 +13,12 @@ from release.record import read_record
 
 
 class CutTests(World):
+    def table(self, sql: str) -> dict[str, str]:
+        return {
+            "apps/api/drizzle/0001_a.sql": sql,
+            "apps/api/drizzle/meta/_journal.json": self.journal("0000_start", "0001_a"),
+        }
+
     def test_a_release_tags_the_head_of_main_and_opens_its_patch_branch(self) -> None:
         head = self.author.run("rev-parse", "HEAD")
         out = self.root / "release.json"
@@ -122,6 +128,30 @@ class CutTests(World):
         self.author.run("push", "--quiet", "origin", "main")
         with self.assertRaisesRegex(ReleaseError, r"(?s)v0\.1\.0.*0001_a\.sql"):
             self.release("v0.2.0")
+
+    def test_a_patch_never_gives_a_migration_of_a_newer_line_other_contents(self) -> None:
+        # Neither file could ever change again, and no database could take both.
+        self.release("v1.0.0")
+        self.commit("feat: a table", self.table("CREATE TABLE a (id int);\n"))
+        self.release("v1.1.0")
+        self.on_branch("release/1.0")
+        self.commit("fix: a table", self.table("CREATE TABLE a ();\n"), branch="release/1.0")
+        with self.assertRaisesRegex(ReleaseError, r"(?s)v1\.1\.0.*0001_a\.sql"):
+            self.release("v1.0.1")
+
+    def test_a_patch_of_an_earlier_commit_does_not_claim_the_fixes_of_a_later_one(self) -> None:
+        start = self.author.run("rev-parse", "HEAD")
+        self.release("v1.0.0")
+        self.release("v1.1.0")
+        self.on_branch("release/1.0")
+        fix = self.commit("fix: the bug", {"app/shared.txt": "fixed\n"}, branch="release/1.0")
+        self.release("v1.0.1")
+        self.on_branch("release/1.1")
+        self.author.run("cherry-pick", fix)
+        self.author.run("push", "--quiet", "origin", "HEAD:release/1.1")
+        self.assertEqual(self.release("v1.1.1").carriedUpTo["release/1.0"], fix)
+
+        self.assertEqual(self.release("v1.1.2", commit=start).carriedUpTo["release/1.0"], start)
 
     def test_an_open_release_gate_stops_the_release(self) -> None:
         self.commit("docs: a gate", {"docs/design/release-and-client-copies.md": "| a gate |\n"})

@@ -62,6 +62,28 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("CLIENT_NAME: ${STORY_CLIENT_NAME:-story}", compose.read_text())
 
 
+class UpgradeEnvironmentTests(unittest.TestCase):
+    class NewStory:
+        """The set-up of the new checkout: one setting more than the old one had."""
+
+        def make_environment(self) -> dict[str, str]:
+            return {"STORY_DB_APP_KEY": "fresh", "STORY_NEW_KEY": "made", "STORY_COMMIT": "new"}
+
+    OLD = {"STORY_DB_APP_KEY": "kept", "STORY_COMMIT": "old"}
+
+    def test_it_keeps_what_the_installation_has_and_adds_what_the_release_asks_for(self) -> None:
+        self.assertEqual(
+            rehearse.upgrade_values(self.NewStory(), self.OLD),
+            {"STORY_DB_APP_KEY": "kept", "STORY_NEW_KEY": "made", "STORY_COMMIT": "new"},
+        )
+
+    def test_the_file_is_for_its_owner_only_and_the_old_one_is_left(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            written = rehearse.write_values(Path(work) / "upgrade.env", {"A": "1", "B": "2"})
+            self.assertEqual(written.read_text(), "A=1\nB=2\n")
+            self.assertEqual(written.stat().st_mode & 0o777, 0o600)
+
+
 class FakeStack:
     """Records what is asked of docker compose and answers like the republish command."""
 

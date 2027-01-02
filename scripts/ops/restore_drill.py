@@ -152,12 +152,17 @@ class Clock:
     def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
         self.now = now
         self.steps: list[tuple[str, float]] = []
+        self.failed: str | None = None
 
     @contextmanager
     def step(self, name: str):
         print(f"\n=== {name}", flush=True)
         started = self.now()
-        yield
+        try:
+            yield
+        except BaseException:
+            self.failed = name
+            raise
         self.steps.append((name, round(self.now() - started, 1)))
 
     def total(self, prefix: str) -> float:
@@ -321,7 +326,29 @@ def drill(work: Path) -> int:
         raise SystemExit(f"{work} is not empty")
     extra = [*filter(None, os.environ.get("STORY_COMPOSE_EXTRA", "").split(os.pathsep)), str(OVERRIDE)]
     os.environ["STORY_COMPOSE_EXTRA"] = os.pathsep.join(extra)
-    clock, backup = Clock(), work / "backup"
+    clock = Clock()
+    try:
+        return conclude(work, walk(work, clock))
+    # Also SystemExit, by which most checks here refuse: the drill that failed is evidence too.
+    except BaseException as error:
+        write_failure(work, clock, error)
+        raise
+
+
+def write_failure(work: Path, clock: Clock, error: BaseException) -> None:
+    report = {
+        "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "failedStep": clock.failed,
+        "error": f"{type(error).__name__}: {error}"[:2000],
+        "steps": clock.steps,
+    }
+    (work / "drill.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"THE DRILL FAILED: see {work / 'drill.json'}")
+
+
+def walk(work: Path, clock: Clock) -> dict:
+    """The drill itself. Returns what it found; raises where a step cannot go on."""
+    backup = work / "backup"
 
     with clock.step("set up: install from empty and walk the story"):
         subprocess.run([sys.executable, str(HERE / "scripts/story/run.py"), "test"], cwd=HERE, check=True)
@@ -379,7 +406,7 @@ def drill(work: Path) -> int:
         "anchorsUnlocked": unlocked,
         "fingerprint": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest(),
     }
-    return conclude(work, report)
+    return report
 
 
 def main(argv: list[str]) -> int:

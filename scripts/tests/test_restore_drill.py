@@ -39,6 +39,19 @@ class ListingTests(unittest.TestCase):
         self.assertEqual(drill.differences(before, dict(before)), [])
 
 
+class FailedDrillTests(unittest.TestCase):
+    def test_a_step_that_fails_still_leaves_the_report(self) -> None:
+        failure = drill.subprocess.CalledProcessError(1, ["story", "test"])
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.dict(os.environ):
+            work = Path(scratch) / "work"
+            with mock.patch.object(drill.subprocess, "run", side_effect=failure):
+                with self.assertRaises(drill.subprocess.CalledProcessError):
+                    drill.drill(work)
+            report = json.loads((work / "drill.json").read_text())
+        self.assertEqual(report["failedStep"], "set up: install from empty and walk the story")
+        self.assertIn("CalledProcessError", report["error"])
+
+
 class RoleTests(unittest.TestCase):
     def test_only_a_role_that_exists_already_may_fail(self) -> None:
         errors = 'psql: ERROR:  role "pm_app" already exists\nERROR:  permission denied\nNOTICE: x'

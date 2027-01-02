@@ -455,7 +455,7 @@ describe('raising a blocker', () => {
   it('says_that_a_blocker_kept_without_a_signal_has_since_been_sent', async () => {
     const user = userEvent.setup();
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const { sent } = await open(`${REGISTER}/new`);
+    const { sent, router } = await open(`${REGISTER}/new`);
     await user.type(await screen.findByLabelText('Title in English'), 'No power on level 6');
     await user.selectOptions(screen.getByLabelText(/^Reason/), 'Material');
     await user.selectOptions(screen.getByLabelText('Company holding it up'), OTHER_ORGANISATION_ID);
@@ -475,6 +475,15 @@ describe('raising a blocker', () => {
     expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', RECORD);
     expect(sent(raiseBlockerRoute)).toHaveLength(1);
+
+    // Opened: there is nothing left to tell, also back on a page that lists what was sent.
+    await user.click(screen.getByRole('link', { name: 'Open it' }));
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Title in English')).not.toBeInTheDocument();
+    });
+    await act(() => router.navigate({ to: `${REGISTER}/new` }));
+    await screen.findByLabelText('Title in English');
+    expect(screen.queryByText(/^Sent:/)).not.toBeInTheDocument();
     online.mockRestore();
   });
 

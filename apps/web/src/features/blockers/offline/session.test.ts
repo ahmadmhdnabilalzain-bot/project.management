@@ -78,6 +78,17 @@ describe('a draft and the person it is sent as', () => {
     expect(sentDrafts()).toEqual([]);
   });
 
+  it('says nothing of a send that ends after the person or company has changed', async () => {
+    const { client } = server(() => {
+      dropUnsent();
+    });
+    await keep(client, 'd1');
+
+    await sendDrafts(client);
+
+    expect(sentDrafts()).toEqual([]);
+  });
+
   it('names its writer on the request, and goes to the place without an activity', async () => {
     const { client, raises } = server();
     await keep(client, 'd1');
