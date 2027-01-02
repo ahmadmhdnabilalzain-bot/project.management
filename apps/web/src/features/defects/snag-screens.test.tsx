@@ -191,6 +191,21 @@ describe('one snag', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('shows_why_a_repair_came_back', async () => {
+    const returned = snag({
+      history: [
+        {
+          from: 'rectified',
+          to: 'open',
+          at: '2027-01-02T08:00:00.000Z',
+          comment: 'The joint is still open.',
+        },
+      ],
+    });
+    await renderApp({ path: ONE, apiClient: server(returned).client });
+    expect(await screen.findByText('The joint is still open.')).toBeInTheDocument();
+  });
+
   it('offers_only_what_the_server_says_the_reader_may_do', async () => {
     await renderApp({ path: ONE, apiClient: server().client });
     // The photos load with the choices: what they would offer has had its chance to show.

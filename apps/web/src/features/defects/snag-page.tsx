@@ -244,9 +244,16 @@ function History({ history }: Pick<SnagDetail, 'history'>) {
     <Card title={t('history.title')}>
       <ol className="flex flex-col gap-1">
         {history.map((entry) => (
-          <li key={`${entry.at}-${entry.to}`} className="flex flex-wrap justify-between gap-2">
-            <span>{t(`snag.state.${entry.to}`)}</span>
-            <span className="text-sm text-text-muted">{format.dateTime(new Date(entry.at))}</span>
+          <li key={`${entry.at}-${entry.to}`}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>{t(`snag.state.${entry.to}`)}</span>
+              <span className="text-sm text-text-muted">{format.dateTime(new Date(entry.at))}</span>
+            </div>
+            {entry.comment && (
+              <p className="text-sm break-words text-text-muted">
+                <bdi>{entry.comment}</bdi>
+              </p>
+            )}
           </li>
         ))}
       </ol>

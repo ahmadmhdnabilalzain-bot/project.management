@@ -61,7 +61,7 @@ export const snag = (changes: Partial<SnagDetail> = {}): SnagDetail => ({
   acceptedAt: null,
   waivedAt: null,
   waivedReason: null,
-  history: [{ from: null, to: 'open', at: '2027-01-01T06:00:00.000Z' }],
+  history: [{ from: null, to: 'open', at: '2027-01-01T06:00:00.000Z', comment: null }],
   actions: [],
   openStep: null,
   ...changes,
