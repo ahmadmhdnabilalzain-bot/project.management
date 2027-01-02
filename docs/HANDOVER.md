@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 11:35 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 11:49 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,19 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 11:49 (it goes before the block of 11:35 and all below).**
+
+- **Proven: 53 of 174,** unchanged. `main` `4e9851a25`: 25 checks green, the last one waits for a machine.
+- **Package 6 is #860,** branch `claude/nifty-galileo-ulmd49`, head `d998cd078`, ready, 523 files, 28 pull requests, migrations 0136 to 0143.
+  - Passed on the leader's machine: type checks, lint, format, 2,802 web tests, the structure and migration tests of the API, both web builds (first load 193.9 KB of 200 in the demo build). Running there: the browser suite and all database tests.
+  - The automatic reviewer skipped it, because it has more than 500 files. Each part had its own review, and an independent reader checked six of the joins made by hand.
+  - Merge it when every check is green; no push to its branch before that unless a check finds a fault. Then close its 28 pull requests, merge `main` into the handover branch, tell the workers, and let W37 confirm it on `main`.
+- **Package 7 gets, besides the candidates of 11:35:** #858 (W13, the 19 points of the review of package 5 in document control), #843 (the rehearsal of an upgrade now runs to its end, way back included), #844 (W10), and one later commit of #851 (`c8a44ac00`, tests only).
+- **New:** #853 (casting windows), #854 (screens of a hold point), #855 (checking bids for prices before the evaluators read them), #856 (widget of the project organisation), #857 (pay terms and the calculation of a month), #858, #859 (a stand-in for the AI model, for tests only). 274 are open.
+- **Reviews given out:** W24 #858 first; W5 #833, #857; W25 #859; W28 #829, #836, #843; W1 #846, #849.
+- **W37** finishes package 5 on `main`, then rehearses #860: the upgrade with data, suspending a company, a company stamp, attendance and chat screens.
+- **No place:** W1.
 
 **State on 2 January, 11:35 (it goes before the block of 11:25 and all below).**
 
