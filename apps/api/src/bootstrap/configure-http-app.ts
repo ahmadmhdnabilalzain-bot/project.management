@@ -2,9 +2,17 @@ import type { IncomingMessage } from 'node:http';
 import fastifyHelmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
+import { UnknownElementException } from '@nestjs/core/errors/exceptions/unknown-element.exception.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AppConfig } from '../config/index.js';
 import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.schema.js';
+import {
+  BOQ_BODY_LIMIT_BYTES,
+  BOQ_ITEMS_PATH,
+} from '../modules/tendering/package/package.contract.js';
+import { PRINCIPAL_SOURCE, type PrincipalSource } from '../platform/authz/principal-source.js';
+import { requireSignedInBeforeBody } from '../platform/authz/signed-in-before-body.js';
+import { registerRouteBodyLimits } from '../platform/http/route-body-limits.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
 import { API_PREFIX } from '../platform/http/api-prefix.js';
@@ -41,6 +49,16 @@ export function createFastifyAdapter(config: Pick<AppConfig, 'trustProxyHops'>):
   });
 }
 
+/** The session source when this app has one; looked up per request, after `app.init()`. */
+function principalSourceOf(app: NestFastifyApplication): PrincipalSource | undefined {
+  try {
+    return app.get<PrincipalSource>(PRINCIPAL_SOURCE, { strict: false });
+  } catch (error) {
+    if (error instanceof UnknownElementException) return undefined;
+    throw error;
+  }
+}
+
 /**
  * HTTP concerns shared by production and tests: echo the request id, open the
  * per-request logging context, set security headers, and serve Swagger UI
@@ -55,6 +73,11 @@ export async function configureHttpApp(
   // OpenAPI document included, lives under /api, so every hop forwards the path unchanged.
   app.setGlobalPrefix(API_PREFIX);
   const fastify = app.getHttpAdapter().getInstance();
+  registerRouteBodyLimits(
+    fastify,
+    { [`/${API_PREFIX}${BOQ_ITEMS_PATH}`]: BOQ_BODY_LIMIT_BYTES },
+    (request) => requireSignedInBeforeBody(principalSourceOf(app), request),
+  );
   // Signed device messages are read as raw bytes and parsed once by the handler (device attendance).
   registerRawJsonRoutes(
     fastify,

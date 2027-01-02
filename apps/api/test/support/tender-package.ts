@@ -46,6 +46,7 @@ export function issuedTender(world: TenderWorld) {
         { bidderOrgId },
       );
       expect(invited.statusCode, invited.body).toBe(201);
+      version += 1; // who is invited is part of the package
     }
     return { id, url, version: () => version };
   }

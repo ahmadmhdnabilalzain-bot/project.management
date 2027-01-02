@@ -1,5 +1,6 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, isNotNull, sql, sum } from 'drizzle-orm';
 import {
+  organisations,
   tenderBoqItems,
   tenderCriteria,
   tenderDraftItems,
@@ -33,7 +34,22 @@ export class IssueRepository {
       return row?.rows ?? 0;
     };
     // One after another: a transaction has one connection.
+    const [weights] = await tx
+      .select({
+        scored: sql<number>`count(*) filter (where not ${tenderCriteria.isPassFail})::int`,
+        pct: sum(tenderCriteria.weightPct).mapWith(Number),
+      })
+      .from(tenderCriteria)
+      .where(eq(tenderCriteria.tenderId, tenderId));
+    const [removed] = await tx
+      .select({ rows: count() })
+      .from(tenderInvitations)
+      .innerJoin(organisations, eq(organisations.id, tenderInvitations.bidderOrgId))
+      .where(and(eq(tenderInvitations.tenderId, tenderId), isNotNull(organisations.deletedAt)));
     return {
+      scoredCriteria: weights?.scored ?? 0,
+      criteriaWeightPct: weights?.pct ?? 0,
+      removedInvitations: removed?.rows ?? 0,
       documents: await of(tenderDraftItems),
       criteria: await of(tenderCriteria),
       boqItems: await of(tenderBoqItems),

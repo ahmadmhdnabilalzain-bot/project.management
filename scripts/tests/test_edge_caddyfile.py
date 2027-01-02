@@ -9,15 +9,20 @@ when CI=true, so a pipeline that lost Docker goes red instead of green.
 
 from __future__ import annotations
 
+import contextlib
+import http.client
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -55,6 +60,22 @@ def caddy_image() -> str:
     return match.group(1)
 
 
+class Upstream(BaseHTTPRequestHandler):
+    """Stands for the API: takes the whole body in and says how many bytes arrived."""
+
+    def do_PUT(self) -> None:
+        expected = int(self.headers.get("Content-Length", "0"))
+        received = len(self.rfile.read(expected))
+        answer = str(received).encode()
+        self.send_response(200 if received == expected else 400)
+        self.send_header("Content-Length", str(len(answer)))
+        self.end_headers()
+        self.wfile.write(answer)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
 def connect_sources(policy: str) -> list[str]:
     """The sources of the policy's connect-src directive."""
     directives = dict(part.split(maxsplit=1) for part in policy.split(";") if part.strip())
@@ -75,11 +96,17 @@ class WebEdge(unittest.TestCase):
         (site / "assets" / "app-1a2b3c.js").write_text(SCRIPT, encoding="utf-8")
         site.chmod(0o755)
 
+        upstream = ThreadingHTTPServer(("0.0.0.0", 0), Upstream)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        cls.addClassCleanup(upstream.server_close)
+        cls.addClassCleanup(upstream.shutdown)
+
         container = docker(
             "run", "--detach", "--rm",
             "--publish", "127.0.0.1::10000",
             "--env", "PORT=10000",
-            "--env", "API_UPSTREAM=api.invalid:3000",
+            "--add-host", "host.docker.internal:host-gateway",
+            "--env", f"API_UPSTREAM=http://host.docker.internal:{upstream.server_port}",
             "--volume", f"{CADDYFILE}:/etc/caddy/Caddyfile:ro",
             "--volume", f"{site}:/srv:ro",
             caddy_image(),
@@ -108,6 +135,33 @@ class WebEdge(unittest.TestCase):
         except urllib.error.HTTPError as error:
             with error:
                 return error.code, error.headers.get("Cache-Control", ""), error.read().decode()
+
+    def put(self, path: str, size: int) -> int:
+        """The status of an upload. The edge may answer before it has taken the whole body."""
+        address = urllib.parse.urlsplit(self.base_url)
+        connection = http.client.HTTPConnection(address.netloc, timeout=15)
+        try:
+            # A broken pipe means the edge stopped reading; its answer is still there to read.
+            with contextlib.suppress(BrokenPipeError):
+                connection.request("PUT", path, body=b"x" * size)
+            return connection.getresponse().status
+        finally:
+            connection.close()
+
+    def test_only_the_bill_of_a_tender_may_be_large(self) -> None:
+        """The API takes up to 8 MiB on this one route (package.contract.ts) and 1 MiB elsewhere."""
+        bill = "/api/v1/projects/p1/tenders/t1/boq-items"
+        self.assertEqual(self.put(bill, 1_500_000), 200)
+        self.assertEqual(self.put(bill, 8 * 1024 * 1024), 200)
+        self.assertEqual(self.put(bill, 8 * 1024 * 1024 + 1), 413)
+        for path in (
+            "/api/v1/projects/p1/tenders/t1/criteria",
+            "/api/v1/projects/p1/tenders/t1/boq-items/extra",
+            "/api/v1/projects/p1/drawings/t1/boq-items",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.put(path, 900_000), 200)
+                self.assertEqual(self.put(path, 1_500_000), 413)
 
     def test_existing_asset_is_immutable(self) -> None:
         self.assertEqual(self.get("/assets/app-1a2b3c.js"), (200, IMMUTABLE, SCRIPT))

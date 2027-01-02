@@ -139,6 +139,20 @@ export class TenderRepository {
     }
   }
 
+  /** Moves a draft's version on and locks its row; `false` when it is no longer a draft. */
+  async touchDraft(
+    tx: TenantTransaction,
+    id: string,
+    by: { updatedBy: string; updatedAt: Date },
+  ): Promise<boolean> {
+    const changed = await tx
+      .update(tenders)
+      .set({ ...by, rowVersion: sql`${tenders.rowVersion} + 1` })
+      .where(and(eq(tenders.id, id), eq(tenders.status, 'draft')))
+      .returning({ id: tenders.id });
+    return changed.length > 0;
+  }
+
   /** Whether the participant is an active company of this party type, with a login. */
   async isActiveParty(
     tx: TenantTransaction,

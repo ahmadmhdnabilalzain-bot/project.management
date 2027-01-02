@@ -323,14 +323,18 @@ describe('a company withdraws its bid', () => {
 
 describe('what the tender asks of a submission', () => {
   it('includes an answer to every pass-or-fail criterion', async () => {
-    await world.alter(`update tender_criteria set is_pass_fail = true where tender_id = $1`);
+    await world.alter(
+      `update tender_criteria set is_pass_fail = true, weight_pct = 0 where tender_id = $1`,
+    );
 
     // The submission that stands is answered as it was; the next version is held to the rule.
     expect((await gulf.submit(world.tenderId, 8)).statusCode).toBe(200);
     await gulf.save(world.tenderId, 8, { rate: RATE });
     const held = await refused(gulf.submit(world.tenderId, 9), 422, 'BID_INCOMPLETE');
     expect(held).toContain('technical.passFail.');
-    await world.alter(`update tender_criteria set is_pass_fail = false where tender_id = $1`);
+    await world.alter(
+      `update tender_criteria set is_pass_fail = false, weight_pct = 100 where tender_id = $1`,
+    );
   });
 
   it('includes a bid security where one is required', async () => {

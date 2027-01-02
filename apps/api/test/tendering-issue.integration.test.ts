@@ -107,6 +107,8 @@ async function prepared(overrides: Package = {}): Promise<Tender> {
       { 'idempotency-key': `"${randomUUID()}"` },
     );
     expect(invited.statusCode, invited.body).toBe(201);
+    // Who is invited is part of the package: the version moved with it.
+    version += 1;
   }
   return { id, rowVersion: version, status: 'draft', ref: null };
 }
@@ -385,11 +387,201 @@ describe("a main contractor's subcontract tender", () => {
       { 'idempotency-key': `"${randomUUID()}"` },
     );
 
-    const response = await issue(runner, id, version);
+    const response = await issue(runner, id, version + 1);
 
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json()).toMatchObject({ status: 'issued', ref: null });
     expect(await world.run(`select stage from projects where id = $1`, [PROJECT])).toEqual(before);
     expect((await consultant.browser.request('GET', one(id))).statusCode).toBe(404);
+  });
+});
+
+const criterion = (weightPct: number, isPassFail = false) => ({
+  kind: 'technical',
+  labelEn: 'Method',
+  maxScore: 10,
+  weightPct,
+  isPassFail,
+});
+
+const missing = (response: Awaited<ReturnType<typeof issue>>) =>
+  response.json<{ errors?: { path: string }[] }>().errors?.map((error) => error.path);
+
+describe('the weights of the announced criteria', () => {
+  it.each([
+    ['fall short of', [criterion(40), criterion(50)]],
+    ['pass', [criterion(60), criterion(50)]],
+    ['are nothing beside a pass or fail one', [criterion(0), criterion(0, true)]],
+  ])('stop an issue when they %s 100', async (_, criteria) => {
+    const tender = await prepared({ criteria });
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(missing(response)).toEqual(['criteriaWeights']);
+  });
+
+  it.each([
+    ['add up to 100', [criterion(60), criterion(40), criterion(0, true)]],
+    ['are all pass or fail', [criterion(0, true), criterion(0, true)]],
+  ])('allow an issue when the criteria %s', async (_, criteria) => {
+    const tender = await prepared({ criteria });
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    expect(response.statusCode, response.body).toBe(200);
+  });
+});
+
+describe('an invited company that has since been removed', () => {
+  it('stops the issue until its invitation is taken back', async () => {
+    const tender = await prepared();
+    const removed = (at: string) =>
+      world.run(`update organisations set deleted_at = ${at} where id = $1`, [bidder]);
+    await removed('now()');
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    await removed('null');
+    expect(response.statusCode, response.body).toBe(422);
+    expect(missing(response)).toEqual(['removedInvitations']);
+  });
+});
+
+describe('a bill of the largest size', () => {
+  const words = (start: string, length: number) => start.repeat(length).slice(0, length);
+  const line = (index: number) => ({
+    itemNo: `${String(index)}.01`,
+    section: words('Substructure ', 60),
+    descriptionEn: words('Reinforced concrete to footings, as drawn. ', 400),
+    descriptionAr: words('خرسانة مسلحة للقواعد حسب الرسومات. ', 400),
+    uom: 'm3',
+    quantity: '125.5',
+  });
+  const items = Array.from({ length: 2000 }, (_, index) => line(index));
+
+  it('is taken, in two languages', async () => {
+    const tender = await prepared();
+    expect(Buffer.byteLength(JSON.stringify({ items }))).toBeGreaterThan(1_048_576);
+
+    const response = await call(
+      consultant,
+      'PUT',
+      one(tender.id, '/boq-items'),
+      { items },
+      ifMatch(tender.rowVersion),
+    );
+
+    expect(response.statusCode, response.body.slice(0, 500)).toBe(200);
+  });
+
+  it('is the only body allowed to be that large', async () => {
+    const tender = await prepared();
+
+    const response = await call(
+      consultant,
+      'PUT',
+      one(tender.id, '/criteria'),
+      { criteria: [criterion(100)], padding: 'x'.repeat(1_100_000) },
+      ifMatch(tender.rowVersion),
+    );
+
+    expect(response.statusCode).toBe(413);
+  });
+});
+
+describe('the weight of a pass or fail criterion', () => {
+  it('is nothing: one with a weight is refused when it is saved', async () => {
+    const tender = await prepared();
+
+    const response = await call(
+      consultant,
+      'PUT',
+      one(tender.id, '/criteria'),
+      { criteria: [criterion(60), criterion(40, true)] },
+      ifMatch(tender.rowVersion),
+    );
+
+    expect(response.statusCode, response.body).toBe(400);
+    expect(response.body).toContain('weightPct');
+  });
+
+  it('is nothing in the database either', async () => {
+    const tender = await prepared();
+
+    await expect(
+      world.run('update tender_criteria set is_pass_fail = true where tender_id = $1', [tender.id]),
+    ).rejects.toMatchObject({ constraint: 'tender_criteria_pass_fail_weight' });
+  });
+});
+
+describe('who is invited is part of what is issued', () => {
+  it.each(['invites', 'takes back an invitation'])(
+    'so an issue with the version read before someone %s is refused',
+    async (what) => {
+      const tender = await prepared({ invite: what !== 'invites' });
+      if (what === 'invites') {
+        await call(
+          consultant,
+          'POST',
+          one(tender.id, '/invitations'),
+          { bidderOrgId: bidder },
+          { 'idempotency-key': `"${randomUUID()}"` },
+        );
+      } else {
+        // A second company stays, so that only the version can stand in the way of the issue.
+        const other = randomUUID();
+        await world.run(
+          `insert into organisations (id, tenant_id, legal_name_en, party_types)
+           values ($1, $2, 'Marina Works', '{main_contractor}')`,
+          [other, TENANT],
+        );
+        await call(
+          consultant,
+          'POST',
+          one(tender.id, '/invitations'),
+          { bidderOrgId: other },
+          { 'idempotency-key': `"${randomUUID()}"` },
+        );
+        tender.rowVersion += 1;
+        const [row] = await world.run<{ id: string }>(
+          'select id from tender_invitations where tender_id = $1 and bidder_org_id = $2',
+          [tender.id, bidder],
+        );
+        const removed = await call(
+          consultant,
+          'DELETE',
+          one(tender.id, `/invitations/${row?.id ?? ''}`),
+        );
+        expect(removed.statusCode, removed.body).toBe(200);
+      }
+
+      const response = await issue(consultant, tender.id, tender.rowVersion);
+
+      expect(response.statusCode, response.body).toBe(409);
+      expect(response.json()).toMatchObject({ code: 'STALE_VERSION' });
+    },
+  );
+});
+
+describe('the large body of a bill', () => {
+  /** Not JSON: a server that read it would answer 400. */
+  const unread = 'x'.repeat(2_000_000);
+
+  it.each([
+    ['nobody signed in', {}],
+    ['a made-up session', { cookie: '__Host-pm_sid=nobody' }],
+  ])('is not read for %s', async (_, headers) => {
+    const tender = await prepared();
+
+    const response = await world.app.app.inject({
+      method: 'PUT',
+      url: one(tender.id, '/boq-items'),
+      headers: { ...writeHeaders(), 'content-type': 'application/json', ...headers },
+      payload: unread,
+    });
+
+    expect(response.statusCode, response.body).toBe(401);
+    expect(response.headers['content-type']).toContain('application/problem+json');
   });
 });
