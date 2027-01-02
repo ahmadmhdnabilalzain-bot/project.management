@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 00:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 23 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **20 of the 174 slices of release 1** (22 passed rows, two of them are no slices). New since 23:10: submittals (M02-4a), the points of a comment and the gate for sending again (M02-5a), blockers (M05-1a). These are the first features proven with their screens. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 01:40 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **29 of the 174 slices of release 1** (31 passed rows, two of them are no slices; 31 rows are not proven, none failed). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -72,7 +72,7 @@ brought up to date every 30 minutes (L-067).
 ### CI
 
 - Eight required checks on `main`: `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`, `lint`, `typecheck`, `test` and `build`. The ruleset already requires all eight.
-- The tests run in four parallel parts (`test-parts` in `ci.yml`, since #312). `test` is the required check and fails unless every part succeeded. When a part comes near its 20 minutes, add a shard; do not raise the limit.
+- The tests run in six parallel parts, five of them for the API (`test-parts` in `ci.yml`). `test` is the required check and fails unless every part succeeded. When a part comes near its 20 minutes, add a shard; do not raise the limit.
 - Docs-only PRs skip CodeQL and web e2e.
 - Run `make check` locally.
 
@@ -384,6 +384,39 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 01:40 (it goes before the block of 00:45 below).** 180 pull requests are open. Nothing was merged since 22:41.
+
+- **Package 3, #655,** holds #683 too now (a draft runs only the cheap checks). Its full run on `6e2a59a9` had two failures, both of the machines and not of the code: the linter of the API ran out of memory (it has 8 GB now, the type check too), and the first part of the API tests reached its limit of 20 minutes with 233 of 294 files passed and none failed. The API tests run in five parts now, not three. Everything else passed.
+- **Approved since 00:45, for package 4,** in this order where one stands on another: #562 then #586; #588; #563 then #574; #566 then #591; #597 together with #613; #589, #666, #677, #678, #619, #581, #630, #557; #606, #616, #680; #494, #656, #575, #632 (#494 and #656 in one package, the hash of the report depends on it); #500 and #506 (only at `7483aad5b`); #598; #618 after its stack; #641 and #585 after #540; #658 after #636. #694 needs its suites and a walk.
+- **Need corrections, points sent:** #494 (again), #553, #570, #590, #609, #624, #625, #636, #638, #659, #665, #673, #682, #684, #685, #695. Blocking on #609: with a routing rule the second of two reviews ends in an error.
+- **In review by local agents:** #685, #570, #698; #602, #608, #587; #701, #703, #523; #612, #653, #663, #670. The others are with the workers.
+- **New slice P-MFA:** the second factor at sign-in. Decisions that need a signature (variations, the handover certificate) ask for it, and no installation can give it yet. W26, `claude/p4-second-factor`.
+- **Found by the tester, F-12:** no screen sets the subcontractor of a submittal. W13 has written it.
+- **No place:** W11, W31 to W36. Their messages are stored; send one short message again when a place is free.
+
+**Decided on 2 January between 00:45 and 01:40:**
+
+- Material samples: the storekeeper, the QA/QC engineer and the QA/QC manager may pick an approved material through a narrow permission of its own. A later rejection ends the approval of a material.
+- Snags: the company that logged one may correct it while it is open. After a failed check any company that may assign on that place assigns again.
+- Claims for extra time: the resident engineer and the client's finance may read them.
+- Search: the text of older files is added by a job that can be stopped; numbers in spreadsheets stay out.
+- Memberships: every role ends with a membership, in the database too; only the one row that shows there has been a first administrator stays (#703).
+- Chat: a suspended company goes on reading its channels and writes nothing. A person who moves to another company gets a new seat, which reads only from joining. Amounts are refused wherever a contractor and somebody of the client side or a consultant can both read, in channels and direct messages too (#697).
+- Assistant: amounts are masked like names before an outside model sees a question; a repeated call to the model counts as two. The label of a hint shows only inside the company that took it over. The switch that turns hints off works within 30 seconds without a restart, and the administrators are told when a check turns itself off.
+- Progress page: countdown, alerts and the work tree, without weights.
+- Daily report: "not reporting" is allowed on a section that was not submitted; its lines stay out of what is sent and sealed. Equipment lines need no discipline. A section "no activity" holds no lines.
+- Revoking a signature: one person for a submittal, two for variations and everything with an amount; the database refuses anything else (#685).
+- Blockers: the project director of the developer clears those of the own company.
+- Staff papers: the check compares the last four characters with the scan by local code, never by AI, and is called an automatic check. The worker process gets no key (#693).
+- Client decisions: an approval needs a signature; without one it reads "answered, waiting for the signature".
+- Visits of an authority: an active main contractor takes over when the host left; the latest event beats an earlier waiver.
+- Programme: the register of blockers is optional for it (an installation may switch it off).
+- Handover: after the certificate an attestation cannot be revoked. The resident engineer recommends, or the lead design manager only where there is no supervision consultant.
+- Emergency contacts: one A3 sheet, every number that was not checked is marked, names are printed only by a switch that is off.
+- Drawings: one issued for construction without its C01 is never shown or printed as cleared for construction.
+- Import of the structure: a whole number is accepted as a name, never as a code; dates and decimals are refused with the cell named (#505).
+- Bill of quantities: the approval runs on the bill and names the revision (#695).
 
 **State on 2 January, 00:45 (it replaces older lines of the table above).** 168 pull requests are open, 23 of them held by package 3.
 
