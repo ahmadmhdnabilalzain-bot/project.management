@@ -47,8 +47,11 @@ import {
 import * as repository from './drawing-stamps.repository.js';
 import { covers, type PlacedBox, placedBox } from './stamp-box.js';
 
-/** Every print copy draws them all, so their number is bounded. */
-export const MAX_STAMPS_PER_REVISION = 40;
+/**
+ * Every print copy draws them all, so their number is bounded: for each company apart, so that
+ * one cannot take the room of another.
+ */
+export const MAX_STAMPS_PER_COMPANY = 10;
 
 export interface DrawingStampDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -155,7 +158,8 @@ export class DrawingStampService {
     const file = await canonicalFileOf(tx, this.deps.outbox, caller, revision);
     if (file?.sha256 !== place.sourceSha256) throw onlyCurrentRevision();
     const placedAlready = await repository.listStamps(tx, revision.id);
-    if (placedAlready.length >= MAX_STAMPS_PER_REVISION) throw noMoreStamps();
+    const own = placedAlready.filter((row) => row.orgId === caller.orgId);
+    if (own.length >= MAX_STAMPS_PER_COMPANY) throw noMoreStamps();
     const onPage = placedAlready.filter((row) => row.pageNo === request.page);
     if (onPage.some((row) => row.stampId === stamp.stampId)) throw alreadyPlaced();
     if (onPage.some((row) => covers(row, place.box))) throw placeTaken();

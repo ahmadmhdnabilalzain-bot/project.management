@@ -33,5 +33,5 @@ export const noMoreStamps = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.stampPlaceTaken,
     422,
-    'This revision holds as many stamps as a drawing takes.',
+    'Your company has placed as many stamps on this revision as a drawing takes.',
   );

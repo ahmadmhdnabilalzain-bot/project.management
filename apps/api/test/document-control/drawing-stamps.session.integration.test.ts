@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { printBusy } from '../../src/modules/document-control/register/drawing.errors.js';
 import { PRINT_COMPOSITOR } from '../../src/modules/document-control/register/print-compositor.js';
 import { PRINT_SLOTS } from '../../src/modules/document-control/register/print-slots.js';
-import { MAX_STAMPS_PER_REVISION } from '../../src/modules/document-control/stamps/drawing-stamps.service.js';
+import { MAX_STAMPS_PER_COMPANY } from '../../src/modules/document-control/stamps/drawing-stamps.service.js';
 import { INK_PROBE } from '../../src/modules/document-control/stamps/ink-probe.token.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { createInkProbe } from '../../src/platform/documents/ocr/index.js';
@@ -326,8 +326,8 @@ describe('placing a company stamp by hand', () => {
     expect(await rows(drawing.revisionId)).toEqual([]);
   });
 
-  it('takes no more than its number of stamps', async () => {
-    const { author, drawing } = await published();
+  it('takes no more than its number of stamps from one company', async () => {
+    const { author, reviewer, drawing } = await published();
     const first = await stampOf(author);
     expect((await place(author, drawing, first)).statusCode).toBe(201);
     // The others stand on further pages, which the sheet does not have: only their number counts.
@@ -339,12 +339,15 @@ describe('placing a company stamp by hand', () => {
          image, image_sha256, text_en, text_ar, source_sha256, page, x, y, width, height,
          applied_by
        from drawing_stamps, generate_series(2, $2::int) page where revision_id = $1`,
-      [drawing.revisionId, MAX_STAMPS_PER_REVISION],
+      [drawing.revisionId, MAX_STAMPS_PER_COMPANY],
     );
     const other = await stampOf(author, { purpose: 'review' });
 
     refused(await place(author, drawing, other, ELSEWHERE), 422, 'STAMP_PLACE_TAKEN');
-    expect(await rows(drawing.revisionId)).toHaveLength(MAX_STAMPS_PER_REVISION);
+    expect(await rows(drawing.revisionId)).toHaveLength(MAX_STAMPS_PER_COMPANY);
+    // The other company's room is its own.
+    const theirs = await stampOf(reviewer);
+    expect((await place(reviewer, drawing, theirs, ELSEWHERE)).statusCode).toBe(201);
   });
 
   it('refuses at once when too many files are already being drawn', async () => {
