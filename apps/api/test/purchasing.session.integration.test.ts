@@ -685,6 +685,12 @@ describe('from a requisition to an issued order', () => {
         version: order.rowVersion,
       });
     await refused(cancel(), 422, 'PURCHASE_STATE_INVALID');
+    // Seeing the order is not the right to take a receipt back.
+    await refused(
+      call(who.manager, 'POST', `${url}/unlink-receipt`, { body: { deliveryLineId: line } }),
+      404,
+      'NOT_FOUND',
+    );
     const back = await ok<OrderDetail>(
       call(who.keeper, 'POST', `${url}/unlink-receipt`, { body: { deliveryLineId: line } }),
     );
