@@ -350,6 +350,7 @@
       "invalid": "This value is not accepted."
     },
     "files": {
+      "saveCad": "Download the CAD file",
       "role": "What the file is",
       "chooseRole": "Choose what this file is",
       "roleNeeded": "Choose what the file is.",
@@ -398,8 +399,12 @@
       "copy": {
         "pending": "Being prepared for review",
         "ready": "Ready",
-        "refused": "Cannot be prepared for review"
-      }
+        "refused": "Cannot be prepared for review",
+        "compare": "To be compared"
+      },
+      "compare": "Open the PDF and compare it with your drawing. It cannot be sent before that.",
+      "dwg": "This is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+      "useNumber": "Use as drawing number"
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -895,8 +900,8 @@
       "useSheet": "Use number and revision"
     },
     "chooseFiles": "Choose files",
-    "hint": "PDF, one file for each drawing. Several drawings at once.",
-    "hintDxf": "PDF or DXF. Files with the same name belong to one drawing. A DXF is converted to PDF.",
+    "hint": "PDF, one file for each drawing. Choose several, or drop them here.",
+    "hintDxf": "PDF or DXF, chosen or dropped here. Files with the same name belong to one drawing. A DXF is converted to PDF.",
     "wrongType": "is not a PDF or DXF drawing.",
     "dxfOff": "cannot be converted on this installation. Upload the PDF.",
     "drawingTitle": "Title",
@@ -913,8 +918,15 @@
     "drawings_other": "{{count}} drawings",
     "send_one": "Upload {{count}} drawing",
     "send_other": "Upload {{count}} drawings",
+    "dwg": "is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+    "doneDxf": "Uploaded. The PDF is being made. Open the drawing to compare the two before you send it.",
     "sheetNumber": "Number on the sheet",
     "sheetRevision": "Revision on the sheet"
+  },
+  "refused": {
+    "upload": "Upload another file",
+    "noFile": "This revision has no file yet.",
+    "waiting": "The file of this revision has not passed the virus check yet."
   },
   "revise": {
     "next": "New revision",

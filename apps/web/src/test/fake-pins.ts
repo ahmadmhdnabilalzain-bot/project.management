@@ -43,6 +43,8 @@ export function pin(changes: Partial<Pin> = {}): Pin {
 
 export interface FakePins extends FakeDrawings {
   pins?: Pin[];
+  /** Whether the server lets the caller pin on this drawing. */
+  mayAdd?: boolean;
   /** What the blocker register answers with. */
   blockers?: BlockerResponse[];
   /** Makes creating, moving and removing fail. */
@@ -68,7 +70,7 @@ export function fakePins(server: FakePins = {}) {
       case listSheetPinsRoute.operationId: {
         const withClosed = options.query?.['includeClosed'] === 'true';
         const data = pins.filter((row) => withClosed || !row.record.closed);
-        return ok({ data, page: { limit: 200, nextCursor: null } });
+        return ok({ data, page: { limit: 200, nextCursor: null }, mayAdd: server.mayAdd ?? true });
       }
       case createPinRoute.operationId: {
         const body = options.body as CreatePin;
