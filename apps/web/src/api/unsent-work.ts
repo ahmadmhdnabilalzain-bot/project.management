@@ -1,4 +1,5 @@
 import { forgetProject, forgetProjectOfOthers } from './last-project';
+import { hasFormDrafts, removeFormDrafts } from '../features/forms/draft-storage';
 import { DRAFT_PREFIX, removeAllDrafts } from '../features/submittals/signing/draft-storage';
 
 /**
@@ -30,7 +31,9 @@ const keptKeys = (storage: Storage): string[] =>
 /** Sends everything. False when something is left that only this computer has. */
 export async function sendUnsent(): Promise<boolean> {
   await Promise.all([...held].map((work) => work.send()));
-  return keptKeys(window.sessionStorage).length === 0;
+  const storage = window.sessionStorage;
+  // A form's answers are saved only on the person's word, so they are only counted here.
+  return keptKeys(storage).length === 0 && !hasFormDrafts(storage);
 }
 
 /** Stops every store and timer of the person whose data is being dropped. */
@@ -47,6 +50,7 @@ function forgetHere(): void {
     window.sessionStorage.removeItem(key);
   });
   removeAllDrafts(window.sessionStorage);
+  removeFormDrafts(window.sessionStorage);
   forgetProject();
 }
 
@@ -73,6 +77,7 @@ function signerOf(kept: string | null): unknown {
 export function forgetOthers(identityId: string): void {
   const storage = window.sessionStorage;
   forgetProjectOfOthers(identityId);
+  removeFormDrafts(storage, identityId);
   const mine = [`${UNSENT_PREFIX}:${identityId}:`, `${UNSENT_PREFIX}-note:${identityId}:`];
   for (const key of keptKeys(storage)) {
     if (!mine.some((start) => key.startsWith(start))) storage.removeItem(key);

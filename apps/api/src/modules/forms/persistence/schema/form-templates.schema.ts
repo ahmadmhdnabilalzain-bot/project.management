@@ -108,6 +108,8 @@ export const formVersion = pgTable(
       .on(table.tenantId, table.definitionId, table.projectId, table.number)
       .nullsNotDistinct(),
     unique('form_version_tenant_definition_id_uq').on(table.tenantId, table.definitionId, table.id),
+    // Target of the foreign key of a record that keeps only the version.
+    unique('form_version_tenant_id_uq').on(table.tenantId, table.id),
     uniqueIndex('form_version_seed_uq')
       .on(table.tenantId, table.definitionId, table.seedVersion)
       .where(sql`${table.seedVersion} is not null`),

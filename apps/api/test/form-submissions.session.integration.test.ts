@@ -53,6 +53,8 @@ describe('filling in a form', () => {
     const offered = formChoiceListSchema.parse((await get(filler, '/form-choices')).json());
     expect(offered.items.map((item) => item.key)).toContain(FORM);
     expect(offered.items.every((item) => item.needsSignature)).toBe(true);
+    // An inspection's list is filled in inside its request, never on its own.
+    expect(offered.items.map((item) => item.key)).not.toContain('quality.wir.general');
     // The consultant is offered the form written for it and none of the contractor's.
     const theirs = formChoiceListSchema.parse((await get(consultant, '/form-choices')).json());
     expect(theirs.items.map((item) => item.key)).toEqual(['consultant.site_inspection']);
@@ -74,6 +76,7 @@ describe('filling in a form', () => {
     const after = formSubmissionDetailSchema.parse(saved.json());
     expect(after.values).toEqual(answers());
     expect(after.locationNodeId).toBe(place);
+    expect(after.places.map((known) => known.code)).toContain('B1');
     // The version the person was looking at is gone.
     const stale = await send(
       filler,
@@ -369,6 +372,33 @@ describe('filling in a form', () => {
     }
     const mine = formSubmissionListSchema.parse((await get(filler, '/form-submissions')).json());
     expect(mine.items.map((item) => item.id)).toContain(made.id);
+  });
+
+  it('offers_a_person_limited_to_part_of_the_site_only_the_places_there', async () => {
+    const limit = (locations: string) =>
+      run(
+        `update project_member_roles set abac_conditions =
+           jsonb_build_object('disciplines', 'all', 'locations', $2::jsonb) where project_member_id in
+           (select id from project_members where user_id = $1)`,
+        [filler.userId, locations],
+      );
+    await run(
+      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+         created_by, updated_by)
+       values ($1, $2, 'building', 'B2', 'Block 2', '/B2', 0, $3, $3)`,
+      [TENANT, PROJECT, filler.userId],
+    );
+    const made = await draft({ area: { lbsNodeId: place } });
+    expect(made.places.map((known) => known.code)).toEqual(['B1', 'B2']);
+    await limit(JSON.stringify([place]));
+    try {
+      const mine = await get(filler, `/form-submissions/${made.id}`);
+      expect(mine.statusCode, mine.body).toBe(200);
+      const { places } = formSubmissionDetailSchema.parse(mine.json());
+      expect(places.map((known) => known.code)).toEqual(['B1']);
+    } finally {
+      await limit('"all"');
+    }
   });
 
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {

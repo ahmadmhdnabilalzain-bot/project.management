@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SYSTEM_CHECKLISTS } from '../src/modules/forms/seed/system-checklists.js';
+import { SHIPPED_FORMS } from '../src/modules/forms/seed/shipped-forms.js';
 import { SystemFormSeeder } from '../src/modules/forms/seed/system-form-seeder.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -126,13 +126,13 @@ describe('the shipped checklists through a real session', () => {
     const { data } = listed.json<{ data: { key: string; versionId: string }[] }>();
 
     expect(data.map((form) => form.key)).toEqual(
-      SYSTEM_CHECKLISTS.map(({ document }) => document.key).sort(),
+      SHIPPED_FORMS.map(({ document }) => document.key).sort(),
     );
     for (const { key, versionId } of data) {
       const opened = await browser.request('GET', `${forms}/${versionId}`);
       expect(opened.statusCode, opened.body).toBe(200);
       expect(opened.json<{ document: unknown }>().document).toEqual(
-        SYSTEM_CHECKLISTS.find(({ document }) => document.key === key)?.document,
+        SHIPPED_FORMS.find(({ document }) => document.key === key)?.document,
       );
     }
   });

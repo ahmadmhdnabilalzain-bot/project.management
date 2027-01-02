@@ -113,8 +113,9 @@ export class InspectionService {
         attemptNo: 1,
         notes: input.notes ?? null,
         lang: input.lang,
+        checklistVersionId: template.versionId,
       },
-      template.map((item, position) => ({ ...owner, ...item, attemptId, position })),
+      template.items.map((item, position) => ({ ...owner, ...item, attemptId, position })),
     );
     await this.record(tx, caller, id, 'wir.created', { ref });
     return id;
@@ -183,6 +184,11 @@ export class InspectionService {
           { path: `items.${String(index)}.naReason`, message: 'Say why it does not apply.' },
         ]);
       }
+      if (!asRequester && answer.answer === 'no' && !answer.comment) {
+        throw new RequestValidationError([
+          { path: `items.${String(index)}.comment`, message: 'Say why it failed.' },
+        ]);
+      }
       this.deps.moneyGuard.checkAll({ naReason: answer.naReason, comment: answer.comment });
       await this.deps.repository.updateItem(
         tx,
@@ -221,6 +227,7 @@ export class InspectionService {
         attemptNo,
         notes: previous.notes,
         lang: previous.lang,
+        checklistVersionId: previous.checklistVersionId,
       },
       items.map(({ itemKey, position, textEn, textAr, mandatory }) => ({
         ...owner,

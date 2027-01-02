@@ -45,6 +45,7 @@
     "inspectorSays": "المفتش:",
     "naReason": "سبب عدم الانطباق",
     "comment": "تعليق",
+    "failReason": "سبب عدم النجاح",
     "saveAnswers": "حفظ الإجابات",
     "recordResult": "تسجيل النتيجة",
     "result": "النتيجة",

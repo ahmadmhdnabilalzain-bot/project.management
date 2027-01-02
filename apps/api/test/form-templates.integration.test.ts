@@ -342,6 +342,7 @@ describe('form template storage (TEN)', () => {
       'form_version_status_valid',
       'form_version_tenant_definition_id_uq',
       'form_version_tenant_id_tenants_id_fk',
+      'form_version_tenant_id_uq',
     ]);
   });
 

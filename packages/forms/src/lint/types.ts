@@ -27,6 +27,8 @@ export interface LintCatalogue {
   readonly workflowTemplateKeys: ReadonlySet<string>;
   readonly hostTypes: ReadonlySet<string>;
   readonly partyTypes: ReadonlySet<string>;
+  /** Hosts that hold each answer as a row, with the key prefix kept for their lists. */
+  readonly checklistHosts?: ReadonlyMap<string, string>;
 }
 
 export interface LintOptions {

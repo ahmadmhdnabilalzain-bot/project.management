@@ -241,6 +241,25 @@ describe('the review points of the screens', () => {
     expect(sent(call, 'decideWorkflowStep')).toHaveLength(0);
   });
 
+  it('saves_a_failed_line_of_the_inspector_only_with_its_comment', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(SEEN_BY.consultant);
+    const [no] = await screen.findAllByRole('radio', { name: 'No' });
+    if (!no) throw new Error('No answer to give.');
+    await user.click(no);
+    const save = screen.getByRole('button', { name: 'Save answers' });
+    await user.click(save);
+    expect(sent(call, 'putInspectionChecklist')).toHaveLength(0);
+    const [comment] = screen.getAllByLabelText('Why it failed');
+    if (!comment) throw new Error('No place to say why.');
+    expect(comment).toHaveAccessibleDescription('This is needed');
+    await user.type(comment, 'Formwork still open.');
+    await user.click(save);
+    await waitFor(() => {
+      expect(sent(call, 'putInspectionChecklist')).toHaveLength(1);
+    });
+  });
+
   it('sends_emptied_notes_as_removed', async () => {
     const user = userEvent.setup();
     const { call } = await open(

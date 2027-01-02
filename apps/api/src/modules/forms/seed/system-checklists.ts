@@ -3,13 +3,22 @@ import { consultantSiteInspection } from './consultant-inspection.js';
 
 /**
  * The standalone site checklists the product ships (design forms-builder §2.3, "System seeds").
- * Checklists that belong to a WIR, MIR or permit wait for their host record type (M18-5a).
+ * Those that belong to an inspection are in `inspection-checklists.ts`; MIR and permit lists wait
+ * for their host records.
  *
  * A change to a document goes with a higher `seedVersion`: every installation then gets it as a
  * new version the next time it is seeded. A field key keeps its meaning across versions.
  */
 export interface ShippedForm {
   readonly seedVersion: number;
+  /** A form of its own or, for an inspection or a permit, one inside another record. */
+  readonly document: Readonly<Record<string, unknown>> & {
+    readonly key: string;
+    readonly kind: string;
+  };
+}
+
+export interface ShippedChecklist extends ShippedForm {
   readonly document: ReturnType<typeof checklist> | typeof consultantSiteInspection;
 }
 
@@ -181,7 +190,7 @@ const plant = checklist({
   ],
 });
 
-export const SYSTEM_CHECKLISTS: readonly ShippedForm[] = [
+export const SYSTEM_CHECKLISTS: readonly ShippedChecklist[] = [
   { seedVersion: 2, document: housekeeping },
   { seedVersion: 2, document: scaffold },
   { seedVersion: 2, document: plant },
