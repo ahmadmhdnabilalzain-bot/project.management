@@ -16,6 +16,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { DeliveryForm } from './delivery-form';
 import { STANDING_TONE, standingOf } from './names';
+import { isRefused, NoAccess } from './no-access';
 import {
   type RegisterFilter,
   useCreateDelivery,
@@ -40,6 +41,8 @@ export function RegisterPage() {
   const create = useCreateDelivery(user, projectId);
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
   const day = (value: string) => format.date(new Date(`${value}T00:00:00+04:00`));
+
+  if (isRefused(list.error)) return <NoAccess />;
 
   return (
     <>

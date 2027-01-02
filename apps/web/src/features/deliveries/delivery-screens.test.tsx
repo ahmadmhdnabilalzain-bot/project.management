@@ -8,11 +8,12 @@ import {
   DELIVERY_CHOICES,
   DELIVERY_ID,
   deliveryServer,
+  file,
   LINE_ID,
   PACKAGE_ID,
   SUBMITTAL_ID,
 } from '../../test/delivery-server';
-import { TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
@@ -181,5 +182,55 @@ describe('the delivery log', () => {
     await user.type(dialog.getByLabelText('Reason for cancelling'), 'Twice.');
     await user.click(dialog.getByRole('button', { name: 'Cancel delivery' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent('Nothing was changed.');
+  });
+
+  it.each([
+    ['a_reader_who_may_attach_elsewhere', false, ['delivery:view', 'attachment:add']],
+    ['a_recorder_without_the_right_to_attach', true, ['delivery:view']],
+  ])('offers_no_upload_to_%s', async (_, canEdit, permissions) => {
+    const { client } = deliveryServer(delivery({ canEdit }));
+    await renderApp({ path: ONE, apiClient: client, permissions });
+    await screen.findByText('No file yet.');
+    expect(screen.queryByRole('button', { name: 'Add file' })).not.toBeInTheDocument();
+  });
+
+  it('offers_a_download_of_clean_files_only', async () => {
+    const files = [file('note.jpg', 'clean'), file('goods.jpg', 'quarantined')];
+    const { client } = deliveryServer(delivery(), DELIVERY_CHOICES, files);
+    await renderApp({ path: ONE, apiClient: client });
+    await screen.findByText('goods.jpg');
+    expect(screen.getAllByRole('button', { name: /^Download/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Download note.jpg' })).toBeInTheDocument();
+  });
+
+  it('takes_a_quantity_written_in_arabic_digits', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(delivery());
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Receive' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Received quantity (kg)'), '٩٨٠٫٥');
+    await user.click(dialog.getByRole('button', { name: 'Confirm receipt' }));
+    await waitFor(() => {
+      expect(sent(call, 'receiveDelivery')[0]).toMatchObject({
+        body: { lines: [{ receivedQty: 980.5 }] },
+      });
+    });
+  });
+
+  it.each([
+    ['register', LIST, 'listDeliveries'],
+    ['record', ONE, 'getDelivery'],
+  ])('says_once_that_the_%s_is_not_open_to_the_person', async (_, path, operation) => {
+    const { client, call } = deliveryServer(delivery());
+    call.mockImplementation((route) =>
+      Promise.reject(refusal(403, 'FORBIDDEN', route.operationId || operation)),
+    );
+    await renderApp({ path, apiClient: client });
+    expect(
+      await screen.findByRole('heading', { name: 'Deliveries are not open to you' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 });

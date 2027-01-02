@@ -1,4 +1,5 @@
 import {
+  type AttachmentResponse,
   type Delivery,
   type DeliveryChoices,
   deliverySummarySchema,
@@ -6,6 +7,7 @@ import {
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient } from '../api/client';
+import { TEST_PROJECT } from './fake-api';
 
 export const DELIVERY_ID = '018f3c10-0000-7000-8000-0000000000d1';
 const ORG = '018f3c10-0000-7000-8000-0000000000a1';
@@ -57,13 +59,32 @@ export function delivery(extra: Partial<Delivery> = {}): Delivery {
   };
 }
 
-/** A fake API of the delivery screens: one record, the choices and no file. */
-export function deliveryServer(record: Delivery, choices = DELIVERY_CHOICES) {
+export function file(name: string, status: AttachmentResponse['status']): AttachmentResponse {
+  return {
+    id: crypto.randomUUID(),
+    projectId: TEST_PROJECT.projectId,
+    recordType: 'delivery',
+    recordId: DELIVERY_ID,
+    filename: name,
+    contentType: 'image/jpeg',
+    sizeBytes: 100,
+    status,
+    refusalReason: null,
+    createdAt: '2026-11-30T08:00:00.000Z',
+  };
+}
+
+/** A fake API of the delivery screens: one record, the choices and its files. */
+export function deliveryServer(
+  record: Delivery,
+  choices = DELIVERY_CHOICES,
+  files: readonly AttachmentResponse[] = [],
+) {
   const call = vi.fn((route: RouteContract, _options?: unknown) => {
     const answers: Readonly<Record<string, unknown>> = {
       listDeliveries: { items: [deliverySummarySchema.parse(record)], nextCursor: null },
       getDeliveryChoices: choices,
-      listAttachments: { items: [], nextCursor: null },
+      listAttachments: { items: files, nextCursor: null },
     };
     return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
   });

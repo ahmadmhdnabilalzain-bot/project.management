@@ -1,6 +1,8 @@
 {
   "title": "Deliveries",
   "intro": "What is expected on site, what arrived, and against which approved material.",
+  "noAccessTitle": "Deliveries are not open to you",
+  "noAccessBody": "Your role on this project does not include deliveries. Ask your company's administrator.",
   "new": "New delivery",
   "edit": "Change",
   "close": "Close",
