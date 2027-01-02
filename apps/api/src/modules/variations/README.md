@@ -39,6 +39,8 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 - Only `approval/variation.workflow.ts` moves the status after a submission.
   The database refuses the other moves (triggers `variations_keep_history` and
   `variations_guard_review`).
+- Once a price is submitted only the owner rejects: the consultant may send it
+  back or pass it on.
 
 ## Extension of time (`eot/`, slice M13-4a)
 

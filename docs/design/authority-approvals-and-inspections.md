@@ -247,9 +247,11 @@ The upload that satisfies a requirement whose `evidence_kind` is `document`. Uti
 | `status` | text NOT NULL | `current` or `superseded`. A newer upload for the same requirement supersedes the older one, which stays |
 | `supersedes_document_id` | uuid NULL | Composite self-foreign key |
 
-`UNIQUE (tenant_id, project_id, authority_key, reference_no)` (design 02 scoped to the project, so a reference filed on one project never blocks another), so the same authority reference cannot be filed twice on a project (`422 DUPLICATE_AUTHORITY_REFERENCE`). A document is never edited or deleted. A correction is a new row that supersedes it.
+A reference is unique among the documents in force on the project, per authority: no item takes a reference another item's newest or in-force document carries (`422 DUPLICATE_AUTHORITY_REFERENCE`). The same item may file a reference it already carries, as a correction: a new row that names the one it corrects (`supersedes_document_id`) and why (`correction_reason`). A document is never edited or deleted.
 
-**The upload rule.** **Obtained by** (`obtained_by_org_id`) is the accountable party and is what the board shows. **May upload** is a wider set: the obtaining organisation, the host, and the main contractor for **any** stage (L-040: the main contractor is responsible for uploading authority documents, so a consultant-obtained design approval is also uploaded by the main contractor when the consultant hands it over). Every upload needs `noc:create`. Any other uploader, such as an unrelated subcontractor or a party with no link to the requirement, is `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. A requirement with no obtainer (unassigned) accepts an upload from the host or the main contractor. The row records `uploaded_by_org_id` separately from the obtainer, so the board still shows who is accountable. The main contractor attaches a subcontractor's certificate and names the subcontractor (L-061).
+**Which document counts.** A document in force stays in force until a newer one has passed the virus scan and, where the rule asks, been accepted. So an unchecked or infected file never reopens a gate; an infected one reads `fileState: refused` and counts as not filed. Whoever accepts is never whoever filed it (also held by the database).
+
+**The upload rule.** **Obtained by** (`obtained_by_org_id`) is the accountable party and is what the board shows. **May upload** is a wider set: the obtaining organisation, the host, and the main contractor for **any** stage (L-040: the main contractor is responsible for uploading authority documents, so a consultant-obtained design approval is also uploaded by the main contractor when the consultant hands it over). Every upload needs `noc:create`, and no role is refused for also holding `noc:accept`. A main contractor replaces only a document of an item its own company is to obtain. Any other uploader, such as an unrelated subcontractor or a party with no link to the requirement, is `422 UPLOADER_NOT_RESPONSIBLE_PARTY`. A requirement with no obtainer (unassigned) accepts an upload from the host or the main contractor. The row records `uploaded_by_org_id` separately from the obtainer, so the board still shows who is accountable. The main contractor attaches a subcontractor's certificate and names the subcontractor (L-061).
 
 #### `authority_revision_requests` (class WSH)
 
@@ -643,9 +645,9 @@ A requirement has no state machine of its own: its state is computed (section 2.
 
 | Command | Who | Permission | ABAC and rule |
 | --- | --- | --- | --- |
-| Generate or refresh | System, or the host's project administrator | `project:edit` for the command | Idempotent, additive (section 2.4). The system acts as the platform, not as a user |
-| Answer applicability | The host, or the obtaining organisation | `noc:edit` | A1, A2 for the obtainer. `not_applicable` needs a reason. A `required` entry cannot be set `not_applicable` by this command: it needs the waiver |
-| Reassign the obtainer | The host (developer side or consultant side, L-043) | `noc:edit` | The new organisation's party type must be in `allowed` (`422 OBTAINED_BY_NOT_ALLOWED`). Reason required. Audited |
+| Generate or refresh | System, or a senior seat of the host (below) | `noc:approve` or `noc:accept` | Idempotent, additive (section 2.4). The system acts as the platform, not as a user |
+| Answer applicability | A senior seat of the host, or the obtaining organisation | `noc:edit` for the obtainer | A1, A2 for the obtainer. `not_applicable` needs a reason. A `required` entry cannot be set `not_applicable` by this command: it needs the waiver. Only the host drops an item that is already settled as applying |
+| Reassign the obtainer | A senior seat of the host (developer side or consultant side, L-043) | `noc:approve` or `noc:accept` | The new organisation's party type must be in `allowed` (`422 OBTAINED_BY_NOT_ALLOWED`). Reason required. Audited |
 | Upload a document | The obtaining organisation, the host, or the main contractor (any stage) | `noc:create` | A1, A2. `422 UPLOADER_NOT_RESPONSIBLE_PARTY`, `422 DUPLICATE_AUTHORITY_REFERENCE`, `422 REQUIREMENT_DEPENDENCY_UNMET` when a `dependsOn` item is not met |
 | Accept a document | The consultant or PMC | `noc:accept` **(request)**. Interim: `noc:record_decision` is the contractor's recording step, so acceptance is not enabled until the request lands | A1. Only when `needs_acceptance` |
 | Mark not applicable | A holder of `noc:close` (design 02 interim, CR-7) | `noc:close` | Conditional entries only. Reason required |
@@ -653,6 +655,12 @@ A requirement has no state machine of its own: its state is computed (section 2.
 | Decide a waiver | A developer-side approver (or the PMC within a delegated authority, question OQ-4 of PR #83) | `noc:approve` | Engine step. `actor_not` the requester. A waiver of a `statutory` entry is allowed and is always shown on the owner's dashboard |
 | Open a revision request | System, through the port of section 5.4 | none (a port call) | Idempotent on the source |
 | Close a revision request | The obtaining organisation | `noc:edit` | Needs a new document version or a reason |
+
+**Who "the host" is on these routes (M12-2a).** A seat of the host organisation that holds
+`noc:approve` or `noc:accept` (a project director, a resident engineer, a lead design manager).
+`project:edit` and `noc:edit` are held on a project seat by contractor roles alone, and the host is a
+developer or a consultant (L-084), so neither can mark the host. This seat saves the project facts,
+refreshes the list, sets obtainers and may answer or drop an item. No role grant changes.
 
 ### 3.2 Authority inspection
 
