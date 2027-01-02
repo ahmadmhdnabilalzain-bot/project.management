@@ -69,6 +69,14 @@ export class NcrRepository {
     return row ? { ...row.ncr, locationPath: row.locationPath } : null;
   }
 
+  /** The state of every report within reach, for the figures of a dashboard card. */
+  async tallies(tx: TenantTransaction, projectId: string, reach: NcrReach) {
+    const rows = await this.selected(tx).where(
+      and(eq(ncrs.projectId, projectId), withinReach(reach)),
+    );
+    return rows.map(({ ncr: { status, severity, dueAt } }) => ({ status, severity, dueAt }));
+  }
+
   async list(
     tx: TenantTransaction,
     projectId: string,

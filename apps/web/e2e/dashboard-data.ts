@@ -16,6 +16,7 @@ const WIDGETS = [
   card('W05', 'Open RFIs', 'طلبات المعلومات المفتوحة', 'ready'),
   card('W32', 'Waiting for your approval', 'بانتظار اعتمادكم', 'ready'),
   card('W07', 'Inspections (WIR, MIR)', 'طلبات الفحص', 'ready'),
+  card('W08', 'NCRs', 'تقارير عدم المطابقة', 'ready'),
   card('W27', 'Drawing register status', 'حالة سجل المخططات', 'ready'),
   card('W22', 'Meetings and actions', 'الاجتماعات والإجراءات', 'ready'),
   card('W35', 'Blocking issues', 'المشكلات المعطِّلة', 'ready'),
@@ -172,6 +173,14 @@ const ANSWERS: Record<string, unknown> = {
   W05: figures(7, { awaitingAnswer: 4, clarification: 1, answered: 2, overdue: 2 }),
   W06: figures(12, { sentBack: 3, approved: 41, reviewLate: 0 }),
   W07: figures(3, { toBook: 1, booked: 2, sentBack: 1, approved: 24, rejected: 2 }),
+  W08: figures(4, {
+    toAnswer: 1,
+    answerLate: 1,
+    toAccept: 1,
+    toRectify: 1,
+    toClose: 1,
+    critical: 0,
+  }),
   W27: figures(1284, { published: 1102, inProgress: 96 }),
   W32: LISTS['W01'],
 };

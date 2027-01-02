@@ -3,6 +3,7 @@ import type { WidgetDefinition } from './widget-definition.js';
 import { claimStatusWidgetSchema } from './oversight-widgets.js';
 import {
   inspectionStatusWidgetSchema,
+  ncrStatusWidgetSchema,
   rfiStatusWidgetSchema,
   submittalStatusWidgetSchema,
 } from './register-widgets.js';
@@ -105,6 +106,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['ncr:view'] },
     { module: 'quality', port: 'NcrStats' },
     { en: 'NCRs', ar: 'تقارير عدم المطابقة' },
+    { version: 2, schema: ncrStatusWidgetSchema },
   ),
   widget(
     'W09',

@@ -13,6 +13,7 @@ const story = () =>
       testWidget('W05', 'Open RFIs'),
       testWidget('W06', 'Submittals status'),
       testWidget('W07', 'Inspections'),
+      testWidget('W08', 'NCRs'),
       testWidget('W27', 'Drawing register status'),
       testWidget('W32', 'Approval queue'),
     ],
@@ -39,6 +40,13 @@ const story = () =>
           { key: 'sentBack', value: 0 },
           { key: 'approved', value: 9 },
           { key: 'rejected', value: 1 },
+        ],
+      },
+      W08: {
+        value: 2,
+        figures: [
+          { key: 'toAnswer', value: 1 },
+          { key: 'answerLate', value: 1 },
         ],
       },
       W27: {
@@ -95,6 +103,16 @@ describe('the register widgets', () => {
     expect(
       inspections.getByRole('link', { name: 'Open the register: Inspections' }),
     ).toHaveAttribute('href', `/projects/${TEST_PROJECT.projectId}/quality`);
+  });
+
+  it('names the stages of a non-conformance report and links no screen that is not there', async () => {
+    await open();
+
+    const ncrs = await region('NCRs');
+    expect(await ncrs.findByText('Answer past due')).toBeVisible();
+    expect(figureOf(ncrs, 'Open reports')).toHaveTextContent('2');
+    expect(figureOf(ncrs, 'Waiting for an answer')).toHaveTextContent('1');
+    expect(ncrs.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('marks a figure as late only when something is late', async () => {
