@@ -80,7 +80,8 @@ const link = (claimId: string, variationId: string, author: PartyKey = 'mainCont
           ${PARTY[author]})`;
 
 const SERVE = sql`status = 'notice_served', notice_served_on = '2026-12-20',
-                  notice_served_to = 'both', shared_at = now()`;
+                  notice_served_to = 'both',
+                  notice_clause_ref = '20.2.1', shared_at = now()`;
 const submission = (ref: string) => sql`
   status = 'submitted', ref = ${ref}, shared_at = coalesce(shared_at, now()),
   submitted_at = now(), owner_acceptance_required = true`;
@@ -146,6 +147,9 @@ describe('a claim row', () => {
       sql`owner_acceptance_required = false`,
       sql`status = 'notice_served', shared_at = now()`,
       sql`notice_served_on = '2026-12-20', notice_served_to = 'both'`,
+      // A notice with no clause.
+      sql`status = 'notice_served', notice_served_on = '2026-12-20', notice_served_to = 'both',
+          shared_at = now()`,
     ]) {
       expect(await refused('mainContractor', set(id, assignment))).toBe(CHECK);
     }

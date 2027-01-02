@@ -12,6 +12,7 @@ import type {
   LinkEotVariation,
 } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
@@ -19,6 +20,7 @@ import type { NumberingService } from '../../../platform/numbering/index.js';
 import type { ContractCaller } from '../../contracts/index.js';
 import { contractOfContractor } from '../contracting-contractor.js';
 import type { VariationDecisions } from '../variation.decisions.js';
+import { changedValues, changesNotice } from './domain/history.js';
 import { actionsOf, isEditable } from './domain/lifecycle.js';
 import {
   basisRequired,
@@ -28,6 +30,7 @@ import {
   daysInvalid,
   determinationInvalid,
   neutralCauseMismatch,
+  noticeInFuture,
   noticeIncomplete,
   noticeKept,
   notUnderAssessment,
@@ -124,15 +127,23 @@ export class EotService {
       throw neutralCauseMismatch();
     }
     if (row.noticeServedOn !== null && next.noticeServedOn === null) throw noticeKept();
-    if (next.noticeServedOn !== null && next.noticeServedTo === null) throw noticeIncomplete();
+    if (next.noticeServedOn !== null && (!next.noticeServedTo || !next.noticeClauseRef)) {
+      throw noticeIncomplete();
+    }
+    if (patch.noticeServedOn != null && patch.noticeServedOn > dubaiDateOf(this.deps.clock.now())) {
+      throw noticeInFuture();
+    }
     const served = row.status === 'draft' && next.noticeServedOn !== null;
     const stored = await repository.updateClaim(
       tx,
       id,
       served ? { ...change, status: 'notice_served', sharedAt: this.deps.clock.now() } : change,
     );
-    const action = served ? 'eot_claim.notice_served' : 'eot_claim.updated';
-    await this.deps.records.changed(tx, caller, action, stored);
+    const history = changedValues(row, change);
+    // A notice recorded, or a served one corrected.
+    const noticed = served || (row.noticeServedOn !== null && changesNotice(history));
+    const action = noticed ? 'eot_claim.notice_recorded' : 'eot_claim.updated';
+    await this.deps.records.changed(tx, caller, action, stored, history);
     return this.detail(tx, caller, stored);
   }
 
@@ -151,7 +162,9 @@ export class EotService {
     }
     await repository.insertLinks(tx, this.linkRows(caller, row, [link]));
     const stored = await repository.updateClaim(tx, id, {});
-    await this.deps.records.changed(tx, caller, 'eot_claim.variation_linked', stored);
+    await this.deps.records.changed(tx, caller, 'eot_claim.link_added', stored, {
+      after: { variationId: link.variationId, relation: link.relation },
+    });
     return this.detail(tx, caller, stored);
   }
 
@@ -195,7 +208,10 @@ export class EotService {
       daysDetermined: null,
       decidedAt: null,
     });
-    await this.deps.records.changed(tx, caller, 'eot_claim.submitted', stored);
+    await this.deps.records.changed(tx, caller, 'eot_claim.submitted', stored, {
+      before: { status: row.status },
+      after: { status: stored.status, ref, daysClaimed: stored.daysClaimed },
+    });
     return this.detail(tx, caller, await this.deps.rounds.start(tx, caller, stored));
   }
 
@@ -221,7 +237,10 @@ export class EotService {
     assertVersion(row, ifMatch);
     if (daysDetermined < 0 || daysDetermined > MAX_DAYS) throw determinationInvalid();
     const stored = await repository.updateClaim(tx, id, { daysDetermined });
-    await this.deps.records.changed(tx, caller, 'eot_claim.determination_recorded', stored);
+    await this.deps.records.changed(tx, caller, 'eot_claim.determination_recorded', stored, {
+      before: { daysDetermined: row.daysDetermined },
+      after: { daysDetermined },
+    });
     return this.detail(tx, caller, stored);
   }
 
@@ -231,9 +250,12 @@ export class EotService {
     id: string,
     ifMatch: number,
   ): Promise<EotClaimDetail> {
-    await this.step(tx, caller, id, 'withdraw', ifMatch);
+    const row = await this.step(tx, caller, id, 'withdraw', ifMatch);
     const stored = await repository.updateClaim(tx, id, { status: 'withdrawn' });
-    await this.deps.records.changed(tx, caller, 'eot_claim.withdrawn', stored);
+    await this.deps.records.changed(tx, caller, 'eot_claim.withdrawn', stored, {
+      before: { status: row.status },
+      after: { status: stored.status },
+    });
     return this.detail(tx, caller, stored);
   }
 

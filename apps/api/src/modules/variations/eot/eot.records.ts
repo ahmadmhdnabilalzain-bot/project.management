@@ -9,11 +9,17 @@ import type { StoredClaim } from './eot.repository.js';
 export type ClaimAuditAction =
   | 'eot_claim.created'
   | 'eot_claim.updated'
-  | 'eot_claim.notice_served'
-  | 'eot_claim.variation_linked'
+  | 'eot_claim.notice_recorded'
+  | 'eot_claim.link_added'
   | 'eot_claim.submitted'
   | 'eot_claim.withdrawn'
   | 'eot_claim.determination_recorded';
+
+/** What a write changed. The audit log keeps only a hash of each side. */
+export interface ClaimHistory {
+  readonly before?: Readonly<Record<string, unknown>>;
+  readonly after?: Readonly<Record<string, unknown>>;
+}
 
 export class EotRecords {
   constructor(
@@ -44,6 +50,7 @@ export class EotRecords {
     caller: ContractCaller,
     action: ClaimAuditAction,
     row: StoredClaim,
+    history: ClaimHistory = {},
   ): Promise<void> {
     await this.audit.record(tx, {
       actorType: 'user',
@@ -51,7 +58,8 @@ export class EotRecords {
       action,
       recordType: 'eot_claim',
       recordId: row.id,
-      after: { projectId: caller.projectId, participantId: caller.participantId },
+      before: history.before,
+      after: history.after ?? { projectId: caller.projectId, participantId: caller.participantId },
     });
     await this.outbox.emit(tx, eotClaimChangedV1, {
       aggregateId: row.id,
