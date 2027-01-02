@@ -465,7 +465,7 @@ async function page(
 }
 
 /** A clean PDF on the drawing's revision, as one uploaded and scanned. */
-async function fileOfDrawing(): Promise<void> {
+async function fileOfDrawing(of: string = drawing): Promise<void> {
   const id = randomUUID();
   const key = `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`;
   await run(
@@ -474,7 +474,7 @@ async function fileOfDrawing(): Promise<void> {
      select $1, r.tenant_id, r.project_id, 'drawing_revision', r.id, $3, $4, 'plan.pdf',
        'application/pdf', 10, $5
      from drawing_revisions r where r.drawing_id = $2`,
-    [id, drawing, userOf('checker'), IDS.contractor, key.replace('stored', 'pending')],
+    [id, of, userOf('checker'), IDS.contractor, key.replace('stored', 'pending')],
   );
   await run(
     `update grt_attachments set status = 'quarantined', sha256 = repeat('a', 64), storage_key = $2
@@ -537,6 +537,56 @@ describe('the words of a file', () => {
     );
 
     expect(await holders('gypsum wool', 'submittal')).toEqual(await holders('lobby', 'submittal'));
+  });
+
+  it('is not for a reader whose trade or place leaves the record out', async () => {
+    // The page filed by the first test of this group.
+    expect(await holders('travertine', 'submittal')).toContain('resident');
+    // The same role, limited to another trade.
+    expect(await holders('travertine', 'submittal')).not.toContain('mechanical');
+
+    await conditionsOf('resident', { disciplines: 'all', locations: ['/B2'] });
+    try {
+      expect(await search('resident', 'travertine')).toEqual(EMPTY);
+    } finally {
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
+    }
+  });
+
+  it('finds every record whose words are on different pages, however many there are', async () => {
+    const ids: string[] = [];
+    for (const titleEn of ['Stair core plan', 'Lift core plan']) {
+      const { id } = await created('checker', '/drawings', {
+        titleEn,
+        disciplineCode: 'ARC',
+        drawingType: 'shop_drawing',
+      });
+      const revised = await call('checker', 'POST', `${BASE}/drawings/${id}/revisions`, {
+        body: { reasonForIssue: 'Issue' },
+      });
+      expect(revised.statusCode, revised.body).toBe(201);
+      await fileOfDrawing(id);
+      const revisionsOf = `drawing_revisions r on r.drawing_id = '${id}' and r.id`;
+      await page('drawing_revision', revisionsOf, 'Intumescent paint.');
+      await run(
+        `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
+           attachment_id, requested_org_id, page_no, part_no, body)
+         select p.tenant_id, p.project_id, p.record_type, p.record_id, p.attachment_id,
+           p.requested_org_id, 2, 1, 'Vermiculite board.'
+         from grt_document_pages p join ${revisionsOf} = p.record_id where p.page_no = 1`,
+      );
+      ids.push(id);
+    }
+
+    // As many matching records as one piece holds: each needs two of its pages.
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = ids.length;
+    try {
+      const found = await search('engineer', 'intumescent vermiculite', '&kind=drawing');
+      expect(idsOf(found, 'drawing').sort()).toEqual([...ids].sort());
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
   });
 
   // The register shows the newest file of a revision in progress; search says no more than that.
@@ -618,6 +668,38 @@ describe('which requests the cap keeps', () => {
       const found = await search('engineer', 'bituminous', '&kind=inspection');
       expect(idsOf(found, 'inspection')).toEqual([inspection]);
       expect(later.id).not.toBe(inspection);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+});
+
+describe('which requests a reader of the status alone is given', () => {
+  it('are ordered by when they were raised, not by later work they may not see', async () => {
+    const { rows } = await run<{ wbsNodeId: string; locationNodeId: string }>(
+      `select wbs_node_id as "wbsNodeId", location_node_id as "locationNodeId"
+       from inspection_requests where id = $1`,
+      [inspection],
+    );
+    const newer = await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      ...rows[0],
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Waiting for the first look.',
+      lang: 'en',
+    });
+    await send(newer.id);
+    // Later work on the older one.
+    await run(
+      `update inspection_requests set updated_at = now() + interval '1 day' where id = $1`,
+      [inspection],
+    );
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      // The client reads a sent request's status and reference, and no word of it.
+      const found = await search('developer', 'WIR', '&kind=inspection');
+      expect(idsOf(found, 'inspection')).toEqual([newer.id]);
     } finally {
       SEARCH_LIMITS.candidatesPerKind = usual;
     }

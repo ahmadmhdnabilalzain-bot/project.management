@@ -33,8 +33,8 @@ export const fileTextWords = (recordType: string, recordIds: SQL) =>
 /**
  * The parts that hold a word of the query, by search record. Of one record, parts that hold
  * different words of the query come first, so that many pages with one word never crowd out the
- * page with another. Every record gets its first part before any gets a second, and one search
- * reads a bounded number of them.
+ * page with another. Every record keeps those, however many records match; the other parts are
+ * bounded across the search. One record gives at most `PARTS_PER_RECORD` of them in all.
  */
 export async function fileText(
   tx: TenantTransaction,
@@ -70,15 +70,20 @@ export async function fileText(
       from found
       where cardinality(held) > 0
     ), numbered as (
-      select "parentId", body, row_number() over (
+      select "parentId", body, turn, row_number() over (
           partition by "parentId" order by turn, file, page, part
         ) as n
       from turns
+    ), placed as (
+      select "parentId", body, turn, n, row_number() over (order by n, "parentId") as place
+      from numbered
+      where n <= ${PARTS_PER_RECORD}
     )
-    select "parentId", body from numbered
-    where n <= ${PARTS_PER_RECORD}
-    order by n, "parentId"
-    limit ${SEARCH_LIMITS.candidatesPerKind}`);
+    select "parentId", body from placed
+    -- The first part of each set of words is what makes a record a hit: never cut off. The bound
+    -- is on the further parts, which hold words already read.
+    where turn = 1 or place <= ${SEARCH_LIMITS.candidatesPerKind}
+    order by n, "parentId"`);
   for (const row of result.rows as { parentId: string; body: string }[]) {
     text.set(row.parentId, [...(text.get(row.parentId) ?? []), row.body]);
   }
