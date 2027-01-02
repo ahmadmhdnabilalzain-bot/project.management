@@ -10,6 +10,7 @@ import type {
   ProblemParams,
   QualityProblemCode,
   SubcontractsProblemCode,
+  CertificatesProblemCode,
   VariationProblemCode,
   CommercialTermsProblemCode,
 } from '@pm/contracts';
@@ -22,6 +23,7 @@ export type DomainProblemCode =
   | QualityProblemCode
   | PaymentClaimProblemCode
   | SubcontractsProblemCode
+  | CertificatesProblemCode
   | VariationProblemCode
   | AuthorityProblemCode
   | HandoverProblemCode

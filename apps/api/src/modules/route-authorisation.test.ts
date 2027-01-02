@@ -218,6 +218,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ContractEventsService.list: contract_event:view; 404 unless a party of the contract.',
   'ContractEventsController.create':
     'ContractEventsService.create: contract_event:create, and a party of the contract.',
+  'CertificateController.list':
+    'CertificateService.list: ipc:view; row security gives the company’s own only.',
+  'CertificateController.create':
+    'CertificateService.create: ipc:create, and the contractor of the main contract.',
+  'CertificateController.get': 'CertificateService.get: ipc:view; 404 unless the company’s own.',
+  'CertificateController.save': 'CertificateService.save: ipc:edit, and the company’s own draft.',
+  'CertificateController.issue':
+    'CertificateService.issue: ipc:submit, and the company’s own draft.',
   'SubcontractController.list':
     'SubcontractService.list: subcontract:view; only the subcontracts the company employs.',
   'SubcontractController.get':

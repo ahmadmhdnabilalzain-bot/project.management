@@ -291,6 +291,9 @@ importers:
       '@pm/boq-sheet':
         specifier: workspace:*
         version: link:../../packages/boq-sheet
+      '@pm/certificate':
+        specifier: workspace:*
+        version: link:../../packages/certificate
       '@pm/client-config':
         specifier: workspace:*
         version: link:../../packages/client-config

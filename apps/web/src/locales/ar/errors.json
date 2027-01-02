@@ -238,7 +238,15 @@
     "BACK_CHARGE_STEP_NOT_ALLOWED": "لا يمكن اتخاذ هذه الخطوة على الخصم الآن.",
     "NOT_A_SUBCONTRACT": "هذا العقد ليس عقدًا من الباطن.",
     "BACK_CHARGE_DATE_INVALID": "التاريخ يسبق الخطوة السابقة أو يتجاوز اليوم.",
-    "AGREED_ABOVE_CHARGED": "المبلغ المتفق عليه أكبر من المبلغ المخصوم."
+    "AGREED_ABOVE_CHARGED": "المبلغ المتفق عليه أكبر من المبلغ المخصوم.",
+    "CERTIFICATE_CONTRACT_INVALID": "لا يصدر شهادة العقد الرئيسي إلا مقاوله.",
+    "CERTIFICATE_BILL_INVALID": "هذا ليس جدول الكميات الخاص بكم لهذا العقد.",
+    "CERTIFICATE_SUM_MISSING": "لم تُدخل قيمة هذا العقد بعد.",
+    "CERTIFICATE_DRAFT_EXISTS": "أنهوا المسودة المفتوحة لهذا العقد أولاً.",
+    "CERTIFICATE_ISSUED": "صدرت هذه الشهادة ولم يعد من الممكن تغييرها.",
+    "CERTIFICATE_LINE_INVALID": "أحد البنود لا يتوافق مع بنده في جدول الكميات.",
+    "CERTIFICATE_ITEM_UNPRICED": "طُلب دفع أعمال على بند ليس له سعر.",
+    "CERTIFICATE_FIGURES_INVALID": "لا يمكن تقييم هذه المبالغ معاً. راجعوها واحفظوا مرة أخرى."
   },
   "copy": {
     "SOURCE_UNREADABLE": "الملف ليس ملف PDF يمكن قراءته. صدّروه من جديد وارفعوه.",

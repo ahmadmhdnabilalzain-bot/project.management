@@ -13,6 +13,7 @@ import {
   COMMERCIAL_TERMS_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   SUBCONTRACTS_PROBLEM_CODES,
+  CERTIFICATES_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -59,6 +60,14 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [COMMERCIAL_TERMS_PROBLEM_CODES.noticeRecipient]: 'Not Another Party',
   [COMMERCIAL_TERMS_PROBLEM_CODES.noticeTermMissing]: 'No Such Period',
   [SUBCONTRACTS_PROBLEM_CODES.backChargeStepNotAllowed]: 'Step Not Allowed',
+  [CERTIFICATES_PROBLEM_CODES.certificateContractInvalid]: 'Contract Not Valid For A Certificate',
+  [CERTIFICATES_PROBLEM_CODES.certificateBillInvalid]: 'Bill Not Valid',
+  [CERTIFICATES_PROBLEM_CODES.certificateSumMissing]: 'Contract Value Missing',
+  [CERTIFICATES_PROBLEM_CODES.certificateDraftExists]: 'Draft Already Open',
+  [CERTIFICATES_PROBLEM_CODES.certificateIssued]: 'Certificate Issued',
+  [CERTIFICATES_PROBLEM_CODES.certificateLineInvalid]: 'Line Does Not Fit',
+  [CERTIFICATES_PROBLEM_CODES.certificateItemUnpriced]: 'Item Has No Price',
+  [CERTIFICATES_PROBLEM_CODES.certificateFiguresInvalid]: 'Figures Not Valid',
   [SUBCONTRACTS_PROBLEM_CODES.notASubcontract]: 'Not A Subcontract',
   [SUBCONTRACTS_PROBLEM_CODES.backChargeDateInvalid]: 'Date Not Valid',
   [SUBCONTRACTS_PROBLEM_CODES.agreedAboveCharged]: 'Above The Charge',

@@ -149,6 +149,10 @@ export {
   contractPartyAuthority,
 } from '../../../modules/contracts/persistence/schema.js';
 export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
+export {
+  paymentCertificate,
+  paymentCertificateLine,
+} from '../../../modules/certificates/persistence/schema.js';
 export { backCharge, subcontractTerm } from '../../../modules/subcontracts/persistence/schema.js';
 export {
   FORM_DEFINITION_ORIGINS,
