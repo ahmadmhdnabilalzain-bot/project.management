@@ -151,7 +151,7 @@ const sent = (api: ReturnType<typeof fakeTerms>, route: RouteContract) =>
 
 describe('the notices register', () => {
   it('lists a notice with its contract, number and overdue mark', async () => {
-    const view = await open(NOTICES);
+    await open(NOTICES);
     await screen.findByRole('link', { name: NOTICE.subject });
     const table = screen.getByRole('table', { name: 'Notices served' });
 
@@ -208,7 +208,7 @@ describe('the notices register', () => {
   });
 
   it('reads in Arabic', async () => {
-    const view = await open(NOTICES, {}, { language: 'ar' });
+    await open(NOTICES, {}, { language: 'ar' });
 
     expect(await screen.findByRole('table', { name: 'الإشعارات المرسلة' })).toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
@@ -257,7 +257,7 @@ describe('the terms of a contract', () => {
   });
 
   it('shows the money side its rates', async () => {
-    const view = await open(TERMS, { showsMoney: true, canAdd: true });
+    await open(TERMS, { showsMoney: true, canAdd: true });
 
     expect(await screen.findByText('2.5%')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add a rate or amount' })).toBeInTheDocument();
