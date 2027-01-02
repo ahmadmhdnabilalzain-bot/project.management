@@ -242,6 +242,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/hse/incidents/incident.investigation.controller.ts',
   'modules/hse/incidents/incident.private.controller.ts',
   'modules/hse/limits/hse-limit.controller.ts',
+  'modules/hse/statistics/statistics.controller.ts',
   // The expiry sweep: no user; each permit is moved in its own company's scope.
   'modules/hse/permits/permit-expiry.job.ts',
   // Files of a permit: the caller's company; `takesFiles` then compares it with the owner.

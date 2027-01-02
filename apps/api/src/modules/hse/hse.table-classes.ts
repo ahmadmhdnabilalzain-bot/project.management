@@ -13,6 +13,7 @@ export const tableClasses: AreaTableClasses = {
   incident_persons: 'PRV',
   incident_private_access: 'PRV',
   incidents: 'WSH',
+  man_hours: 'WSH',
   project_hse_limits: 'WSH',
   ptw_checks: 'WSH',
   ptw_conflict_acks: 'WSH',

@@ -53,7 +53,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   grn
   heat_log
   hse_observation
-  hsekpi
   import_job
   insurance_policy
   journal
@@ -64,7 +63,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   lesson
   lift_plan
   look_ahead
-  man_hours
   margin
   material_check
   midday_schedule

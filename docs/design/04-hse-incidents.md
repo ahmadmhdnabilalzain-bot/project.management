@@ -426,6 +426,12 @@ Consequences, tested in AC-H12: a consultant reads zero `incident_costs` rows an
 
 A correction is an audited edit through `If-Match` and recomputes the figures that read it, so no KPI row exists to go stale (H-7).
 
+### 3.11 Man-hours and figures as built (M08-4a)
+
+- `man_hours` holds one entry for each company and month: `GET` and `POST /man-hours`, `PUT /man-hours/{entryId}` and `PUT .../confirmation`. A company enters and reads its own entries, and the site's one main contractor also those of companies without a login. Nobody confirms what they entered or last corrected. The database refuses that too (`man_hours_second_person`).
+- `GET /safety-statistics` computes counts and rates on each read and stores none. A month of the period without an entry leaves `hoursWorked` and both rates empty. The developer, consultants and the main contractor read each company; another company reads the project and itself.
+- Not built: timekeeping as a source, the alert for a missing month, stored snapshots, and the blocker for a stoppage (section 5.2), which waits for `Blockers.resolve`.
+
 ## 4. The flow
 
 ### 4.1 State machine

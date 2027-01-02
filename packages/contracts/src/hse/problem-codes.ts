@@ -28,6 +28,8 @@ export const HSE_PROBLEM_CODES = {
   incidentCostNoContract: 'INCIDENT_COST_NO_CONTRACT',
   incidentCostContractRequired: 'INCIDENT_COST_CONTRACT_REQUIRED',
   incidentCostWithdrawn: 'INCIDENT_COST_WITHDRAWN',
+  manHoursPeriodDuplicate: 'MAN_HOURS_PERIOD_DUPLICATE',
+  manHoursOwnConfirmation: 'MAN_HOURS_OWN_CONFIRMATION',
   personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 

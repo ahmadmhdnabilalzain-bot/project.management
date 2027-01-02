@@ -165,6 +165,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HSE_PROBLEM_CODES.incidentStageNotAllowed]: 'Incident Is At Another Stage',
   [HSE_PROBLEM_CODES.incidentCausesIncomplete]: 'Causes Are Incomplete',
   [HSE_PROBLEM_CODES.incidentCloseBlocked]: 'Incident Cannot Be Closed Yet',
+  [HSE_PROBLEM_CODES.manHoursPeriodDuplicate]: 'This Month Already Has Hours',
+  [HSE_PROBLEM_CODES.manHoursOwnConfirmation]: 'Another Person Confirms',
   [HSE_PROBLEM_CODES.incidentCostNoContract]: 'No Contract Covers This Company',
   [HSE_PROBLEM_CODES.incidentCostContractRequired]: 'Choose The Contract',
   [HSE_PROBLEM_CODES.incidentCostWithdrawn]: 'Cost Entry Withdrawn',

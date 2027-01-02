@@ -309,4 +309,35 @@ describe('an entry', () => {
       await run(`update participants set status = 'active' where id = $1`, [holder.participantId]);
     }
   });
+
+  it('needs the right to costs, also in a company on the money side', async () => {
+    const incident = await reported();
+    // The same company as the manager, in a role that holds the incident and no cost right.
+    await refused(get(holder, costs(incident)), 404);
+  });
+
+  it('takes no cost for a void incident', async () => {
+    const incident = await reported();
+    await run(
+      `update incidents set status = 'void', void_reason = 'Reported twice.' where id = $1`,
+      [incident.id],
+    );
+    await refused(
+      send(manager, 'POST', costs(incident), {
+        ...fields({}),
+        bearingOrgId: holder.organisationId,
+      }),
+      409,
+    );
+  });
+
+  it('is audited when it is read', async () => {
+    const incident = await reported();
+    await listed(manager, incident);
+    const { rows } = await run(
+      `select count(*)::int as n from audit_event where to_jsonb(audit_event)::text like $1`,
+      [`%incident.costs_viewed%${incident.id}%`],
+    );
+    expect((rows[0] as { n: number }).n).toBe(1);
+  });
 });

@@ -227,6 +227,7 @@ export { incidentMedical, incidentPersons, incidentPrivateAccess } from './incid
 export { incidentAuthorityNotices } from './incident-notices.js';
 export { incidentActions, incidentCauses, incidentInvestigations } from './incident-followup.js';
 export { incidentCosts } from './incident-costs.js';
+export { manHours } from './man-hours.js';
 export {
   closeoutItem,
   closeoutItemDueChange,

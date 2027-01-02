@@ -19,6 +19,7 @@ import { HseLimitController } from './limits/hse-limit.controller.js';
 import { HseLimitRepository } from './limits/hse-limit.repository.js';
 import { HseLimitService } from './limits/hse-limit.service.js';
 import { incidentControllers, incidentProviders } from './incidents/incident.providers.js';
+import { StatisticsController, statisticsProviders } from './statistics/statistics.providers.js';
 import { permitAttachments } from './permits/permit.attachments.js';
 import { PermitCommands } from './permits/permit.commands.js';
 import { PermitController } from './permits/permit.controller.js';
@@ -40,9 +41,10 @@ import { PermitWorkflow } from './permits/permit.workflow.js';
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, WorkflowModule],
-  controllers: [PermitController, HseLimitController, ...incidentControllers],
+  controllers: [PermitController, HseLimitController, StatisticsController, ...incidentControllers],
   providers: [
     ...incidentProviders,
+    ...statisticsProviders,
     { provide: PermitRepository, useFactory: () => new PermitRepository() },
     { provide: HseLimitRepository, useFactory: () => new HseLimitRepository() },
     {
