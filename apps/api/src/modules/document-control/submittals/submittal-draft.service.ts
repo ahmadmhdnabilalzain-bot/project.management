@@ -16,6 +16,7 @@ import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
+import { appointedSubcontractors } from '../appointed-subcontractors.js';
 import { checkCommand } from './domain/submittal-state.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import {
@@ -83,7 +84,10 @@ export class SubmittalDraftService {
       ...requested,
       specSectionId: await specSectionIdOf(tx, projectId, kind, requested.specSection),
     };
-    const locationPath = await this.checkReferences(tx, projectId, revision);
+    const locationPath = await this.checkReferences(tx, projectId, revision, {
+      orgId: caller.orgId,
+      namedSubcontractorOrgId: null,
+    });
     const allowed = access.mayCreate({
       ownerOrgId: caller.orgId,
       disciplineCode: revision.disciplineCode ?? null,
@@ -225,7 +229,10 @@ export class SubmittalDraftService {
           : requested;
       const merged = { ...before, ...fields };
       if (!merged.titleEn && !merged.titleAr) throw titleRequired();
-      const locationPath = await this.checkReferences(tx, projectId, fields);
+      const locationPath = await this.checkReferences(tx, projectId, fields, {
+        orgId: before.ownerOrgId,
+        namedSubcontractorOrgId: before.subcontractorOrgId,
+      });
       // The edit may move the record to another discipline or zone: the caller needs rights there.
       const target = {
         ...before,
@@ -328,11 +335,15 @@ export class SubmittalDraftService {
     return submittal;
   }
 
-  /** Every id in the body names something of this project. Returns the location's path. */
+  /**
+   * Every id in the body names something of this project, and a subcontractor named anew is one
+   * the submitting company appointed. Returns the location's path.
+   */
   private async checkReferences(
     tx: TenantTransaction,
     projectId: string,
     fields: RevisionFields,
+    owner: { readonly orgId: string; readonly namedSubcontractorOrgId: string | null },
   ): Promise<string | null> {
     const { wbsNodeId, activityNodeId, locationNodeId, subcontractorOrgId } = fields;
     if (wbsNodeId && !(await this.repository.wbsNodeExists(tx, projectId, wbsNodeId))) {
@@ -341,8 +352,10 @@ export class SubmittalDraftService {
     if (activityNodeId && !(await this.repository.activityExists(tx, projectId, activityNodeId))) {
       throw badReference('activity');
     }
-    if (subcontractorOrgId) {
-      if (!(await this.repository.isWorkingParty(tx, projectId, subcontractorOrgId))) {
+    // What the draft already names stays, though the appointment has ended since.
+    if (subcontractorOrgId && subcontractorOrgId !== owner.namedSubcontractorOrgId) {
+      const appointed = await appointedSubcontractors(tx, projectId, owner.orgId);
+      if (!appointed.some((each) => each.organisationId === subcontractorOrgId)) {
         throw badReference('subcontractor');
       }
     }

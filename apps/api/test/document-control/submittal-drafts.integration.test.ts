@@ -10,6 +10,7 @@ import type { SubmittalCaller } from '../../src/modules/document-control/submitt
 import { SubmittalRepository } from '../../src/modules/document-control/submittals/submittal.repository.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { IdempotencyService } from '../../src/platform/idempotency/index.js';
+import { appoint } from '../support/appoint.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
 import {
   toSubmittalDetail,
@@ -342,7 +343,7 @@ describe('submittal drafts', () => {
     ).resolves.toMatchObject({ titleEn: null, titleAr: 'عنوان' });
   });
 
-  it('names a subcontractor or contractor as doing the work, never the client or consultant', async () => {
+  it('names only a subcontractor the company appointed as doing the work', async () => {
     const withWorker = (org: string) =>
       commands.create({
         caller: contractor,
@@ -352,10 +353,19 @@ describe('submittal drafts', () => {
         body: { kind: 'mas', titleEn: 'Worker', subcontractorOrganisationId: org },
       });
 
-    for (const org of [IDS.client, IDS.consultant]) {
+    for (const org of [IDS.client, IDS.consultant, IDS.subcontractor]) {
       await expect(withWorker(org)).rejects.toMatchObject({ code: 'REFERENCE_INVALID' });
     }
-    await expect(withWorker(IDS.subcontractor)).resolves.toMatchObject({ status: 201 });
+    await appoint(fixture.postgres.adminPool, IDS.contractor, IDS.subcontractor);
+    await expect(
+      commands.create({
+        caller: contractor,
+        projectId: IDS.projectA1,
+        access: everything,
+        keyHeader: '"worker-appointed"',
+        body: { kind: 'mas', titleEn: 'Worker', subcontractorOrganisationId: IDS.subcontractor },
+      }),
+    ).resolves.toMatchObject({ status: 201 });
   });
 
   it('reads on past hidden rows to the end of the register, however many batches', async () => {

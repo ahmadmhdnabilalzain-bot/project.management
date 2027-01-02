@@ -1,4 +1,3 @@
-import type { PartyClass } from '@pm/contracts';
 import {
   and,
   type AnyColumn,
@@ -17,7 +16,6 @@ import { alias } from 'drizzle-orm/pg-core';
 import {
   locationNodes,
   organisations,
-  participants,
   submittalRevisions,
   submittals,
   wbsNodes,
@@ -43,8 +41,6 @@ import { inDisciplines } from '../../../platform/database/discipline-key.sql.js'
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const subcontractors = alias(organisations, 'submittal_subcontractor');
-
-const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
 
 /** The editable fields of a revision; a new revision starts from the one before. */
 export interface RevisionFields {
@@ -600,22 +596,5 @@ export class SubmittalRepository {
       )
       .where(inArray(submittalRevisions.id, [...revisionIds]));
     return new Set(rows.map((row) => row.id));
-  }
-
-  /** True when the organisation is an active party of a class that can do work on the project. */
-  async isWorkingParty(tx: TenantTransaction, projectId: string, orgId: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: participants.id })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.organisationId, orgId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-          inArray(participants.partyClass, [...WORKING_CLASSES]),
-        ),
-      );
-    return rows.length > 0;
   }
 }

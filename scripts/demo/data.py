@@ -476,6 +476,11 @@ def container_of(person: Person, drawing: str, revision_id: str) -> str:
     return revision_of(person, drawing, revision_id)["container"]
 
 
+def appointed(contractor: Person) -> set[str]:
+    listed = contractor.get(contractor.api("/submittal-subcontractors"))["data"]
+    return {row["organisationId"] for row in listed}
+
+
 def add_submittal(people: dict[str, Person], row: dict, found: dict | None) -> None:
     contractor = people["contractor"]
     ends, sheet, title = row["ends"], row["sheet"], row["title"]
@@ -483,7 +488,8 @@ def add_submittal(people: dict[str, Person], row: dict, found: dict | None) -> N
         fields = {"titleEn": title, "disciplineCode": row["discipline"], "kind": row["kind"]}
         if row["title_ar"]:
             fields["titleAr"] = row["title_ar"]
-        if row["subcontractor"]:
+        # The platform takes only a subcontractor this company appointed (L-061).
+        if row["subcontractor"] in appointed(contractor):
             fields["subcontractorOrganisationId"] = row["subcontractor"]
         if row["kind"] == "shop_drawing":
             fields["wbsNodeId"] = package_of(title, row["discipline"])
