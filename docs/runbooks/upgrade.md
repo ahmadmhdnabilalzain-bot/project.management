@@ -7,11 +7,29 @@ that an upgrade must keep.
 
 ## Order
 
-1. Stop the API, the relay and the worker.
-2. Back up the application database and the sign-in database.
-3. Run the database role script, then the migrations. Never the other way round.
-4. Start the API, the relay, the worker and the web with the new images.
-5. Check that the API is ready, and open one record that existed before the upgrade.
+1. Check that the installation is healthy and that the new release accepts an upgrade from the
+   running one (`minUpgradeFrom` in the release manifest).
+2. Show the maintenance page. Stop the API, the relay, the worker and Keycloak. The web and the
+   proxy may stay up only to serve that page.
+3. Back up the application database **and** the sign-in (Keycloak) database, and record the
+   recovery point. Keycloak is stopped first so that no sign-in change is lost by a restore.
+4. Run the database role script, then the migrations: the release's own first, then the client
+   copy's. Never the migrations before the script.
+5. Start Keycloak, the API, the relay, the worker and the web with the new images, still behind the
+   maintenance page.
+6. Smoke test: health, version, sign-in, one read in each enabled module, and that one company
+   cannot read another's records. Open one record that existed before the upgrade.
+7. Remove the maintenance page. Record the client, the version, the time and the result.
+
+The repository does not ship a maintenance page or a release manifest yet. Until it does, show the
+page at the installation's proxy and agree the starting release by hand.
+
+## The way back
+
+Down migrations are not written. Going back to the old images alone is allowed only when every
+release since the running one, and the client migrations in that range, are marked safe for it
+(`codeRollbackSafe`). Otherwise restore both databases into **new** instances and point the old
+release at them. Do this while the maintenance page is still up: once it is removed, fix forward.
 
 ## The role script comes first
 
@@ -35,7 +53,14 @@ does not work until the key holders unseal it ([key store](../../infra/key-store
 
 ## What was tried
 
-On 1 January 2027 an installation of `e616fd82` with data was upgraded to `2b20d87c` on the proof
-set-up (Docker Compose, one machine): no table lost, no row count changed, and the earlier records
-opened. Without the new role script the migrations failed, which was seen on a code-identical
-commit. The Helm chart and a hosted database are **not proven**.
+On the proof set-up (Docker Compose, one machine), with data:
+
+- 1 January 2027, `e616fd82` to `2b20d87c`: no table lost, no row count changed, and the earlier
+  records opened. Without the new role script the migrations failed, which was seen on a
+  code-identical commit.
+- 2 January 2027, `2b20d87c` to `29ebb675` (a release candidate, migrations 0109 to 0119):
+  `infra/neon/01-app-roles.sql`, then the migrations; no earlier table changed its row count.
+
+In both, only the API, the relay, the worker and the web were restarted. **Not proven:** stopping
+and starting Keycloak with a new image, the maintenance page, restoring from the backup, client
+migrations, the Helm chart and a hosted database.
