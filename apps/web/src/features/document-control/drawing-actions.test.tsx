@@ -2,14 +2,16 @@ import {
   createRevisionRoute,
   getDrawingOptionsRoute,
   getDrawingRoute,
+  MAX_ISSUE_RECIPIENTS,
   listAttachmentsRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
+  issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -91,6 +93,10 @@ function fakeServer(
         return shareFailure
           ? Promise.reject(refusal(422, shareFailure, route.operationId))
           : ok(wip);
+      case issueRevisionRoute.operationId:
+        return shareFailure
+          ? Promise.reject(refusal(422, shareFailure, route.operationId))
+          : ok(revision());
       case publishRevisionRoute.operationId:
       case createRevisionRoute.operationId:
         return ok(wip, 201);
@@ -332,5 +338,76 @@ describe('a file the virus check refused', () => {
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     expect(server.of(listAttachmentsRoute)).toHaveLength(0);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a published drawing some companies were not given', () => {
+  const LATE = { organisationId: '0190c7a1-0000-7000-8000-00000000cc02', name: 'Late Joiner' };
+  const missing = own({ currentRevisionMissing: [LATE] });
+
+  it('is said to its originator, who gives it to the companies they choose', async () => {
+    const server = fakeServer(missing);
+    await open(server);
+
+    expect(
+      await screen.findByText(/has not been given to every company/, {}, { timeout: 5000 }),
+    ).toHaveTextContent('C02');
+    await userEvent.click(await button('Give it to them'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('at least one company');
+    expect(server.of(issueRevisionRoute)).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Late Joiner' }));
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.of(issueRevisionRoute)).toMatchObject([
+      {
+        params: { revisionId: missing.currentRevision?.id },
+        body: { recipientOrgIds: [LATE.organisationId] },
+      },
+    ]);
+    // The drawing is read again, which is what takes the notice away.
+    expect(server.of(getDrawingRoute).length).toBeGreaterThan(1);
+  });
+
+  it('keeps the dialog and says why when the server refuses', async () => {
+    await open(fakeServer(missing, 'DRAWING_RECIPIENT_NOT_ACTIVE'));
+    await userEvent.click(await button('Give it to them'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Late Joiner' }));
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Give' }));
+
+    expect(await within(dialog).findByText('The drawing was not given')).toBeInTheDocument();
+  });
+
+  it('lets no more be chosen than one request takes', async () => {
+    const many = Array.from({ length: MAX_ISSUE_RECIPIENTS + 1 }, (_, n) => ({
+      organisationId: `0190c7a1-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,
+      name: `Company ${String(n)}`,
+    }));
+    await open(fakeServer(own({ currentRevisionMissing: many })));
+    await userEvent.click(await button('Give it to them'));
+    const boxes = within(screen.getByRole('dialog')).getAllByRole('checkbox');
+
+    for (const box of boxes.slice(0, MAX_ISSUE_RECIPIENTS)) fireEvent.click(box);
+
+    expect(boxes[MAX_ISSUE_RECIPIENTS]).toBeDisabled();
+    expect(boxes[0]).toBeEnabled();
+  });
+
+  it('offers nothing to a person who may not publish, and says nothing when all hold it', async () => {
+    await open(fakeServer(missing), ['drawing:view', 'drawing:create']);
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    expect(screen.queryByText(/has not been given to every company/)).toBeNull();
+    cleanup();
+
+    await open(fakeServer(own()));
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    expect(screen.queryByText(/has not been given to every company/)).toBeNull();
   });
 });

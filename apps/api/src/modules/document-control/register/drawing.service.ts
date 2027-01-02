@@ -203,9 +203,31 @@ export class DrawingService {
         // Under row security a current revision the company was not given reads as none.
         publishedRevisionWithheld:
           drawing.drawing.currentPublishedRevisionId !== null && drawing.current === null,
+        currentRevisionMissing: await this.companiesWithoutCurrent(tx, caller, drawing),
         revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
       };
     });
+  }
+
+  /**
+   * Who could be given the current revision and holds none of it: for the originator alone, who
+   * sees every grant on its record and decides whom to give it to (RULINGS, late companies).
+   */
+  private async companiesWithoutCurrent(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    { drawing }: DrawingRecord,
+  ) {
+    const current = drawing.currentPublishedRevisionId;
+    if (current === null || drawing.ownerOrgId !== caller.orgId || drawing.status === 'void') {
+      return [];
+    }
+    const active = await repository.companiesWithLogin(tx, caller.projectId, ['active']);
+    const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, current);
+    return repository.companyNames(
+      tx,
+      active.filter((id) => id !== caller.orgId && !held.includes(id)),
+    );
   }
 
   /**
