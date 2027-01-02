@@ -102,6 +102,7 @@
   },
   "nobody": "لا يوجد",
   "correctedOn": "صُحّح في {{day}}",
+  "noReviewer": "لم يُعيَّن مُراجع",
   "noDate": "بلا تاريخ",
   "notYetKnown": "تُحدَّد عند الطلب",
   "notCertified": "غير موقّعة",

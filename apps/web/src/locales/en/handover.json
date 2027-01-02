@@ -98,6 +98,7 @@
   },
   "nobody": "None",
   "correctedOn": "Corrected on {{day}}",
+  "noReviewer": "No reviewer is appointed",
   "noDate": "No date",
   "notYetKnown": "Fixed when it is requested",
   "notCertified": "Not signed",

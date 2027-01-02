@@ -240,13 +240,14 @@
     "CLOSEOUT_ITEMS_OPEN": "Required items of the close-out package are still open.",
     "MANDATORY_APPROVAL_MISSING": "A required authority approval is missing.",
     "AUTHORITY_OUTPUTS_UNVERIFIED": "The authority approvals are neither verified nor stated by the employer.",
-    "TOC_NO_DECIDER": "The main contract needs an Engineer and names none.",
+    "TOC_NO_DECIDER": "Nobody can take the next step. Who recommends does not also certify, so a second person is needed.",
     "TOC_ISSUER_NOT_RESOLVED": "Who certifies cannot be told from the main contract. Record it first.",
     "TOC_SCOPE_OVERLAP": "Another certificate for these works is open or certified.",
     "TOC_NOT_EDITABLE": "This certificate can no longer be changed.",
     "TOC_NOT_WITHDRAWABLE": "The certificate cannot be withdrawn as it stands.",
     "TOC_COMPLETION_DATE_INVALID": "The date of completion must not be in the future, nor before the first record of the project: no start date is recorded.",
-    "HANDOVER_ATTESTATION_EXISTS": "This statement already stands."
+    "HANDOVER_ATTESTATION_EXISTS": "This statement already stands.",
+    "HANDOVER_ATTESTATION_FINAL": "The works are taken over, so the attestation stands. Add an outstanding item for an error found."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

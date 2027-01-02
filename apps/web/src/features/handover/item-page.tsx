@@ -84,7 +84,10 @@ function Record({ item }: { readonly item: CloseoutItemDetail }) {
           [t('field.category'), t(`category.${item.category}`)],
           [t('field.provider'), companyName(item.provider)],
           [t('field.namedCompany'), named(item.namedCompany)],
-          [t('field.reviewer'), named(item.reviewer)],
+          [
+            t('field.reviewer'),
+            item.reviewer === null ? t('noReviewer') : companyName(item.reviewer),
+          ],
           [t('field.dueOn'), item.dueOn === null ? t('noDate') : day(item.dueOn)],
           [t('field.required'), t(item.required ? 'required' : 'optional')],
           [t('field.system'), item.systemLabel ?? t('nobody')],
