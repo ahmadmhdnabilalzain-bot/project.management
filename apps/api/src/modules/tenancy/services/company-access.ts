@@ -113,7 +113,7 @@ export async function recordAccessChange(
 }
 
 /**
- * Ends a membership, with the person's seats through the company and their staff roles in it.
+ * Ends a membership, with the person's seats through the company and their roles in it.
  * With no company left the person leaves the installation, login included.
  */
 export async function endMember(
@@ -139,7 +139,7 @@ export async function endMember(
     });
   }
   const context = { tenantId: actor.tenantId, actorUserId: actor.userId };
-  await staffRoles.removeOfMembership(tx, context, membershipId, userId);
+  await staffRoles.removeAllOfMembership(tx, context, membershipId, userId);
   await people.endMembership(tx, membershipId, actor.userId);
   if (!(await people.isMemberElsewhere(tx, userId, companyId))) {
     const current = await users.findUserById(tx, userId);

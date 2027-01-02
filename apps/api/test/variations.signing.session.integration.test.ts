@@ -92,9 +92,11 @@ describe('approval with the product’s own signing', () => {
     const step = await offered(who.director, sent.id);
     const bare = await send(who.director, step, 'approved');
     expect(bare.json(), bare.body).toMatchObject({ code: 'SIGNATURE_REQUIRED' });
-    // Refused, by whichever part of signing this harness has: it holds no seal key.
+    // This harness holds no seal key, so signing stops before it reads the signature. The refusal
+    // of a forged one is tested with the verifier, in variations.approval.session.
     const forged = await send(who.director, step, 'approved', { signature: SIGNATURE });
-    expect(forged.statusCode, forged.body).toBeGreaterThanOrEqual(400);
+    expect(forged.statusCode, forged.body).toBe(503);
+    expect(forged.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
     expect(await statusOf(sent.id)).toBe('awaiting_owner');
     await run(`delete from contract_approval_policies where contract_id = $1`, [contractId]);
   });

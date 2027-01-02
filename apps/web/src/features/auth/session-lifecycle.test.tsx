@@ -208,10 +208,10 @@ describe('screens before the app', () => {
       .spyOn(window.performance, 'getEntriesByType')
       .mockReturnValue([{ type: 'back_forward' } as unknown as PerformanceEntry]);
 
-    const { assign } = await renderApp({ user: null });
+    const { router } = await renderApp({ user: null });
 
     await waitFor(() => {
-      expect(assign).toHaveBeenCalledWith(expect.stringContaining('/auth/login'));
+      expect(router.state.location.pathname).toBe('/sign-in');
     });
     expect(screen.queryByRole('heading', { name: /Sign-in failed/ })).not.toBeInTheDocument();
     entries.mockRestore();

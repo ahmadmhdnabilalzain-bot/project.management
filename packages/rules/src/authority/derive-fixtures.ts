@@ -14,6 +14,8 @@ export const PIN = {
 };
 export const TODAY = '2026-12-07';
 
+export const SOURCE = { title: 'A source', url: 'https://example.ae/rule', verified: false };
+
 export const testRule = (
   slug: string,
   overrides: Partial<RequirementEntryV1> = {},
@@ -21,6 +23,7 @@ export const testRule = (
   slug,
   entry: validEntry(overrides),
   pin: PIN,
+  source: SOURCE,
 });
 
 export const deriveInput = (overrides: Partial<DeriveInput> = {}): DeriveInput => ({
@@ -49,6 +52,9 @@ export const storedRow = (
   obtainedByPartyType: 'lead_consultant',
   obtainedByOrgId: null,
   obtainedByReason: null,
+  source: SOURCE,
+  // As `validEntry` allows, so a stored row is a current copy unless a test says otherwise.
+  obtainedByAllowed: validEntry({}).obtainedBy.allowed,
   ...overrides,
 });
 
@@ -69,12 +75,18 @@ export function applyChanges(
           applicability: row.applicability,
           obtainedByPartyType: row.obtainedByPartyType,
           obtainedByOrgId: row.obtainedByOrgId,
+          source: row.source,
+          obtainedByAllowed: row.obtainedByAllowed,
         }),
       );
       continue;
     }
     const row = rows.get(change.requirementKey);
     if (row === undefined) throw new Error('The plan names a row that does not exist.');
+    if (change.kind === 'recopy') {
+      const { source, obtainedByAllowed } = change;
+      rows.set(row.requirementKey, { ...row, source, obtainedByAllowed });
+    }
     if (change.kind === 'update') {
       rows.set(row.requirementKey, {
         ...row,
