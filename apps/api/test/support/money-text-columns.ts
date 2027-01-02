@@ -51,6 +51,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_waiver.reason': {
     guardedBy: 'CloseoutExceptionService.requestWaiver: MoneyGuard.checkAll',
   },
+  'handover_package_issue_items.file_sha256': { notFreeText: '64 hex characters (CHECK)' },
+  'handover_package_issues.manifest_sha256': { notFreeText: '64 hex characters (CHECK)' },
+  'handover_package_issues.ref': { notFreeText: 'issued by NumberingService' },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
@@ -111,6 +114,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'progress_verification.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'attachments.declared_content_type': { notFreeText: 'one of the configured allowed types' },
   'attachments.original_filename': { guardedBy: 'createUploadSchema.filename (moneyFreeText)' },
+  'attachments.sha256': { notFreeText: '64 hex characters (CHECK), set by the server' },
   'attachments.refusal_reason': { notFreeText: 'set by the scan, from a fixed list' },
   'attachments.record_type': { notFreeText: 'a registered record type key' },
   'attachments.status': { notFreeText: 'set by the status machine' },

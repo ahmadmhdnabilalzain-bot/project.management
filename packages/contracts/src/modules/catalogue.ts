@@ -128,7 +128,13 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['closeout', 'toc'],
-    recordTypes: ['closeout_item', 'closeout_waiver', 'closeout_due_request', 'toc'],
+    recordTypes: [
+      'closeout_item',
+      'closeout_waiver',
+      'closeout_due_request',
+      'toc',
+      'handover_package_issue',
+    ],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
