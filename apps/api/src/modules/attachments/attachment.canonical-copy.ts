@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { requestCanonicalCopy } from '../../platform/documents/jobs/request-canonical-copy.js';
+import { requestDocumentText } from '../../platform/documents/jobs/request-document-text.js';
+import { textSourceTypeOf } from '../../platform/documents/text/index.js';
 import {
   DXF_CONTENT_TYPE,
   requestDrawingConversion,
@@ -41,7 +43,12 @@ export class CanonicalCopyOnClean {
         ? requestCanonicalCopy
         : type === DXF_CONTENT_TYPE && wants?.drawingConversion === true && this.converts
           ? requestDrawingConversion
-          : undefined;
+          : // An Office file is read as it is; a PDF is read from its canonical copy.
+            type !== 'application/pdf' &&
+              textSourceTypeOf(type) !== undefined &&
+              wants?.canonicalCopy === true
+            ? requestDocumentText
+            : undefined;
     if (request === undefined || protectedFor === undefined) {
       return undefined;
     }
