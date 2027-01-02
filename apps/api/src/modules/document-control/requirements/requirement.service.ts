@@ -3,6 +3,7 @@ import {
   type IssueRequirement,
   requirementBodySchema,
   type RequirementDraft,
+  type RequirementDrafts,
   type RequirementImport,
   type RequirementRevision,
   type RequirementSystems,
@@ -25,7 +26,7 @@ import {
   systemTaken,
   unknownSpecSection,
 } from './requirement.errors.js';
-import { toDraft, toRevision } from './requirement.mapper.js';
+import { toDraft, toDraftSummary, toRevision } from './requirement.mapper.js';
 import * as repository from './requirement.repository.js';
 import type { StoredDraft } from './requirement.repository.js';
 
@@ -71,6 +72,12 @@ export class RequirementService {
       if (draft === undefined) throw requirementNotFound();
       return toDraft(draft);
     });
+  }
+
+  listDrafts(target: RequirementCaller): Promise<RequirementDrafts> {
+    return this.scoped(target, async (tx) => ({
+      data: (await repository.openDrafts(tx, target.projectId)).map(toDraftSummary),
+    }));
   }
 
   /**

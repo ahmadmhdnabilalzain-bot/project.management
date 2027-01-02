@@ -49,6 +49,15 @@ export async function lockDraft(
   return row;
 }
 
+/** Row security keeps these to the caller's company. */
+export async function openDrafts(tx: TenantTransaction, projectId: string): Promise<StoredDraft[]> {
+  return tx
+    .select()
+    .from(requirementDrafts)
+    .where(eq(requirementDrafts.projectId, projectId))
+    .orderBy(asc(requirementDrafts.systemCode));
+}
+
 export async function insertDraft(
   tx: TenantTransaction,
   row: typeof requirementDrafts.$inferInsert,

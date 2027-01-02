@@ -3,6 +3,7 @@ import {
   type ProblemDetails,
   type RequirementBody,
   type RequirementDraft,
+  type RequirementDrafts,
   type RequirementRevision,
   type RequirementSystems,
 } from '@pm/contracts';
@@ -171,6 +172,44 @@ describe('a draft', () => {
     expect(priced.statusCode, priced.body).toBe(422);
     expect(codeOf(priced)).toBe('MONEY_IN_TEXT');
   });
+});
+
+describe('the list of open drafts', () => {
+  const list = async (who: Person) => {
+    const response = await call(who, 'GET', '/requirement-drafts');
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<RequirementDrafts>().data;
+  };
+
+  it('names the company’s own drafts by system code, until each is issued', async () => {
+    await save('librarian', 'LIST-2');
+    await save('designLead', 'LIST-1');
+    await save('mepLead', 'LIST-3');
+
+    const ours = (await list('designLead')).filter((row) => row.systemCode.startsWith('LIST-'));
+
+    expect(ours.map((row) => row.systemCode)).toEqual(['LIST-1', 'LIST-2']);
+    expect(ours[0]).toMatchObject({
+      nameEn: header.nameEn,
+      nameAr: header.nameAr,
+      disciplineCode: 'ELE',
+      clauses: BODY.clauses.length,
+      makers: BODY.makers.length,
+      rowVersion: 1,
+    });
+    const theirs = (await list('mepLead')).map((row) => row.systemCode);
+    expect(theirs).toContain('LIST-3');
+    expect(theirs).not.toContain('LIST-1');
+    await issue('designLead', 'LIST-1');
+    expect((await list('designLead')).map((row) => row.systemCode)).not.toContain('LIST-1');
+  });
+
+  it.each(['engineer', 'manager', 'developer', 'resident', 'outsider', 'stranger'] as const)(
+    'is not for the %s',
+    async (who) => {
+      expect((await call(who, 'GET', '/requirement-drafts')).statusCode).toBe(403);
+    },
+  );
 });
 
 describe('the load of the two files', () => {

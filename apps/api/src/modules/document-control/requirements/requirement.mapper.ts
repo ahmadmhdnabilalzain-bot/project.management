@@ -1,4 +1,4 @@
-import type { RequirementDraft, RequirementRevision } from '@pm/contracts';
+import type { RequirementDraft, RequirementDrafts, RequirementRevision } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { differenceBetween } from './domain/revision-content.js';
 import * as repository from './requirement.repository.js';
@@ -12,6 +12,17 @@ export const toDraft = (row: StoredDraft): RequirementDraft => ({
   specSectionId: row.specSectionId,
   body: row.body,
   rowVersion: row.rowVersion,
+});
+
+export const toDraftSummary = (row: StoredDraft): RequirementDrafts['data'][number] => ({
+  systemCode: row.systemCode,
+  nameEn: row.nameEn,
+  nameAr: row.nameAr,
+  disciplineCode: row.disciplineCode,
+  clauses: row.body.clauses.length,
+  makers: row.body.makers.length,
+  rowVersion: row.rowVersion,
+  updatedAt: row.updatedAt.toISOString(),
 });
 
 /** One issued revision, with what changed against the one before it. */
