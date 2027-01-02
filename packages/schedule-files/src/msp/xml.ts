@@ -84,35 +84,6 @@ export const escape = (value: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/[^ -~]/gu, (character) => `&#x${(character.codePointAt(0) ?? 32).toString(16)};`);
 
-/**
- * `element` with its child `name` holding `value`. A child it did not have is put before the first
- * child that `order` lists after it. `value` is XML already.
- */
-export function setChild(
-  element: string,
-  name: string,
-  value: string,
-  order: readonly string[] = [],
-): string {
-  const parsed = spans(element);
-  const child = find(parsed, name);
-  const written = `<${name}>${value}</${name}>`;
-  if (child !== undefined) {
-    if (child.selfClosing) return splice(element, child.start, child.end, written);
-    return splice(element, child.innerStart, child.innerEnd, value);
-  }
-  if (parsed.selfClosing) {
-    const opened = element.slice(0, parsed.end).replace(/\s*\/>$/, '>');
-    return `${opened}${written}</${parsed.name}>`;
-  }
-  const after = new Set(order.slice(order.indexOf(name) + 1));
-  const next = order.includes(name)
-    ? parsed.children.find((other) => after.has(other.name))
-    : undefined;
-  const at = next?.start ?? parsed.innerEnd;
-  return splice(element, at, at, written);
-}
-
 export interface Change {
   readonly from: number;
   readonly to: number;
@@ -130,4 +101,51 @@ export function splices(text: string, changes: readonly Change[]): string {
   }
   out.push(text.slice(at));
   return out.join('');
+}
+
+/** `span` of `text` holding `inner` in place of what it held. */
+export const innerChange = (span: Span, inner: string): Change =>
+  span.selfClosing
+    ? { from: span.start, to: span.end, insert: `<${span.name}>${inner}</${span.name}>` }
+    : { from: span.innerStart, to: span.innerEnd, insert: inner };
+
+/**
+ * What gives `parent` a child `name` holding `value`, which is XML already. A child it did not have
+ * is put before the first child that `order` lists after it. A self-closing parent cannot be given
+ * one this way.
+ */
+export function childChange(
+  parent: Span,
+  name: string,
+  value: string,
+  order: readonly string[] = [],
+): Change {
+  const written = `<${name}>${value}</${name}>`;
+  const child = find(parent, name);
+  if (child !== undefined) {
+    return child.selfClosing
+      ? { from: child.start, to: child.end, insert: written }
+      : innerChange(child, value);
+  }
+  const after = new Set(order.slice(order.indexOf(name) + 1));
+  const next = order.includes(name)
+    ? parent.children.find((other) => after.has(other.name))
+    : undefined;
+  const at = next?.start ?? parent.innerEnd;
+  return { from: at, to: at, insert: written };
+}
+
+/** `element` with its child `name` holding `value`. */
+export function setChild(
+  element: string,
+  name: string,
+  value: string,
+  order: readonly string[] = [],
+): string {
+  const parsed = spans(element);
+  if (parsed.selfClosing) {
+    const opened = element.slice(0, parsed.end).replace(/\s*\/>$/, '>');
+    return `${opened}<${name}>${value}</${name}></${parsed.name}>`;
+  }
+  return splices(element, [childChange(parsed, name, value, order)]);
 }
