@@ -412,6 +412,7 @@ The assistant publishes **no integration event** in R1. One event is requested s
 
 - **Demo profile:** the assistant is on, with synthetic data only, the fake adapter by default, real calls only with the explicit flag and under the global daily cap, and never for anonymous visitors (ADR-0008 A1 D8, A2 E8). The persona entry of `docs/design/demo-persona-entry.md` is anonymous, so it always gets the fake adapter. The fake adapter answers from a scripted table keyed on question patterns for the golden questions, so a sales demo is repeatable.
 - **Production:** commercial tenants and projects default on; government tenants are off and locked (L-055 k). The processing statement of ADR-0008 A2.5 is shown to the tenant admin.
+- **Condition before a real model (binding):** no installation is given a real model before the removal of personal data (`model/find-personal-data.ts` and the rules it runs) has had a security review of its own, by a person or a reviewer who did not write it. It removes by shape and by known names, so it is never complete, and the review decides what that leaves acceptable. Until then the adapter stays off: no model configuration is set, and the processing profile stays `uae_only`.
 
 ## 8. The widget
 
