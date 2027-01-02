@@ -1,11 +1,13 @@
 /** Seats of channel members: a move to another company, and changes that happen at the same time. */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
 import {
   call,
   database,
   fixture,
   idOf,
+  OTHER_PROJECT,
   people,
   post,
   PROJECT,
@@ -214,8 +216,10 @@ describe('the list of a company that was away for a while', () => {
     const older = await channelOf(resident, away);
     const newer = await channelOf(resident, away);
     await say(resident, older, 'before they left');
+    await say(resident, newer, 'on top when they left');
     const seen = (await call(away, 'GET', '/conversations')).json<Listed>().items;
-    expect(seen.map((one) => one.id)).toEqual([older, newer]);
+    // The one whose hidden message comes next is below, so that a moved order shows.
+    expect(seen.map((one) => one.id)).toEqual([newer, older]);
 
     const left = await call(resident, 'DELETE', `/channels/${older}/members/${away.person.userId}`);
     expect(left.statusCode, left.body).toBe(204);
@@ -226,6 +230,25 @@ describe('the list of a company that was away for a while', () => {
     expect(after.map((one) => [one.id, one.lastMessageAt])).toEqual(
       seen.map((one) => [one.id, one.lastMessageAt]),
     );
+  });
+});
+
+describe('the seats of a person, as ending a membership reads them', () => {
+  it('come in the order of their projects, whichever was taken first', async () => {
+    // One order for the locks of all of them, for everybody who ends a membership.
+    const [first, second] = [PROJECT, OTHER_PROJECT].sort();
+    const person = await people.seat(second!);
+    await people.alsoSeat(person, first!);
+
+    const seats = await database.withTenant(TENANT, async (tx) => {
+      // An index would give this order by itself; read the table as it was written instead.
+      await tx.execute(sql`set local enable_indexscan = off`);
+      await tx.execute(sql`set local enable_indexonlyscan = off`);
+      await tx.execute(sql`set local enable_bitmapscan = off`);
+      return new CompanyPeopleRepository().seatsOf(tx, person.userId, person.organisationId);
+    });
+
+    expect(seats.map((seat) => seat.projectId)).toEqual([first, second]);
   });
 });
 
