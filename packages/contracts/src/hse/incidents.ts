@@ -71,7 +71,10 @@ export const incidentDetailSchema = incidentSummarySchema.extend({
   potentialSeverity: z.enum(POTENTIAL_SEVERITIES).nullable(),
   reportedAt: instant,
   reportedBy: z.uuid().nullable(),
-  /** To another company than the reporting one: the cases of its own employees only. */
+  /**
+   * Every case to the reporting company and to who works on the incident; to anybody else, the
+   * cases of its own employees only.
+   */
   cases: z.array(
     z.object({
       id: z.uuid(),
