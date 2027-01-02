@@ -9,6 +9,7 @@ import {
   type SubmittalState,
   stateAfterEngine,
   workMayProceed,
+  approvalStands,
 } from './submittal-state.js';
 
 const at = (state: SubmittalState, more: Partial<SubmittalPosition> = {}): SubmittalPosition => ({
@@ -145,5 +146,20 @@ describe('rules of a review', () => {
     expect(commentRequired('approved')).toBe(false);
     expect(commentRequired('approved_with_comments')).toBe(true);
     expect(commentRequired('for_information')).toBe(false);
+  });
+});
+
+describe('whether the approval of a revised submittal stands', () => {
+  it.each([
+    [['approved'], true],
+    [['draft', 'approved_with_comments'], true],
+    [['returned', 'approved'], true],
+    [['in_review', 'returned', 'approved'], true],
+    [['rejected', 'approved'], false],
+    [['draft', 'rejected', 'approved'], false],
+    [['approved', 'rejected'], true],
+    [['draft'], false],
+  ] as const)('%j: %s', (states, stands) => {
+    expect(approvalStands(states)).toBe(stands);
   });
 });
