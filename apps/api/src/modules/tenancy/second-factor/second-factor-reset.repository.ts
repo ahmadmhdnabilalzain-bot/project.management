@@ -47,11 +47,26 @@ export class SecondFactorResetRepository {
     return row;
   }
 
-  async markRemovalStarted(tx: TenantTransaction, id: string): Promise<void> {
-    await tx
+  /**
+   * Notes which factors this reset removes, and that one may be gone, before any is. The first
+   * note stands: the answer is what it holds, whatever a later try found.
+   */
+  async chooseRemoval(
+    tx: TenantTransaction,
+    id: string,
+    found: readonly string[],
+  ): Promise<readonly string[]> {
+    const noted = sql`coalesce(${secondFactorResets.removalFactorIds}, ${sql.param([...found])}::text[])`;
+    const [row] = await tx
       .update(secondFactorResets)
-      .set({ removalStarted: true })
-      .where(eq(secondFactorResets.id, id));
+      .set({
+        removalFactorIds: noted,
+        removalStarted: sql`${secondFactorResets.removalStarted} or cardinality(${noted}) > 0`,
+      })
+      .where(eq(secondFactorResets.id, id))
+      .returning({ chosen: secondFactorResets.removalFactorIds });
+    if (row?.chosen == null) throw new Error(`Second factor reset ${id} is not there.`);
+    return row.chosen;
   }
 
   /** The person, and the company through which their reset was asked for. */

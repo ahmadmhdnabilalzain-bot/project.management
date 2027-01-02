@@ -68,7 +68,7 @@ export function keycloakFactorAdmin(
 
   return {
     issuer: config.issuer,
-    async resetSecondFactor(subject, signal, beforeRemoving) {
+    async resetSecondFactor(subject, signal, chooseRemoval) {
       const headers = { authorization: `Bearer ${await token(signal)}` };
       const user = `${config.url}/admin/realms/${realm}/users/${encodeURIComponent(subject)}`;
       const listed = await request(`${user}/credentials`, { signal, headers });
@@ -78,8 +78,9 @@ export function keycloakFactorAdmin(
       const factors = (await read(check(listed), credentialsSchema)).filter((credential) =>
         SECOND_FACTOR_TYPES.includes(credential.type),
       );
-      if (factors.length > 0) await beforeRemoving();
-      for (const { id } of factors) {
+      // Asked even when there is none: an empty choice is kept too, and stays empty.
+      const chosen = await chooseRemoval(factors.map((factor) => factor.id));
+      for (const id of chosen) {
         const removed = await request(`${user}/credentials/${encodeURIComponent(id)}`, {
           method: 'DELETE',
           signal,
