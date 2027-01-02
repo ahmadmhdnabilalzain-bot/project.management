@@ -8,7 +8,7 @@ import { TRANSMITTAL_RECORD_TYPE } from '../transmittals/transmittal.schema.js';
 export interface PackOfHandOver {
   readonly projectId: string;
   readonly transmittalId: string;
-  readonly ref: string;
+  readonly transmittalRef: string;
   readonly orgId: string;
   readonly userId: string;
   readonly files: readonly {
@@ -28,7 +28,7 @@ export async function requestSendPack(
     (a, b) => Number(a.kind === 'stamped') - Number(b.kind === 'stamped'),
   );
   const data: SendPackData = {
-    ref: pack.ref,
+    transmittalRef: pack.transmittalRef,
     files: ordered.map(({ attachmentId, sha256 }) => ({ attachmentId, sha256 })),
   };
   await requestDocumentRender(tx, outbox, {
@@ -42,7 +42,7 @@ export async function requestSendPack(
     userId: pack.userId,
     // The sheet it starts with is English, as projects hold no document language yet.
     locale: 'en',
-    theme: { organisation: pack.ref },
+    theme: { organisation: pack.transmittalRef },
     data,
   });
 }

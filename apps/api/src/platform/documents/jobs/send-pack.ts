@@ -34,7 +34,7 @@ const LIMITS = {
 
 export const sendPackSchema = z.strictObject({
   /** The transmittal's number, by which the file is named. */
-  ref: z.string().min(1).max(100),
+  transmittalRef: z.string().min(1).max(100),
   /** The documents handed over, in the order they are printed. */
   files: z
     .array(z.strictObject({ attachmentId: z.uuid(), sha256: z.string().regex(/^[0-9a-f]{64}$/) }))
@@ -110,7 +110,7 @@ export async function preparePack(
   if (files.reduce((total, file) => total + file.sizeBytes, 0) > LIMITS.maxTotalBytes) {
     throw refuse('TOO_LARGE');
   }
-  return { filename: `${parsed.data.ref} (pack).pdf`, files };
+  return { filename: `${parsed.data.transmittalRef} (pack).pdf`, files };
 }
 
 /** Reads the files, checks their bytes and joins them. */

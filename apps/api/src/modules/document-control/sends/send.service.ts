@@ -402,12 +402,13 @@ export class SubcontractorSends {
       files,
       method: 'hand',
     });
-    const ref = await this.deps.repository.transmittalRefOf(tx, transmittalId);
-    if (ref === null) throw new Error(`Transmittal ${transmittalId} was issued without a number.`);
+    const transmittalRef = await this.deps.repository.transmittalRefOf(tx, transmittalId);
+    if (transmittalRef === null)
+      throw new Error(`Transmittal ${transmittalId} was issued without a number.`);
     await requestSendPack(tx, this.deps.outbox, {
       projectId,
       transmittalId,
-      ref,
+      transmittalRef,
       orgId: principal.orgId,
       userId: principal.userId,
       files,
