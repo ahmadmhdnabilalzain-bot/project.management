@@ -61,7 +61,6 @@
     "internalHint": "Only your company reads this."
   },
   "amountRefused": "Amounts cannot be written here: a contractor and the client side or a consultant would read them. Put the price on the payment claim or the variation of the contract.",
-  "amountRefused": "Amounts cannot be written here: a contractor and the client side or a consultant would read them. Put the price on the payment claim or the variation of the contract.",
   "unavailable": "This conversation is not available to you.",
   "messageActions": "Message actions, {{time}}",
   "actionsFor": "Actions for {{name}}",

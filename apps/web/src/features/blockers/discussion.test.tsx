@@ -58,11 +58,12 @@ interface Server {
   readonly shared?: readonly ChatThreadMessage[];
   readonly internal?: readonly ChatThreadMessage[];
   readonly refusePost?: boolean;
+  readonly records?: ReturnType<typeof blocker>[];
 }
 
-function fakeServer({ shared = [], internal = [], refusePost = false }: Server = {}) {
+function fakeServer({ shared = [], internal = [], refusePost = false, records }: Server = {}) {
   const held = { shared: [...shared], internal: [...internal] };
-  const blockers = fakeBlockers();
+  const blockers = fakeBlockers(records ? { records } : {});
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown, status = HTTP_OK) => Promise.resolve({ status, data });
     const scope = options.params?.['scope'] as ChatThread['scope'];
@@ -198,6 +199,41 @@ describe('the discussion of a blocker', () => {
 
     expect(box()).toHaveValue('half a thought');
     expect(card.getByText('AED 500')).toBeVisible();
+  });
+
+  it('does not carry unsent text from one blocker to the box of another', async () => {
+    const other = blocker({ id: '0190c7a1-0000-7000-8000-00000000b002', ref: 'MT1-BLK-0002' });
+    const { router } = await open({ records: [blocker(), other] });
+    const box = async () => within(await panel()).findByRole('textbox', { name: 'Message' });
+    const go = async (to: { id: string; ref: string }) => {
+      await router.navigate({
+        to: '/projects/$projectId/blockers/$blockerId',
+        params: { projectId: TEST_PROJECT.projectId, blockerId: to.id },
+      });
+      await screen.findAllByText(to.ref, { exact: false });
+    };
+    // Both pages are read once, so that going between them builds nothing anew.
+    await box();
+    await go(other);
+    await box();
+    await go(blocker());
+
+    await userEvent.type(await box(), 'For the first blocker only');
+    await go(other);
+
+    expect(await box()).toHaveValue('');
+    await go(blocker());
+    expect(await box()).toHaveValue('For the first blocker only');
+  });
+
+  it('shows no count on the open thread, and marks nothing read where nothing is unread', async () => {
+    const { sent } = await open();
+    const card = within(await panel());
+
+    expect(await card.findByRole('button', { name: 'Everyone' })).toBeVisible();
+    await vi.waitFor(() => { card.getByText('No messages yet.', { exact: false }); });
+    expect(card.queryByText(/unread message/)).not.toBeInTheDocument();
+    expect(sent(markChatThreadReadRoute)).toEqual([]);
   });
 
   it('has no box for whoever may not write', async () => {

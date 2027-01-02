@@ -15,5 +15,6 @@ export function RecordDiscussionPanel(record: RecordRef & { readonly userId: str
   const can = useCan();
   if (!isEnabled('chat') || !CHAT_PERMISSIONS.view.some((permission) => can(permission)))
     return null;
-  return <Translated {...record} />;
+  // Made anew for each record: text not yet sent must never appear under another one.
+  return <Translated key={record.recordId} {...record} />;
 }
