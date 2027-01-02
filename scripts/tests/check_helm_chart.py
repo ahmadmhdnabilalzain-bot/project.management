@@ -1464,6 +1464,58 @@ class Rendered(unittest.TestCase):
         )
         self.assertNotIn("ingress", policies["migrate"]["spec"])
 
+    def test_identity_admin_gives_its_key_to_the_worker_only(self) -> None:
+        enabled = {
+            "identityAdmin": {
+                "enabled": True,
+                "clientSecretRef": {"name": "pm-identity-admin"},
+            },
+            "oidc": {"issuerUrl": "https://id.example.test:8443/auth/realms/pm"},
+        }
+
+        def env_of(objs: list[dict], component: str) -> dict[str, dict]:
+            (spec,) = [
+                spec
+                for label, spec in pod_specs(objs)
+                if label.startswith("Deployment/") and label.endswith(f"-{component}")
+            ]
+            return {item["name"]: item for item in spec["containers"][0]["env"]}
+
+        on = objects(render(enabled).stdout)
+        worker = env_of(on, "worker")
+        self.assertEqual(
+            worker["IDENTITY_ADMIN_URL"]["value"], "https://id.example.test:8443/auth"
+        )
+        self.assertEqual(
+            worker["IDENTITY_ADMIN_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"]["name"],
+            "pm-identity-admin",
+        )
+        api = env_of(on, "api")
+        self.assertIn("IDENTITY_ADMIN_CLIENT_ID", api)
+        self.assertNotIn("IDENTITY_ADMIN_CLIENT_SECRET", api)
+        self.assertNotIn("IDENTITY_ADMIN_CLIENT_ID", env_of(on, "relay"))
+        (policy,) = [
+            o
+            for o in on
+            if o["kind"] == "NetworkPolicy" and o["metadata"]["name"].endswith("-worker")
+        ]
+        ports = [p["port"] for rule in policy["spec"]["egress"] for p in rule["ports"]]
+        self.assertIn(8443, ports)
+
+        off = objects(render().stdout)
+        for component in ("api", "worker"):
+            names = env_of(off, component)
+            self.assertFalse([n for n in names if n.startswith("IDENTITY_ADMIN_")])
+
+    def test_identity_admin_absent_from_the_values_is_off(self) -> None:
+        # What `helm upgrade --reuse-values` gives for a release older than the block.
+        result = render(extra_args=["--set", "identityAdmin=null"])
+        self.assertNotIn("IDENTITY_ADMIN_", result.stdout)
+
+    def test_identity_admin_needs_the_name_of_its_key(self) -> None:
+        result = render({"identityAdmin": {"enabled": True}}, check=False)
+        self.assertNotEqual(result.returncode, 0)
+
     def test_the_api_service_is_never_published(self) -> None:
         for obj in self.objs:
             if obj["kind"] == "Ingress":

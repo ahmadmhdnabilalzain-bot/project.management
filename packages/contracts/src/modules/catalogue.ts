@@ -234,7 +234,7 @@ export const PRODUCT_MODULES = {
     ],
   },
   search: core('One search over every module; it reads only what those that are on give it.'),
-  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),
+  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature', 'stamp']),
   'staff-documents': {
     kind: 'switchable',
     requires: [],
