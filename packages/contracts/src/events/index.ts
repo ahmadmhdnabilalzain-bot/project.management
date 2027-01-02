@@ -13,6 +13,7 @@ import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+import { notificationMailRequestedV1 } from './notifications/notification-mail-requested.v1.js';
 import { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 import { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
@@ -82,6 +83,7 @@ export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+export { notificationMailRequestedV1 } from './notifications/notification-mail-requested.v1.js';
 export { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
 export { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
@@ -141,6 +143,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,
+  notificationMailRequestedV1,
   documentTextRequestedV1,
   documentOcrRequestedV1,
   participantActivatedV1,

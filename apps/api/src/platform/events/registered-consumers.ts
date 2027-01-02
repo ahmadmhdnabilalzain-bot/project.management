@@ -12,6 +12,10 @@ import { exportConsumers } from '../../modules/exports/register-consumers.js';
 import { progressConsumers } from '../../modules/progress/progress.consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
+import {
+  type DeferredNotificationMail,
+  deferredNotificationMail,
+} from '../../modules/platform/notifications/mail/mail-settings.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
 import { createTextReader } from '../documents/text/index.js';
@@ -34,13 +38,14 @@ export function registeredConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
   mail: DeferredMail = deferredMail(),
+  notificationMail: DeferredNotificationMail = deferredNotificationMail(),
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
   const turns = createTurns();
   const compositor = oneAtATime(createOverlayCompositor(), turns);
   const reader = createTextReader({ turns });
   return [
-    ...notificationConsumers(logger, switches, database),
+    ...notificationConsumers(logger, switches, database, notificationMail),
     ...exportConsumers(
       switches,
       database,

@@ -104,3 +104,34 @@ both, the database returns nothing.
 ```sh
 pnpm --filter @pm/api exec vitest run notification   # the row-security test needs Docker
 ```
+
+## Mail
+
+A notification also goes by mail when its class is mailed by default and its person did not turn
+the mail off. The two channels are separate (ADR-0015 D4): muting a class in the application does not
+stop its mail, and the other way round. `mail/` holds all of it.
+
+```text
+planner -> notification + notification_delivery + notification_mail.requested.v1   (one transaction)
+        -> notifications.mail: may they still see it? -> address from the identity provider -> SMTP
+```
+
+- Off unless `NOTIFICATION_MAIL_APP_URL` is set on the worker, with `MAIL_SMTP_HOST`,
+  `NOTIFICATION_MAIL_ISSUER`, `NOTIFICATION_MAIL_DIRECTORY_URL`, `NOTIFICATION_MAIL_CLIENT_ID` and
+  `NOTIFICATION_MAIL_CLIENT_SECRET`. A half-set group is logged as `MAIL_HALF_SET`.
+- The client needs a service account, the `realm-management` role `view-users`, and the built-in
+  default client scope `kc-admin-api`. Without the scope Keycloak 26.8.2 and later answers 401.
+  Nothing else: no browser flow.
+- While mail is off or half set, a waiting mail stays `queued` (`MAIL_NOT_CONFIGURED`) and asks again
+  every 15 minutes without spending an attempt. After a day it ends as `too_old`.
+- The mute is asked again when the mail leaves.
+- No address is stored. The delivery row holds ids only.
+- The mail names the kind of record, its reference, project and due date. Never its title.
+
+| Symptom                     | Look at                                                                     |
+| --------------------------- | --------------------------------------------------------------------------- |
+| Nothing is sent             | `notification_delivery` has no rows: mail is off. Log code `MAIL_HALF_SET`. |
+| `suppress_reason` is set    | `not_visible`, `too_old`, `muted`, `no_address`, `bad_link`: not an error.  |
+| `MAIL_DIRECTORY_REFUSED`    | The client's role or its `kc-admin-api` scope is missing (see above).       |
+| `MAIL_DIRECTORY_UNREADABLE` | The identity server answered in a form we do not know.                      |
+| `failure_code` is set       | `MAIL_*`. A retried one stays `queued` and ends in the dead letters.        |

@@ -2,6 +2,7 @@ import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { users } from '../../../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import type { NotificationLocale } from '../domain/notification-class.js';
+import { mutedRecipients } from './muted-recipients.js';
 import { notifications } from './notification.schema.js';
 
 export type NewNotification = typeof notifications.$inferInsert;
@@ -18,9 +19,6 @@ export async function activeUserLocales(
   return new Map(found.map(({ id, locale }) => [id, locale === 'ar' ? 'ar' : 'en']));
 }
 
-/** The most ids `notification_muted_recipients` accepts in one call. */
-const MUTED_BATCH = 1000;
-
 /** `<userId>:<class>` for every one of these classes a named user turned off in-app. */
 export async function mutedInApp(
   tx: TenantTransaction,
@@ -29,13 +27,8 @@ export async function mutedInApp(
 ): Promise<ReadonlySet<string>> {
   const muted = new Set<string>();
   for (const notificationClass of new Set(classes)) {
-    for (let start = 0; start < userIds.length; start += MUTED_BATCH) {
-      const ids = sql.param(userIds.slice(start, start + MUTED_BATCH));
-      const { rows } = await tx.execute<{ user_id: string }>(
-        sql`select user_id from notification_muted_recipients(${ids}::uuid[], ${notificationClass}, 'in_app') as muted(user_id)`,
-      );
-      rows.forEach((row) => muted.add(`${row.user_id}:${notificationClass}`));
-    }
+    const off = await mutedRecipients(tx, userIds, notificationClass, 'in_app');
+    off.forEach((userId) => muted.add(`${userId}:${notificationClass}`));
   }
   return muted;
 }

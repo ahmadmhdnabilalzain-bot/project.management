@@ -13,6 +13,8 @@ import {
   mutedInApp,
 } from '../persistence/planner.repository.js';
 import type { RecordDescribers } from '../ports.js';
+import { planMail, wantedInMail } from '../mail/mail-planning.js';
+import type { DeferredNotificationMail } from '../mail/mail-settings.js';
 import { type Candidate, candidatesOf, mergeByRecipient } from './candidates.js';
 import { EVENT_SCOPE_CLASSES } from '../../../../platform/events/consumers/event-scope.js';
 
@@ -32,6 +34,8 @@ export interface PlannerDependencies {
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   readonly logger: EventLogger;
   readonly metrics?: EventMetrics;
+  /** Left out, or unbound: nothing goes by mail. */
+  readonly mail?: Pick<DeferredNotificationMail, 'current'>;
 }
 
 type Suppression = 'inactive_recipient' | 'muted' | 'module_off' | 'no_describer' | 'authz_denied';
@@ -96,8 +100,53 @@ async function visibleCandidates(
   return visible;
 }
 
-async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): Promise<void> {
-  const { eventId, eventType, tenantId, projectId } = event.envelope;
+type PlannedEvent = HandlerContext['event']['envelope'];
+
+/** The fields a notification and its mail have in common. */
+const addressed = ({ eventId, tenantId, projectId }: PlannedEvent, candidate: Candidate) => ({
+  tenantId,
+  projectId,
+  ownerOrgId: candidate.recipient.organisationId,
+  recipientUserId: candidate.recipient.userId,
+  eventId,
+  class: candidate.type.class,
+  recordType: candidate.content.record.type,
+  recordId: candidate.content.record.id,
+});
+
+async function notifyInApp(
+  { metrics }: PlannerDependencies,
+  { tx, event }: HandlerContext,
+  candidates: readonly Candidate[],
+): Promise<void> {
+  for (const candidate of mergeByRecipient(candidates)) {
+    const { type, content, reasons } = candidate;
+    const inserted = await insertNotification(tx, {
+      ...addressed(event.envelope, candidate),
+      typeKey: type.typeKey,
+      urgency: type.urgency,
+      params: content.params,
+      reasons: [...reasons],
+      groupKey: `${content.record.type}:${content.record.id}`,
+    });
+    if (inserted) {
+      metrics?.increment(PLANNER_METRICS.planned, { type: type.typeKey, class: type.class });
+    }
+  }
+}
+
+async function notifyByMail(
+  { tx, event, emit }: HandlerContext,
+  candidates: readonly Candidate[],
+): Promise<void> {
+  for (const candidate of mergeByRecipient(await wantedInMail(tx, candidates))) {
+    await planMail({ tx, emit }, addressed(event.envelope, candidate));
+  }
+}
+
+async function plan(deps: PlannerDependencies, context: HandlerContext): Promise<void> {
+  const { tx, event } = context;
+  const { eventType, tenantId, projectId } = event.envelope;
   const candidates = await candidatesOf(deps.types.forEvent(eventType), tx, event);
   if (candidates.length === 0) {
     return;
@@ -109,37 +158,28 @@ async function plan(deps: PlannerDependencies, { tx, event }: HandlerContext): P
     userIds,
     candidates.map((candidate) => candidate.type.class),
   );
-  const suppressed = (reason: Suppression) =>
-    deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason });
-  const wanted = candidates.filter(({ type, recipient }) => {
-    const off =
-      !NOTIFICATION_CLASSES[type.class].inAppLocked &&
-      muted.has(`${recipient.userId}:${type.class}`);
-    if (off) suppressed('muted');
-    return !off;
-  });
+  const inApp = new Set(
+    candidates.filter(({ type, recipient }) => {
+      const off =
+        !NOTIFICATION_CLASSES[type.class].inAppLocked &&
+        muted.has(`${recipient.userId}:${type.class}`);
+      if (off) deps.metrics?.increment(PLANNER_METRICS.suppressed, { reason: 'muted' });
+      return !off;
+    }),
+  );
+  // The two channels are separate (ADR-0015 D4): a class muted here may still go by mail.
+  const mailOn = Boolean(deps.mail?.current());
+  const considered = mailOn ? candidates : [...inApp];
   // Visibility first, then the merge: a record the person may not see must not take with it
   // another one that they may see, nor lend it a reason.
-  const visible = await visibleCandidates(deps, wanted, { tenantId, projectId }, locales);
-  for (const { type, recipient, content, reasons } of mergeByRecipient(visible)) {
-    const inserted = await insertNotification(tx, {
-      tenantId,
-      projectId,
-      ownerOrgId: recipient.organisationId,
-      recipientUserId: recipient.userId,
-      eventId,
-      typeKey: type.typeKey,
-      class: type.class,
-      urgency: type.urgency,
-      recordType: content.record.type,
-      recordId: content.record.id,
-      params: content.params,
-      reasons: [...reasons],
-      groupKey: `${content.record.type}:${content.record.id}`,
-    });
-    if (inserted) {
-      deps.metrics?.increment(PLANNER_METRICS.planned, { type: type.typeKey, class: type.class });
-    }
+  const visible = await visibleCandidates(deps, considered, { tenantId, projectId }, locales);
+  await notifyInApp(
+    deps,
+    context,
+    visible.filter((candidate) => inApp.has(candidate)),
+  );
+  if (mailOn) {
+    await notifyByMail(context, visible);
   }
 }
 

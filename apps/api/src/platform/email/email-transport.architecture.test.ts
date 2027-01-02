@@ -13,7 +13,7 @@ const files = (folder: string): string[] =>
   });
 
 describe('who may send email', () => {
-  it('is only the send of documents and the worker that sets it up', () => {
+  it('is only the send of documents, notification mail and the worker that sets them up', () => {
     const importers = files(SOURCE)
       .filter((path) => !path.includes(join('platform', 'email')))
       .filter((path) =>
@@ -23,6 +23,7 @@ describe('who may send email', () => {
 
     expect(importers.sort()).toEqual([
       'modules/document-control/sends/send.consumer.ts',
+      'modules/platform/notifications/mail/mail-settings.ts',
       'processes/worker-process.ts',
     ]);
   });
