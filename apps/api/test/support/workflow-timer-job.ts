@@ -46,6 +46,7 @@ export const buildRegistry: BuildWorkflowRegistry = () => {
     recordType: 'submittal',
     module: harness.module,
     resolver: { resolve: () => Promise.resolve([]) },
+    templateKeys: [],
   });
   registry.assertComplete();
   return registry;
@@ -135,6 +136,7 @@ export function registryWithOff(...off: string[]): WorkflowRegistry {
       recordType,
       module: harness.module,
       resolver: { resolve: () => Promise.resolve([]) },
+      templateKeys: [],
     });
   }
   registry.assertComplete();

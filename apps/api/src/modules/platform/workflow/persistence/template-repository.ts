@@ -98,6 +98,17 @@ export class TemplateRepository {
     };
   }
 
+  /** True when the bound project runs a published template of this key. */
+  async isPublished(tx: TenantTransaction, templateKey: string): Promise<boolean> {
+    const result = await tx.execute<Row>(
+      sql`select 1 from workflow_template_version
+           where template_key = ${templateKey}
+             and coalesce(scope_project_id = ${currentProjectId}, scope_project_id is null)
+           limit 1`,
+    );
+    return result.rows.length > 0;
+  }
+
   /** The given version, or the latest the bound project runs when `version` is omitted. */
   async load(
     tx: TenantTransaction,

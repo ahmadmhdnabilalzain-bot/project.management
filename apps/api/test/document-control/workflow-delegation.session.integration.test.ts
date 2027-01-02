@@ -117,6 +117,24 @@ describe('handing your review to a colleague', () => {
     expect(unknown.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
   });
 
+  it('is refused for a workflow that does not exist, and stores nothing', async () => {
+    const stored = async () => (await run(`select 1 from workflow_delegation`, [])).rows.length;
+    const before = await stored();
+    const refused = await delegate('resident', userOf('deputy'), {
+      templateKey: '02.submital_review',
+    });
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+    expect(await stored()).toBe(before);
+  });
+
+  it('is taken for a workflow of a module before its first use', async () => {
+    const granted = await delegate('resident', userOf('deputy'), {
+      templateKey: '04.wir_inspection',
+    });
+    expect(granted.statusCode, granted.body).toBe(201);
+  });
+
   it('is refused with dates that are over or the wrong way round', async () => {
     const over = await delegate('resident', userOf('deputy'), {
       startsOn: day(-3),

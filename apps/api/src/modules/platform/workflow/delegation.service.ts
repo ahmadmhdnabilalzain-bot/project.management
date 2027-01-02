@@ -8,12 +8,16 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { DelegationRepository, DelegationRow } from './persistence/delegation-repository.js';
+import type { TemplateRepository } from './persistence/template-repository.js';
 import type { ActorContext } from './ports.js';
+import type { WorkflowRegistry } from './workflow-registry.js';
 
 const HTTP_UNPROCESSABLE = 422;
 
 export interface DelegationDependencies {
   readonly delegations: DelegationRepository;
+  readonly registry: Pick<WorkflowRegistry, 'runs'>;
+  readonly templates: Pick<TemplateRepository, 'isPublished'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly logger: Pick<PinoLogger, 'info'>;
   readonly clock: Clock;
@@ -56,6 +60,7 @@ export class DelegationService {
     const { principal, actor, projectId } = request;
     const { delegations, audit, clock } = this.dependencies;
     await this.assertColleague(tx, request, body.delegateUserId);
+    await this.assertWorkflow(tx, body.templateKey);
     const today = dubaiDateOf(clock.now());
     if (body.endsOn < today) {
       throw refused(PROBLEM_CODES.delegationNotEligible, 'The delegation ends before today.');
@@ -103,6 +108,17 @@ export class DelegationService {
       recordId: projectId,
       after: { delegationId: row.id, delegateUserId: row.delegateUserId },
     });
+  }
+
+  /** A mistyped key would be stored and then never apply, with nothing to show for it. */
+  private async assertWorkflow(tx: TenantTransaction, templateKey?: string): Promise<void> {
+    const { registry, templates } = this.dependencies;
+    if (templateKey === undefined || registry.runs(templateKey)) {
+      return;
+    }
+    if (!(await templates.isPublished(tx, templateKey))) {
+      throw refused(PROBLEM_CODES.referenceInvalid, 'The workflow was not found.');
+    }
   }
 
   private async assertColleague(

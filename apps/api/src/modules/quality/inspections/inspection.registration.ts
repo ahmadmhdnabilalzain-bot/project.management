@@ -4,11 +4,17 @@ import type { WorkflowRegistration } from '../../platform/workflow/workflow-regi
 import { InspectionRepository } from './inspection.repository.js';
 import { InspectionReviewers } from './inspection.reviewers.js';
 import { INSPECTION_RECORD_TYPE } from './inspection.service.js';
+import { WIR_TEMPLATE_KEY } from './inspection-chain.js';
 import { InspectionWorkflow } from './inspection.workflow.js';
 
 /** What the engine needs to run a work inspection. The API and the worker both use it. */
 export function inspectionRegistration(workflow: InspectionWorkflow): WorkflowRegistration {
-  return { recordType: INSPECTION_RECORD_TYPE, module: workflow, resolver: workflow };
+  return {
+    recordType: INSPECTION_RECORD_TYPE,
+    module: workflow,
+    resolver: workflow,
+    templateKeys: [WIR_TEMPLATE_KEY],
+  };
 }
 
 export function buildInspectionWorkflow(clock: Clock = systemClock): InspectionWorkflow {

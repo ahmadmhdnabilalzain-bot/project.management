@@ -7,11 +7,17 @@ import { allows } from '../variation.decisions.js';
 import { VariationRecords } from '../variation.records.js';
 import { VariationReviewers } from './variation.reviewers.js';
 import { VARIATION_RECORD_TYPE } from './variation.rounds.js';
+import { VARIATION_TEMPLATE_KEY } from './variation.chain.js';
 import { VariationWorkflow } from './variation.workflow.js';
 
 /** What the engine needs to run a variation's approval. The API and the worker both use it. */
 export function variationRegistration(workflow: VariationWorkflow): WorkflowRegistration {
-  return { recordType: VARIATION_RECORD_TYPE, module: workflow, resolver: workflow };
+  return {
+    recordType: VARIATION_RECORD_TYPE,
+    module: workflow,
+    resolver: workflow,
+    templateKeys: [VARIATION_TEMPLATE_KEY],
+  };
 }
 
 /** For the worker, which has no container. */

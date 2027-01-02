@@ -144,15 +144,24 @@ const LOG_CONTEXT = 'Workflow';
     },
     {
       provide: DelegationCommands,
-      inject: [IdempotencyService, Database, AuditWriter, getLoggerToken(LOG_CONTEXT)],
+      inject: [
+        IdempotencyService,
+        Database,
+        AuditWriter,
+        getLoggerToken(LOG_CONTEXT),
+        WorkflowRegistry,
+      ],
       useFactory: (
         idempotency: IdempotencyService,
         database: Database,
         audit: AuditWriter,
         logger: PinoLogger,
+        registry: WorkflowRegistry,
       ): DelegationCommands => {
         const delegations = new DelegationService({
           delegations: new DelegationRepository(),
+          registry,
+          templates: new TemplateRepository(),
           audit,
           logger,
           clock: systemClock,
