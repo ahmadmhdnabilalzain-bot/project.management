@@ -6,7 +6,10 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
-import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+  SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE,
+} from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -29,7 +32,13 @@ const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
   stranger: { org: OTHER_CONTRACTOR, role: 'project_manager' },
+  // Not seated by `startStory`: a session that needs them calls `join`.
+  librarian: { org: IDS.consultant, role: 'consultant_document_controller' },
+  structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
+  outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
+  hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
 } as const;
+const CAST = ['engineer', 'checker', 'manager', 'resident', 'developer', 'stranger'] as const;
 export type Person = keyof typeof PEOPLE;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
@@ -46,7 +55,9 @@ export const run = (text: string, values: unknown[]) =>
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
 async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
+  const person: { org: string; role: string; disciplines?: readonly string[] } = PEOPLE[name];
+  const { org, role } = person;
+  const conditions = { disciplines: person.disciplines ?? 'all', locations: 'all' };
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -75,9 +86,17 @@ async function seat(name: Person): Promise<void> {
   );
   await run(
     `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
-     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
-    [IDS.tenantA, memberId, role],
+     values ($1, $2, $3, $4)`,
+    [IDS.tenantA, memberId, role, JSON.stringify(conditions)],
   );
+}
+
+/** Seats a person on the project and signs them in. */
+export async function join(name: Person): Promise<void> {
+  await seat(name);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
 }
 
 /** Takes no argument: `beforeAll(startStory)` would pass it the suite's context. */
@@ -107,23 +126,23 @@ export async function startStoryWith(
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
   );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      // The tenant's own chain without a signature: these sessions are about the record's life,
-      // and signing has its own story (`signature-decision-session`).
-      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
-      publishedBy: randomUUID(),
-    }),
-  );
-  app = await startAuthApp({}, undefined, fixture.database, [], override);
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
+  // The tenant's own chains without a signature: these sessions are about the record's life,
+  // and signing has its own story (`signature-decision-session`).
+  for (const [templateKey, definition] of [
+    ['02.submittal_review', SUBMITTAL_CHAIN_WITHOUT_SIGNATURE],
+    ['02.submittal_review_hse', SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE],
+  ] as const) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey,
+        definition,
+        publishedBy: randomUUID(),
+      }),
+    );
   }
+  app = await startAuthApp({}, undefined, fixture.database, [], override);
+  for (const name of CAST) await join(name);
 }
 
 export async function stopStory(): Promise<void> {

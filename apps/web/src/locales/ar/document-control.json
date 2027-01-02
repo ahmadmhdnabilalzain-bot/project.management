@@ -290,7 +290,12 @@
     },
     "kind": {
       "mas": "مادة",
-      "shop_drawing": "مخطط تنفيذي"
+      "shop_drawing": "مخطط تنفيذي",
+      "method_statement": "بيان طريقة العمل",
+      "rams": "تقييم المخاطر وطريقة العمل",
+      "drawing": "مخطط تصميمي",
+      "specification": "مواصفات",
+      "material_sample": "عينة مادة"
     },
     "state": {
       "draft": "مسودة",
@@ -344,7 +349,8 @@
       "sendAgainBy": "تُعاد بحلول",
       "sendAgainTooSoon": "اختاروا تاريخًا بعد اليوم.",
       "sendAgainTooFar": "اختاروا تاريخًا خلال 180 يومًا.",
-      "sendAgainDayOff": "هذا يوم عطلة. يوم العمل التالي هو {{date}}."
+      "sendAgainDayOff": "هذا يوم عطلة. يوم العمل التالي هو {{date}}.",
+      "sendAgainFixed": "حدّدت المراجعة الأخرى هذا التاريخ من قبل: {{date}}. استخدموه."
     },
     "outcome": {
       "approved": "معتمد",
@@ -359,10 +365,12 @@
       "disciplineCode": "التخصص",
       "specSection": "قسم المواصفات",
       "countryOfOrigin": "بلد المنشأ",
+      "sampleDescription": "وصف العيّنة",
       "drawingRef": "مرجع المخطط",
       "files": "الملفات",
       "wbsNodeId": "حزمة العمل",
-      "title": "العنوان"
+      "title": "العنوان",
+      "activityNodeId": "النشاط"
     },
     "formError": {
       "packageGone": "لم يعد من الممكن اختيار حزمة العمل هذه. اختاروا غيرها.",
@@ -403,7 +411,10 @@
         "compliance_statement": "بيان المطابقة",
         "test_report": "تقرير الاختبار",
         "sample_photo": "صورة العينة",
-        "supporting": "مستند داعم"
+        "supporting": "مستند داعم",
+        "mainDocument": "المستند الرئيسي",
+        "hazard_summary": "ملخص المخاطر",
+        "sample_submitted": "العينة المقدَّمة"
       },
       "status": {
         "pending_upload": "لم يكتمل الرفع",
@@ -599,7 +610,8 @@
       "left_few": "بقي {{count}} أيام",
       "left_many": "بقي {{count}} يومًا",
       "left_other": "بقي {{count}} يوم",
-      "sendAgainBy": "تُعاد بحلول {{date}}"
+      "sendAgainBy": "تُعاد بحلول {{date}}",
+      "hse": "مراجعة الصحة والسلامة"
     },
     "dates": {
       "title": "التواريخ",
@@ -680,6 +692,12 @@
       "code": "الرمز {{code}}",
       "alreadyHere": "سبق إرسال هذا الرد إلى جهة الاتصال هذه في {{date}}.",
       "alreadyElsewhere": "سبق إرسال هذا الرد في {{date}} إلى {{name}}."
+    },
+    "activity": {
+      "loading": "جارٍ تحميل الأنشطة…",
+      "none": "دون نشاط",
+      "current": "النشاط المختار سابقًا",
+      "loadFailed": "تعذّر تحميل الأنشطة"
     }
   },
   "points": {

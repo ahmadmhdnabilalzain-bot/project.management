@@ -34,6 +34,8 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SpecSectionController } from './spec-sections/spec-section.controller.js';
+import { SpecSectionService } from './spec-sections/spec-section.service.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
@@ -98,6 +100,11 @@ import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  MATERIAL_SAMPLES,
+  type MaterialSamples,
+  noMaterialSamples,
+} from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
@@ -132,6 +139,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     MarkupController,
     PinController,
     RfiController,
+    SpecSectionController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -262,6 +270,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
+      provide: SpecSectionService,
+      inject: [SubmittalRepository, AuditWriter, CursorSigner],
+      useFactory: (submittals: SubmittalRepository, audit: AuditWriter, cursors: CursorSigner) =>
+        new SpecSectionService({
+          submittals,
+          closeout: new CloseoutRepository(),
+          audit,
+          cursors,
+        }),
+    },
+    {
       provide: CloseoutService,
       inject: [Database, MoneyGuard, AuditWriter],
       useFactory: (database: Database, moneyGuard: MoneyGuard, audit: AuditWriter) =>
@@ -355,14 +374,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
+    // The register of approved samples is M16; until then nothing is published.
+    { provide: MATERIAL_SAMPLES, useValue: noMaterialSamples },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, MATERIAL_SAMPLES],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        samples: MaterialSamples,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -372,6 +394,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           new SubmittalReviewSheets(outbox, reviews),
           undefined,
           submittalDays(clock),
+          samples,
         );
       },
     },

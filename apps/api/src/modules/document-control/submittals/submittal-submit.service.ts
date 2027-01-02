@@ -17,12 +17,21 @@ import type {
   WorkflowEngineService,
   WorkflowSnapshot,
 } from '../../platform/workflow/index.js';
+import { specSectionIdOf } from '../spec-sections/spec-section.reference.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import {
+  type ReviewStepKey,
+  twoCanAnswer,
+  REVIEW_STEPS,
+  type ReviewChain,
+  reviewChainOf,
+  takesStep,
+} from './domain/review-chain.js';
 import { conversionNotConfirmed } from '../register/drawing.errors.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
+  badReference,
   notAllowed,
   noReviewer,
   notFound,
@@ -49,7 +58,15 @@ import {
 } from './submittal-submit.checks.js';
 
 /** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
-const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = { mas: 'MAS', shop_drawing: 'SHD' };
+const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = {
+  mas: 'MAS',
+  shop_drawing: 'SHD',
+  method_statement: 'MS',
+  rams: 'RAMS',
+  drawing: 'DWG',
+  specification: 'SPC',
+  material_sample: 'SMP',
+};
 
 export interface SubmitTarget {
   readonly id: string;
@@ -57,7 +74,7 @@ export interface SubmitTarget {
 }
 
 export interface SubmitDependencies {
-  readonly repository: Pick<SubmittalRepository, 'find'>;
+  readonly repository: Pick<SubmittalRepository, 'find' | 'activityExists'>;
   readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
@@ -139,10 +156,20 @@ export class SubmittalSubmitService {
       .where(eq(submittalRevisions.id, draft.revisionId));
     if (revision === undefined) throw notFound();
     await this.assertComplete(tx, draft);
+    // Chosen when it was written; the programme may have archived it since.
+    const { activityNodeId } = draft;
+    if (
+      activityNodeId &&
+      !(await this.dependencies.repository.activityExists(tx, projectId, activityNodeId))
+    ) {
+      throw badReference('activity');
+    }
+    // Resolved again: the index may have gained or retired the section since the draft was saved.
+    const specSectionId = await specSectionIdOf(tx, projectId, draft.kind, draft.specSection);
     // Whoever prepared, edited or sends it never approves it, in this cycle or a later one.
     const preparer = revision.preparedBy ?? actor.userId;
     const makers = [actor.userId, preparer, ...revision.contributorIds];
-    await ensureReviewChain(tx, caller.tenantId);
+    await ensureReviewChain(tx, caller.tenantId, reviewChainOf(draft.kind));
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
     const at = clock.now();
@@ -151,6 +178,7 @@ export class SubmittalSubmitService {
       .update(submittalRevisions)
       .set({
         state: stateAfterEngine(snapshot.state),
+        specSectionId,
         submittedAt: at,
         // Set only when the chain starts with the consultant; otherwise the date waits for them.
         reviewDueOn: reviewDueOf(snapshot),
@@ -201,14 +229,15 @@ export class SubmittalSubmitService {
   ): Promise<WorkflowSnapshot> {
     const { engine, instances } = this.dependencies;
     const previous = await latestInstance(tx, instances, draft.id);
-    const round = { actor, factsPublic, extraConstraints: REVIEW_CONSTRAINTS };
+    const chain: ReviewChain = reviewChainOf(draft.kind);
+    const round = { actor, factsPublic, extraConstraints: chain.constraints };
     if (previous?.status === 'awaiting_resubmission') {
       return engine.resubmit(tx, { ...round, instanceId: previous.id });
     }
     return engine.submit(tx, {
       ...round,
       record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
-      templateKey: SUBMITTAL_TEMPLATE_KEY,
+      templateKey: chain.templateKey,
       // Who sends it may recall it. The preparer and editors are barred as makers on their own.
       submitter: { userId: actor.userId, organisationId: draft.ownerOrgId },
       ...(previous === null ? {} : { previousInstanceId: previous.id }),
@@ -283,7 +312,9 @@ export class SubmittalSubmitService {
     const { reviewers } = this.dependencies;
     const { projectId } = draft;
     const facts: Record<string, string> = { submittalId: draft.id };
-    for (const step of Object.values(REVIEW_STEPS)) {
+    const answerers = new Map<ReviewStepKey, readonly string[]>();
+    for (const stepKey of reviewChainOf(draft.kind).stepKeys) {
+      const step = REVIEW_STEPS[stepKey];
       const party =
         step.party === 'submitter'
           ? { organisationId: draft.ownerOrgId, name: draft.ownerOrgName }
@@ -297,13 +328,28 @@ export class SubmittalSubmitService {
               organisationId: party.organisationId,
               permissions: step.decidedWith,
               record: draft,
+              takes: (roles) => takesStep(draft.kind, stepKey, roles),
             });
       if (party === null || holders.every((userId) => makers.includes(userId))) {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
         throw noReviewer(who, step.decidedWith);
       }
       facts[step.fact] = party.organisationId;
+      answerers.set(
+        stepKey,
+        holders.filter((userId) => !makers.includes(userId)),
+      );
     }
+    assertTwoReviewers(answerers);
     return facts;
   }
+}
+
+/** One person never answers both reviews, so a round that only one could answer is not started. */
+function assertTwoReviewers(answerers: ReadonlyMap<ReviewStepKey, readonly string[]>): void {
+  if (twoCanAnswer(answerers.get('consultantReview'), answerers.get('hseReview'))) return;
+  throw noReviewer(
+    'The consultant, beside its HSE adviser,',
+    REVIEW_STEPS.consultantReview.decidedWith,
+  );
 }

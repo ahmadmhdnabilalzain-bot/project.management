@@ -172,6 +172,14 @@ export function sealedPolicies(
           where "back"."tenant_id" = ${submittalReviewSteps.tenantId}
             and "back"."submittal_revision_id" = ${submittalReviewSteps.submittalRevisionId}
             and "back"."code_letter" in (${quoted(SENT_BACK_CODES)})
+            -- A review beside it that never answered: the withdrawal ended the round, not them.
+            and not exists (
+              select 1 from "submittal_review_steps" "beside"
+              where "beside"."tenant_id" = "back"."tenant_id"
+                and "beside"."submittal_revision_id" = "back"."submittal_revision_id"
+                and "beside"."stage_index" = "back"."stage_index"
+                and "beside"."code_letter" is null
+            )
         ) else ${submittalRevisions.state} in (${quoted(ENDED_STATES)}) end) then true else exists (
           select 1 from "submittal_review_steps" "later"
           where "later"."tenant_id" = ${submittalReviewSteps.tenantId}

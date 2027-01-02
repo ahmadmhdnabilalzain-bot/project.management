@@ -229,6 +229,45 @@ for (const language of ['en', 'ar'] as const) {
   }
 }
 
+const METHOD = {
+  en: { save: 'Save', title: /^Title.*English/ },
+  ar: { save: 'حفظ', title: 'العنوان بالإنجليزية' },
+} as const;
+
+for (const language of ['en', 'ar'] as const) {
+  for (const size of [widths[0], widths[2]]) {
+    test.describe(`${language}, ${size.name}, a method statement`, () => {
+      test.use({
+        viewport: { width: size.width, height: size.height },
+        locale: language,
+        deviceScaleFactor: 2,
+      });
+
+      test('is raised against an activity, with its own fields', async ({ page }) => {
+        await serveSubmittals(page, language);
+        await page.goto(register);
+        await page.getByRole('button', { name: /^(New submittal|تقديم جديد)$/ }).click();
+        const dialog = page.getByRole('dialog');
+        const asked = page.waitForRequest((request) => request.url().includes('nodeType=activity'));
+        await dialog.getByRole('combobox').first().selectOption('method_statement');
+        await asked;
+        await expectSound(page);
+        await picture(page, `submittal-method-${language}-${size.name}`);
+
+        await dialog
+          .getByRole('textbox', { name: METHOD[language].title })
+          .fill('Lift shaft works');
+        const sent = page.waitForRequest((request) => request.method() === 'POST');
+        await dialog.getByRole('button', { name: METHOD[language].save }).click();
+        expect((await sent).postDataJSON()).toMatchObject({
+          kind: 'method_statement',
+          titleEn: 'Lift shaft works',
+        });
+      });
+    });
+  }
+}
+
 /** One submittal with the consultant under a review date, and one sent back with a date. */
 function dated(language: 'en' | 'ar'): readonly SubmittalDetail[] {
   const byRef = (ref: string) => {
