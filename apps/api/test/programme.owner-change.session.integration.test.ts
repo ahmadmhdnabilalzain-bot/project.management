@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Browser } from './support/auth-session-harness.js';
 import {
   activity,
@@ -199,5 +199,63 @@ describe('a change of the owner of a programme', () => {
       await remove(people.secondMain.participantId, null);
     }
     expect((await read(await signedIn('main'))).rowVersion).toBe(at + 1);
+  });
+});
+
+describe('changes of the owner that meet each other', () => {
+  /** Runs `work` while the programme has no owner among the main contractors. */
+  const withoutOwner = async (work: () => Promise<void>): Promise<void> => {
+    await remove(people.main.participantId, '2027-01-01T00:00:00Z');
+    try {
+      await work();
+    } finally {
+      await remove(people.main.participantId, null);
+      await run(`update programme set owner_org_id = $1`, [people.main.organisationId]);
+    }
+  };
+
+  it('lets one of two written against the same version through', async () => {
+    const developer = await signedIn('developer');
+    const at = (await read(developer)).rowVersion;
+    await withoutOwner(async () => {
+      const holder = await fixture.adminPool.connect();
+      await holder.query('begin');
+      await holder.query('select 1 from programme where project_id = $1 for update', [PROJECT]);
+      const both = [1, 2].map(() =>
+        name(developer, BY_CLIENT, people.secondMain.organisationId, at),
+      );
+      await vi.waitFor(async () => {
+        const blocked = await run(
+          `select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
+          [],
+        );
+        expect(blocked.rows).toEqual([{ n: 2 }]);
+      });
+      await holder.query('commit');
+      holder.release();
+
+      const answers = await Promise.all(both);
+
+      expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 409]);
+    });
+  });
+
+  it('does not answer a request for another version with the first receipt', async () => {
+    const developer = await signedIn('developer');
+    const at = (await read(developer)).rowVersion;
+    const key = randomUUID();
+    const ask = (ifMatch: number) =>
+      send(
+        developer,
+        BY_CLIENT,
+        { ownerOrgId: people.secondMain.organisationId },
+        { ifMatch, key },
+      );
+    await withoutOwner(async () => {
+      expect((await ask(at)).statusCode).toBe(200);
+
+      expect(codeOf(await ask(at + 1))).toBe('IDEMPOTENCY_KEY_REUSED');
+    });
   });
 });

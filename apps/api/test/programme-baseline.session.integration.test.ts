@@ -74,6 +74,8 @@ describe('the baseline file of the programme', () => {
     expect(response.headers['content-disposition']).toBe(
       'attachment; filename="baseline-programme.csv"',
     );
+    // On the wire, not only in the string: Excel reads the bytes.
+    expect([...response.rawPayload.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const plan = await fixture
       .createAppDatabase(1)
       .withScope({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {

@@ -110,6 +110,16 @@ describe('the programme as another main contractor sees it', () => {
     });
   });
 
+  it('gets_a_file_of_its_own_activities_and_the_breakdown_to_place_them', async () => {
+    const browser = await signedIn('secondMain');
+    const file = await browser.request('GET', `${BASE}/export.xer`);
+
+    expect(file.statusCode, file.body).toBe(200);
+    expect(file.body).toContain('B10');
+    expect(file.body).not.toMatch(/A10|C10|SECRET/);
+    expect((await browser.request('GET', `${BASE}/nodes`)).statusCode).toBe(200);
+  });
+
   it('leaves_the_whole_programme_to_the_owner_the_consultant_and_the_developer', async () => {
     for (const party of ['main', 'consultant', 'developer'] as const) {
       const programme = await read(await signedIn(party));

@@ -202,6 +202,18 @@ export const PROBLEM_CODES = {
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   /** 422: the decision would leave another step of the group with nobody who may take it. */
   decisionWouldStrandStep: 'DECISION_WOULD_STRAND_STEP',
+  /** 422: the assistant is switched off here, or its processing statement is not accepted. */
+  assistantNotEnabled: 'ASSISTANT_NOT_ENABLED',
+  /** 422: this month's AI budget of the installation is used up. */
+  assistantBudgetExhausted: 'ASSISTANT_BUDGET_EXHAUSTED',
+  /** 422: AI is switched on without accepting the current processing statement. */
+  aiStatementNotAccepted: 'AI_STATEMENT_NOT_ACCEPTED',
+  /** 422: a government client's installation cannot switch AI on. */
+  aiGovernmentApprovalRequired: 'AI_GOVERNMENT_APPROVAL_REQUIRED',
+  /** 422: AI is switched on without a positive monthly budget. */
+  aiBudgetRequired: 'AI_BUDGET_REQUIRED',
+  /** 422: S3 and S4 data never reaches a model. */
+  aiClassNotAllowed: 'AI_CLASS_NOT_ALLOWED',
   /** 422: a step cannot be reassigned, because nobody who holds its role may take it. */
   noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
   /** 422: a step cannot be reassigned, because its role resolves to the same people. */
@@ -286,6 +298,7 @@ export const PROBLEM_CODES = {
   programmeBaselineCompany: 'PROGRAMME_BASELINE_COMPANY',
   programmeBaselineText: 'PROGRAMME_BASELINE_TEXT',
   programmeBaselineTooLarge: 'PROGRAMME_BASELINE_TOO_LARGE',
+  programmeBaselineNodeGone: 'PROGRAMME_BASELINE_NODE_GONE',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */

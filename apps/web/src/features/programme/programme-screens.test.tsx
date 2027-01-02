@@ -28,7 +28,7 @@ async function open(server: FakeProgramme = {}, permissions = PLANNER, language?
     fake.call.mock.calls
       .filter(([called]) => called.operationId === route.operationId)
       .map(([, options]) => options);
-  return { ...app, sent, file: fake.file };
+  return { ...app, sent, file: fake.file, change: fake.change };
 }
 
 const table = () => screen.findByRole('table', { name: 'Activities of the programme' });
@@ -124,6 +124,59 @@ describe('the programme screen', () => {
     expect(alert).not.toHaveTextContent('The page could not be shown');
   });
 
+  it.each(['2d', '', '1.5'])('refuses_a_lag_of_%j_on_its_field', async (lag) => {
+    const { sent } = await open();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
+    const field = within(dialog).getByLabelText(/Lag/);
+    await userEvent.clear(field);
+    if (lag !== '') await userEvent.type(field, lag);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(field).toHaveAccessibleDescription(/Enter a whole number of days/);
+    expect(field).toBeInvalid();
+    expect(sent(changeProgrammeRoute)).toHaveLength(0);
+  });
+
+  it('saves_against_the_version_the_open_form_started_from', async () => {
+    const { sent, change, queryClient } = await open();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A10' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
+    const base = programme();
+    change({
+      ...base,
+      rowVersion: 9,
+      activities: base.activities.map((one) => ({ ...one, nameEn: `${one.nameEn} again` })),
+    });
+    await queryClient.invalidateQueries();
+    await screen.findByText('Work A10 again');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(changeProgrammeRoute)[0]?.ifMatch).toBe(4);
+    });
+  });
+
+  it('says_why_a_calendar_without_a_name_or_a_working_day_is_not_saved', async () => {
+    const { sent } = await open();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Calendars' }));
+    const dialog = screen.getByRole('dialog', { name: 'Calendars' });
+    await userEvent.clear(within(dialog).getByLabelText(/Calendar name/));
+    for (const day of within(dialog).getAllByRole('checkbox', { checked: false })) {
+      await userEvent.click(day);
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(within(dialog).getByLabelText(/Calendar name/)).toHaveAccessibleDescription(
+      /This is needed/,
+    );
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Leave at least one day worked.');
+    expect(sent(changeProgrammeRoute)).toHaveLength(0);
+  });
+
   it('asks_twice_before_an_activity_is_deleted', async () => {
     const { sent } = await open();
 
@@ -185,6 +238,19 @@ describe('the programme screen', () => {
     });
     const routes = file.mock.calls.map((call) => (call as unknown as [RouteContract])[0]);
     expect(routes).toEqual([exportProgrammeXerRoute, exportImportedProgrammeRoute]);
+  });
+
+  it('says_what_a_downloaded_file_does_not_hold', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await open({ fileHeaders: { 'x-pm-not-kept': 'CODE_NOT_KEPT=2' } });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Files' }));
+    const dialog = screen.getByRole('dialog', { name: 'Files' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Microsoft Project (XML)' }));
+
+    expect(await within(dialog).findByText(/CODE_NOT_KEPT \(2\)/)).toBeInTheDocument();
   });
 
   it('speaks_Arabic_with_the_Arabic_names', async () => {

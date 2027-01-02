@@ -77,7 +77,7 @@ describe('a file built from the programme', () => {
     ['xer', readXer],
     ['xml', readMspXml],
   ] as const)('reads back from %s with its work and its dates', (format, read) => {
-    const bytes = buildFile(format, programme, nodes);
+    const bytes = buildFile(format, programme, nodes).bytes;
     const file = read(bytes);
     expect(file.activities.map((a) => [a.name, a.durationDays])).toEqual([['Piling', 5]]);
     expect(file.wbs.map((node) => node.name)).toEqual(['Tower', 'Structure']);
@@ -96,7 +96,7 @@ describe('a file built from the programme', () => {
   });
 
   it('keeps two constraints in an XER', () => {
-    const [file] = readXer(buildFile('xer', two, nodes)).activities;
+    const [file] = readXer(buildFile('xer', two, nodes).bytes).activities;
     expect(file).toMatchObject({
       startNoEarlierThan: '2027-01-05',
       finishNoLaterThan: '2027-02-01',
@@ -105,7 +105,7 @@ describe('a file built from the programme', () => {
   });
 
   it('puts the primary one into Project XML and names what it left out', () => {
-    const [file] = readMspXml(buildFile('xml', two, nodes)).activities;
+    const [file] = readMspXml(buildFile('xml', two, nodes).bytes).activities;
     expect(file).toMatchObject({ startNoEarlierThan: '2027-01-05', finishNoLaterThan: null });
     expect(constraintsNotKept('xml', two)).toEqual(['A10']);
     expect(constraintsNotKeptHeader('xml', two)).toEqual({
@@ -116,7 +116,7 @@ describe('a file built from the programme', () => {
   it.each(['xer', 'xml'] as const)('reads "start on" back from %s', (format) => {
     const on = constrained({ constraintType: 'startOn', constraintDate: '2027-01-05' });
     const read = format === 'xer' ? readXer : readMspXml;
-    expect(read(buildFile(format, on, nodes)).activities[0]).toMatchObject({
+    expect(read(buildFile(format, on, nodes).bytes).activities[0]).toMatchObject({
       startNoEarlierThan: '2027-01-05',
       startNoLaterThan: '2027-01-05',
     });

@@ -23,6 +23,7 @@ export interface BaselineNode {
 }
 
 export interface BaselineActivity {
+  readonly code: string;
   readonly wbsNodeId: string;
   readonly earlyStart: string;
   readonly earlyFinish: string;
@@ -66,16 +67,16 @@ const FORMULA = /^\s*[=+\-@]|^[\t\r]/;
 /** A cell that must be quoted. Matches "a,b" and "5\" pipe"; rejects "plain text". */
 const NEEDS_QUOTES = /[",\r\n]/;
 
-const NAMED_NODES = 20;
+/** Without it Excel reads the file in the machine's code page and spoils Arabic; M04 drops it. */
+const BYTE_ORDER_MARK = '\uFEFF';
+const NAMED = 20;
 const MILLI_PER_UNIT = 1000;
 
 function refuse(reason: ProgrammeRefusal, message: string, codes: readonly string[] = []): never {
   throw new ProgrammeError(
     reason,
     message,
-    codes.length === 0
-      ? undefined
-      : { clientParams: { nodes: codes.slice(0, NAMED_NODES).join(', ') } },
+    codes.length === 0 ? undefined : { clientParams: { nodes: codes.slice(0, NAMED).join(', ') } },
   );
 }
 
@@ -129,6 +130,25 @@ function rowsOf(nodes: readonly BaselineNode[], used: ReadonlySet<string>): Base
     rows.push(...chain.reverse());
   }
   return rows;
+}
+
+/** An activity whose node was removed has no row; it is named, never left out. */
+function assertNodesStand(
+  nodes: readonly BaselineNode[],
+  activities: readonly BaselineActivity[],
+): void {
+  const standing = new Set(nodes.map((node) => node.id));
+  const lost = activities.filter((activity) => !standing.has(activity.wbsNodeId));
+  if (lost.length > 0) {
+    throw new ProgrammeError('baselineNodeGone', 'Activities stand under a removed node.', {
+      clientParams: {
+        activities: lost
+          .slice(0, NAMED)
+          .map((activity) => activity.code)
+          .join(', '),
+      },
+    });
+  }
 }
 
 function assertLowestLevel(
@@ -185,6 +205,7 @@ function rowOf(
 export function baselineFile(input: BaselineInput): string {
   const leaves = rollUp(input.activities);
   if (leaves.size === 0) refuse('baselineEmpty', 'The programme has no activities.');
+  assertNodesStand(input.nodes, input.activities);
   assertLowestLevel(input.nodes, leaves);
   const mixed = input.nodes.filter((node) => (leaves.get(node.id)?.companies.size ?? 0) > 1);
   if (mixed.length > 0) {
@@ -224,5 +245,5 @@ export function baselineFile(input: BaselineInput): string {
   if (unsafe.length > 0) {
     refuse('baselineText', 'A name starts like a spreadsheet formula.', unsafe);
   }
-  return [COLUMNS.join(','), ...lines].join('\r\n') + '\r\n';
+  return BYTE_ORDER_MARK + [COLUMNS.join(','), ...lines].join('\r\n') + '\r\n';
 }
