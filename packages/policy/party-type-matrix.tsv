@@ -140,7 +140,7 @@ ncr:view_cost	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:accept	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:close	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
-noc:create	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+noc:create	x	x	-	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:edit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:record_decision	.	.	.	.	.	.	.	-	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 noc:submit	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
@@ -182,6 +182,9 @@ ptw:suspend	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.
 report:export	x	x	x	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 report:view	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
+requirement:issue	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+requirement:manage	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+requirement:view	x	x	-	x	x	x	x	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 responsibility:edit	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 responsibility:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	-	-	-	-	-	-
 rfi:close	.	.	.	x	x	-	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

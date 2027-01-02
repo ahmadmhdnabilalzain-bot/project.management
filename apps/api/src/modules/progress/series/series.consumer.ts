@@ -1,5 +1,4 @@
 import { progressEntryRecordedV1, progressNodeCertifiedV1 } from '@pm/contracts';
-import type { ModuleSwitches } from '@pm/contracts';
 import {
   type ConsumerDefinition,
   defineConsumer,
@@ -29,9 +28,4 @@ export function progressSeriesConsumer(): ConsumerDefinition {
       await rebuildLeaf(tx, { tenantId, projectId, wbsNodeId });
     },
   });
-}
-
-/** None while progress is off. */
-export function progressConsumers(switches: ModuleSwitches): readonly ConsumerDefinition[] {
-  return switches.isEnabled('progress') ? [progressSeriesConsumer()] : [];
 }

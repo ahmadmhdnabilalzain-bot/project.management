@@ -42,8 +42,15 @@ const PEOPLE = {
   structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
   outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
   hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  designLead: { org: IDS.consultant, role: 'lead_consultant_design_manager' },
   // A second consultant: the test that joins them adds the company to the project first.
   mepResident: { org: 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7', role: 'resident_engineer' },
+  mepLead: { org: 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7', role: 'lead_consultant_design_manager' },
+  electricalLead: {
+    org: IDS.consultant,
+    role: 'lead_consultant_design_manager',
+    disciplines: ['ELE'],
+  },
 } as const;
 const CAST = ['engineer', 'checker', 'manager', 'resident', 'developer', 'stranger'] as const;
 export type Person = keyof typeof PEOPLE;

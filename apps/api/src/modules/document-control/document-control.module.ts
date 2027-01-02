@@ -1,3 +1,6 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { rfiListTool } from './rfis/rfi.assistant-tool.js';
+import { submittalListTool } from './submittals/submittal.assistant-tool.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -105,6 +108,8 @@ import {
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
 import { BaselineController } from './baselines/baseline.controller.js';
 import { BaselineService } from './baselines/baseline.service.js';
+import { RequirementController } from './requirements/requirement.controller.js';
+import { RequirementService } from './requirements/requirement.service.js';
 import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
 import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
@@ -155,6 +160,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     PrecheckController,
     BaselineController,
     RoutingRuleController,
+    RequirementController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -633,6 +639,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         new RoutingRuleService(database, audit),
     },
     {
+      provide: RequirementService,
+      inject: [Database, AuditWriter, Outbox],
+      useFactory: (database: Database, audit: AuditWriter, outbox: Outbox) =>
+        new RequirementService({ database, audit, outbox }),
+    },
+    {
       provide: BaselineService,
       inject: [Database, AuditWriter],
       useFactory: (database: Database, audit: AuditWriter) => new BaselineService(database, audit),
@@ -674,11 +686,16 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(RfiService) private readonly rfis: RfiService,
+    @Inject(SubmittalDraftService) private readonly register: SubmittalDraftService,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
+    this.tools.register(rfiListTool(this.rfis));
+    this.tools.register(submittalListTool(this.register));
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
