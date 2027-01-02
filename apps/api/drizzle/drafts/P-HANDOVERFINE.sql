@@ -1,6 +1,7 @@
 -- P-HANDOVERFINE: a company that alone holds the amount of a fine can leave a project (L-061).
 -- The amount moves to the project's host, and only where that host is a developer or a main
--- contractor: a consultant never reads it. To any other receiver it does not move. It stays with the
+-- contractor and holds no consultant, PMC or cost consultant appointment on the project, the bar of
+-- `amountParties` (domain/penalty-parties.ts): those never read it. To any other receiver it does not move. It stays with the
 -- record of the company that left, no company is its originator, and who was granted a copy keeps it.
 --
 -- Prerequisite: P-HANDOVER (the three functions replaced here) and M12-4b (the amount's record type).
@@ -33,7 +34,14 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 				AND p.project_id = nullif(current_setting('app.project_id', true), '')::uuid
 				AND p.organisation_id = p_org AND p.is_host
 				AND p.party_type IN ('developer', 'main_contractor')
-				AND p.status <> 'removed' AND p.deleted_at IS NULL
+				AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+		) AND NOT EXISTS (
+			SELECT 1 FROM public.participants barred
+			WHERE barred.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+				AND barred.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+				AND barred.organisation_id = p_org
+				AND barred.party_type IN ('pmc', 'cost_consultant', 'lead_consultant', 'mep_consultant', 'design_subconsultant', 'supervision_consultant')
+				AND barred.status <> 'removed' AND barred.deleted_at IS NULL
 		)
 		ELSE true
 	END

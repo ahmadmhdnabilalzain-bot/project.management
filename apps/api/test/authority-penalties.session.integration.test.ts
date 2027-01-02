@@ -10,10 +10,14 @@ import {
   authorityPenaltySchema,
   authorityVisitDetailSchema,
   authorityInspectionTakenOverV1,
+  PARTY_TYPE_CATALOGUE,
+  PARTY_TYPES,
+  type PartyType,
   participantActivatedV1,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { amountParties } from '../src/modules/authority-approvals/domain/penalty-parties.js';
 import { penaltyAmountReadersConsumer } from '../src/modules/authority-approvals/penalties/amount-readers.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -927,6 +931,56 @@ describe('an amount typed by a company that is then removed', () => {
     );
     expect(await status(amountOf(rival, penaltyId))).toBe(404);
     expect(await status(amountOf(client, penaltyId))).toBe(200);
+    await makeHost(client, false);
+  });
+
+  /** The database states the bar of `amountParties` again, so it is held to it type by type. */
+  it('is given to no host that also holds an appointment which never reads money', async () => {
+    await makeHost(client, true);
+    const penaltyless = randomUUID();
+    const verdict = async (appointment: PartyType) => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `insert into participants
+             (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+           values ($1, $2, $3, $4, $5, $6, 'active')`,
+          [
+            randomUUID(),
+            TENANT,
+            PROJECT,
+            client.organisationId,
+            appointment,
+            PARTY_TYPE_CATALOGUE[appointment].defaultAccessMode,
+          ],
+        );
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [penaltyless, client.organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+    for (const appointment of PARTY_TYPES.filter((type) => type !== 'developer')) {
+      const granted = amountParties(
+        ['developer' as const, appointment].map((partyType) => ({
+          organisationId: client.organisationId,
+          partyType,
+          hasLogin: true,
+        })),
+        client.organisationId,
+        [],
+      );
+      expect(await verdict(appointment), appointment).toBe(granted.length === 1);
+    }
     await makeHost(client, false);
   });
 });
