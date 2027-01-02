@@ -4,23 +4,29 @@ import {
   createContractMoneyTermRoute,
   createContractNoticeRoute,
   createContractTermRoute,
+  createMobilisationItemRoute,
   getContractNoticeRoute,
   getContractRoute,
   listContractEventsRoute,
   listContractMoneyTermsRoute,
   listContractNoticesRoute,
   listContractTermsRoute,
+  listMobilisationItemsRoute,
+  updateMobilisationItemRoute,
   type CloseNotice,
   type Contract,
   type ContractEventList,
   type CreateContractEvent,
+  type CreateMobilisationItem,
   type CreateMoneyTerm,
   type CreateNotice,
   type CreateTerm,
+  type MobilisationList,
   type MoneyTermList,
   type NoticeDetail,
   type NoticeList,
   type TermList,
+  type UpdateMobilisationItem,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -142,6 +148,24 @@ export function useContractEvents(scope: ProjectScope, projectId: string, contra
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
+export function useMobilisation(scope: ProjectScope, projectId: string, contractId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...termsKey(scope, projectId), 'mobilisation', contractId],
+    queryFn: async ({ signal }): Promise<MobilisationList> => {
+      const { data, status } = await client.call(listMobilisationItemsRoute, {
+        signal,
+        params: { projectId, contractId },
+      });
+      if (!('canEdit' in data)) {
+        throw unexpectedAnswer(listMobilisationItemsRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
 /** Whatever a change answers, the feature's answers are read again. */
 function useRefresh(scope: ProjectScope, projectId: string) {
   const queries = useQueryClient();
@@ -185,11 +209,31 @@ export function useCloseNotice(scope: ProjectScope, projectId: string, noticeId:
   });
 }
 
-/** A term, a rate or an event added to a contract. */
+export function useMoveMobilisation(scope: ProjectScope, projectId: string, contractId: string) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  return useMutation({
+    mutationFn: async (move: {
+      readonly itemId: string;
+      readonly ifMatch: number;
+      readonly body: UpdateMobilisationItem;
+    }) => {
+      await client.call(updateMobilisationItemRoute, {
+        params: { projectId, contractId, itemId: move.itemId },
+        ifMatch: move.ifMatch,
+        body: move.body,
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+/** A term, a rate, an event or a checklist item added to a contract. */
 export type Addition =
   | { readonly kind: 'term'; readonly body: CreateTerm }
   | { readonly kind: 'money'; readonly body: CreateMoneyTerm }
-  | { readonly kind: 'event'; readonly body: CreateContractEvent };
+  | { readonly kind: 'event'; readonly body: CreateContractEvent }
+  | { readonly kind: 'mobilisation'; readonly body: CreateMobilisationItem };
 
 export function useAddToContract(scope: ProjectScope, projectId: string, contractId: string) {
   const client = useApiClient();
@@ -205,8 +249,10 @@ export function useAddToContract(scope: ProjectScope, projectId: string, contrac
         await client.call(createContractTermRoute, { ...sent, body: addition.body });
       } else if (addition.kind === 'money') {
         await client.call(createContractMoneyTermRoute, { ...sent, body: addition.body });
-      } else {
+      } else if (addition.kind === 'event') {
         await client.call(createContractEventRoute, { ...sent, body: addition.body });
+      } else {
+        await client.call(createMobilisationItemRoute, { ...sent, body: addition.body });
       }
     },
     onSettled: refresh,

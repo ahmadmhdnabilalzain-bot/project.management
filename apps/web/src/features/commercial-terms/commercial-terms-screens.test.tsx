@@ -8,6 +8,8 @@ import {
   listContractMoneyTermsRoute,
   listContractNoticesRoute,
   listContractTermsRoute,
+  listMobilisationItemsRoute,
+  updateMobilisationItemRoute,
   type NoticeDetail,
   type RouteContract,
 } from '@pm/contracts';
@@ -45,6 +47,18 @@ const NOTICE: NoticeDetail = {
   canWithdraw: true,
 };
 const { canMarkReplied: _replied, canWithdraw: _withdraw, ...LISTED } = NOTICE;
+
+const HOARDING = {
+  id: id('81'),
+  kind: 'hoarding',
+  title: 'Boundary hoarding',
+  dueOn: '2026-12-01',
+  doneOn: null,
+  withdrawn: false,
+  late: true,
+  doneLate: false,
+  rowVersion: 4,
+} as const;
 
 interface Server {
   /** Who may serve gets the contracts to serve under. */
@@ -120,6 +134,14 @@ function fakeTerms(server: Server = {}) {
         return ok({ items: [], canAdd: false });
       case createContractTermRoute.operationId:
         return ok(undefined, 204);
+      case listMobilisationItemsRoute.operationId:
+        return ok({
+          items: [HOARDING],
+          canAdd: server.canAdd ?? false,
+          canEdit: server.canAdd ?? false,
+        });
+      case updateMobilisationItemRoute.operationId:
+        return server.refuse ? Promise.reject(server.refuse) : ok(HOARDING);
       default:
         return Promise.reject(new Error(`Not faked: ${operationId}`));
     }
@@ -292,5 +314,56 @@ describe('the terms of a contract', () => {
       await screen.findByRole('heading', { level: 1, name: /not found/i }),
     ).toBeInTheDocument();
     expect(screen.queryByText('14 days')).not.toBeInTheDocument();
+  });
+});
+
+describe('the mobilisation checklist', () => {
+  const show = async (server: Server = {}, permissions = [...PERMISSIONS, 'mobilisation:view']) => {
+    const api = fakeTerms(server);
+    await renderApp({
+      path: TERMS,
+      language: 'en',
+      apiClient: api.client,
+      permissions,
+      projects: [TEST_PROJECT],
+    });
+    return api;
+  };
+
+  it('says in words what is late, and offers a reader no change', async () => {
+    await show();
+    const card = await screen.findByRole('region', { name: 'Mobilisation' });
+    await within(card).findByText('Boundary hoarding');
+
+    expect(card).toHaveTextContent('Late');
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('is not asked for without the permission', async () => {
+    const api = await show({}, PERMISSIONS);
+    await screen.findByRole('region', { name: 'Periods and wordings' });
+
+    expect(screen.queryByRole('region', { name: 'Mobilisation' })).not.toBeInTheDocument();
+    expect(api.call.mock.calls.map(([route]) => route.operationId)).not.toContain(
+      listMobilisationItemsRoute.operationId,
+    );
+  });
+
+  it('sends the done date against the version the form opened with', async () => {
+    const user = userEvent.setup();
+    const api = await show({ canAdd: true });
+    await user.click(await screen.findByRole('button', { name: 'Update Boundary hoarding' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Done on/), '2026-12-03');
+    await user.click(within(dialog).getByRole('button', { name: 'Record' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(sent(api, updateMobilisationItemRoute)).toMatchObject({
+      ifMatch: 4,
+      body: { dueOn: '2026-12-01', doneOn: '2026-12-03', withdrawn: false },
+    });
   });
 });

@@ -79,7 +79,24 @@ function records(language: 'en' | 'ar', isMoneySide: boolean) {
       },
     ],
   };
-  return { client, builder, notice, contract, terms, money };
+  const mobilisation = {
+    items: [
+      {
+        id: id('081'),
+        kind: 'hoarding',
+        title: say('Boundary hoarding along the east road', 'السياج المؤقت على الطريق الشرقي'),
+        dueOn: '2026-12-01',
+        doneOn: null,
+        withdrawn: false,
+        late: true,
+        doneLate: false,
+        rowVersion: 1,
+      },
+    ],
+    canAdd: isMoneySide,
+    canEdit: isMoneySide,
+  };
+  return { client, builder, notice, contract, terms, money, mobilisation };
 }
 
 async function serve(page: Page, language: 'en' | 'ar', isMoneySide: boolean) {
@@ -87,7 +104,13 @@ async function serve(page: Page, language: 'en' | 'ar', isMoneySide: boolean) {
   const amountsAsked: string[] = [];
   await fakeServer(page, {
     signedIn: true,
-    permissions: ['contract:view', 'contract_notice:view', 'contract_event:view'],
+    permissions: [
+      'contract:view',
+      'contract_notice:view',
+      'contract_event:view',
+      // The consultant's roles carry no checklist.
+      ...(isMoneySide ? ['mobilisation:view'] : []),
+    ],
     displayName: 'Mariam Haddad',
   });
   await page.route(
@@ -120,6 +143,7 @@ async function serve(page: Page, language: 'en' | 'ar', isMoneySide: boolean) {
         return route.fulfill({ json: data.money });
       }
       if (path.endsWith('/terms')) return route.fulfill({ json: data.terms });
+      if (path.endsWith('/mobilisation')) return route.fulfill({ json: data.mobilisation });
       if (path.endsWith('/events')) {
         return route.fulfill({ json: { items: [], canAdd: false } });
       }
@@ -174,6 +198,10 @@ for (const language of ['en', 'ar'] as const) {
         } else {
           await expect(page.getByRole('region', { name: words.money })).toHaveCount(0);
         }
+        const checklist = page.getByText(
+          records(language, isMoneySide).mobilisation.items[0]?.title ?? '',
+        );
+        await expect(checklist).toHaveCount(isMoneySide ? 1 : 0);
         expect(amountsAsked.length > 0).toBe(isMoneySide);
         await check(page, `terms-${party}-${language}-${size}`);
         await context.close();

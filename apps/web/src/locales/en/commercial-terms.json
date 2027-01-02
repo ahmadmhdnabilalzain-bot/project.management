@@ -57,7 +57,10 @@
     "event": "Event",
     "date": "Date",
     "note": "Note",
-    "recordedOn": "Recorded on"
+    "recordedOn": "Recorded on",
+    "due": "Due",
+    "doneOn": "Done on",
+    "item": "Facility or permit"
   },
   "form": {
     "cancel": "Cancel",
@@ -126,5 +129,30 @@
     "unconfirmed": "Not confirmed",
     "unconfirmedBody": "The answer did not arrive, so the change may or may not be saved. Try again."
   },
-  "truncated": "Only the first {{count}} are shown."
+  "truncated": "Only the first {{count}} are shown.",
+  "mobilisation": {
+    "title": "Mobilisation",
+    "empty": "No facilities or permits listed.",
+    "add": "Add to the checklist",
+    "update": "Update",
+    "updateNamed": "Update {{title}}",
+    "errorTitle": "The checklist did not load",
+    "late": "Late",
+    "doneLate": "Done late",
+    "done": "Done",
+    "open": "Open",
+    "withdrawn": "Not needed",
+    "notNeeded": "No longer needed, or listed by mistake",
+    "doneHint": "Leave empty while it is not done."
+  },
+  "facility": {
+    "site_offices": "Site offices",
+    "hoarding": "Hoarding",
+    "signboard": "Signboards",
+    "temporary_power": "Temporary power",
+    "temporary_water": "Temporary water",
+    "site_security": "Site security",
+    "permit_to_start": "Permit to start",
+    "other": "Other"
+  }
 }
