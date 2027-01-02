@@ -1,4 +1,4 @@
-import { Controller, Inject, Param, Query } from '@nestjs/common';
+import { Controller, Inject, Param, Query, Req } from '@nestjs/common';
 import {
   type DefaultDashboard,
   getDefaultDashboardRoute,
@@ -7,9 +7,14 @@ import {
   type WidgetDataQuery,
   widgetDataQuerySchema,
 } from '@pm/contracts';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CurrentPrincipal } from '../../platform/authz/current-principal.decorator.js';
-import { RequirePermission, type RequestPrincipal } from '../../platform/authz/index.js';
+import {
+  getRequestScope,
+  RequirePermission,
+  type RequestPrincipal,
+} from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { DashboardQueryService } from './dashboard-query.service.js';
@@ -38,7 +43,9 @@ export class DashboardsController {
     @Param('projectId', projectIdPipe) projectId: string,
     @Param('widgetId') widgetId: string,
     @Query(new ZodValidationPipe(widgetDataQuerySchema)) query: WidgetDataQuery,
+    @Req() request: FastifyRequest,
   ): Promise<WidgetData> {
-    return this.dashboards.widget(principal, projectId, widgetId, query);
+    const participantId = getRequestScope(request)?.participantId;
+    return this.dashboards.widget({ principal, participantId }, projectId, widgetId, query);
   }
 }

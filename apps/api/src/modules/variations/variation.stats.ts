@@ -1,7 +1,7 @@
 /**
  * W15, variations: what is waiting and what the owner has decided, as the register holds it.
- * No amount is read: the card says only that there is a price (L-062, L-086). The register is
- * read by every party once a variation is shown to them; row security keeps a draft to its company.
+ * No amount is read: the card says only that there is a price (L-062, L-086). Row security decides
+ * who reads a variation, as for the register: the card counts nothing the register would not show.
  */
 import { type VariationStatus, type VariationsWidget, OVERSIGHT_WIDGET_ROWS } from '@pm/contracts';
 import type { DecideOptions } from '@pm/policy';
