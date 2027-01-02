@@ -1,3 +1,9 @@
+import {
+  type DefaultDashboard,
+  type LabourWidget,
+  labourWidgetSchema,
+  type WidgetData,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Headcount } from '../src/modules/attendance-headcount/headcount.contract.js';
 import { onRoster, startAttendanceScene } from './support/attendance-events-scene.js';
@@ -9,6 +15,7 @@ import {
 } from './support/auth-session-harness.js';
 import {
   PROJECT_A1,
+  PROJECT_A2,
   TENANT_A,
   type ProjectStructureFixture,
 } from './support/project-structure-fixture.js';
@@ -25,6 +32,7 @@ const THRESHOLD = 5;
 const ABOVE = THRESHOLD + 1;
 const SMALL_INSIDE = 2;
 const OK = 200;
+const NOT_FOUND = 404;
 const [CONTRACTOR, SMALL, CONSULTANT, DEVELOPER] = [3, 4, 5, 6] as const;
 
 let fixture: ProjectStructureFixture;
@@ -131,5 +139,73 @@ describe('presence counts in the headcount', () => {
 
     expect(text).not.toContain('Synthetic Person');
     expect(text).not.toContain(contractor.workers[0]);
+  });
+});
+
+describe('the labour widget (W19)', () => {
+  const widget = async (who: Seat) => {
+    const response = await who.browser.request(
+      'GET',
+      `/api/v1/projects/${PROJECT_A1}/widgets/W19/data`,
+    );
+    expect(response.statusCode, response.body).toBe(OK);
+    const answer = response.json<WidgetData>();
+    if (answer.status !== 'ready') throw new Error('W19 is not ready');
+    return { data: labourWidgetSchema.parse(answer.data), text: response.body };
+  };
+
+  const numbersOf = (line: Headcount['companies'][number] | LabourWidget['companies'][number]) => ({
+    organisationId: line.organisationId,
+    deployed: line.deployed,
+    onSiteNow: line.onSiteNow,
+    presentToday: line.presentToday,
+  });
+
+  it('shows every party the numbers of the headcount, with names, and nothing of its own', async () => {
+    const { rows } = await fixture.postgres.adminPool.query<{ name_en: string }>(
+      'select name_en from trade where tenant_id = $1',
+      [TENANT_A],
+    );
+    const knownTrades = rows.map((row) => row.name_en);
+    for (const who of [contractor, small, consultant, developer]) {
+      const route = (await headcount(who)).body;
+      const { data, text } = await widget(who);
+      expect(data.total).toEqual(route.total);
+      expect(data.others).toEqual(route.others);
+      expect(data.incomplete).toBe(route.incomplete);
+      expect(data.presenceIncomplete).toBe(route.presenceIncomplete);
+      // The card lists the largest company first; the route's order is its own.
+      expect(data.companies.map(numbersOf)).toEqual(
+        route.companies.map(numbersOf).toSorted((a, b) => b.deployed - a.deployed),
+      );
+      for (const company of data.companies) {
+        expect(company.nameEn).not.toBe('');
+        expect(company.trades.every((trade) => trade.deployed >= THRESHOLD)).toBe(true);
+        for (const trade of company.trades) expect(knownTrades).toContainEqual(trade.nameEn);
+      }
+      expect(data).not.toHaveProperty('own');
+      for (const id of contractor.workers) expect(text).not.toContain(id);
+    }
+  });
+
+  it('is offered on the landing page of a consultant', async () => {
+    const response = await consultant.browser.request(
+      'GET',
+      `/api/v1/projects/${PROJECT_A1}/dashboards/default`,
+    );
+    const { widgets } = response.json<DefaultDashboard>();
+    expect(widgets.find((one) => one.id === 'W19')?.status).toBe('ready');
+  });
+
+  it('answers nobody who is not on the project', async () => {
+    const people = seatsOn((text, values) => fixture.adminExec(text, values), TENANT_A);
+    const stranger = await people.seat(PROJECT_A2);
+    const browser = new Browser(app);
+    await browser.signIn(stranger.subject);
+    const response = await browser.request(
+      'GET',
+      `/api/v1/projects/${PROJECT_A1}/widgets/W19/data`,
+    );
+    expect(response.statusCode).toBe(NOT_FOUND);
   });
 });

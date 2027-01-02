@@ -1,4 +1,5 @@
 import { widget } from './catalogue-builder.js';
+import { labourWidgetSchema } from './labour-widget.js';
 import { blockersWidgetSchema, meetingsWidgetSchema } from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
@@ -13,9 +14,11 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     'WSH',
     'split',
     'R1',
-    { allOf: ['man_hours:view'] },
+    // Counts only (L-061): no permission that reads a person or their hours.
+    { allOf: ['attendance_headcount:view'] },
     { module: 'site-attendance', port: 'ManpowerStats' },
     { en: 'Manpower and attendance', ar: 'القوى العاملة والحضور' },
+    { version: 2, schema: labourWidgetSchema },
   ),
   widget(
     'W21',

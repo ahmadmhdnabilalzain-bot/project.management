@@ -7,6 +7,8 @@ export {
   type ExpectedWorker,
   expectedWorkers,
   type NewWorker,
+  type TradeName,
+  tradeNames,
   workerNames,
 } from './roster.port.js';
 export { workers } from './roster.schema.js';

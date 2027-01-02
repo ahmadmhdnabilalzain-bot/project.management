@@ -1,10 +1,12 @@
 import { BlockersWidgetCard } from './blockers-widget-card';
 import { ClaimStatusWidgetCard } from './claim-status-widget-card';
+import { LabourWidgetCard } from './labour-widget-card';
 import { MeetingsWidgetCard } from './meetings-widget-card';
 
-/** The cards that are a short list of records, by widget id. */
+/** The cards with a component of their own, by widget id. */
 const BRIEF_CARDS = {
   W14: ClaimStatusWidgetCard,
+  W19: LabourWidgetCard,
   W22: MeetingsWidgetCard,
   W35: BlockersWidgetCard,
 } as const;
