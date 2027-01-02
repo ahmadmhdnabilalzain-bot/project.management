@@ -64,7 +64,7 @@ CREATE TABLE "programme_activity" (
 	"free_float_days" integer,
 	"critical" boolean NOT NULL,
 	CONSTRAINT "programme_activity_pk" PRIMARY KEY("tenant_id","project_id","id"),
-	CONSTRAINT "programme_activity_code_uq" UNIQUE("tenant_id","project_id","code"),
+	CONSTRAINT "programme_activity_code_uq" UNIQUE("tenant_id","code","project_id"),
 	CONSTRAINT "programme_activity_kind" CHECK ("programme_activity"."kind" in ('task', 'start_milestone', 'finish_milestone')),
 	CONSTRAINT "programme_activity_duration" CHECK (case when "programme_activity"."kind" = 'task' then "programme_activity"."duration_days" between 1 and 20000 else "programme_activity"."duration_days" = 0 end),
 	CONSTRAINT "programme_activity_constraint" CHECK (("programme_activity"."constraint_type" is null) = ("programme_activity"."constraint_date" is null) and ("programme_activity"."constraint_type" is null or "programme_activity"."constraint_type" in ('startNoEarlierThan', 'startNoLaterThan', 'finishNoEarlierThan', 'finishNoLaterThan', 'startOn', 'finishOn'))),
@@ -95,7 +95,7 @@ ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_node_fk" FOR
 ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_calendar_fk" FOREIGN KEY ("tenant_id","project_id","calendar_ref") REFERENCES "public"."calendar"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_link" ADD CONSTRAINT "programme_link_predecessor_fk" FOREIGN KEY ("tenant_id","project_id","predecessor_id") REFERENCES "public"."programme_activity"("tenant_id","project_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "programme_link" ADD CONSTRAINT "programme_link_successor_fk" FOREIGN KEY ("tenant_id","project_id","successor_id") REFERENCES "public"."programme_activity"("tenant_id","project_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "programme_activity_node_idx" ON "programme_activity" USING btree ("tenant_id","project_id","wbs_node_id");--> statement-breakpoint
+CREATE INDEX "programme_activity_node_idx" ON "programme_activity" USING btree ("tenant_id","wbs_node_id","project_id");--> statement-breakpoint
 CREATE INDEX "programme_link_successor_idx" ON "programme_link" USING btree ("tenant_id","project_id","successor_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "calendar" AS PERMISSIVE FOR ALL TO "pm_app" USING ("calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("calendar"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "calendar"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "programme" AS PERMISSIVE FOR ALL TO "pm_app" USING ("programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("programme"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "programme"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -113,7 +113,7 @@ ALTER TABLE "programme_link" FORCE ROW LEVEL SECURITY;
 -- One change may swap two codes: uniqueness is judged at the commit.
 ALTER TABLE "programme_activity" DROP CONSTRAINT "programme_activity_code_uq";
 --> statement-breakpoint
-ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_code_uq" UNIQUE("tenant_id","project_id","code") DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE "programme_activity" ADD CONSTRAINT "programme_activity_code_uq" UNIQUE("tenant_id","code","project_id") DEFERRABLE INITIALLY DEFERRED;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "programme" TO "pm_app";
 --> statement-breakpoint
