@@ -19,6 +19,7 @@ import { blockerSearchSource } from './blocker.search.js';
 import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { blockerPinSource } from './blocker.pins.js';
+import { WorkBlockers, WorkBlockersModule } from '../../platform/work-blockers/work-blockers.js';
 import { BlockerController } from './blocker.controller.js';
 import { BlockerEditing } from './blocker.editing.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
@@ -40,6 +41,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     PinSourcesModule,
     ResponsibilityModule,
     SearchSourcesModule,
+    WorkBlockersModule,
   ],
   controllers: [BlockerController],
   providers: [
@@ -137,12 +139,17 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(WorkBlockers) private readonly onWork: WorkBlockers,
+    @Inject(BlockerService) private readonly service: BlockerService,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
+    this.onWork.register((tx, viewer, wbsNodeIds) =>
+      this.service.openOnWork(tx, viewer, wbsNodeIds),
+    );
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

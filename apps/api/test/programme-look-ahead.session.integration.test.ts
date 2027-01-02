@@ -1,7 +1,9 @@
 /** The look-ahead through real sessions, with site blockers (design programme.md §6, U-54). */
 import { randomUUID } from 'node:crypto';
 import type { LookAhead } from '@pm/contracts';
+import { fromEpochDay, toEpochDay } from '@pm/progress';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import {
   activity,
   BASE,
@@ -22,6 +24,11 @@ const FIRST = randomUUID();
 const SECOND = randomUUID();
 const LATER = randomUUID();
 
+/** The Monday after today: the window starts today at the earliest, so no date here is fixed. */
+const TODAY = dubaiDateOf(new Date());
+const plus = (days: number, from: string) => fromEpochDay(toEpochDay(from) + days);
+const MONDAY = plus(7 - ((toEpochDay(TODAY) + 3) % 7), TODAY);
+
 const blocker = (ref: string, { discipline = null as string | null, status = 'open' } = {}) =>
   run(
     `insert into blockers
@@ -29,7 +36,7 @@ const blocker = (ref: string, { discipline = null as string | null, status = 'op
         reason_category, cause_class, title_en, wbs_node_id, discipline, impact_level,
         needed_by, status, source_kind, created_by, updated_by)
      values ($1, $2, $3, $4, $4, $5, 'third_party', 'unknown', $3 || ' title', $6, $7, 'stopped',
-             '2027-01-08', $8, 'manual', $9, $9)`,
+             $10, $8, 'manual', $9, $9)`,
     [
       TENANT,
       PROJECT,
@@ -40,6 +47,7 @@ const blocker = (ref: string, { discipline = null as string | null, status = 'op
       discipline,
       status,
       people.main.userId,
+      plus(4, MONDAY),
     ],
   );
 
@@ -52,14 +60,14 @@ const of = async (party: Parameters<typeof signedIn>[0], query = '') => {
 beforeAll(startProgrammeApp);
 beforeAll(async () => {
   const main = await signedIn('main');
-  expect((await send(main, BASE, { projectStart: '2027-01-04' })).statusCode).toBe(201);
+  expect((await send(main, BASE, { projectStart: MONDAY })).statusCode).toBe(201);
   const { rowVersion, calendars } = await read(main);
   const calendarId = calendars[0]?.id ?? '';
   const change = await send(
     main,
     `${BASE}/changes`,
     {
-      settings: { projectStart: '2027-01-04', dataDate: '2027-01-04', mustFinishBy: null },
+      settings: { projectStart: MONDAY, dataDate: MONDAY, mustFinishBy: null },
       upsertActivities: [
         activity(FIRST, 'A10', calendarId, { durationDays: 5 }),
         activity(SECOND, 'A20', calendarId, { durationDays: 2 }),
@@ -76,6 +84,8 @@ beforeAll(async () => {
   await blocker('BLK-1');
   await blocker('BLK-2', { status: 'resolved' });
   await blocker('BLK-3', { discipline: 'MEC' });
+  await blocker('BLK-4');
+  await run(`update blockers set deleted_at = now() where ref = 'BLK-4'`, []);
 });
 afterAll(stopProgrammeApp);
 
@@ -83,14 +93,26 @@ describe('the look-ahead of the programme', () => {
   it('lists_the_window_with_what_holds_each_activity', async () => {
     const result = await of('main', '?weeks=2');
 
-    expect(result).toMatchObject({ from: '2027-01-04', to: '2027-01-17' });
+    expect(result).toMatchObject({ from: MONDAY, to: plus(13, MONDAY) });
     expect(result.activities.map((a) => a.code)).toEqual(['A10', 'A20']);
     expect(result.activities[1]?.waitingOn).toMatchObject([{ code: 'A10', type: 'FS' }]);
     expect(result.activities[0]?.blockers.map((b) => b.ref)).toEqual(['BLK-1', 'BLK-3']);
   });
 
+  it('starts_today_when_the_data_date_is_older_and_on_the_data_date_when_later', async () => {
+    const dated = (dataDate: string) => run(`update programme set data_date = $1`, [dataDate]);
+    try {
+      await dated('2020-01-06');
+      expect((await of('main')).from).toBe(TODAY);
+      await dated(plus(70, MONDAY));
+      expect((await of('main')).from).toBe(plus(70, MONDAY));
+    } finally {
+      await dated(MONDAY);
+    }
+  });
+
   it('takes_four_weeks_when_none_is_asked_for', async () => {
-    expect((await of('developer')).to).toBe('2027-01-31');
+    expect((await of('developer')).to).toBe(plus(27, MONDAY));
   });
 
   it('refuses_a_window_of_another_length', async () => {

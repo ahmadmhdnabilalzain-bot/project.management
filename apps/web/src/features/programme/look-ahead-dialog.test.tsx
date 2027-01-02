@@ -69,6 +69,22 @@ describe('the look-ahead of the programme', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('draws_a_long_list_a_page_at_a_time', async () => {
+    const [first] = LOOK_AHEAD.activities;
+    if (first === undefined) throw new Error('The example look-ahead has an activity.');
+    const activities = Array.from({ length: 301 }, (_, n) => ({
+      ...first,
+      activityId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+      code: `P${n}`,
+    }));
+    const { dialog } = await open({ lookAhead: { ...LOOK_AHEAD, activities } });
+
+    expect(await dialog.findByText('P299')).toBeInTheDocument();
+    expect(dialog.queryByText('P300')).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Show more' }));
+    expect(dialog.getByText('P300')).toBeInTheDocument();
+  });
+
   it('says_so_when_nothing_is_due', async () => {
     const { dialog } = await open({ lookAhead: { ...LOOK_AHEAD, activities: [] } });
 

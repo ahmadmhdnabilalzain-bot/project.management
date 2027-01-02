@@ -1,7 +1,7 @@
 /** What is due in the coming weeks and what holds it. Pure. */
 import type { LookAhead, Programme, ProgrammeActivity, ProgrammeLink } from '@pm/contracts';
 import { fromEpochDay, toEpochDay } from '@pm/progress';
-import type { OpenBlocker } from '../blockers/index.js';
+import type { WorkBlocker } from '../../platform/work-blockers/work-blockers.js';
 
 const DAYS_IN_WEEK = 7;
 
@@ -28,13 +28,16 @@ export function lookAhead({
   readonly programme: Pick<Programme, 'activities' | 'links'>;
   readonly from: string;
   readonly weeks: number;
-  readonly blockers: readonly OpenBlocker[];
+  readonly blockers: readonly WorkBlocker[];
 }): LookAhead {
   const to = windowEnd(from, weeks);
   const byId = new Map(programme.activities.map((activity) => [activity.id, activity]));
+  // Grouped once: a scan for each activity takes seconds at the size limits.
+  const linksTo = Map.groupBy(programme.links, (link) => link.successorId);
+  const blockersOn = Map.groupBy(blockers, (blocker) => blocker.wbsNodeId);
   const waitingOn = (id: string) =>
-    programme.links.flatMap((link) => {
-      const predecessor = link.successorId === id ? byId.get(link.predecessorId) : undefined;
+    (linksTo.get(id) ?? []).flatMap((link) => {
+      const predecessor = byId.get(link.predecessorId);
       if (predecessor === undefined || !holds(link.type, predecessor)) return [];
       return [{ ...named(predecessor), type: link.type }];
     });
@@ -49,9 +52,12 @@ export function lookAhead({
       isOverdue: activity.earlyFinish < from,
       isCritical: activity.critical,
       waitingOn: waitingOn(activity.id),
-      blockers: blockers
-        .filter((blocker) => blocker.wbsNodeId === activity.wbsNodeId)
-        .map(({ id, ref, titleEn, titleAr }) => ({ id, ref, titleEn, titleAr })),
+      blockers: (blockersOn.get(activity.wbsNodeId) ?? []).map(({ id, ref, titleEn, titleAr }) => ({
+        id,
+        ref,
+        titleEn,
+        titleAr,
+      })),
     }));
   return { from, to, activities };
 }
