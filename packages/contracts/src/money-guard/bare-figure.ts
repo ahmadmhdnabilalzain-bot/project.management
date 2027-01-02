@@ -13,7 +13,7 @@ export const BARE_FIGURE_RULE = 'MG-BARE';
 /** How many words after the price word may hold the figure. */
 const WINDOW = 4;
 
-const ENGLISH_PRICE_WORD = /^(?:quotation|quote|price|cost|amount|value|rate|fee)s?$/i;
+const ENGLISH_PRICE_WORD = /^(?:(?:quotation|quote|price|cost|amount|value|rate|fee)s?|priced)$/i;
 /** With the one-letter prefixes, the article and a possessive ending. Alefs are already bare. */
 const ARABIC_PRICE_WORD =
   /^[وفبكل]{0,2}(?:ال|لل)?(?:سعر|مبلغ|(?:تكلف|قيم)(?:[هة]|ت(?=[هكن])))(?:ها|هم|كم|نا|ه|ك)?$/;
@@ -25,11 +25,24 @@ const YEAR = /^(?:19|20)\d\d$/;
 const words = (list: string): ReadonlySet<string> => new Set(list.split(' '));
 
 const UNITS = words(
-  'm m2 m3 mm cm km sqm cum lm l lt ltr litre litres liter liters ml l/s l/min m/s m3/h m3/hr ' +
-    'kg t ton tons tonne tonnes kn mpa kpa pa bar w kw kva mw v kv ma hz rpm lux db °c % ٪ ' +
-    'day days hour hours hrs week weeks month months year years pcs nos ' +
-    'م م2 م3 مم سم كم متر امتار لتر كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر اشهر سنة سنه',
+  'm m2 m3 mm mm2 cm km sq sqm sq.m cum l.m lm rm l lt ltr litre litres liter liters ml ' +
+    'l/s cfm gpm kg t ton tons tonne tonnes n kn mpa kpa pa psi bar w kw kva mw v kv ma hz ' +
+    'rpm lx lux db ohm ω °c % ٪ day days hour hours hrs week weeks month months year years ' +
+    'pcs nos م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
+    'اشهر سنة سنه',
 );
+
+/** Units of time, which stand only under a slash: "m/s", "l/min". */
+const PER = words('s min h hr');
+
+/** A unit, or units over units: "kg/m3", "N/mm2". */
+function isUnit(core: string): boolean {
+  if (UNITS.has(core)) return true;
+  const parts = core.split('/');
+  return (
+    parts.length > 1 && parts.every((part, at) => UNITS.has(part) || (at > 0 && PER.has(part)))
+  );
+}
 
 const REFERENCE_WORDS = words(
   'code ref reference item no number clause section drawing dwg page sheet level grid ' +
@@ -37,7 +50,11 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in since year عام سنة');
+const BEFORE_YEAR = words('in for since year عام سنة');
+
+/** "45 000": one to three digits, then groups of three, each after a single space. */
+const LEADING_GROUP = /^\d{1,3}(?:,\d{3})*$/;
+const NEXT_GROUP = /^\d{3}(?:\.\d+)?$/;
 
 /** A full stop after these does not end a sentence. */
 const ABBREVIATIONS = words('approx no ref incl excl dwg ch');
@@ -80,6 +97,12 @@ function closesSentence(suffix: string): boolean {
 
 const unmarked = (core: string): string => core.replaceAll(INVISIBLE_MARK, '');
 
+const continuesFigure = (last: Token, core: string, gap: string): boolean =>
+  !last.endsSentence &&
+  /^[^\S\n]$/.test(gap) &&
+  LEADING_GROUP.test(last.core) &&
+  NEXT_GROUP.test(core);
+
 /** Marks that are no word, such as a lone dash, are not counted unless they end a sentence. */
 function tokensOf(text: string): readonly Token[] {
   const tokens: Token[] = [];
@@ -94,7 +117,13 @@ function tokensOf(text: string): readonly Token[] {
       continue;
     }
     const start = found.index + lead;
-    tokens.push({ core, apart, endsSentence, start, end: start + core.length });
+    const end = start + core.length;
+    const last = tokens.at(-1);
+    if (last && !apart && continuesFigure(last, core, text.slice(last.end, start))) {
+      tokens[tokens.length - 1] = { ...last, core: `${last.core},${core}`, endsSentence, end };
+    } else {
+      tokens.push({ core, apart, endsSentence, start, end });
+    }
     apart = false;
   }
   return tokens;
@@ -129,7 +158,7 @@ function isExcused(before: Token, figure: Token, after: Token | undefined): bool
     return true;
   }
   if (figure.endsSentence || after === undefined || after.apart) return false;
-  return UNITS.has(unmarked(after.core).toLowerCase());
+  return isUnit(unmarked(after.core).toLowerCase());
 }
 
 const isPrice = (before: Token, figure: Token, after: Token | undefined): boolean =>

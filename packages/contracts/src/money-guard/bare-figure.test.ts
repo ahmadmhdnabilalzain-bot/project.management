@@ -5,6 +5,14 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // Figures grouped with spaces, and "priced" as a price word.
+  'The price of 45 000 was offered',
+  'Quoted price 1 250 000',
+  'The door is priced at 4500',
+  // Only units excuse a figure, each side of a slash included.
+  'The fee is 4500 a head',
+  'Cost 4500 and/or more',
+  'Value 4500 kg/lot',
   // A lone mark keeps a unit or a reference word from excusing the figure.
   'Price 45000 - days to be confirmed',
   'The price is code - 45000',
@@ -58,6 +66,21 @@ const REFUSED = [
 ];
 
 const PASSED = [
+  'Density value 2400 kg/m3',
+  'Strength value 4500 N/mm2',
+  'Load value 1500 kN/m2',
+  'Area rate 1500 sq.m',
+  'Amount 1200 sq m',
+  'Flow rate 1500 CFM',
+  'Resistance value 2500 ohm',
+  'Resistance value 2500 Ω',
+  'Pressure value 3000 psi',
+  'Illuminance value 1000 lx',
+  'Rate of 2500 L.M.',
+  'Force value 5000 N',
+  'Flow rate 2000 gpm',
+  'قيمة الحمل 2500 كيلو',
+  'Cost report for 2026',
   'The cost of that new door 4500',
   'Cost code 4500',
   'Price schedule item 12.3',
