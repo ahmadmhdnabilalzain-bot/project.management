@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 12:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 12:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **56 of the 174 slices of release 1** (2 January, 12:07 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -376,9 +376,28 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
+**State on 2 January, 12:21 (it goes before the block of 12:21 and all below).**
+
+- **Proven: 56 of 174** (#528, `804ba32a5`, package 5 walked on `main`). New: P-MFA (second factor), M18-3a (filling in and submitting a form) and L61-SITE (inspections of the consultant). The last two were walked through the server only; their screens come with #544. Also passed: notes on drawings, a blocker raised without signal, and the upgrade of an installation with data to package 5 (205 to 222 tables, no row lost).
+  - Failed: M03-5a (nobody can create a company stamp; #852, in package 6), M04-6b (#820, in package 6), M11-7b (W5).
+  - Not proven, with what is missing: M13-2a (signing a variation works in both languages; "prior approval" and the new plan of the chain were not found), M02-6a (#866, #871), M02-10a (no check of stamps, no screen for the rules), M02-7a (effect of a routing rule), L59-RELEASE (only a dry run).
+  - The upgrade runbook does not say that the lists must be filled again and the second factor set up. W27 corrects it.
+- **Package 6, #860, `3b04367de`:** four checks green, the others run or wait, none failed. The browser suite and all database tests run on the leader's machine; the first browser part passed.
+- **Package 7, on the leader's machine:** #851, #805, #822, #871, #873, #842. #870 was read and waits for #692; #843 and #858 wait for their reviews.
+- **Approved since 12:21:** #605 (`381a646dd`), #842 (`d6a408459`), #840 (`cc933101f`, after the pull requests it stands on), #850 (inside #628), #836 (W28, one rollback note to correct).
+- **Ready:** #679 (`18f903345`, hand-over, whole API suite passes; W20 adds the name of the sender), the payroll stack on package 6 (#764 `ce4c2986c`, #804 `07c3b3c75`, #833 `e4d9c193f`, #857 `4198845df`).
+- **Given out:** W27 review of #867, the language of the sign-in pages, the warning "telemetry scrubbing failed"; W25 reviews of #865 and #861, the hints onto package 6; W16 a walk of the payroll story, then the payslip; W20 a screen to remove a company; W26 review of #862.
+- **New:** #866 (a submit without an activity names the field), #867 (Ogg voice notes), #868 (the reason of a cancelled inspection is kept), #875 (the contractor values its bill into a payment certificate). 289 are open.
+- **No place:** W1.
+
+**Decided on 2 January between 12:21 and 12:21:**
+
+- Hand-over of a leaving company: a record keeps the company and the person that sent it; a second line names who holds it since the hand-over.
+- Inspections: the inspecting company reads why a request was cancelled, the client does not (#868).
+
 **State on 2 January, 12:21 (it goes before the block of 11:49 and all below).**
 
-- **Proven: 53 of 174,** unchanged. `main` `4e9851a25`.
+- **Proven: 53 of 174** was written here; the list of the tester already said 56, see the block above. `main` `4e9851a25`.
 - **Package 6, #860, has a new head: `3b04367de`.** The checks of `d998cd078` found three faults, all in tests, none in the product. All are corrected, and every check runs again:
   - The invented drawings of the browser tests lacked the field `contractRevisionPending` of #694, so no drawing screen opened. They are typed as the API's answers now, so the type check finds the next missing field.
   - A test of the programme files measured time and failed on a slow machine. It counts now: ten repeats of a period fit, the eleventh is refused. Without the guard it fails.
