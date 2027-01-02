@@ -20,7 +20,12 @@ import {
   type SubmittalRepository,
 } from '../document-control/index.js';
 import { approvedSampleNotCurrent } from './register/register.errors.js';
-import { lineOfDraft, lineOfEntry, type ReplacementReader } from './register/replacement.js';
+import {
+  hasTaken,
+  lineOfDraft,
+  lineOfEntry,
+  type ReplacementReader,
+} from './register/replacement.js';
 import {
   badSampleReference,
   sampleClosed,
@@ -236,6 +241,8 @@ export class SampleService {
   ): Promise<void> {
     const { replacesSubmittalId } = fields;
     if (replacesSubmittalId === null) return;
+    const own = await this.dependencies.register.findBySubmittal(tx, submittal.id);
+    if (await hasTaken(this.dependencies.register, tx, own, fields)) return;
     const replaced = await this.dependencies.submittals.find(
       tx,
       submittal.projectId,

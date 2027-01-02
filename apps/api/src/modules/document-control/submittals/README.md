@@ -29,21 +29,25 @@ its row version above the previous one, so an old `ETag` never matches it.
 | `GET /submittals`                 | `submittal:view`   | Contractor, consultant and client roles | Only rows the company holds a grant on; keyset pages, 50, at most 200 |
 | `GET /submittals/{id}`            | `submittal:view`   | Same                                    | 404 when hidden                                                       |
 | `PATCH /submittals/{id}`          | `submittal:edit`   | Contractor roles                        | Draft revision only, `If-Match`                                       |
-| `POST /submittals/{id}/revisions` | `submittal:create` | Contractor roles                        | After C, D or withdrawal, `If-Match`, idempotency key                 |
+| `POST /submittals/{id}/revisions` | `submittal:create` | Contractor roles                        | After C, D or withdrawal (a sample: also A, B), `If-Match`, key       |
 | `POST /submittals/{id}/submit`    | `submittal:submit` | Contractor roles                        | `If-Match`, idempotency key, guards below                             |
 | `POST /submittals/{id}/recall`    | `submittal:submit` | Whoever sent it                         | No other company holds the revision, `If-Match`, idempotency key      |
 | `POST /submittals/{id}/withdraw`  | `submittal:close`  | Project manager                         | Never once approved, `If-Match`, idempotency key                      |
 
 Review decisions use the engine's decision route (P-ENG2 2a); this slice adds no route for them.
 
-Not built yet: a new revision after A or B. It waits for the review actions (M02-5a), because a
-draft opened after an approval can be neither withdrawn nor, without a discard, thrown away.
+`POST /submittals/{id}/discard-revision` (`submittal:edit`, `If-Match`, idempotency key) throws away
+the draft that follows an approval.
+
+Only a material sample takes a new revision after A or B. The other kinds wait for the review
+actions (M02-5a), which gate it.
 
 ## States
 
 `draft` → `submitted` → `in_review` → `approved` | `approved_with_comments` | `returned` (C) |
 `rejected` (D). `in_review` → `draft` by recall, the same revision. `returned`, `rejected` and
-`withdrawn` (once sent) → `draft` by a new revision. Anything not yet approved → `withdrawn`.
+`withdrawn` (once sent) → `draft` by a new revision. A submittal never approved → `withdrawn`.
+A draft that follows an approval → `discarded`, and the submittal shows the revision before it.
 
 ## After the answer
 

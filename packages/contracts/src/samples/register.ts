@@ -54,6 +54,8 @@ export const approvedSampleSchema = z.object({
   replaces: z.object({ id: z.uuid(), ref: z.string() }).nullable(),
   supersededBy: z.object({ id: z.uuid(), ref: z.string() }).nullable(),
   withdrawnReason: z.string().nullable(),
+  /** Ended because a later revision was rejected; there is then no typed reason. */
+  endedByRejection: z.boolean(),
   withdrawnAt: z.iso.datetime({ offset: true }).nullable(),
   /** The latest entry of the custody log; null until one is recorded. */
   custody: z

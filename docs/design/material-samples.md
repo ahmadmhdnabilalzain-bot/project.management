@@ -278,7 +278,7 @@ The kind-flagged `onClosed` hook of document control (§4.4) calls `MaterialSamp
 6. If the submittal has `replaces_submittal_id`, applies the supersession of section 3.3 in the same transaction.
 7. Opens the work items of section 6.4, writes the audit events, and publishes `approved_sample.published.v1` (E-11 `submittal.approved.v1` with `kind = 'material_sample'` is produced by document control as usual).
 
-For a **rejected (D)**, **returned (C)** or **withdrawn** outcome nothing is published, and the register is unchanged. **A later rejection ends the approval** (leader's ruling). It is built together with revising after an approval, which does not exist yet; the places, system, category and responsible company of the approved revision then replace those of revision 1 in the register (section 12.5). If any step fails, the engine decision rolls back (ADR-0014).
+For a **rejected (D)**, **returned (C)** or **withdrawn** outcome nothing is published, and the register is unchanged. **A later rejection ends the approval** (leader's ruling). After A or B a material sample takes a new revision. Until that revision is answered, and when it is sent back (C), the earlier approval stands. When it is approved, it becomes the next version, and its places, system, category and responsible company replace those of the entry. When it is rejected (D), the entry becomes `withdrawn` with no typed reason (`ended_by_revision_id` names the rejected revision, and the API says `endedByRejection`); a still later approval makes it `current` again. A draft opened after an approval is thrown away with `POST /submittals/{id}/discard-revision`; a submittal once approved is never withdrawn. A sample superseded by another, or withdrawn by the consultant, takes no further revision into review. If any step fails, the engine decision rolls back (ADR-0014).
 
 ### 3.3 Register status, replacement and withdrawal
 
@@ -771,6 +771,7 @@ MS-3 and MS-4 can run in parallel after MS-2. MS-5 cannot ship before the deviat
 
 ### 12.5 Owed after the register slice
 
-- **Revising an approved sample.** Not possible yet. With it: a later rejection ends the approval, and the places, system, category and responsible company of the new revision replace those of revision 1 (today a new version moves only the current version).
+- **An ended approval that had replaced another.** The replaced entry stays `superseded`; the rejection does not bring it back.
+- **Saying so on the screen.** The register screens show the withdrawal without the words "a later revision was rejected" until they read `endedByRejection`.
 - **Overlap warning** (section 3.3). Submit does not yet name the current approvals that overlap.
 - **A narrower later replacement.** Two replacements of one approval, approved one after the other, leave only the later one current. If the later one applies to fewer places than the one then standing, both stay current, because no place may lose its approval.

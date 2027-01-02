@@ -54,7 +54,13 @@ beforeAll(async () => {
     drafts,
     new IdempotencyService(fixture.database, silent),
     { submitIn: never, assertMaySubmit: never },
-    { assertMay: never, recallIn: never, withdrawIn: never, startRevisionIn: never },
+    {
+      assertMay: never,
+      recallIn: never,
+      withdrawIn: never,
+      startRevisionIn: never,
+      discardRevisionIn: never,
+    },
     { askAgain: never },
   );
 });

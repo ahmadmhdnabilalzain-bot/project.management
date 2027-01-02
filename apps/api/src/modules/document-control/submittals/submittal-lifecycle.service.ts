@@ -16,7 +16,11 @@ import { checkCommand, type SubmittalCommand } from './domain/submittal-state.js
 import { type MaterialSamples, SAMPLE_KIND } from './material-samples.port.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
-import { insertRevision, withdrawRevisions } from './submittal-revision.repository.js';
+import {
+  insertRevision,
+  discardDraft,
+  withdrawRevisions,
+} from './submittal-revision.repository.js';
 import {
   notAllowed,
   notFound,
@@ -29,7 +33,10 @@ import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalWorkflow } from './submittal.workflow.js';
 
-export type LifecycleCommand = Extract<SubmittalCommand, 'recall' | 'withdraw' | 'startRevision'>;
+export type LifecycleCommand = Extract<
+  SubmittalCommand,
+  'recall' | 'withdraw' | 'startRevision' | 'discardRevision'
+>;
 
 export interface LifecycleRequest {
   readonly caller: SubmittalCaller;
@@ -52,16 +59,20 @@ export interface LifecycleDependencies {
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
 }
 
-const RIGHT_OF: Readonly<Record<LifecycleCommand, 'maySubmit' | 'mayClose' | 'mayCreate'>> = {
+const RIGHT_OF: Readonly<
+  Record<LifecycleCommand, 'maySubmit' | 'mayClose' | 'mayCreate' | 'mayEdit'>
+> = {
   recall: 'maySubmit',
   withdraw: 'mayClose',
   startRevision: 'mayCreate',
+  discardRevision: 'mayEdit',
 };
 
 const AUDIT_ACTION: Readonly<Record<LifecycleCommand, string>> = {
   recall: 'submittal.recall',
   withdraw: 'submittal.withdraw',
   startRevision: 'submittal.revision_start',
+  discardRevision: 'submittal.revision_discarded',
 };
 
 const wrongState = (message: string) =>
@@ -113,7 +124,7 @@ export class SubmittalLifecycleService {
   withdrawIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'withdraw', request, async (before) => {
       if (!checkCommand('withdraw', positionOf(before)).ok) {
-        throw wrongState('An approved or withdrawn submittal cannot be withdrawn.');
+        throw wrongState('A withdrawn submittal, or one that was approved, cannot be withdrawn.');
       }
       await this.closeChain(tx, request);
       await withdrawRevisions(tx, before, {
@@ -127,7 +138,9 @@ export class SubmittalLifecycleService {
   startRevisionIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'startRevision', request, async (before) => {
       if (!mayBeRevised(positionOf(before))) {
-        throw wrongState('Only a submittal that was sent back or withdrawn can be revised.');
+        throw wrongState(
+          'Only a submittal that was sent back or withdrawn, or an approved sample, can be revised.',
+        );
       }
       const { caller } = request;
       const id = randomUUID();
@@ -157,6 +170,19 @@ export class SubmittalLifecycleService {
           userId: caller.userId,
         });
       }
+    });
+  }
+
+  /** Throws away the draft that follows an approval; the submittal shows its earlier revision. */
+  discardRevisionIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
+    return this.run(tx, 'discardRevision', request, async (before) => {
+      if (!checkCommand('discardRevision', positionOf(before)).ok) {
+        throw wrongState('Only the draft of a revision that follows an approval is thrown away.');
+      }
+      await discardDraft(tx, before, {
+        userId: request.caller.userId,
+        at: this.dependencies.clock.now(),
+      });
     });
   }
 

@@ -25,12 +25,14 @@ export type PreviousRevision = 'none' | 'returned' | 'rejected' | 'approved';
 export interface SubmittalPosition {
   readonly state: SubmittalState;
   readonly previousRevision: PreviousRevision;
+  /** Whether any revision was approved: that approval is not to be withdrawn with a later one. */
+  readonly wasApproved: boolean;
   /** Whether any step of the current round has a decision. */
   readonly hasDecision: boolean;
 }
 
 export type CommandRefusal =
-  'wrong_state' | 'revision_in_review' | 'decision_recorded' | 'draft_after_approval';
+  'wrong_state' | 'revision_in_review' | 'decision_recorded' | 'approval_stands';
 
 export type CommandCheck =
   { readonly ok: true } | { readonly ok: false; readonly refusal: CommandRefusal };
@@ -40,8 +42,10 @@ const ALLOWED_STATES: Readonly<Record<SubmittalCommand, readonly SubmittalState[
   submit: ['draft'],
   recall: ['submitted', 'in_review'],
   withdraw: ['draft', 'submitted', 'in_review', 'returned', 'rejected'],
-  // After a withdrawal only for a submittal that was sent; the service knows which.
+  // After a withdrawal only for a submittal that was sent, and after an approval only for some
+  // kinds; `mayBeRevised` knows which.
   startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments', 'withdrawn'],
+  discardRevision: ['draft'],
 };
 
 const IN_REVIEW: readonly SubmittalState[] = ['submitted', 'in_review'];
@@ -56,10 +60,10 @@ export function checkCommand(command: SubmittalCommand, at: SubmittalPosition): 
     );
   }
   if (command === 'recall' && at.hasDecision) return refused('decision_recorded');
-  // A draft opened after an approval has no open chain to withdraw: the approval stands.
-  if (command === 'withdraw' && at.state === 'draft' && at.previousRevision === 'approved') {
-    return refused('draft_after_approval');
-  }
+  // Withdrawal marks the whole submittal, an earlier approval included. A draft that follows one
+  // is thrown away on its own instead.
+  if (command === 'withdraw' && at.wasApproved) return refused('approval_stands');
+  if (command === 'discardRevision' && !at.wasApproved) return refused('wrong_state');
   return { ok: true };
 }
 

@@ -74,6 +74,8 @@ export const approvedSamples = pgTable(
     custodyPlaceText: text('custody_place_text'),
     custodyHolderOrgId: uuid('custody_holder_org_id'),
     custodyRecordedAt: timestamp('custody_recorded_at', { withTimezone: true }),
+    /** The rejected revision that ended the approval; a later approval revives such an entry. */
+    endedByRevisionId: uuid('ended_by_revision_id'),
     rowVersion: integer('row_version').notNull().default(1),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

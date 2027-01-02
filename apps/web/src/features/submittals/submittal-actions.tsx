@@ -15,7 +15,10 @@ const BUTTONS: readonly (readonly [SubmittalAction, ButtonVariant])[] = [
   ['edit', 'secondary'],
   ['recall', 'secondary'],
   ['withdraw', 'danger'],
+  ['discardRevision', 'danger'],
 ];
+
+const DESTRUCTIVE: ReadonlySet<SubmittalAction> = new Set(['withdraw', 'discardRevision']);
 
 /** What the server says the caller may do now. The screen offers these and guesses nothing. */
 export function SubmittalActions({
@@ -85,7 +88,7 @@ export function SubmittalActions({
                 {t('submittals.cancel')}
               </Button>
               <Button
-                variant={asking.command === 'withdraw' ? 'danger' : 'primary'}
+                variant={DESTRUCTIVE.has(asking.command) ? 'danger' : 'primary'}
                 disabled={isOvertaken(command.error)}
                 isLoading={command.isPending}
                 onClick={() => {

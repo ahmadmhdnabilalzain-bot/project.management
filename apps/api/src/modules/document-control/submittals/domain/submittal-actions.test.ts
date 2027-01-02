@@ -15,6 +15,8 @@ const at = (
 ): ActionPosition => ({
   state,
   previousRevision: 'none',
+  wasApproved: false,
+  revisableWhenApproved: false,
   hasDecision: false,
   submitterId: null,
   sharedOutside: false,
@@ -47,10 +49,18 @@ describe('the commands a caller is offered', () => {
   });
 
   it('offers no withdrawal of a draft that follows an approval', () => {
-    expect(actionsFor(at('draft', { previousRevision: 'approved' }), all)).toEqual([
-      'edit',
-      'submit',
-    ]);
+    expect(
+      actionsFor(at('draft', { previousRevision: 'approved', wasApproved: true }), all),
+    ).toEqual(['edit', 'submit', 'discardRevision']);
+  });
+
+  it('offers a new revision after an approval only for a kind that takes one', () => {
+    const approved = { wasApproved: true };
+    expect(actionsFor(at('approved', approved), all)).toEqual([]);
+    for (const state of ['approved', 'approved_with_comments'] as const) {
+      const sample = at(state, { ...approved, revisableWhenApproved: true });
+      expect(actionsFor(sample, all)).toEqual(['startRevision']);
+    }
   });
 
   it('offers each command only with its own right', () => {
