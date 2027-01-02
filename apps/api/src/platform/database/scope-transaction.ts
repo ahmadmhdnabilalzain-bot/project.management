@@ -62,6 +62,8 @@ export interface RequestScope {
 export interface WithScopeOptions {
   /** Server-side bound for every statement in the transaction, in whole milliseconds. */
   readonly statementTimeoutMs: number;
+  /** One view of the database for every statement of the transaction, for a consistent read. */
+  readonly repeatableRead?: boolean;
 }
 
 function parseUuid(
@@ -125,6 +127,8 @@ export async function withScope<T>(
   if (scope.principalKeys !== undefined) {
     settings.push(['app.principal_keys', parsePrincipalKeys(scope.principalKeys)]);
   }
+  const config =
+    options.repeatableRead === true ? { isolationLevel: 'repeatable read' as const } : undefined;
   return database.transaction(async (transaction) => {
     for (const [name, value] of settings) {
       // `name` is one of the closed set of constants above, never input, so it is safe as SQL text.
@@ -134,5 +138,5 @@ export async function withScope<T>(
       sql`select set_config('statement_timeout', ${String(timeoutMs)}, true)`,
     );
     return runWithTenantContext(tenantId.data, () => fn(transaction));
-  });
+  }, config);
 }

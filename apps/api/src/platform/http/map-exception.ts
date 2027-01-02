@@ -280,6 +280,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.progressWeightSetNotDraft]: 'Weight Set Is Not A Draft',
   [PROBLEM_CODES.progressWbsEmpty]: 'No Work Breakdown',
   [PROBLEM_CODES.progressNoMainContractor]: 'No Main Contractor',
+  [PROBLEM_CODES.progressReportExists]: 'Report Exists',
+  [PROBLEM_CODES.progressReportNotReady]: 'Report Not Ready',
   [PROBLEM_CODES.baselineImportInvalid]: 'Programme File Has Faults',
   [PROBLEM_CODES.baselineImportFileUnusable]: 'Programme File Cannot Be Read',
   [PROBLEM_CODES.baselineImportCommitted]: 'Import Already Committed',

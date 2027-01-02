@@ -50,47 +50,44 @@ export class SeriesReadService {
       }
       const tree = buildTree(nodes);
       const scopeId = scope === PROJECT_SCOPE ? tree.rootId : packageNamed(tree, scope, mayView);
-      return { ...empty, ...(await this.curve(tx, projectId, tree, scopeId, dataDate)) };
+      const curves = await this.curves(tx, projectId, tree, [scopeId], dataDate);
+      const curve = curves.get(scopeId);
+      if (curve === undefined) throw new Error('A scope that was asked for has no curve.');
+      return { ...empty, ...curve };
     });
   }
 
-  private async curve(
+  /**
+   * The weekly curve of each of `scopeIds`, from one load of the ledger and the plan. Also the
+   * curve a frozen report seals (design §5.2).
+   */
+  async curves(
     tx: TenantTransaction,
     projectId: string,
     tree: WbsTree,
-    scopeId: string,
+    scopeIds: readonly string[],
     dataDate: string,
-  ) {
+  ): Promise<ReadonlyMap<string, ScopeCurve>> {
     const weights = await this.deps.reads.activeWeights(tx, projectId);
-    const leaves = leavesUnder(tree, scopeId).flatMap((id) => {
-      const nano = Number(weights?.byNode.get(id)?.nano ?? 0n);
-      return nano === 0 ? [] : [{ id, nano }];
-    });
-    const ids = leaves.map((leaf) => leaf.id);
-    const baseline = await this.deps.reads.baselinePlan(tx, projectId, ids);
-    const stored = await this.seriesOf(tx, projectId, ids);
-    const weekly = fromNothing(baseline?.weekly.get(scopeId) ?? []);
-    const span = spanOf(
-      baseline,
-      ids,
-      stored,
-      weekly.map((point) => point.date),
-      dataDate,
+    const leavesOf = new Map(
+      scopeIds.map((scopeId) => [
+        scopeId,
+        leavesUnder(tree, scopeId).flatMap((id) => {
+          const nano = Number(weights?.byNode.get(id)?.nano ?? 0n);
+          return nano === 0 ? [] : [{ id, nano }];
+        }),
+      ]),
     );
-    const dates = leaves.length === 0 ? [] : seriesDates({ ...span, dataDate });
-    const points = rollSeries(weightedLeaves(leaves, stored, plannedByLeaf(baseline, ids, dates)), {
-      dates,
-      dataDate,
-      scopePlanned:
-        baseline === null || weekly.length === 0 ? undefined : scopeCurve(weekly, baseline, dates),
-    });
-    const computed = ids.flatMap((id) => stored.get(id)?.computedAt.getTime() ?? []);
-    return {
-      weightSetVersion: weights?.versionNo ?? null,
-      baselineVersion: baseline?.versionNo ?? null,
-      computedAt: computed.length === 0 ? null : new Date(Math.max(...computed)).toISOString(),
-      weeks: points.map(({ date, ...figures }) => ({ weekEnding: date, ...figures })),
-    };
+    const all = [...new Set([...leavesOf.values()].flat().map((leaf) => leaf.id))];
+    const baseline = await this.deps.reads.baselinePlan(tx, projectId, all);
+    const stored = await this.seriesOf(tx, projectId, all);
+    const loaded = { baseline, stored, weightSetVersion: weights?.versionNo ?? null };
+    return new Map(
+      [...leavesOf].map(([scopeId, leaves]) => [
+        scopeId,
+        curveOf(loaded, scopeId, leaves, dataDate),
+      ]),
+    );
   }
 
   /**
@@ -109,6 +106,50 @@ export class SeriesReadService {
     for (const [id, ledger] of ledgers) stored.set(id, { ...changesOf(ledger), computedAt });
     return stored;
   }
+}
+
+export interface ScopeCurve {
+  readonly weightSetVersion: number | null;
+  readonly baselineVersion: number | null;
+  readonly computedAt: string | null;
+  readonly weeks: ProgressSeries['weeks'];
+}
+
+interface CurveData {
+  readonly baseline: LockedBaseline | null;
+  readonly stored: ReadonlyMap<string, StoredLeafSeries>;
+  readonly weightSetVersion: number | null;
+}
+
+function curveOf(
+  { baseline, stored, weightSetVersion }: CurveData,
+  scopeId: string,
+  leaves: readonly { readonly id: string; readonly nano: number }[],
+  dataDate: string,
+): ScopeCurve {
+  const ids = leaves.map((leaf) => leaf.id);
+  const weekly = fromNothing(baseline?.weekly.get(scopeId) ?? []);
+  const span = spanOf(
+    baseline,
+    ids,
+    stored,
+    weekly.map((point) => point.date),
+    dataDate,
+  );
+  const dates = leaves.length === 0 ? [] : seriesDates({ ...span, dataDate });
+  const points = rollSeries(weightedLeaves(leaves, stored, plannedByLeaf(baseline, ids, dates)), {
+    dates,
+    dataDate,
+    scopePlanned:
+      baseline === null || weekly.length === 0 ? undefined : scopeCurve(weekly, baseline, dates),
+  });
+  const computed = ids.flatMap((id) => stored.get(id)?.computedAt.getTime() ?? []);
+  return {
+    weightSetVersion,
+    baselineVersion: baseline?.versionNo ?? null,
+    computedAt: computed.length === 0 ? null : new Date(Math.max(...computed)).toISOString(),
+    weeks: points.map(({ date, ...figures }) => ({ weekEnding: date, ...figures })),
+  };
 }
 
 /** A work package by its code, only when every leaf under it may be seen. */

@@ -84,6 +84,21 @@ Troubleshooting:
 - A person who is not told: check their seat can read the alert, then their role in
   `alert-audience.ts`.
 
+## Frozen reports
+
+`reports/`: `POST .../progress-reports` seals one snapshot and one report per profile (design §5,
+slice M04-7a). `gather` reads one repeatable-read state of the database, `freeze` writes it in the
+idempotent transaction. The snapshot tables refuse every later change, for any role, and take no
+row after the freeze has committed.
+
+- The cut-off is taken after the first read: claims dated up to the data date and decisions up to
+  today. A record committed later is a late entry.
+- The hash is SHA-256 of the canonical JSON of the snapshot, in the order of `snapshot.ts`. The
+  stored rows give the same hash again; that is the check for a report that looks wrong.
+- Sealed sections: milestones only. Daily-report, delay, look-ahead and open-item sections are
+  **absent**, and absent never means "none".
+- Review, certification, revisions and documents are not built (states: `Frozen` only).
+
 ## Demo seed
 
 `seedDemoProgress` writes the configuration, the weight set and the locked baseline, which the
