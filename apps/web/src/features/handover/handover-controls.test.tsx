@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { certificate, handoverItem, handoverMeter } from '../../test/fake-handover';
 import { renderHandover } from '../../test/render-handover';
 
@@ -55,7 +55,79 @@ describe('what a handover page leaves out', () => {
   });
 });
 
+describe('the statements of the employer', () => {
+  it('are said not to have loaded, with a way to try again', async () => {
+    const { sent, user } = await renderHandover(ROOT, {
+      attestationsFailure: refusal(500, 'INTERNAL', 'listHandoverAttestations'),
+    });
+    const retry = await screen.findByRole('button', { name: /try again|retry/iu });
+    const before = sent('listHandoverAttestations').length;
+
+    await user.click(retry);
+
+    await waitFor(() => {
+      expect(sent('listHandoverAttestations').length).toBeGreaterThan(before);
+    });
+  });
+
+  it.each([403, 404])('are left out where the server answers %s', async (status) => {
+    const { sent } = await renderHandover(ROOT, {
+      attestationsFailure: refusal(status, 'REFUSED', 'listHandoverAttestations'),
+    });
+    await screen.findAllByText(/Pump manual/u);
+    await waitFor(() => {
+      expect(sent('listHandoverAttestations')).toHaveLength(1);
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: /try again|retry/iu })).toBeNull();
+  });
+});
+
 describe('what a handover page sends', () => {
+  it('reads the item again after a change is refused', async () => {
+    const { sent, user } = await renderHandover(ITEM, {
+      item: handoverItem({ actions: ['request_waiver'] }),
+      command: refusal(409, 'STALE_VERSION', 'requestCloseoutWaiver'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ask for a waiver' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(/Reason/u), 'No lift in this block.');
+    const before = sent('getCloseoutItem').length;
+
+    await user.click(dialog.getByRole('button', { name: 'Ask for a waiver' }));
+
+    expect(await dialog.findByRole('alert')).toBeDefined();
+    await waitFor(() => {
+      expect(sent('getCloseoutItem').length).toBeGreaterThan(before);
+    });
+  });
+
+  it('shows no late answer of a cancelled signature under the new choice', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const step = { stepId: '00000000-0000-4000-8000-000000000033', stepKey: 'recommend' };
+    const one = certificate({ step: { ...step, rowVersion: 1 } });
+    const { user } = await renderHandover(`${ROOT}/certificates/${one.id}`, {
+      certificate: one,
+      hold: { createSignatureChallenge: held },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Approve and sign' }));
+    await user.click(screen.getByRole('button', { name: 'See what is signed' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Return and sign' }));
+
+    await act(async () => {
+      release();
+      await held;
+    });
+
+    expect(screen.queryByText('I recommend it.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'See what is signed' })).toBeDefined();
+  });
+
   it('signs no return without a comment', async () => {
     const step = { stepId: '00000000-0000-4000-8000-000000000033', stepKey: 'recommend' };
     const one = certificate({ step: { ...step, rowVersion: 1 } });

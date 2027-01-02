@@ -3,7 +3,7 @@ import {
   decideWorkflowStepRoute,
   type SignatureChallengeResponse,
 } from '@pm/contracts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unexpectedAnswer } from '../../api/answers';
 import { Button, PHONE_QUERY, useMediaQuery } from '../../components/ui';
@@ -53,6 +53,8 @@ export function SignedDecision({
   const [shown, setShown] = useState<SignatureChallengeResponse>();
   const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
   const [markMissing, setMarkMissing] = useState(false);
+  // Raised by every close, so that an answer to what was cancelled shows under nothing.
+  const round = useRef(0);
   const keep = (outcome: Signed, text: string, drawn = mark) => {
     writeDraft(window.sessionStorage, step.stepId, {
       identityId,
@@ -63,6 +65,7 @@ export function SignedDecision({
     });
   };
   const close = () => {
+    round.current += 1;
     removeDraft(window.sessionStorage, step.stepId);
     setComment('');
     setChosen(undefined);
@@ -75,6 +78,7 @@ export function SignedDecision({
   const ask = (outcome: Signed, text: string) => {
     setComment(text);
     keep(outcome, text);
+    const asked = round.current;
     prepare.mutate(async (client) => {
       const { data, status } = await client.call(createSignatureChallengeRoute, {
         params: { projectId },
@@ -92,7 +96,7 @@ export function SignedDecision({
       if (!('challengeId' in data)) {
         throw unexpectedAnswer(createSignatureChallengeRoute.operationId, status);
       }
-      setShown(data);
+      if (asked === round.current) setShown(data);
       return data;
     });
   };

@@ -1,8 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { handoverItem, type FakeHandover } from '../../test/fake-handover';
 import { renderHandover } from '../../test/render-handover';
+
+// An upload that does not end by itself, so that the round can be sent while it runs.
+vi.mock('../../api/upload-record-file', async (original) => ({
+  ...(await original()),
+  uploadRecordFile: () => new Promise(() => undefined),
+}));
 
 const ITEM = `/projects/${TEST_PROJECT.projectId}/handover/items/${handoverItem().id}`;
 /** Longer than the page's wait between two looks at a file being checked. */
@@ -65,6 +71,18 @@ describe('the files of a round', () => {
     },
     NEXT_LOOK_MS * 2,
   );
+
+  it('does not send the round while a file is uploading, and says why', async () => {
+    const { sent, user, dialog, box, send } = await openDialog({});
+    await user.click(await box(/manual\.pdf/u));
+    await user.click(await box(/shows a price/u));
+    await user.upload(dialog.getByLabelText('Add a file'), new File(['x'], 'late.pdf'));
+
+    await send();
+
+    expect(dialog.getByText(/A file is still uploading/u)).toBeDefined();
+    expect(sent('submitCloseoutItem')).toEqual([]);
+  });
 
   it('says for each list that it did not load, with a way to try again', async () => {
     const { sent, user, dialog } = await openDialog(

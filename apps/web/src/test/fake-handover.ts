@@ -133,6 +133,7 @@ export interface FakeHandover {
   readonly certificate?: TocDetail | Error;
   readonly mayAttest?: boolean;
   readonly attestations?: readonly HandoverAttestation[];
+  readonly attestationsFailure?: Error;
   /** The files of the item. */
   readonly files?: readonly Partial<AttachmentResponse>[] | Error;
   readonly drawings?: Error;
@@ -141,6 +142,8 @@ export interface FakeHandover {
   readonly mayGenerate?: boolean;
   /** What every change answers; an error refuses it. */
   readonly command?: Error;
+  /** Operations whose first answer waits for this. */
+  readonly hold?: Readonly<Record<string, Promise<void>>>;
 }
 
 export function fakeHandover(server: FakeHandover = {}) {
@@ -159,10 +162,11 @@ export function fakeHandover(server: FakeHandover = {}) {
         comment: null,
         signer: { nameEn: 'R. Engineer', nameAr: null, roleKey: 'resident_engineer' },
       },
-    listHandoverAttestations: () => ({
-      items: server.attestations ?? [],
-      mayAttest: server.mayAttest ?? false,
-    }),
+    listHandoverAttestations: () =>
+      server.attestationsFailure ?? {
+        items: server.attestations ?? [],
+        mayAttest: server.mayAttest ?? false,
+      },
     listAttachments: () => {
       const items = server.files ?? [{ id: ID(11), filename: 'manual.pdf', status: 'clean' }];
       return items instanceof Error
@@ -191,11 +195,17 @@ export function fakeHandover(server: FakeHandover = {}) {
     }),
     [getTocRoute.operationId]: () => server.certificate ?? certificate(),
   };
+  const held = new Set<string>();
   const call = vi.fn((route: { operationId: string }, _options: CallOptions = {}) => {
     // A change answers with an empty success unless the test says otherwise.
     const answer = answers[route.operationId]?.() ?? server.command ?? {};
-    if (answer instanceof Error) return Promise.reject(answer);
-    return Promise.resolve({ status: 200, data: answer });
+    const reply = () =>
+      answer instanceof Error
+        ? Promise.reject(answer)
+        : Promise.resolve({ status: 200, data: answer });
+    const hold = held.has(route.operationId) ? undefined : server.hold?.[route.operationId];
+    held.add(route.operationId);
+    return hold ? hold.then(reply) : reply();
   });
   return { call, client: { call } as unknown as ApiClient };
 }

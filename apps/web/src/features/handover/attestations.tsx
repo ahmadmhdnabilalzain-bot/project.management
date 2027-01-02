@@ -10,7 +10,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
-import { Button, Card } from '../../components/ui';
+import { ApiError } from '../../api/errors';
+import { Button, Card, ErrorState } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { useCommand } from './commands';
 import { ReasonDialog } from './reason-dialog';
@@ -19,7 +20,10 @@ import { useCompanyName } from './text';
 
 type Kind = (typeof HANDOVER_ATTESTATION_KINDS)[number];
 
-/** What the employer states in writing where no record proves it. Hidden when there is none. */
+/**
+ * What the employer states in writing where no record proves it. Hidden when there is none, and
+ * from who may not read it; a failure to load is said, never passed off as none.
+ */
 export function Attestations({ projectId }: { readonly projectId: string }) {
   const { t } = useTranslation('handover');
   const client = useApiClient();
@@ -40,15 +44,26 @@ export function Attestations({ projectId }: { readonly projectId: string }) {
       return data;
     },
   });
+  const status = query.error instanceof ApiError ? query.error.status : undefined;
+  if (status === 403 || status === 404) return null;
+  const failure = query.error !== null && (
+    <ErrorState
+      title={t('errorTitle')}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+      headingLevel={3}
+    />
+  );
   const list = unlessRefused(query.data, query.error);
-  if (!list) return null;
+  if (!list) return failure && <Card title={t('attestations')}>{failure}</Card>;
   const live = list.items.filter((one) => one.revokedAt === null);
-  if (live.length === 0 && !list.mayAttest) return null;
+  if (live.length === 0 && !list.mayAttest && !failure) return null;
   const close = () => {
     setOpen(undefined);
   };
   return (
     <Card title={t('attestations')}>
+      {failure}
       <ul className="divide-y divide-divider">
         {HANDOVER_ATTESTATION_KINDS.map((kind) => {
           const given = live.find((one) => one.kind === kind);

@@ -190,6 +190,7 @@
     "deleted": "Deleted"
   },
   "stillChecking": "A file you added is still being checked. Submit when the check ends, or close this window to leave it out.",
+  "stillUploading": "A file is still uploading. Submit when it has finished, or close this window to leave it out.",
   "addFile": "Add a file",
   "uploading": "Uploading…",
   "uploadFailed": "The file was not uploaded",

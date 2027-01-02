@@ -15,6 +15,7 @@ import {
 } from './submit-files';
 
 const MISSING_KEYS = {
+  upload: 'stillUploading',
   files: 'chooseFiles',
   declaration: 'declarePriceFree',
   check: 'stillChecking',
@@ -73,10 +74,15 @@ export function SubmitDialog({
       error={command.error}
       onClose={onClose}
       onSubmit={() => {
+        if (isUploading) {
+          setMissing('upload');
+          return;
+        }
         const ticked = (files.data?.items ?? []).filter((file) => chosen.includes(file.id));
-        // Only a file that passed the check is sent; one still being checked holds the round back.
+        // Only a file that passed the check is sent; one still being checked holds the round back,
+        // and so does one just added that the list does not show yet.
         const clean = ticked.filter((file) => file.status === 'clean').map((file) => file.id);
-        if (ticked.some(isAwaitingCheck)) {
+        if (ticked.length < chosen.length || ticked.some(isAwaitingCheck)) {
           setMissing('check');
           return;
         }
@@ -156,7 +162,7 @@ export function SubmitDialog({
         />
         <span>{t('priceFree')}</span>
       </label>
-      {missing !== undefined && (
+      {missing !== undefined && (missing !== 'upload' || isUploading) && (
         <p role="alert" className="font-medium text-attention">
           {t(MISSING_KEYS[missing])}
         </p>
