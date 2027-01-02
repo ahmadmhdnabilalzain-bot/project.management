@@ -86,7 +86,7 @@ const save = (who: Person, code: string, body: object = {}, options: Sent = {}) 
   call(who, 'PUT', path(code), { ...options, body: { ...header, body: BODY, ...body } });
 const issue = (who: Person, code: string, body: object = {}) =>
   call(who, 'POST', `${path(code)}/issue`, { body });
-const codeOf = (response: { json: <T>() => T }) => response.json<ProblemDetails>().code;
+const codeOf = (response: { body: string }) => (JSON.parse(response.body) as ProblemDetails).code;
 
 async function issued(code: string, body: object = {}): Promise<RequirementRevision> {
   const saved = await save('designLead', code, body);
@@ -101,7 +101,7 @@ describe('a draft', () => {
     const saved = await save('librarian', 'fa-1');
     expect(saved.statusCode, saved.body).toBe(200);
     expect(saved.json<RequirementDraft>()).toMatchObject({ systemCode: 'FA-1', rowVersion: 1 });
-    expect(saved.headers['etag']).toBe('"1"');
+    expect(saved.headers.etag).toBe('"1"');
 
     const blind = await save('librarian', 'FA-1', { nameEn: 'Fire alarm and voice' });
     expect(blind.statusCode, blind.body).toBe(428);
@@ -159,6 +159,15 @@ describe('a draft', () => {
     });
     expect(codeOf(section)).toBe('REFERENCE_INVALID');
     const priced = await save('designLead', 'FA-7', { nameEn: 'Alarm, AED 4,500 each' });
+    expect(priced.statusCode, priced.body).toBe(422);
+    expect(codeOf(priced)).toBe('MONEY_IN_TEXT');
+  });
+  it.each([
+    ['a clause number', 'FA-8', { ...clause('AED 4,500'), kind: 'judged' }],
+    ['a unit', 'FA-8', { ...clause('2.1'), kind: 'equal', value: 1, unit: 'AED 4,500 each' }],
+    ['a system code', 'AED4500', { ...clause('2.1'), kind: 'judged' }],
+  ])('holds no amount in %s', async (_field, code, line) => {
+    const priced = await save('designLead', code, { body: { ...BODY, clauses: [line] } });
     expect(priced.statusCode, priced.body).toBe(422);
     expect(codeOf(priced)).toBe('MONEY_IN_TEXT');
   });

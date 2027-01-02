@@ -393,6 +393,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // Requirements are written against the specification of the project's design and build.
+  'RequirementController.import',
+  'RequirementController.issue',
+  'RequirementController.readDraft',
+  'RequirementController.saveDraft',
   // Requests for information are submissions too.
   'RfiController.answer',
   'RfiController.close',

@@ -17,7 +17,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import { readRequirementFiles } from './domain/requirement-files.js';
-import { contentHash, differenceBetween } from './domain/revision-content.js';
+import { contentHash } from './domain/revision-content.js';
 import {
   draftChanged,
   incompleteRequirement,
@@ -25,8 +25,9 @@ import {
   systemTaken,
   unknownSpecSection,
 } from './requirement.errors.js';
+import { toDraft, toRevision } from './requirement.mapper.js';
 import * as repository from './requirement.repository.js';
-import type { StoredDraft, StoredRevision, StoredSystem } from './requirement.repository.js';
+import type { StoredDraft } from './requirement.repository.js';
 
 export interface RequirementCaller {
   readonly caller: {
@@ -45,16 +46,6 @@ export interface RequirementDependencies {
 
 const DRAFT_RECORD = 'requirement_draft';
 const SYSTEM_RECORD = 'requirement_system';
-
-const toDraft = (row: StoredDraft): RequirementDraft => ({
-  systemCode: row.systemCode,
-  nameEn: row.nameEn,
-  nameAr: row.nameAr,
-  disciplineCode: row.disciplineCode,
-  specSectionId: row.specSectionId,
-  body: row.body,
-  rowVersion: row.rowVersion,
-});
 
 const written = <T>(row: T | undefined): T => {
   if (row === undefined) throw new Error('The insert returned no row.');
@@ -257,7 +248,7 @@ export class RequirementService {
         recordId: system.id,
         after: { revisionNo, contentSha256: revision.contentSha256 },
       });
-      return this.revisionView(tx, system, revision, earlier.at(-1)?.revision);
+      return toRevision(tx, system, revision, earlier.at(-1)?.revision);
     });
   }
 
@@ -286,33 +277,8 @@ export class RequirementService {
       const found = revisions.find((row) => row.revision.revisionNo === revisionNo);
       if (found === undefined) throw requirementNotFound();
       const previous = revisions.find((row) => row.revision.revisionNo === revisionNo - 1);
-      return this.revisionView(tx, found.system, found.revision, previous?.revision);
+      return toRevision(tx, found.system, found.revision, previous?.revision);
     });
-  }
-
-  private async revisionView(
-    tx: TenantTransaction,
-    system: StoredSystem,
-    revision: StoredRevision,
-    previous: StoredRevision | undefined,
-  ): Promise<RequirementRevision> {
-    const body = await repository.bodyOf(tx, revision);
-    return {
-      systemId: system.id,
-      systemCode: system.systemCode,
-      nameEn: revision.nameEn,
-      nameAr: revision.nameAr,
-      revisionNo: revision.revisionNo,
-      basis: revision.basis,
-      reason: revision.reason,
-      issuedAt: revision.issuedAt.toISOString(),
-      contentSha256: revision.contentSha256,
-      body,
-      difference:
-        previous === undefined
-          ? null
-          : differenceBetween(await repository.bodyOf(tx, previous), body),
-    };
   }
 
   private scoped<T>(

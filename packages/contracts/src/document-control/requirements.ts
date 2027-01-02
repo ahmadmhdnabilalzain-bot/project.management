@@ -27,14 +27,16 @@ export const MAX_REQUIREMENT_FILE = 500_000;
 
 const short = (max: number) => moneyFreeText(z.string().trim().min(1).max(max));
 
-export const systemCodeSchema = z
-  .string()
-  .trim()
-  .regex(
-    /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/,
-    'Letters, digits, dot, dash and underscore, at most 32.',
-  )
-  .transform((code) => code.toUpperCase());
+export const systemCodeSchema = moneyFreeText(
+  z
+    .string()
+    .trim()
+    .max(32)
+    .regex(
+      /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+      'Letters, digits, dot, dash and underscore, at most 32.',
+    ),
+).transform((code) => code.toUpperCase());
 
 /** A value as a person writes it: the comparison takes JavaScript numbers (design 2.5). */
 const value = z.number().refine((n) => Number.isFinite(n) && Number(n.toPrecision(15)) === n, {
@@ -44,11 +46,11 @@ const value = z.number().refine((n) => Number.isFinite(n) && Number(n.toPrecisio
 const localised = z.strictObject({ en: short(1000), ar: short(1000) });
 
 const clause = {
-  clause: z.string().trim().min(1).max(32),
+  clause: short(32),
   text: localised,
   mandatory: z.boolean(),
 };
-const unit = z.string().trim().min(1).max(24);
+const unit = short(24);
 const terms = z.array(short(120)).min(1).max(30);
 
 export const requirementClauseSchema = z

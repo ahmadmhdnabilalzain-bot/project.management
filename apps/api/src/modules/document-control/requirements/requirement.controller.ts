@@ -32,7 +32,6 @@ import { RequirementService } from './requirement.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 const codePipe = new ZodValidationPipe(systemCodeSchema);
-const revisionPipe = new ZodValidationPipe(z.coerce.number().int().min(1).max(100_000));
 
 const view = 'requirement:view';
 const manage = 'requirement:manage';
@@ -133,7 +132,8 @@ export class RequirementController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Param('systemId', idPipe) systemId: string,
-    @Param('revisionNo', revisionPipe) revisionNo: number,
+    @Param('revisionNo', new ZodValidationPipe(z.coerce.number().int().min(1).max(100_000)))
+    revisionNo: number,
   ): Promise<RequirementRevision> {
     return this.requirements.readRevision(targetOf(request, projectId), systemId, revisionNo);
   }

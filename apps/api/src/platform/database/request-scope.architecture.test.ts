@@ -90,6 +90,8 @@ const WITH_SCOPE_CALLERS = [
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
   // The specification index: party scope from the caller; who may write is `maintainers.ts`.
   'modules/document-control/baselines/baseline.service.ts',
+  // Requirements of a system: tenant, project and the principal's organisation.
+  'modules/document-control/requirements/requirement.service.ts',
   'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/precheck/precheck.service.ts',
   'modules/document-control/submittals/routing/routing-rule.service.ts',
@@ -275,6 +277,8 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/baselines/baseline.service.ts',
+  // Requirements of a system: tenant, project and the principal's organisation.
+  'modules/document-control/requirements/requirement.service.ts',
   'modules/document-control/spec-sections/spec-section.controller.ts',
   'modules/document-control/submittals/precheck/precheck.service.ts',
   'modules/document-control/submittals/routing/routing-rule.service.ts',

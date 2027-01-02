@@ -79,6 +79,69 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
   'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'requirement_certificates.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'requirement_certificates.label_ar': {
+    guardedBy: 'saveRequirementDraftSchema.body.certificates',
+  },
+  'requirement_certificates.label_en': {
+    guardedBy: 'saveRequirementDraftSchema.body.certificates',
+  },
+  'requirement_clauses.clause': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_clauses.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'requirement_clauses.match': { notFreeText: 'A closed list (CHECK constraint).' },
+  'requirement_clauses.options': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_clauses.standards': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_clauses.text_ar': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_clauses.text_en': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_clauses.unit': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.clauses, and importRequirements through requirementBodySchema',
+  },
+  'requirement_makers.maker_key': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.makers, and importRequirements through requirementBodySchema',
+  },
+  'requirement_makers.maker_name': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.makers, and importRequirements through requirementBodySchema',
+  },
+  'requirement_makers.note': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.makers, and importRequirements through requirementBodySchema',
+  },
+  'requirement_makers.origin': {
+    guardedBy:
+      'saveRequirementDraftSchema.body.makers, and importRequirements through requirementBodySchema',
+  },
+  'requirement_revisions.basis': { notFreeText: 'A closed list (CHECK constraint).' },
+  'requirement_revisions.content_sha256': { notFreeText: '64 hex characters the server computes.' },
+  'requirement_revisions.discipline_code': {
+    notFreeText: 'a discipline code (saveRequirementDraftSchema.disciplineCode)',
+  },
+  'requirement_revisions.name_ar': { guardedBy: 'saveRequirementDraftSchema.nameAr' },
+  'requirement_revisions.name_en': { guardedBy: 'saveRequirementDraftSchema.nameEn' },
+  'requirement_revisions.reason': { guardedBy: 'issueRequirementSchema.reason' },
+  'requirement_systems.discipline_code': {
+    notFreeText: 'a discipline code (saveRequirementDraftSchema.disciplineCode)',
+  },
+  'requirement_systems.name_ar': { guardedBy: 'saveRequirementDraftSchema.nameAr' },
+  'requirement_systems.name_en': { guardedBy: 'saveRequirementDraftSchema.nameEn' },
+  'requirement_systems.system_code': { guardedBy: 'systemCodeSchema' },
   'baseline_decision.comment': { guardedBy: 'returnBaselineSchema.comment' },
   'baseline_decision.decision': { notFreeText: 'A closed list (CHECK constraint).' },
   'baseline_decision.programme_sha256': { notFreeText: '64 hex characters, enforced by a check' },
