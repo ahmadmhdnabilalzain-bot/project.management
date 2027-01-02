@@ -2,7 +2,7 @@
  * Filling a bill of quantities (slice BOQ-1): a file is taken whole or not at all, a price stays
  * with its item, and a change needs the version it was read at.
  */
-import type { BoqBillDetail, BoqItem, BoqItemList, BoqItemPrice } from '@pm/contracts';
+import type { BoqBillList, BoqBillDetail, BoqItem, BoqItemList, BoqItemPrice } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -158,6 +158,16 @@ describe('changing an item', () => {
     });
 
     expect((await boq.pricesOf(boq.who.commercial, billId)).prices).toEqual([]);
+  });
+
+  it('makes one bill of a request that is sent again', async () => {
+    const sent = { body: { title: 'Once' }, key: randomUUID() };
+    const first = await boq.ok(boq.who.commercial, 'POST', BILLS, sent);
+    const again = await boq.ok(boq.who.commercial, 'POST', BILLS, sent);
+    expect(again.json()).toEqual(first.json());
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    const listed = (await boq.ok(boq.who.commercial, 'GET', BILLS)).json<BoqBillList>().items;
+    expect(listed.filter((bill) => bill.title === 'Once')).toHaveLength(1);
   });
 
   it('refuses a number another item has', async () => {

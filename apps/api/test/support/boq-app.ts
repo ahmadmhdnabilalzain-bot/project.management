@@ -23,6 +23,8 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 export interface Sent {
   readonly body?: object;
   readonly version?: number;
+  /** The idempotency key of a `POST`; a new one for each call unless given. */
+  readonly key?: string;
 }
 export type BoqSeat =
   | 'commercial'
@@ -73,6 +75,7 @@ export async function startBoqApp() {
     const headers = {
       'x-pm-csrf': '1',
       origin: ORIGIN,
+      ...(method === 'POST' ? { 'idempotency-key': `"${options.key ?? randomUUID()}"` } : {}),
       ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
     };
     return browser.request(method, url, method === 'GET' ? {} : headers, undefined, options.body);

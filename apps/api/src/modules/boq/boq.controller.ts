@@ -42,6 +42,7 @@ import type { RequestScope } from '../../platform/database/scope-transaction.js'
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
+import { BoqCommands, type BoqCommand, type BoqCommandResult } from './boq.commands.js';
 import { BoqImportService } from './boq-import.service.js';
 import { BoqPriceService } from './boq-price.service.js';
 import type { BoqCaller } from './boq.access.js';
@@ -63,6 +64,7 @@ export class BoqController {
     @Inject(BoqService) private readonly bills: BoqService,
     @Inject(BoqImportService) private readonly imports: BoqImportService,
     @Inject(BoqPriceService) private readonly prices: BoqPriceService,
+    @Inject(BoqCommands) private readonly commands: BoqCommands,
     @Inject(Database) private readonly database: Database,
   ) {}
 
@@ -77,12 +79,14 @@ export class BoqController {
 
   @Route(createBoqBillRoute)
   @AuthorisedInService()
-  create(
+  async create(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(createBoqBillSchema)) body: CreateBoqBill,
-  ): Promise<BoqBillDetail> {
-    return this.run(request, projectId, (tx, caller) => this.bills.create(tx, caller, body));
+  ): Promise<unknown> {
+    const command = commandOf(request, projectId);
+    return send(reply, await this.commands.createBill(command, body));
   }
 
   @Route(getBoqBillRoute)
@@ -110,15 +114,15 @@ export class BoqController {
 
   @Route(createBoqItemRoute)
   @AuthorisedInService()
-  addItem(
+  async addItem(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('billId', idPipe) billId: string,
     @Body(new ZodValidationPipe(boqItemInputSchema)) body: BoqItemInput,
-  ): Promise<BoqItem> {
-    return this.run(request, projectId, (tx, caller) =>
-      this.bills.addItem(tx, caller, billId, body),
-    );
+  ): Promise<unknown> {
+    const command = commandOf(request, projectId);
+    return send(reply, await this.commands.addItem(command, billId, body));
   }
 
   @Route(updateBoqItemRoute)
@@ -163,7 +167,7 @@ export class BoqController {
     @Param('billId', idPipe) billId: string,
     @Body(new ZodValidationPipe(importBoqFileSchema)) body: ImportBoqFile,
   ): Promise<BoqImportResult> {
-    // Read before the transaction: no row waits for the file.
+    // Permission first; the file is read before any row is locked.
     return this.run(request, projectId, async (tx, caller) => {
       await this.bills.read(tx, caller, billId, 'boq:edit');
       return this.imports.load(tx, caller, billId, readQuantities(body.contentBase64));
@@ -216,13 +220,24 @@ export class BoqController {
     });
   }
 
-  /** `404` unless the caller is a participant of the project the path names. */
   private run<T>(request: FastifyRequest, projectId: string, work: Work<T>): Promise<T> {
-    const principal = getRequestPrincipal(request);
-    const scope: RequestScope | undefined = getRequestScope(request);
-    if (principal === undefined || scope?.participantId === undefined) throw boqNotFound();
-    if (scope.projectId !== projectId) throw boqNotFound();
-    const caller = { principal, projectId, participantId: scope.participantId };
+    const { caller, scope } = commandOf(request, projectId);
     return this.database.withScope(scope, (tx) => work(tx, caller));
   }
+}
+
+/** `404` unless the caller is a participant of the project the path names. */
+function commandOf(request: FastifyRequest, projectId: string): BoqCommand {
+  const principal = getRequestPrincipal(request);
+  const scope: RequestScope | undefined = getRequestScope(request);
+  if (principal === undefined || scope?.participantId === undefined) throw boqNotFound();
+  if (scope.projectId !== projectId) throw boqNotFound();
+  const caller = { principal, projectId, participantId: scope.participantId };
+  return { caller, scope, headers: request.headers };
+}
+
+function send(reply: FastifyReply, { response, replayed }: BoqCommandResult): unknown {
+  reply.status(response.status).headers(response.headers);
+  if (replayed) reply.header('idempotent-replayed', 'true');
+  return response.body;
 }

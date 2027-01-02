@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import {
   boqBillDetailSchema,
   boqBillListSchema,
@@ -12,7 +12,8 @@ import {
   boqPriceListSchema,
 } from './schemas.js';
 
-const problem = (description: string): ResponseContract => ({
+// Not annotated as `ResponseContract`: that would widen every route's answer to `unknown` for a client.
+const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -25,9 +26,9 @@ const readProblems = {
 };
 
 const writeProblems = {
-  400: problem('Bad body or `If-Match`.'),
+  400: problem('Bad body, `If-Match` or `Idempotency-Key`.'),
   ...readProblems,
-  409: problem('`STALE_VERSION`.'),
+  409: problem('`STALE_VERSION`, or the same `Idempotency-Key` is still in progress.'),
   422: problem('A business rule refused the change; see `code` and `errors`.'),
 };
 

@@ -91,6 +91,8 @@ describe('route entries', () => {
       'blocker-edit',
       'blocker-new',
       'blockers',
+      'boq',
+      'boq-bill',
       'contract',
       'contracts',
       'dashboard',

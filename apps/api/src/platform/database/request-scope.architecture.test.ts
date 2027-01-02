@@ -60,6 +60,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
   // The bill of quantities, in the scope of the caller.
+  'modules/boq/boq.commands.ts',
   'modules/boq/boq.controller.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
