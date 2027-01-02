@@ -102,6 +102,7 @@ async function serve(page: Page) {
         return route.fulfill({ json: { items: ITEMS, nextAfter: null } });
       }
       if (path.endsWith('/prices')) return route.fulfill({ json: PRICES });
+      if (path.endsWith('/measured')) return route.fulfill({ json: { items: [] } });
       if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [] } });
       return route.fulfill({
         json: {
