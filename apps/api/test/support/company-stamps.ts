@@ -26,7 +26,8 @@ export function companyStamps(tenantId: string, fixture: () => MigratedPostgres)
     { person }: SignedIn,
     options: {
       status?: string;
-      signatory?: boolean;
+      /** `false` for nobody, or the id of another person of the company. */
+      signatory?: boolean | string;
       textEn?: string;
       purpose?: string;
       revoked?: 'asked' | 'version';
@@ -51,12 +52,13 @@ export function companyStamps(tenantId: string, fixture: () => MigratedPostgres)
      values ($1, $2, $3, 1, $4, encode(sha256($4), 'hex'), $5, 'ختم', $6)`,
       [...owner, stampId, picture(), options.textEn ?? 'Alpha Contracting LLC', person.userId],
     );
+    const holder = typeof options.signatory === 'string' ? options.signatory : person.userId;
     if (options.signatory !== false) {
       await run(
         `insert into org_stamp_signatory (tenant_id, owner_org_id, stamp_id, user_id, role_label,
          authorised_by)
        values ($1, $2, $3, $4, 'Document controller', $5)`,
-        [...owner, stampId, person.userId, randomUUID()],
+        [...owner, stampId, holder, randomUUID()],
       );
     }
     if (options.revoked === 'asked') {

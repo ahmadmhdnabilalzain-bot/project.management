@@ -232,6 +232,15 @@ describe('placing a company stamp by hand', () => {
     expect(await rows(drawing.revisionId)).toEqual([]);
   });
 
+  it('refuses a colleague of the signatory', async () => {
+    const { author, drawing } = await published();
+    const colleague = await people.colleague(PROJECT, author.person);
+    const stamp = await stampOf(author, { signatory: colleague.userId });
+
+    expect((await list(author, drawing)).mine).toEqual([]);
+    refused(await place(author, drawing, stamp), 422, 'STAMP_STATE_INVALID');
+  });
+
   it('refuses another company’s stamp, even to somebody who knows its id', async () => {
     const { author, reviewer, drawing } = await published();
     const theirs = await stampOf(reviewer);
