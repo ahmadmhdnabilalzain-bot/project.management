@@ -96,6 +96,43 @@ def unexpected_role_errors(stderr: str) -> list[str]:
     ]  # fmt: skip
 
 
+def audit_problems(line: str, *, restored: bool) -> list[str]:
+    """Why the audit job's line does not prove the chain. "Succeeded" alone does not: the job also
+    succeeds when it has no tenant or no anchor store."""
+    fields = json.loads(line)
+    wanted = {"outcome": "succeeded", "verified": 1, "anchorConfigured": 1}
+    problems = [
+        f"{name} is {fields.get(name)!r}, not {value!r}"
+        for name, value in wanted.items()
+        if fields.get(name) != value
+    ]
+    # A new installation has no anchor yet; a restored one must be held against those it had.
+    if restored and not fields.get("anchorsCompared", 0) >= 1:
+        problems.append("anchorsCompared is 0: no anchor was held against the restored chain")
+    return problems
+
+
+def compare(before: dict, after: dict) -> list[str]:
+    return [
+        problem
+        for part in ("tables", "objects", "identity")
+        for problem in differences(before[part], after[part])
+    ]
+
+
+def conclude(work: Path, report: dict) -> int:
+    """Writes the report; the exit code is the verdict."""
+    (work / "drill.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    if report["differences"]:
+        print("THE RESTORE FAILED: what came back is not what was there.")
+        return 1
+    if report["anchorsUnlocked"]:
+        print("THE RESTORE IS INCOMPLETE: audit anchors came back without their lock.")
+        return 2
+    return 0
+
+
 def require_something_to_lose(fingerprint: dict) -> None:
     """A drill that backs up nothing passes whatever the restore does."""
     empty = [
@@ -103,6 +140,8 @@ def require_something_to_lose(fingerprint: dict) -> None:
         for bucket in BUCKETS
         if not any(name.startswith(f"{bucket}/") for name in fingerprint["objects"])
     ]
+    if not any(table["rows"] for table in fingerprint["tables"].values()):
+        empty.append("no row in the database")
     if not fingerprint["identity"]["users"]:
         empty.append("no user of the identity provider")
     if empty:
@@ -205,7 +244,7 @@ class Installation:
             "-v", "ON_ERROR_STOP=1", input=sql, text=True, stdout=subprocess.PIPE,
         ).stdout.strip()  # fmt: skip
 
-    def verify_audit_chain(self) -> None:
+    def verify_audit_chain(self, *, restored: bool = False) -> None:
         """Queue the daily job now and wait for its line: it checks the chain and the anchors."""
         since = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.stack.compose("exec", "-T", "worker", "node", "--input-type=module", "-e", QUEUE_ANCHOR)
@@ -215,8 +254,9 @@ class Installation:
             ).stdout
             line = next((x for x in log.splitlines() if ANCHOR_JOB in x and "job run finished" in x), None)
             if line is not None:
-                if '"outcome":"succeeded"' not in line:
-                    raise SystemExit(f"the audit chain did not verify: {line}")
+                problems = audit_problems(line, restored=restored)
+                if problems:
+                    raise SystemExit(f"the audit chain did not verify ({'; '.join(problems)}): {line}")
                 print(line)
                 return
             time.sleep(2)
@@ -310,11 +350,7 @@ def drill(work: Path) -> int:
         # Before anything of the product runs: from then on a restored installation writes.
         with clock.step("check: compare with the fingerprint"):
             after = installation.fingerprint(objects)
-            problems = [
-                *differences(before["tables"], after["tables"]),
-                *differences(before["objects"], after["objects"]),
-                *differences(before["identity"], after["identity"]),
-            ]
+            problems = compare(before, after)
             unlocked = objects.unlocked(objects.listing())
         with clock.step("restore 4: identity provider, queues and product"):
             installation.stack.compose("up", "-d", "--wait", "keycloak", "valkey", "session-valkey",
@@ -323,7 +359,7 @@ def drill(work: Path) -> int:
         with clock.step("restore 5: start and sign in"):
             installation.stack.start()
         with clock.step("check: audit chain and anchors"):
-            installation.verify_audit_chain()
+            installation.verify_audit_chain(restored=True)
         with clock.step("check: read the signed record back in a browser"):
             rehearse.read_back(values)
     finally:
@@ -343,15 +379,7 @@ def drill(work: Path) -> int:
         "anchorsUnlocked": unlocked,
         "fingerprint": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest(),
     }
-    (work / "drill.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(report, indent=2))
-    if problems:
-        print("THE RESTORE FAILED: what came back is not what was there.")
-        return 1
-    if unlocked:
-        print("THE RESTORE IS INCOMPLETE: audit anchors came back without their lock.")
-        return 2
-    return 0
+    return conclude(work, report)
 
 
 def main(argv: list[str]) -> int:

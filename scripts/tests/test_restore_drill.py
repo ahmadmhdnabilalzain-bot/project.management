@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -79,11 +80,84 @@ class DatabaseSetUpTests(unittest.TestCase):
             self.assertIn(f"../docker/postgres/init/{name}:/docker-entrypoint-initdb.d/{name}:ro", override)
 
 
-class WorthRestoringTests(unittest.TestCase):
-    def fingerprint(self, names: list[str], users: int) -> dict:
-        return {"objects": dict.fromkeys(names), "identity": {"users": users}}
+def job_line(**fields) -> str:
+    summary = {"verified": 1, "anchorConfigured": 1, "anchorsCompared": 2, "outcome": "succeeded"}
+    return json.dumps({"job": drill.ANCHOR_JOB, "msg": "job run finished", **summary, **fields})
 
-    def test_files_anchors_and_users_must_all_be_there(self) -> None:
+
+class AuditVerdictTests(unittest.TestCase):
+    def test_a_chain_checked_against_its_anchors_passes(self) -> None:
+        self.assertEqual(drill.audit_problems(job_line(), restored=True), [])
+
+    def test_a_job_that_succeeded_without_checking_anything_does_not(self) -> None:
+        for wrong, named in (
+            ({"outcome": "failed"}, "outcome"),
+            ({"verified": 0}, "verified"),
+            ({"anchorConfigured": 0}, "anchorConfigured"),
+            ({"anchorsCompared": 0}, "anchorsCompared"),
+        ):
+            with self.subTest(named):
+                (problem,) = drill.audit_problems(job_line(**wrong), restored=True)
+                self.assertIn(named, problem)
+
+    def test_a_new_installation_has_no_anchor_to_compare_yet(self) -> None:
+        self.assertEqual(drill.audit_problems(job_line(anchorsCompared=0), restored=False), [])
+
+    def test_a_field_that_is_missing_is_a_problem(self) -> None:
+        line = json.dumps({"job": drill.ANCHOR_JOB, "outcome": "succeeded"})
+        self.assertEqual(len(drill.audit_problems(line, restored=True)), 3)
+
+    def test_the_wait_takes_the_line_of_the_job_and_stops_the_drill_on_a_problem(self) -> None:
+        installation = drill.Installation.__new__(drill.Installation)
+        for line, refused in ((job_line(), False), (job_line(anchorsCompared=0), True)):
+            installation.stack = mock.Mock()
+            installation.stack.compose.return_value.stdout = f"noise\n{line}\n"
+            with self.subTest(refused=refused):
+                if refused:
+                    with self.assertRaisesRegex(SystemExit, "anchorsCompared"):
+                        installation.verify_audit_chain(restored=True)
+                else:
+                    installation.verify_audit_chain(restored=True)
+
+
+def fingerprint(**changes) -> dict:
+    return {
+        "tables": {"public.a": {"rows": 1}},
+        "objects": {"pm-files/a": 1, "pm-audit-anchors/b": 1},
+        "identity": {"users": 2, "digest": "x"},
+        **changes,
+    }
+
+
+class VerdictTests(unittest.TestCase):
+    def test_a_difference_in_any_part_of_the_fingerprint_is_found(self) -> None:
+        self.assertEqual(drill.compare(fingerprint(), fingerprint()), [])
+        for part, value in (
+            ("tables", {"public.a": {"rows": 2}}),
+            ("objects", {"pm-files/a": 1}),
+            ("identity", {"users": 2, "digest": "y"}),
+        ):
+            with self.subTest(part):
+                self.assertTrue(drill.compare(fingerprint(), fingerprint(**{part: value})))
+
+    def test_the_exit_code_says_what_went_wrong(self) -> None:
+        for differences, unlocked, code in (([], [], 0), (["changed: x"], [], 1), ([], ["a"], 2),
+                                            (["changed: x"], ["a"], 1)):  # fmt: skip
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as folder:
+                report = {"differences": differences, "anchorsUnlocked": unlocked}
+                self.assertEqual(drill.conclude(Path(folder), report), code)
+                written = json.loads((Path(folder) / "drill.json").read_text(encoding="utf-8"))
+                self.assertEqual(written, report)
+
+
+class WorthRestoringTests(unittest.TestCase):
+    def fingerprint(self, names: list[str], users: int, rows: int = 1) -> dict:
+        tables = {"public.a": {"rows": rows}}
+        return {"tables": tables, "objects": dict.fromkeys(names), "identity": {"users": users}}
+
+    def test_rows_files_anchors_and_users_must_all_be_there(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "no row"):
+            drill.require_something_to_lose(self.fingerprint(["pm-files/a", "pm-audit-anchors/b"], 1, 0))
         both = ["pm-files/a", "pm-audit-anchors/b"]
         drill.require_something_to_lose(self.fingerprint(both, 1))
         for names, users, missing in (
@@ -108,9 +182,18 @@ class ClockTests(unittest.TestCase):
 
 class SafetyTests(unittest.TestCase):
     def test_backups_and_keys_never_go_into_the_repository(self) -> None:
-        with self.assertRaisesRegex(SystemExit, "outside the repository"):
-            drill.drill(ROOT / "drill-work")
+        # Patched: a guard that breaks must fail this test, not start a drill.
+        with mock.patch("subprocess.run", side_effect=AssertionError("a drill started")):
+            with self.assertRaisesRegex(SystemExit, "outside the repository"):
+                drill.drill(ROOT / "drill-work")
         self.assertFalse((ROOT / "drill-work").exists())
+
+    def test_a_folder_that_holds_something_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "old").touch()
+            with mock.patch("subprocess.run", side_effect=AssertionError("a drill started")):
+                with self.assertRaisesRegex(SystemExit, "is not empty"):
+                    drill.drill(Path(folder))
 
 
 if __name__ == "__main__":
