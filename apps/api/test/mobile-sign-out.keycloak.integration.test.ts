@@ -20,6 +20,7 @@ const adminPassword = randomBytes(18).toString('base64url');
 interface PhoneClient {
   clientId: string;
   redirectUris: string[];
+  attributes?: Record<string, string>;
 }
 
 function realmClient(clientId: string): PhoneClient {
@@ -33,6 +34,16 @@ const client = realmClient('pm-mobile');
 // The web's client as the file has it, with a secret of this run in place of the file's.
 const webClient = { ...realmClient('pm-web'), secret: randomBytes(24).toString('base64url') };
 const redirectUri = client.redirectUris[0] ?? '';
+// The phone's client with a life of seconds, to see that the limit of the file is one.
+const SHORT_LIFE_SECONDS = 12;
+const shortClient = {
+  ...client,
+  clientId: 'pm-mobile-short',
+  attributes: {
+    ...client.attributes,
+    'client.offline.session.max.lifespan': String(SHORT_LIFE_SECONDS),
+  },
+};
 let container: StartedTestContainer | undefined;
 let base = '';
 
@@ -86,11 +97,12 @@ function browser() {
   return async ({
     prompt,
     scope = 'openid offline_access',
-  }: { prompt?: 'login'; scope?: string } = {}) => {
+    clientId = client.clientId,
+  }: { prompt?: 'login'; scope?: string; clientId?: string } = {}) => {
     const verifier = randomBytes(32).toString('base64url');
     const url = new URL(realmUrl('auth'));
     url.search = new URLSearchParams({
-      client_id: client.clientId,
+      client_id: clientId,
       redirect_uri: redirectUri,
       response_type: 'code',
       scope,
@@ -114,7 +126,7 @@ function browser() {
     if (code === null) throw new Error('Sign-in ended with no code');
     const tokens = await post(realmUrl('token'), {
       grant_type: 'authorization_code',
-      client_id: client.clientId,
+      client_id: clientId,
       code,
       code_verifier: verifier,
       redirect_uri: redirectUri,
@@ -124,17 +136,21 @@ function browser() {
   };
 }
 
-/** Whether the phone could still get a new access token with what it holds. */
-async function stillWorks(refreshToken: string): Promise<boolean> {
+/** One renewal: the next refresh token, or null where the sign-in is over. */
+async function renew(refreshToken: string, clientId = client.clientId): Promise<string | null> {
   const response = await post(realmUrl('token'), {
     grant_type: 'refresh_token',
-    client_id: client.clientId,
+    client_id: clientId,
     refresh_token: refreshToken,
   });
-  if (response.ok) return true;
-  expect(await response.json()).toMatchObject({ error: 'invalid_grant' });
-  return false;
+  const body = (await response.json()) as { refresh_token?: string; error?: string };
+  if (response.ok) return body.refresh_token ?? null;
+  expect(body).toMatchObject({ error: 'invalid_grant' });
+  return null;
 }
+
+/** Whether the phone could still get a new access token with what it holds. */
+const stillWorks = async (refreshToken: string) => (await renew(refreshToken)) !== null;
 
 beforeAll(async () => {
   container = await new GenericContainer(devStackKeycloak())
@@ -152,7 +168,7 @@ beforeAll(async () => {
           // As every realm of the product: a refresh token is spent on first use.
           revokeRefreshToken: true,
           refreshTokenMaxReuse: 0,
-          clients: [client, webClient],
+          clients: [client, shortClient, webClient],
           users: [
             {
               username: USERNAME,
@@ -203,7 +219,7 @@ describe('the offline sign-in of the phone app', () => {
     expect((await signIn({ prompt: 'login' })).askedForPassword).toBe(true);
   });
 
-  // The console's "Sign out" and the second-factor reset make this same call: a lost phone.
+  // The console's "Sign out" makes this same call: a lost phone.
   it('ends when an administrator signs the person out', async () => {
     const { refreshToken } = await browser()();
 
@@ -222,6 +238,38 @@ describe('the offline sign-in of the phone app', () => {
 
     const again = await signIn({ prompt: 'login' });
     expect(await stillWorks(again.refreshToken)).toBe(true);
+  });
+
+  // No realm-wide switch is needed for this on the pinned image; a new image is asked again.
+  it('is over after its longest life, however often it was renewed', async () => {
+    expect(client.attributes?.['client.offline.session.max.lifespan']).toBe('2592000');
+    const started = Date.now();
+    let token: string | null = (await browser()({ clientId: shortClient.clientId })).refreshToken;
+
+    token = await renew(token, shortClient.clientId);
+    expect(token).not.toBeNull();
+    while (token !== null && Date.now() - started < SHORT_LIFE_SECONDS * 3000) {
+      await new Promise((done) => setTimeout(done, 3000));
+      token = await renew(token, shortClient.clientId);
+    }
+
+    expect(token).toBeNull();
+    expect(Date.now() - started).toBeGreaterThan(SHORT_LIFE_SECONDS * 1000 - 3000);
+  }, 90_000);
+
+  // A sign-out that found no signal is sent later, perhaps after the person is back.
+  it('of a new sign-in survives the late sign-out of the one before', async () => {
+    const signIn = browser();
+    const before = (await signIn()).refreshToken;
+    const after = (await signIn({ prompt: 'login' })).refreshToken;
+
+    const response = await post(realmUrl('logout'), {
+      client_id: client.clientId,
+      refresh_token: before,
+    });
+
+    expect(response.status).toBe(204);
+    expect(await stillWorks(after)).toBe(true);
   });
 
   it('is not given to the web client', async () => {

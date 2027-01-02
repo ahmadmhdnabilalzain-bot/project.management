@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { WrongAddressError } from '../src/core/session';
 import { useApp } from '../src/state/app';
 import { useWords } from '../src/state/language';
@@ -12,12 +12,22 @@ export default function SignIn() {
   const { t } = useWords();
   const [failed, setFailed] = useState<'signInFailed' | 'signInWrongAddress' | null>(null);
 
+  // The ref refuses a second tap before the button is drawn again.
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+
   const start = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
     setFailed(null);
     try {
       if (!(await signIn())) setFailed('signInFailed');
     } catch (error) {
       setFailed(error instanceof WrongAddressError ? 'signInWrongAddress' : 'signInFailed');
+    } finally {
+      pending.current = false;
+      setBusy(false);
     }
   };
 
@@ -32,7 +42,7 @@ export default function SignIn() {
       <Words tone="textMuted">{t('signInHint')}</Words>
       {unended > 0 ? <Notice tone="critical">{t('signOutWaiting')}</Notice> : null}
       {failed === null ? null : <Notice tone="critical">{t(failed)}</Notice>}
-      <Button label={t('signIn')} onPress={() => void start()} />
+      <Button label={t('signIn')} onPress={() => void start()} disabled={busy} />
       {warned ? <Notice tone="critical">{t('signOutUnsent')}</Notice> : null}
       <Button quiet label={t(warned ? 'signOutAnyway' : 'back')} onPress={leave} />
     </Screen>

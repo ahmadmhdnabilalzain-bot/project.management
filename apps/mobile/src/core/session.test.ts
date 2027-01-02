@@ -229,6 +229,35 @@ describe('a refresh token the app drops', () => {
     expect(left).toEqual(['old', `r${String(issued)}`]);
   });
 
+  it('notes and overwrites a token that arrived while signing out, if it cannot delete', async () => {
+    const secrets = new MemoryStore();
+    const left: string[] = [];
+    const { fetch } = fakeFetch(tokens);
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch,
+      now: () => 0,
+      leave: (token) => Promise.resolve(void left.push(token)),
+    });
+    const write = secrets.write.bind(secrets);
+    secrets.remove = () => Promise.reject(new Error('keystore'));
+    let arrived = '';
+    secrets.write = async (key, value) => {
+      if (value !== '' && arrived === '') {
+        arrived = value;
+        // The person leaves while the keystore is still writing what arrived.
+        await session.end();
+      }
+      await write(key, value);
+    };
+
+    await expect(session.redeem(CODE)).rejects.toBeInstanceOf(SignedOutError);
+
+    expect(left).toContain(arrived);
+    expect(await session.isSignedIn()).toBe(false);
+  });
+
   async function withBroken(operation: 'read' | 'remove') {
     const secrets = new MemoryStore();
     const ended = vi.fn();

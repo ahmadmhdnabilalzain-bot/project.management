@@ -176,3 +176,37 @@ describe('ending a sign-in at the sign-in server', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('a sign-out the keystore will not write', () => {
+  it('is still counted and sent while the app lives', async () => {
+    let signal = false;
+    const { signOuts, calls, reports, secrets } = phone(() => (signal ? ok() : null));
+    secrets.write = () => Promise.reject(new Error('keystore'));
+
+    await signOuts.add(target('r1'));
+
+    expect(reports).toContain('The sign-out could not be stored');
+    expect(await signOuts.flush()).toBe(1);
+
+    signal = true;
+    expect(await signOuts.flush()).toBe(0);
+    expect(new URLSearchParams(calls.at(-1)?.body).get('refresh_token')).toBe('r1');
+  });
+});
+
+describe('a sign-out noted after the last count', () => {
+  it('says so, so that it is tried again', async () => {
+    let added = 0;
+    const signOuts = new SignOuts({
+      secrets: new MemoryStore(),
+      fetch: fakeFetch(ok).fetch,
+      now: () => 0,
+      report: () => undefined,
+      added: () => (added += 1),
+    });
+
+    await signOuts.add(target('r1'));
+
+    expect(added).toBe(1);
+  });
+});

@@ -29,6 +29,8 @@ export class SignOuts {
   /** Passes over the network run one after another, with at most one more waiting. */
   private readonly sending = serial();
   private next: Promise<number> | null = null;
+  /** Sign-outs the keystore would not write: sent and counted while the app lives. */
+  private unwritten: Pending[] = [];
 
   constructor(
     private readonly deps: {
@@ -36,28 +38,37 @@ export class SignOuts {
       readonly fetch: Fetch;
       readonly now: Clock;
       readonly report: (message: string, error: unknown) => void;
+      /** One more waits: one can be noted after the last count was read. */
+      readonly added?: () => void;
     },
   ) {}
 
   /** Notes a sign-in to end. Written before anything else is removed, so a crash loses nothing. */
-  add(target: Omit<Pending, 'since'>): Promise<void> {
-    return this.turn(async () => {
-      const kept = await this.slots();
-      const free = kept.indexOf(null);
-      const oldest = kept.reduce(
-        (found, one, slot) => ((one?.since ?? 0) < (kept[found]?.since ?? 0) ? slot : found),
-        0,
-      );
-      await this.deps.secrets.write(
-        slotKey(free === -1 ? oldest : free),
-        JSON.stringify({ ...target, since: this.deps.now() }),
-      );
-    });
+  async add(target: Omit<Pending, 'since'>): Promise<void> {
+    const pending = { ...target, since: this.deps.now() };
+    try {
+      await this.turn(async () => {
+        const kept = await this.slots();
+        const free = kept.indexOf(null);
+        const oldest = kept.reduce(
+          (found, one, slot) => ((one?.since ?? 0) < (kept[found]?.since ?? 0) ? slot : found),
+          0,
+        );
+        await this.deps.secrets.write(
+          slotKey(free === -1 ? oldest : free),
+          JSON.stringify(pending),
+        );
+      });
+    } catch (error) {
+      this.deps.report('The sign-out could not be stored', error);
+      this.unwritten.push(pending);
+    }
+    this.deps.added?.();
   }
 
   /** How many the sign-in server has not confirmed. */
   async waiting(): Promise<number> {
-    return (await this.slots()).filter((one) => one !== null).length;
+    return (await this.slots()).filter((one) => one !== null).length + this.unwritten.length;
   }
 
   /**
@@ -73,13 +84,20 @@ export class SignOuts {
   }
 
   private async sendAll(): Promise<number> {
-    const waiting = await this.turn(() => this.slots());
-    for (const [slot, pending] of waiting.entries()) {
-      if (pending === null) continue;
-      const expired = this.deps.now() - pending.since > LIFETIME_MS;
-      if (expired || (await this.send(pending))) await this.forget(slot, pending.token);
+    for (const pending of [...this.unwritten]) {
+      if (await this.isOver(pending)) {
+        this.unwritten = this.unwritten.filter((one) => one !== pending);
+      }
+    }
+    const kept = await this.turn(() => this.slots());
+    for (const [slot, pending] of kept.entries()) {
+      if (pending !== null && (await this.isOver(pending))) await this.forget(slot, pending.token);
     }
     return this.waiting();
+  }
+
+  private async isOver(pending: Pending): Promise<boolean> {
+    return this.deps.now() - pending.since > LIFETIME_MS || this.send(pending);
   }
 
   private forget(slot: number, token: string): Promise<void> {
