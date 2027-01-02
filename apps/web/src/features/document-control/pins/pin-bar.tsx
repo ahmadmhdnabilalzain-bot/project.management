@@ -39,9 +39,9 @@ function Placing({ pins, reference }: { readonly pins: PinsView; readonly refere
   return (
     <div className={STRIP}>
       <p role="status" className="min-w-0 flex-1 basis-60">
-        {pins.isReplaced ? t('pins.replaced') : t('pins.placing', { ref: reference })}
+        {pins.blocked ? t(`pins.${pins.blocked}`) : t('pins.placing', { ref: reference })}
       </p>
-      {!pins.isReplaced && (
+      {!pins.blocked && (
         <Button size="sm" disabled={!pins.at} isLoading={pins.change.isPending} onClick={pins.save}>
           {t('pins.save')}
         </Button>

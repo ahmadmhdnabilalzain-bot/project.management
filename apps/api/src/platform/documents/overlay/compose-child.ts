@@ -7,6 +7,7 @@ import { flattenSource } from './flatten.js';
 import { readPageFrames } from './load.js';
 import type { OverlayRequest, OverlayResponse, OverlayValue } from './protocol.js';
 import { printCopy } from './print-copy.js';
+import { readSheetWords } from './sheet-words.js';
 import { armWatchdog } from './watchdog.js';
 
 /** Refuses a result larger than the process that asked for it should hold. */
@@ -29,6 +30,8 @@ async function work(request: OverlayRequest): Promise<OverlayValue> {
       return readPageFrames(request.source);
     case 'compose':
       return bounded(await composeOverlay(request.job), request.maxOutputBytes);
+    case 'words':
+      return readSheetWords(request.source, request.maxPages);
     case 'print': {
       const copy = await printCopy(request.job);
       return { ...copy, pdf: bounded(copy.pdf, request.maxOutputBytes) };
