@@ -5,7 +5,6 @@ import records from 'demo-seed:03-documents-submittals-rfis.yaml';
 import operations from 'demo-seed:04-operations.yaml';
 import permits from 'demo-seed:05-money-and-permits.yaml';
 import staff from 'demo-seed:07-provisional-staff-documents.yaml';
-import handover from 'demo-seed:18-provisional-handover.yaml';
 import decisions from 'demo-seed:19-provisional-decisions.yaml';
 import exchange from 'demo-seed:24-provisional-document-exchange.yaml';
 import calendar from 'demo-seed:27-provisional-calendar.yaml';
@@ -17,7 +16,6 @@ import {
   calendarSchema,
   decisionsSchema,
   exchangeSchema,
-  handoverSchema,
   operationsSchema,
   partiesSchema,
   permitsSchema,
@@ -40,7 +38,6 @@ const parseRecords = (v: unknown) => recordsSchema.parse(v);
 const parseOperations = (v: unknown) => operationsSchema.parse(v);
 const parsePermits = (v: unknown) => permitsSchema.parse(v);
 const parseStaff = (v: unknown) => staffSchema.parse(v).provisional_staff_documents;
-const parseHandover = (v: unknown) => handoverSchema.parse(v).provisional_handover;
 const parseDecisions = (v: unknown) => decisionsSchema.parse(v).provisional_decisions.decisions;
 const parseExchange = (v: unknown) =>
   exchangeSchema.parse(v).provisional_document_exchange.transmittals;
@@ -53,7 +50,6 @@ export const useRecords = () => useSeed(rfiDays, parseRecords);
 export const useOperations = () => useSeed(siteDays, parseOperations);
 export const usePermits = () => useSeed(permits, parsePermits);
 export const useStaffDocuments = () => useSeed(staff, parseStaff);
-export const useHandover = () => useSeed(handover, parseHandover);
 export const useDecisions = () => useSeed(decisionDays, parseDecisions);
 export const useTransmittals = () => useSeed(sentDays, parseExchange);
 export const useCalendarData = () => useSeed(calendar, parseCalendar);

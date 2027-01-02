@@ -25,7 +25,6 @@ const pages = [
   ['transmittals', 'Transmittals'],
   ['letters', 'Letters and notices'],
   ['decisions', 'Client decisions'],
-  ['handover', 'Handover'],
   ['calendar', 'Project calendar'],
 ] as const;
 
@@ -123,12 +122,6 @@ describe('the records', () => {
     });
 
     expect(await screen.findByRole('heading', { name: 'From meetings' })).toBeInTheDocument();
-  });
-
-  it('names_the_authority_requirements_still_missing', async () => {
-    await renderApp({ path: `${base}/handover` });
-
-    expect(await screen.findByText('Building completion certificate')).toBeInTheDocument();
   });
 
   it('reads_the_minutes_in_arabic', async () => {

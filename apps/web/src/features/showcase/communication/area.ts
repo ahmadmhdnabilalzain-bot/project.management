@@ -1,4 +1,4 @@
-/** Meetings and their actions, what was sent to whom, requests, decisions, handover, calendar. */
+/** Meetings and their actions, what was sent to whom, requests, decisions, calendar. */
 import { InboxIcon } from '../../../components/ui/icons';
 import { defineArea } from '../define-area';
 
@@ -50,12 +50,6 @@ export const area = defineArea({
       icon: 'gavel',
       title: { en: 'Client decisions', ar: 'قرارات المالك' },
       load: () => import('./decisions-page').then((m) => m.DecisionsPage),
-    },
-    {
-      slug: 'handover',
-      icon: 'handover',
-      title: { en: 'Handover', ar: 'التسليم' },
-      load: () => import('./handover-page').then((m) => m.HandoverPage),
     },
     {
       slug: 'calendar',

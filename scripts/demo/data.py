@@ -629,6 +629,12 @@ def add_meeting(people: dict[str, Person], row: tuple) -> None:
         raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
+def add_handover(people: dict[str, Person]) -> None:
+    """The close-out package as the contractor builds it. A second run adds nothing."""
+    person = people["manager"]
+    person.call("POST", person.api("/closeout-checklist"), {})
+
+
 # A load of records fills every bell with dozens of notices of one minute: the newest stay unread.
 LEFT_UNREAD = 6
 
@@ -647,7 +653,7 @@ def tidy_bell(person: Person) -> None:
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
-    total = len(drawings) + len(submittals) + len(MEETINGS)
+    total = len(drawings) + len(submittals) + len(MEETINGS) + 1
     started = time.monotonic()
     done = 0
 
@@ -681,6 +687,7 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
 
     for row in MEETINGS:
         step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
+    step("handover   the close-out checklist", lambda: add_handover(people))
     for who, person in people.items():
         try:
             tidy_bell(person)
