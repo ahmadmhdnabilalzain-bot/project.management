@@ -12,6 +12,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
+import { BookLink } from '../requirements/book-link';
 import { ConversionPanel } from './conversion-panel';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
@@ -128,6 +129,7 @@ function Drawing({
               actions: (
                 // What one revision's download said is not said of another.
                 <Fragment key={revision.id}>
+                  <BookLink projectId={projectId} source="drawing" sourceId={drawing.id} />
                   <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
                   {can(DOWNLOAD_PERMISSION) && (
                     <PrintAction projectId={projectId} drawingId={drawing.id} revision={revision} />
