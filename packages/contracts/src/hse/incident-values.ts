@@ -67,4 +67,6 @@ export const INCIDENT_LIMITS = {
   cases: 20,
   immediateActions: 10,
   page: 100,
+  /** Places or work packages offered to a report, as on a permit. */
+  choices: 500,
 } as const;

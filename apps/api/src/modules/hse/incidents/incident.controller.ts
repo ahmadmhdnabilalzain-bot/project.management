@@ -1,6 +1,8 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   getIncidentRoute,
+  type IncidentChoices,
+  incidentChoicesRoute,
   type IncidentDetail,
   type IncidentList,
   type ListIncidentsQuery,
@@ -27,7 +29,9 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { type Caller, type IdempotentCommands } from '../hse.commands.js';
 import { hseForbidden } from '../hse.errors.js';
 import { anywhereRoute } from '../hse.resource.js';
+import { incidentChoices } from './incident.choices.js';
 import { IncidentReads } from './incident.read.js';
+import { IncidentRepository } from './incident.repository.js';
 import { IncidentReportService } from './incident.report.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -42,6 +46,7 @@ export class IncidentController {
   constructor(
     @Inject(IncidentReportService) private readonly reporting: IncidentReportService,
     @Inject(IncidentReads) private readonly reads: IncidentReads,
+    @Inject(IncidentRepository) private readonly incidents: IncidentRepository,
     @Inject(INCIDENT_COMMANDS) private readonly commands: IncidentCommands,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
@@ -65,6 +70,16 @@ export class IncidentController {
       items: page.items,
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, bound, page.next),
     };
+  }
+
+  @Route(incidentChoicesRoute)
+  @RequirePermission('incident:create', anywhereRoute('incident:create'))
+  async choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<IncidentChoices> {
+    const { caller, scope } = this.callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => incidentChoices(tx, caller, this.incidents));
   }
 
   @Route(getIncidentRoute)

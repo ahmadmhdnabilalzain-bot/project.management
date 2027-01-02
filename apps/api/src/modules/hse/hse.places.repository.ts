@@ -64,6 +64,30 @@ export class HsePlaces {
     return new Map(rows.map(({ id, en, ar }) => [id, { en, ar }]));
   }
 
+  /** Every company on the project, by name: the removed ones are left out. */
+  async companiesOf(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<{ readonly organisationId: string; readonly name: CompanyName }[]> {
+    const rows = await tx
+      .selectDistinct({
+        id: organisations.id,
+        en: organisations.legalNameEn,
+        ar: organisations.legalNameAr,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          ne(participants.status, 'removed'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(organisations.legalNameEn, organisations.id);
+    return rows.map(({ id, en, ar }) => ({ organisationId: id, name: { en, ar } }));
+  }
+
   /** The appointment of a company on the project; null when it has none. */
   async participantOf(
     tx: TenantTransaction,
