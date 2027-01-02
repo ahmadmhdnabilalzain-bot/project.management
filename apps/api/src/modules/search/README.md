@@ -4,15 +4,22 @@ One search over every module of a project: `GET /v1/projects/{projectId}/search?
 
 ## How a record is found
 
-1. **Prefilter.** The module that owns the record looks for the words in its own tables, under row
-   security, in the `search_words` column the database keeps for each row. This only narrows; it
-   decides nothing. It reads text the caller may not, so it never applies a `-word`
-   (`querytree`): doing so would drop a record and tell the caller a word it cannot read.
+1. **Prefilter.** The module that owns the record looks, in its own tables and under row security,
+   for records that hold **every word the query requires** somewhere: on the row, on a child row or
+   in a file. It uses the `search_words` column the database keeps for each row. This only narrows;
+   it decides nothing. It reads text the caller may not, so it never applies a `-word`
+   (`querytree`, read by `platform/search/query-tree.ts`): doing so would drop a record and tell the
+   caller a word it cannot read. It hands back all the ids, newest change first, and a reader.
 2. **Visibility.** The module gives back, of those records, only what the caller may read, by the
    rules of its own register and record page.
 3. **Match.** `platform/search/search-sql.ts` matches, ranks, counts and cuts snippets from that
    text and from nothing else. A word the caller may not read cannot make a hit, a count or a
    snippet.
+
+`matchRecords` reads the candidates 2,000 at a time until 2,000 of them have passed steps 2 and 3,
+or none are left, so that a near miss or a hidden record never takes the place of an older match. It
+reads at most 10,000 candidates of a kind (`SEARCH_LIMITS`), the most recently changed; beyond that
+an older match is not found, and the `Search` log line names the kind in `boundReached`.
 
 Nothing is copied into a search index, so there is no second place where visibility is decided, and
 a record is searchable the moment it is saved.
@@ -35,11 +42,27 @@ its separators.
 
 - The module is switched off, or the person's role cannot open the record: open its page as them.
 - The words are in a field the source does not read: see the module's `*.search.ts`.
-- The words are inside a file: file text is not read here yet.
+- The words are inside a file: drawings and submittals only, and see
+  `platform/documents/text/README.md` for a file whose text was not read.
 - `Search` log lines give the project, kinds, total and duration, never the words.
 
 ## Limits
 
 Every row a company holds is checked against its stored words, and each candidate's readable text
-is then matched again at about 0.2 ms a record. A word that thousands of records hold is therefore
-the slow case. An index cannot serve the prefilter under row security (ADR-0016, F10).
+is then matched again. A word that thousands of records hold is therefore the slow case: with 5,000
+drawings and 5,000 blockers that all match, a search took about 0.45 s on a four-core development
+machine (2027-01-01), and about 0.25 s when only one kind matched. An index cannot serve the
+prefilter under row security (ADR-0016, F10).
+
+A record's text longer than 200,000 characters is judged in ordered parts of that length
+(`textParts`). Single words, and words left out, are judged over all parts. A query with a phrase
+must be answered within one part. Past ten parts the middle of the text is not searched.
+
+The answer is sent with `Cache-Control: no-store`.
+
+A phrase (`"fire door"`) is prefiltered by its words and adjacency is checked only in step 3; a
+query whose records nearly all fail step 3 reads every candidate.
+
+Accepted gap: inside one company, the time a search takes can differ when a record limited to
+another trade holds the word, although the answer does not. Between companies there is no such
+difference: row security never hands their rows to the query.

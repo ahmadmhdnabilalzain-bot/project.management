@@ -184,6 +184,15 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_document_jobs.result_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
+  'grt_document_pages.body': {
+    notFreeText:
+      'read by the server from a file; only who opens that file reads it (search sources)',
+  },
+  'grt_document_pages.record_type': { notFreeText: 'a registered record type key' },
+  'grt_text_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_text_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_text_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_text_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
   'grt_document_render_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
   'grt_document_render_jobs.failure_detail': {
     notFreeText: 'kinds, field paths, code points and font names of a content error, never text',
