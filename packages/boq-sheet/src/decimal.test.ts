@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountFils, formatDecimal, MAX_FILS, parseDecimal } from './decimal.js';
+import { amountMinor, formatDecimal, MAX_MINOR, parseDecimal } from './decimal.js';
 
 describe('parseDecimal', () => {
   it.each([
@@ -27,18 +27,18 @@ describe('parseDecimal', () => {
   });
 });
 
-describe('amountFils', () => {
+describe('amountMinor', () => {
   it('multiplies a quantity of four decimals by a rate and rounds half up once', () => {
-    expect(amountFils(125000n, 10000n)).toBe(125000n); // 12.5 × AED 100
-    expect(amountFils(5000n, 1n)).toBe(1n); // 0.5 × 1 fils
-    expect(amountFils(4999n, 1n)).toBe(0n);
+    expect(amountMinor(125000n, 10000n)).toBe(125000n); // 12.5 × AED 100
+    expect(amountMinor(5000n, 1n)).toBe(1n); // 0.5 × 1 fils
+    expect(amountMinor(4999n, 1n)).toBe(0n);
   });
 
   it('is exact where a floating number is not', () => {
-    expect(amountFils(parseDecimal('1.005', 4) ?? 0n, 100n)).toBe(101n);
+    expect(amountMinor(parseDecimal('1.005', 4) ?? 0n, 100n)).toBe(101n);
   });
 
   it('refuses an amount past the bound', () => {
-    expect(() => amountFils(100_000_000n, MAX_FILS)).toThrow(RangeError);
+    expect(() => amountMinor(100_000_000n, MAX_MINOR)).toThrow(RangeError);
   });
 });

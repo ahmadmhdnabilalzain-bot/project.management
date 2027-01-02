@@ -3,7 +3,7 @@
  * separate result types, so that a caller that may not see prices cannot be handed one (L-062).
  */
 import { findColumns, type BoqColumn, type ColumnMapping } from './columns.js';
-import { formatDecimal, MAX_FILS, MONEY_SCALE, parseDecimal, QUANTITY_SCALE } from './decimal.js';
+import { formatDecimal, MAX_MINOR, MONEY_SCALE, parseDecimal, QUANTITY_SCALE } from './decimal.js';
 import type { SheetRow } from './read.js';
 import { normaliseUnit } from './units.js';
 
@@ -63,13 +63,14 @@ export interface BoqQuantities {
   readonly items: readonly BoqQuantityItem[];
 }
 
-export interface BoqRate {
-  readonly row: number;
-  readonly itemNo: string;
-  readonly rateFils: bigint;
-}
+/** A rate per unit, or one sum for the line, in minor units. Never both. */
+export type BoqRate = { readonly row: number; readonly itemNo: string } & (
+  { readonly rateMinor: bigint } | { readonly lumpSumMinor: bigint }
+);
 
-const LUMP_SUM = /^(l\.?\s?s\.?|lump ?sum|sum|item|مقطوعية|مقطوع)$/i;
+const LUMP_SUM = /^(l\.?\s?s\.?|lump ?sum|sum|مقطوعية|مقطوع)$/i;
+/** A sum with a quantity of one or none; with another quantity it counts items. */
+const ITEM = /^item$/i;
 const PROVISIONAL = /^(p\.?\s?s\.?|prov(isional)? ?sum|مبلغ احتياطي)$/i;
 const TOTAL_ROW = /^(total|sub-?total|carried|brought|الإجمالي|المجموع|إجمالي)/i;
 
@@ -133,9 +134,18 @@ class Sections {
   }
 }
 
-function kindOf(unit: string): BoqItemKind {
-  if (PROVISIONAL.test(unit)) return 'provisional';
-  return LUMP_SUM.test(unit) ? 'lump_sum' : 'measured';
+const ONE = 10n ** BigInt(QUANTITY_SCALE);
+
+/**
+ * The kind of a line, from its unit and quantity; `undefined` when a sum has a quantity other than
+ * one. `quantity` is `undefined` when the file has no such column.
+ */
+function kindOf(unit: string, quantity: string | undefined): BoqItemKind | undefined {
+  const one = !quantity || parseDecimal(quantity, QUANTITY_SCALE) === ONE;
+  if (PROVISIONAL.test(unit)) return one ? 'provisional' : undefined;
+  if (LUMP_SUM.test(unit)) return one ? 'lump_sum' : undefined;
+  // How many items a total covers is unknown without a quantity column.
+  return ITEM.test(unit) && one && quantity !== undefined ? 'lump_sum' : 'measured';
 }
 
 type Problem = Omit<BoqFault, 'row'>;
@@ -190,7 +200,11 @@ export function parseBoqQuantities(
       faults.push({ row: line.row, ...problem });
       continue;
     }
-    const kind = kindOf(line.unit);
+    const kind = kindOf(line.unit, line.quantity);
+    if (kind === undefined) {
+      faults.push({ row: line.row, column: 'quantity', code: 'QUANTITY_INVALID' });
+      continue;
+    }
     const typed = line.quantity === '' && kind !== 'measured' ? '1' : line.quantity;
     const quantity = parseDecimal(typed, QUANTITY_SCALE);
     if (quantity === undefined) {
@@ -212,6 +226,30 @@ export function parseBoqQuantities(
   return result(faults, items.length, { sections: sections.found, items });
 }
 
+type Priced =
+  | { readonly price: { rateMinor: bigint } | { lumpSumMinor: bigint } }
+  | { readonly problem: Problem }
+  | undefined;
+
+const minorOf = (typed: string): bigint | undefined => {
+  const value = parseDecimal(typed, MONEY_SCALE);
+  return value === undefined || value > MAX_MINOR ? undefined : value;
+};
+
+const RATE_INVALID = { problem: { column: 'rate', code: 'RATE_INVALID' } } as const;
+
+/** What a line is priced at, if at all. The amount of a measured line is a total, never its rate. */
+function priceOf(line: Line, quantity: string | undefined): Priced {
+  const kind = kindOf(line.unit, quantity);
+  const typed = kind === 'measured' ? [line.rate] : [line.rate, line.amount];
+  const [first, ...others] = typed.filter((cell) => cell !== '');
+  if (first === undefined) return undefined;
+  if (kind === undefined) return { problem: { column: 'quantity', code: 'QUANTITY_INVALID' } };
+  const value = minorOf(first);
+  if (value === undefined || others.some((other) => minorOf(other) !== value)) return RATE_INVALID;
+  return { price: kind === 'measured' ? { rateMinor: value } : { lumpSumMinor: value } };
+}
+
 export function parseBoqRates(
   rows: readonly SheetRow[],
   mapping = findColumns(rows, ['itemNo', 'rate']),
@@ -223,20 +261,15 @@ export function parseBoqRates(
   for (const line of lines(rows, mapping)) {
     // A row with no item number is a heading or a total.
     if (line.itemNo === '') continue;
-    // A lump sum is often priced in the amount column only.
-    const typed = line.rate || (kindOf(line.unit) === 'measured' ? '' : line.amount);
-    if (typed === '') continue;
+    const priced = priceOf(line, mapping.quantity === undefined ? undefined : line.quantity);
+    if (priced === undefined) continue;
     if (seen.has(line.itemNo)) {
       faults.push({ row: line.row, column: 'itemNo', code: 'ITEM_NO_TWICE' });
       continue;
     }
     seen.add(line.itemNo);
-    const rateFils = parseDecimal(typed, MONEY_SCALE);
-    if (rateFils === undefined || rateFils > MAX_FILS) {
-      faults.push({ row: line.row, column: 'rate', code: 'RATE_INVALID' });
-      continue;
-    }
-    rates.push({ row: line.row, itemNo: line.itemNo, rateFils });
+    if ('problem' in priced) faults.push({ row: line.row, ...priced.problem });
+    else rates.push({ row: line.row, itemNo: line.itemNo, ...priced.price });
   }
   return result(faults, rates.length, rates);
 }

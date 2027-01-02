@@ -69,7 +69,7 @@ describe('parseBoqQuantities', () => {
   });
 
   it('has no price on its result and never reads the price columns', () => {
-    expectTypeOf<BoqQuantityItem>().not.toHaveProperty('rateFils');
+    expectTypeOf<BoqQuantityItem>().not.toHaveProperty('rateMinor');
     const result = parseBoqQuantities(sheet(HEAD, ['1', 'x', 'm', '1', 'not a number', '??']));
     expect(result.ok).toBe(true);
     expect(JSON.stringify(result)).not.toContain('not a number');
@@ -140,12 +140,12 @@ describe('parseBoqQuantities', () => {
 });
 
 describe('parseBoqRates', () => {
-  it('reads whole fils per item number and leaves an unpriced item out', () => {
+  it('reads whole minor units per item number and leaves an unpriced item out', () => {
     expect(
       parseBoqRates(
         sheet(HEAD, ['A', 'Section'], ['1', 'x', 'm', '1', '1,250.5'], ['2', 'y', 'm', '1', '']),
       ),
-    ).toEqual({ ok: true, value: [{ row: 3, itemNo: '1', rateFils: 125050n }] });
+    ).toEqual({ ok: true, value: [{ row: 3, itemNo: '1', rateMinor: 125050n }] });
   });
 
   it('refuses a rate finer than a fils, a negative one and a repeated item', () => {
@@ -213,7 +213,59 @@ describe('sections', () => {
   it('prices a lump sum from its amount column', () => {
     expect(parseBoqRates(sheet(HEAD, ['1', 'x', 'LS', '', '', '5000']))).toEqual({
       ok: true,
-      value: [{ row: 2, itemNo: '1', rateFils: 500000n }],
+      value: [{ row: 2, itemNo: '1', lumpSumMinor: 500000n }],
+    });
+  });
+});
+
+describe('a total is never taken for a rate', () => {
+  const priced = (...row: string[]) => parseBoqRates(sheet(HEAD, row));
+  const unpriced = { ok: false, faults: [{ row: 1, column: null, code: 'NO_ITEMS' }] };
+  const faulted = (column: string, code: string) => ({
+    ok: false,
+    faults: [{ row: 2, column, code }],
+  });
+
+  it('reads no amount on a measured line', () => {
+    expect(priced('1', 'x', 'm', '4', '', '5000')).toEqual(unpriced);
+  });
+
+  it.each(['', '1', '1.0'])('reads an item of quantity "%s" as a sum', (quantity) => {
+    expect(priced('1', 'x', 'item', quantity, '', '5000')).toMatchObject({
+      value: [{ lumpSumMinor: 500000n }],
+    });
+  });
+
+  it('reads a counted item by its rate, never by its amount', () => {
+    expect(priced('1', 'x', 'item', '4', '', '5000')).toEqual(unpriced);
+    expect(priced('1', 'x', 'item', '4', '1250', '5000')).toMatchObject({
+      value: [{ itemNo: '1', rateMinor: 125000n }],
+    });
+    expect(parseBoqQuantities(sheet(HEAD, ['1', 'x', 'item', '4']))).toMatchObject({
+      value: { items: [{ kind: 'measured', quantity: '4' }] },
+    });
+  });
+
+  it('reads no amount of an item when the file does not say how many', () => {
+    const head = ['Item No', 'Description', 'Unit', 'Rate', 'Amount'];
+
+    expect(parseBoqRates(sheet(head, ['1', 'x', 'item', '', '5000']))).toEqual(unpriced);
+    expect(parseBoqRates(sheet(head, ['1', 'x', 'LS', '', '5000']))).toMatchObject({
+      value: [{ lumpSumMinor: 500000n }],
+    });
+  });
+
+  it.each(['LS', 'sum', 'PS'])('refuses a quantity other than one on %s', (unit) => {
+    const fault = faulted('quantity', 'QUANTITY_INVALID');
+
+    expect(parseBoqQuantities(sheet(HEAD, ['1', 'x', unit, '3']))).toEqual(fault);
+    expect(priced('1', 'x', unit, '3', '', '5000')).toEqual(fault);
+  });
+
+  it('refuses a sum whose rate and amount differ', () => {
+    expect(priced('1', 'x', 'LS', '1', '4000', '5000')).toEqual(faulted('rate', 'RATE_INVALID'));
+    expect(priced('1', 'x', 'LS', '1', '5,000', '5000.00')).toMatchObject({
+      value: [{ lumpSumMinor: 500000n }],
     });
   });
 });

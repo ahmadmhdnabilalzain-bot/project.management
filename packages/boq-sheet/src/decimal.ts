@@ -1,11 +1,11 @@
 /**
  * Exact arithmetic for quantities and money. A quantity is a `bigint` scaled by its number of
- * decimals, money is whole fils. No value here is ever a floating number.
+ * decimals, money is whole minor units. No value here is ever a floating number.
  */
 
 export const QUANTITY_SCALE = 4;
 export const MONEY_SCALE = 2;
-export const MAX_FILS = 9_000_000_000_000_000n;
+export const MAX_MINOR = 9_000_000_000_000_000n;
 /** `numeric(18,4)`: 14 digits before the point. */
 const MAX_WHOLE_DIGITS = 14;
 
@@ -36,10 +36,10 @@ export function formatDecimal(value: bigint, scale: number): string {
   return fraction === '' ? whole : `${whole}.${fraction}`;
 }
 
-/** Quantity (4 decimals) times rate (fils), rounded half up to one fils. */
-export function amountFils(quantity: bigint, rateFils: bigint): bigint {
+/** Quantity (4 decimals) times rate (fils), rounded half up to one minor unit. */
+export function amountMinor(quantity: bigint, rateMinor: bigint): bigint {
   const unit = 10n ** BigInt(QUANTITY_SCALE);
-  const amount = (quantity * rateFils + unit / 2n) / unit;
-  if (amount > MAX_FILS) throw new RangeError('The amount is past the largest the product holds.');
+  const amount = (quantity * rateMinor + unit / 2n) / unit;
+  if (amount > MAX_MINOR) throw new RangeError('The amount is past the largest the product holds.');
   return amount;
 }
