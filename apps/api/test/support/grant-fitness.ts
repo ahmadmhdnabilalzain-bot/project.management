@@ -22,6 +22,19 @@ export interface GrantFitnessViolation {
  */
 export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]>> = {
   'public.record_party_grant': ['DELETE', 'INSERT', 'SELECT'],
+  // The hand-over gives a payment claim only to a party of its contract (P-HANDOVER).
+  'public.contract_party': [
+    'SELECT(contract_id)',
+    'SELECT(participant_id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+  ],
+  'public.payment_claim': [
+    'SELECT(contract_id)',
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+  ],
   'public.grt_workflow_decision': [
     'SELECT(actor_organisation_id)',
     'SELECT(project_id)',

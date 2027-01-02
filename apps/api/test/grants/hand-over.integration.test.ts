@@ -100,6 +100,49 @@ describe('what a company holds alone', () => {
   });
 });
 
+describe('the guards of the database itself', () => {
+  it('leaves a record that a suspended co-originator holds too', async () => {
+    await fresh();
+    const note = await noteOf(IDS.consultant, [IDS.contractor, 'originator']);
+    await setStatus(IDS.contractor, 'suspended');
+    await setStatus(IDS.consultant, 'suspended');
+
+    await expect(handOver(IDS.client, IDS.consultant, IDS.client)).resolves.toEqual([]);
+
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+  });
+
+  it('refuses a company that is still active under another appointment', async () => {
+    await fresh();
+    await noteOf(IDS.consultant);
+    const second = newId();
+    await admin(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, $4, 'pmc', 'suspended', 'user')`,
+      [second, IDS.tenantA, IDS.projectA1, IDS.consultant],
+    );
+    try {
+      await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).rejects.toMatchObject({
+        reason: 'HAND_OVER_NOT_ALLOWED',
+      });
+    } finally {
+      await admin(`delete from participants where id = $1`, [second]);
+    }
+  });
+
+  it('counts open approval steps for the host only', async () => {
+    await fresh();
+    await expect(
+      fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(sql`select * from workflow_standing_of(${IDS.consultant}::uuid)`),
+      ),
+    ).rejects.toMatchObject(sqlState('GR019'));
+  });
+});
+
 describe('handing over', () => {
   it('moves what was held alone, and the company reads nothing afterwards', async () => {
     await fresh();
@@ -295,19 +338,26 @@ describe('a hand-over and a grant at the same time', () => {
 });
 
 describe('a payment claim that is handed over', () => {
-  it('reaches the receiver without its amount', async () => {
-    await fresh();
-    const claim = newId();
+  /** A claim of the consultant on a contract whose parties are the consultant and `parties`. */
+  async function claimOn(...parties: string[]): Promise<string> {
+    const [claim, contract] = [newId(), newId()];
     const client = await fixture.postgres.adminPool.connect();
     try {
-      // Rows as the tracker leaves them, without the contract they belong to: the triggers that
-      // would ask for it are off on this connection only.
+      // Rows as the tracker leaves them, without the contract itself: the triggers that would ask
+      // for it are off on this connection only.
       await client.query(`set session_replication_role = replica`);
       await client.query(
         `insert into payment_claim (id, tenant_id, project_id, contract_id, owner_org_id, claim_no,
            period_from, period_to, created_by)
          values ($1, $2, $3, $4, $5, 1, '2026-11-01', '2026-11-30', $6)`,
-        [claim, IDS.tenantA, IDS.projectA1, newId(), IDS.consultant, IDS.user],
+        [claim, IDS.tenantA, IDS.projectA1, contract, IDS.consultant, IDS.user],
+      );
+      await client.query(
+        `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
+         select tenant_id, project_id, $1, id,
+                case when organisation_id = $3 then 'contractor' else 'employer' end
+           from participants where project_id = $2 and organisation_id = any($4)`,
+        [contract, IDS.projectA1, IDS.consultant, [IDS.consultant, ...parties]],
       );
       await client.query(
         `insert into payment_claim_amount (claim_id, tenant_id, project_id, owner_org_id, currency,
@@ -325,22 +375,61 @@ describe('a payment claim that is handed over', () => {
       await client.query(`set session_replication_role = default`);
       client.release();
     }
+    return claim;
+  }
+
+  const seenBy = (org: string, claim: string) =>
+    fixture.asParty(org, async (tx) => ({
+      claims: (await tx.execute(sql`select id from payment_claim where id = ${claim}`)).rows.length,
+      amounts: (await tx.execute(sql`select 1 from payment_claim_amount where claim_id = ${claim}`))
+        .rows.length,
+    }));
+
+  const staying = (to: string) =>
+    fixture.asParty(IDS.client, (tx) => fixture.grants.claimsStaying(tx, IDS.consultant, to));
+
+  beforeAll(async () => {
     await admin(`create or replace function pm_grants.hand_over_types() returns text[]
       language sql immutable set search_path = pg_catalog, pg_temp
       as $$ select array['payment_claim']::text[] $$`);
+  });
+
+  afterAll(() => allowSample(true));
+
+  it('reaches a receiver that is a party of its contract, without its amount', async () => {
+    await fresh();
+    const claim = await claimOn(IDS.contractor);
     await setStatus(IDS.consultant, 'suspended');
+    await expect(staying(IDS.contractor)).resolves.toBe(0);
 
-    await handOver(IDS.client, IDS.consultant, IDS.contractor);
+    await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).resolves.toEqual([
+      { recordType: 'payment_claim', records: 1 },
+    ]);
 
-    const seenBy = (org: string) =>
-      fixture.asParty(org, async (tx) => ({
-        claims: (await tx.execute(sql`select id from payment_claim where id = ${claim}`)).rows
-          .length,
-        amounts: (
-          await tx.execute(sql`select 1 from payment_claim_amount where claim_id = ${claim}`)
-        ).rows.length,
-      }));
-    await expect(seenBy(IDS.contractor)).resolves.toEqual({ claims: 1, amounts: 0 });
-    await allowSample(true);
+    await expect(seenBy(IDS.contractor, claim)).resolves.toEqual({ claims: 1, amounts: 0 });
+  });
+
+  it('stays with the company that left when the receiver is not a party of its contract', async () => {
+    await fresh();
+    const claim = await claimOn();
+    await setStatus(IDS.consultant, 'suspended');
+    await expect(staying(IDS.contractor)).resolves.toBe(1);
+
+    await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).resolves.toEqual([]);
+
+    await expect(grantHelpers(fixture).grantRows(claim)).resolves.toEqual([]);
+    await expect(seenBy(IDS.contractor, claim)).resolves.toEqual({ claims: 0, amounts: 0 });
+    const owner = await admin(`select owner_org_id from payment_claim where id = $1`, [claim]);
+    expect(owner.rows).toEqual([{ owner_org_id: IDS.consultant }]);
+    // Nothing is held alone any more, so the appointment can end.
+    await setStatus(IDS.consultant, 'removed');
+  });
+
+  it('tells the host only', async () => {
+    await expect(
+      fixture.asParty(IDS.contractor, (tx) =>
+        fixture.grants.claimsStaying(tx, IDS.consultant, IDS.contractor),
+      ),
+    ).rejects.toMatchObject({ reason: 'NOT_HOST' });
   });
 });

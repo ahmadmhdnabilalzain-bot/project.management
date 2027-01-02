@@ -44,6 +44,8 @@ export const removalPreviewSchema = z.object({
       nameAr: z.string().nullable(),
       /** `NAMED_PEOPLE`: the client side and consultants take no records about other people. */
       blockedBy: z.enum(['NAMED_PEOPLE']).nullable(),
+      /** Payment claims it would not be given, because it is no party of their contract. */
+      claimsThatStay: z.number().int(),
     }),
   ),
   /** What the host should know before it confirms, in words to show as they are. */

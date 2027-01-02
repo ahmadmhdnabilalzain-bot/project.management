@@ -18,8 +18,9 @@ Not built:
   that made them (a new revision, publish, issue, change, send) moves to nobody, and companies that
   join later are not given its published drawings.
 - Requests for information, their answers and payment claims move too. The receiver reads them and
-  cannot change or close them. One it was itself asked stays its to answer. A claim's amount does not move: only the company that wrote it reads it
-  (L-062), and the preview says so.
+  cannot change or close them. One it was itself asked stays its to answer. A claim's amount does not
+  move: only the company that wrote it reads it (L-062), and the preview says so. A claim itself moves
+  only to a party of its contract (see below).
 - A route to suspend a company at once, and asking for the password again before a removal.
 - A list of what was handed over: the audit log keeps hashes, not the records.
 
@@ -38,7 +39,7 @@ controls it.
 ## Rules
 
 1. Removing a participant is refused while its organisation is the only originator of any record.
-2. `pm_grants.hand_over_records(from_org, to_org, reason)`, a `SECURITY DEFINER` function, adds
+2. `pm_grants.hand_over_records(from_org, to_org)`, a `SECURITY DEFINER` function, adds
    `to_org` as originator wherever `from_org` was the only one, then drops the grants of `from_org`.
 3. Only the host organisation may call it, under the permission `participant:hand_over`. Each call
    writes one audit event with the number of records.
@@ -51,6 +52,15 @@ controls it.
    counts as another originator; an invited or record-only one does not.
 
 The original author stays readable in the record itself and in the audit log.
+
+## Records tied to a contract
+
+A payment claim, with its step notes, moves only to a company that is a party of the claim's contract.
+The database function decides it, so no caller can go round it. A claim that does not move stays with
+the record of the company that left: nobody is its originator, the other parties of the contract read
+it as before, and the removal goes on. The preview says how many claims would stay for each receiver
+(`claimsThatStay`). It is the only contract-tied record type that a hand-over lists; a new one takes the
+same rule in `pm_grants.may_receive`.
 
 ## Work the receiver already had
 
