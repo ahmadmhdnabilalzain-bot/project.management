@@ -21,6 +21,7 @@ import type { ProgressReadService } from '../progress-read.service.js';
 import { ProgressCommandError } from '../progress.errors.js';
 import type { ProgressCaller } from '../progress.service.js';
 import type { SeriesReadService } from '../series/series-read.service.js';
+import { lockPlan } from '../plan-tree.js';
 import { milestonesAt, snapshotNodes, snapshotPoints } from './claim-layer.js';
 import { readIdentity } from './report.identity.js';
 import { reportDetail } from './report.detail.js';
@@ -108,6 +109,8 @@ export class ProgressReportService {
     snapshot: ProgressSnapshot,
   ): Promise<FrozenReports> {
     const { reports } = this.deps;
+    // Held to commit, so two freezes cannot both find room under the limit.
+    await lockPlan(tx, projectId);
     const total = (await reports.count(tx, projectId)) + body.profileKeys.length;
     if (total > MAX_PROGRESS_REPORTS) {
       throw new RequestValidationError([{ path: 'profileKeys', message: 'TOO_BIG' }]);
