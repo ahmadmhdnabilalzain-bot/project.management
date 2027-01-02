@@ -213,3 +213,70 @@ describe('the tab of a refused page', () => {
     });
   });
 });
+
+describe('suspending a company and taking it back', () => {
+  const suspended = participation({
+    status: 'suspended',
+    waitingFor: null,
+    statusReason: 'Insurance lapsed',
+  });
+  const active = participation({ status: 'active', waitingFor: null });
+
+  it.each([
+    ['Suspend', active, 'suspendParticipant'],
+    ['Reinstate', suspended, 'reinstateParticipant'],
+  ])('%s asks for a reason and sends it', async (verb, row, operation) => {
+    const server = fakeSetup({ participations: [row] });
+    await open(projectPage, server);
+
+    await userEvent.click(await screen.findByRole('button', { name: `${verb} Gulf Build` }));
+    const dialog = screen.getByRole('dialog', { name: `${verb} Gulf Build` });
+    await userEvent.click(within(dialog).getByRole('button', { name: verb }));
+    expect(within(dialog).getByText('Write the reason.')).toBeVisible();
+    expect(server.sent(operation)).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), '  Policy checked ');
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: verb }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.sent(operation)).toMatchObject([
+      {
+        params: { projectId: PROJECT_RECORD.id, participantId: row.participantId },
+        body: { reason: 'Policy checked' },
+      },
+    ]);
+  });
+
+  it('shows why a company is suspended, and says when the change is refused', async () => {
+    const server = fakeSetup({
+      participations: [suspended],
+      refusal: refusal(409, 'LAST_CLIENT_COMPANY', 'reinstateParticipant'),
+    });
+    await open(projectPage, server);
+    expect(await screen.findByText('Insurance lapsed')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reinstate Gulf Build' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'x');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reinstate' }));
+
+    expect(await within(dialog).findByText(/only active client company/)).toBeVisible();
+  });
+
+  it('offers it to the host administrator only, and never for the host', async () => {
+    const host = participation({ status: 'active', waitingFor: null, isHost: true });
+    await open(projectPage, fakeSetup({ participations: [host] }));
+    expect(await screen.findByRole('cell', { name: 'Gulf Build' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Suspend/ })).toBeNull();
+  });
+
+  it('offers no change to whoever may only read', async () => {
+    const reader = testUser({ companyPermissions: ['organisation:view', 'participant:view'] });
+    await open(projectPage, fakeSetup({ participations: [active] }), reader);
+    expect(await screen.findByText('Gulf Build')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Suspend/ })).toBeNull();
+  });
+});

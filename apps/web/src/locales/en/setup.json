@@ -248,5 +248,21 @@
     "civil": "Civil",
     "landscape": "Landscape",
     "interiors": "Interiors"
+  },
+  "standing": {
+    "reason": "Reason",
+    "missing": "Write the reason.",
+    "suspend": {
+      "verb": "Suspend",
+      "open": "Suspend {{company}}",
+      "title": "Suspend {{company}}",
+      "body": "The company can change nothing on this project until you reinstate it. Its administrators are told, and can read your reason."
+    },
+    "reinstate": {
+      "verb": "Reinstate",
+      "open": "Reinstate {{company}}",
+      "title": "Reinstate {{company}}",
+      "body": "The company can act on this project again. Its administrators are told, and can read your reason."
+    }
   }
 }
