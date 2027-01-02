@@ -96,7 +96,7 @@ def upgrade(
     if base > version:
         return Result(client.label, Outcome.NEEDS_ITS_OWN_PATCH, f"on {base}, newer than {version}")
     _require_reachable(record, base)
-    _require_fixes_kept(copy, record, base, target)
+    _require_fixes_kept(copy, record, base)
     require_no_drift(copy, str(base), head)
     body = _pull_request_body(copy, record, base)
 
@@ -166,11 +166,19 @@ def _waiting(
     return Result(client.label, Outcome.OPENED, f"{opened}")
 
 
-def _require_fixes_kept(copy: Repository, record: ReleaseRecord, base: Version, target: str) -> None:
+def _holds(copy: Repository, record: ReleaseRecord, version: Version) -> bool:
+    """Whether the release of `record` has what `version` released: in its history, or as a
+    fix of another line carried by a commit of its own."""
+    commit = copy.run("rev-parse", f"refs/tags/{version}^{{commit}}")
+    carried = record.carriedUpTo.get(version.branch)
+    return copy.is_ancestor(commit, f"refs/tags/{record.version}^{{commit}}") or bool(
+        carried and copy.is_ancestor(commit, carried)
+    )
+
+
+def _require_fixes_kept(copy: Repository, record: ReleaseRecord, base: Version) -> None:
     """The target holds everything the copy's release has, fixes of other lines included."""
-    current = copy.run("rev-parse", f"refs/tags/{base}^{{commit}}")
-    held = record.carriedUpTo.get(base.branch)
-    if copy.is_ancestor(current, target) or (held and copy.is_ancestor(current, held)):
+    if _holds(copy, record, base):
         return
     raise ReleaseError(
         f"{record.version} does not hold the fixes of {base}, which this copy is on: "
@@ -212,13 +220,14 @@ def _pull_request_body(copy: Repository, record: ReleaseRecord, base: Version) -
     target = Version.parse(record.version)
     before = set(migrations(copy, str(base)))
     added = [name for name in migrations(copy, str(target)) if name not in before]
-    settings = [
+    # By what each release holds, not by number: a later patch of an older line may be new here.
+    current = read_record(copy, base)
+    settings = dict.fromkeys(
         name
-        for release in released(copy, merged_into=f"refs/tags/{target}^{{commit}}")
-        if base < release <= target
+        for release in released(copy)
+        if _holds(copy, record, release) and not _holds(copy, current, release)
         for name in read_record(copy, release).newSettings
-    ]
-    settings = list(dict.fromkeys(settings + record.newSettings))
+    )
     return (
         f"Upgrade from {base} to {record.version}.\n\n"
         "**Merge with a merge commit, never squash or rebase**, or later upgrades lose the link "
