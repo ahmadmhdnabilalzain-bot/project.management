@@ -49,6 +49,8 @@ Nothing new is decided here. A model follows the drawing register
 - Every read of a manifest or a part passes the same revision check as the drawing page. A
   hidden or foreign id is `404`.
 - A part is read through a signed link that lives at most 60 seconds (ADR-0007).
+- The original IFC is linked only for the company that uploaded it: its property sets can hold
+  rates and people's names. Others see the converted parts, which hold neither.
 - A suspended company reads what it was given before; a removed company reads nothing.
 
 ### What the converted model leaves out
@@ -170,7 +172,8 @@ web build. Nothing is fetched from another host.
 
 - The job row has status, attempts and failure code. The drawing page shows "preparing",
   "ready" or "could not be prepared" with the reason in words.
-- The manifest counts elements read, elements skipped by IFC class and the seconds taken.
+- The manifest counts the elements and triangles converted, in all and for each part. Skipped
+  classes and the seconds taken are not recorded yet.
 - The log has ids, codes, sizes and times, and no file name or element name.
 
 ## 11. Slices
