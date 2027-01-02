@@ -7,7 +7,10 @@ import { AttendanceDevicesModule } from './attendance-devices/attendance-devices
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
 import { BlockersModule } from './blockers/blockers.module.js';
+import { BoqModule } from './boq/boq.module.js';
+import { CertificatesModule } from './certificates/index.js';
 import { ChatModule } from './chat/chat.module.js';
+import { CommercialTermsModule } from './commercial-terms/commercial-terms.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DashboardsModule } from './dashboards/dashboards.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
@@ -35,6 +38,7 @@ import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
+import { SubcontractsModule } from './subcontracts/index.js';
 import { VariationsModule } from './variations/variations.module.js';
 
 export interface RegisteredModule {
@@ -64,7 +68,10 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
+  { id: 'boq', module: BoqModule },
+  { id: 'certificates', module: CertificatesModule },
   { id: 'chat', module: ChatModule },
+  { id: 'commercial-terms', module: CommercialTermsModule },
   { id: 'contracts', module: ContractsModule },
   { id: 'dashboards', module: DashboardsModule },
   { id: 'document-control', module: DocumentControlModule },
@@ -89,6 +96,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'signatures', module: SigningModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
+  { id: 'subcontracts', module: SubcontractsModule },
   { id: 'tenancy', module: TenancyModule },
   { id: 'tendering', module: TenderingModule },
   { id: 'variations', module: VariationsModule },

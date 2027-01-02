@@ -12,13 +12,11 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   approval_step
   approved_sample
   audit_log
-  back_charge
   bank_profile
   bid_decision
   bim_link
   bond
   booking
-  boq
   budget
   calendar
   camp
@@ -27,8 +25,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   cobie
   commitment
   competency_requirement
-  contract_event
-  contract_notice
   ct
   delay_event
   delivery
@@ -107,7 +103,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   site_stock
   soil_investigation
   stock
-  subcontract
   subcontract_payment
   taxinvoice
   tbt

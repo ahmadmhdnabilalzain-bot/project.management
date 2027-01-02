@@ -142,8 +142,8 @@ describe('the contract value never reaches a consultant', () => {
   // The exclusion must not depend on the narrowing table, which is still empty.
   it('names the excluded party types apart from the narrowing table', () => {
     expect(PARTY_TYPE_EXCLUSIONS).toEqual({
-      pmc: [VALUE, 'contract:create', 'contract:edit'],
-      cost_consultant: [VALUE],
+      pmc: [VALUE, 'contract:create', 'contract:edit', 'boq:view_price'],
+      cost_consultant: [VALUE, 'boq:view_price'],
     });
   });
 });

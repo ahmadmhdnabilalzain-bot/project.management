@@ -82,11 +82,40 @@ export function SubmittalIcon({ className = small }: IconProps) {
   );
 }
 
+export function NoticeIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 6h16v12H4z" />
+      <path d="m4 7 8 6 8-6" />
+    </Svg>
+  );
+}
+
+export function SubcontractIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h9l4 4v6" />
+      <path d="M5 3v18h6" />
+      <path d="M14 17h7M17 14l-3 3 3 3" />
+    </Svg>
+  );
+}
+
 export function ContractIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>
       <path d="M5 3h10l4 4v14H5z" />
       <path d="M9 9h4M9 13h6M9 17c1-2 2 1 3-.5s2 .5 3 0" />
+    </Svg>
+  );
+}
+
+/** Lines of a bill: numbers, words and a total under a rule. */
+export function BillIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4h16v16H4z" />
+      <path d="M8 8h.01M11 8h5M8 12h.01M11 12h5M11 16h5" />
     </Svg>
   );
 }

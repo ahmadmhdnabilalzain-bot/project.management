@@ -24,6 +24,7 @@ export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
   BellIcon,
+  BillIcon,
   BuildingIcon,
   CalendarIcon,
   CheckIcon,
@@ -33,6 +34,7 @@ export {
   ClipboardCheckIcon,
   CloseIcon,
   ContractIcon,
+  NoticeIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,
@@ -47,6 +49,7 @@ export {
   SheetIcon,
   RfiIcon,
   SubmittalIcon,
+  SubcontractIcon,
   SlidersIcon,
   WeatherIcon,
   type IconComponent,

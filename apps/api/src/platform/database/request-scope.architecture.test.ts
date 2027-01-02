@@ -80,6 +80,10 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
+  // The bill of quantities, in the scope of the caller.
+  'modules/boq/boq.commands.ts',
+  'modules/boq/boq.controller.ts',
+  'modules/certificates/certificates.controller.ts',
   // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
   'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
@@ -91,6 +95,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/contracts/contract.controller.ts',
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
+  'modules/boq/demo-seed.ts',
   'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
@@ -285,6 +290,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.recipients.ts',
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
+  // Terms, notices and events: each route binds the scope the seat factory built for the caller.
+  'modules/commercial-terms/commercial-terms.http.ts',
+  // Provisioning of the demo terms and notice: binds the demo project and the company named by the
+  // provisioning caller, its seat read from the participant rows, never anything from a request.
+  'modules/commercial-terms/demo-seed.ts',
   // Variations: each route binds the scope the seat factory built for the caller.
   'modules/variations/variation.controller.ts',
   'modules/variations/variation-money.controller.ts',
@@ -299,6 +309,10 @@ const WITH_SCOPE_CALLERS = [
   // The claim list for an export, in the seat's scope as it is given.
   'modules/payment-claims/payment-claim.export.ts',
   'modules/payment-claims/payment-claim.controller.ts',
+  // The demo terms and back-charges: binds the demo project and the main contractor's seat.
+  'modules/subcontracts/demo-seed.ts',
+  // Subcontracts: each route binds the scope the seat factory built for the caller.
+  'modules/subcontracts/subcontracts.http.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
   // Who is told of a claim: the scope of the contractor the signed event names; only reads.
@@ -381,6 +395,8 @@ const PARTY_BINDING_FILES = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Binds the demo main contractor the provisioning caller names.
   'modules/platform/responsibility/demo-seed.ts',
+  // The demo terms and notice, as above: the companies of the demo data, never a request value.
+  'modules/commercial-terms/demo-seed.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // Names the columns it compares with the setting; binds nothing.
@@ -419,6 +435,7 @@ const PARTY_BINDING_FILES = [
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
   // The demo contracts: the employer of each contract, derived from its participant rows.
+  'modules/boq/demo-seed.ts',
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
@@ -492,6 +509,8 @@ const PARTY_BINDING_FILES = [
   'modules/forms/submissions/share-on-activation.consumer.ts',
   'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
+  // The demo terms and back-charges: the main contractor's participant row.
+  'modules/subcontracts/demo-seed.ts',
 ];
 
 /**

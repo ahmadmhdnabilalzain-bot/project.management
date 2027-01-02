@@ -150,6 +150,11 @@ export {
 } from '../../../modules/contracts/persistence/schema.js';
 export { contractDateEntries } from '../../../modules/contracts/persistence/date-schema.js';
 export {
+  paymentCertificate,
+  paymentCertificateLine,
+} from '../../../modules/certificates/persistence/schema.js';
+export { backCharge, subcontractTerm } from '../../../modules/subcontracts/persistence/schema.js';
+export {
   FORM_DEFINITION_ORIGINS,
   FORM_VERSION_STATUSES,
   formDefinition,
@@ -288,3 +293,16 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  boqBill,
+  boqItem,
+  boqItemPrice,
+  boqRevision,
+  boqSection,
+} from '../../../modules/boq/persistence/schema.js';
+export {
+  contractEvent,
+  contractMoneyTerm,
+  contractNotice,
+  contractTerm,
+} from '../../../modules/commercial-terms/persistence/schema.js';

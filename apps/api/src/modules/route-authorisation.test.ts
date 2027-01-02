@@ -157,6 +157,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'BoqController.addItem':
+    'BoqService.addItem: boq:edit; row security gives only the company’s own bills.',
+  'BoqController.create':
+    'BoqService.create: boq:create; a contract only one the company is a party to.',
+  'BoqController.get': 'BoqService.get: boq:view.',
+  'BoqController.importItems': 'BoqImportService.load: boq:edit.',
+  'BoqController.importPrices': 'BoqPriceService.load: boq:edit_price.',
+  'BoqController.items': 'BoqService.items: boq:view.',
+  'BoqController.list':
+    'BoqService.list: boq:view; row security gives only the company’s own bills.',
+  'BoqController.listPrices': 'BoqPriceService.list: boq:view_price.',
+  'BoqController.putPrice': 'BoqPriceService.put: boq:edit_price.',
+  'BoqController.removeItem': 'BoqService.removeItem: boq:edit.',
+  'BoqController.updateItem': 'BoqService.updateItem: boq:edit.',
   'CloseoutItemController.create':
     'CloseoutItemService.create: closeout:create; a contractor only for itself.',
   'CloseoutItemController.generate':
@@ -187,6 +201,46 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'TermsController.list': 'TermsService.list: contract:view; 404 unless a party of the contract.',
+  'TermsController.create': 'TermsService.create: contract:edit, and the money side.',
+  'TermsController.listMoney':
+    'TermsService.listMoney: the money side and the amounts right; each reading is audited.',
+  'TermsController.createMoney': 'TermsService.createMoney: contract:edit, and the money side.',
+  'NoticesController.list':
+    'NoticesService.list: contract_notice:view; row security gives the caller’s contracts.',
+  'NoticesController.create':
+    'NoticesService.create: contract_notice:create, a party, served on other parties only.',
+  'NoticesController.get':
+    'NoticesService.get: contract_notice:view; 404 unless a party of its contract.',
+  'NoticesController.close':
+    'NoticesService.close: contract_notice:edit; a recipient records the reply, the sender withdraws.',
+  'ContractEventsController.list':
+    'ContractEventsService.list: contract_event:view; 404 unless a party of the contract.',
+  'ContractEventsController.create':
+    'ContractEventsService.create: contract_event:create, and a party of the contract.',
+  'CertificateController.list':
+    'CertificateService.list: ipc:view_amount; row security gives the company’s own only.',
+  'CertificateController.create':
+    'CertificateService.create: ipc:create, and the contractor of the main contract.',
+  'CertificateController.get':
+    'CertificateService.get: ipc:view_amount and boq:view_price; 404 unless the company’s own.',
+  'CertificateController.save': 'CertificateService.save: ipc:edit, and the company’s own draft.',
+  'CertificateController.issue':
+    'CertificateService.issue: ipc:submit, and the company’s own draft.',
+  'SubcontractController.list':
+    'SubcontractService.list: subcontract:view; only the subcontracts the company employs.',
+  'SubcontractController.get':
+    'SubcontractService.get: subcontract:view; 404 unless the company employs it.',
+  'SubcontractController.addTerms':
+    'SubcontractService.addTerms: subcontract:edit, and the employer of the subcontract.',
+  'SubcontractController.raise':
+    'BackChargeService.raise: back_charge:create, and the employer of the subcontract.',
+  'BackChargeController.get': 'BackChargeService.get: back_charge:view; 404 unless the employer.',
+  'BackChargeController.change': 'BackChargeService.change: back_charge:edit, and the employer.',
+  'BackChargeController.notify': 'BackChargeService.notify: back_charge:edit, and the employer.',
+  'BackChargeController.answer': 'BackChargeService.answer: back_charge:approve, and the employer.',
+  'BackChargeController.withdraw':
+    'BackChargeService.withdraw: back_charge:close, and the employer.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':

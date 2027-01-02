@@ -65,6 +65,12 @@ export const PRODUCT_MODULES = {
     ],
     recordTypes: ['attendance_device'],
   },
+  boq: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['boq'],
+    recordTypes: ['boq_bill'],
+  },
   'auth-session': core('Browser sign-in and sessions (ADR-0011).'),
   'authority-approvals': {
     kind: 'switchable',
@@ -211,6 +217,31 @@ export const PRODUCT_MODULES = {
   responsibility: {
     ...core('A raise is routed to a company through it.'),
     resources: ['responsibility'],
+  },
+  'commercial-terms': {
+    kind: 'switchable',
+    requires: [{ module: 'contracts', because: 'terms, notices and events belong to a contract' }],
+    resources: ['contract_notice', 'contract_event'],
+    recordTypes: ['contract_notice', 'contract_event'],
+  },
+  certificates: {
+    kind: 'switchable',
+    requires: [
+      { module: 'contracts', because: 'a certificate is raised under a main contract' },
+      { module: 'boq', because: 'it values the items of a bill of quantities' },
+      { module: 'commercial-terms', because: 'retention comes from the terms of the contract' },
+      { module: 'payment-claims', because: 'it is asked for by the permissions of claims' },
+    ],
+    resources: [],
+    recordTypes: ['payment_certificate'],
+  },
+  subcontracts: {
+    kind: 'switchable',
+    requires: [
+      { module: 'contracts', because: 'its terms and back-charges hang on a subcontract' },
+    ],
+    resources: ['subcontract', 'back_charge'],
+    recordTypes: ['subcontract_term', 'back_charge'],
   },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),

@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date, payment claims and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date, payment claims, responsibility matrix, bill of quantities, contract terms and subcontract records of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -13,6 +13,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Principal } from '@pm/policy';
 import { and, eq, max } from 'drizzle-orm';
 import { AppModule } from '../app.module.js';
+import { seedDemoBoq } from '../modules/boq/demo-seed.js';
 import { loadConfig } from '../config/index.js';
 import {
   ContractDates,
@@ -23,6 +24,8 @@ import {
   seedDemoContracts,
 } from '../modules/contracts/index.js';
 import { seedDemoPaymentClaims } from '../modules/payment-claims/index.js';
+import { seedDemoCommercialTerms } from '../modules/commercial-terms/index.js';
+import { seedDemoSubcontracts } from '../modules/subcontracts/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import {
@@ -34,6 +37,8 @@ import { Database } from '../platform/database/database.js';
 import { Outbox } from '../platform/events/outbox.js';
 import { RecordGrantService } from '../platform/grants/record-grant.service.js';
 import { MoneyGuard } from '../platform/money-guard/index.js';
+import { systemClock } from '../platform/events/clock.js';
+import { NumberingService } from '../platform/numbering/index.js';
 import {
   contract,
   participants,
@@ -105,8 +110,35 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
+    await seedDemoBoq(
+      {
+        database,
+        grants: app.get(RecordGrantService, { strict: false }),
+        audit: app.get(AuditWriter, { strict: false }),
+      },
+      { tenantId, projectId, actorId, organisationId: mainContractorOrgId },
+    );
+    await seedDemoCommercialTerms(
+      {
+        database,
+        audit: app.get(AuditWriter, { strict: false }),
+        moneyGuard: app.get(MoneyGuard, { strict: false }),
+        calendars,
+        clock: systemClock,
+      },
+      { tenantId, projectId, actorId, organisationIds },
+    );
+    await seedDemoSubcontracts(
+      {
+        database,
+        audit: app.get(AuditWriter, { strict: false }),
+        numbering: app.get(NumberingService, { strict: false }),
+        clock: systemClock,
+      },
+      { tenantId, projectId, actorId, organisationIds },
+    );
     process.stdout.write(
-      'Demo calendar, contracts, dates, claims and responsibilities are there.\n',
+      'Demo calendar, contracts, dates, claims, responsibilities, bill of quantities, terms and subcontract records are there.\n',
     );
   } finally {
     await app.close();

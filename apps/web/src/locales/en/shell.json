@@ -25,6 +25,7 @@
     "submittals": "Submittals",
     "meetings": "Meetings",
     "contracts": "Contracts",
+    "boq": "Bills of quantities",
     "blockers": "Blockers",
     "siteWeather": "Site weather",
     "siteSettings": "Site settings",
@@ -33,7 +34,9 @@
     "responsibility": "Responsibilities",
     "progress": "Progress",
     "paymentClaims": "Payment claims",
-    "setUp": "Set-up"
+    "setUp": "Set-up",
+    "contractNotices": "Notices",
+    "subcontracts": "Subcontracts"
   },
   "projects": {
     "none": "No project selected",
@@ -64,6 +67,7 @@
     "submittals": "Materials and shop drawings sent for review.",
     "meetings": "Meetings, agendas and who attended.",
     "contracts": "Who is engaged, under which contract, and until when.",
+    "boq": "The quantities and prices of your company’s bills.",
     "blockers": "Who holds up whom on site, and until when.",
     "siteWeather": "The weather of each day, and the days that reached your limits.",
     "siteSettings": "Reporting times and who reports.",
@@ -71,7 +75,9 @@
     "orgChart": "Companies, seats and who holds them.",
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
-    "paymentClaims": "Where each payment claim stands, and how late it is."
+    "paymentClaims": "Where each payment claim stands, and how late it is.",
+    "contractNotices": "Notices under your contracts, and replies due.",
+    "subcontracts": "Subcontractor terms and back-charges."
   },
   "partyType": {
     "developer": "Developer",

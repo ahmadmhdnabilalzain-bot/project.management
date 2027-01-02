@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
+import { seedDemoBoq } from '../src/modules/boq/demo-seed.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { CalendarService } from '../src/platform/calendar/calendar.service.js';
@@ -18,6 +19,17 @@ import {
 } from '../src/modules/contracts/index.js';
 import { BASE, type Seat, startContractApp, USER } from './support/contract-app.js';
 import { PARTY, type PartyKey, PROJECT, TENANT } from './support/contract-fixtures.js';
+import {
+  DEMO_EVENTS,
+  DEMO_MONEY_TERMS,
+  DEMO_NOTICES,
+  DEMO_TERMS,
+} from '../src/modules/commercial-terms/demo-terms.js';
+import { seedDemoCommercialTerms } from '../src/modules/commercial-terms/index.js';
+import { systemClock } from '../src/platform/events/clock.js';
+import { DEMO_SUBCONTRACTS } from '../src/modules/subcontracts/demo-records.js';
+import { seedDemoSubcontracts } from '../src/modules/subcontracts/demo-seed.js';
+import { NumberingService } from '../src/platform/numbering/index.js';
 
 /** Demo companies that have a participant in the fixtures already. */
 const FIXTURE: Readonly<Record<string, PartyKey>> = {
@@ -121,6 +133,7 @@ interface SeedContract {
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
 let companyOfParticipant: ReadonlyMap<string, string>;
+let organisations: ReadonlyMap<string, string>;
 
 /** The numbers the register would have given them in this order, on the project's code. */
 const referenceOf = (seedId: string): string => {
@@ -150,6 +163,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  organisations = organisationIds;
   companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
@@ -375,5 +389,104 @@ describe('the demo payment claims', () => {
       [PARTY.mainContractor],
     );
     expect(signed).toEqual([{ actor_user_id: USER.mainContractor }]);
+  });
+});
+
+describe('the demo bill of quantities', () => {
+  it('is seeded once for the main contractor, every item priced', async () => {
+    const audit = new AuditWriter();
+    const seedBill = () =>
+      seedDemoBoq(
+        { database: world.database, grants: new RecordGrantService(audit), audit },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationId: PARTY.mainContractor,
+        },
+      );
+
+    await seedBill();
+    await seedBill();
+
+    const [count] = await world.rows(
+      `select (select count(*) from boq_bill)::int as bills,
+              (select count(*) from boq_section)::int as sections,
+              (select count(*) from boq_item)::int as items,
+              (select count(*) from boq_item_price)::int as prices`,
+    );
+    expect(count).toEqual({ bills: 1, sections: 2, items: 6, prices: 6 });
+  });
+});
+
+describe('the demo contract terms', () => {
+  it('are seeded once, with their rates, events and notices', async () => {
+    const seedTerms = () =>
+      seedDemoCommercialTerms(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          calendars: new CalendarService(new DrizzleCalendarSettings()),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedTerms();
+    await seedTerms();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from contract_term)::int as terms,
+              (select count(*) from contract_money_term)::int as money,
+              (select count(*) from contract_event)::int as events,
+              (select count(*) from contract_notice where reply_due_on is not null)::int as notices`,
+    );
+    expect(counts).toEqual({
+      terms: DEMO_TERMS.length,
+      money: DEMO_MONEY_TERMS.length,
+      events: DEMO_EVENTS.length,
+      notices: DEMO_NOTICES.length,
+    });
+  });
+});
+
+describe('the demo subcontract records', () => {
+  it('are seeded once, by the main contractor, with notice where it was given', async () => {
+    const seedRecords = () =>
+      seedDemoSubcontracts(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          numbering: new NumberingService({ debug: () => undefined }),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedRecords();
+    await seedRecords();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from subcontract_term)::int as terms,
+              (select count(*) from back_charge)::int as charges,
+              (select count(*) from back_charge where status = 'notified')::int as notified`,
+    );
+    const charged = DEMO_SUBCONTRACTS.flatMap((one) => one.charge ?? []);
+    expect(counts).toEqual({
+      terms: DEMO_SUBCONTRACTS.length,
+      charges: charged.length,
+      notified: charged.filter((one) => one.notifiedDaysAgo !== undefined).length,
+    });
   });
 });
