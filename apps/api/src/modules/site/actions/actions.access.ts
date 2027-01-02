@@ -1,5 +1,8 @@
-import { decide, type Permission, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
 import { meetingContext } from '../site.resource.js';
+
+export const rolesHolding = (permission: Permission): string[] =>
+  ROLE_IDS.filter((role) => ROLE_GRANTS[role].permissions.includes(permission));
 
 /** What a role may do; which actions it reaches is decided by the record grants. */
 const allows =

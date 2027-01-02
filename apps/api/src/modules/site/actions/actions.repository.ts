@@ -58,13 +58,19 @@ const grantedTo = (orgId: string) =>
     eq(recordPartyGrant.orgId, orgId),
   );
 
-/** Whether the person still has a seat of the company on the project of the action. */
-export const isSeated = (orgId: string, userId: AnyColumn): SQL => sql`exists (
+/** Whether the person's seat of the company on the action's project holds one of these roles. */
+export const isSeatedAs = (
+  orgId: string,
+  userId: AnyColumn,
+  roleKeys: readonly string[],
+): SQL => sql`exists (
   select 1 from ${projectMembers}
   join ${participants} on ${participants.id} = ${projectMembers.participantId}
+  join ${projectMemberRoles} on ${projectMemberRoles.projectMemberId} = ${projectMembers.id}
   where ${projectMembers.projectId} = ${meetingActions.projectId}
     and ${projectMembers.userId} = ${userId}
     and ${participants.organisationId} = ${orgId}
+    and ${inArray(projectMemberRoles.roleKey, [...roleKeys])}
     and ${projectMembers.deletedAt} is null
     and ${participants.deletedAt} is null
 )`;
