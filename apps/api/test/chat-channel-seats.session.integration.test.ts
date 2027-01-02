@@ -1,8 +1,11 @@
 /** Seats of channel members: a move to another company, and changes that happen at the same time. */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { endMember, type PeopleActor } from '../src/modules/tenancy/services/company-access.js';
+import { chainLockKey } from '../src/platform/audit/audit-writer.js';
 import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
 import {
+  app,
   call,
   database,
   fixture,
@@ -249,6 +252,64 @@ describe('the seats of a person, as ending a membership reads them', () => {
     });
 
     expect(seats.map((seat) => seat.projectId)).toEqual([first, second]);
+  });
+});
+
+describe('ending a membership while a colleague of the same person is being admitted', () => {
+  it('holds no lock of the audit chain while it still waits for a project', async () => {
+    const [first, second] = [PROJECT, OTHER_PROJECT].sort() as [string, string];
+    const leaving = await people.seat(second);
+    await people.alsoSeat(leaving, first);
+    const membership = await run<{ id: string }>(
+      'select id from memberships where user_id = $1 and organisation_id = $2',
+      [leaving.userId, leaving.organisationId],
+    );
+    // Loaded once the app stands: at the top of the file it would reorder the module cycle.
+    const { CompanyMemberService } =
+      await import('../src/modules/tenancy/services/company-member.service.js');
+    const writers = app.app.get(CompanyMemberService);
+    const admission = await fixture.adminPool.connect();
+    try {
+      // An admission holds its project's seat lock and takes the audit chain's lock after it.
+      await admission.query('begin');
+      await admission.query(`set local lock_timeout = '5s'`);
+      await admission.query('select chat_seat_lock($1, $2, $3, true)', [
+        TENANT,
+        second,
+        leaving.userId,
+      ]);
+      const ending = database.withTenant(TENANT, (tx) =>
+        endMember(
+          writers,
+          tx,
+          { tenantId: TENANT, userId: resident.person.userId } as PeopleActor,
+          {
+            companyId: leaving.organisationId,
+            membershipId: membership.rows[0]?.id ?? '',
+            userId: leaving.userId,
+          },
+        ),
+      );
+      ending.catch(() => undefined);
+      await vi.waitFor(async () => {
+        const { rows } = await run(
+          `select 1 from pg_stat_activity
+            where wait_event_type = 'Lock' and datname = current_database()`,
+        );
+        expect(rows).not.toEqual([]);
+      });
+      await admission.query(`select pg_advisory_xact_lock(${chainLockKey(TENANT).toString()})`);
+      await admission.query('commit');
+      await ending;
+    } finally {
+      await admission.query('rollback');
+      admission.release();
+    }
+    const left = await run(
+      'select 1 from project_members where user_id = $1 and deleted_at is null',
+      [leaving.userId],
+    );
+    expect(left.rows).toEqual([]);
   });
 });
 
