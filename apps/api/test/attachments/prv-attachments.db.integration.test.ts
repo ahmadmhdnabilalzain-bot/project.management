@@ -125,6 +125,36 @@ describe('what a file may hang on', () => {
   });
 });
 
+async function personPaper(): Promise<string> {
+  const person = await world.newPerson(hr);
+  const made = await hr.post(`people/${person.id}/documents`, {
+    documentTypeId: await world.typeId('P-RESVISA'),
+    number: 'X7731905',
+    issueDate: '2026-01-01',
+    expiryDate: '2030-01-01',
+  });
+  expect(made.status, made.text).toBe(201);
+  return `people/${person.id}/documents/${made.body.id}`;
+}
+
+describe.each([
+  ['company_document', async () => `company-documents/${await companyDocument()}`],
+  ['person_document', personPaper],
+] as const)('a %s that is no longer a draft or current', (recordType, make) => {
+  it('takes no new file, and no upload started before', async () => {
+    const path = await make();
+    const record = path.slice(path.lastIndexOf('/') + 1);
+    const pending = await addFile(hr, { record, recordType });
+    expect((await hr.command(`${path}/submit`, 1)).status).toBe(200);
+    // A current document still takes one.
+    await addFile(hr, { record, recordType });
+    expect((await hr.command(`${path}/archive`, 2)).status).toBe(200);
+
+    await expect(addFile(hr, { record, recordType })).rejects.toMatchObject(sqlState('AT003'));
+    await expect(move(hr, pending, 'quarantined')).rejects.toMatchObject(sqlState('AT003'));
+  });
+});
+
 describe('how a file changes', () => {
   it('moves only along the transitions of the application', async () => {
     const differs: string[] = [];

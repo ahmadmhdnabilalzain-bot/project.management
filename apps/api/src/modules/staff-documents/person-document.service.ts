@@ -10,6 +10,7 @@ import { ColumnEncryption } from '../../platform/crypto/index.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { decodeCursor, pageOf } from './cursor.js';
 import { type DocumentAction, documentPermission } from './document-access.js';
 import {
@@ -279,6 +280,7 @@ export class PersonDocumentService {
     expected: number,
   ): Promise<DocumentRow> {
     await this.authorise(tx, actor, personId, documentId, 'edit');
+    await this.assertPersonCurrent(tx, actor, personId);
     const [row] = await tx
       .select()
       .from(personDocuments)
@@ -287,6 +289,16 @@ export class PersonDocumentService {
     if (row === undefined) throw notFound();
     assertRowVersionMatches(expected, row.rowVersion);
     return row;
+  }
+
+  /** A document takes a change only while its person's company is current. */
+  async assertPersonCurrent(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    personId: string,
+  ): Promise<void> {
+    const { employerOrgId } = await this.people.find(tx, personId);
+    await assertCompanyCurrent(tx, actor, employerOrgId);
   }
 
   /** The two number columns; `null` clears them. */
@@ -308,6 +320,7 @@ export class PersonDocumentService {
     source: { readonly documentTypeId: string; readonly supersedesId?: string },
     { number, ...fields }: Omit<RenewPersonDocument, 'submit'>,
   ): Promise<PersonDocumentResponse> {
+    await this.assertPersonCurrent(tx, actor, personId);
     // The number is sealed to its row, so the id is made first.
     const id = randomUUID();
     const sealed =
