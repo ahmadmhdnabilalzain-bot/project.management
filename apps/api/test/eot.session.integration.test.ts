@@ -7,12 +7,15 @@ import { randomUUID } from 'node:crypto';
 import type { EotClaimDetail, EotClaimList } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { hashState } from '../src/platform/audit/canonical-json.js';
-import type { Person } from './support/seats.js';
+import { seatsOn, type Person } from './support/seats.js';
 import {
   BASE,
+  PROJECT,
+  TENANT,
   VARIATIONS,
   call,
   command,
+  company,
   contractId,
   draft,
   mainContract,
@@ -132,6 +135,43 @@ describe('a draft claim', () => {
   });
 });
 
+describe('a claim that has been shown', () => {
+  const TITLE = 'Late access to the chiller yard 7730925';
+
+  it('is read by a consultant and a PMC who are no party of the contract', async () => {
+    const { claim: made } = await resting();
+    expect((await patch(made.id, NOTICE)).statusCode).toBe(200);
+
+    for (const [type, role, name] of [
+      ['mep_consultant', 'certifier', 'Ductline'],
+      ['pmc', 'developer_representative', 'Meridian'],
+    ] as const) {
+      const outside = await seatsOn(run, TENANT).seat(PROJECT);
+      await company(outside, type, role, name);
+      expect((await read(outside, made.id)).id, type).toBe(made.id);
+    }
+  });
+
+  it('is nothing to another main contractor, not even that it exists', async () => {
+    const { claim: made } = await resting();
+    expect((await patch(made.id, { ...NOTICE, titleEn: TITLE })).statusCode).toBe(200);
+    for (const person of others()) {
+      expect((await read(person, made.id)).titleEn, nameOf(person)).toBe(TITLE);
+    }
+
+    const list = await call(who.rival, 'GET', CLAIMS);
+    expect(list.statusCode, list.body).toBe(200);
+    expect(list.body).not.toContain(made.id);
+    expect(list.body).not.toContain(TITLE);
+    const record = await call(who.rival, 'GET', `${CLAIMS}/${made.id}`);
+    expect(record.statusCode, record.body).toBe(404);
+    for (const inbox of ['/api/v1/me/work-items', '/api/v1/me/notifications']) {
+      const shown = await call(who.rival, 'GET', inbox);
+      expect(shown.body, inbox).not.toContain(made.id);
+    }
+  });
+});
+
 describe('a change', () => {
   it('keeps the days in range and the neutral cause with a neutral cause only', async () => {
     const { id } = await claim({ causeParty: 'neutral', neutralCause: 'force_majeure' });
@@ -173,8 +213,7 @@ describe('the notice', () => {
     const served = await patch(id, NOTICE);
     expect(served.statusCode, served.body).toBe(200);
     expect(served.json()).toMatchObject({ status: 'notice_served', ...NOTICE });
-    // The rival contractor's role may edit claims of its own company, and no other.
-    for (const person of [...others(), who.rival, who.resident, who.finance]) {
+    for (const person of [...others(), who.resident, who.finance]) {
       expect((await read(person, id)).actions, nameOf(person)).toEqual([]);
     }
 
@@ -194,10 +233,12 @@ describe('the notice', () => {
   it('is recorded by the raising company alone, with the current version', async () => {
     const { id, rowVersion } = await claim();
     expect((await patch(id, NOTICE)).statusCode).toBe(200);
-    for (const person of [who.director, who.certifier, who.rival]) {
+    for (const person of [who.director, who.certifier]) {
       const response = await patch(id, { daysClaimed: 1 }, person);
       expect(response.statusCode, `${nameOf(person)} ${response.body}`).toBe(403);
     }
+    const unseen = await patch(id, { daysClaimed: 1 }, who.rival);
+    expect(unseen.statusCode, unseen.body).toBe(404);
     const stale = await call(who.surveyor, 'PATCH', `${CLAIMS}/${id}`, {
       body: { daysClaimed: 2 },
       version: rowVersion,

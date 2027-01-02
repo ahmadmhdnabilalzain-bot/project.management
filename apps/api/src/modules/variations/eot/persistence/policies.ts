@@ -1,11 +1,13 @@
 /**
- * The access rules of the extension of time tables. Both are WSH: time and record ids only, read by
- * every party once the claim is shown to them, written by the contractor that raised it.
+ * The access rules of the extension of time tables. Both are WSH: time and record ids only, read
+ * once the claim is shown by the parties of the contract, the client side and the consultants, and
+ * written by the contractor that raised it.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy } from 'drizzle-orm/pg-core';
 import { currentPartyOrgId } from '../../../../platform/database/schema/current-scope.js';
 import { activeContractorOf, pmApp } from '../../../contracts/index.js';
+import { itsPeople } from '../../persistence/policies.js';
 
 interface ClaimColumns {
   readonly tenantId: AnyPgColumn;
@@ -18,6 +20,13 @@ const ownContractor = (table: ClaimColumns): SQL =>
   sql`${table.raisedByOrgId} = ${currentPartyOrgId} and ${activeContractorOf(table)}`;
 
 export const claimPolicies = (table: ClaimColumns) => [
+  /** Another contractor reads nothing of a claim, not even that it exists. */
+  pgPolicy('eot_claim_readers', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    using: itsPeople(table),
+  }),
   /** A draft is the raising company's alone. CASE, not a disjunction (RULINGS R9). */
   pgPolicy('eot_claim_draft_private', {
     as: 'restrictive',

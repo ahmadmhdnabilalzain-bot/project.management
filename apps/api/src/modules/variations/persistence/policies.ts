@@ -15,6 +15,7 @@ import {
   activeContractorOf,
   activeEmployerOf,
   activeReviewerOf,
+  onContract,
   pmApp,
 } from '../../contracts/index.js';
 import { REVIEW_STATUSES } from '../domain/approval.js';
@@ -26,6 +27,16 @@ interface RegisterColumns {
   readonly raisedByOrgId: AnyPgColumn;
   readonly sharedAt: AnyPgColumn;
 }
+
+const READER_CLASSES = ['developer', 'consultant'] as const;
+
+/**
+ * The parties of the contract, and the client side and the consultants of the project. Another
+ * contractor is none of them. What a role may do is the application's to decide.
+ */
+export const itsPeople = (table: { tenantId: AnyPgColumn; contractId: AnyPgColumn }): SQL =>
+  // CASE, not a disjunction: policies never use OR (RULINGS R9).
+  sql`case when ${onContract(table)} then true else exists (select 1 from participants p where p.tenant_id = ${table.tenantId} and p.id = ${currentParticipantId} and ${sql.raw(`p.party_class in (${READER_CLASSES.map((one) => `'${one}'`).join(', ')})`)}) end`;
 
 /** A draft is the raising company's alone. */
 export const draftIsPrivate = (table: RegisterColumns) =>
