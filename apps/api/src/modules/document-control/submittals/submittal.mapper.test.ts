@@ -45,6 +45,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   ],
   files: [],
   workPackage: null,
+  location: null,
   sharedOutside: false,
   handlerUserId: ID,
   createdBy: ID,
@@ -152,5 +153,6 @@ describe('the files of a submittal in a response', () => {
 
     expect(kept.files).toEqual([{ attachmentId: ID, role: 'datasheet' }]);
     expect(kept).not.toHaveProperty('workPackage');
+    expect(kept).not.toHaveProperty('location');
   });
 });

@@ -79,6 +79,7 @@ export function toSubmittalResponse(
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,
     locationNodeId: submittal.locationNodeId,
+    location: submittal.location,
     subcontractorOrganisationId: submittal.subcontractorOrgId,
     ownerOrganisationId: submittal.ownerOrgId,
     ownerOrganisationName: submittal.ownerOrgName,
@@ -204,6 +205,7 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    location: _location,
     workPackage: _package,
     files,
     // Derived from the grants, which have their own entries.

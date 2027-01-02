@@ -350,7 +350,8 @@
       "files": "Files",
       "wbsNodeId": "Work package",
       "title": "Title",
-      "activityNodeId": "Activity"
+      "activityNodeId": "Activity",
+      "locationNodeId": "Location"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -456,7 +457,8 @@
       "continue": "Continue with the newer version",
       "discard": "Discard my changes",
       "empty": "(empty)",
-      "otherPackage": "Another work package"
+      "otherPackage": "Another work package",
+      "otherLocation": "Another location"
     },
     "stage": {
       "none": "No file yet.",
@@ -689,6 +691,13 @@
         "revision": "revision",
         "date": "date"
       }
+    },
+    "location": {
+      "loading": "Loading locations…",
+      "none": "No location",
+      "all": "Every location",
+      "current": "The one already chosen",
+      "loadFailed": "The locations could not be loaded"
     }
   },
   "points": {

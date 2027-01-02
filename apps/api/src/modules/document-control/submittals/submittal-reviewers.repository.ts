@@ -30,7 +30,17 @@ export interface ReviewerSearch {
   readonly record: SubmittalAttributes;
   /** Which of the company's people the step is offered to, by their roles on the project. */
   readonly takes: (roles: readonly string[]) => boolean;
+  /** Leaves the limit by location out: asked only to say why nobody was found. */
+  readonly anyLocation?: boolean;
 }
+
+const withoutLocationLimit = (principal: Principal): Principal => ({
+  ...principal,
+  assignments: principal.assignments.map((assignment) => ({
+    ...assignment,
+    locationPrefixes: 'all',
+  })),
+});
 
 /** Who on the project can take a review step. */
 export class SubmittalReviewersRepository {
@@ -97,7 +107,10 @@ export class SubmittalReviewersRepository {
   async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
     const { tenantId, projectId, organisationId, permissions, record } = search;
     const mayDecide = (principal: Principal) => {
-      const access = submittalAccess(principal, projectId);
+      const access = submittalAccess(
+        search.anyLocation === true ? withoutLocationLimit(principal) : principal,
+        projectId,
+      );
       return permissions.some((permission) => access.mayDecide(record, permission));
     };
     const seated = await tx

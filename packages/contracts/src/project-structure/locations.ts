@@ -55,12 +55,9 @@ export const listProjectLocationsRoute = defineRoute({
   operationId: 'listProjectLocations',
   method: 'get',
   path: '/v1/projects/{projectId}/locations',
-  summary: 'The locations of a project, for a person who may prepare records on it.',
+  summary: 'The locations of a project, for whoever may read its submittals.',
   tags: ['submittals'],
-  responses: {
-    ...responses,
-    422: problem('`STAGE_GATE_CLOSED`: at this stage of the project nothing can be submitted'),
-  },
+  responses,
 });
 
 export const listRegisterLocationsRoute = defineRoute({

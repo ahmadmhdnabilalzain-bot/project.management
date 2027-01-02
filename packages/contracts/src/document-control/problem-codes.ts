@@ -25,6 +25,8 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   /** A submit of a draft that lacks required fields or files. `errors[]` names each one. */
   /** A step of the review would have nobody to take it. The detail names the company and the right. */
   submittalNoReviewer: 'SUBMITTAL_NO_REVIEWER',
+  /** Those who could review are limited to locations, and the submittal's is not one of theirs. */
+  submittalNoReviewerForLocation: 'SUBMITTAL_NO_REVIEWER_FOR_LOCATION',
   /** The copy a reviewer reads is still being made. `errors[]` names each file. */
   submittalCopyNotReady: 'SUBMITTAL_COPY_NOT_READY',
   /** A file cannot be prepared for review. `errors[]` names each file and why. */
@@ -75,6 +77,7 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SUBMITTAL_FILES_NOT_READY: 422,
   REVISION_IN_REVIEW: 422,
   SUBMITTAL_NO_REVIEWER: 422,
+  SUBMITTAL_NO_REVIEWER_FOR_LOCATION: 422,
   PIN_ALREADY_PLACED: 422,
   PIN_NOT_CURRENT_REVISION: 422,
   SUBMITTAL_COPY_NOT_READY: 422,

@@ -146,6 +146,8 @@ export const listSubmittalsQuerySchema = z.strictObject({
   'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
   /** Submittals that name this section of the index. */
   'filter[specSectionId]': z.uuid().optional(),
+  /** A location of the project: submittals of it and of everything under it. */
+  'filter[locationNodeId]': z.uuid().optional(),
   /** `me`: a step of the caller's company is open. The register's "what waits for us". */
   'filter[waitingOn]': z.literal('me').optional(),
   /** `late`: still in review after the day it was due. */
@@ -211,6 +213,8 @@ export const submittalSchema = z.object({
   wbsNodeId: z.uuid().nullable(),
   activityNodeId: z.uuid().nullable(),
   locationNodeId: z.uuid().nullable(),
+  /** The names of that location and of what it is part of. */
+  location: namedWorkPackageSchema.nullable(),
   subcontractorOrganisationId: z.uuid().nullable(),
   ownerOrganisationId: z.uuid(),
   ownerOrganisationName: z.string(),

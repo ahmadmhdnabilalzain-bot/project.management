@@ -162,6 +162,7 @@ export class SubmittalDraftService {
       kinds: query['filter[kind]'],
       states: query['filter[state]'],
       disciplineCodes: query['filter[disciplineCode]'],
+      locationNodeId: query['filter[locationNodeId]'],
       specSectionIds:
         query['filter[specSectionId]'] === undefined ? undefined : [query['filter[specSectionId]']],
       search: query.q,

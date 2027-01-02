@@ -22,6 +22,7 @@ import {
 } from './draft-form';
 import { changesMeanwhile, merged } from './draft-merge';
 import { useCreateSubmittal, useUpdateSubmittal } from './submittal-queries';
+import { LocationPicker } from './location-picker';
 import { WorkPackagePicker } from './work-package-picker';
 import { useReloadWorkPackages } from './work-packages';
 
@@ -225,6 +226,20 @@ function DraftForm({
               nodeType={field === 'wbsNodeId' ? 'package' : 'activity'}
               value={values[field]}
               current={field === 'wbsNodeId' ? (submittal?.workPackage ?? null) : null}
+              error={message(field)}
+              onChange={set}
+            />
+          );
+        }
+        if (field === 'locationNodeId') {
+          return (
+            <LocationPicker
+              key={field}
+              projectId={projectId}
+              label={t('submittals.field.locationNodeId')}
+              noneText={t('submittals.location.none')}
+              value={values[field]}
+              current={submittal?.location ?? null}
               error={message(field)}
               onChange={set}
             />

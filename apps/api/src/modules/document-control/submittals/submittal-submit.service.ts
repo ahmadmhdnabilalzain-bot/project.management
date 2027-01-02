@@ -34,6 +34,7 @@ import {
   badReference,
   notAllowed,
   noReviewer,
+  noReviewerForLocation,
   routeUnresolved,
   notFound,
   oneDrawingFile,
@@ -333,20 +334,24 @@ export class SubmittalSubmitService {
             stepKey === 'consultantReview'
             ? await this.consultantOf(tx, draft, step.party)
             : await reviewers.party(tx, projectId, step.party);
-      const holders =
-        party === null
-          ? []
-          : await reviewers.eligible(tx, {
-              tenantId,
-              projectId,
-              organisationId: party.organisationId,
-              permissions: step.decidedWith,
-              record: draft,
-              takes: (roles) => takesStep(draft.kind, stepKey, roles),
-            });
-      if (party === null || holders.every((userId) => makers.includes(userId))) {
-        const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
-        throw noReviewer(who, step.decidedWith);
+      if (party === null) {
+        throw noReviewer(`The project's ${step.party.replace('_', ' ')}`, step.decidedWith);
+      }
+      const search = {
+        tenantId,
+        projectId,
+        organisationId: party.organisationId,
+        permissions: step.decidedWith,
+        record: draft,
+        takes: (roles: readonly string[]) => takesStep(draft.kind, stepKey, roles),
+      };
+      const holders = await reviewers.eligible(tx, search);
+      const notTheirOwn = (userId: string) => !makers.includes(userId);
+      if (!holders.some(notTheirOwn)) {
+        const elsewhere = await reviewers.eligible(tx, { ...search, anyLocation: true });
+        throw elsewhere.some(notTheirOwn)
+          ? noReviewerForLocation(party.name, draft.locationPath !== null)
+          : noReviewer(party.name, step.decidedWith);
       }
       facts[step.fact] = party.organisationId;
       answerers.set(

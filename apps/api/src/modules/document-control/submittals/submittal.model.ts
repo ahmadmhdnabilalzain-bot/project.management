@@ -68,6 +68,8 @@ export interface Submittal {
   /** The files of the revision shown that are named and not deleted. */
   readonly files: readonly SubmittalFileRecord[];
   readonly workPackage: NamedWorkPackage | null;
+  /** The location, named as a work package is: with what it is part of. */
+  readonly location: NamedWorkPackage | null;
   /** Whether another company was given the revision shown, which ends the right to recall it. */
   readonly sharedOutside: boolean;
   readonly handlerUserId: string;

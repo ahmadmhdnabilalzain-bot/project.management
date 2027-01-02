@@ -370,7 +370,8 @@
       "files": "الملفات",
       "wbsNodeId": "حزمة العمل",
       "title": "العنوان",
-      "activityNodeId": "النشاط"
+      "activityNodeId": "النشاط",
+      "locationNodeId": "الموقع"
     },
     "formError": {
       "packageGone": "لم يعد من الممكن اختيار حزمة العمل هذه. اختاروا غيرها.",
@@ -470,7 +471,8 @@
       "continue": "المتابعة بالنسخة الأحدث",
       "discard": "تجاهل تعديلاتي",
       "empty": "(فارغ)",
-      "otherPackage": "حزمة عمل أخرى"
+      "otherPackage": "حزمة عمل أخرى",
+      "otherLocation": "موقع آخر"
     },
     "stage": {
       "none": "لا يوجد ملف بعد.",
@@ -729,6 +731,13 @@
         "revision": "المراجعة",
         "date": "التاريخ"
       }
+    },
+    "location": {
+      "loading": "جارٍ تحميل المواقع…",
+      "none": "بدون موقع",
+      "all": "كل المواقع",
+      "current": "الموقع المختار سابقًا",
+      "loadFailed": "تعذّر تحميل المواقع"
     }
   },
   "points": {

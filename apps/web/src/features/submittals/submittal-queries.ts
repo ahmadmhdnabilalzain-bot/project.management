@@ -55,6 +55,7 @@ export function useSubmittalRegister(scope: ProjectScope, projectId: string, vie
           'filter[waitingOn]': view.view === undefined ? 'me' : undefined,
           'filter[state]': view.view === 'all' ? view.state : undefined,
           'filter[review]': view.view === 'late' ? 'late' : undefined,
+          'filter[locationNodeId]': view.location,
           q: view.q !== undefined && view.q.length >= MIN_SEARCH_LENGTH ? view.q : undefined,
           cursor: pageParam,
         },
