@@ -143,6 +143,7 @@ export {
   proCaseItems,
   proCases,
 } from '../../../modules/staff-documents/pro/pro-case.schema.js';
+export { expiryNotices } from '../../../modules/staff-documents/expiry/expiry-notice.schema.js';
 export { personDocuments, personRecords } from '../../../modules/staff-documents/person.schema.js';
 export {
   complianceSettings,

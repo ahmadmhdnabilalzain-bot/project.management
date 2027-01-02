@@ -5,6 +5,7 @@
 import {
   companyAdministratorInvitedV1,
   companyInvitationRenewedV1,
+  compliancePapersUnkeptV1,
   projectSeatRemovedByHostV1,
 } from '@pm/contracts';
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
@@ -129,6 +130,31 @@ export const companyInvitationRenewedNotification = defineNotificationType({
     record: {
       type: 'organisation',
       id: companyInvitationRenewedV1.payload.parse(event.payload).organisation_id,
+    },
+    params: {},
+  }),
+});
+
+export const companyPapersUnkeptNotification = defineNotificationType({
+  typeKey: 'compliance.papers_unkept',
+  class: 'deadline',
+  urgency: 'normal',
+  eventName: compliancePapersUnkeptV1.type,
+  params: {},
+  messages: {
+    en: { title: "Papers are due and nobody keeps your company's: appoint an HR officer" },
+    ar: { title: 'وثائق مستحقة ولا أحد يتولاها في شركتكم: عيّنوا مسؤول موارد بشرية' },
+  },
+  reason: 'company_administrator',
+  recipients: async ({ tx, event }) => {
+    const organisationId = compliancePapersUnkeptV1.payload.parse(event.payload).owner_org_id;
+    const found = await administrators(tx, organisationId, { not: [] });
+    return found.map(({ userId }) => ({ userId, organisationId }));
+  },
+  content: (event) => ({
+    record: {
+      type: 'organisation',
+      id: compliancePapersUnkeptV1.payload.parse(event.payload).owner_org_id,
     },
     params: {},
   }),
