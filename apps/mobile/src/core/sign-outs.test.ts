@@ -116,6 +116,31 @@ describe('ending a sign-in at the sign-in server', () => {
     );
   });
 
+  it('takes a new one while an earlier one still waits for its answer', async () => {
+    const secrets = new MemoryStore();
+    let answer: (response: Response) => void = () => undefined;
+    const signOuts = new SignOuts({
+      secrets,
+      fetch: () => new Promise<Response>((resolve) => (answer = resolve)),
+      now: () => 0,
+      report: () => undefined,
+    });
+    // Five kept, so that the next one takes the slot of the one being sent.
+    for (const token of ['r1', 'r2', 'r3', 'r4', 'r5']) await signOuts.add(target(token));
+    const sending = signOuts.flush();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    await signOuts.add(target('r6'));
+    expect(await secrets.read('ending.0')).toContain('r6');
+    for (let count = 0; count < 5; count += 1) {
+      answer(ok());
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    expect(await sending).toBe(1);
+    expect(await secrets.read('ending.0')).toContain('r6');
+  });
+
   it('sends one at a time when asked twice at once', async () => {
     const { signOuts, calls } = phone(ok);
     await signOuts.add(target('r1'));

@@ -205,19 +205,84 @@ describe('a refresh token the app drops', () => {
   });
 
   it('includes the one that arrives after the sign-out', async () => {
-    const { session, left } = leaving();
-    await session.redeem(CODE);
-    const old = `r${String(issued)}`;
-    // Due for a refresh, which is still on its way as the person leaves.
-    (session as unknown as { access: null }).access = null;
-
+    const secrets = new MemoryStore();
+    await secrets.write('refresh-token', 'old');
+    const left: string[] = [];
+    let answer: (response: Response) => void = () => undefined;
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch: () => new Promise<Response>((resolve) => (answer = resolve)),
+      now: () => 0,
+      leave: (token) => {
+        left.push(token);
+        return Promise.resolve();
+      },
+    });
     const late = session.accessToken();
-    const gone = session.signOut();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    await session.signOut();
+    answer(tokens());
 
     await expect(late).rejects.toBeInstanceOf(SignedOutError);
+    expect(left).toEqual(['old', `r${String(issued)}`]);
+  });
+
+  async function withBroken(operation: 'read' | 'remove') {
+    const secrets = new MemoryStore();
+    const ended = vi.fn();
+    const { fetch, calls } = fakeFetch(tokens);
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch,
+      now: () => 0,
+      ended,
+    });
+    await session.redeem(CODE);
+    const broken = () => Promise.reject(new Error('keystore'));
+    if (operation === 'read') secrets.read = broken;
+    else secrets.remove = broken;
+    await session.signOut().catch(() => undefined);
+    return { session, ended, calls };
+  }
+
+  it('leaves nobody signed in when the keystore cannot be read', async () => {
+    const { session, ended, calls } = await withBroken('read');
+
+    expect(ended).toHaveBeenCalledOnce();
+    await expect(session.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('says the sign-in ended when the keystore cannot remove it, and uses it no more', async () => {
+    const { session, ended, calls } = await withBroken('remove');
+
+    expect(ended).toHaveBeenCalledOnce();
+    await expect(session.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('sends nothing as this person while the sign-out is still being noted', async () => {
+    let noted: () => void = () => undefined;
+    const { fetch, calls } = fakeFetch(tokens);
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets: new MemoryStore(),
+      fetch,
+      now: () => 0,
+      leave: () => new Promise<void>((resolve) => (noted = resolve)),
+    });
+    await session.redeem(CODE);
+
+    const gone = session.signOut();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    await expect(session.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    noted();
     await gone;
-    expect([...left].sort()).toEqual([old, `r${String(issued)}`].sort());
-    expect(old).not.toBe(`r${String(issued)}`);
+    expect(calls).toHaveLength(1);
   });
 
   it('does not keep the person signed in when the note cannot be written', async () => {

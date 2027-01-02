@@ -24,7 +24,9 @@ type Pending = z.infer<typeof pendingSchema>;
  * kept in the keystore and sent at the next one, only ever to the issuer that gave it.
  */
 export class SignOuts {
+  /** Changes to the slots take turns. Nothing waits for the network inside one. */
   private readonly turn = serial();
+  private flushing: Promise<number> | null = null;
 
   constructor(
     private readonly deps: {
@@ -56,17 +58,30 @@ export class SignOuts {
     return (await this.slots()).filter((one) => one !== null).length;
   }
 
-  /** Sends what waits, and answers how many still do. */
+  /** Sends what waits, and answers how many still do. A second call joins the first. */
   flush(): Promise<number> {
+    this.flushing ??= this.sendAll().finally(() => {
+      this.flushing = null;
+    });
+    return this.flushing;
+  }
+
+  private async sendAll(): Promise<number> {
+    const waiting = await this.turn(() => this.slots());
+    for (const [slot, pending] of waiting.entries()) {
+      if (pending === null) continue;
+      const expired = this.deps.now() - pending.since > LIFETIME_MS;
+      if (expired || (await this.send(pending))) await this.forget(slot, pending.token);
+    }
+    return this.waiting();
+  }
+
+  private forget(slot: number, token: string): Promise<void> {
     return this.turn(async () => {
-      let left = 0;
-      for (const [slot, pending] of (await this.slots()).entries()) {
-        if (pending === null) continue;
-        const expired = this.deps.now() - pending.since > LIFETIME_MS;
-        if (expired || (await this.send(pending))) await this.deps.secrets.remove(slotKey(slot));
-        else left += 1;
+      // A later sign-out may have taken the slot while this one was being sent.
+      if ((await this.slots())[slot]?.token === token) {
+        await this.deps.secrets.remove(slotKey(slot));
       }
-      return left;
     });
   }
 
