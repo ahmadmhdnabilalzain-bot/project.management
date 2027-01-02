@@ -1,4 +1,4 @@
-import type { SearchRecord, SearchSource } from '../../../platform/search/index.js';
+import { type SearchRecord, type SearchSource } from '../../../platform/search/index.js';
 import { reachOf, visibilityOf } from './inspection.access.js';
 import { readingOf } from './inspection.read.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
@@ -31,7 +31,11 @@ function foundAs(
       ]),
     ],
     updatedAt:
-      attempt.returnedAt ?? attempt.inspectedAt ?? attempt.submittedAt ?? request.createdAt,
+      attempt.returnedAt ??
+      attempt.inspectedAt ??
+      attempt.submittedAt ??
+      // Still being written, which only its own company reads: its last edit.
+      (request.ownerOrgId === principal.orgId ? request.updatedAt : request.createdAt),
   };
 }
 
@@ -47,28 +51,25 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
     find: async (tx, { principal, projectId }, match) => {
       const places = await repository.places(tx, projectId);
       const reach = reachOf(principal, projectId, places);
-      const candidates = await repository.matchingIds(tx, projectId, reach, match);
-      if (candidates.length === 0) return [];
-      const rows = await repository.list(
-        tx,
-        projectId,
-        reach,
-        { ids: candidates },
-        candidates.length,
-      );
-      if (rows.length === 0) return [];
-      const attempts = await repository.attemptsOf(
-        tx,
-        rows.map((row) => row.id),
-      );
-      return rows.map((row) =>
-        foundAs(
-          principal,
-          projectId,
-          row,
-          attempts.filter((one) => one.requestId === row.id),
-        ),
-      );
+      return {
+        ids: await repository.matchingIds(tx, projectId, reach, match),
+        read: async (ids) => {
+          const rows = await repository.list(tx, projectId, reach, { ids }, ids.length);
+          if (rows.length === 0) return [];
+          const attempts = await repository.attemptsOf(
+            tx,
+            rows.map((row) => row.id),
+          );
+          return rows.map((row) =>
+            foundAs(
+              principal,
+              projectId,
+              row,
+              attempts.filter((one) => one.requestId === row.id),
+            ),
+          );
+        },
+      };
     },
   };
 }

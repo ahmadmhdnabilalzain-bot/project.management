@@ -246,6 +246,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: `workflow_delegations_in_force` reads the delegations of the transaction tenant and project, for a step another company opens. It returns only those in force. Tested in workflow-delegation.integration.test.ts.',
   },
+  'public.assistant_conversations.purge_read': {
+    roles: ['pm_assistant_purge'],
+    command: 'SELECT',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function reaches the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
+  'public.assistant_conversations.purge_delete': {
+    roles: ['pm_assistant_purge'],
+    command: 'DELETE',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function deletes within the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',

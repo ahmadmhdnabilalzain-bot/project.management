@@ -24,7 +24,12 @@ import {
   statusWhileOpen,
   VARIATION_STEPS,
 } from '../domain/approval.js';
-import { noVariationReviewer, variationForbidden, variationNotFound } from '../variation.errors.js';
+import {
+  noVariationReviewer,
+  rejectionIsTheOwners,
+  variationForbidden,
+  variationNotFound,
+} from '../variation.errors.js';
 import type { VariationRecords } from '../variation.records.js';
 import * as repository from '../variation.repository.js';
 import type { StoredVariation } from '../variation.repository.js';
@@ -96,8 +101,7 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
     const review = REVIEW_OF[step.key];
     if (typeof id !== 'string' || review === undefined) return [];
     const row = await this.current(tx, id);
-    const roles =
-      review.roles === ASSESSOR_ROLES ? await this.assessorRoles(tx, row.contractId) : review.roles;
+    const roles = await this.reviewers.stepRoles(tx, row.contractId, review.roles);
     return this.reviewers.holding(
       tx,
       {
@@ -109,11 +113,6 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
       review.need,
       step,
     );
-  }
-
-  private async assessorRoles(tx: TenantTransaction, contractId: string) {
-    const assessor = await this.reviewers.assessor(tx, contractId);
-    return assessor ? [assessor.role] : [];
   }
 
   /** A step nobody can take would never open: the submit or the decision is refused instead. */
@@ -129,6 +128,11 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
+    const row = await this.current(tx, event.record.id);
+    // `under_assessment` is the consultant's step: the owner's opens as `awaiting_owner`.
+    if (event.outcome === 'rejected' && row.status === 'under_assessment' && row.hasCost) {
+      throw rejectionIsTheOwners();
+    }
     await this.move(tx, event.record, statusWhenReturned(event.outcome));
   }
 

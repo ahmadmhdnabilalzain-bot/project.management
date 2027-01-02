@@ -132,8 +132,6 @@ describe('the curve of a claim that is then certified', () => {
     deliverProgressEvents({
       adminPool: world.fixture.adminPool,
       database: world.database,
-      tenantId: TENANT,
-      projectId: PROJECT,
     });
 
   const everyReader = async () => ({
