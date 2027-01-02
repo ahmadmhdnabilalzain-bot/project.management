@@ -6,7 +6,7 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { chatNotFound, chatTargetInvalid, partyNotReachable } from './chat.errors.js';
-import { hiddenPeriods, isShown, unreadIn } from './chat.history.js';
+import { hiddenPeriods, unreadIn } from './chat.history.js';
 import { newDirectMessageLimits, takeFromLimits } from './chat.limits.js';
 import type { ChatViewer } from './chat.model.js';
 import { callerParty, partyOf } from './chat.reach.js';
@@ -137,9 +137,7 @@ function describe(row: MyConversation): ChatConversation {
     readOnly:
       conversation.state !== 'open' || !(isDm ? counterpart?.live === true : row.takesMyWriting),
     lastSeq,
-    lastMessageAt: isShown(history, lastSeq)
-      ? (conversation.lastMessageAt?.toISOString() ?? null)
-      : null,
+    lastMessageAt: row.lastShownAt,
     lastReadSeq,
     unread: Math.min(unread, CHAT_UNREAD_CAP),
     unreadCapped: unread > CHAT_UNREAD_CAP,

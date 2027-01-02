@@ -1,12 +1,13 @@
 /** Conversations and memberships. Row security shows the caller their own only. */
 import { randomUUID } from 'node:crypto';
 import type { ChatPerson } from '@pm/contracts';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   chatCompanyWindows,
   chatConversations,
   chatMembers,
+  chatMessages,
   organisations,
   participants,
   projectMemberRoles,
@@ -31,6 +32,8 @@ export interface MyConversation {
   readonly takesMyWriting: boolean;
   /** Where the conversation stands in the list, as its cursor carries it. */
   readonly position: string;
+  /** The last message the reader's company may see; `null` when there is none. */
+  readonly lastShownAt: string | null;
 }
 
 export interface Counterpart extends ChatPerson {
@@ -60,13 +63,23 @@ const mine = (viewer: ChatViewer) =>
 
 const otherMember = alias(chatMembers, 'other_member');
 
+/**
+ * When the last message the reader's company may see was written. Row security keeps the others out
+ * of the subquery, so neither the order nor the date of a conversation tells that one exists.
+ */
+const lastShown = sql`(
+  select ${chatMessages.createdAt} from ${chatMessages}
+   where ${chatMessages.tenantId} = ${chatConversations.tenantId}
+     and ${chatMessages.conversationId} = ${chatConversations.id}
+   order by ${chatMessages.seq} desc limit 1
+)`;
+
+const instant = (value: SQL) =>
+  sql<string>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
 /** The last message, or the beginning of a conversation that has none. */
-// A message the reader's company may not see does not move the conversation up for them.
-const activity = sql`coalesce(
-  case when chat_seq_shown(${chatConversations.id}, ${chatConversations.nextSeq} - 1)
-    then ${chatConversations.lastMessageAt} end,
-  ${chatConversations.createdAt})`;
-const position = sql<string>`to_char(${activity} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const activity = sql`coalesce(${lastShown}, ${chatConversations.createdAt})`;
+const position = instant(activity);
 
 /**
  * A person's seat for that company: live if any row of it is, and writing if the role on a live row
@@ -105,6 +118,7 @@ function myConversations(tx: TenantTransaction, viewer: ChatViewer) {
       conversation: chatConversations,
       lastReadSeq: chatMembers.lastReadSeq,
       position,
+      lastShownAt: sql<string | null>`${instant(lastShown)}`,
       history: historyOf(viewer),
       takesMyWriting: sql<boolean>`case when ${chatConversations.kind} = 'channel'
         then chat_channel_takes_writing(${chatConversations.id}) else true end`,
@@ -148,6 +162,7 @@ function toMine(row: Row): MyConversation {
     conversation,
     lastReadSeq,
     position: row.position,
+    lastShownAt: row.lastShownAt === null ? null : new Date(row.lastShownAt).toISOString(),
     history: row.history,
     takesMyWriting: row.takesMyWriting,
     counterpart: known

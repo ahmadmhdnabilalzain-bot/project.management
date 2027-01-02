@@ -26,7 +26,9 @@ export async function asChatAnswer<T>(work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (error) {
     // Two people added the same person in the same moment.
-    if (isUniqueViolation(error, 'chat_member_pk')) throw changedMeanwhile();
+    // One row for each seat of a person, and one of them present.
+    const added = ['chat_member_pk', 'chat_member_present_uq'];
+    if (added.some((name) => isUniqueViolation(error, name))) throw changedMeanwhile();
     const refusal = REFUSALS[constraintOf(error) ?? ''];
     if (refusal !== undefined) throw refusal();
     throw error;

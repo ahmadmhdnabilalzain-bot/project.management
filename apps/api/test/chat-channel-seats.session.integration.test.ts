@@ -196,3 +196,50 @@ describe('a suspended company', () => {
     expect((await post(held, channel, 'an answer')).statusCode).toBe(403);
   });
 });
+
+describe('the list of a company that was away for a while', () => {
+  it('is ordered and dated by the last message it may see, not by the ones it may not', async () => {
+    const away = await signedIn('Away', 'main_contractor');
+    const older = await channelOf(resident, away);
+    const newer = await channelOf(resident, away);
+    await say(resident, older, 'before they left');
+    const seen = (await call(away, 'GET', '/conversations')).json<Listed>().items;
+    expect(seen.map((one) => one.id)).toEqual([older, newer]);
+
+    const left = await call(resident, 'DELETE', `/channels/${older}/members/${away.person.userId}`);
+    expect(left.statusCode, left.body).toBe(204);
+    await say(resident, older, 'while they were away');
+    expect((await put(resident, older, away)).statusCode).toBe(200);
+
+    const after = (await call(away, 'GET', '/conversations')).json<Listed>().items;
+    expect(after.map((one) => [one.id, one.lastMessageAt])).toEqual(
+      seen.map((one) => [one.id, one.lastMessageAt]),
+    );
+  });
+});
+
+interface Listed {
+  readonly items: readonly { readonly id: string; readonly lastMessageAt: string | null }[];
+}
+
+describe('the trigger that follows a seat', () => {
+  it('leaves the project the transaction was scoped to as it was', async () => {
+    const leaver = await signedIn('Leaver', 'main_contractor');
+    const elsewhere = '0190c7a1-0000-7000-8000-00000000beef';
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('app.project_id', $1, true)`, [elsewhere]);
+      await client.query(`update project_members set deleted_at = now() where user_id = $1`, [
+        leaver.person.userId,
+      ]);
+      const scoped = await client.query<{ project: string }>(
+        `select current_setting('app.project_id') as project`,
+      );
+      expect(scoped.rows[0]?.project).toBe(elsewhere);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+});
