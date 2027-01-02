@@ -11,6 +11,10 @@
   "failedBody": "Try again. If it fails again, tell the project administrator.",
   "stale": "This changed while you were reading it. Check it and try again.",
   "problem": {
+    "MANDATORY_APPROVAL_MISSING": "A required approval of this stage is not yet held.",
+    "REQUIREMENT_DEPENDENCY_UNMET": "Another approval has to be obtained before this one.",
+    "AUTHORITY_PROFILE_MISSING": "The project’s facts are not set yet, so the list cannot be built.",
+    "AUTHORITY_REASON_REQUIRED": "The new facts remove a required item. Give a reason.",
     "UPLOADER_NOT_RESPONSIBLE_PARTY": "Your company is not the one that files this item.",
     "DUPLICATE_AUTHORITY_REFERENCE": "This reference is already filed on the project.",
     "REQUIREMENT_NOT_OPEN": "This item does not take that change now.",

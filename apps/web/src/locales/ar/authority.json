@@ -11,6 +11,10 @@
   "failedBody": "حاول مرة أخرى. إذا تكرر الخطأ فأبلغ مدير المشروع.",
   "stale": "تغير هذا السجل أثناء قراءتك له. راجعه ثم حاول مرة أخرى.",
   "problem": {
+    "MANDATORY_APPROVAL_MISSING": "توجد موافقة إلزامية لهذه المرحلة لم تصدر بعد.",
+    "REQUIREMENT_DEPENDENCY_UNMET": "يجب الحصول على موافقة أخرى قبل هذه الموافقة.",
+    "AUTHORITY_PROFILE_MISSING": "لم تُحدَّد بيانات المشروع بعد، فلا يمكن إعداد القائمة.",
+    "AUTHORITY_REASON_REQUIRED": "البيانات الجديدة تُسقط بندًا إلزاميًا. اذكروا السبب.",
     "UPLOADER_NOT_RESPONSIBLE_PARTY": "شركتك ليست المعنية بتقديم هذا البند.",
     "DUPLICATE_AUTHORITY_REFERENCE": "هذا المرجع مسجل مسبقاً في المشروع.",
     "REQUIREMENT_NOT_OPEN": "لا يقبل هذا البند هذا التغيير حالياً.",
