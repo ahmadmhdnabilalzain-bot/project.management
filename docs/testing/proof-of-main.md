@@ -6,7 +6,7 @@ passes on the strength of reading the code.
 
 **Proven: 36 of the 174 slices of release 1.**
 
-**Rows:** 38 passed, 1 failed, 48 not proven.
+**Rows:** 38 passed, 1 failed, 54 not proven.
 
 ## How the product is run
 
@@ -132,6 +132,12 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | L62-PAY-b | Walked on package 4, not on main. A claim made and submitted by the quantity surveyor; list in both languages for the client, consultant, project manager and surveyor, detail for the client and the surveyor; only the surveyor is shown the amount; a site engineer is refused. Not walked: certification, approval and payment, and a late claim. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 | M19-2a | Walked on package 4, not on main. No AI is set up: every member reads status "not enabled" and an empty list of conversations, people outside the project get not found. Not walked: a conversation, which needs a model. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 | M12-2a | Walked on package 4, not on main. Profile saved by a project director of the client; others refused (403) and companies outside get not found; four stage gates read as open. A production installation loads no rule pack, so no requirement exists: documents, acceptance and waiver are not walked. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Who answers for what (#563, #690) | Walked on package 4, not on main. The resident engineer adds a row naming the electrical subcontractor; a second active row for the same trade and two scopes at once are refused; every member resolves it; outsiders get not found; others are refused the edit; a stale change is refused. Not walked: change and retire by an editor. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Site settings, two main contractors (#588) | Walked on package 4, not on main. A second main contractor added and accepted: the client saves; the consultant and the contractor are refused with the reason, and the screen says so in English and Arabic without a change button. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Who receives minutes (#671) | Walked on package 4, not on main. A meeting held, minutes written (money refused) and issued: the client, the consultant chair and the invited contractor read them; drafts are not shown before issue; people and companies not invited get not found. Not walked: a company holding two places, which is the corrected case. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Blocker steps (#678) | Walked on package 4, not on main. A site engineer raises a blocker offline on a 390 px phone and it is sent on reconnect; only the holder acknowledges and resolves, the held-up side confirms; others are refused or get not found. Seen: after the later send the form is empty and no "sent" message is visible 15 seconds on. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Ended membership (#703) | Walked on package 4, not on main. A person with the HR company role is removed by the company administrator: no company role stays on the membership and the session ends. Another company's person cannot remove them. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Only the owner rejects a priced variation (#688) | Walked on package 4, not on main. The consultant's rejection of a priced variation is refused with the reason; passing it on works and it waits for the owner. Package 4 has no variation screen. Not walked: the deviation decision (#584). | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 
 ## Screen sweep
 
