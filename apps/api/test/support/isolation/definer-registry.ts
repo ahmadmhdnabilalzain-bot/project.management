@@ -162,6 +162,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     reason: 'L-059 startup guard: says whether the database would accept a second tenant.',
   },
   {
+    signature: 'public.installation_has_demo_gates()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator', 'pm_relay'],
+    reason: 'M10-5a, AM-15 startup guard: says whether any simulated demo gate exists, no more.',
+  },
+  {
     signature: 'pm_grants.grant_record_access(text, uuid, uuid, text)',
     owner: 'pm_grant_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

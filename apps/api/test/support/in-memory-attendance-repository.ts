@@ -96,7 +96,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       mode: input.mode,
       credentialClass: input.credentialClass,
       lastSeq: 0,
-      isSimulated: false,
+      isSimulated: input.isSimulated,
       name: input.name,
       ownerOrgId: input.ownerOrgId,
       clientId: input.clientId,

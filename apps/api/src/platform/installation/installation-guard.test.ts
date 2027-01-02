@@ -11,8 +11,8 @@ import {
 
 const answering = (answer: () => Promise<{ rows: unknown[] }>): pg.Pool =>
   createStub<pg.Pool>({ query: answer });
-const reading = (tenants: string, acceptsMany: boolean): pg.Pool =>
-  answering(() => Promise.resolve({ rows: [{ tenants, accepts_many: acceptsMany }] }));
+const reading = (tenants: string, acceptsMany: boolean, demo = false): pg.Pool =>
+  answering(() => Promise.resolve({ rows: [{ tenants, accepts_many: acceptsMany, demo }] }));
 
 describe('which profiles hold one tenant', () => {
   it('guards production only', () => {
@@ -34,6 +34,12 @@ describe('assertSingleTenantInstallation', () => {
     await expect(
       assertSingleTenantInstallation(reading(tenants, acceptsMany)),
     ).rejects.toMatchObject({ name: InstallationRefusedError.name, code });
+  });
+
+  it('refuses a database that holds the demo’s gates (AM-15)', async () => {
+    await expect(assertSingleTenantInstallation(reading('one', false, true))).rejects.toMatchObject(
+      { code: 'INSTALLATION_HOLDS_DEMO_DATA' },
+    );
   });
 
   it.each([

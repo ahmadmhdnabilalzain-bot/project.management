@@ -122,6 +122,26 @@ VALUES
    'appointment', 'construction', 'opening',
    'Joined the platform while the works were under construction.', 'contract', gen_random_uuid());
 
+-- The site trades, as the set-up of an installation writes them (apps/api/src/modules/roster/trades.ts).
+INSERT INTO trade (tenant_id, code, name_en, name_ar) VALUES
+  ('10000000-0000-4000-8000-000000000001', 'carpenter', 'Carpenter', 'نجار'),
+  ('10000000-0000-4000-8000-000000000001', 'ceiling_fixer', 'Ceiling fixer', 'فني أسقف مستعارة'),
+  ('10000000-0000-4000-8000-000000000001', 'duct_fabricator', 'Duct fabricator', 'فني تصنيع مجاري الهواء'),
+  ('10000000-0000-4000-8000-000000000001', 'electrician', 'Electrician', 'كهربائي'),
+  ('10000000-0000-4000-8000-000000000001', 'fire_systems_technician', 'Fire systems technician', 'فني أنظمة الحريق'),
+  ('10000000-0000-4000-8000-000000000001', 'general_labourer', 'General labourer', 'عامل عام'),
+  ('10000000-0000-4000-8000-000000000001', 'glazing_installer', 'Glazing installer', 'فني تركيب الزجاج'),
+  ('10000000-0000-4000-8000-000000000001', 'hvac_technician', 'HVAC technician', 'فني تكييف وتهوية'),
+  ('10000000-0000-4000-8000-000000000001', 'lift_installer', 'Lift installer', 'فني تركيب المصاعد'),
+  ('10000000-0000-4000-8000-000000000001', 'mason', 'Mason', 'بناء'),
+  ('10000000-0000-4000-8000-000000000001', 'mewp_operator', 'MEWP operator', 'مشغل منصة رفع'),
+  ('10000000-0000-4000-8000-000000000001', 'pipefitter', 'Pipefitter', 'فني تمديد الأنابيب'),
+  ('10000000-0000-4000-8000-000000000001', 'plumber', 'Plumber', 'سباك'),
+  ('10000000-0000-4000-8000-000000000001', 'rigger', 'Rigger', 'عامل ربط الأحمال'),
+  ('10000000-0000-4000-8000-000000000001', 'steel_fixer', 'Steel fixer', 'حداد تسليح'),
+  ('10000000-0000-4000-8000-000000000001', 'tower_crane_operator', 'Tower crane operator', 'مشغل رافعة برجية'),
+  ('10000000-0000-4000-8000-000000000001', 'waterproofing_applicator', 'Waterproofing applicator', 'فني عزل مائي');
+
 CREATE TEMPORARY TABLE demo_person (subject text, display_name text, organisation_id uuid)
   ON COMMIT DROP;
 INSERT INTO demo_person VALUES
