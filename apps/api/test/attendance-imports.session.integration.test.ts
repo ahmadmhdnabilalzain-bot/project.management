@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Muster } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import type { AttendanceImportList } from '../src/modules/attendance-imports/import.contract.js';
+import { AttendanceImportService } from '../src/modules/attendance-imports/import.service.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryObjectStorage, ObjectStorage } from '../src/platform/storage/index.js';
 import {
@@ -12,6 +13,7 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { whileHeld } from './support/lock-race.js';
 import { type Person, seatsOn } from './support/seats.js';
 
 /** A terminal's file through real sign-ins: taken in by one person, decided by another. */
@@ -414,6 +416,103 @@ describe('importing a terminal’s file', () => {
 
     const rejected = await decide(await signedIn(manager), id, 'reject');
     expect(rejected.json(), rejected.body).toMatchObject({ status: 'rejected' });
+  });
+
+  it('approves no file of a gate that is being suspended at the same moment', async () => {
+    const admin = await signedIn(security);
+    const device = await gate('active');
+    const mapped = await admin.request(
+      'PUT',
+      `${BASE}/devices/${device}/worker-map`,
+      headers(),
+      undefined,
+      { entries: [{ externalPersonId: 'B-1', workerId: WORKER }] },
+    );
+    expect(mapped.statusCode, mapped.body).toBe(200);
+    const uploaded = await upload(
+      await signedIn(typist),
+      await setMapping(admin, device),
+      file('33,B-1,16/03/2026 08:00,IN'),
+      device,
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    const { id } = uploaded.json<{ id: string }>();
+    const approver = await signedIn(manager);
+
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) =>
+        holder.query(
+          `update attendance_devices set status = 'suspended', suspended_at = now(),
+             suspend_reason = 'faulty', suspended_by = $2 where id = $1`,
+          [device, manager.userId],
+        ),
+      () => decide(approver, id, 'cosign'),
+    );
+
+    expect(race.waited).toBe(true);
+    const approved = await race.second;
+    expect(approved.json(), approved.body).toMatchObject({ code: 'DEVICE_STATE_INVALID' });
+    expect(await eventsOf(id)).toEqual([
+      { verification: 'unverified', reason: 'IMPORT_PENDING_COSIGN' },
+    ]);
+  });
+
+  it('pages files uploaded at the same instant by their id, none twice and none missed', async () => {
+    const admin = await signedIn(security);
+    const device = await gate('active');
+    const mappingId = await setMapping(admin, device);
+    const browser = await signedIn(typist);
+    const ids: string[] = [];
+    for (const record of [34, 35, 36]) {
+      const sent = await upload(
+        browser,
+        mappingId,
+        file(`${record},B-1,17/03/2026 09:00,IN`),
+        device,
+      );
+      expect(sent.statusCode, sent.body).toBe(201);
+      ids.push(sent.json<{ id: string }>().id);
+    }
+    ids.sort((a, b) => a.localeCompare(b));
+    // Newer than every other file, all at one instant, and stored lowest id first.
+    for (const id of ids) {
+      await run(`update attendance_import set uploaded_at = '2099-01-01' where id = $1`, [id]);
+    }
+
+    // The queue index ends in the id and would hide a missing tie-breaker, so the list is read
+    // without it: the order must come from the query.
+    const list = new AttendanceImportService(
+      {} as ConstructorParameters<typeof AttendanceImportService>[0],
+      {} as ConstructorParameters<typeof AttendanceImportService>[1],
+      {} as ConstructorParameters<typeof AttendanceImportService>[2],
+      {} as unknown as ConstructorParameters<typeof AttendanceImportService>[3],
+    );
+    const database = fixture.createAppDatabase(1);
+    let after: Parameters<AttendanceImportService['list']>[3]['after'];
+    for (const expected of [...ids].reverse()) {
+      const answer = await database.withScope(
+        { tenantId: TENANT, projectId: PROJECT, partyOrgId: manager.organisationId },
+        async (tx) => {
+          await tx.execute(sql`set local enable_indexscan = off`);
+          await tx.execute(sql`set local enable_indexonlyscan = off`);
+          await tx.execute(sql`set local enable_bitmapscan = off`);
+          return list.list(
+            tx,
+            manager as unknown as Parameters<AttendanceImportService['list']>[1],
+            PROJECT,
+            {
+              limit: 1,
+              ...(after === undefined ? {} : { after }),
+            },
+          );
+        },
+      );
+      expect(answer.data.map((row) => row.id)).toEqual([expected]);
+      after = answer.next ?? undefined;
+    }
+
+    await run(`update attendance_import set uploaded_at = now() where id = any($1::uuid[])`, [ids]);
   });
 
   it('pages the list of imports with a cursor of one person only', async () => {

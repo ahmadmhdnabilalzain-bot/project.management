@@ -152,6 +152,8 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(enrolled_by_org_id)',
     // For `pm_grants.decide_attendance_import`: a file is approved only while its gate is active.
     'SELECT(status)',
+    // Only to lock the row FOR SHARE: the policy refuses every write.
+    'UPDATE(row_version)',
   ],
   'public.worker': ['SELECT(tenant_id)', 'SELECT(id)', 'SELECT(owner_org_id)'],
   'public.project_person': [

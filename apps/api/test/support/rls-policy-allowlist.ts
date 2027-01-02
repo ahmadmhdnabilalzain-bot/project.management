@@ -438,6 +438,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Design 06 section 5.4: decide_attendance_import reads the one pending file of the calling company, in the transaction project only.',
   },
+  'public.attendance_devices.attendance_definer_hold': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason:
+      'Design 06 section 5.4: decide_attendance_import holds the device FOR SHARE while it approves; WITH CHECK false, so no row is ever written.',
+  },
   'public.attendance_import.attendance_definer_decide': {
     roles: ['pm_grant_definer'],
     command: 'UPDATE',

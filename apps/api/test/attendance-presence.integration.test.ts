@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttendanceEntryService } from '../src/modules/attendance-events/attendance-entry.service.js';
 import type { RecordEntryRequest, CosignRequest } from '@pm/contracts';
-import { readLastSwipes } from '../src/modules/attendance-events/index.js';
+import { readEffectiveSwipes, readLastSwipes } from '../src/modules/attendance-events/index.js';
 import { PresenceReads } from '../src/modules/attendance-presence/index.js';
 import { expectedWorkers } from '../src/modules/roster/index.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -746,5 +746,93 @@ describe('the last swipes of a worker', () => {
 
     // Once the exit counts, the arrival is closed.
     await expect(typed(NIGHT, 'out', dubai('24', '07:00'))).rejects.toMatchObject(notDeployed);
+  });
+
+  /** An arrival of the last day of an assignment that ended on the 23rd, at the gate. */
+  const lastArrival = async (worker: string) => {
+    await onRoster(worker, MAIN, MAIN, '2025-03-23');
+    await post(gate, [scan(worker, 'in', dubai('23', '22:00'))]);
+    const [row] = await inScope<{ id: string }[]>((tx) =>
+      readLastSwipes(tx, {
+        tenantId: TENANT_A,
+        projectId: PROJECT_A1,
+        workerIds: [worker],
+        before: dubai('24', '00:00'),
+      }).then((swipes) => swipes.map((swipe) => ({ id: swipe.eventId }))),
+    );
+    return row?.id ?? '';
+  };
+  const refuseAsFile = (eventId: string) =>
+    // As `decide_attendance_import` leaves the rows of a file that was refused.
+    fixture.adminExec(
+      `update attendance_event set verification = 'unverified', unverified_reason = 'IMPORT_REJECTED'
+       where id = $1`,
+      [eventId],
+    );
+
+  it('close nothing for a row of a refused file, which also is no swipe of the day', async () => {
+    const worker = 'b9000000-0000-4000-8000-000000000063';
+    const arrival = await lastArrival(worker);
+    const ofTheDay = () =>
+      inScope<string[]>((tx) =>
+        readEffectiveSwipes(tx, {
+          tenantId: TENANT_A,
+          projectId: PROJECT_A1,
+          orgId: MAIN,
+          from: dubai('23', '00:00'),
+          to: dubai('24', '00:00'),
+          limit: 100,
+        }).then(({ swipes }) => swipes.map((swipe) => swipe.eventId)),
+      );
+    expect(await ofTheDay()).toContain(arrival);
+
+    await refuseAsFile(arrival);
+
+    expect(await ofTheDay()).not.toContain(arrival);
+    await expect(typed(worker, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+  });
+
+  it('close nothing for an arrival a confirmed correction replaced', async () => {
+    const worker = 'b9000000-0000-4000-8000-000000000064';
+    const arrival = await lastArrival(worker);
+    // "That was the exit, an hour earlier": nothing of the correction can close or be closed.
+    const correction = await inScope<{ id: string }>((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).recordIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: ACTOR },
+        PROJECT_A1,
+        {
+          workerId: worker,
+          direction: 'out',
+          occurredAt: dubai('23', '21:00').toISOString(),
+          reason: 'WRONG_RECORD',
+          correctsEventId: arrival,
+        },
+      ),
+    );
+    await inScope((tx) =>
+      new AttendanceEntryService(fixture.database, new AuditWriter()).cosignIn(
+        tx,
+        { tenantId: TENANT_A, orgId: MAIN, userId: SECOND_USER },
+        PROJECT_A1,
+        correction.id,
+        { decision: 'confirmed' },
+      ),
+    );
+
+    await expect(typed(worker, 'out', dubai('24', '06:00'))).rejects.toMatchObject(notDeployed);
+  });
+
+  it('take no exit dated before the arrival it would close', async () => {
+    const worker = 'b9000000-0000-4000-8000-000000000065';
+    await lastArrival(worker);
+    // The assignment turns out to have ended days earlier: only an open arrival can carry an exit.
+    await fixture.adminExec(
+      `update project_person set to_date = '2025-03-20' where worker_id = $1`,
+      [worker],
+    );
+
+    await expect(typed(worker, 'out', dubai('23', '21:00'))).rejects.toMatchObject(notDeployed);
+    expect((await typed(worker, 'out', dubai('24', '06:00'))).id).toBeDefined();
   });
 });
