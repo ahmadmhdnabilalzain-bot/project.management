@@ -110,6 +110,7 @@ export const certificate = (over: Partial<TocDetail> = {}): TocDetail => ({
   requestedBy: contractor,
   requestedAt: null,
   completionDate: null,
+  completionCorrectedAt: null,
   conditions: null,
   certifiedAt: null,
   certifiedBy: null,
@@ -161,6 +162,7 @@ export function fakeHandover(server: FakeHandover = {}) {
             page: { limit: 50, nextCursor: null },
             mayCreate: false,
             mayGenerate: false,
+            worksTakenOver: false,
           };
     },
     [getCloseoutItemRoute.operationId]: () => server.item ?? handoverItem(),

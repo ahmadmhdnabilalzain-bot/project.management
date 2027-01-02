@@ -106,6 +106,17 @@ describe('the certificates', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('marks a date of completion that was corrected after the recommendation', async () => {
+    const one = certificate({
+      status: 'recommended',
+      completionDate: '2026-12-01',
+      completionCorrectedAt: '2026-12-05T08:00:00.000Z',
+    });
+    await act(`${ROOT}/certificates/${one.id}`, { certificate: one });
+
+    expect(await screen.findByText(/Corrected on/u)).toBeDefined();
+  });
+
   it('says when there is none', async () => {
     await open(`${ROOT}/certificates`, { certificates: [] });
 

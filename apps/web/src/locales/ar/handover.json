@@ -101,6 +101,7 @@
     "certifiedBy": "وقّع الشهادة"
   },
   "nobody": "لا يوجد",
+  "correctedOn": "صُحّح في {{day}}",
   "noDate": "بلا تاريخ",
   "notYetKnown": "تُحدَّد عند الطلب",
   "notCertified": "غير موقّعة",
@@ -110,7 +111,8 @@
   "roundOutcome": {
     "pending": "قيد المراجعة",
     "accepted": "مقبولة",
-    "returned": "مُعادة"
+    "returned": "مُعادة",
+    "withdrawn": "سُحبت من المراجعة"
   },
   "reviewerSays": "المراجع:",
   "waivers": "طلبات الإعفاء",

@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, PageHeader } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { useFormatters } from '../../i18n/use-formatters';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { CertificateActions } from './certificate-actions';
@@ -45,16 +46,19 @@ function Record({ projectId, toc }: { readonly projectId: string; readonly toc: 
   const { t } = useTranslation('handover');
   const companyName = useCompanyName();
   const day = useDay();
+  const format = useFormatters();
+  const dated = toc.completionDate === null ? t('noDate') : day(toc.completionDate);
+  const completion =
+    toc.completionCorrectedAt === null
+      ? dated
+      : `${dated} · ${t('correctedOn', { day: format.date(new Date(toc.completionCorrectedAt)) })}`;
   return (
     <div className="flex flex-col gap-5">
       <Facts
         rows={[
           [t('field.requestedBy'), companyName(toc.requestedBy)],
           [t('field.issuer'), toc.issuer === null ? t('notYetKnown') : companyName(toc.issuer)],
-          [
-            t('field.completionDate'),
-            toc.completionDate === null ? t('noDate') : day(toc.completionDate),
-          ],
+          [t('field.completionDate'), completion],
           [
             t('field.certifiedBy'),
             toc.certifiedBy === null ? t('notCertified') : companyName(toc.certifiedBy),

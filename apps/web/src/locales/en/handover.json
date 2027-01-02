@@ -97,6 +97,7 @@
     "certifiedBy": "Certificate signed by"
   },
   "nobody": "None",
+  "correctedOn": "Corrected on {{day}}",
   "noDate": "No date",
   "notYetKnown": "Fixed when it is requested",
   "notCertified": "Not signed",
@@ -106,7 +107,8 @@
   "roundOutcome": {
     "pending": "In review",
     "accepted": "Accepted",
-    "returned": "Returned"
+    "returned": "Returned",
+    "withdrawn": "Withdrawn from review"
   },
   "reviewerSays": "Reviewer:",
   "waivers": "Waiver requests",

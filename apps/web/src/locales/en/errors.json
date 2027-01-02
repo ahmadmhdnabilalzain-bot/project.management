@@ -225,6 +225,7 @@
     "CLOSEOUT_PRICE_FREE_DECLARATION_REQUIRED": "Confirm that no file shows a price.",
     "CLOSEOUT_AS_BUILT_REQUIRED": "An as-built item needs a published as-built drawing of its discipline.",
     "CLOSEOUT_NO_CONTRACTOR": "The project has no main contractor to provide the package.",
+    "CLOSEOUT_WORKS_TAKEN_OVER": "The works are taken over, so nothing new that is required is accepted. Add it as an optional item or as a snag.",
     "CLOSEOUT_NO_REVIEWER": "The project has no consultant to review it.",
     "CLOSEOUT_ITEM_NOT_WAIVABLE": "A waiver cannot be asked for this item now.",
     "CLOSEOUT_WAIVER_PENDING": "A waiver of this item already waits for the employer.",
@@ -243,8 +244,8 @@
     "TOC_ISSUER_NOT_RESOLVED": "Who certifies cannot be told from the main contract. Record it first.",
     "TOC_SCOPE_OVERLAP": "Another certificate for these works is open or certified.",
     "TOC_NOT_EDITABLE": "This certificate can no longer be changed.",
-    "TOC_NOT_WITHDRAWABLE": "It cannot be withdrawn once the inspection has begun.",
-    "TOC_COMPLETION_DATE_INVALID": "The date of completion must be between the start of the project and today.",
+    "TOC_NOT_WITHDRAWABLE": "The certificate cannot be withdrawn as it stands.",
+    "TOC_COMPLETION_DATE_INVALID": "The date of completion must not be in the future, nor before the first record of the project: no start date is recorded.",
     "HANDOVER_ATTESTATION_EXISTS": "This statement already stands."
   },
   "copy": {

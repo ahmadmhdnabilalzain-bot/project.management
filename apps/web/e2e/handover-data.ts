@@ -99,6 +99,7 @@ export const CERTIFICATE: TocDetail = {
   requestedBy: contractor,
   requestedAt: '2027-01-10T08:00:00.000Z',
   completionDate: '2027-01-08',
+  completionCorrectedAt: null,
   conditions: 'External planting is completed in the first planting season.',
   certifiedAt: null,
   certifiedBy: null,
