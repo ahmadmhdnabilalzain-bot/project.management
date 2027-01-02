@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { createI18n } from '../i18n';
 import type { Language } from '../i18n/resources';
+import sentences from '../locales/en/errors.json';
 
 /**
  * Renders one kit component with translations and a router (for components that link), without
@@ -21,6 +22,8 @@ export async function renderUi(ui: ReactElement, options: { readonly language?: 
     storage: window.localStorage,
     browserLanguages: [language],
     root: document.documentElement,
+    // At once, so that no test depends on how fast a file is read.
+    loadSentences: () => Promise.resolve(sentences),
   });
   const rootRoute = createRootRoute({ component: () => ui });
   const routeTree = rootRoute.addChildren([

@@ -15,7 +15,7 @@ import {
   toRecord,
   toSheet,
 } from './geometry';
-import { useMarkup } from './provider';
+import { useMarkHost } from './host';
 import { LINE, MarkShape } from './shapes';
 import { SheetNotes } from './sheet-notes';
 import { boxAt, CLICK_PX, markOf, NOTE_SIZE, pointsLeft, REACH_PX, type Stroke } from './stroke';
@@ -27,7 +27,7 @@ export function MarkSurface({
   readonly fileId: string;
   readonly page: SheetPageBox;
 }) {
-  const markup = useMarkup();
+  const markup = useMarkHost();
   const surface = useRef<SVGSVGElement>(null);
   const [stroke, setStroke] = useState<Stroke>();
   const active = useRef<Stroke>(undefined);
