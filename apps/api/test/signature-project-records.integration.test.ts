@@ -10,15 +10,21 @@ import {
 } from '../src/modules/signatures/signature-read.repository.js';
 import { loadStoredSignature } from '../src/modules/signatures/signature-verify.repository.js';
 import {
+  audit,
   challengeFor,
   commit,
+  dependencies,
   harness,
+  logger,
   postgres,
   records,
+  scope,
+  signedIn,
   stored,
   useCommitDatabase,
 } from './support/signature-commit.js';
 import { actor, IDS, inScope } from './support/workflow-harness.js';
+import { ChallengeService } from '../src/modules/signatures/services/challenge.service.js';
 
 /**
  * A signature on a record every party of the project reads (class WSH): its evidence lives in the
@@ -147,5 +153,135 @@ describe('signing a record every party reads', () => {
     );
     expect(triggers.rows).toHaveLength(TRIGGERS);
     expect(triggers.rows.filter((row) => row.enabled !== 'A')).toEqual([]);
+  });
+});
+
+/** Both callers wait here until the second one arrives. */
+function meetingPoint() {
+  let arrived = 0;
+  let open: () => void = () => undefined;
+  const both = new Promise<void>((resolve) => (open = resolve));
+  return () => {
+    arrived += 1;
+    if (arrived === 2) open();
+    return both;
+  };
+}
+
+/** A row as JSON, read past row security, so that a test can write a changed copy of it. */
+async function rowOf(table: string, column: string, value: string): Promise<object> {
+  const { rows } = await postgres.adminPool.query<{ row: object }>(
+    `select to_jsonb(t) as row from ${table} t where ${column} = $1`,
+    [value],
+  );
+  if (rows[0] === undefined) throw new Error(`No row in ${table}.`);
+  return rows[0].row;
+}
+
+/** Writes the row as the company of `who`, through the runtime role. */
+const insertAs = (who: typeof actor.client | typeof actor.reviewer, table: string, row: object) =>
+  inScope(harness, who, (tx) =>
+    tx.execute(
+      sql`insert into ${sql.raw(table)}
+          select * from jsonb_populate_record(null::${sql.raw(table)}, ${JSON.stringify(row)}::jsonb)`,
+    ),
+  );
+
+const refusedBy = (message: string) => ({
+  cause: { message: expect.stringContaining(message) as string },
+});
+
+describe('what the database keeps to the signer’s own company', () => {
+  it('lets one of two commits at once sign, and tells the other to read again', async () => {
+    const record = newVariation();
+    const attempt = async () => ({
+      challengeId: (await challengeFor(record)).challengeId,
+      authentication: await signedIn(),
+    });
+    const attempts = [await attempt(), await attempt()];
+    const meet = meetingPoint();
+    const { signers } = dependencies();
+    const change = {
+      signers: {
+        describe: async (...args: Parameters<typeof signers.describe>) => {
+          await meet();
+          return signers.describe(...args);
+        },
+      },
+    };
+
+    const results = await Promise.allSettled(
+      attempts.map(({ challengeId, authentication }) =>
+        commit(challengeId, { authentication, change }),
+      ),
+    );
+
+    const outcomes = results.map((result) =>
+      result.status === 'fulfilled' ? 'signed' : (result.reason as { code: string }).code,
+    );
+    expect(outcomes.sort()).toEqual(['STALE_VERSION', 'signed']);
+    expect(await countIn('signature_event', record.recordId)).toBe(1);
+  });
+
+  it('takes a signing request from, and shows it to, that company alone', async () => {
+    const record = newVariation();
+    const issue = inScope(harness, actor.client, (tx) =>
+      new ChallengeService({ records, audit, logger }).create(tx, scope, {
+        recordType: record.recordType,
+        recordId: record.recordId,
+        stepId: null,
+        intentCode: 'approve_record',
+        expectedVersion: record.rowVersion,
+        outcome: null,
+        commentSha256: null,
+      }),
+    );
+    await expect(issue).rejects.toMatchObject(refusedBy('row-level security'));
+
+    const { challengeId } = await challengeFor(record);
+    // A bare insert: it reads nothing back, so the rule about reading cannot be what refuses it.
+    const request = await rowOf('signature_challenge', 'id', challengeId);
+    await expect(
+      insertAs(actor.client, 'signature_challenge', { ...request, id: randomUUID() }),
+    ).rejects.toMatchObject(refusedBy('row-level security'));
+    const seenBy = async (who: typeof actor.client | typeof actor.reviewer) => {
+      const { rows } = await inScope(harness, who, (tx) =>
+        tx.execute(sql`select id from signature_challenge where id = ${challengeId}`),
+      );
+      return rows.length;
+    };
+    expect(await seenBy(actor.reviewer)).toBe(1);
+    expect(await seenBy(actor.client)).toBe(0);
+  });
+
+  it('takes no evidence, and no private detail, written for another company', async () => {
+    const { signature } = await signOnce();
+    const event = await rowOf('signature_event', 'id', signature.id);
+    const detail = await rowOf('prv_wsh_signature_detail', 'signature_event_id', signature.id);
+
+    await expect(
+      insertAs(actor.client, 'signature_event', { ...event, id: randomUUID() }),
+    ).rejects.toMatchObject(refusedBy('row-level security'));
+    const planted = { ...detail, owner_org_id: actor.client.organisationId, id: randomUUID() };
+    await expect(insertAs(actor.client, 'prv_wsh_signature_detail', planted)).rejects.toMatchObject(
+      refusedBy('row-level security'),
+    );
+  });
+
+  it('takes no signature of a subject that is not what was sealed', async () => {
+    const { signature } = await signOnce();
+    const event = (await rowOf('signature_event', 'id', signature.id)) as { subject_id: string };
+    const subject = (await rowOf('signed_subject', 'id', event.subject_id)) as {
+      record_version: number;
+    };
+    const other = { ...subject, id: randomUUID(), record_version: subject.record_version + 1 };
+    await insertAs(actor.reviewer, 'signed_subject', other);
+
+    for (const subjectId of [other.id, randomUUID()]) {
+      const forged = { ...event, id: randomUUID(), subject_id: subjectId };
+      await expect(insertAs(actor.reviewer, 'signature_event', forged)).rejects.toMatchObject(
+        refusedBy('signature_subject_mismatch'),
+      );
+    }
   });
 });
