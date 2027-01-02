@@ -79,8 +79,10 @@ services:
       # Read into the realm file as it is imported.
       STORY_USER_PASSWORD: ${STORY_USER_PASSWORD:?}
       STORY_OIDC_CLIENT_KEY: ${STORY_OIDC_CLIENT_KEY:?}
+      STORY_IDENTITY_ADMIN_KEY: ${STORY_IDENTITY_ADMIN_KEY:?}
     volumes: !override
       - ./realm:/opt/keycloak/data/import:ro
+      - ../docker/keycloak/themes/mubinflow:/opt/keycloak/themes/mubinflow:ro
 
   migrate:
     build: &api-image

@@ -10,6 +10,7 @@ import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+import { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -54,6 +55,7 @@ export { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
@@ -107,6 +109,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,
+  secondFactorResetRequestedV1,
   participantActivatedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
