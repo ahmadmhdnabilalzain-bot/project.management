@@ -12,7 +12,7 @@ from pathlib import Path
 
 from release_world import World, no_gh, v
 
-from release import upgrade, github, upgrade
+from release import github, upgrade
 from release.cli import main, read_clients
 from release.drift import base_release, drifted
 from release.errors import ReleaseError

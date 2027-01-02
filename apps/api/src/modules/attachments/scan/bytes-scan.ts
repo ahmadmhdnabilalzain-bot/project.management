@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import type { ObjectStorage } from '../../../platform/storage/index.js';
+import { failureFields, objectRef } from '../attachment.log-fields.js';
 import { pendingKeyFor } from '../attachment.storage.js';
 import type { ScanVerdict, VirusScanner } from './virus-scanner.js';
 
@@ -33,7 +34,7 @@ export class BytesScan {
   private async remove(key: string): Promise<void> {
     await this.storage.delete(key).catch((error: unknown) => {
       this.logger.warn(
-        { err: error, key },
+        { ...failureFields(error), objectRef: objectRef(key) },
         'The scanned copy was not removed; the orphan sweep removes it.',
       );
     });

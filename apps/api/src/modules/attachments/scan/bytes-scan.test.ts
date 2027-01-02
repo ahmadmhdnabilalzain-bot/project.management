@@ -23,7 +23,7 @@ describe('a scan whose copy cannot be removed', () => {
 
     await expect(scan()).resolves.toEqual({ outcome: 'clean' });
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ err: REFUSED }),
+      { errorName: 'Error', objectRef: expect.stringMatching(/^[0-9a-f]{12}$/) as string },
       expect.stringContaining('orphan sweep'),
     );
   });
