@@ -31,6 +31,7 @@ export function toVariationDetail(
   row: StoredVariation,
   mayAct: (action: VariationAction) => boolean,
   openStep: VariationDetail['openStep'],
+  mayReadPrice: boolean,
 ): VariationDetail {
   const { awarenessDate, earlyWarningServedOn, earlyWarningServedTo } = row;
   return {
@@ -48,5 +49,6 @@ export function toVariationDetail(
     actions: actionsOf(row.status as Variation['status'], row).filter(mayAct),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     openStep,
+    mayReadPrice,
   };
 }

@@ -70,10 +70,16 @@ export interface PriceAddress {
   readonly variationId: string;
 }
 
-export function useVariationPrice(scope: ProjectScope, projectId: string, address: PriceAddress) {
+export function useVariationPrice(
+  scope: ProjectScope,
+  projectId: string,
+  address: PriceAddress,
+  { enabled }: { readonly enabled: boolean },
+) {
   const client = useApiClient();
   const query = useQuery({
     queryKey: [...variationsKey(scope, projectId), address.variationId, 'price'],
+    enabled,
     queryFn: async ({ signal }): Promise<VariationPrice> => {
       const { data, status } = await client.call(getVariationPriceRoute, {
         signal,

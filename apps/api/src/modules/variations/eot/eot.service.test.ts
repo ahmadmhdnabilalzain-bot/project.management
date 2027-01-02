@@ -88,7 +88,7 @@ function editing(row: object = SERVED) {
     decisions: { require: vi.fn(() => Promise.resolve()), may: vi.fn(() => true) },
     moneyGuard: { checkAll: vi.fn() },
     records: { changed },
-    rounds: { openStep: () => Promise.resolve(null) },
+    rounds: { openStep: () => Promise.resolve({ stepId: 's', rowVersion: 1 }) },
     clock: { now: () => NOW },
   } as unknown as EotServiceDependencies;
   return { service: new EotService(deps), changed };
@@ -132,6 +132,24 @@ describe('the evidence of a claim', () => {
     await expect(
       service.edit(tx, caller, 'c', { noticeServedOn: '2027-01-03' }, 1),
     ).resolves.toBeDefined();
+  });
+
+  it('records what a determination said before and says after', async () => {
+    const { service, changed } = editing({
+      ...SERVED,
+      status: 'under_assessment',
+      daysDetermined: 4,
+    });
+
+    await service.determine(tx, caller, 'c', { daysDetermined: 9 }, 1);
+
+    expect(changed).toHaveBeenCalledWith(
+      tx,
+      caller,
+      'eot_claim.determination_recorded',
+      expect.anything(),
+      { before: { daysDetermined: 4 }, after: { daysDetermined: 9 } },
+    );
   });
 
   it('asks for the clause of a served notice', async () => {

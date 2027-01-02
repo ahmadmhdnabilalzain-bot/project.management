@@ -26,11 +26,12 @@ export class EotRounds {
       // An identifier only: the instance is read by people who see no amount.
       factsPublic: { eotClaimId: row.id },
     };
+    // Before either way in: a resubmission too runs on the latest published chain.
+    await ensureEotChain(tx, row.tenantId);
     if (row.workflowInstanceId !== null) {
       await this.engine.resubmit(tx, { ...round, instanceId: row.workflowInstanceId });
       return reread(tx, row.id);
     }
-    await ensureEotChain(tx, row.tenantId);
     const snapshot = await this.engine.submit(tx, {
       ...round,
       record: { type: EOT_RECORD_TYPE, id: row.id },

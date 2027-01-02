@@ -37,10 +37,12 @@ export function parseAmount(text: string, currency: string): number | null {
 /** The amount as digits with a decimal point, such as `84000000.00`. */
 export function amountText(minor: number, currency: string): `${number}` {
   const decimals = decimalsOf(currency);
-  const digits = String(minor).padStart(decimals + 1, '0');
+  // Padded without the sign, which would otherwise end up between the zeros and the digits.
+  const digits = String(Math.abs(minor)).padStart(decimals + 1, '0');
   const point = digits.length - decimals;
   const fraction = decimals === 0 ? '' : `.${digits.slice(point)}`;
-  return `${digits.slice(0, point)}${fraction}` as `${number}`;
+  const sign = minor < 0 ? '-' : '';
+  return `${sign}${digits.slice(0, point)}${fraction}` as `${number}`;
 }
 
 export function formatAmount(minor: number, currency: string, locale: string): string {

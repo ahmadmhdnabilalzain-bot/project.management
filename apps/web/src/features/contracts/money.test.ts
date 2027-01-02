@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAmount, parseAmount } from './money';
+import { amountText, formatAmount, parseAmount } from './money';
 
 describe('amounts', () => {
   it.each([
@@ -49,5 +49,16 @@ describe('amounts', () => {
     expect(formatAmount(Number.MAX_SAFE_INTEGER, 'AED', 'en-AE-u-nu-latn')).toContain(
       '90,071,992,547,409.91',
     );
+  });
+});
+
+describe('an amount below zero', () => {
+  it.each([
+    [-5, '-0.05'],
+    [-50, '-0.50'],
+    [-125_050, '-1250.50'],
+  ])('writes_%s_fils_with_the_sign_in_front', (minor, text) => {
+    expect(amountText(minor, 'AED')).toBe(text);
+    expect(formatAmount(minor, 'AED', 'en')).not.toContain('NaN');
   });
 });

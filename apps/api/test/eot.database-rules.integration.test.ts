@@ -177,6 +177,16 @@ describe('a claim row', () => {
     }
   });
 
+  it('takes no notice dated after today in the UAE', async () => {
+    const id = await draft();
+    const today = sql`(now() at time zone 'Asia/Dubai')::date`;
+    await rows('mainContractor', set(id, SERVE));
+
+    const ahead = set(id, sql`notice_served_on = ${today} + 1`);
+    expect(await refused('mainContractor', ahead)).toBe(CHECK);
+    expect(await rows('mainContractor', set(id, sql`notice_served_on = ${today}`))).toHaveLength(1);
+  });
+
   it('is submitted only numbered, dated, with its days, the owner step and a basis', async () => {
     const based = await draft();
     await rows('mainContractor', link(based, await variationRow('shared')));

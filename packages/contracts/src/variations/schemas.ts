@@ -112,6 +112,11 @@ export const variationDetailSchema = variationSchema.extend({
     })
     .nullable(),
   actions: z.array(z.enum(VARIATION_ACTIONS)),
+  /**
+   * Whether this reader may open the price. A screen asks for it only then, so that a refusal in
+   * the audit log means somebody tried.
+   */
+  mayReadPrice: z.boolean(),
   /** When the last approval was given. Never what was approved: that is the price's. */
   decidedAt: z.iso.datetime().nullable(),
   /** The step the reader may decide now, through the workflow decision route; `null` for others. */
