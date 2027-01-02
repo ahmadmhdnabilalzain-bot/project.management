@@ -56,13 +56,11 @@ export class PermitLifecycle {
   constructor(private readonly deps: LifecycleDependencies) {}
 
   async submit(tx: TenantTransaction, change: ActingChange, input: SubmitPermit): Promise<void> {
-    const { permit } = await ownPermit(this.deps, tx, change, 'ptw:submit');
+    const { permit, now: sentAt } = await ownPermit(this.deps, tx, change, 'ptw:submit', {
+      underPlaceLock: true,
+    });
     if (permit.status !== 'requested' && permit.status !== 'rejected') throw notEditable();
     const type = PTW_TYPES[permit.typeKey as PtwTypeKey];
-    // The times of a sent permit count from under the place lock, as an overlap's do: a wait for
-    // it must not send a request after its last day for notice.
-    await this.deps.repository.lockPlaces(tx, permit.projectId);
-    const sentAt = this.deps.clock.now();
     if (!leadTimeMet(type.leadDays, permit.validFrom, sentAt)) throw leadTimeNotMet();
     const sent: StoredPermit = { ...permit, inductionAttested: input.teamInducted };
     await this.deps.evaluation.require(tx, sent, 'request', sentAt);
@@ -120,7 +118,9 @@ export class PermitLifecycle {
 
   /** The holder takes the issued permit, and work may start in its window. */
   async accept(tx: TenantTransaction, change: Change): Promise<void> {
-    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:edit');
+    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:edit', {
+      underPlaceLock: true,
+    });
     const type = PTW_TYPES[permit.typeKey as PtwTypeKey];
     if (permit.status !== (type.twoRole ? 'authorised' : 'issued')) throw notIssued();
     const { userId } = change.caller.principal;
@@ -181,7 +181,9 @@ export class PermitLifecycle {
    * stopped it, and only if the checks still pass.
    */
   async lift(tx: TenantTransaction, change: Change): Promise<void> {
-    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend');
+    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend', {
+      underPlaceLock: true,
+    });
     if (status !== 'suspended') throw notSuspended();
     const { userId } = change.caller.principal;
     if (userId === permit.suspendedBy) throw permitForbidden();

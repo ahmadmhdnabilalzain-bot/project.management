@@ -10,12 +10,21 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { may } from './permit.access.js';
 import { pastValidity, permitForbidden } from './permit.errors.js';
 import { type PermitReads, statusOf } from './permit.read.js';
-import type { StoredPermit } from './permit.repository.js';
+import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
 
 export interface CommandDependencies {
   readonly reads: PermitReads;
   readonly clock: Clock;
+  readonly repository: Pick<PermitRepository, 'lockPlaces'>;
+}
+
+export interface CommandOptions {
+  /**
+   * For a step that puts work on, or back on: wait for the place lock first, so that what the step
+   * judges and records counts from its turn, not from when it began to wait.
+   */
+  readonly underPlaceLock?: boolean;
 }
 
 export interface HeldPermit {
@@ -38,15 +47,17 @@ export const NO_RENEWAL_REQUEST = {
 } as const;
 
 export async function heldPermit(
-  { reads, clock }: CommandDependencies,
+  { reads, clock, repository }: CommandDependencies,
   tx: TenantTransaction,
   { caller, id, expectedRowVersion }: Change,
   permission: Permission,
+  { underPlaceLock = false }: CommandOptions = {},
 ): Promise<HeldPermit> {
   const permit = await reads.visible(tx, caller, id, { lock: true });
   if (!may(caller.principal, caller.projectId, permission, permit)) throw permitForbidden();
   assertRowVersionMatches(expectedRowVersion, permit.rowVersion);
-  // Read after the lock: a wait does not carry a command past the end.
+  if (underPlaceLock) await repository.lockPlaces(tx, permit.projectId);
+  // Read after the locks: a wait does not carry a command past the end.
   const now = clock.now();
   const status = statusOf(permit, now);
   if (status === 'expired' || status === 'closed') throw pastValidity();
@@ -59,8 +70,9 @@ export async function ownPermit(
   tx: TenantTransaction,
   change: Change,
   permission: Permission,
+  options?: CommandOptions,
 ): Promise<HeldPermit> {
-  const held = await heldPermit(deps, tx, change, permission);
+  const held = await heldPermit(deps, tx, change, permission, options);
   if (held.permit.ownerOrgId !== change.caller.principal.orgId) throw permitForbidden();
   return held;
 }

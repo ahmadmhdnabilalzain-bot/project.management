@@ -117,6 +117,8 @@ export class PermitWorkflow implements WorkflowModulePort, AssigneeResolver {
     const step = STEPS[context.step.key];
     if (step === undefined) throw permitForbidden();
     const permit = await this.current(tx, context.record.id);
+    // The decision counts from its turn at the place lock, which its checks need.
+    await this.deps.repository.lockPlaces(tx, permit.projectId);
     const now = this.deps.clock.now();
     if (statusOf(permit, now) === 'expired') throw pastValidity();
     if (permit.status !== step.from) throw notPendingChecks();

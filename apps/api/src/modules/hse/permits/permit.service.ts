@@ -6,7 +6,6 @@ import {
   type AddPermitReading,
   type CreatePermit,
   type EditPermit,
-  type PtwFileRole,
   type PtwTypeKey,
   type PutPermitTeam,
 } from '@pm/contracts';
@@ -26,6 +25,7 @@ import { gasWithinLimit } from './domain/checks.js';
 import { isOver, leadTimeMet, validityAllowed } from './domain/lifecycle.js';
 import { may } from './permit.access.js';
 import {
+  placeHasReadings,
   leadTimeNotMet,
   notEditable,
   pastValidity,
@@ -33,6 +33,7 @@ import {
   referenceInvalid,
   validityExceeded,
 } from './permit.errors.js';
+import { filesAfter } from './permit.file-map.js';
 import { type Caller, type PermitReads, statusOf } from './permit.read.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import { PERMIT_RECORD_TYPE } from './permit.transitions.js';
@@ -116,9 +117,16 @@ export class PermitService {
     const permit = await this.editable(tx, change);
     const { repository, clock, moneyGuard } = this.deps;
     const { caller } = change;
+    // What was read at one place does not follow the permit to another.
+    const locationNodeId = patch.locationNodeId ?? permit.locationNodeId;
+    if (
+      locationNodeId !== permit.locationNodeId &&
+      (await repository.readings(tx, permit.id)).length
+    )
+      throw placeHasReadings();
     if (patch.locationNodeId !== undefined || patch.wbsNodeId !== undefined) {
       await this.place(tx, caller, 'ptw:edit', permit.ownerOrgId, {
-        locationNodeId: patch.locationNodeId ?? permit.locationNodeId,
+        locationNodeId,
         wbsNodeId: patch.wbsNodeId ?? permit.wbsNodeId,
       });
     }
@@ -129,12 +137,14 @@ export class PermitService {
     }
     moneyGuard.checkAll({ description: patch.description });
     const files =
-      patch.files === undefined ? permit.files : await this.files(tx, permit, patch.files);
+      patch.files === undefined
+        ? permit.files
+        : filesAfter(permit.files, patch.files, await repository.availableFiles(tx, permit.id));
     await repository.update(tx, permit.id, {
       validFrom,
       validTo,
       files,
-      locationNodeId: patch.locationNodeId ?? permit.locationNodeId,
+      locationNodeId,
       wbsNodeId: patch.wbsNodeId ?? permit.wbsNodeId,
       description: patch.description ?? permit.description,
       lang: patch.lang ?? permit.lang,
@@ -275,26 +285,6 @@ export class PermitService {
     if (!validityAllowed(validFrom, validTo)) throw validityExceeded();
     if (validTo <= now) throw pastValidity();
     if (!leadTimeMet(PTW_TYPES[type].leadDays, validFrom, now)) throw leadTimeNotMet();
-  }
-
-  /** The new file map: each file is one of this permit's own, and it passed its scan. */
-  private async files(
-    tx: TenantTransaction,
-    permit: StoredPermit,
-    patch: NonNullable<EditPermit['files']>,
-  ): Promise<Record<string, string>> {
-    const available = await this.deps.repository.availableFiles(tx, permit.id);
-    const next = new Map(Object.entries(permit.files));
-    for (const [role, id] of Object.entries(patch) as [PtwFileRole, string | null | undefined][]) {
-      if (id === undefined) continue;
-      if (id === null) {
-        next.delete(role);
-        continue;
-      }
-      if (!available.has(id)) throw referenceInvalid(`files.${role}`);
-      next.set(role, id);
-    }
-    return Object.fromEntries(next);
   }
 
   /** Moves the version when only a part of the permit changed. */

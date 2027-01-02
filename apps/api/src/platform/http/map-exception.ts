@@ -142,6 +142,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [HSE_PROBLEM_CODES.ptwLeadTimeNotMet]: 'Permit Lead Time Not Met',
   [HSE_PROBLEM_CODES.ptwNotEditable]: 'Permit Not Editable',
+  [HSE_PROBLEM_CODES.ptwPlaceHasReadings]: 'Permit Has Readings For Its Place',
   [HSE_PROBLEM_CODES.ptwPrerequisiteUnmet]: 'Permit Prerequisite Unmet',
   [HSE_PROBLEM_CODES.ptwTeamInductionInvalid]: 'Permit Team Not Inducted',
   [HSE_PROBLEM_CODES.ptwConflictAckRequired]: 'Permit Conflict Not Accepted',

@@ -222,6 +222,7 @@
     "PROJECT_CODE_TAKEN": "Another project already has this code.",
     "PTW_LEAD_TIME_NOT_MET": "This kind of permit has to be asked for earlier, before work starts.",
     "PTW_NOT_EDITABLE": "A permit that has been sent can no longer be changed.",
+    "PTW_PLACE_HAS_READINGS": "Site readings were recorded for this place. Ask for a new permit for another place.",
     "PTW_PREREQUISITE_UNMET": "Something the permit needs is missing or not in order. See the checks of the permit.",
     "PTW_TEAM_INDUCTION_INVALID": "The induction of the team has not been declared.",
     "PTW_CONFLICT_ACK_REQUIRED": "Other work overlaps in place and time. The issuer has to accept the overlap first.",
