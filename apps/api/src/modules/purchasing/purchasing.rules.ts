@@ -16,6 +16,7 @@ export const REQUISITION_STEPS = {
   approve: { from: ['submitted'], to: 'approved' },
   return: { from: ['submitted'], to: 'draft' },
   cancel: { from: ['draft'], to: 'cancelled' },
+  close: { from: ['approved'], to: 'closed' },
 } as const satisfies Record<string, Step<RequisitionStatus>>;
 export type RequisitionStep = keyof typeof REQUISITION_STEPS;
 
@@ -25,6 +26,7 @@ export const ORDER_STEPS = {
   return: { from: ['pending', 'approved'], to: 'draft' },
   issue: { from: ['approved'], to: 'issued' },
   cancel: { from: ['draft', 'pending', 'approved', 'issued'], to: 'cancelled' },
+  close: { from: ['issued'], to: 'closed' },
 } as const satisfies Record<string, Step<OrderStatus>>;
 export type OrderStep = keyof typeof ORDER_STEPS;
 

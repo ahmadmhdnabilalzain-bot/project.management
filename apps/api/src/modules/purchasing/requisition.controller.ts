@@ -174,6 +174,24 @@ export class RequisitionController {
     });
   }
 
+  @Route(requisitionRoutes.close)
+  @RequirePermission('mr:close', purchasingResource)
+  close(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(reasonSchema)) { reason }: Reason,
+  ): Promise<RequisitionDetail> {
+    return this.step(request, reply, requisitionRoutes.close, 'close', {
+      projectId,
+      id,
+      expected: parseIfMatch(ifMatch),
+      reason,
+    });
+  }
+
   private step(
     request: FastifyRequest,
     reply: FastifyReply,

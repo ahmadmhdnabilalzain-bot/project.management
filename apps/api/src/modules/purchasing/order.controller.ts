@@ -212,6 +212,24 @@ export class OrderController {
     );
   }
 
+  @Route(orderRoutes.close)
+  @RequirePermission('po:close', purchasingResource)
+  close(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(reasonSchema)) { reason }: Reason,
+  ): Promise<OrderDetail> {
+    return this.step(request, reply, orderRoutes.close, 'close', {
+      projectId,
+      id,
+      expected: parseIfMatch(ifMatch),
+      reason,
+    });
+  }
+
   private step(
     request: FastifyRequest,
     reply: FastifyReply,

@@ -1,6 +1,7 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
 import {
+  CLOSED_HOW,
   LINE_MATERIALS,
   ORDER_MATERIALS,
   ORDER_STATUSES,
@@ -118,6 +119,8 @@ export const requisitionSummarySchema = z.strictObject({
   neededBy: z.iso.date(),
   purpose: z.string(),
   status: z.enum(REQUISITION_STATUSES),
+  /** `ordered`: closed by its last order being issued, and open again if that is cancelled. */
+  closedHow: z.enum(CLOSED_HOW).nullable(),
   ...approval,
 });
 export type RequisitionSummary = z.infer<typeof requisitionSummarySchema>;
@@ -280,6 +283,7 @@ function recordRoutes(
     approve: commandRoute(path, 'approve', name, 'Approve, as a second person', detail),
     sendBack: commandRoute(path, 'return', name, 'Send back to draft with a reason', detail),
     cancel: commandRoute(path, 'cancel', name, 'Cancel with a reason', detail),
+    close: commandRoute(path, 'close', name, 'Close with a reason', detail),
   };
 }
 

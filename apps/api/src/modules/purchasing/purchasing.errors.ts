@@ -17,6 +17,10 @@ const PROBLEMS = {
     detail: 'The record changed since you read it. Read it again and retry.',
   },
   state: rule(codes.purchaseStateInvalid, 'The record is not in a status that allows this.'),
+  requisitionInUse: rule(
+    codes.purchaseStateInvalid,
+    'An order that is not issued yet takes from this requisition. Issue or cancel it first.',
+  ),
   secondPerson: rule(
     codes.purchaseSecondPersonRequired,
     'Someone who did not raise, change or send this record has to approve it.',
@@ -58,6 +62,7 @@ export class PurchasingError extends DomainError {
 const CONSTRAINT_REASONS: Readonly<Record<string, PurchasingRefusal>> = {
   purchase_step_allowed: 'state',
   purchase_content_frozen: 'state',
+  purchase_requisition_open_orders: 'requisitionInUse',
   purchase_order_line_approved: 'requisitionExceeded',
   purchase_order_line_within_requisition: 'requisitionExceeded',
   purchase_order_line_requisition_fk: 'reference',

@@ -22,6 +22,7 @@ const DONE: Readonly<Record<RequisitionStep, string>> = {
   approve: 'approved',
   return: 'returned',
   cancel: 'cancelled',
+  close: 'closed',
 };
 
 export class RequisitionService {
@@ -94,11 +95,12 @@ export class RequisitionService {
     step: RequisitionStep,
     at: { readonly id: string; readonly expected: number; readonly reason?: string },
   ): Promise<RequisitionDetail> {
-    const row = await this.flow.take(tx, buyer, {
-      ...at,
-      step: REQUISITION_STEPS[step],
-      done: DONE[step],
-    });
+    const row = await this.flow.take(
+      tx,
+      buyer,
+      { ...at, step: REQUISITION_STEPS[step], done: DONE[step] },
+      () => Promise.resolve(step === 'close' ? { closedHow: 'by_hand' } : undefined),
+    );
     return this.detail(tx, row);
   }
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { newestFirst, olderThan } from './purchasing.paging.js';
@@ -40,6 +40,44 @@ export class RequisitionRepository {
       .from(lines)
       .where(eq(lines.requisitionId, requisitionId))
       .orderBy(asc(lines.lineNo));
+  }
+
+  /**
+   * Locks, in one order, every requisition an order takes from. What is counted afterwards is read
+   * behind any other order of theirs that is being issued or cancelled.
+   */
+  lockTakenBy(tx: TenantTransaction, orderId: string): Promise<RequisitionRow[]> {
+    const taken = tx
+      .select({ id: lines.requisitionId })
+      .from(lines)
+      .innerJoin(orderLines, eq(orderLines.requisitionLineId, lines.id))
+      .where(eq(orderLines.orderId, orderId));
+    return tx
+      .select()
+      .from(requisitions)
+      .where(inArray(requisitions.id, taken))
+      .orderBy(asc(requisitions.id))
+      .for('update');
+  }
+
+  /** Whether issued and closed orders take every line in full. */
+  async isWhollyOrdered(tx: TenantTransaction, requisitionId: string): Promise<boolean> {
+    const short = await tx
+      .select({ id: lines.id })
+      .from(lines)
+      .where(
+        and(
+          eq(lines.requisitionId, requisitionId),
+          sql`${lines.quantity} > coalesce((
+            select sum(taken.quantity) from ${orderLines} taken
+              join ${orders} header on header.id = taken.order_id
+             where taken.requisition_line_id = ${lines}.id
+               and header.status in ('issued', 'closed')
+          ), 0)`,
+        ),
+      )
+      .limit(1);
+    return short.length === 0;
   }
 
   async insert(

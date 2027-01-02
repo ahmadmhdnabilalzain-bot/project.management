@@ -13,6 +13,7 @@ import { OrderController } from './order.controller.js';
 import { OrderRepository } from './order.repository.js';
 import { OrderService } from './order.service.js';
 import { PurchasingGateway } from './purchasing.http.js';
+import { RequisitionClosing } from './requisition-closing.js';
 import { RequisitionController } from './requisition.controller.js';
 import { RequisitionRepository } from './requisition.repository.js';
 import { RequisitionService } from './requisition.service.js';
@@ -21,6 +22,12 @@ import { SupplierRepository } from './supplier.repository.js';
 import { SupplierService } from './supplier.service.js';
 
 const clock: Clock = systemClock;
+
+function requisitionClosing(audit: AuditWriter): RequisitionClosing {
+  const repository = new RequisitionRepository();
+  const flow = new ApprovalFlow('purchase_requisition', repository, audit, clock);
+  return new RequisitionClosing(repository, flow, clock);
+}
 
 /**
  * Requisitions, suppliers and purchase orders, private to the buying company (design
@@ -57,6 +64,7 @@ const clock: Clock = systemClock;
           numbering,
           clock,
           new MaterialHold(materials, repository, flow, clock),
+          requisitionClosing(audit),
         );
       },
     },

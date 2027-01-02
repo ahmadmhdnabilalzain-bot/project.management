@@ -17,6 +17,7 @@ import {
 import { inList } from '../../platform/database/schema/common.js';
 import { projects } from '../../platform/database/schema/projects.js';
 import {
+  CLOSED_HOW,
   DEFAULT_CURRENCY,
   ORDER_STATUSES,
   REQUISITION_STATUSES,
@@ -94,6 +95,7 @@ export const purchaseRequisitions = pgTable(
     purpose: text('purpose').notNull(),
     status: text('status').notNull().default('draft'),
     ...approval(),
+    closedHow: text('closed_how'),
   },
   (table) => [
     unique('purchase_requisition_owner_uq').on(
@@ -118,7 +120,11 @@ export const purchaseRequisitions = pgTable(
     check('purchase_requisition_status_valid', inList(table.status, REQUISITION_STATUSES)),
     check(
       'purchase_requisition_approver_named',
-      sql`${table.status} <> 'approved' or ${table.approvedBy} is not null`,
+      sql`${table.status} not in ('approved', 'closed') or ${table.approvedBy} is not null`,
+    ),
+    check(
+      'purchase_requisition_closed_how',
+      sql`(${table.status} = 'closed') = (${table.closedHow} is not null) and (${table.closedHow} is null or ${inList(table.closedHow, CLOSED_HOW)})`,
     ),
     secondPerson('purchase_requisition', table),
     ...scopePolicies(table),
@@ -200,7 +206,7 @@ export const purchaseOrders = pgTable(
     check('purchase_order_status_valid', inList(table.status, ORDER_STATUSES)),
     check(
       'purchase_order_approver_named',
-      sql`${table.status} not in ('approved', 'issued') or ${table.approvedBy} is not null`,
+      sql`${table.status} not in ('approved', 'issued', 'closed') or ${table.approvedBy} is not null`,
     ),
     secondPerson('purchase_order', table),
     ...scopePolicies(table),

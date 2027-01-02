@@ -982,3 +982,218 @@ describe('what stays inside the buying company', () => {
     ).rejects.toMatchObject({ constraint: 'purchase_order_line_amount_valid' });
   });
 });
+
+describe('closing requisitions and orders', () => {
+  const requisitionOf = (id: string) =>
+    ok<RequisitionDetail>(call(who.officer, 'GET', `${REQUISITIONS}/${id}`));
+
+  /** An order for `quantity` of a requisition, taken as far as `issue`. */
+  async function issuedOrder(
+    requisition: RequisitionDetail,
+    supplierId: string,
+    quantity: string,
+  ): Promise<OrderDetail> {
+    const approved = await approvedOrder(requisition, supplierId, quantity);
+    return move<OrderDetail>(who.officer, `${ORDERS}/${approved.id}`, 'issue', approved);
+  }
+
+  async function approvedOrder(
+    requisition: RequisitionDetail,
+    supplierId: string,
+    quantity: string,
+  ): Promise<OrderDetail> {
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId, quantity) }),
+      201,
+    );
+    const url = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
+    return move<OrderDetail>(who.manager, url, 'approve', pending);
+  }
+
+  const cancel = (order: OrderDetail) =>
+    move<OrderDetail>(who.officer, `${ORDERS}/${order.id}`, 'cancel', order, {
+      reason: 'Supplier cannot deliver',
+    });
+
+  const closeByHand = (requisition: RequisitionDetail) =>
+    call(who.officer, 'POST', `${REQUISITIONS}/${requisition.id}/close`, {
+      version: requisition.rowVersion,
+      body: { reason: 'No longer needed' },
+    });
+
+  it('closes a requisition when its last quantity is on an issued order', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const first = await approvedOrder(requisition, supplierId, '4');
+    const rest = await approvedOrder(requisition, supplierId, '6');
+    await move(who.officer, `${ORDERS}/${first.id}`, 'issue', first);
+    // All of it is on orders, but one of them is not issued yet.
+    expect(await requisitionOf(requisition.id)).toMatchObject({
+      status: 'approved',
+      closedHow: null,
+    });
+
+    await move(who.officer, `${ORDERS}/${rest.id}`, 'issue', rest);
+    expect(await requisitionOf(requisition.id)).toMatchObject({
+      status: 'closed',
+      closedHow: 'ordered',
+      approvedBy: who.surveyor.userId,
+    });
+    const { rows } = await run(
+      `select action, actor_id from audit_event where record_id = $1 order by seq desc limit 1`,
+      [requisition.id],
+    );
+    expect(rows[0]).toEqual({
+      action: 'purchase_requisition.closed',
+      actor_id: who.officer.userId,
+    });
+  });
+
+  it('opens a requisition again when an order that completed it is cancelled', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const order = await issuedOrder(requisition, supplierId, '10');
+    expect((await requisitionOf(requisition.id)).status).toBe('closed');
+
+    await cancel(order);
+    const again = await requisitionOf(requisition.id);
+    expect(again).toMatchObject({ status: 'approved', closedHow: null });
+    expect(again.lines[0]?.ordered).toBe('0.000');
+    await issuedOrder(requisition, supplierId, '10');
+    expect((await requisitionOf(requisition.id)).status).toBe('closed');
+  });
+
+  it('closes by hand with a reason, once no unissued order takes from it, and for good', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const issued = await issuedOrder(requisition, supplierId, '3');
+    const open = await approvedOrder(requisition, supplierId, '2');
+    await refused(closeByHand(requisition), 422, 'PURCHASE_STATE_INVALID');
+    await cancel(open);
+
+    const closed = await ok<RequisitionDetail>(closeByHand(requisition));
+    expect(closed).toMatchObject({
+      status: 'closed',
+      closedHow: 'by_hand',
+      decisionNote: 'No longer needed',
+    });
+    await refused(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId, '1') }),
+      422,
+      'PURCHASE_ORDER_EXCEEDS_REQUISITION',
+    );
+    await cancel(issued);
+    expect((await requisitionOf(requisition.id)).status).toBe('closed');
+  });
+
+  it('closes an issued order, which keeps what it took and is not cancelled after', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const approved = await approvedOrder(requisition, supplierId, '4');
+    const close = (order: OrderDetail) =>
+      call(who.officer, 'POST', `${ORDERS}/${order.id}/close`, {
+        version: order.rowVersion,
+        body: { reason: 'The rest will not come' },
+      });
+    await refused(close(approved), 422, 'PURCHASE_STATE_INVALID');
+    const issued = await move<OrderDetail>(
+      who.officer,
+      `${ORDERS}/${approved.id}`,
+      'issue',
+      approved,
+    );
+
+    const closed = await ok<OrderDetail>(close(issued));
+    expect(closed).toMatchObject({ status: 'closed', decisionNote: 'The rest will not come' });
+    await refused(
+      call(who.officer, 'POST', `${ORDERS}/${closed.id}/cancel`, {
+        version: closed.rowVersion,
+        body: { reason: 'Too late' },
+      }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    expect((await requisitionOf(requisition.id)).lines[0]?.ordered).toBe('4.000');
+  });
+
+  it('counts what a closed order took towards the whole', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const first = await issuedOrder(requisition, supplierId, '6');
+    await ok(
+      call(who.officer, 'POST', `${ORDERS}/${first.id}/close`, {
+        version: first.rowVersion,
+        body: { reason: 'All that will come has come' },
+      }),
+    );
+    await issuedOrder(requisition, supplierId, '4');
+    expect((await requisitionOf(requisition.id)).status).toBe('closed');
+  });
+
+  it('lets only the company’s procurement officer close', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const order = await issuedOrder(requisition, supplierId, '4');
+    const body = { reason: 'No longer needed' };
+    const closing = (person: Person, url: string, version: number) =>
+      call(person, 'POST', `${url}/close`, { version, body });
+
+    const orderUrl = `${ORDERS}/${order.id}`;
+    const requisitionUrl = `${REQUISITIONS}/${requisition.id}`;
+    await refused(closing(who.manager, orderUrl, order.rowVersion), 403, 'FORBIDDEN');
+    await refused(closing(who.engineer, requisitionUrl, requisition.rowVersion), 403, 'FORBIDDEN');
+    await refused(closing(who.rival, orderUrl, order.rowVersion), 404, 'NOT_FOUND');
+    await refused(closing(who.rival, requisitionUrl, requisition.rowVersion), 404, 'NOT_FOUND');
+  });
+
+  it('is held by the database when no service is in the way', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    await approvedOrder(requisition, supplierId, '2');
+    const set = (status: string, closedHow: string | null) =>
+      run(`update purchase_requisition set status = $2, closed_how = $3 where id = $1`, [
+        requisition.id,
+        status,
+        closedHow,
+      ]);
+    await expect(set('closed', 'by_hand')).rejects.toMatchObject({
+      constraint: 'purchase_requisition_open_orders',
+    });
+
+    const other = await approvedRequisition();
+    await expect(
+      run(`update purchase_requisition set status = 'closed' where id = $1`, [other.id]),
+    ).rejects.toMatchObject({ constraint: 'purchase_requisition_closed_how' });
+    await ok(closeByHand(other));
+    await expect(
+      run(`update purchase_requisition set status = 'approved', closed_how = null where id = $1`, [
+        other.id,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_step_allowed' });
+  });
+
+  it('counts after a cancellation that is going on, not beside it', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const other = await issuedOrder(requisition, supplierId, '6');
+    const last = await approvedOrder(requisition, supplierId, '4');
+    const race = await whileHeld(
+      fixture.adminPool,
+      async (holder) => {
+        await holder.query(`select 1 from purchase_requisition where id = $1 for update`, [
+          requisition.id,
+        ]);
+        await holder.query(
+          `update purchase_order set status = 'cancelled', updated_by = $2 where id = $1`,
+          [other.id, who.officer.userId],
+        );
+      },
+      () => call(who.officer, 'POST', `${ORDERS}/${last.id}/issue`, { version: last.rowVersion }),
+    );
+    expect(race.waited).toBe(true);
+    const issued = await race.second;
+    expect(issued.statusCode, issued.body).toBe(200);
+    expect((await requisitionOf(requisition.id)).status).toBe('approved');
+  });
+});
