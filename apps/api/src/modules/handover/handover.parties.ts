@@ -138,11 +138,18 @@ export class ProjectCompanies {
   inspectingConsultant(): string | null {
     for (const partyType of [...REVIEWER_ORDER].reverse()) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
+        (a) => a.partyType === partyType && a.active && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }
     return null;
+  }
+
+  /** Whether a supervision consultant is appointed who can inspect. */
+  supervisionAppointed(): boolean {
+    return this.appointments.some(
+      (a) => a.partyType === 'supervision_consultant' && this.mayReview(a.organisationId),
+    );
   }
 
   /** The developer's companies with a seat, who may read what was signed. */

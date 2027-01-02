@@ -43,6 +43,8 @@ import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SigningModule } from '../signatures/signing.module.js';
 import { TocCommands } from './toc/toc.commands.js';
 import { TocController } from './toc/toc.controller.js';
+import { ParticipationRepository } from '../auth-session/index.js';
+import { CloseoutDeciders } from './review/closeout-deciders.js';
 import { tocRegistration } from './toc/toc.registration.js';
 import { signableToc } from './toc/toc-signable.js';
 import { TocService } from './toc/toc.service.js';
@@ -197,6 +199,7 @@ import { TocService } from './toc/toc.service.js';
       ) =>
         new TocService({
           access,
+          deciders: new CloseoutDeciders(new ParticipationRepository()),
           audit,
           moneyGuard,
           numbering,

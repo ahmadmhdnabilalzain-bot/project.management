@@ -15,10 +15,15 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { noteHandover } from './handover.audit.js';
-import { attestationExists, handoverNotFound } from './handover.errors.js';
+import {
+  attestationExists,
+  handoverNotFound,
+  worksTakenOver as alreadyTakenOver,
+} from './handover.errors.js';
 import { holdCertification } from './handover.gate-lock.js';
 import { ProjectCompanies } from './handover.parties.js';
 import { handoverAttestation } from './persistence/schema.js';
+import { worksTakenOver } from './toc/toc.repository.js';
 
 export interface HandoverAttestationDependencies {
   readonly access: Pick<HandoverAccess, 'require' | 'may'>;
@@ -89,6 +94,8 @@ export class HandoverAttestationService {
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
     await holdCertification(tx, caller);
+    // A certificate rests on what was attested: a later error is an outstanding item beside it.
+    if (await worksTakenOver(tx)) throw alreadyTakenOver();
     const [row] = await tx
       .update(handoverAttestation)
       .set({ revokedBy: caller.principal.userId, revokedAt: this.deps.clock.now() })

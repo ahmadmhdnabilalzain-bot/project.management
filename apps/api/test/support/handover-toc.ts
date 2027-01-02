@@ -51,6 +51,22 @@ export async function otherConsultant(): Promise<Person> {
   return person;
 }
 
+/** A supervision consultant company: its resident engineer and its lead design manager. */
+export async function supervisionConsultant(): Promise<{ engineer: Person; manager: Person }> {
+  const people = seatsOn(run, TENANT);
+  const first = await people.seat(PROJECT, {
+    partyType: 'supervision_consultant',
+    role: 'resident_engineer',
+  });
+  const manager = await people.colleague(PROJECT, first, 'lead_consultant_design_manager');
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
+      where project_member_id in (select id from project_members where user_id = any($1))`,
+    [[first.userId, manager.userId]],
+  );
+  return { engineer: first, manager };
+}
+
 /** A main contractor of the project that the primary main contract does not name. */
 export async function otherMainContractor(): Promise<Person> {
   const person = await seatsOn(run, TENANT).seat(PROJECT);

@@ -117,8 +117,28 @@ describe('certification against reopening', () => {
     expect((await get(certifier, id)).status).toBe('recommended');
   });
 
-  it('holds a reopening back until it has certified', async () => {
+  it('signs the list that a reopening under way leaves, or nothing', async () => {
     await run(`update closeout_item set status = 'accepted' where id = $1`, [itemId]);
+    const extra = (await create('Manuals')).id;
+    await run(`update closeout_item set required = false, status = 'accepted' where id = $1`, [
+      extra,
+    ]);
+
+    const [reopened, certified] = await inOrder(
+      'closeout_item_reopening',
+      () =>
+        call(who.lead, 'POST', `${ITEMS}/${extra}/reopenings`, { body: { reason: 'Outdated.' } }),
+      () => decide(certifier, id, { signed: true }),
+    );
+
+    // The list changed after the certifier was shown it: the signature no longer fits.
+    expect(reopened.statusCode, reopened.body).toBe(201);
+    expect(certified.statusCode, certified.body).toBeGreaterThanOrEqual(400);
+    expect((await get(certifier, id)).status).toBe('recommended');
+  });
+
+  it('holds a reopening back until it has certified', async () => {
+    // The test before left it accepted.
 
     const [certified, reopened] = await inOrder(
       'toc_outstanding_item',

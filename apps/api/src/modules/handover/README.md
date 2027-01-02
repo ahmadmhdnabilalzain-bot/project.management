@@ -80,6 +80,12 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   developer.
 - Who recommends does not also certify, so the consultant needs two people where it is the Engineer.
 - A certified or withdrawn certificate is refused any change by the database.
+- The resident engineer inspects and recommends; the lead design manager only where no supervision
+  consultant is appointed. A recommendation is offered only where somebody else can still certify.
+- A certificate is withdrawn up to the recommendation. A recommended one also when its consultant
+  or issuer can no longer act.
+- A signature binds the list of outstanding items as certified: a change under way is waited for.
+- Once the works are taken over, no attestation is taken back. A later error is an outstanding item.
 
 ## When something is refused
 

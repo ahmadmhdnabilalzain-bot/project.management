@@ -28,6 +28,7 @@ import type { CloseoutDeciders } from '../review/closeout-deciders.js';
 import { TOC_RECORD_TYPE, toc, tocOutstandingItem } from '../persistence/toc-schema.js';
 import { firstRefusal } from './domain/gate.js';
 import { TOC_STEPS, type TocStepKey } from './toc-chain.js';
+import { inspectorRoles } from './toc-deciders.js';
 import { gateInputs, outstandingItems, type PopulationSources } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -96,6 +97,7 @@ export class TocWorkflow implements WorkflowModulePort, AssigneeResolver {
       organisationId,
       permission: step.permission as Permission,
       record: { ownerOrgId: row.requesterOrgId, disciplineCode: null },
+      ...(consultantStep ? { roles: inspectorRoles(companies) } : {}),
     });
     return users.map((userId) => ({ userId, organisationId }));
   }
