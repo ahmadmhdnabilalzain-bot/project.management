@@ -15,6 +15,9 @@ export class RenderSlots {
   constructor(
     private readonly concurrency: number,
     private readonly queued: number,
+    /** What a caller is told when there is no room left to wait. */
+    private readonly full: () => Error = () =>
+      rendererUnavailable('The render queue is full', { retryable: true }),
   ) {}
 
   /** Runs `work` in a slot. A wait ends with the signal's reason when the signal aborts. */
@@ -34,7 +37,7 @@ export class RenderSlots {
       return Promise.resolve();
     }
     if (this.waiting.length >= this.queued) {
-      return Promise.reject(rendererUnavailable('The render queue is full', { retryable: true }));
+      return Promise.reject(this.full());
     }
     return new Promise((resolve, reject) => {
       const waiter: Waiter = {
