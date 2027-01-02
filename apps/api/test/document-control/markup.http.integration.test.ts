@@ -861,6 +861,19 @@ describe('a departure from the specification, flagged in a comment', () => {
     expect(rows).toEqual([{ deviation_ref: 'DEV-1' }]);
   });
 
+  it('is not taken on the contractor’s own check, which never reaches the other side', async () => {
+    const s = await submitted();
+
+    const added = await comment('checker', s.comments, flagged);
+    const plain = await ok<ReviewComment>(comment('checker', s.comments), 201);
+    const changed = await call('checker', 'PATCH', `${s.comments}/${plain.commentId}`, {
+      body: { deviation: flag },
+      version: plain.rowVersion ?? 0,
+    });
+
+    expect([added.statusCode, changed.statusCode]).toEqual([422, 422]);
+  });
+
   it('is not raised once the reviewer has taken the flag back', async () => {
     const s = await atTheResident();
     const draft = await ok<ReviewComment>(comment('resident', s.comments, flagged), 201);

@@ -22,6 +22,8 @@ import {
   listProjectLocationsRoute,
   listSubmittalWorkPackagesRoute,
   type LocationChoice,
+  getStageRoute,
+  type StageView,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   submitSubmittalRoute,
@@ -199,6 +201,8 @@ export interface FakeSubmittals {
   /** Sealed markup, each entry on the file it names. */
   sealed?: readonly { readonly fileId: string; readonly layer: MarkupLayer }[];
   records?: readonly SubmittalDetail[];
+  /** Where the project is; in construction unless given. */
+  stage?: StageView;
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
   /** Splits the register into pages of this many, with a cursor between them. */
@@ -235,6 +239,16 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     const failure = server.failOnce?.[route.operationId]?.shift();
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
+      case getStageRoute.operationId:
+        return ok(
+          server.stage ?? {
+            stage: 'construction',
+            earlyWorks: false,
+            mayOpen: false,
+            mayMarkEarlyWorks: false,
+            submissionsOpen: true,
+          },
+        );
       case listSubmittalWorkPackagesRoute.operationId: {
         // Never settles: there is nothing to resolve it with.
         if (server.arePackagesSlow) return new Promise(() => undefined);

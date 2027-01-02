@@ -7,6 +7,7 @@ import {
   type SheetTextReader,
 } from '../../../../platform/documents/overlay/sandbox.js';
 import { buildCompositor } from '../../../../../test/support/overlay-build.js';
+import { OverlayError } from '../../../../platform/documents/overlay/errors.js';
 import { MAX_CHECKED_PAGES, sheetsOf } from './sheet-text.js';
 
 async function pdf(pages: number): Promise<Uint8Array> {
@@ -54,7 +55,11 @@ describe('the words of the sheets of a PDF', () => {
   it('are not read from a file that is no PDF', async () => {
     const read = await sheetsOf(new TextEncoder().encode('not a drawing'), reader);
 
-    expect(read).toEqual({ sheets: [], fault: 'InvalidPDFException' });
+    expect(read).toEqual({
+      sheets: [],
+      fault: 'InvalidPDFException',
+      error: expect.any(OverlayError) as unknown,
+    });
   });
 
   it('are not read from a file with too many sheets', async () => {
@@ -69,6 +74,18 @@ describe('the words of the sheets of a PDF', () => {
     expect(sheets).toEqual([]);
     expect(['MEMORY_LIMIT', 'TIME_LIMIT']).toContain(fault);
   }, 60_000);
+
+  it('are not read when the reader itself gives up, which is said and does not throw', async () => {
+    const cause = new Error('the process ended');
+    const broken: SheetTextReader = {
+      sheetWords: () => Promise.reject(new OverlayError('FAILED', { cause })),
+    };
+
+    const read = await sheetsOf(await pdf(1), broken);
+
+    expect(read).toMatchObject({ sheets: [], fault: 'FAILED' });
+    expect(read.error).toBeInstanceOf(OverlayError);
+  });
 
   it('let a failure of the reader itself show', async () => {
     const broken: SheetTextReader = { sheetWords: () => Promise.reject(new Error('no process')) };

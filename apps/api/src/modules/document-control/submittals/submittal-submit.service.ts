@@ -322,7 +322,10 @@ export class SubmittalSubmitService {
       const party =
         step.party === 'submitter'
           ? { organisationId: draft.ownerOrgId, name: draft.ownerOrgName }
-          : await this.consultantOf(tx, draft, step.party);
+          : // A routing rule moves the consultant's review only; the safety review stays.
+            stepKey === 'consultantReview'
+            ? await this.consultantOf(tx, draft, step.party)
+            : await reviewers.party(tx, projectId, step.party);
       if (party === null) {
         throw noReviewer(`The project's ${step.party.replace('_', ' ')}`, step.decidedWith);
       }

@@ -1,6 +1,6 @@
 /** Baseline sets (design 02 §2.13.1), in real sessions. */
 import type { BaselineSetDetail, BaselineSets, ProblemDetails } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import { storeDrawingFile } from '../support/drawing-files.js';
 import {
@@ -23,13 +23,24 @@ beforeAll(async () => {
 afterAll(stopStory);
 
 /** A drawing of the consultant with one revision, shared with the contractor unless kept back. */
-async function revision(shared = true, disciplineCode = 'ARC'): Promise<string> {
-  const drawing = await call('librarian', 'POST', '/drawings', {
-    body: { titleEn: 'Ground floor plan', disciplineCode, drawingType: 'detailed_design' },
+async function revision(
+  shared = true,
+  disciplineCode = 'ARC',
+  owner: Person = 'librarian',
+): Promise<string> {
+  const [orgId, recipient] =
+    owner === 'librarian' ? [IDS.consultant, IDS.contractor] : [IDS.contractor, IDS.consultant];
+  const drawing = await call(owner, 'POST', '/drawings', {
+    body: {
+      titleEn: 'Ground floor plan',
+      disciplineCode,
+      // A contractor draws shop drawings; the design is the consultant's.
+      drawingType: owner === 'librarian' ? 'detailed_design' : 'shop_drawing',
+    },
   });
   expect(drawing.statusCode, drawing.body).toBe(201);
   const drawingId = drawing.json<{ id: string }>().id;
-  const made = await call('librarian', 'POST', `/drawings/${drawingId}/revisions`, {
+  const made = await call(owner, 'POST', `/drawings/${drawingId}/revisions`, {
     body: { reasonForIssue: 'Tender' },
   });
   expect(made.statusCode, made.body).toBe(201);
@@ -37,24 +48,24 @@ async function revision(shared = true, disciplineCode = 'ARC'): Promise<string> 
   await storeDrawingFile(fixture.postgres.adminPool, {
     tenantId: IDS.tenantA,
     projectId: IDS.projectA1,
-    userId: userOf('librarian'),
-    orgId: IDS.consultant,
+    userId: userOf(owner),
+    orgId,
     revisionId: id,
   });
   if (!shared) return id;
-  const sent = await call('librarian', 'POST', `/drawings/${drawingId}/revisions/${id}/share`, {
-    body: { recipientOrgIds: [IDS.contractor] },
+  const sent = await call(owner, 'POST', `/drawings/${drawingId}/revisions/${id}/share`, {
+    body: { recipientOrgIds: [recipient] },
     version: 1,
   });
   expect(sent.statusCode, sent.body).toBe(200);
   return id;
 }
 
-async function takeBack(id: string): Promise<void> {
+async function takeBack(id: string, owner: Person = 'librarian'): Promise<void> {
   const { rows } = await run(`select drawing_id from drawing_revisions where id = $1`, [id]);
   const drawingId = (rows[0] as { drawing_id: string }).drawing_id;
   const path = `/drawings/${drawingId}/revisions/${id}/withdraw-to-wip`;
-  const back = await call('librarian', 'POST', path, { body: {}, version: 2 });
+  const back = await call(owner, 'POST', path, { body: {}, version: 2 });
   expect(back.statusCode, back.body).toBe(200);
 }
 
@@ -189,6 +200,57 @@ describe('a frozen set', () => {
     const answer = await freeze(added);
 
     expect(answer.statusCode, answer.body).toBe(422);
+  });
+
+  it('answers a conflict when another set is frozen at the same moment', async () => {
+    const [one, other] = await Promise.all(
+      ['PLU', 'PLU'].map(async (disciplineCode) => {
+        const set = await started({ disciplineCode });
+        const added = await add(set.id, await revision(true, disciplineCode));
+        return added.json<BaselineSetDetail>();
+      }),
+    );
+    if (one === undefined || other === undefined) throw new Error('Two sets are needed.');
+    // The other freeze has written and not committed: this one cannot see it, and collides.
+    const rival = await fixture.postgres.adminPool.connect();
+    try {
+      await rival.query('begin');
+      await rival.query(
+        `update baseline_sets set status = 'frozen', frozen_at = now(), frozen_by = $2 where id = $1`,
+        [other.id, userOf('librarian')],
+      );
+      const pending = freeze(one);
+      await vi.waitFor(async () => {
+        const { rows } = await run(
+          `select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`,
+          [],
+        );
+        expect(rows).not.toHaveLength(0);
+      });
+      await rival.query('commit');
+
+      const answer = await pending;
+
+      expect(answer.statusCode, answer.body).toBe(409);
+      expect(answer.json<ProblemDetails>().code).toBe('CONFLICT');
+    } finally {
+      rival.release();
+    }
+  });
+
+  it('tells the keeper how many items are hidden from them', async () => {
+    const set = await started({ disciplineCode: 'FIR' });
+    const id = await revision(true, 'FIR', 'checker');
+    const added = (await add(set.id, id)).json<BaselineSetDetail>();
+    // Back in the contractor's work in progress: nobody else reads it, the keeper included.
+    await takeBack(id, 'checker');
+
+    const answer = await freeze(added);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json<ProblemDetails>().detail).toContain(
+      '1 drawing revision in this set is hidden from you',
+    );
   });
 
   it('is replaced only by a set that says it replaces it', async () => {

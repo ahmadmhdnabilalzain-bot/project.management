@@ -178,6 +178,16 @@ export async function holdsWithdrawn(tx: TenantTransaction, setId: string): Prom
   return row !== undefined;
 }
 
+/** Items whose drawing revision row security does not let the caller read. */
+export async function hiddenItemCount(tx: TenantTransaction, setId: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql`count(*)::int`.mapWith(Number) })
+    .from(items)
+    .leftJoin(drawingRevisions, eq(drawingRevisions.id, items.drawingRevisionId))
+    .where(and(eq(items.setId, setId), isNull(drawingRevisions.id)));
+  return row?.count ?? 0;
+}
+
 export async function deleteItem(
   tx: TenantTransaction,
   setId: string,

@@ -18,14 +18,14 @@ export const MAX_CHECKED_PAGES = 30;
 /** What the reader says of a file that is damaged or locked. */
 const FILE_FAULTS = ['InvalidPDFException', 'PasswordException'];
 
-/** Why a file could not be read, when that is the file's doing; any other failure is ours. */
-function fileFault(error: unknown): string {
-  if (error instanceof OverlayError) {
-    if (error.code === 'TIME_LIMIT' || error.code === 'MEMORY_LIMIT') return error.code;
-    const cause = error.cause instanceof Error ? error.cause.message : '';
-    if (FILE_FAULTS.includes(cause)) return cause;
-  }
-  throw error;
+/**
+ * Why the reader gave no sheets. A check that cannot run never blocks, so every failure of the
+ * reader is a fault to report; anything else is ours and is thrown.
+ */
+function readerFault(error: unknown): string {
+  if (!(error instanceof OverlayError)) throw error;
+  const cause = error.cause instanceof Error ? error.cause.message : '';
+  return FILE_FAULTS.includes(cause) ? cause : error.code;
 }
 
 function sheetOf({ width, height, viewport, items }: RawSheet): Sheet {
@@ -41,6 +41,8 @@ export interface ReadSheets {
   readonly sheets: readonly Sheet[];
   /** Why there are none, for a file that could not be read. */
   readonly fault: string | null;
+  /** What the reader threw, for the log. */
+  readonly error?: unknown;
 }
 
 /** No sheets for a file that cannot be read or is too long: every text check then stands aside. */
@@ -53,6 +55,6 @@ export async function sheetsOf(
     const raw = await reader.sheetWords(pdf, MAX_CHECKED_PAGES, signal);
     return { sheets: raw.map(sheetOf), fault: null };
   } catch (error) {
-    return { sheets: [], fault: fileFault(error) };
+    return { sheets: [], fault: readerFault(error), error };
   }
 }

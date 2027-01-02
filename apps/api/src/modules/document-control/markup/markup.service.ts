@@ -40,7 +40,9 @@ import {
   notTheReviewer,
   othersComment,
   tooManyComments,
+  deviationOnInternalStep,
 } from './markup.errors.js';
+import { INTERNAL_STEP_KEYS } from '../submittals/domain/review-chain.js';
 import {
   anchorColumns,
   deviationColumns,
@@ -115,6 +117,11 @@ function assertCurrent(
   if (draft.rowVersion !== expectedRowVersion) {
     throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
   }
+}
+
+/** A flag goes to the register of deviations; a company's own check reaches nobody else. */
+function assertMayFlag(stepKey: string, deviation: unknown): void {
+  if (deviation != null && INTERNAL_STEP_KEYS.has(stepKey)) throw deviationOnInternalStep();
 }
 
 /** Markup layers and review comments of a revision (docs/design/markup-and-stamps.md §2). */
@@ -270,6 +277,7 @@ export class MarkupService {
     const { repository, clock, moneyGuard } = this.dependencies;
     const revision = await this.heldRevision(tx, request);
     const step = await this.holdWritableStep(tx, request, revision);
+    assertMayFlag(step.stepKey, input.deviation);
     moneyGuard.checkAll({ body: input.body, specSectionRef: input.deviation?.specSectionRef });
     const anchor = input.anchor ?? null;
     if (anchor !== null) await this.assertPlaceable(tx, revision, anchor.fileId, [anchor.page]);
@@ -305,7 +313,13 @@ export class MarkupService {
     const { caller } = request;
     const { repository, moneyGuard } = this.dependencies;
     return this.inScope(request, async (tx) => {
-      const { revision, draft } = await this.stepDraft(tx, request, commentId, expectedRowVersion);
+      const { step, revision, draft } = await this.stepDraft(
+        tx,
+        request,
+        commentId,
+        expectedRowVersion,
+      );
+      assertMayFlag(step.stepKey, input.deviation);
       // The words stay with their author; a colleague may only remove the draft.
       if (draft.authorUserId !== caller.userId) throw othersComment();
       moneyGuard.checkAll({
@@ -374,13 +388,13 @@ export class MarkupService {
     request: MarkupRequest,
     commentId: string,
     expectedRowVersion: number,
-  ): Promise<{ revision: MarkedRevision; draft: DraftCommentRow }> {
+  ): Promise<{ step: { stepKey: string }; revision: MarkedRevision; draft: DraftCommentRow }> {
     const revision = await this.heldRevision(tx, request);
     const step = await this.holdWritableStep(tx, request, revision);
     const draft = await this.dependencies.repository.draftComment(tx, revision.id, commentId);
     if (draft === undefined) throw notFound();
     assertCurrent(draft, step.stepId, expectedRowVersion);
-    return { revision, draft };
+    return { step, revision, draft };
   }
 
   private async readDraft(

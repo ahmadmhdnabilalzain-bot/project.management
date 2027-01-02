@@ -30,6 +30,8 @@ export interface SheetLayer {
   readonly isPanning: boolean;
   /** Turns to a page and brings a place on it into view. A new `nonce` asks again. */
   readonly focus: (SheetPlace & { readonly nonce: number }) | undefined;
+  /** A new number moves the keyboard to the sheet, for a layer that is about to be driven by it. */
+  readonly keysWanted?: number | undefined;
   /** A key pressed on the sheet; `centre` is the middle of what is in view. True when used. */
   readonly onKeyDown: (event: KeyboardEvent, centre: SheetPlace) => boolean;
 }

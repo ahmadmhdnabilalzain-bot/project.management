@@ -29,7 +29,8 @@ export const REVIEW_STEPS = {
   },
   hseReview: {
     party: 'lead_consultant',
-    fact: 'consultantOrg',
+    // A fact of its own: a routing rule may give the consultant's review to another company.
+    fact: 'hseOrg',
     permission: 'submittal:review',
     decidedWith: ['submittal:approve', 'submittal:reject'],
   },

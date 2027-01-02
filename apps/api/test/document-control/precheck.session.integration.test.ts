@@ -2,10 +2,12 @@
  * The checks before a drawing is sent (design 02 §2.4.7), in real sessions, on sheets that carry
  * real text.
  */
+import { randomUUID } from 'node:crypto';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import type { PrecheckReport, PrecheckSetting, SubmittalDetail } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { previousMarking } from '../../src/modules/document-control/submittals/precheck/precheck.repository.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { seedWorkPackage } from '../support/work-package.js';
 import {
@@ -56,10 +58,10 @@ const COMPLETE = {
 const { Rev: _, ...NO_REVISION } = COMPLETE;
 
 /** A draft shop drawing whose copy for review holds these bytes. */
-async function draftWith(bytes: Uint8Array): Promise<string> {
+async function draftWith(bytes: Uint8Array, drawingRef = 'S-201'): Promise<string> {
   const id = await create({
     kind: 'shop_drawing',
-    drawingRef: 'S-201',
+    drawingRef,
     wbsNodeId: trade,
     countryOfOrigin: undefined,
   });
@@ -201,6 +203,131 @@ describe('a dry run', () => {
     });
 
     expect(answer.statusCode, answer.body).toBe(400);
+  });
+});
+
+describe('a drawing that is not a PDF', () => {
+  it('is said to be not checkable, and is sent', async () => {
+    const id = await create({
+      kind: 'shop_drawing',
+      drawingRef: 'S-201',
+      wbsNodeId: trade,
+      countryOfOrigin: undefined,
+    });
+    await addFile(id, 'primary', false, 'image/tiff');
+
+    // The file name is read without opening the file, so its check still speaks.
+    const opened = findings(await ran('engineer', id)).filter(
+      ([checkKey]) => checkKey !== 'file_name_convention',
+    );
+    expect(opened).toEqual([
+      ['revision_scheme', 'not_checkable', null],
+      ['title_block_present', 'not_checkable', null],
+    ]);
+    const sent = await command('engineer', id, 'submit');
+    expect(sent.statusCode, sent.body).toBe(200);
+  });
+});
+
+/** A drawing of the register with one sheet for each entry, oldest first. */
+async function registered(
+  ref: string,
+  sheets: readonly {
+    readonly marking: string;
+    readonly container: 'shared' | 'published' | 'superseded';
+    readonly source?: string;
+  }[],
+): Promise<void> {
+  const drawing = randomUUID();
+  const number = `DWG-AAA1-${ref}`;
+  const owner = [IDS.tenantA, IDS.projectA1];
+  await run(
+    `insert into record_number_issue (tenant_id, project_id, series, number, sequence_value, scheme_version)
+     values ($1, $2, 'DWG', $3, $4, 0)`,
+    [...owner, number, Number(ref)],
+  );
+  await run(
+    `insert into drawings (id, tenant_id, project_id, owner_org_id, ref, title_en, discipline_code, drawing_type)
+     values ($3, $1, $2, $4, $5, 'Slab', 'ARC', 'shop_drawing')`,
+    [...owner, drawing, IDS.contractor, number],
+  );
+  for (const [index, sheetOf] of sheets.entries()) {
+    const revision = randomUUID();
+    await fixture.asParty(IDS.contractor, async (tx) => {
+      await tx.execute(sql`
+        insert into drawing_revisions (id, tenant_id, project_id, drawing_id, owner_org_id, seq,
+          code, reason_for_issue, sheet_revision, source_submittal_revision_id, created_at)
+        values (${revision}, ${IDS.tenantA}, ${IDS.projectA1}, ${drawing}, ${IDS.contractor},
+          ${index + 1}, ${`P0${String(index + 1)}`}, 'Issue', ${sheetOf.marking},
+          ${sheetOf.source ?? null}, now() + make_interval(secs => ${index + 1}))`);
+      await tx.execute(sql`select pm_grants.grant_record_access(
+        'drawing_revision', ${revision}::uuid, ${IDS.contractor}::uuid, 'originator')`);
+    });
+    const to = (set: string) =>
+      run(`update drawing_revisions set ${set} where id = $1`, [revision]);
+    await to(`container = 'shared'`);
+    if (sheetOf.container === 'shared') continue;
+    await to(`container = 'published'`);
+    if (sheetOf.container === 'superseded') {
+      await to(`container = 'archived', archive_reason = 'superseded'`);
+    }
+  }
+}
+
+describe('the marking the register holds', () => {
+  const marked = async (marking: string, drawingRef: string, own: 'published' | 'shared') => {
+    const id = await draftWith(await sheet({ ...COMPLETE, Rev: marking }), drawingRef);
+    const { revisionId } = await read('engineer', id);
+    await registered(drawingRef.slice(-4), [
+      { marking: 'A', container: 'superseded' },
+      // The sheet opened for this very submission, then one of a round that was sent back.
+      { marking: 'B', container: own, source: revisionId },
+      { marking: 'C', container: 'shared' },
+    ]);
+    const report = await ran('engineer', id);
+    return report.data.find((each) => each.checkKey === 'revision_scheme');
+  };
+
+  it('is that of a sheet issued before, not of this submission nor of a round sent back', async () => {
+    expect(await marked('B', 'DWG-AAA1-9001', 'published')).toMatchObject({ result: 'pass' });
+  });
+
+  it('still holds the draft to the marking after a superseded sheet', async () => {
+    expect(await marked('C', 'DWG-AAA1-9002', 'shared')).toMatchObject({
+      result: 'fail',
+      expected: 'B',
+    });
+  });
+});
+
+describe('what the sheet of an earlier revision said', () => {
+  it('is taken from a revision that was sent, never from a draft that was dropped', async () => {
+    const id = await draftWith(await sheet(COMPLETE));
+    expect((await command('engineer', id, 'submit')).statusCode).toBe(200);
+    const dropped = randomUUID();
+    await fixture.asParty(IDS.contractor, async (tx) => {
+      await tx.execute(sql`
+        insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id,
+          revision_no, title_en, state)
+        select ${dropped}, tenant_id, project_id, owner_org_id, submittal_id, 2, title_en, 'discarded'
+          from submittal_revisions where submittal_id = ${id} and revision_no = 1`);
+      await tx.execute(sql`select pm_grants.grant_record_access(
+        'submittal_revision', ${dropped}::uuid, ${IDS.contractor}::uuid, 'originator')`);
+    });
+    await run(
+      `insert into submittal_precheck_results
+       select (jsonb_populate_record(r, jsonb_build_object(
+           'id', gen_random_uuid(), 'submittal_revision_id', $2::uuid,
+           'run_id', gen_random_uuid(), 'found_value', 'Z'))).*
+         from submittal_precheck_results r
+         join submittal_revisions v on v.id = r.submittal_revision_id
+        where v.submittal_id = $1 and r.check_key = 'revision_scheme'`,
+      [id, dropped],
+    );
+
+    const marking = await fixture.asParty(IDS.contractor, (tx) => previousMarking(tx, id, 3));
+
+    expect(marking).toBe('B');
   });
 });
 
