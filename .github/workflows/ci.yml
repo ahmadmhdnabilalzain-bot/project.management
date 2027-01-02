@@ -442,7 +442,9 @@ jobs:
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
     if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
-    runs-on: ubuntu-latest
+    # Not `ubuntu-latest`: since Ubuntu 26.04 it installs Tesseract 5.5, which drops Arabic lines.
+    # 24.04 has 5.3, the release line of the API image (Debian bookworm).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       # A failure in one part must not hide the failures of the others.
