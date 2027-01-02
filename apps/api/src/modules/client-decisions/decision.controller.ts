@@ -14,6 +14,8 @@ import {
   type CreateDecisionRequest,
   type DecisionDetail,
   type DecisionListResponse,
+  type DecisionParties,
+  listDecisionPartiesRoute,
   type DecisionUpdateList,
   getDecisionRoute,
   listDecisionsQuerySchema,
@@ -80,6 +82,15 @@ export class DecisionController {
     @Inject(DECISION_CLOCK) private readonly clock: Clock,
     @Inject(RetiredObjects) private readonly objects: RetiredObjects,
   ) {}
+
+  @Route(listDecisionPartiesRoute)
+  @RequirePermission('client_decision:create', decisionRouteResource('client_decision:create'))
+  async companies(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<DecisionParties> {
+    return this.decisions.parties(scopeOf(request, projectId));
+  }
 
   @Route(createDecisionRoute)
   @RequirePermission('client_decision:create', decisionRouteResource('client_decision:create'))

@@ -49,6 +49,11 @@ export class DecisionAnswering {
     comment: string,
   ): Promise<DecisionWithParts> {
     const before = await this.asked(tx, target, expectedRowVersion);
+    // The company that raised it reads why, on the decision itself.
+    await this.dependencies.steps.write(tx, target, before.id, {
+      decisionNote: comment,
+      decisionNoteLang: before.lang,
+    });
     await this.decide(tx, target, before, 'revise_and_resubmit', comment);
     return this.dependencies.steps.recorded(tx, target, before, 'client_decision.returned');
   }

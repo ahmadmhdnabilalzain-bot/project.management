@@ -27,13 +27,11 @@ import {
 import type { Decision } from './decision.model.js';
 import { assertReadable } from './decision.references.js';
 import type { DecisionRepository } from './decision.repository.js';
-import {
-  type DecisionOversight,
-  decisionReaders,
-  OVERSIGHT_PARTY_TYPES,
-} from './decision.readers.js';
+import { decisionReaders } from './decision.readers.js';
+import { oversightOf } from './decision.oversight.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 import type { DecisionService, DecisionTarget, DecisionWithParts } from './decision.service.js';
+import { sentNow } from './decision.sent-version.js';
 import { assertSubmittable } from './decision.submit-rules.js';
 
 const SERIES = 'DEC';
@@ -68,7 +66,13 @@ export class DecisionLifecycle {
       (await numbering.allocateNumber(tx, { projectId: target.projectId, series: SERIES }))
         .formatted;
     await this.share(tx, target, before);
-    await this.dependencies.steps.write(tx, target, before.id, { status: 'open', ref });
+    await this.dependencies.steps.write(tx, target, before.id, {
+      status: 'open',
+      ref,
+      // Why it came back is answered by sending it again.
+      decisionNote: null,
+      decisionNoteLang: null,
+    });
     const actor = await this.dependencies.steps.actorOf(tx, target);
     const factsPublic = { decisionId: before.id, addressedOrg: before.addressedOrgId };
     let instanceId = before.workflowInstanceId;
@@ -88,6 +92,7 @@ export class DecisionLifecycle {
     await this.dependencies.steps.write(tx, target, before.id, {
       workflowInstanceId: instanceId,
       workflowCycle: cycle,
+      sentContent: await sentNow(tx, this.dependencies.repository, before),
     });
     await this.replace(tx, target, before);
     return this.finish(tx, target, before, again ? 'resubmitted' : 'submitted');
@@ -102,13 +107,18 @@ export class DecisionLifecycle {
     const before = await this.dependencies.steps.locked(tx, target, expectedRowVersion);
     if (!target.access.mayWithdraw(before)) throw notAllowed();
     if (!['draft', 'open', 'returned'].includes(before.status)) throw notOpen();
-    await this.dependencies.steps.write(tx, target, before.id, { status: 'withdrawn' });
+    await this.dependencies.steps.write(tx, target, before.id, {
+      status: 'withdrawn',
+      decisionNote: reason,
+      decisionNoteLang: before.lang,
+    });
     if (before.workflowInstanceId !== null) {
       await this.dependencies.engine.systemWithdraw(tx, {
         instanceId: before.workflowInstanceId,
         reasonCode: 'cancelled',
       });
     }
+    await this.unreplace(tx, target, before);
     return this.finish(tx, target, before, 'withdrawn', reason);
   }
 
@@ -211,7 +221,10 @@ export class DecisionLifecycle {
     { caller, projectId }: DecisionTarget,
     decision: Decision,
   ): Promise<void> {
-    const readers = decisionReaders(decision, await this.oversight(tx, projectId, decision));
+    const readers = decisionReaders(
+      decision,
+      await oversightOf(tx, this.dependencies.repository, projectId, decision),
+    );
     for (const [orgId, grantRole] of readers) {
       await this.dependencies.grants.grant(
         tx,
@@ -219,24 +232,6 @@ export class DecisionLifecycle {
         { recordType: DECISION_RECORD_TYPE, recordId: decision.id, orgId, grantRole },
       );
     }
-  }
-
-  private async oversight(
-    tx: TenantTransaction,
-    projectId: string,
-    { affectedOrgId }: Decision,
-  ): Promise<DecisionOversight> {
-    const { repository } = this.dependencies;
-    const overseers = await repository.companiesOfType(tx, projectId, OVERSIGHT_PARTY_TYPES);
-    const employers: string[] = [];
-    const mains = await repository.companiesOfType(tx, projectId, ['main_contractor']);
-    // In turn: a transaction has one connection.
-    for (const main of mains) {
-      const appointed = await repository.appointedSubcontractors(tx, projectId, main);
-      if (appointed.has(affectedOrgId)) employers.push(main);
-    }
-    const withoutLogin = await repository.companiesWithoutLogin(tx, projectId);
-    return { overseers, employers, withoutLogin };
   }
 
   /** The decision this one replaces says so from the moment this one is sent. */
@@ -254,6 +249,22 @@ export class DecisionLifecycle {
       supersededByDecisionId: decision.id,
     });
     await this.dependencies.steps.history(tx, target, old, 'superseded');
+  }
+
+  /** A withdrawn replacement replaces nothing: the decided one stands, and may be replaced. */
+  private async unreplace(
+    tx: TenantTransaction,
+    target: DecisionTarget,
+    withdrawn: Decision,
+  ): Promise<void> {
+    const { repository, decisions } = this.dependencies;
+    const oldId = withdrawn.supersedesDecisionId;
+    if (oldId === null) return;
+    await repository.lock(tx, oldId);
+    const old = await repository.findById(tx, oldId);
+    if (old?.supersededByDecisionId !== withdrawn.id) return;
+    await this.dependencies.steps.write(tx, target, oldId, { supersededByDecisionId: null });
+    await decisions.record(tx, target.caller, 'client_decision.replacement_withdrawn', old, old);
   }
 
   /** The history line, the audit entry and the log line of a step the asking company took. */

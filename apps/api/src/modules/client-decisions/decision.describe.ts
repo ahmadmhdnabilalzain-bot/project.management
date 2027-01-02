@@ -6,6 +6,8 @@ import type { SeatPrincipal } from '../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../platform/notifications/ports.js';
 import { seatReader } from '../platform/notifications/seat-reader.js';
 import { decisionAccess } from './decision.access.js';
+import { onSentPlace, sentPlace } from './decision.sent-place.js';
+import { asSentTo } from './decision.sent-version.js';
 
 const TYPE_LABELS = { en: 'Client decision', ar: 'قرار العميل' } as const;
 
@@ -28,28 +30,37 @@ export function describeDecisions(
         .select({
           decision: clientDecisions,
           locationPath: locationNodes.path,
+          sentLocationPath: sentPlace.path,
           projectName: projects.name,
         })
         .from(clientDecisions)
         .innerJoin(projects, eq(projects.id, clientDecisions.projectId))
         .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+        .leftJoin(sentPlace, onSentPlace)
         .where(
           and(eq(clientDecisions.projectId, projectId), inArray(clientDecisions.id, [...ids])),
         );
+      // The reader is shown what has gone to their company, as on the screen, and the right to
+      // read is decided on that.
       return rows
-        .filter((row) => access.mayView({ ...row.decision, locationPath: row.locationPath }))
-        .map((row) => {
-          const { decision } = row;
+        .map(({ decision, locationPath, sentLocationPath, projectName }) => ({
+          decision: asSentTo(
+            { ...decision, locationPath, sentLocationPath },
+            access.organisationId,
+          ),
+          projectName,
+        }))
+        .filter((row) => access.mayView(row.decision))
+        .map(({ decision, projectName }) => {
           const first = locale === 'ar' ? decision.titleAr : decision.titleEn;
           const presentation: RecordPresentation = {
             typeLabel: TYPE_LABELS[locale],
             reference: decision.ref ?? '',
-            projectName: row.projectName,
+            projectName,
             title: first ?? decision.titleEn ?? decision.titleAr ?? '',
             status: decision.status,
             dueDate: decision.dueOn,
-            // The screen of one decision comes with M17-5b; until then the project opens.
-            deepLink: `/projects/${projectId}`,
+            deepLink: `/projects/${projectId}/client-decisions/${decision.id}`,
           };
           return [decision.id, presentation] as const;
         });

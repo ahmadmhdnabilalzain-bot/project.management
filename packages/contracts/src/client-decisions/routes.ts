@@ -232,6 +232,17 @@ export const decisionUpdateListSchema = z.object({
 });
 export type DecisionUpdateList = z.infer<typeof decisionUpdateListSchema>;
 
+const decisionCompanySchema = z.object({ organisationId: z.uuid(), name: z.string() });
+
+/** The companies a request of the caller’s can name. */
+export const decisionPartiesSchema = z.object({
+  /** The owner’s side: the developer, or the project manager acting for it. */
+  addressees: z.array(decisionCompanySchema),
+  /** Whose work may be waiting: a contractor names itself or a company it appointed. */
+  affected: z.array(decisionCompanySchema),
+});
+export type DecisionParties = z.infer<typeof decisionPartiesSchema>;
+
 const flag = () => z.enum(['true', 'false']).optional();
 
 export const listDecisionsQuerySchema = z.strictObject({
@@ -386,3 +397,15 @@ export const removeDecisionFileRoute = removePart(
   'fileId',
   'Take a file off the decision.',
 );
+
+export const listDecisionPartiesRoute = defineRoute({
+  operationId: 'listClientDecisionParties',
+  method: 'get',
+  path: '/v1/projects/{projectId}/client-decision-parties',
+  summary: 'The companies a decision can be asked of, and said to affect.',
+  tags,
+  responses: {
+    200: { description: 'The companies', schema: decisionPartiesSchema },
+    403: forbidden,
+  },
+});

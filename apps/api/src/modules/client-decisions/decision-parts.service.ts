@@ -176,7 +176,13 @@ export class DecisionPartsService {
     fileId: string,
   ): Promise<DecisionWithParts & { readonly retired: readonly UncheckedObject[] }> {
     let retired: readonly UncheckedObject[] = [];
-    const result = await this.change(target, 'client_decision.file_removed', async (tx) => {
+    const result = await this.change(target, 'client_decision.file_removed', async (tx, before) => {
+      const files = await this.repository.files(tx, target.id);
+      const { attachmentId } = files.find((file) => file.id === fileId) ?? {};
+      // Removing closes the upload, and others go on reading it until the next send.
+      if (before.sentContent?.files.some((sent) => sent.attachmentId === attachmentId)) {
+        throw invalidField('A file that has gone to the client stays on the record.');
+      }
       const [removed] = await tx
         .delete(clientDecisionFiles)
         .where(

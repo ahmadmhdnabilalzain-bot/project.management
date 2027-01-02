@@ -31,7 +31,7 @@ export const REVISION_RECORD_TYPE = 'submittal_revision';
 const CHECK_POLL_MS = 4_000;
 
 /** Under the project's submittals, so that a change to one reads both again. */
-const filesKey = (scope: ProjectScope, projectId: string) =>
+export const filesKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals', 'files'] as const;
 
 /** The files of one revision. Each part of the page that shows them shares one answer. */

@@ -542,3 +542,26 @@ describe('a decision past its date', () => {
     expect(await idsOf('false')).toContain(late.id);
   });
 });
+
+describe('why a decision came back', () => {
+  it('is read on the decision, and is gone once it is sent again', async () => {
+    const { id } = await sent();
+    await stepped('developer', id, 'return', { comment: 'Show a darker stone.' });
+    expect(await read('manager', id)).toMatchObject({ decisionNote: 'Show a darker stone.' });
+
+    await stepped('manager', id, 'submit');
+
+    expect(await read('manager', id)).toMatchObject({ status: 'open', decisionNote: null });
+  });
+
+  it('is read after the request was withdrawn', async () => {
+    const { id } = await sent();
+
+    await stepped('manager', id, 'withdraw', { reason: 'The client chose on site.' });
+
+    expect(await read('developer', id)).toMatchObject({
+      status: 'withdrawn',
+      decisionNote: 'The client chose on site.',
+    });
+  });
+});

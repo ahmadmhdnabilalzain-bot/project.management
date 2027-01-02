@@ -4,7 +4,7 @@ import { addresseeNotOwnerSide, incomplete, optionsRequired } from './decision.e
 import type { Decision } from './decision.model.js';
 
 /** The parts that speak for the owner. */
-const OWNER_SIDE: ReadonlySet<string> = new Set(['developer', 'pmc']);
+export const OWNER_SIDE: ReadonlySet<string> = new Set(['developer', 'pmc']);
 
 export interface SubmitFacts {
   readonly decision: Decision;
