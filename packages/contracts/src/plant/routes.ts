@@ -111,3 +111,15 @@ export const rejectPlantCertificateRoute = defineRoute({
   tags,
   responses: { 200: asset, ...writeProblems },
 });
+
+export const PLANT_ROUTES = [
+  listPlantAssetsRoute,
+  getPlantAssetRoute,
+  createPlantAssetRoute,
+  updatePlantAssetRoute,
+  movePlantAssetRoute,
+  demobilisePlantAssetRoute,
+  createPlantCertificateRoute,
+  verifyPlantCertificateRoute,
+  rejectPlantCertificateRoute,
+] as const;

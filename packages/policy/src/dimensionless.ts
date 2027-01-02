@@ -76,6 +76,22 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
+  plant_asset: {
+    permissions: [
+      'plant:view',
+      'plant:create',
+      'plant:edit',
+      'plant:assign',
+      'plant_certificate:view',
+      'plant_certificate:create',
+      'plant_certificate:verify',
+    ],
+    reason: 'A machine serves every trade and moves between areas.',
+  },
+  plant_certificate: {
+    permissions: ['plant_certificate:view', 'plant_certificate:create', 'attachment:view'],
+    reason: "A machine's certificate belongs to no trade and no area.",
+  },
   closeout_item: {
     permissions: ['closeout:view', 'attachment:view'],
     reason: 'Every party reads the whole handover package, whatever trade or place it works in.',

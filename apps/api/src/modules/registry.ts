@@ -21,6 +21,7 @@ import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { TenderingModule } from './tendering/tendering.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
+import { PlantModule } from './plant/plant.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
@@ -68,6 +69,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'openapi', module: OpenApiModule },
   { id: 'org-chart', module: OrgChartModule },
   { id: 'payment-claims', module: PaymentClaimsModule },
+  { id: 'plant', module: PlantModule },
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },

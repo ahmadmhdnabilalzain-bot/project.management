@@ -83,8 +83,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   pdc
   period
   periodic_report
-  plant
-  plant_certificate
   plant_condition
   plant_hire
   plant_offhire

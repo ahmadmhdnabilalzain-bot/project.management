@@ -156,6 +156,12 @@ export const PRODUCT_MODULES = {
     resources: ['ipc'],
     recordTypes: ['payment_claim'],
   },
+  plant: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['plant', 'plant_certificate'],
+    recordTypes: ['plant_asset', 'plant_certificate'],
+  },
   progress: {
     kind: 'switchable',
     requires: [],

@@ -19,6 +19,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'Reading the files of an item: every party reads the whole package.',
   'modules/handover/handover.access.ts':
     'Only the two reads closeout:view and toc:view: the package belongs to every trade and place.',
+  'modules/plant/plant.access.ts': 'A machine serves every trade and moves between areas.',
+  'modules/plant/plant.attachments.ts': "A machine's certificate belongs to no trade and no area.",
   'modules/platform/org-chart/org-chart.resource.ts':
     'a seat on the organisation chart belongs to a company: no trade and no area',
   'modules/platform/responsibility/responsibility.resource.ts':
