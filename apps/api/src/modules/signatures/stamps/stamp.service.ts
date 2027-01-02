@@ -22,7 +22,7 @@ import {
   stampPurposeTaken,
   stampStateInvalid,
 } from './stamp.errors.js';
-import { checkStampImage, type StampImage } from './stamp-image.js';
+import { checkStampImage, type PreparedStampImage, type StampImage } from './stamp-image.js';
 import type { StampRepository, StampRow } from './stamp.repository.js';
 import { viewStamps } from './stamp.view.js';
 
@@ -74,9 +74,9 @@ export class StampService {
   }
 
   /** The image is checked and scanned before a transaction opens. */
-  readImage(actor: StampActor, base64: string): Promise<StampImage> {
+  readImage(actor: StampActor, prepared: PreparedStampImage): Promise<StampImage> {
     const owner = { tenantId: actor.tenantId, ownerId: actor.orgId };
-    return checkStampImage(base64, owner, this.deps.scanner);
+    return checkStampImage(prepared, owner, this.deps.scanner);
   }
 
   /** Runs in the caller's transaction, which an `Idempotency-Key` owns. */
@@ -85,7 +85,7 @@ export class StampService {
     actor: StampActor,
     input: CreateStamp,
     image: StampImage,
-  ): Promise<string> {
+  ): Promise<Stamp> {
     const owner = { tenantId: actor.tenantId, ownerOrgId: actor.orgId };
     const stampId = await this.deps.repository
       .insertStamp(tx, {
@@ -103,7 +103,7 @@ export class StampService {
       purpose: input.purpose,
       imageSha256: image.sha256,
     });
-    return stampId;
+    return this.view(tx, stampId);
   }
 
   addVersion(

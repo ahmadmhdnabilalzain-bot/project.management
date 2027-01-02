@@ -64,9 +64,11 @@ function devStackKeycloak(): string {
   return reference;
 }
 
-/** `&amp;` goes last, so that a text escaped twice is not read back twice. */
+const ENTITIES: Readonly<Record<string, string>> = { '&#x3d;': '=', '&#61;': '=', '&amp;': '&' };
+
+/** One pass, so that a text escaped twice is not read back twice. */
 const unescape = (text: string) =>
-  text.replaceAll('&#x3d;', '=').replaceAll('&#61;', '=').replaceAll('&amp;', '&');
+  text.replaceAll(/&(?:#x3d|#61|amp);/g, (entity) => ENTITIES[entity] ?? entity);
 
 /** What the provider answered: one of its pages, or the way back to the app. */
 /** One choice of the "try another way" page: its value, and the heading shown for it. */
@@ -280,8 +282,11 @@ export async function startClientRealm() {
     /** The people the provider has told the application to sign out, by subject. */
     loggedOut: (): readonly string[] => logouts.subjects,
     async stop() {
-      await container.stop();
-      logouts.close();
+      try {
+        await container.stop();
+      } finally {
+        logouts.close();
+      }
     },
   };
 }

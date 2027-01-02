@@ -1,9 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import type { Stamp } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EICAR_TEST_STRING } from '../src/modules/attachments/scan/local-signature-scanner.js';
-import { ObjectStorage } from '../src/platform/storage/index.js';
+import { ObjectStorage, ObjectStorageError } from '../src/platform/storage/index.js';
 import { InMemoryObjectStorage } from '../src/platform/storage/in-memory-object-storage.js';
 import {
   Browser,
@@ -236,6 +236,37 @@ describe('the life of a company stamp', () => {
     expect(ok(again, 201).id).toBe(made.id);
     refused(await who.admin.create(), 409, 'STAMP_PURPOSE_TAKEN');
     ok(await who.admin.create({ purpose: 'review' }), 201);
+  });
+
+  it('answers a repeat with the stamp as it was made, whatever was changed since', async () => {
+    const who = await company();
+    const key = randomUUID();
+    const made = await who.admin.create({}, key);
+    ok(
+      await who.admin.on(ok(made, 201), 'signatories', {
+        userId: who.otherAdmin.who.userId,
+        roleLabel: 'Document controller',
+      }),
+    );
+
+    const again = await who.admin.create({}, key);
+
+    expect(ok(again, 201)).toEqual(made.json());
+    expect(again.headers.etag).toBe(made.headers.etag);
+  });
+
+  it('asks to try again while the object store is away, and answers a repeat without it', async () => {
+    const who = await company();
+    const key = randomUUID();
+    const made = ok(await who.admin.create({}, key), 201);
+    const away = vi.spyOn(storage, 'put').mockRejectedValue(new ObjectStorageError('put'));
+    try {
+      refused(await who.admin.create({ purpose: 'review' }), 503, 'SERVICE_UNAVAILABLE');
+      expect(ok(await who.admin.create({}, key), 201).id).toBe(made.id);
+      expect(away).toHaveBeenCalledTimes(1);
+    } finally {
+      away.mockRestore();
+    }
   });
 
   it('refuses a change to a stamp that has moved on', async () => {

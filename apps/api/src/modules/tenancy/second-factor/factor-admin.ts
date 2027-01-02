@@ -3,15 +3,17 @@ export interface FactorAdmin {
   /** The issuer whose subjects this directory knows. */
   readonly issuer: string;
   /**
-   * Takes away every second factor of the subject and ends their sessions. Safe to run again.
-   * Waits for `beforeRemoving` before the first removal, so that the caller holds a durable note
-   * that a factor may be gone, whatever happens to the answer or to the process.
+   * Takes away second factors of the subject and ends their sessions. Safe to run again.
+   * Asks `chooseRemoval`, with the factors found now, which ones to remove, and removes only those.
+   * The caller keeps the first answer durably and gives it again, so that a later run never takes
+   * away a factor enrolled since, and knows that a factor may be gone whatever happens to the
+   * answer or to the process.
    * Throws an `EffectFailure` that says whether trying again can help.
    */
   resetSecondFactor(
     subject: string,
     signal: AbortSignal,
-    beforeRemoving: () => Promise<void>,
+    chooseRemoval: (found: readonly string[]) => Promise<readonly string[]>,
   ): Promise<void>;
 }
 
