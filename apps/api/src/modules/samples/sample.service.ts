@@ -22,6 +22,7 @@ import {
 import {
   badSampleReference,
   sampleClosed,
+  sampleDetailsMissing,
   sampleLogFull,
   sampleNotAllowed,
   sampleNotFound,
@@ -136,6 +137,7 @@ export class SampleService {
     await samples.lockSubmittal(tx, id);
     const submittal = await this.assertMayLog(tx, request, id);
     if (!TAKES_LOG.has(submittal.state)) throw sampleClosed();
+    if ((await samples.find(tx, submittal.revisionId)) === null) throw sampleDetailsMissing();
     if ((await samples.log(tx, submittal.revisionId)).length >= MAX_SAMPLE_LOG_ENTRIES) {
       throw sampleLogFull();
     }

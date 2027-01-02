@@ -502,6 +502,27 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
   'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
+  'sample_log_entries.description': { guardedBy: 'sampleLogEntryRequestSchema.description' },
+  'sample_log_entries.location': { guardedBy: 'sampleLogEntryRequestSchema.location' },
+  'sample_revision_details.boq_item_ref': { guardedBy: 'materialSampleFieldsSchema.boqItemRef' },
+  'sample_revision_details.category_code': {
+    notFreeText: 'a category code, limited by the pattern of the schema',
+  },
+  'sample_revision_details.colour_finish': { guardedBy: 'materialSampleFieldsSchema.colourFinish' },
+  'sample_revision_details.country_of_origin': {
+    notFreeText: 'two capital letters (CHECK constraint)',
+  },
+  'sample_revision_details.manufacturer': { guardedBy: 'materialSampleFieldsSchema.manufacturer' },
+  'sample_revision_details.material_name_ar': {
+    guardedBy: 'materialSampleFieldsSchema.materialNameAr',
+  },
+  'sample_revision_details.material_name_en': {
+    guardedBy: 'materialSampleFieldsSchema.materialNameEn',
+  },
+  'sample_revision_details.model_ref': { guardedBy: 'materialSampleFieldsSchema.model' },
+  'sample_revision_details.sample_kind': { notFreeText: 'CHECK list' },
+  'sample_revision_details.supplier_name': { guardedBy: 'materialSampleFieldsSchema.supplierName' },
+  'sample_revision_details.system_code': { notFreeText: 'CHECK list' },
 };
 
 /**
