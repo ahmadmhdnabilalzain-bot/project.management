@@ -9,6 +9,7 @@ import {
   type MeetingsWidget,
   type RegisterWidget,
   type RouteContract,
+  type VariationsWidget,
   type WorkListWidget,
 } from '@pm/contracts';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -68,6 +69,7 @@ export interface FakeDashboard {
       | BlockersWidget
       | ClaimStatusWidget
       | LatestMinutesWidget
+      | VariationsWidget
     >
   >;
   /** By operation id, or by widget id for one widget's data. */

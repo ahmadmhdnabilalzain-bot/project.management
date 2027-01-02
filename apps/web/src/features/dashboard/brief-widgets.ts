@@ -2,10 +2,12 @@ import { BlockersWidgetCard } from './blockers-widget-card';
 import { ClaimStatusWidgetCard } from './claim-status-widget-card';
 import { LatestMinutesWidgetCard } from './latest-minutes-widget-card';
 import { MeetingsWidgetCard } from './meetings-widget-card';
+import { VariationsWidgetCard } from './variations-widget-card';
 
 /** The cards that are a short list of records, by widget id. */
 const BRIEF_CARDS = {
   W14: ClaimStatusWidgetCard,
+  W15: VariationsWidgetCard,
   W22: MeetingsWidgetCard,
   W35: BlockersWidgetCard,
   W43: LatestMinutesWidgetCard,

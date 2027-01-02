@@ -5,7 +5,8 @@ import type { WidgetProvider, WidgetRequest } from './widget-provider.js';
 
 /**
  * A widget read with the caller's own seat, as the module's own screens read: one transaction, the
- * route's project and the principal's organisation, so that row security applies to every row.
+ * route's project, the principal's organisation and its participation, so that row security gives a
+ * card the same rows as the screen behind it.
  * Every source that reads tables goes through here, and only this file binds the scope for them.
  */
 export function scopedWidget(
@@ -20,7 +21,13 @@ export function scopedWidget(
     ...(admits === undefined ? {} : { admits }),
     read: (request) => {
       const { tenantId, orgId } = request.principal;
-      const scope = { tenantId, projectId: request.projectId, partyOrgId: orgId };
+      const { projectId, participantId } = request;
+      const scope = {
+        tenantId,
+        projectId,
+        partyOrgId: orgId,
+        ...(participantId === undefined ? {} : { participantId }),
+      };
       // Spread, so that a source may answer with a named shape: the catalogue's schema checks it.
       return database.withScope(scope, async (tx) => ({ ...(await read(tx, request)) }));
     },

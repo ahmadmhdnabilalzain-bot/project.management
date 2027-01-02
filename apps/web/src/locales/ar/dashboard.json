@@ -127,6 +127,26 @@
     "actions": "الإجراءات المفتوحة في هذا المحضر",
     "empty": "لا محاضر صادرة بعد"
   },
+  "variationsCard": {
+    "empty": "لا أوامر تغيير بعد",
+    "hasCost": "لها سعر",
+    "affects": "تؤثر على موعد الإنجاز",
+    "days_zero": "لا أيام مطالب بها",
+    "days_one": "يوم واحد مطالب به",
+    "days_two": "يومان مطالب بهما",
+    "days_few": "{{count}} أيام مطالب بها",
+    "days_many": "{{count}} يومًا مطالبًا به",
+    "days_other": "{{count}} يوم مطالب به",
+    "status": {
+      "notified": "تم الإشعار المبكر",
+      "proposal_submitted": "قُدّم العرض",
+      "under_assessment": "قيد التقييم",
+      "awaiting_owner": "بانتظار المالك",
+      "approved": "معتمدة",
+      "rejected": "مرفوضة",
+      "returned": "معادة"
+    }
+  },
   "blockersCard": {
     "neededBy": "مطلوب بحلول {{date}}",
     "holdsUp": "{{blocked}} معطَّلة بانتظار {{blocking}}",

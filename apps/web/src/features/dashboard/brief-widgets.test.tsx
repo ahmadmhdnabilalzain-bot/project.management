@@ -107,7 +107,25 @@ const latest = {
   hasMoreActions: false,
 };
 
+const variations = {
+  items: [
+    {
+      variationId: id(8),
+      reference: 'MT1-VO-0003',
+      titleEn: 'Relocate the substation',
+      titleAr: 'نقل محطة التوزيع',
+      status: 'awaiting_owner' as const,
+      daysClaimed: 14,
+      affectsCompletion: true,
+      hasCost: true,
+      link: `${AT}/variations/${id(8)}`,
+    },
+  ],
+  hasMore: false,
+};
+
 const TITLES = {
+  W15: 'Variations',
   W22: 'Meetings and actions',
   W35: 'Blocking issues',
   W14: 'Payment claim status',
@@ -120,6 +138,7 @@ const open = (
     W35: blockers,
     W14: claims,
     W43: latest,
+    W15: variations,
   },
   language: 'en' | 'ar' = 'en',
 ) =>
@@ -174,6 +193,20 @@ describe('the latest minutes card', () => {
 
     const card = await region(TITLES.W43);
     expect(await card.findByText('No issued minutes yet')).toBeVisible();
+  });
+});
+
+describe('the variations card', () => {
+  it('says the status and the days, that there is a price and never how much', async () => {
+    await open();
+
+    const card = await region(TITLES.W15);
+    expect(await card.findByText('Relocate the substation')).toBeVisible();
+    expect(card.getByText(/Awaiting the owner/)).toBeVisible();
+    expect(card.getByText(/14 days claimed · Affects completion · Has a price/)).toBeVisible();
+    expect(card.queryByText(/AED|\d,\d{3}/)).not.toBeInTheDocument();
+    // No screen for variations yet.
+    expect(card.queryByRole('link')).not.toBeInTheDocument();
   });
 });
 

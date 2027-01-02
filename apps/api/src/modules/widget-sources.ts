@@ -18,6 +18,7 @@ import { inspectionsWidget, ncrWidget } from './quality/index.js';
 import { claimStatusWidget } from './payment-claims/payment-claim.stats.js';
 import { meetingsWidget } from './site/meetings/meeting.stats.js';
 import { latestMinutesWidget } from './site/minutes/latest-minutes.stats.js';
+import { variationsWidget } from './variations/variation.stats.js';
 import { progressWidgetSources } from './progress/progress-widget-sources.js';
 
 /**
@@ -55,6 +56,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         meetingsWidget(database, systemClock),
         latestMinutesWidget(database, systemClock),
         claimStatusWidget(database, systemClock, policy),
+        variationsWidget(database, policy),
         blockersWidget(database, systemClock),
         inspectionsWidget(database, policy),
         ncrWidget(database, systemClock, policy),

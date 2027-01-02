@@ -11,7 +11,7 @@ import {
   PROJECT,
   TENANT,
   VARIATIONS,
-  WALLED,
+  WALLED_READERS,
   call,
   command,
   database,
@@ -51,7 +51,7 @@ describe('the price', () => {
     const before = await run(
       `select count(*)::int as n from audit_event where action = 'variation.price_refused'`,
     );
-    for (const name of WALLED) {
+    for (const name of WALLED_READERS) {
       const person = who[name];
       for (const url of [
         priceUrl(id),
@@ -70,7 +70,14 @@ describe('the price', () => {
       `select count(*)::int as n from audit_event where action = 'variation.price_refused'`,
     );
     const rows = [before.rows[0], after.rows[0]] as { n: number }[];
-    expect((rows[1]?.n ?? 0) - (rows[0]?.n ?? 0)).toBeGreaterThanOrEqual(WALLED.length * 3);
+    expect((rows[1]?.n ?? 0) - (rows[0]?.n ?? 0)).toBeGreaterThanOrEqual(WALLED_READERS.length * 3);
+    // Another contractor does not learn that there is a price to refuse.
+    for (const url of [priceUrl(id), priceUrl(id).replace('commercial', 'cost-entries')]) {
+      const response = await call(who.rival, 'GET', url);
+      expect(response.statusCode, response.body).toBe(404);
+    }
+    const write = await call(who.rival, 'PUT', priceUrl(id), { body: priceBody(1), version: 1 });
+    expect(write.statusCode, write.body).toBe(404);
   });
 
   it('is never entered by the client, and never through another contract’s address', async () => {

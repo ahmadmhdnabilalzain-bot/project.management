@@ -7,6 +7,8 @@ export interface WidgetRequest {
   /** The caller's seat on the project, as the policy sees it. */
   readonly principal: RequestPrincipal;
   readonly projectId: string;
+  /** The seat's participation on the project, which the row rules of a record may ask for. */
+  readonly participantId?: string;
   /** What the seat holds here, for a widget that shows a section only to some. */
   readonly permissions: ReadonlySet<Permission>;
   readonly params: WidgetParams;

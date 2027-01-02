@@ -1,3 +1,4 @@
+import { variationsWidgetSchema } from './oversight-widgets.js';
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
 
@@ -24,6 +25,7 @@ export const COMMERCIAL_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['variation:view'] },
     { module: 'variations', port: 'VariationsPort' },
     { en: 'Variations', ar: 'أوامر التغيير' },
+    { version: 2, schema: variationsWidgetSchema },
   ),
   widget(
     'W17',
