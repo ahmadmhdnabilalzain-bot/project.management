@@ -56,3 +56,12 @@ export function unreadFrame(
     onRetry: card.retry,
   };
 }
+
+/** What the frame says when there is nothing to list, which a failed refresh can put in doubt. */
+export function emptyFrame(
+  card: ReturnType<typeof useCardData>,
+  emptyTitle: string,
+): WidgetFrameProps {
+  const { title, retry: onRetry, failedRefresh } = card;
+  return { title, status: 'empty', emptyTitle, onRetry, ...failedRefresh };
+}
