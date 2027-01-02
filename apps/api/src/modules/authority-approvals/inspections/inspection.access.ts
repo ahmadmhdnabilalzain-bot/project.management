@@ -2,9 +2,14 @@
  * Who may do what on a visit (design §3.1 and §3.2, L-061). The main contractor requests it and
  * hosts it; every member of the project reads it.
  */
-import { decide, type Permission } from '@pm/policy';
+import { decide, PARTY_TYPE_CLASSES, type Permission } from '@pm/policy';
 import { type Caller, may, registerResource } from '../register/authority.access.js';
-import { nextStatus, type VisitCommand, type VisitStatus } from '../domain/inspection.js';
+import {
+  type ChainSituation,
+  nextStatus,
+  type VisitCommand,
+  type VisitStatus,
+} from '../domain/inspection.js';
 import type { ActionRow, VisitRow } from './inspection.repository.js';
 
 export const mayRequest = (caller: Caller): boolean =>
@@ -51,6 +56,24 @@ export const mayConfirm = (caller: Caller, action: ActionRow): boolean =>
 /** The next attempt is the chain's own host's: another main contractor follows none of it. */
 export const mayReinspect = (caller: Caller, visit: VisitRow): boolean =>
   isHost(caller, visit) && mayRequest(caller);
+
+/** A senior seat of the client side or of the host company of the installation. */
+export const mayNameHost = (caller: Caller): boolean =>
+  (caller.principal.hostTenant === true ||
+    PARTY_TYPE_CLASSES[caller.principal.partyTypeId ?? ''] === 'developer') &&
+  (may(caller, 'noc:approve') || may(caller, 'noc:accept'));
+
+/**
+ * The companies this caller may hand a chain to, once its host no longer takes part. The only
+ * main contractor takes it for itself; with more than one, the client side or the host names it.
+ */
+export function takeOverChoices(caller: Caller, chain: ChainSituation): readonly string[] {
+  if (chain.hostTakesPart) return [];
+  if (mayNameHost(caller)) return chain.mainContractors;
+  const [only, ...others] = chain.mainContractors;
+  const own = only === caller.principal.orgId && others.length === 0;
+  return own && mayRequest(caller) ? [caller.principal.orgId] : [];
+}
 
 /** What the screen may offer on a visit. The commands check the same rules again. */
 export function visitMay(caller: Caller, visit: VisitRow, isSource: boolean) {

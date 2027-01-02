@@ -16,6 +16,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import type { ChainSituation } from '../domain/inspection.js';
 import {
   attachments,
   authorityInspectionActions,
@@ -38,7 +39,15 @@ export type VisitChanges = Partial<Omit<VisitRow, 'id' | 'tenantId' | 'projectId
 export type ActionChanges = Partial<
   Pick<
     ActionRow,
-    'status' | 'doneAt' | 'doneBy' | 'doneUserIds' | 'closedAt' | 'closedBy' | 'workflowInstanceId'
+    | 'status'
+    | 'assignedOrgId'
+    | 'assignedUserId'
+    | 'doneAt'
+    | 'doneBy'
+    | 'doneUserIds'
+    | 'closedAt'
+    | 'closedBy'
+    | 'workflowInstanceId'
   >
 >;
 
@@ -302,6 +311,53 @@ export class AuthorityVisitRepository {
       .from(t)
       .where(and(eq(t.projectId, projectId), eq(t.id, id), eq(t.evidenceKind, 'inspection')));
     return rows.length > 0;
+  }
+
+  /** Whether a company still has a seat on the project, suspended or not. */
+  private async takesPart(
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          ne(participants.status, 'removed'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  private async mainContractors(tx: TenantTransaction, projectId: string): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ orgId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.partyType, 'main_contractor'),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.orgId);
+  }
+
+  /** Who takes part in a chain of visits today: its host, and who could stand in. */
+  async situationOf(
+    tx: TenantTransaction,
+    projectId: string,
+    hostOrgId: string,
+  ): Promise<ChainSituation> {
+    return {
+      hostTakesPart: await this.takesPart(tx, projectId, hostOrgId),
+      mainContractors: await this.mainContractors(tx, projectId),
+    };
   }
 
   async isOnProject(
