@@ -31,6 +31,8 @@ import { DeviationService } from './deviation/deviation.service.js';
 import { deviationRegistration } from './deviation/deviation.registration.js';
 import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
 import { DeviationWorkflow } from './deviation/deviation.workflow.js';
+import { SubcontractVariationController } from './subcontract/subcontract.controller.js';
+import { SubcontractVariationService } from './subcontract/subcontract.service.js';
 import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SigningModule } from '../signatures/signing.module.js';
@@ -58,6 +60,7 @@ import { variationSigningSource } from './variation.signing.js';
     DeviationController,
     DeviationCostController,
     EotController,
+    SubcontractVariationController,
   ],
   providers: [
     VariationPriceStore,
@@ -240,6 +243,12 @@ import { variationSigningSource } from './variation.signing.js';
         records: VariationRecords,
         assessment: DeviationAssessmentService,
       ) => new DeviationCostService({ decisions, records, assessment }),
+    },
+    {
+      provide: SubcontractVariationService,
+      inject: [VariationDecisions, VariationRecords],
+      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
+        new SubcontractVariationService({ decisions, records }),
     },
     {
       provide: VariationReads,

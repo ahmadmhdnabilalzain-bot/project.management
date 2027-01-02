@@ -166,6 +166,16 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'EotController.link': 'EotService.linkVariation: eot_claim:edit, and the company that raised it.',
   'EotController.submit': 'EotService.submit: eot_claim:submit, and the company that raised it.',
   'EotController.withdraw': 'EotService.withdraw: eot_claim:edit, and the company that raised it.',
+  'SubcontractVariationController.list':
+    'SubcontractVariationService.list: variation:view; 404 unless a party of the subcontract.',
+  'SubcontractVariationController.get':
+    'SubcontractVariationService.get: variation:view; 404 unless a party of the subcontract.',
+  'SubcontractVariationController.create':
+    'SubcontractVariationService.create: variation:create, and the employer of the subcontract.',
+  'SubcontractVariationController.edit':
+    'SubcontractVariationService.edit: variation:edit, and the employer that raised it.',
+  'SubcontractVariationController.withdraw':
+    'SubcontractVariationService.withdraw: variation:edit, and the employer that raised it.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
   'CloseoutItemController.create':

@@ -57,6 +57,14 @@ export const contractKindNotSupported = () =>
     422,
     'A variation is raised under a main contract.',
   );
+export const notASubcontract = () =>
+  refuse(
+    VARIATION_PROBLEM_CODES.variationContractKindNotSupported,
+    422,
+    'This is recorded under a subcontract.',
+  );
+export const titleNeeded = () =>
+  refuse(PROBLEM_CODES.validationFailed, 422, 'Give a title in English or in Arabic.');
 /**
  * `ownerApprovalAlways: false` will let the consultant sign an approval within the authority the
  * employer delegates, on the employer's rule and without the amount in any answer. A variation

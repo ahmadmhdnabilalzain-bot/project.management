@@ -279,6 +279,7 @@ export {
   eotClaim,
   eotClaimVariationLink,
 } from '../../../modules/variations/eot/persistence/schema.js';
+export { subcontractVariation } from '../../../modules/variations/subcontract/persistence/schema.js';
 export {
   deviation,
   deviationCommercial,

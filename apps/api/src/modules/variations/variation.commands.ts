@@ -1,6 +1,7 @@
 /**
  * The `POST` routes, at most once per key (conventions section 4), in one participant-scoped
- * transaction. A stored answer is a register row, which holds no amount.
+ * transaction. A stored answer holds nothing private: a register row has no amount, and a route
+ * whose record is private keeps its identifier and reads it again.
  */
 import type { Permission } from '@pm/policy';
 import { formatRowVersionEtag } from '../../platform/concurrency/index.js';

@@ -11,4 +11,5 @@ export const tableClasses: AreaTableClasses = {
   deviations: 'WSH',
   deviation_commercial: 'CON',
   deviation_owner_rules: 'WSH',
+  subcontract_variations: 'CON',
 };
