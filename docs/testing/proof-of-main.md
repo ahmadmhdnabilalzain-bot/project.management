@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 27 of the 174 slices of release 1.**
+**Proven: 28 of the 174 slices of release 1.**
 
-**Rows:** 29 passed, 0 failed, 33 not proven.
+**Rows:** 30 passed, 0 failed, 32 not proven.
 
 ## How the product is run
 
@@ -52,7 +52,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` | - |
 | P-NTF1 | The submittal story puts notices on the right people; the bell shows the unread count, mark one and mark all lower it; another person marking a notice gets not found; client and outsider have none; English and Arabic | passed | `2b20d87c` | yes |
 | P-NTF2 | My work shows what waits, what is coming up with its date, and opens the record; English and Arabic at 390. Submittals are the only source seen in it; other modules are covered in their own rows | passed | `2b20d87c` | yes |
-| P-DOC1 | The stamped file and the review sheet are made by the renderer and open. Left: PDF/A check of the two files | not proven | `6c61d5f` | - |
+| P-DOC1 | Stamped files and review sheets are made by the renderer and open. veraPDF on the downloaded files: both review sheets pass PDF/A-2u. The two stamped files claim no PDF/A and fail 1b, as the overlay's README says (the contractor's source usually is not PDF/A) | passed | 2b20d87c | yes |
 | P-GRT | Grant service and architecture tests pass; the walk reads records through grants (submittals, claims, meetings) | not proven | `6c61d5f` | - |
 | P-CON | Client's finance role writes a main contract and a consultancy, the contractor's project manager a subcontract. Over the register and every record, EN at 1440 and AR at 390: client sees its two sums, contractor project manager and quantity surveyor their two, consultant, document controller and site engineer none, a company not on the project finds nothing. The value route answers the same parties and refuses the others (403). The completion date, set by the client, is read by all six; contractor and site engineer are refused. Parties show as set at creation; adding or removing one afterwards not tried | passed | 2b20d87c | yes |
 | P-PTY | The host's administrator creates consultant, contractor and subcontractor and appoints them on a fresh installation. A second appointment of the same kind and an unknown party type are refused; contractor, consultant, client and site people may neither create nor appoint. Removing a participant not tried | passed | 2b20d87c | yes |
