@@ -136,5 +136,8 @@ join of step 3.
   names the file, before a transmittal is written.
 - **Nothing changes under the reader.** Each file is read again and checked against the hash written
   in the transmittal. A file that no longer matches fails the pack.
-- **Limits.** The files of one pack are read into memory together: their total is limited to the
-  largest file the compositor handles. Annotations on a page stay; bookmarks do not.
+- **Refused by name.** A file that is protected (even one that only restricts use) or that cannot
+  be read in full refuses the pack, and the refusal names the file.
+- **Limits.** The files of one pack are read into memory together, so the join takes a limit on their
+  total size, a limit on pages, and the memory and time limits of qpdf. The job sets the numbers.
+  Annotations on a page stay; bookmarks do not.

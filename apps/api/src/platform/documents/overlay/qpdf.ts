@@ -4,7 +4,7 @@
  * Everything after works on that rewrite.
  */
 import { spawn } from 'node:child_process';
-import { lstat, open, readFile, writeFile } from 'node:fs/promises';
+import { lstat, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { confined } from '../../process/confine.js';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
@@ -97,7 +97,7 @@ function run(
 }
 
 /** One run of qpdf in `folder`, with the limits; returns only when nothing was left out. */
-async function qpdf(
+export async function qpdf(
   folder: string,
   args: string[],
   options: QpdfOptions,
@@ -134,7 +134,7 @@ async function qpdf(
   }
 }
 
-async function assertPlainFile(path: string): Promise<void> {
+export async function assertPlainFile(path: string): Promise<void> {
   const found = await lstat(path).catch((cause: unknown) => {
     throw new OverlayError('FAILED', { cause });
   });
@@ -180,29 +180,5 @@ export async function withRewrite<Result>(
       upload: join(folder, 'in.pdf'),
       xref: join(folder, 'xref.txt'),
     });
-  });
-}
-
-/**
- * One PDF with the pages of `parts`, in their order: pages only, so bookmarks and other things of a
- * whole document are left behind. A part that qpdf cannot read in full fails the join. The parts are
- * our own documents and copies, never an upload as it came; their sizes are the caller's to bound.
- */
-export async function joinPdfs(
-  parts: readonly Uint8Array[],
-  options: QpdfOptions,
-): Promise<Uint8Array> {
-  if (parts.length === 0) throw new Error('A PDF is joined from at least one part.');
-  options.signal?.throwIfAborted();
-  return withFolder(async (folder) => {
-    const names = parts.map((_, index) => `part-${String(index)}.pdf`);
-    for (const [index, part] of parts.entries()) {
-      await writeFile(join(folder, `part-${String(index)}.pdf`), part);
-    }
-    const args = ['--suppress-recovery', '--deterministic-id', '--empty', '--pages', ...names];
-    await qpdf(folder, [...args, '--', 'joined.pdf'], options);
-    const joined = join(folder, 'joined.pdf');
-    await assertPlainFile(joined);
-    return readFile(joined);
   });
 }
