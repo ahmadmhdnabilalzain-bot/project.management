@@ -6,7 +6,7 @@ import { EVENT_ERROR_CODES, EventError } from '../errors.js';
  * scoped) is the one that restricts who may consume: its records are visible only to
  * the parties of one contract (ADR-0005 Amendment 4, rule R9).
  */
-export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
+export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'MBR';
 
 /**
  * What a consumer declares about contract-scoped (CON) events.
@@ -39,12 +39,22 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // Tenant-wide reference data: ids of a matrix row, no project.
   'compliance.requirement_changed.v1': 'TEN',
   'baseline_programme.locked.v1': 'WSH',
+  'progress_alert.cleared.v1': 'WSH',
+  'progress_alert.raised.v1': 'WSH',
+  'progress_alert_run.recorded.v1': 'WSH',
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',
+  'authority_requirement.removed_from_gate.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
+  'ncr.issued.v1': 'WSH',
+  'ncr.closed.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  // A conversation's rows are read by its members only: ids only.
+  'chat.message_posted.v1': 'MBR',
+  // A variation of the register moved: an id and a status, never an amount.
+  'variation.changed.v1': 'WSH',
   // Meetings are reached by record grants.
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
@@ -53,6 +63,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'rfi.changed.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
+  'document.text_requested.v1': 'GRT',
+  'document.ocr_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
@@ -62,6 +74,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',
+  // Private to the company of the person who asked: the job acts as it.
+  'document.export_requested.v1': 'PRV',
   // Private to the company that sends: the job acts as it.
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.

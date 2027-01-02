@@ -1,11 +1,13 @@
 /** What a submit asks of the register and of the file jobs, beyond the draft's own fields. */
 import { DOCUMENT_CONTROL_PROBLEM_CODES } from '@pm/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import { grtAttachments } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   type CanonicalCopyReadiness,
   canonicalCopyReadiness,
 } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
+import { DXF_CONTENT_TYPE } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { pointsUnanswered } from '../closeout/closeout.errors.js';
 import { loadPoints, unansweredOf } from '../closeout/closeout.points.js';
@@ -54,6 +56,39 @@ export async function assertCopiesMade(
 ): Promise<void> {
   const refusal = copiesRefusal(await canonicalCopyReadiness(tx, attachmentIds));
   if (refusal !== undefined) throw refusal;
+}
+
+/**
+ * A drawing sent as DXF is read through the PDF made of it; other companies never take the CAD
+ * file. One no PDF was asked of (an installation without the converter) is therefore not sent.
+ */
+export async function assertDrawingConverted(
+  tx: TenantTransaction,
+  draft: Submittal,
+): Promise<void> {
+  const unconverted = draft.files.filter(
+    (file) => file.role === 'primary' && file.drawing === undefined,
+  );
+  if (unconverted.length === 0) return;
+  const [cad] = await tx
+    .select({ id: grtAttachments.id })
+    .from(grtAttachments)
+    .where(
+      and(
+        inArray(
+          grtAttachments.id,
+          unconverted.map((file) => file.attachmentId),
+        ),
+        eq(grtAttachments.declaredContentType, DXF_CONTENT_TYPE),
+        ne(grtAttachments.status, 'deleted'),
+        ne(grtAttachments.status, 'rejected'),
+      ),
+    );
+  if (cad === undefined) return;
+  const message = 'No PDF was made of the DXF drawing.';
+  throw new DomainError(DOCUMENT_CONTROL_PROBLEM_CODES.submittalDrawingNotConverted, 422, message, {
+    fieldErrors: [{ path: `files.${cad.id}`, message }],
+  });
 }
 
 const asRegistered = (number: string | null) => (number ?? '').trim().toUpperCase();

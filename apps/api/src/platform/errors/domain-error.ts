@@ -1,4 +1,5 @@
 import type {
+  AuthorityProblemCode,
   ContractProblemCode,
   PaymentClaimProblemCode,
   DocumentControlProblemCode,
@@ -7,6 +8,7 @@ import type {
   ProblemFieldError,
   ProblemParams,
   QualityProblemCode,
+  VariationProblemCode,
 } from '@pm/contracts';
 
 /** Every code a `DomainError` can carry. `map-exception.ts` must title each one. */
@@ -16,6 +18,8 @@ export type DomainProblemCode =
   | DocumentControlProblemCode
   | QualityProblemCode
   | PaymentClaimProblemCode
+  | VariationProblemCode
+  | AuthorityProblemCode
   | HandoverProblemCode;
 
 /**
