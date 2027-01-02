@@ -5,8 +5,8 @@ import type { ActorContext } from '../domain/actor-context.js';
 import { CompanyRoleRepository } from '../repositories/company-role.repository.js';
 
 /**
- * A person who leaves takes no staff role with them (RULINGS 29): the roles go in the same
- * transaction as the person, each with its audit entry.
+ * Roles leave with the person, in the same transaction, each with its audit entry: a removed
+ * person keeps no staff role (RULINGS 29), and an ended membership keeps no role at all.
  */
 @Injectable()
 export class StaffRoleRemoval {
@@ -21,13 +21,13 @@ export class StaffRoleRemoval {
   }
 
   /** Before one membership ends, which the database refuses while it holds a staff role. */
-  async removeOfMembership(
+  async removeAllOfMembership(
     tx: TenantTransaction,
     context: ActorContext,
     membershipId: string,
     userId: string,
   ): Promise<void> {
-    const removed = await this.repository.deleteStaffRolesOfMembership(
+    const removed = await this.repository.deleteRolesOfMembership(
       tx,
       membershipId,
       context.actorUserId,
