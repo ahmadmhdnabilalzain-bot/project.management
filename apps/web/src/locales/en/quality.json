@@ -45,6 +45,7 @@
     "inspectorSays": "Inspector:",
     "naReason": "Why it does not apply",
     "comment": "Comment",
+    "failReason": "Why it failed",
     "saveAnswers": "Save answers",
     "recordResult": "Record the result",
     "result": "Result",

@@ -184,6 +184,11 @@ export class InspectionService {
           { path: `items.${String(index)}.naReason`, message: 'Say why it does not apply.' },
         ]);
       }
+      if (!asRequester && answer.answer === 'no' && !answer.comment) {
+        throw new RequestValidationError([
+          { path: `items.${String(index)}.comment`, message: 'Say why it failed.' },
+        ]);
+      }
       this.deps.moneyGuard.checkAll({ naReason: answer.naReason, comment: answer.comment });
       await this.deps.repository.updateItem(
         tx,

@@ -58,7 +58,10 @@ export function ChecklistCard({
       return [{ item, draft }];
     });
     if (answered.length === 0) return;
-    if (answered.some(({ draft }) => draft.answer === 'na' && draft.naReason.trim() === '')) return;
+    const isUnexplained = ({ answer, naReason, comment }: Draft) =>
+      (answer === 'na' && naReason.trim() === '') ||
+      (isInspector && answer === 'no' && comment.trim() === '');
+    if (answered.some(({ draft }) => isUnexplained(draft))) return;
     onSave(
       answered.map(({ item, draft }) => ({
         itemKey: item.itemKey,
@@ -80,6 +83,8 @@ export function ChecklistCard({
             const change = (next: Partial<Draft>) => {
               setChanges((now) => ({ ...now, [item.itemKey]: { ...draft, ...next } }));
             };
+            // A failed line of the inspection says why; the contractor's own answer needs no word.
+            const needsWhy = isInspector && draft.answer === 'no';
             const question = i18n.resolvedLanguage === 'ar' ? item.textAr : item.textEn;
             return (
               <li key={item.itemKey} className="border-b border-divider py-3 last:border-b-0">
@@ -141,8 +146,13 @@ export function ChecklistCard({
                 {canAnswer && isInspector && (
                   <TextField
                     className="mt-2"
-                    label={t('inspection.comment')}
+                    label={t(needsWhy ? 'inspection.failReason' : 'inspection.comment')}
                     value={draft.comment}
+                    error={
+                      isTried && needsWhy && draft.comment.trim() === ''
+                        ? t('inspection.required')
+                        : undefined
+                    }
                     onChange={(event) => {
                       change({ comment: event.target.value });
                     }}

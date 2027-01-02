@@ -278,6 +278,20 @@ describe('a work inspection, from draft to result', () => {
     expect((await read(engineer, id)).status).toBe('cancelled');
   });
 
+  it('takes a failed line from the inspector only with a comment that says why', async () => {
+    const id = await scheduled();
+    const failed = { itemKey: 'area_ready', answer: 'no' };
+
+    const refused = await act(inspector, id, '/checklist', { items: [failed] }, 'PUT');
+    expect(refused.statusCode, refused.body).toBe(400);
+    expect(refused.json<{ errors: { path: string }[] }>().errors[0]?.path).toBe('items.0.comment');
+
+    const said = { ...failed, comment: 'Formwork still open.' };
+    await ok(act(inspector, id, '/checklist', { items: [said] }, 'PUT'));
+    // The contractor's own "no" has no place for a word, so none is asked.
+    await ok(act(engineer, await draft(), '/checklist', { items: [failed] }, 'PUT'));
+  });
+
   it('tells each caller what they may do, and says why a request came back', async () => {
     const choicesOf = async (person: Person) =>
       inspectionChoicesSchema
