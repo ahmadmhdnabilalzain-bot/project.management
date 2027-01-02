@@ -1,6 +1,12 @@
 import { certifiedChanges, claimedChanges, type WeekValue } from '@pm/progress';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { type LeafKey, SeriesRepository, type StoredLeafSeries } from './series.repository.js';
+import {
+  type LeafChanges,
+  type LeafKey,
+  type LeafLedger,
+  SeriesRepository,
+  type StoredLeafSeries,
+} from './series.repository.js';
 
 export interface LeafRebuild {
   /** `built`: there was no row. `changed`: the row differed from the ledger and was rewritten. */
@@ -12,6 +18,12 @@ export interface LeafRebuild {
 const same = (left: readonly WeekValue[], right: readonly WeekValue[]): boolean =>
   left.length === right.length &&
   left.every((a, i) => a.weekEnding === right[i]?.weekEnding && a.ppm === right[i].ppm);
+
+/** What the series of a leaf is, from its ledger. */
+export const changesOf = (ledger: LeafLedger): LeafChanges => ({
+  claimed: claimedChanges(ledger.claims),
+  certified: certifiedChanges(ledger.decisions),
+});
 
 /**
  * Rewrites the series of one leaf from its ledger. It reads the whole ledger of the leaf, so it is
@@ -26,10 +38,7 @@ export async function rebuildLeaf(
   await repository.lock(tx, key.wbsNodeId);
   const ledger = await repository.ledger(tx, key);
   const previous = await repository.leaf(tx, key);
-  const next = {
-    claimed: claimedChanges(ledger.claims),
-    certified: certifiedChanges(ledger.decisions),
-  };
+  const next = changesOf(ledger);
   const base = { previous, newestAt: ledger.newestAt };
   if (
     previous !== null &&

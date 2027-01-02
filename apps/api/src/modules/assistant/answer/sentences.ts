@@ -1,5 +1,5 @@
 /** Every sentence the assistant can say by itself. The model chooses, our code writes. */
-import type { Bilingual } from '../tools/tool.js';
+import type { Bilingual } from '../../../platform/assistant-tools/tool.js';
 
 export const DECLINES = [
   'read_only',
@@ -43,9 +43,9 @@ export const withheldNotice = (count: number): Bilingual => ({
   ar: `سجلات تتجاوز حد التصنيف للذكاء الاصطناعي ولم تُستخدم: ${count}. يمكنك فتحها في التطبيق.`,
 });
 
-export const truncatedNotice = (shown: number, total: number): Bilingual => ({
-  en: `Only ${shown} of ${total} were looked at. Ask a narrower question for the others.`,
-  ar: `اطُّلع على ${shown} من أصل ${total} فقط. اطرح سؤالاً أضيق للاطلاع على الباقي.`,
+export const truncatedNotice = (shown: number): Bilingual => ({
+  en: `Only ${shown} were looked at, and there are more. Ask a narrower question for the others.`,
+  ar: `اطُّلع على ${shown} فقط وهناك المزيد. اطرح سؤالاً أضيق للاطلاع على الباقي.`,
 });
 
 /** The dates and times of an answer are the site's. */
