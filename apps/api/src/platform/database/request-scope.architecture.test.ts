@@ -321,6 +321,9 @@ const WITH_SCOPE_CALLERS = [
   // The content port of decisions, in the reader's own scope (ADR-0015 D3).
   'modules/client-decisions/decision.describe.ts',
   'modules/client-decisions/decision.service.ts',
+  // A company that joined is granted the sent decisions: each is passed on in the scope of the
+  // company that raised it, both companies read from the participant rows, nothing from a request.
+  'modules/client-decisions/readers-on-activation.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -502,6 +505,9 @@ const PARTY_BINDING_FILES = [
   // the request; the files bind the company the attachment layer took from the principal.
   'modules/client-decisions/decision.attachments.ts',
   'modules/client-decisions/decision.service.ts',
+  // A company that joined is granted the sent decisions: each is passed on in the scope of the
+  // company that raised it, both companies read from the participant rows, nothing from a request.
+  'modules/client-decisions/readers-on-activation.consumer.ts',
 ];
 
 /**

@@ -8,6 +8,10 @@ export interface Decision extends DecisionRow {
   readonly affectedOrgName: string;
   readonly addressedOrgName: string;
   readonly locationPath: string | null;
+  /** Where the location of the version last sent stands in the tree today. */
+  readonly sentLocationPath: string | null;
+  /** Set when the fields are those last sent, not those the record holds now. */
+  readonly readsSentVersion?: boolean;
 }
 
 export interface DecisionCaller {
