@@ -1,12 +1,13 @@
 /** The statements of the deviation register and its cost rows. */
-import type { DeviationCostInput, DeviationListQuery } from '@pm/contracts';
-import { and, asc, eq, gt, or, sql, type SQL } from 'drizzle-orm';
+import type { DeviationCostInput, DeviationListQuery, DeviationStatus } from '@pm/contracts';
+import { and, asc, eq, gt, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import {
   exactInstant,
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ContractCaller } from '../../contracts/index.js';
+import { statusesShownAs } from './domain/sight.js';
 import { deviation, deviationCommercial } from './persistence/schema.js';
 
 export type StoredDeviation = typeof deviation.$inferSelect;
@@ -29,19 +30,40 @@ export type DeviationFilter = Pick<
   'status' | 'sourceKind' | 'severity' | 'category' | 'hasCost'
 >;
 
+/** The filters match what is shown, so that they tell an outsider no more than the record. */
+function statusIs(status: DeviationStatus, whole: readonly string[] | undefined): SQL | undefined {
+  if (whole === undefined) return eq(deviation.status, status);
+  return or(
+    and(inArray(deviation.contractId, [...whole]), eq(deviation.status, status)),
+    and(
+      notInArray(deviation.contractId, [...whole]),
+      inArray(deviation.status, [...statusesShownAs(status)]),
+    ),
+  );
+}
+
+function costIs(hasCost: boolean, whole: readonly string[] | undefined): SQL | undefined {
+  if (whole === undefined) return eq(deviation.hasCost, hasCost);
+  return hasCost
+    ? and(inArray(deviation.contractId, [...whole]), eq(deviation.hasCost, true))
+    : or(notInArray(deviation.contractId, [...whole]), eq(deviation.hasCost, false));
+}
+
 /** Oldest first. Microseconds are kept: a rounded position would repeat rows. */
 export function listDeviationRows(
   tx: TenantTransaction,
   filter: DeviationFilter,
   after: InstantPosition | undefined,
   limit: number,
+  /** The contracts whose findings the caller is shown whole; all of them when not given. */
+  whole?: readonly string[],
 ): Promise<{ readonly row: StoredDeviation; readonly position: string }[]> {
   const conditions: (SQL | undefined)[] = [
-    filter.status === undefined ? undefined : eq(deviation.status, filter.status),
+    filter.status === undefined ? undefined : statusIs(filter.status, whole),
     filter.sourceKind === undefined ? undefined : eq(deviation.sourceKind, filter.sourceKind),
     filter.severity === undefined ? undefined : eq(deviation.severity, filter.severity),
     filter.category === undefined ? undefined : eq(deviation.category, filter.category),
-    filter.hasCost === undefined ? undefined : eq(deviation.hasCost, filter.hasCost),
+    filter.hasCost === undefined ? undefined : costIs(filter.hasCost, whole),
     after === undefined
       ? undefined
       : or(

@@ -14,7 +14,12 @@ import type { Permission } from '@pm/policy';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
-import { contractParties, getContract, type ContractCaller } from '../../contracts/index.js';
+import {
+  contractParties,
+  contractsOfParticipant,
+  getContract,
+  type ContractCaller,
+} from '../../contracts/index.js';
 import type { VariationDecisions } from '../variation.decisions.js';
 import {
   contractKindNotSupported,
@@ -65,11 +70,12 @@ export class DeviationService {
   ): Promise<DeviationPage> {
     await this.deps.decisions.require(tx, caller, 'deviation:view');
     // One row more than the page says whether another page exists.
-    const rows = await repository.listDeviationRows(tx, filter, after, limit + 1);
+    const whole = await this.wholeFor(tx, caller);
+    const rows = await repository.listDeviationRows(tx, filter, after, limit + 1, whole);
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
     return {
-      items: shown.map(({ row }) => toDeviation(row)),
+      items: shown.map(({ row }) => toDeviation(row, seesWhole(whole, row))),
       next:
         rows.length > limit && last !== undefined ? { at: last.position, id: last.row.id } : null,
     };
@@ -79,7 +85,7 @@ export class DeviationService {
     await this.deps.decisions.require(tx, caller, 'deviation:view');
     const row = await repository.findDeviation(tx, id);
     if (row === undefined) throw deviationNotFound();
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   async create(
@@ -108,7 +114,7 @@ export class DeviationService {
       createdBy: principal.userId,
     });
     await this.deps.records.note(tx, caller, 'deviation.raised', row.id);
-    return this.detail(caller, row);
+    return this.detail(tx, caller, row);
   }
 
   async edit(
@@ -128,7 +134,7 @@ export class DeviationService {
     );
     const stored = await repository.updateDeviation(tx, id, given);
     await this.deps.records.note(tx, caller, 'deviation.updated', id);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   withdraw(
@@ -164,7 +170,7 @@ export class DeviationService {
     const status = action === 'withdraw' ? 'withdrawn' : 'superseded';
     const stored = await repository.updateDeviation(tx, id, { status, endReason: reason });
     await this.deps.records.note(tx, caller, `deviation.${status}`, id);
-    return this.detail(caller, stored);
+    return this.detail(tx, caller, stored);
   }
 
   /** `404` unless visible, `403` unless the role and the company allow the step. */
@@ -231,7 +237,26 @@ export class DeviationService {
     });
   }
 
-  private detail(caller: ContractCaller, row: StoredDeviation): DeviationDetail {
+  /**
+   * The contracts whose findings the caller is shown whole: all (`undefined`) for the client side
+   * and the consultants, and for anyone else those it is a party of.
+   */
+  private async wholeFor(
+    tx: TenantTransaction,
+    { principal, participantId }: ContractCaller,
+  ): Promise<readonly string[] | undefined> {
+    if (principal.partyType === 'developer' || principal.partyType === 'consultant') {
+      return undefined;
+    }
+    return contractsOfParticipant(tx, participantId);
+  }
+
+  private async detail(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+    row: StoredDeviation,
+  ): Promise<DeviationDetail> {
+    const whole = seesWhole(await this.wholeFor(tx, caller), row);
     const allowed = deviationActionsOf(row.status as Deviation['status']);
     return toDeviationDetail(
       row,
@@ -241,6 +266,10 @@ export class DeviationService {
           this.mayTake(caller, row, action) &&
           this.deps.decisions.may(caller, PERMISSION_OF[action]),
       ),
+      whole,
     );
   }
 }
+
+const seesWhole = (whole: readonly string[] | undefined, row: StoredDeviation): boolean =>
+  whole === undefined || whole.includes(row.contractId);

@@ -1,8 +1,11 @@
 /** The wire form of a register row. It has no field that could hold an amount. */
 import type { Deviation, DeviationDetail, DeviationRegisterAction } from '@pm/contracts';
 import type { StoredDeviation } from './deviation.repository.js';
+import { statusShownOutside } from './domain/sight.js';
 
-export function toDeviation(row: StoredDeviation): Deviation {
+/** `whole` is false for a company that reads the finding only because it raised it. */
+export function toDeviation(row: StoredDeviation, whole: boolean): Deviation {
+  const status = row.status as Deviation['status'];
   return {
     id: row.id,
     contractId: row.contractId,
@@ -12,10 +15,10 @@ export function toDeviation(row: StoredDeviation): Deviation {
     titleAr: row.titleAr,
     category: row.category as Deviation['category'],
     severity: row.severity as Deviation['severity'],
-    status: row.status as Deviation['status'],
-    hasCost: row.hasCost,
+    status: whole ? status : statusShownOutside(status),
+    hasCost: whole && row.hasCost,
     affectsAuthorityApproval: row.affectsAuthorityApproval,
-    ownerApprovalRequired: row.ownerApprovalRequired,
+    ownerApprovalRequired: whole ? row.ownerApprovalRequired : null,
     specSectionRef: row.specSectionRef,
     disciplineCode: row.disciplineCode,
     locationNodeId: row.locationNodeId,
@@ -28,9 +31,10 @@ export function toDeviation(row: StoredDeviation): Deviation {
 export function toDeviationDetail(
   row: StoredDeviation,
   actions: readonly DeviationRegisterAction[],
+  whole: boolean,
 ): DeviationDetail {
   return {
-    ...toDeviation(row),
+    ...toDeviation(row, whole),
     description: row.description,
     lang: row.lang as DeviationDetail['lang'],
     actions: [...actions],

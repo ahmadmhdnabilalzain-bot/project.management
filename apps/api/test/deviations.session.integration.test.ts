@@ -274,5 +274,39 @@ describe('another main contractor of the project, which is not on the contract',
 
     expect(own.statusCode, own.body).toBe(200);
     expect((await call(who.certifier, 'GET', `${DEVIATIONS}/${id}`)).statusCode).toBe(200);
+
+    // Decided and priced by others: the raiser learns neither.
+    // No step of this slice reaches a decision, so the history rule is off while one is set up.
+    await run('alter table deviations disable trigger deviations_keep_history');
+    await run(
+      `update deviations set status = 'accepted', decision = 'accepted', decided_at = now(),
+         has_cost = true, owner_approval_required = true where id = $1`,
+      [id],
+    );
+    await run('alter table deviations enable trigger deviations_keep_history');
+    const masked = { status: 'under_assessment', hasCost: false, ownerApprovalRequired: null };
+    const seen = await call(otherManager, 'GET', `${DEVIATIONS}/${id}`);
+    expect(seen.json(), seen.body).toMatchObject({ ...masked, actions: [] });
+    expect((await call(who.certifier, 'GET', `${DEVIATIONS}/${id}`)).json()).toMatchObject({
+      status: 'accepted',
+      hasCost: true,
+      ownerApprovalRequired: true,
+    });
+    const listedAs = async (person: Person, query: string) =>
+      (await call(person, 'GET', `${DEVIATIONS}?${query}`)).json<DeviationList>().items;
+    expect(await listedAs(otherManager, 'status=under_assessment')).toEqual([
+      expect.objectContaining({ id, ...masked }),
+    ]);
+    // A filter tells no more than the record does.
+    for (const query of ['status=accepted', 'hasCost=true']) {
+      expect(await listedAs(otherManager, query), query).toEqual([]);
+      expect(
+        (await listedAs(who.certifier, query)).map((item) => item.id),
+        query,
+      ).toContain(id);
+    }
+    expect((await listedAs(otherManager, 'hasCost=false')).map((item) => item.id)).toContain(id);
+    const cost = await call(otherManager, 'GET', costUrl(id));
+    expect([403, 404], cost.body).toContain(cost.statusCode);
   });
 });
