@@ -1,8 +1,8 @@
 # Handover
 
-**Last updated:** 2027-01-02, 02:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W11) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 24 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 03:35 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 is next. Proven in the sense of L-107 by the list of the tester (#528): **36 of the 174 slices of release 1** (38 passed rows, 24 rows are not proven, none failed; 02:00 UTC). The demo on Render is deleted (L-102).
 
-Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-108), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
+Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation). While work runs it is
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `2b20d87c` (#592); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `702fa178` (#655); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -376,9 +376,69 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
+**State on 2 January, 03:35 (it goes before the block of 03:25 and all below).**
+
+- **Package 3, #655, is merged:** `main` is `702fa178`, its content is exactly the head that was tested, and it ends at migration 0119. Its pull requests are closed. #600 and #573 stay open: each holds one later commit (`50ad03a17`, `7f39ff214`) that is not on `main`. Nothing of it counts as proven before W37 has confirmed it on `main` (L-107).
+- **Package 4** (`claude/p4-package-4`) stands on that `main` and gets its pull request now. The second look at #584 says MERGE (`25f7028b0`, the head it holds). Its database tests run on the leader's machine.
+- **Every author merges `main` now.** First those whose branches clashed: #599, #602, #500, #506, #594, #668, #557, #589, #660.
+- **Reviews that came in:** MERGE: #494 `5f177cee7`, #693 `e51fd3173`, #646 `3ed85932`, #584. FIX, tests only: #656, #704 (W4), #590 (W14), #624 (W16). FIX: #729, #732 (payroll, W16: wrong pay in months that do not have 30 days), #716 (W25, one gap in the audit).
+- **Reviews given out:** W12 #734; W1 #742, #738, #733; W7 #736, #743; W27 #726, #712; a local agent #722, #731. #662 belongs to W8, not to W25.
+
+**Decided on 2 January between 03:25 and 03:35:**
+
+- Payroll: a part month counts paid days over the actual days of that month; no paid day gives nothing, every day paid gives the full wage. To be confirmed by a professional (#729, #732).
+- Company accounts: the client's finance may type what it owes into its own books. The product never fills in, compares or hints at the contractor's claim amount there (L-062). One tax registration per company in the first release (#738).
+- Subcontract records: the number is unique within its contract and never changes; the reference of the contract stands beside it wherever the record is named (#741).
+- Handover package: the items of an enabling or other contractor go into the package of the main contractor it works for; one that works directly for the client issues its own (#686).
+
+**State on 2 January, 03:25 (it goes before the blocks of 03:10, 02:45, 01:40 and 00:45 below).** Nothing was merged since 22:41.
+
+- **Package 3, #655,** at `571ba342a`: all five parts of the API tests passed and no check has failed. Left: `lint` and `images` (both running) and the summary `test`. Green on all three means merge.
+- **Package 4,** `claude/p4-package-4`, head `03a0113c5`. Passed: type checks, lint of the changed files, 2,626 web tests, the API's own tests (5,667; 126 of them failed first because the leader's machine lacked Node 26 and the scan reader, and passed with both), 134 migration tests. Running: all database tests in five parts. Not run: browser tests, CI. W37 walks it. It still waits for the second look at #584 (W25).
+- **Trap:** the tests of `platform/documents` need Node 26, `qpdf`, `tesseract-ocr` with `-eng` and `-ara`, and `poppler-utils`. Without them more than a hundred tests fail and say nothing about the code.
+- **Approved or confirmed since 03:10, for package 5 or later:**
+  - Chat and client decisions: #595 `b85e1eaed`, #566 `381344320`, #625 `2413a3b6f`.
+  - Attendance: #616 `9532d6d57` → #680 `844e48494`; #699 `3d0f396c3` after #643 and #545.
+  - Authorities: #673 `82c2b7a35` (its head moved since), #677 `50e072c24`.
+  - Stamps: #637 `3bfdf5b7d` → #717 `18a9f0dcb`.
+  - Operation, mail, bills: #540 `cb16f5692`, #622 `45bde7d79`, #672 `52d6027e6`, #581 `2b3407722`, #695 `b845077dd`, #618 `04ed9786c` after #547.
+- **Sent back with the points:** #651 (chat screens, also too plain), #659 (W15), #721 (W13), #636 with #619 and #662 (the switches of the hints, W25).
+- **Reviews given out:** W22 #612, #653, #663, #670 with #623; W24 #580, #605, #638; W16 #650, #686; W3 #664; W1 #729, #732; W4 #667, #682. Local agents: #494, #656, #704, #693; #735, #737, #739, #740. All others as in the block of 03:10.
+- **Wait for a reviewer:** #734 (bill of quantities, second part), #736 (purchasing), #738 (design of the company accounts), #676 (`af63738a2`, what changed), #722, #724, #726, #727, #730, #731, #733, and the older ones of the list of 02:45 that nobody took.
+- **No place:** W6. Its reviews (#587, #576, #718) are stored in its session.
+
+**Decided on 2 January between 03:10 and 03:25:**
+
+- Purchasing, replaces the line of 03:10: whoever may approve the orders of a company also approves its suppliers, never a supplier that person proposed. The role named before exists only on the developer's side. Until orders are held back for materials that are not approved, the order says "material approval not checked" (#720, #736).
+- Client decisions: while a decision is returned, the companies that hold a copy go on reading the version last sent.
+- Material samples: a later rejection ends an approval, until then the earlier approval counts. A replacement for fewer places leaves both current, and the register names the places of each.
+- Chat: an unsent text stays with its conversation until the person sends it or signs out.
+
+**State on 2 January, 03:10 (it goes before the blocks of 02:45, 01:40 and 00:45 below).** Nothing was merged since 22:41.
+
+- **Package 3, #655,** at `571ba342a`: no check has failed; `test (api 3 of 5)`, `lint` and `images` are left. When `test` and the other seven required checks are green: merge, then the steps of "After it is merged" below.
+- **Package 4** is joined on `claude/p4-package-4`, head `03a0113c5`, on top of package 3. It is full (646 files against package 3). It has no pull request yet; open it once #655 is merged and `main` is joined into it.
+  - It holds #671, #588, #703, #630, #666, #678, #503, #556, #631, #536, #563, #574, #690, #596, #635, #568, #562, #586, #548, #688, and with #688 also #584. **#584 had only a first review, which said FIX:** W25 looks again, and package 4 is not merged before that says MERGE.
+  - Its migrations are 0120 to 0128; the next free number is **0129**.
+  - Passed on it: the type checks of web and API, lint of the changed files (0 errors), 134 migration tests, 235 tests of the rules. Running: the full web tests and the API's own tests. Not run: the other database tests, browser tests, CI. W37 walks it.
+  - **Trap:** joining by "keep both sides" doubled one list of document jobs and one list of record types. Both are corrected. After a join, look for doubled names in every registration list, and read the exit code of the type check itself.
+- **Package 5.** These clash with package 3 or 4, so their authors merge `main` after #655: #599 (W2), #602 (W1), #500 and #506 (W3), #594 with #668 (W25), #557 (W13), #589 (W22), #660 (W12). Every other pull request that the list below names as approved goes there too.
+- **Changed since 02:45:** #550 lost its approval (a large first import runs into the time limit; the indexes of its draft change), #560 and #639 need corrections, #645 (`a4ec6581a`) is approved after them: all W28. Corrections also went to #523 (W8) and #720 (W23).
+- **New pull requests, no reviewer yet:** #722, #723, #724, #726, #727, #728 (phone shell), #729 and #732 (payroll), #730 (amount of a fine in the hand-over), #731 (subcontract variations), #733 (screens of specified requirements).
+- **Reviews given out:** W1 #625, #659; W2 #551, #567, #582; W6 #587, #576, #718 (waits for a place); W7 #590, #624; W9 #684, #723; W15 #721, #695; W19 #694, #640, #609; W25 #584; W27 #646 (#615 passed). Local agents: #494, #656, #704, #693; #595, #651; what changed on nine others.
+- **W11 has a place again** since 03:05 and works on M04-7a. W6 lost its place; its next task is stored in its session.
+
+**Decided on 2 January between 02:45 and 03:10:**
+
+- Handover package: each main contractor issues its own. A re-issue replaces only the earlier one of its own company (#686).
+- Purchasing: the procurement officer proposes a supplier, the project director approves it. The accountant who records invoices may read the prices of the own company's orders they are matched with (#720).
+- Programme files: for XML an activity is recognised by code and name together, and export keeps the numbers of the file. What cannot be matched is listed in full before anything is dropped, never guessed (#560, #639).
+- Subcontract variations: numbers come from a counter private to the contract, in the platform's numbering, which only the parties of the contract can read. The counter of the project stays for all other records (#731).
+
 **State on 2 January, 02:45 (it goes before the blocks of 01:40 and 00:45 below).** Nothing was merged since 22:41.
 
 - **Package 3, #655,** is at `571ba342a`. GitHub gave the repository no machine from 01:37 to about 02:06, so its four runs were started again once (no second time). At 02:44 17 checks had passed, 8 were waiting, none had failed. Do not push to its branch while they run: that starts them all again.
+- **Where the newest handover is:** on the branch `claude/leader-handover` (L-109, #725), pushed every 30 minutes. It joins `main` with the next package.
 - **After it is merged:** close the 24 pull requests it holds with a comment, restart the branch from `main`, tell all workers to merge `main`, let W37 confirm it (it walks this head already), then build package 4 with fewer than 500 files.
 - **Approved for package 4, with the approved head; an arrow means "after that one":**
   - Programme and progress: #671 `37926692` → #689; #536 at `c56dad99` only, #563 `9acac7c3` → #574 `a308cb4d1` → #690 `dc92bae65`; #550 `7a3fea51`; #645 → #654 `0e19a5267`; #665 → #676 `256d7e8e2`.
@@ -491,7 +551,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0108**, and at 0119 once package 3 (#655) is merged; the next free number is then 0120. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0119** (#655). Package 4 takes 0120 to 0128; the next free number is then 0129. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 

@@ -1301,3 +1301,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** confirms L-067. The one-off task for the second half of the hour, which the owner had declined on 1 January, is replaced by a fixed second time, so that an update happens twice in every hour.
 - **Enforced in:** two scheduled tasks of the leader's session (about :13 and :43), `docs/HANDOVER.md`, `docs/CHAT_HISTORY.md`.
 - **Status:** active
+
+### L-109 — 2027-01-02 — Everything is in step with GitHub
+
+- **Source:** chat, session `session_01VEtrwmD8H1mTM4H1yxdRJH`, about 02:50 UTC.
+- **Verbatim:**
+
+  > Of course everything need to be in sync with github
+
+- **Interpretation:** the answer to the question of 02:45, whether the handover may be saved on a branch of its own so that it reaches GitHub every 30 minutes. Yes, and it holds for all work of the leader: nothing waits on one machine because a package is being checked.
+- **Enforced in:** the branches `claude/leader-handover` (handover, ledger, chat history) and `claude/p4-package-4` (the package being joined), `docs/HANDOVER.md`.
+- **Status:** active

@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { openFromRegisterAll, passTheCheck, pdf, scannedPdf, submit, upload } from './acts.js';
+import {
+  openFromRegisterAll,
+  passTheCheck,
+  pdf,
+  pickParty,
+  scannedPdf,
+  submit,
+  upload,
+  type Party,
+} from './acts.js';
 
 // Search on the real stack: records are made through the product's routes, and each party asks the
 // real API with its own signed-in browser. The people are those of infra/story/contracts-seed.sql.
@@ -22,10 +31,21 @@ type Login =
   | 'contracts.second'
   | 'story.manager';
 
+const PORTAL: Record<Login, Party> = {
+  'story.controller': 'Main contractor',
+  'story.manager': 'Main contractor',
+  'story.engineer': 'Consultant',
+  'contracts.main': 'Main contractor',
+  'contracts.second': 'Main contractor',
+  'contracts.consultant': 'Consultant',
+  'contracts.client': 'Client',
+};
+
 async function signIn(browser: Browser, person: Login): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto('/my-work');
+  await pickParty(page, PORTAL[person]);
   const field = page.locator('#password');
   await expect(field).toBeVisible();
   await page.locator('#username').fill(person);
