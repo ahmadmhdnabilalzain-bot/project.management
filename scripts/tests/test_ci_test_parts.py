@@ -29,6 +29,7 @@ class TestPartsTests(unittest.TestCase):
             if (shard := re.search(r"--shard=(\d+)/(\d+)$", part["command"]))
         ]
         count = len(shards)
+        self.assertGreater(count, 0, "no part runs the API tests")
         self.assertEqual(
             shards, [(n, count, f"api {n} of {count}") for n in range(1, count + 1)]
         )
@@ -59,7 +60,16 @@ class TestPartsTests(unittest.TestCase):
         self.assertFalse(self.job["strategy"]["fail-fast"])
         check = self.jobs["test"]
         self.assertIn("test-parts", check["needs"])
+        # It runs after a failed or cancelled part too, and skips only where no code changed.
+        self.assertEqual(check["if"], "${{ !cancelled() && !github.event.pull_request.draft }}")
+        self.assertEqual(
+            check["env"]["SKIP"],
+            "${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}",
+        )
+        self.assertNotIn("continue-on-error", check)
         (step,) = check["steps"]
+        self.assertEqual(step["if"], "env.SKIP != 'true'")
+        self.assertNotIn("continue-on-error", step)
         self.assertEqual(step["env"]["RESULT"], "${{ needs.test-parts.result }}")
         self.assertIn('test "${RESULT}" = success', step["run"])
 
