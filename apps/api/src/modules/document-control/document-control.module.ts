@@ -269,7 +269,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       useFactory: (database: Database, cursors: CursorSigner) =>
         new WorkPackageChoices(database, cursors),
     },
-    { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: SubmittalRepository,
+      inject: [MaterialSamplesRegistry],
+      useFactory: (samples: MaterialSamplesRegistry) =>
+        new SubmittalRepository(undefined, undefined, undefined, samples),
+    },
     {
       provide: SpecSectionService,
       inject: [SubmittalRepository, AuditWriter, CursorSigner],

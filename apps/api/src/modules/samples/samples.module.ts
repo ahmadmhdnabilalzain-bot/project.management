@@ -11,6 +11,9 @@ import {
   SubmittalRepository,
   SubmittalReviewRepository,
 } from '../document-control/index.js';
+import { CustodyController } from './register/custody/custody.controller.js';
+import { CustodyRepository } from './register/custody/custody.repository.js';
+import { CustodyService } from './register/custody/custody.service.js';
 import { SamplePublication } from './register/publication.js';
 import { RegisterController } from './register/register.controller.js';
 import { RegisterRepository } from './register/register.repository.js';
@@ -25,7 +28,7 @@ const CLOCK = Symbol('SAMPLES_CLOCK');
 
 @Module({
   imports: [DocumentControlModule, IdempotencyModule],
-  controllers: [SamplesController, RegisterController],
+  controllers: [SamplesController, RegisterController, CustodyController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     { provide: SampleRepository, useFactory: () => new SampleRepository() },
@@ -65,10 +68,18 @@ const CLOCK = Symbol('SAMPLES_CLOCK');
     { provide: RegisterRepository, useFactory: () => new RegisterRepository() },
     {
       provide: SamplePublication,
-      inject: [SampleRepository, RegisterRepository, AuditWriter, CLOCK, PinoLogger],
+      inject: [
+        SampleRepository,
+        RegisterRepository,
+        CustodyRepository,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
       useFactory: (
         samples: SampleRepository,
         register: RegisterRepository,
+        custody: CustodyRepository,
         audit: AuditWriter,
         clock: Clock,
         logger: PinoLogger,
@@ -76,6 +87,7 @@ const CLOCK = Symbol('SAMPLES_CLOCK');
         new SamplePublication({
           samples,
           register,
+          custody,
           reviews: new SubmittalReviewRepository(),
           audit,
           clock,
@@ -93,6 +105,40 @@ const CLOCK = Symbol('SAMPLES_CLOCK');
         clock: Clock,
         logger: PinoLogger,
       ) => new RegisterService({ database, register, submittals, audit, clock, logger }),
+    },
+    { provide: CustodyRepository, useFactory: () => new CustodyRepository() },
+    {
+      provide: CustodyService,
+      inject: [
+        Database,
+        IdempotencyService,
+        RegisterRepository,
+        CustodyRepository,
+        SubmittalRepository,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        register: RegisterRepository,
+        custody: CustodyRepository,
+        submittals: SubmittalRepository,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) =>
+        new CustodyService({
+          database,
+          idempotency,
+          register,
+          custody,
+          submittals,
+          audit,
+          clock,
+          logger,
+        }),
     },
     {
       provide: SampleCommands,

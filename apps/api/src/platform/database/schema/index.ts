@@ -139,6 +139,7 @@ export {
   approvedSampleAreas,
   approvedSamples,
   approvedSampleVersions,
+  sampleCustodyEvents,
 } from '../../../modules/samples/register/register.schema.js';
 export {
   contract,

@@ -11,17 +11,20 @@ export interface EntryAttributes {
   /** The places it applies to; none for the whole project. */
   readonly locationPaths: readonly string[];
   readonly responsibleOrgId: string;
+  /** The answering company has no login, so the company that sent the sample moves it for it. */
+  readonly responsibleIsRecordOnly: boolean;
   readonly submittedByOrgId: string;
   readonly approvedByOrgId: string;
+  readonly custodyHolderOrgId: string | null;
 }
 
 export interface RegisterAccess {
-  /** A suspended company neither reads nor writes the register. */
-  readonly mayRead: boolean;
   may(
     permission: 'approved_sample:edit' | 'approved_sample:withdraw',
     entry: EntryAttributes,
   ): boolean;
+  /** Moves are recorded by who answers for the material, who holds it and who approved it. */
+  mayRecordCustody(entry: EntryAttributes): boolean;
 }
 
 /**
@@ -30,24 +33,44 @@ export interface RegisterAccess {
  * within reach, and an entry for the whole project is for those without a place limit.
  */
 export function registerAccess(principal: Principal, projectId: string): RegisterAccess {
+  /** One of these companies is the caller's, and every place of the entry is within reach. */
+  const reaches = (
+    permission: Permission,
+    parties: readonly (string | null)[],
+    entry: EntryAttributes,
+  ): boolean => {
+    if (!parties.includes(principal.orgId)) return false;
+    const paths = entry.locationPaths.length > 0 ? entry.locationPaths : [null];
+    return paths.every((locationPath) => {
+      const resource: ResourceContext = {
+        tenantId: principal.tenantId,
+        projectId,
+        ownerOrgId: principal.orgId,
+        assignedOrgId: principal.orgId,
+        ...(entry.disciplineCode === null ? {} : { discipline: entry.disciplineCode }),
+        ...(locationPath === null ? {} : { locationPath }),
+      };
+      return decide({ principal, permission, resource }).effect === 'allow';
+    });
+  };
   return {
-    mayRead: principal.suspended !== true,
-    may(permission, entry) {
-      const parties = [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId];
-      if (!parties.includes(principal.orgId)) return false;
-      const paths = entry.locationPaths.length > 0 ? entry.locationPaths : [null];
-      return paths.every((locationPath) => {
-        const resource: ResourceContext = {
-          tenantId: principal.tenantId,
-          projectId,
-          ownerOrgId: principal.orgId,
-          assignedOrgId: principal.orgId,
-          ...(entry.disciplineCode === null ? {} : { discipline: entry.disciplineCode }),
-          ...(locationPath === null ? {} : { locationPath }),
-        };
-        return decide({ principal, permission, resource }).effect === 'allow';
-      });
-    },
+    may: (permission, entry) =>
+      reaches(
+        permission,
+        [entry.submittedByOrgId, entry.responsibleOrgId, entry.approvedByOrgId],
+        entry,
+      ),
+    mayRecordCustody: (entry) =>
+      reaches(
+        'approved_sample:edit',
+        [
+          entry.responsibleOrgId,
+          entry.custodyHolderOrgId,
+          entry.approvedByOrgId,
+          entry.responsibleIsRecordOnly ? entry.submittedByOrgId : null,
+        ],
+        entry,
+      ),
   };
 }
 

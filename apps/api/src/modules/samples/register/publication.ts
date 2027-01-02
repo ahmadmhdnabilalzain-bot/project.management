@@ -12,11 +12,23 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalReviewRepository } from '../../document-control/index.js';
 import { mayTakeThePlaceOf } from '../domain/sample-rules.js';
 import { lineOfEntry, takesANewVersion } from './replacement.js';
+import { recordCustody } from './custody/custody.record.js';
+import { isGone } from './custody/custody.rules.js';
+import type { CustodyRepository } from './custody/custody.repository.js';
 import type { SampleRepository } from '../sample.repository.js';
 import type { ApprovedRevision, EntryRow, RegisterRepository } from './register.repository.js';
 
+interface CustodySeed {
+  readonly entry: { readonly id: string; readonly tenantId: string; readonly projectId: string };
+  readonly revisionId: string;
+  readonly holderOrganisationId: string;
+  readonly userId: string;
+  readonly seq: number;
+}
+
 export interface PublicationDependencies {
-  readonly samples: Pick<SampleRepository, 'find'>;
+  readonly samples: Pick<SampleRepository, 'find' | 'log'>;
+  readonly custody: CustodyRepository;
   readonly register: RegisterRepository;
   readonly reviews: Pick<SubmittalReviewRepository, 'roundsOf'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -170,6 +182,13 @@ export class SamplePublication {
     if (existing === null) {
       const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
       await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
+      await this.seedCustody(tx, {
+        entry: { id: entryId, tenantId, projectId },
+        revisionId: revision.revisionId,
+        holderOrganisationId: sample.responsibleOrganisationId,
+        userId: decision.userId,
+        seq: 1,
+      });
     } else {
       // A newer approval speaks for itself, and revives an entry that a rejection had ended.
       await register.change(
@@ -191,6 +210,14 @@ export class SamplePublication {
       );
       const places = sample.appliesProjectWide ? [] : sample.usageLocationNodeIds;
       await register.replaceAreas(tx, { tenantId, projectId, id: entryId }, places);
+      if (isGone(existing)) {
+        await this.reopenCustody(tx, {
+          entry: { id: entryId, tenantId, projectId },
+          revisionId: revision.revisionId,
+          holderOrganisationId: sample.responsibleOrganisationId,
+          userId: decision.userId,
+        });
+      }
     }
     await audit.record(tx, {
       actorType: 'user',
@@ -204,6 +231,52 @@ export class SamplePublication {
     if (sample.replacesSubmittalId !== null) {
       await this.supersede(tx, sample.replacesSubmittalId, entryId, decision.userId);
     }
+  }
+
+  /**
+   * The first place of the sample is where it was last handed in, if anyone said. Returns whether
+   * anyone did.
+   */
+  private async seedCustody(tx: TenantTransaction, seed: CustodySeed): Promise<boolean> {
+    const { samples, custody, register, clock } = this.dependencies;
+    const handedIn = (await samples.log(tx, seed.revisionId)).at(-1);
+    if (handedIn === undefined) return false;
+    await recordCustody(
+      { custody, register },
+      tx,
+      seed.entry,
+      {
+        eventKind: 'recorded',
+        placeKind: 'other',
+        placeText: handedIn.location,
+        placeLocationNodeId: null,
+        holderOrganisationId: seed.holderOrganisationId,
+        note: null,
+      },
+      { userId: seed.userId, at: clock.now(), seq: seed.seq },
+    );
+    return true;
+  }
+
+  /**
+   * A new version comes with a new physical sample, so a log that was closed for the old one opens
+   * again: at the place the new one was handed in, or nowhere yet. What was logged stays.
+   */
+  private async reopenCustody(tx: TenantTransaction, seed: Omit<CustodySeed, 'seq'>) {
+    const { custody, register, clock } = this.dependencies;
+    const last = (await custody.log(tx, seed.entry.id)).at(-1);
+    if (await this.seedCustody(tx, { ...seed, seq: (last?.seq ?? 0) + 1 })) return;
+    await register.change(
+      tx,
+      seed.entry.id,
+      {
+        custodyState: null,
+        custodyPlaceText: null,
+        custodyHolderOrgId: null,
+        custodyRecordedAt: null,
+      },
+      clock.now(),
+    );
   }
 
   /**

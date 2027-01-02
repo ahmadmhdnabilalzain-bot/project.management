@@ -14,15 +14,21 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { SubmittalCaller, SubmittalRepository } from '../../document-control/index.js';
+import { recordOnlyAmong } from '../record-only.js';
 import { badSampleReference } from '../sample.errors.js';
+import { isGone } from './custody/custody.rules.js';
 import type { EntryAttributes, RegisterAccess } from './register.access.js';
 import {
   approvedSampleNotAllowed,
   approvedSampleNotCurrent,
   approvedSampleNotFound,
-  registerClosedToSuspended,
 } from './register.errors.js';
-import type { Area, EntryRow, RegisterRepository } from './register.repository.js';
+import {
+  type Area,
+  attributesOf,
+  type EntryRow,
+  type RegisterRepository,
+} from './register.repository.js';
 
 export interface RegisterRequest {
   readonly caller: SubmittalCaller;
@@ -50,12 +56,32 @@ interface Loaded {
   readonly attributes: EntryAttributes;
 }
 
+function custodyOf(
+  entry: EntryRow,
+  companies: ReadonlyMap<string, ApprovedSample['responsibleOrganisation']>,
+): ApprovedSample['custody'] {
+  const { custodyState, custodyPlaceText, custodyHolderOrgId, custodyRecordedAt } = entry;
+  if (custodyState === null || custodyRecordedAt === null) return null;
+  const holder = custodyHolderOrgId === null ? undefined : companies.get(custodyHolderOrgId);
+  if (!holder) throw new Error(`The custody of ${entry.id} names no company.`);
+  return {
+    state: custodyState,
+    placeText: custodyPlaceText,
+    holder,
+    recordedAt: custodyRecordedAt.toISOString(),
+  };
+}
+
 export class RegisterService {
   constructor(private readonly dependencies: RegisterServiceDependencies) {}
 
   list(request: RegisterRequest, query: ApprovedSampleQuery): Promise<ApprovedSamplePage> {
     return this.inScope(request, async (tx) => {
-      const rows = await this.dependencies.register.page(tx, query);
+      const placePath =
+        query.locationNodeId === undefined
+          ? null
+          : await this.placePath(tx, request.projectId, query.locationNodeId);
+      const rows = await this.dependencies.register.page(tx, query, placePath);
       const shown = rows.slice(0, APPROVED_SAMPLE_PAGE_SIZE);
       const loaded = await this.load(tx, shown);
       const last = shown.at(-1);
@@ -115,6 +141,16 @@ export class RegisterService {
     });
   }
 
+  private async placePath(
+    tx: TenantTransaction,
+    projectId: string,
+    nodeId: string,
+  ): Promise<string> {
+    const path = await this.dependencies.submittals.locationPath(tx, projectId, nodeId);
+    if (path === null) throw badSampleReference('locationNodeId', 'location');
+    return path;
+  }
+
   /** One change of a current entry: locked, permitted, at the version read, and audited. */
   private change(
     request: RegisterRequest,
@@ -166,7 +202,10 @@ export class RegisterService {
     const actions = (['edit', 'withdraw'] as const).filter(
       (action) => entry.status === 'current' && access.may(`approved_sample:${action}`, attributes),
     );
-    return { ...summary, versions, actions };
+    // The physical sample outlives the approval's standing, but not its own end.
+    const custody =
+      !isGone(entry) && access.mayRecordCustody(attributes) ? (['custody'] as const) : [];
+    return { ...summary, versions, actions: [...actions, ...custody] };
   }
 
   /** Entries with their versions, places and names, in the order given. */
@@ -177,8 +216,18 @@ export class RegisterService {
     const areas = await register.areas(tx, ids);
     const companies = await register.companies(
       tx,
-      entries.map((entry) => entry.responsibleOrgId),
+      entries.flatMap((entry) =>
+        [entry.responsibleOrgId, entry.custodyHolderOrgId].filter((id) => id !== null),
+      ),
     );
+    const [first] = entries;
+    const recordOnly = first
+      ? await recordOnlyAmong(
+          tx,
+          first.projectId,
+          entries.map((entry) => entry.responsibleOrgId),
+        )
+      : new Set<string>();
     const refs = await register.refs(
       tx,
       entries.flatMap((entry) =>
@@ -217,25 +266,19 @@ export class RegisterService {
           withdrawnReason: entry.withdrawnReason,
           endedByRejection: entry.endedByRevisionId !== null,
           withdrawnAt: entry.withdrawnAt?.toISOString() ?? null,
+          custody: custodyOf(entry, companies),
           current: latest,
         },
         versions: shown,
-        attributes: {
-          disciplineCode: entry.disciplineCode,
-          locationPaths: places.map((place) => place.path),
-          responsibleOrgId: entry.responsibleOrgId,
-          submittedByOrgId: entry.submittedByOrgId,
-          approvedByOrgId: current.approvedByOrgId,
-        },
+        attributes: attributesOf(entry, places, current.approvedByOrgId, recordOnly),
       };
     });
   }
 
   private inScope<T>(
-    { caller, projectId, access }: RegisterRequest,
+    { caller, projectId }: RegisterRequest,
     work: (tx: TenantTransaction) => Promise<T>,
   ): Promise<T> {
-    if (!access.mayRead) return Promise.reject(registerClosedToSuspended());
     return this.dependencies.database.withScope(
       { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
       work,

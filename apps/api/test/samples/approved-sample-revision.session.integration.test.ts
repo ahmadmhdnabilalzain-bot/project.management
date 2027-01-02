@@ -14,6 +14,7 @@ import {
   sentForReview,
   stopStory,
 } from '../document-control/submittal-story.fixture.js';
+import type { CustodyLog } from '@pm/contracts';
 import { IDS } from '../grants/grants-fixture.js';
 import {
   codeOf,
@@ -21,6 +22,7 @@ import {
   creation,
   fields,
   location,
+  log as handIn,
   sampleOf,
   save,
   started,
@@ -30,6 +32,7 @@ import {
   answered,
   entry,
   entryOf,
+  read,
   startRegisterStory,
   withdraw,
 } from './approved-sample-register.fixture.js';
@@ -76,6 +79,11 @@ describe('revising an approved sample', () => {
       expect.arrayContaining(['edit', 'submit', 'discardRevision']),
     );
     expect((await submittal('manager', id)).actions).not.toContain('withdraw');
+    // The submittal says what the register says.
+    expect(await submittal('engineer', id)).toMatchObject({
+      state: 'draft',
+      workMayProceed: true,
+    });
   });
 
   it('is not offered for any other kind of submittal', async () => {
@@ -133,13 +141,17 @@ describe('revising an approved sample', () => {
       withdrawnReason: null,
       current: { versionNo: 1 },
     });
+    expect((await submittal('engineer', id)).workMayProceed).toBe(false);
+    await commanded('engineer', id, 'revisions');
+    expect((await submittal('engineer', id)).workMayProceed).toBe(false);
+    await commanded('engineer', id, 'discard-revision');
 
     await revised(id, 'approved');
 
     expect(await entry(id)).toMatchObject({
       status: 'current',
       endedByRejection: false,
-      current: { versionNo: 2, revisionNo: 3 },
+      current: { versionNo: 2, revisionNo: 4 },
     });
   });
 
@@ -148,12 +160,27 @@ describe('revising an approved sample', () => {
     const listed = await entry(id);
     expect((await withdraw('resident', listed.id, listed.rowVersion)).statusCode).toBe(200);
     await commanded('engineer', id, 'revisions');
+    // The history still shows an approval; the register, which decides, has ended it.
+    expect((await submittal('engineer', id)).workMayProceed).toBe(false);
     await complete(id);
 
     const response = await command('engineer', id, 'submit');
 
     expect(response.statusCode, response.body).toBe(422);
     expect(codeOf(response)).toBe('APPROVED_SAMPLE_NOT_CURRENT');
+  });
+
+  it('says work may not proceed once another sample has replaced the one under revision', async () => {
+    const old = await answered();
+    await commanded('engineer', old, 'revisions');
+    expect((await submittal('engineer', old)).workMayProceed).toBe(true);
+
+    await answered('approved', { replacesSubmittalId: old });
+
+    expect(await submittal('engineer', old)).toMatchObject({
+      state: 'draft',
+      workMayProceed: false,
+    });
   });
 
   it('is saved and sent for a sample that had itself replaced another', async () => {
@@ -176,6 +203,80 @@ describe('revising an approved sample', () => {
     });
 
     expect(response.statusCode, response.body).toBe(422);
+  });
+});
+
+describe('the custody log of a sample that gets a new version', () => {
+  const custodyPath = (entryId: string) => `/approved-samples/${entryId}/custody-events`;
+  const disposeOf = async (entryId: string) => {
+    const response = await call('resident', 'POST', custodyPath(entryId), {
+      body: {
+        eventKind: 'disposed',
+        placeKind: null,
+        placeText: null,
+        holderOrganisationId: IDS.consultant,
+      },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+  };
+  const logOf = async (entryId: string) =>
+    (await call('resident', 'GET', custodyPath(entryId))).json<CustodyLog>().data;
+
+  /** The next revision, with the new sample handed in, approved. */
+  async function approvedWithHandIn(id: string): Promise<void> {
+    await commanded('engineer', id, 'revisions');
+    expect((await save('engineer', id, fields())).statusCode).toBe(200);
+    expect((await handIn('engineer', id)).statusCode).toBe(201);
+    await sendAndAnswer(id, 'approved');
+  }
+
+  it('records where the new sample was handed in', async () => {
+    const id = await answered();
+    const { id: entryId } = await entry(id);
+    await disposeOf(entryId);
+
+    await approvedWithHandIn(id);
+
+    expect(await logOf(entryId)).toMatchObject([
+      { seq: 1, eventKind: 'disposed' },
+      { seq: 2, eventKind: 'recorded', placeText: 'Site office' },
+    ]);
+    expect((await read('resident', entryId)).actions).toContain('custody');
+  });
+
+  it('opens again with no place when nobody said where the new sample is', async () => {
+    const id = await answered();
+    const { id: entryId } = await entry(id);
+    await disposeOf(entryId);
+
+    await revised(id, 'approved');
+
+    expect(await entry(id)).toMatchObject({ custody: null });
+    expect(await logOf(entryId)).toMatchObject([{ seq: 1, eventKind: 'disposed' }]);
+    await disposeOf(entryId);
+    expect(await logOf(entryId)).toHaveLength(2);
+  });
+
+  it('opens again when an approval is revived after a rejection', async () => {
+    const id = await answered();
+    const { id: entryId } = await entry(id);
+    await disposeOf(entryId);
+    await revised(id, 'rejected');
+    expect((await read('resident', entryId)).actions).not.toContain('custody');
+
+    await approvedWithHandIn(id);
+
+    expect((await read('resident', entryId)).actions).toContain('custody');
+    expect((await logOf(entryId)).at(-1)).toMatchObject({ eventKind: 'recorded' });
+  });
+
+  it('leaves a log that is still open as it is', async () => {
+    const id = await answered();
+    const { id: entryId } = await entry(id);
+
+    await approvedWithHandIn(id);
+
+    expect(await logOf(entryId)).toEqual([]);
   });
 });
 

@@ -30,11 +30,7 @@ const step = (over: Partial<SubmittalReviewStep>): SubmittalReviewStep => ({
 
 describe('the strip of a submittal', () => {
   it('has_only_the_draft_and_the_end_before_it_is_sent', () => {
-    const strip = reviewStrip(
-      { state: 'draft', workMayProceed: false, reviewSteps: [] },
-      WORDS,
-      NOW,
-    );
+    const strip = reviewStrip({ state: 'draft', reviewSteps: [] }, WORDS, NOW);
     expect(strip.map(({ name, state }) => [name, state])).toEqual([
       ['Draft', 'current'],
       ['Closed', 'waiting'],
@@ -45,7 +41,6 @@ describe('the strip of a submittal', () => {
     const strip = reviewStrip(
       {
         state: 'in_review',
-        workMayProceed: false,
         reviewSteps: [
           step({ stepId: 'last', stageIndex: 2, organisationName: 'Client' }),
           step({
@@ -80,12 +75,14 @@ describe('the strip of a submittal', () => {
     expect(strip[2]).toMatchObject({ state: 'current', due: '2026-12-20', isOverdue: true });
   });
 
-  it('marks_the_end_only_when_work_may_proceed', () => {
-    const strip = reviewStrip(
-      { state: 'approved', workMayProceed: true, reviewSteps: [] },
-      WORDS,
-      NOW,
-    );
+  it('marks_the_end_only_when_the_revision_shown_is_approved', () => {
+    const strip = reviewStrip({ state: 'approved', reviewSteps: [] }, WORDS, NOW);
     expect(strip.at(-1)).toMatchObject({ name: 'Closed', state: 'current' });
+  });
+
+  it('does_not_close_the_strip_of_a_revision_drafted_over_an_approval', () => {
+    const strip = reviewStrip({ state: 'draft', reviewSteps: [] }, WORDS, NOW);
+
+    expect(strip.at(-1)).toMatchObject({ state: 'waiting' });
   });
 });

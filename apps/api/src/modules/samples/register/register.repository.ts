@@ -1,10 +1,13 @@
 import type { ApprovedSample, ApprovedSampleQuery, ApprovedSampleVersion } from '@pm/contracts';
 import { APPROVED_SAMPLE_PAGE_SIZE } from '@pm/contracts';
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { submittalRevisions, submittals } from '../../document-control/index.js';
+import { recordOnlyAmong } from '../record-only.js';
+import { atPlace, matches } from './register.filters.js';
+import type { EntryAttributes } from './register.access.js';
 import { approvedSampleAreas, approvedSamples, approvedSampleVersions } from './register.schema.js';
 
 export interface ApprovedRevision {
@@ -38,6 +41,10 @@ export type EntryChange = Partial<
     | 'disciplineCode'
     | 'responsibleOrgId'
     | 'appliesProjectWide'
+    | 'custodyState'
+    | 'custodyPlaceText'
+    | 'custodyHolderOrgId'
+    | 'custodyRecordedAt'
   >
 >;
 
@@ -54,9 +61,41 @@ const companyName = (row: { nameEn: string; nameAr: string | null }) => ({
   nameAr: row.nameAr,
 });
 
+export const attributesOf = (
+  entry: EntryRow,
+  areas: readonly Area[],
+  approvedByOrgId: string,
+  recordOnly: ReadonlySet<string>,
+): EntryAttributes => ({
+  disciplineCode: entry.disciplineCode,
+  locationPaths: areas.map((area) => area.path),
+  responsibleOrgId: entry.responsibleOrgId,
+  responsibleIsRecordOnly: recordOnly.has(entry.responsibleOrgId),
+  submittedByOrgId: entry.submittedByOrgId,
+  custodyHolderOrgId: entry.custodyHolderOrgId,
+  approvedByOrgId,
+});
+
 /** Reads and writes the register. Row security keeps it inside the tenant and project. */
 export class RegisterRepository {
-  /** The newest approved revision the caller can read, or null. */
+  /** Of these submittals, those whose entry is there and no longer current. */
+  async endedAmong(
+    tx: TenantTransaction,
+    submittalIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (submittalIds.length === 0) return new Set();
+    const rows = await tx
+      .select({ submittalId: approvedSamples.submittalId })
+      .from(approvedSamples)
+      .where(
+        and(
+          inArray(approvedSamples.submittalId, [...submittalIds]),
+          ne(approvedSamples.status, 'current'),
+        ),
+      );
+    return new Set(rows.map((row) => row.submittalId));
+  }
+
   async latestRejectedRevision(tx: TenantTransaction, submittalId: string): Promise<string | null> {
     const [row] = await tx
       .select({ id: submittalRevisions.id })
@@ -72,6 +111,7 @@ export class RegisterRepository {
     return row?.id ?? null;
   }
 
+  /** The newest approved revision the caller can read, or null. */
   async approvedRevision(
     tx: TenantTransaction,
     submittalId: string,
@@ -209,6 +249,15 @@ export class RegisterRepository {
     );
   }
 
+  /** What decides who may change the entry. */
+  async attributes(tx: TenantTransaction, entry: EntryRow): Promise<EntryAttributes> {
+    const areas = (await this.areas(tx, [entry.id])).get(entry.id) ?? [];
+    const [current] = (await this.versions(tx, [entry.id])).get(entry.id) ?? [];
+    if (!current) throw new Error(`The register entry ${entry.id} has no version.`);
+    const recordOnly = await recordOnlyAmong(tx, entry.projectId, [entry.responsibleOrgId]);
+    return attributesOf(entry, areas, current.approvedByOrgId, recordOnly);
+  }
+
   async pathsOf(tx: TenantTransaction, locationNodeIds: readonly string[]): Promise<string[]> {
     if (locationNodeIds.length === 0) return [];
     const rows = await tx
@@ -219,14 +268,30 @@ export class RegisterRepository {
   }
 
   /** One page of entries by reference, with one more to tell whether there is a next page. */
-  async page(tx: TenantTransaction, query: ApprovedSampleQuery): Promise<EntryRow[]> {
+  async page(
+    tx: TenantTransaction,
+    query: ApprovedSampleQuery,
+    /** The path of the place asked about. */
+    placePath: string | null,
+  ): Promise<EntryRow[]> {
     return tx
       .select()
       .from(approvedSamples)
       .where(
         and(
-          query.status === undefined ? undefined : eq(approvedSamples.status, query.status),
+          eq(approvedSamples.status, query.status),
           query.after === undefined ? undefined : gt(approvedSamples.ref, query.after),
+          query.systemCode === undefined
+            ? undefined
+            : eq(approvedSamples.systemCode, query.systemCode),
+          query.categoryCode === undefined
+            ? undefined
+            : eq(approvedSamples.categoryCode, query.categoryCode),
+          query.responsibleOrganisationId === undefined
+            ? undefined
+            : eq(approvedSamples.responsibleOrgId, query.responsibleOrganisationId),
+          placePath === null ? undefined : atPlace(query, placePath),
+          query.q === undefined ? undefined : matches(query.q),
         ),
       )
       .orderBy(asc(approvedSamples.ref))

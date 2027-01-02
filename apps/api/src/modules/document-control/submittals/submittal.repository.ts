@@ -1,3 +1,4 @@
+import { type MaterialSamples, noMaterialSamples, SAMPLE_KIND } from './material-samples.port.js';
 import type { PartyClass } from '@pm/contracts';
 import {
   and,
@@ -188,6 +189,7 @@ export class SubmittalRepository {
     private readonly files = new SubmittalFileRepository(),
     private readonly reviews = new SubmittalReviewRepository(),
     private readonly days: SubmittalDays = submittalDays(),
+    private readonly samples: Pick<MaterialSamples, 'endedApprovals'> = noMaterialSamples,
   ) {}
 
   async locationPath(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
@@ -489,6 +491,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const ended = await this.samples.endedApprovals(
+      tx,
+      rows.filter((row) => row.record.kind === SAMPLE_KIND).map((row) => row.record.id),
+    );
     // A register page lists no sheets, so it reads none.
     const sheets =
       only === undefined
@@ -514,6 +520,7 @@ export class SubmittalRepository {
           parents: [...(parents.get(revision.wbsNodeId ?? '') ?? [])],
         },
         revisions: revisions.get(record.id) ?? [],
+        approvalEnded: ended.has(record.id),
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],

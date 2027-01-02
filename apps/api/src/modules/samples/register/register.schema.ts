@@ -7,8 +7,11 @@
 import {
   APPROVED_SAMPLE_OUTCOMES,
   APPROVED_SAMPLE_STATUSES,
+  CUSTODY_EVENT_KINDS,
+  CUSTODY_PLACE_KINDS,
   SAMPLE_SYSTEM_CODES,
 } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -66,6 +69,11 @@ export const approvedSamples = pgTable(
     withdrawnReason: text('withdrawn_reason'),
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
     withdrawnBy: uuid('withdrawn_by'),
+    /** A copy of the last custody event, for the list. */
+    custodyState: text('custody_state', { enum: CUSTODY_EVENT_KINDS }),
+    custodyPlaceText: text('custody_place_text'),
+    custodyHolderOrgId: uuid('custody_holder_org_id'),
+    custodyRecordedAt: timestamp('custody_recorded_at', { withTimezone: true }),
     /** The rejected revision that ended the approval; a later approval revives such an entry. */
     endedByRevisionId: uuid('ended_by_revision_id'),
     rowVersion: integer('row_version').notNull().default(1),
@@ -93,6 +101,7 @@ export const approvedSamples = pgTable(
       columns: [table.tenantId, table.projectId, table.supersededBySampleId],
       foreignColumns: [table.tenantId, table.projectId, table.id],
     }),
+    companyKey('approved_samples_holder_fk', table.tenantId, table.custodyHolderOrgId),
     check('approved_samples_status_valid', inList(table.status, APPROVED_SAMPLE_STATUSES)),
     projectScopePolicy(table),
   ],
@@ -177,6 +186,44 @@ export const approvedSampleAreas = pgTable(
       columns: [table.tenantId, table.projectId, table.locationNodeId],
       foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
     }),
+    projectScopePolicy(table),
+  ],
+).enableRLS();
+
+export const sampleCustodyEvents = pgTable(
+  'sample_custody_events',
+  {
+    ...scoped(),
+    approvedSampleId: uuid('approved_sample_id').notNull(),
+    seq: integer('seq').notNull(),
+    eventKind: text('event_kind', { enum: CUSTODY_EVENT_KINDS }).notNull(),
+    placeKind: text('place_kind', { enum: CUSTODY_PLACE_KINDS }),
+    placeText: text('place_text'),
+    placeLocationNodeId: uuid('place_location_node_id'),
+    holderOrgId: uuid('holder_org_id').notNull(),
+    note: text('note'),
+    recordedBy: uuid('recorded_by').notNull(),
+  },
+  (table) => [
+    unique('sample_custody_events_seq_uq').on(table.tenantId, table.approvedSampleId, table.seq),
+    ofSample('sample_custody_events_sample_fk', table),
+    companyKey('sample_custody_events_holder_fk', table.tenantId, table.holderOrgId),
+    foreignKey({
+      name: 'sample_custody_events_node_fk',
+      columns: [table.tenantId, table.projectId, table.placeLocationNodeId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }),
+    foreignKey({
+      name: 'sample_custody_events_recorder_fk',
+      columns: [table.tenantId, table.recordedBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    check('sample_custody_events_kind_valid', inList(table.eventKind, CUSTODY_EVENT_KINDS)),
+    check('sample_custody_events_place_valid', inList(table.placeKind, CUSTODY_PLACE_KINDS)),
+    check(
+      'sample_custody_events_place_whole',
+      sql`(${table.placeKind} is null) = (${table.placeText} is null)`,
+    ),
     projectScopePolicy(table),
   ],
 ).enableRLS();

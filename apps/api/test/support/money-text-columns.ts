@@ -701,6 +701,14 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'approved_samples.status': { notFreeText: 'CHECK list' },
   'approved_samples.system_code': { notFreeText: 'copied from the sample: a closed list' },
   'approved_samples.withdrawn_reason': { guardedBy: 'withdrawApprovedSampleRequestSchema.reason' },
+  'approved_samples.custody_place_text': {
+    guardedBy: 'custodyEventRequestSchema.placeText, copied from the event',
+  },
+  'approved_samples.custody_state': { notFreeText: 'the kind of the latest custody event' },
+  'sample_custody_events.event_kind': { notFreeText: 'CHECK list' },
+  'sample_custody_events.note': { guardedBy: 'custodyEventRequestSchema.note' },
+  'sample_custody_events.place_kind': { notFreeText: 'CHECK list' },
+  'sample_custody_events.place_text': { guardedBy: 'custodyEventRequestSchema.placeText' },
   'deviation_owner_rules.reserved_severities': {
     notFreeText: 'a list of severities (CHECK constraint), copied from the policy by trigger',
   },

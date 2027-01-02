@@ -9,7 +9,8 @@ import {
 } from '@pm/contracts';
 import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
-import { workMayProceed } from './domain/submittal-state.js';
+import { approvalStands, workMayProceed } from './domain/submittal-state.js';
+import { SAMPLE_KIND } from './material-samples.port.js';
 import { isConsultantStep } from './domain/review-chain.js';
 import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
@@ -46,6 +47,13 @@ export function outcomeOf(state: SubmittalState) {
   };
 }
 
+/** A sample under revision keeps its approval for as long as the register keeps its entry. */
+function mayProceed({ kind, state, revisions, approvalEnded }: Submittal): boolean {
+  if (workMayProceed(state)) return true;
+  if (kind !== SAMPLE_KIND || approvalEnded) return false;
+  return approvalStands(revisions.map((revision) => revision.state));
+}
+
 function actionsOf(submittal: Submittal, { caller, access }: SubmittalViewer): SubmittalAction[] {
   return actionsFor(positionOf(submittal), {
     userId: caller.userId,
@@ -65,7 +73,7 @@ export function toSubmittalResponse(
     ref: submittal.ref,
     kind: submittal.kind,
     state: submittal.state,
-    workMayProceed: workMayProceed(submittal.state),
+    workMayProceed: mayProceed(submittal),
     ...outcomeOf(submittal.state),
     revisionId: submittal.revisionId,
     revisionNo: submittal.revisionNo,
