@@ -59,6 +59,7 @@ import {
 import { type PinHooks, carryPins as carryPinsBy } from '../pins/carry.js';
 import { recordedSheets } from '../pins/sheet-sizes.js';
 import { grantCopies } from './grant-copies.js';
+import { currentFileOf, shownFileOf } from './current-file.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
 import { toRevisionView } from './drawing.views.js';
@@ -227,7 +228,7 @@ export class DrawingService {
       const revisions = await repository.listRevisions(tx, drawingId);
       const revision = revisions.find((row) => row.id === revisionId);
       if (revision === undefined || revision.container === 'archived') throw notFound();
-      const file = await this.shownFile(tx, await this.currentFile(tx, revision));
+      const file = await shownFileOf(tx, await this.currentFile(tx, revision));
       const saved = disposition === 'attachment' || !isViewable(file.contentType);
       if (saved) {
         const context = await revisionContext(tx, caller, revision.id);
@@ -350,21 +351,8 @@ export class DrawingService {
   }
 
   /** A drawing file is shown as the PDF made from it, once there is one. */
-  private async shownFile(tx: TenantTransaction, file: RecordFile): Promise<RecordFile> {
-    if (file.contentType !== DXF_CONTENT_TYPE) return file;
-    const job = await readDrawingConversion(tx, file.id);
-    if (job?.status !== 'succeeded' || job.resultAttachmentId === null) return file;
-    return { ...file, id: job.resultAttachmentId, contentType: 'application/pdf' };
-  }
-
   private async currentFile(tx: TenantTransaction, revision: RevisionRow): Promise<RecordFile> {
-    const files = await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
-    let fileId = revision.attachmentId;
-    if (revision.container === 'wip') {
-      const newest = revisionFile(files);
-      fileId = newest.state === 'ready' ? newest.id : null;
-    }
-    const file = files.find((candidate) => candidate.id === fileId);
+    const file = await currentFileOf(tx, revision);
     if (file === undefined) throw notFound();
     return file;
   }
