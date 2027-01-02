@@ -57,6 +57,8 @@ describe('an item whose reviewer leaves during the review', () => {
     const next = await standIn();
     await run(`update participants set status = 'removed' where id = $1`, [who.lead.participantId]);
     const stuck = await read(who.director, id);
+    // The item says that nobody is appointed, not a company without a name.
+    expect(stuck.reviewer).toBeNull();
     const move = { body: { reviewerOrgId: next.organisationId }, version: stuck.rowVersion };
 
     const refusedForProvider = await call(who.contractor, 'PATCH', `${ITEMS}/${id}`, move);

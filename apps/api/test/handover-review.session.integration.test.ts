@@ -74,7 +74,7 @@ describe('review of a close-out item', () => {
     expect((await read(who.lead, item)).status).toBe('in_review');
   });
 
-  it('returns it with a comment, which every reader sees, and only with one', async () => {
+  it('returns it with a comment, and only with one', async () => {
     const bare = await decide(item, 'revise_and_resubmit');
     expect(bare.statusCode, bare.body).toBe(422);
     const returned = await decide(item, 'revise_and_resubmit', 'Pages 4 to 9 are missing.');
@@ -84,6 +84,15 @@ describe('review of a close-out item', () => {
     expect(seen.actions).toContain('submit');
     expect(seen.rounds).toMatchObject([
       { roundNo: 1, outcome: 'returned', comment: 'Pages 4 to 9 are missing.' },
+    ]);
+  });
+
+  it('shows the comment to the chain only, and to no other contractor', async () => {
+    for (const person of [who.contractor, who.lead, who.director, who.representative]) {
+      expect((await read(person, item)).rounds[0]?.comment).toBe('Pages 4 to 9 are missing.');
+    }
+    expect((await read(who.rival, item)).rounds).toMatchObject([
+      { outcome: 'returned', comment: null },
     ]);
   });
 
@@ -183,6 +192,7 @@ describe('a waiver of an item', () => {
         reason: 'Not supplied by the maker.',
       },
     ]);
+    expect((await read(who.rival, waived)).waivers).toMatchObject([{ comment: null }]);
   });
 
   it('waives the item for good when approved', async () => {

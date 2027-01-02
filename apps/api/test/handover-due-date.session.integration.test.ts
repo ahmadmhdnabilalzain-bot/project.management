@@ -107,6 +107,8 @@ describe('a request for a new due date', () => {
     await expect(
       run(`update closeout_due_request set outcome = 'pending' where item_id = $1`, [id]),
     ).rejects.toThrow('a decided close-out record is not changed');
+    const toRival = (await read(who.rival, id)).dueRequests.map((request) => request.comment);
+    expect(toRival).toEqual([null, null]);
   });
 });
 
