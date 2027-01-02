@@ -53,6 +53,7 @@ export function isSpent(error: unknown): boolean {
       error.code === PROBLEM_CODES.attachmentEncrypted ||
       error.code === PROBLEM_CODES.attachmentMediaTooLong ||
       error.code === PROBLEM_CODES.attachmentMediaUnreadable ||
+      error.code === PROBLEM_CODES.attachmentPhotoUnreadable ||
       // The unfinished file was removed from the list meanwhile.
       error.code === PROBLEM_CODES.notFound)
   );

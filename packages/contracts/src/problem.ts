@@ -135,6 +135,8 @@ export const PROBLEM_CODES = {
   attachmentMediaTooLong: 'ATTACHMENT_MEDIA_TOO_LONG',
   /** 422: a video or voice note whose structure cannot be checked; it was refused. */
   attachmentMediaUnreadable: 'ATTACHMENT_MEDIA_UNREADABLE',
+  /** 422: a photo whose structure cannot be checked; it was refused. */
+  attachmentPhotoUnreadable: 'ATTACHMENT_PHOTO_UNREADABLE',
   /** A file of a kind a record does not take; the web's message names the kinds that are. */
   attachmentTypeNotAccepted: 'ATTACHMENT_TYPE_NOT_ACCEPTED',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
