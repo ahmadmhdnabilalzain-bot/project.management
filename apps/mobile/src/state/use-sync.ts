@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { Entry } from '../core/outbox';
+import { warn } from '../platform/log';
 import { useSignedIn } from './app';
 
 const EVERY_MS = 30_000;
@@ -17,7 +18,7 @@ export function useSync(): void {
   useEffect(() => {
     if (services === undefined || writer == null) return undefined;
     const report = (error: unknown) => {
-      console.warn('Sync failed', error);
+      warn('Sync failed', error);
     };
     const send = () => {
       services.outbox.send(services.api, writer).catch(report);

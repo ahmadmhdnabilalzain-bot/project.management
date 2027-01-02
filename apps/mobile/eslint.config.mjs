@@ -14,5 +14,10 @@ export default [
       ],
     },
   },
+  {
+    // The router and the in-app web page both take a module's default export.
+    files: ['app/**/*.tsx', 'src/ui/sheet.tsx', '*.config.ts'],
+    rules: { 'no-restricted-exports': 'off' },
+  },
   { files: ['**/*.test.ts'], rules: { 'max-lines': 'off' } },
 ];

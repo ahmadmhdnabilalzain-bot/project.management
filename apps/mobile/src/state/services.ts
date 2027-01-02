@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { Api } from '../core/api';
 import { Drawings } from '../core/drawings';
 import type { Installation } from '../core/installation';
+import { namespaced } from '../core/namespaced';
 import { Outbox } from '../core/outbox';
 import type { Fetch, Store } from '../core/ports';
 import { Session } from '../core/session';
@@ -28,9 +29,15 @@ export async function createServices(installation: Installation): Promise<Servic
     Crypto.CryptoDigestAlgorithm.SHA256,
     installation.origin,
   );
-  const store = await openStore(`site-${digest.slice(0, 16)}`);
+  const site = `site-${digest.slice(0, 16)}`;
+  const store = await openStore(site);
   const now = Date.now;
-  const session = new Session({ installation, secrets, fetch: appFetch, now });
+  const session = new Session({
+    installation,
+    secrets: namespaced(secrets, site),
+    fetch: appFetch,
+    now,
+  });
   return {
     installation,
     store,

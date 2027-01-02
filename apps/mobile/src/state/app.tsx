@@ -12,9 +12,10 @@ import {
 import { type Installation } from '../core/installation';
 import { readThrough } from '../core/cache';
 import { claim } from '../core/owner';
-import { SignedOutError } from '../core/session';
 import { secrets } from '../platform/store';
+import { discardLeftovers } from '../platform/temporary';
 import { askForCode } from '../platform/sign-in';
+import { warn } from '../platform/log';
 import { createServices, type Services } from './services';
 
 const INSTALLATION_KEY = 'installation';
@@ -46,8 +47,8 @@ export function useApp(): AppState {
 
 /** The services and the person, for a screen that exists only when signed in. */
 export function useSignedIn() {
-  const { services, me, writer } = useApp();
-  return services !== null && me !== null ? { services, me, writer } : null;
+  const { phase, services, me, writer } = useApp();
+  return phase === 'ready' && services !== null && me !== null ? { services, me, writer } : null;
 }
 
 export function AppProvider({ children }: { readonly children: ReactNode }) {
@@ -56,8 +57,13 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const [me, setMe] = useState<MobileMe | null>(null);
 
   const load = useCallback(async (current: Services) => {
-    if (!(await current.session.isSignedIn())) {
+    // Nobody's name or projects stay on screen once the sign-in has ended.
+    const signedOut = () => {
+      setMe(null);
       setPhase('sign-in');
+    };
+    if (!(await current.session.isSignedIn())) {
+      signedOut();
       return;
     }
     current.api.company = await current.store.read(COMPANY_KEY);
@@ -69,12 +75,13 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         () => current.api.call('/v1/mobile/me', mobileMeSchema),
       );
       const { userId, organisationId } = read.value;
-      if (organisationId !== null) await claim(current.store, `${userId}:${organisationId}`);
+      await claim(current.store, `${userId}:${organisationId ?? 'none'}`);
       setMe(read.value);
       setPhase('ready');
     } catch (error) {
-      // No signal and nothing kept, or the sign-in ended: the sign-in screen says which.
-      setPhase(error instanceof SignedOutError ? 'sign-in' : 'sign-in');
+      // No signal and nothing kept, the sign-in ended, or the server refused this person.
+      warn('The person could not be loaded', error);
+      signedOut();
     }
   }, []);
 
@@ -89,6 +96,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
+      discardLeftovers();
       const kept = await secrets.read(INSTALLATION_KEY);
       if (kept === null) setPhase('connect');
       else await start(JSON.parse(kept) as Installation);
@@ -112,6 +120,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         await services.session.redeem(code);
         // Whoever was here before is not shown to whoever is here now, even without a signal.
         await services.store.remove('cache:me');
+        setMe(null);
         await load(services);
         return true;
       },
@@ -127,6 +136,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         if (services === null) return;
         await services.session.end();
         await services.store.clear();
+        discardLeftovers();
         await secrets.remove(INSTALLATION_KEY);
         setServices(null);
         setMe(null);

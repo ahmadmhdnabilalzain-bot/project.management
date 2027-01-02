@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from './memory-store.js';
+import { namespaced } from './namespaced.js';
 import { OfflineError, Session, SignedOutError } from './session.js';
 import { fakeFetch, INSTALLATION, json } from './testing.js';
 
@@ -27,6 +28,22 @@ const tokens = () => {
 };
 
 describe('the sign-in of an installation', () => {
+  it('is never read for another installation that shares the keystore', async () => {
+    const keystore = new MemoryStore();
+    const { fetch, calls } = fakeFetch(tokens);
+    const of = (site: string) =>
+      new Session({
+        installation: INSTALLATION,
+        secrets: namespaced(keystore, site),
+        fetch,
+        now: () => 0,
+      });
+    await of('site-a').redeem({ code: 'c', codeVerifier: 'v', redirectUri: 'app:/callback' });
+
+    await expect(of('site-b').accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    expect(calls).toHaveLength(1);
+  });
+
   it('asks only its issuer, as the phone client, and keeps the refresh token', async () => {
     const { session, secrets, calls } = setUp(tokens);
 

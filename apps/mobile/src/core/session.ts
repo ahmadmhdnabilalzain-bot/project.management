@@ -103,7 +103,7 @@ export class Session {
     if (!response.ok || !parsed.success) throw new OfflineError();
     await secrets.write(REFRESH_KEY, parsed.data.refresh_token);
     // Signed out while the keystore was writing.
-    if ((asOf as number) !== this.ended) {
+    if (this.endedSince(asOf)) {
       await secrets.remove(REFRESH_KEY);
       throw new SignedOutError();
     }
@@ -112,6 +112,11 @@ export class Session {
       until: now() + parsed.data.expires_in * 1000,
     };
     return parsed.data.access_token;
+  }
+
+  /** A method, so that the compiler does not assume nothing changed across an await. */
+  private endedSince(asOf: number): boolean {
+    return asOf !== this.ended;
   }
 
   /** Forgets the tokens. Unsent work is not touched: it waits for the same person. */
