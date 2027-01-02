@@ -55,7 +55,7 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in since till until year عام سنة حتى لغاية');
+const BEFORE_YEAR = words('in since year عام سنة');
 /** A year after a month is a date: "your quotation of 12 Jan 2026". */
 const MONTHS = words(
   'january february march april may june july august september october november december ' +
@@ -63,6 +63,11 @@ const MONTHS = words(
     'يناير فبراير مارس ابريل مايو يونيو يوليو اغسطس سبتمبر اكتوبر نوفمبر ديسمبر ' +
     'شباط اذار نيسان ايار حزيران تموز اب ايلول',
 );
+/** "valid till 2027". "until" alone may lead up to an amount. */
+const UNTIL = words('till until');
+const VALIDITY = words('valid holds held');
+/** "may" is also a verb, so it dates a year only as "3 May" or "of May". */
+const BEFORE_MAY = /^(?:of|in|\d{1,2}(?:st|nd|rd|th)?)$/i;
 /** The Levant months of two words: "تشرين الأول", "كانون الثاني". */
 const MONTH_PAIRS = words('تشرين كانون');
 const ORDINALS = words('الاول الثاني');
@@ -184,20 +189,33 @@ const isReference = (core: string): boolean =>
 
 function isYearOfDate(figure: string, before: string, earlier: Token | undefined): boolean {
   if (!YEAR.test(figure)) return false;
-  if (BEFORE_YEAR.has(before) || MONTHS.has(before)) return true;
+  if (BEFORE_YEAR.has(before)) return true;
+  const previous = unmarked(earlier?.core ?? '').toLowerCase();
+  if (MONTHS.has(before)) return before !== 'may' || BEFORE_MAY.test(previous);
+  if (UNTIL.has(before)) return VALIDITY.has(previous);
   if (ORDINALS.has(before) && MONTH_PAIRS.has(unmarked(earlier?.core ?? ''))) return true;
-  return before === 'for' && DATED_FOR.has(unmarked(earlier?.core ?? '').toLowerCase());
+  return before === 'for' && DATED_FOR.has(previous);
 }
 
 /** "R value", "pH value": the name of a measure, not a price word. */
 const MEASURES = words('r u k g ph');
-const isMeasure = (word: Token, previous: Token | undefined): boolean =>
-  /^values?$/i.test(unmarked(word.core)) &&
-  MEASURES.has(unmarked(previous?.core ?? '').toLowerCase());
+const isMeasure = (tokens: readonly Token[], at: number, word: Token, text: string): boolean => {
+  const letter = tokens[at - 1];
+  return (
+    letter !== undefined &&
+    /^values?$/i.test(unmarked(word.core)) &&
+    MEASURES.has(unmarked(letter.core).toLowerCase()) &&
+    // Written as one name: "Block G: value" and "Zone K. Value" are a place and then a price.
+    !letter.endsSentence &&
+    text.slice(letter.end, word.start) === ' ' &&
+    !isReference(tokens[at - 2]?.core ?? '')
+  );
+};
 
-/** "1:1000", a scale or a ratio: written tight, from one. */
+/** The scales of a drawing. "1:45000" is no scale, and may be a price list. */
+const SCALES = words('1000 1250 2000 2500 5000 10000');
 const isRatio = (before: Token | undefined, figure: Token, text: string): boolean =>
-  before?.core === '1' && text.slice(before.end, figure.start) === ':';
+  before?.core === '1' && SCALES.has(figure.core) && text.slice(before.end, figure.start) === ':';
 
 /** The figure at `at` is no price: a reference or a date before it, or a unit after it. */
 function isExcused(tokens: readonly Token[], at: number, figure: Token, text: string): boolean {
@@ -255,7 +273,7 @@ function findPrice(
   text: string,
 ): { word: Token; figure: Token } | undefined {
   for (const [at, word] of tokens.entries()) {
-    if (word.endsSentence || !isPriceWord(word.core) || isMeasure(word, tokens[at - 1])) continue;
+    if (word.endsSentence || !isPriceWord(word.core) || isMeasure(tokens, at, word, text)) continue;
     for (let next = at + 1; next <= at + WINDOW; next += 1) {
       const figure = tokens[next];
       if (figure === undefined) break;

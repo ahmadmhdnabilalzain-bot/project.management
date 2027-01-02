@@ -5,6 +5,16 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // Each excuse holds only in the shape it was made for.
+  'Block G: value 450,000',
+  'Block G value 450,000',
+  'Zone K. Value 450000',
+  'Price 1:45000',
+  'Cost option 1:45,000',
+  'السعر حتى 2000',
+  'المبلغ لغاية 2050',
+  'The price may 2000',
+  'The cost until 2050',
   // A month excuses the year after it, never another figure.
   'Your quotation of 12 Jan 45000',
   'السعر في يناير 45000',
@@ -84,6 +94,8 @@ const REFUSED = [
 ];
 
 const PASSED = [
+  'The price of May 2027 stands',
+  'Your quote dated 3 May 2026 applies',
   'as per your quotation of 12 Jan 2026',
   'Your quote dated 3 September 2026 applies',
   'The price of March 2027 stands',
