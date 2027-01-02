@@ -5,7 +5,13 @@ import { ApiError } from '../../api/errors';
 import { Button, Heading } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
-import { documentsOf, stepsToAsk, type Answer, type DecisionDocuments } from './answer';
+import {
+  documentsOf,
+  stampedOfAnswer,
+  stepsToAsk,
+  type Answer,
+  type DecisionDocuments,
+} from './answer';
 import { ReadyDocuments } from './answer-documents';
 import { useAskDocumentsAgain, useWatchDocuments } from './document-queries';
 import { opensFiles, useRevisionFiles } from './file-queries';
@@ -88,8 +94,8 @@ export function AnswerCard({
             documents={documents}
             onShow={onShow}
           />
-          {documents.stamped
-            .filter((entry) => entry.stepId === answer.stepId && entry.file !== null)
+          {stampedOfAnswer(submittal, answer)
+            .filter((entry) => entry.file !== null)
             .map((entry) => (
               <NotInFile key={entry.sourceAttachmentId} stamped={entry} onShow={onShow} />
             ))}

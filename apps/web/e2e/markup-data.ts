@@ -12,7 +12,7 @@ import {
 import type { Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { FILES, submittals } from './submittal-data';
-import { COMPANY, fakeServer, PROJECT, SECOND_COMPANY } from './support';
+import { COMPANY, fakeServer, PROJECT, SECOND_COMPANY, servePrecheck } from './support';
 
 /**
  * One submittal under review over a fake API, whose markup routes answer as the contract says:
@@ -208,6 +208,7 @@ export async function serveMarkup(
             lang: body.lang,
             anchor: body.anchor ?? null,
             requiresAction: null,
+            deviation: body.deviation ?? null,
             rowVersion: 1,
             createdAt: `2026-12-23T06:00:${String(server.comments.length).padStart(2, '0')}.000Z`,
           };
@@ -252,6 +253,7 @@ export async function serveMarkup(
       return route.fulfill({ json: {} });
     },
   );
+  await servePrecheck(page);
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${underReview.id}`);
   return server;
 }

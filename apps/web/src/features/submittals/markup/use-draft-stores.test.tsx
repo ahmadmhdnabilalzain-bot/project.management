@@ -1,9 +1,7 @@
-import type { MarkupLayersResponse } from '@pm/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient } from '../../../api/client';
 import { dropPersonalCache } from '../../../api/personal-cache';
 import { useDraftStores } from './use-draft-stores';
 
@@ -12,26 +10,15 @@ const mark = {
   kind: 'rectangle' as const,
   geometry: { rect: [1_000, 1_000, 2_000, 2_000] as [number, number, number, number] },
 };
-const revision = { projectId: 'p', submittalId: 's', revisionNo: 1 };
-const layers = (editable: boolean): MarkupLayersResponse => ({
-  fileId: 'f',
-  canvasFileId: 'f',
-  editable,
-  myDraftLayerId: null,
-  stepDrafts: null,
-  data: [],
-});
-
 function open(queryClient = new QueryClient()) {
   const call = vi.fn().mockRejectedValue(new Error('offline'));
   const view = renderHook(
     ({ editable, person }: { editable: boolean; person: string }) =>
       useDraftStores({
-        client: { call, file: vi.fn() } as ApiClient,
-        revision,
         revisionId: 'r',
         person,
-        files: [{ fileId: 'f', data: layers(editable) }],
+        files: [{ fileId: 'f', own: { rowVersion: 0, annotations: [], editable } }],
+        ioOf: () => ({ write: call, read: call }),
       }),
     {
       initialProps: { editable: true, person: 'ana:acme' },
