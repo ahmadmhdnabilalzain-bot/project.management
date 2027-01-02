@@ -9,14 +9,17 @@ const HOLDS: Readonly<Record<string, readonly string[]>> = {
   reject: ['resident'],
 };
 
-const lent = async (links: readonly { from: string; to: string }[]) => {
+const lent = async (
+  links: readonly { from: string; to: string }[],
+  submitterIds: readonly string[] = [],
+) => {
   const delegations = { inForce: () => Promise.resolve(links) } as unknown as DelegationRepository;
   const map = await new StepStandIns(delegations, { now: () => new Date() }).lending(
     null as unknown as TenantTransaction,
     {
       templateKey: 'key',
       candidates: ['director', 'resident'].map((userId) => ({ userId, organisationId: 'org' })),
-      submitterIds: [],
+      submitterIds,
       permissions: ['approve', 'approve', 'reject'],
       eligibleNow: (_organisation, permission) => Promise.resolve(HOLDS[permission] ?? []),
     },
@@ -36,5 +39,9 @@ describe('what a stand-in is lent', () => {
 
   it('is nothing for a person who is named on the step themselves', async () => {
     await expect(lent([{ from: 'director', to: 'resident' }])).resolves.toEqual([]);
+  });
+
+  it('is nothing from a person whom maker-checker keeps off the step', async () => {
+    await expect(lent([{ from: 'director', to: 'deputy' }], ['director'])).resolves.toEqual([]);
   });
 });

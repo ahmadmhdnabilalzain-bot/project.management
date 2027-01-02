@@ -5,7 +5,7 @@ import { fireTimer } from './tick.js';
 import { defaultWorkingCalendar } from '../../../../platform/calendar/index.js';
 import { tenantBusinessCalendar } from '../tenant-business-calendar.js';
 import { definition, group, serial, step } from './fixtures.js';
-import { decide, makeDeps, start, stepOf, T0 } from './testing.js';
+import { decide, everyDayCalendar, makeDeps, start, stepOf, T0 } from './testing.js';
 import { validateDefinition } from './validate-definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
 
@@ -84,6 +84,23 @@ describe('clarification', () => {
       },
     ]);
     expect(effects).toEqual([{ type: 'clarification_requested', stepId: review.id }]);
+  });
+
+  it('asks the calendar for a due date, not for a plain sum of business time', async () => {
+    const paused = ask((await start(asking)).state, at(4)).state;
+    const calendar = {
+      ...everyDayCalendar,
+      dueAfterBusinessMs: (from: Date, ms: number) => new Date(from.getTime() + ms + HOUR),
+    };
+
+    const { state } = answerClarification(
+      paused,
+      { stepId: stepOf(paused, 'review').id, ...author, replyRef: REPLY },
+      asking,
+      makeDeps({ now: at(100), calendar }),
+    );
+
+    expect(stepOf(state, 'review').dueAt).toEqual(at(107));
   });
 
   it('goes on in the same cycle with the time that was left', async () => {

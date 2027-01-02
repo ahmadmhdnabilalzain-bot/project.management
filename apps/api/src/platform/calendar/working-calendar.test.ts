@@ -321,19 +321,24 @@ describe('working time that runs out as the days off begin', () => {
   const mondayMidnight = new Date('2026-12-13T20:00:00.000Z');
 
   it('is due when work starts again, so that a pause of no length moves no deadline forward', () => {
-    expect(week.addWorkingMs(noon, week.workingMsBetween(noon, mondayMidnight))).toEqual(
-      mondayMidnight,
-    );
+    const left = week.workingMsBetween(noon, mondayMidnight);
+    expect(week.addWorkingMsToDeadline(noon, left)).toEqual(mondayMidnight);
   });
 
   it('runs into Monday by the minute that is left over', () => {
-    expect(week.addWorkingMs(noon, 36 * HOUR + 60_000)).toEqual(
+    expect(week.addWorkingMsToDeadline(noon, 36 * HOUR + 60_000)).toEqual(
       new Date('2026-12-13T20:01:00.000Z'),
     );
   });
 
+  it('leaves a reminder where the plain sum puts it, at the midnight the days off begin', () => {
+    const saturdayMidnight = new Date('2026-12-11T20:00:00.000Z');
+    const left = week.workingMsBetween(noon, saturdayMidnight);
+    expect(week.addWorkingMs(noon, left)).toEqual(saturdayMidnight);
+  });
+
   it('leaves the moment alone when no time is left', () => {
     const saturday = new Date('2026-12-12T08:00:00.000Z');
-    expect(week.addWorkingMs(saturday, 0)).toEqual(saturday);
+    expect(week.addWorkingMsToDeadline(saturday, 0)).toEqual(saturday);
   });
 });
