@@ -172,6 +172,8 @@
     "CLOCK_SKEW": "The gate clock was wrong",
     "TIME_AFTER_SEND": "Recorded later than it was sent",
     "SEQ_GAP": "Records before this one are missing",
-    "EMPLOYER_INACTIVE": "The employer is not active on the project"
+    "EMPLOYER_INACTIVE": "The employer is not active on the project",
+    "IMPORT_PENDING_COSIGN": "From an imported file, not yet approved",
+    "IMPORT_REJECTED": "From an imported file that was refused"
   }
 }

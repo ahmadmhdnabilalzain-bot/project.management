@@ -1,4 +1,4 @@
-import type { CommentAnchor, MarkupDocument, MarkupState } from '@pm/contracts';
+import type { CommentAnchor, DeviationFlag, MarkupDocument, MarkupState } from '@pm/contracts';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
@@ -59,6 +59,7 @@ export interface StoredComment {
   readonly lang: string;
   readonly anchor: CommentAnchor | null;
   readonly requiresAction: boolean | null;
+  readonly deviation: DeviationFlag | null;
   readonly rowVersion: number | null;
   readonly createdAt: Date;
 }
@@ -78,6 +79,18 @@ export const anchorOf = (row: {
   row.anchorY === null
     ? null
     : { fileId: row.anchorAttachmentId, page: row.anchorPage, x: row.anchorX, y: row.anchorY };
+
+const deviationOf = ({
+  deviationSeverity: severity,
+  specSectionRef,
+}: Pick<DraftCommentRow, 'deviationSeverity' | 'specSectionRef'>): DeviationFlag | null =>
+  severity === null ? null : { severity, ...(specSectionRef === null ? {} : { specSectionRef }) };
+
+export const deviationColumns = (deviation: DeviationFlag | null) => ({
+  isDeviation: deviation !== null,
+  deviationSeverity: deviation?.severity ?? null,
+  specSectionRef: deviation?.specSectionRef ?? null,
+});
 
 export const anchorColumns = (anchor: CommentAnchor | null) => ({
   anchorAttachmentId: anchor?.fileId ?? null,
@@ -431,5 +444,6 @@ const commentFields = (row: DraftCommentRow | typeof reviewComments.$inferSelect
   lang: row.lang,
   anchor: anchorOf(row),
   requiresAction: row.requiresAction,
+  deviation: deviationOf(row),
   createdAt: row.createdAt,
 });

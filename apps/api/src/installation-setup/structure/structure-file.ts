@@ -1,6 +1,6 @@
 /** The structure file of one project: its columns, and what a row may say on its own. */
 import { isNodeTypeOf, MAX_TREE_DEPTH, NODE_CODE_PATTERN, type TreeKind } from '@pm/contracts';
-import { CsvFault, readCsv } from './csv.js';
+import { CsvFault, readCsv } from '../../platform/csv/read-csv.js';
 
 export const STRUCTURE_COLUMNS = [
   'code',

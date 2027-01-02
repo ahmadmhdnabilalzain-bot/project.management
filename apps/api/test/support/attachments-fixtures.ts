@@ -297,6 +297,13 @@ export class StubPolicy extends AttachmentAccessPolicy {
     return Promise.resolve(true);
   }
 
+  readableFiles(
+    _caller: AttachmentCaller,
+    files: readonly { readonly id: string }[],
+  ): Promise<ReadonlySet<string>> {
+    return Promise.resolve(new Set(files.map((file) => file.id)));
+  }
+
   canAttachResult = true;
   takesFilesResult = true;
   takesFiles(): Promise<boolean> {

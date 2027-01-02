@@ -118,7 +118,8 @@ export async function readEffectiveSwipes(
     .orderBy(desc(attendanceEvents.id));
   const superseded = await readSuperseded(tx, ids);
   const swipes = rows.flatMap<EffectiveSwipe>(({ verification, decision, ...row }) => {
-    if (decision === 'rejected') return [];
+    // A refused entry and a row of a refused file say nothing about where anybody is.
+    if (decision === 'rejected' || row.unverifiedReason === 'IMPORT_REJECTED') return [];
     const swipe: EffectiveSwipe = {
       ...row,
       direction: row.direction as EffectiveSwipe['direction'],

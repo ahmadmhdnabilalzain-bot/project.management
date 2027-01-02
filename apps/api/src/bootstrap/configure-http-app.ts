@@ -8,7 +8,12 @@ import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.sc
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
 import { API_PREFIX } from '../platform/http/api-prefix.js';
-import { registerRawJsonRoutes } from '../platform/http/raw-body.js';
+import {
+  IMPORT_CONTENT_TYPE,
+  IMPORTS_PATH,
+  MAX_IMPORT_BYTES,
+} from '../modules/attendance-imports/import.contract.js';
+import { registerFileRoutes, registerRawJsonRoutes } from '../platform/http/raw-body.js';
 import { REQUEST_ID_HEADER, resolveRequestId } from '../platform/http/request-id.js';
 import { createFastifyOtel } from '../platform/telemetry/instrumentations.js';
 
@@ -61,6 +66,11 @@ export async function configureHttpApp(
     DEVICE_INGEST_PATHS.map((path) => `/${API_PREFIX}${path}`),
     INGEST_BODY_LIMIT_BYTES,
   );
+  registerFileRoutes(fastify, {
+    paths: [`/${API_PREFIX}${IMPORTS_PATH.replace('{projectId}', ':projectId')}`],
+    contentType: IMPORT_CONTENT_TYPE,
+    bodyLimit: MAX_IMPORT_BYTES,
+  });
 
   fastify.addHook('onRequest', (request, reply, done) => {
     void reply.header(REQUEST_ID_HEADER, request.id);
