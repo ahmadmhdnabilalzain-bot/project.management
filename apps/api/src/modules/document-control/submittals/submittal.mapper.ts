@@ -47,9 +47,10 @@ export function outcomeOf(state: SubmittalState) {
   };
 }
 
-/** A sample under revision keeps its approval, as the register of approved samples says. */
-function mayProceed({ kind, state, revisions }: Submittal): boolean {
-  if (kind !== SAMPLE_KIND) return workMayProceed(state);
+/** A sample under revision keeps its approval for as long as the register keeps its entry. */
+function mayProceed({ kind, state, revisions, approvalEnded }: Submittal): boolean {
+  if (workMayProceed(state)) return true;
+  if (kind !== SAMPLE_KIND || approvalEnded) return false;
   return approvalStands(revisions.map((revision) => revision.state));
 }
 
