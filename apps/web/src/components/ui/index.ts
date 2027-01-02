@@ -33,6 +33,7 @@ export {
   ClipboardCheckIcon,
   CloseIcon,
   ContractIcon,
+  VariationIcon,
   ExpandIcon,
   HomeIcon,
   InboxIcon,

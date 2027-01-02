@@ -126,6 +126,8 @@ describe('route entries', () => {
       'status',
       'submittal',
       'submittals',
+      'variation',
+      'variations',
     ]);
   });
 

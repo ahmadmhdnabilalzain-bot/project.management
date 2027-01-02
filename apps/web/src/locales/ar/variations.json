@@ -1,0 +1,119 @@
+{
+  "title": "أوامر التغيير",
+  "tableCaption": "أوامر التغيير",
+  "new": "أمر تغيير جديد",
+  "noRef": "بلا رقم",
+  "loadMore": "عرض المزيد",
+  "errorTitle": "تعذّر تحميل أوامر التغيير",
+  "emptyTitle": "لا توجد أوامر تغيير بعد",
+  "emptyBody": "يظهر أمر التغيير هنا بعد إشعاره أو تقديمه. المسودة لا تراها إلا الشركة التي أنشأتها.",
+  "column": {
+    "ref": "الرقم",
+    "title": "العنوان",
+    "status": "الحالة",
+    "cause": "السبب",
+    "days": "الأيام المطلوبة"
+  },
+  "status": {
+    "draft": "مسودة",
+    "notified": "أُرسل الإنذار المبكر",
+    "proposal_submitted": "مُقدَّم",
+    "under_assessment": "لدى الاستشاري",
+    "awaiting_owner": "لدى المالك",
+    "approved": "معتمد",
+    "rejected": "مرفوض",
+    "returned": "أُعيد",
+    "withdrawn": "مسحوب"
+  },
+  "cause": {
+    "scope_change": "تغيير في نطاق العمل",
+    "design_change": "تغيير في التصميم",
+    "site_condition": "ظروف الموقع",
+    "change_after_weather_delay": "تغيير بعد تأخير بسبب الطقس",
+    "change_after_authority_delay": "تغيير بعد تأخير من جهة مختصة",
+    "change_after_employer_delay": "تغيير بعد تأخير من صاحب العمل",
+    "statutory_change": "تغيير في القانون",
+    "deviation_ratified": "اعتماد انحراف",
+    "other": "أخرى"
+  },
+  "field": {
+    "contract": "العقد",
+    "titleEn": "العنوان بالإنجليزية",
+    "titleAr": "العنوان بالعربية",
+    "description": "الوصف",
+    "cause": "السبب",
+    "days": "الأيام المطلوبة",
+    "discipline": "رمز التخصص",
+    "affects": "يؤثر على تاريخ الإنجاز",
+    "choose": "اختر"
+  },
+  "formError": {
+    "title": "أدخل عنوانًا بالإنجليزية أو بالعربية.",
+    "required": "املأ هذا الحقل.",
+    "days": "أدخل عددًا صحيحًا من الأيام حتى 3650.",
+    "discipline": "حروف لاتينية أو أرقام أو شرطة، حتى 32 خانة.",
+    "amount": "أدخل مبلغًا مثل 125000.00.",
+    "currency": "أدخل رمز عملة من ثلاثة أحرف.",
+    "date": "أدخل التاريخين."
+  },
+  "noMoney": "تقرأ هذا كل شركة في المشروع. لا تكتب أي مبلغ.",
+  "details": "التفاصيل",
+  "description": "الوصف",
+  "affectsYes": "يؤثر على تاريخ الإنجاز",
+  "earlyWarning": "الإنذار المبكر",
+  "aware": "تاريخ العلم",
+  "served": "تاريخ الإرسال",
+  "servedTo": "أُرسل إلى",
+  "recipient": {
+    "employer": "صاحب العمل",
+    "engineer": "المهندس",
+    "both": "صاحب العمل والمهندس"
+  },
+  "price": {
+    "title": "السعر",
+    "hidden": "لأمر التغيير هذا سعر. لا يراه إلا طرفا العقد.",
+    "none": "لم يُدخل سعر.",
+    "estimated": "التقدير",
+    "quoted": "عرض السعر",
+    "basis": "أساس التقييم",
+    "justification": "المبررات",
+    "record": "تسجيل السعر",
+    "change": "تعديل السعر",
+    "currency": "العملة",
+    "errorTitle": "تعذّر تحميل السعر",
+    "shownToBoth": "يقرؤه صاحب العمل والمقاول فقط."
+  },
+  "basis": {
+    "lump_sum": "مبلغ مقطوع",
+    "measured_rates": "أسعار مقاسة",
+    "daywork": "أعمال يومية",
+    "provisional_sum": "مبلغ احتياطي",
+    "omission": "حذف أعمال"
+  },
+  "action": {
+    "edit": "تعديل",
+    "serve_early_warning": "إرسال إنذار مبكر",
+    "submit": "تقديم",
+    "recall": "استرجاع",
+    "withdraw": "سحب"
+  },
+  "confirm": {
+    "submit": "يأخذ رقمًا ويذهب للاعتماد. يمكنك استرجاعه ما لم يقرر أحد بشأنه.",
+    "recall": "يعود مسودة.",
+    "withdraw": "لا يمكن استخدام أمر تغيير مسحوب مرة أخرى.",
+    "serve_early_warning": "يسجل هذا أن الإنذار المبكر قد أُرسل."
+  },
+  "decide": {
+    "title": "قرارك",
+    "approved": "موافقة",
+    "revise_and_resubmit": "إعادة",
+    "rejected": "رفض",
+    "comment": "تعليق",
+    "sendApproved": "موافقة وإرسال إلى المالك",
+    "sendBack": "إعادة",
+    "sendRejected": "رفض",
+    "ownerWaits": "يعتمد المالك بتوقيع. لا يمكن توقيع أوامر التغيير بعد، لذلك ينتظر هذا الأمر."
+  },
+  "save": "حفظ",
+  "cancel": "إلغاء"
+}

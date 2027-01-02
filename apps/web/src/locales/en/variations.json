@@ -1,0 +1,119 @@
+{
+  "title": "Variations",
+  "tableCaption": "Variations",
+  "new": "New variation",
+  "noRef": "Not numbered",
+  "loadMore": "Show more",
+  "errorTitle": "Variations could not be loaded",
+  "emptyTitle": "No variations yet",
+  "emptyBody": "A variation appears here once it is served or submitted. A draft is seen only by the company that raised it.",
+  "column": {
+    "ref": "Number",
+    "title": "Title",
+    "status": "Status",
+    "cause": "Cause",
+    "days": "Days claimed"
+  },
+  "status": {
+    "draft": "Draft",
+    "notified": "Early warning served",
+    "proposal_submitted": "Submitted",
+    "under_assessment": "With the consultant",
+    "awaiting_owner": "With the owner",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "returned": "Sent back",
+    "withdrawn": "Withdrawn"
+  },
+  "cause": {
+    "scope_change": "Change of scope",
+    "design_change": "Change of design",
+    "site_condition": "Site condition",
+    "change_after_weather_delay": "Change after a weather delay",
+    "change_after_authority_delay": "Change after an authority delay",
+    "change_after_employer_delay": "Change after a delay by the employer",
+    "statutory_change": "Change of law",
+    "deviation_ratified": "Deviation ratified",
+    "other": "Other"
+  },
+  "field": {
+    "contract": "Contract",
+    "titleEn": "Title in English",
+    "titleAr": "Title in Arabic",
+    "description": "Description",
+    "cause": "Cause",
+    "days": "Days claimed",
+    "discipline": "Discipline code",
+    "affects": "Affects the completion date",
+    "choose": "Choose"
+  },
+  "formError": {
+    "title": "Give a title in English or in Arabic.",
+    "required": "Fill in this field.",
+    "days": "Enter a whole number of days, up to 3650.",
+    "discipline": "Letters, digits, a hyphen or an underscore, up to 32.",
+    "amount": "Enter an amount such as 125000.00.",
+    "currency": "Enter a three-letter currency code.",
+    "date": "Enter both dates."
+  },
+  "noMoney": "Every company on the project reads this. Write no amount.",
+  "details": "Details",
+  "description": "Description",
+  "affectsYes": "Affects the completion date",
+  "earlyWarning": "Early warning",
+  "aware": "Aware on",
+  "served": "Served on",
+  "servedTo": "Served to",
+  "recipient": {
+    "employer": "Employer",
+    "engineer": "Engineer",
+    "both": "Employer and engineer"
+  },
+  "price": {
+    "title": "Price",
+    "hidden": "This variation has a price. Only the two contracting parties see it.",
+    "none": "No price has been entered.",
+    "estimated": "Estimate",
+    "quoted": "Quotation",
+    "basis": "Valuation basis",
+    "justification": "Justification",
+    "record": "Record the price",
+    "change": "Change the price",
+    "currency": "Currency",
+    "errorTitle": "The price could not be loaded",
+    "shownToBoth": "Read by the employer and the contractor only."
+  },
+  "basis": {
+    "lump_sum": "Lump sum",
+    "measured_rates": "Measured rates",
+    "daywork": "Daywork",
+    "provisional_sum": "Provisional sum",
+    "omission": "Omission"
+  },
+  "action": {
+    "edit": "Change",
+    "serve_early_warning": "Serve early warning",
+    "submit": "Submit",
+    "recall": "Recall",
+    "withdraw": "Withdraw"
+  },
+  "confirm": {
+    "submit": "It gets a number and goes for approval. You can recall it until someone decides on it.",
+    "recall": "It returns to draft.",
+    "withdraw": "A withdrawn variation cannot be used again.",
+    "serve_early_warning": "This records that the early warning was served."
+  },
+  "decide": {
+    "title": "Your decision",
+    "approved": "Agree",
+    "revise_and_resubmit": "Send back",
+    "rejected": "Reject",
+    "comment": "Comment",
+    "sendApproved": "Agree and send to the owner",
+    "sendBack": "Send back",
+    "sendRejected": "Reject",
+    "ownerWaits": "The owner approves with a signature. Variations cannot be signed yet, so this one waits."
+  },
+  "save": "Save",
+  "cancel": "Cancel"
+}
