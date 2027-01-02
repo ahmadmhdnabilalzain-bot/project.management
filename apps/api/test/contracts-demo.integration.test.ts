@@ -2,6 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import {
+  DEMO_EVENTS,
+  DEMO_MONEY_TERMS,
+  DEMO_NOTICES,
+  DEMO_TERMS,
+} from '../src/modules/commercial-terms/demo-terms.js';
+import { seedDemoCommercialTerms } from '../src/modules/commercial-terms/index.js';
+import { systemClock } from '../src/platform/events/clock.js';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -120,6 +128,7 @@ interface SeedContract {
 
 let world: Awaited<ReturnType<typeof startContractApp>>;
 let seed: () => Promise<void>;
+let organisations: ReadonlyMap<string, string>;
 let companyOfParticipant: ReadonlyMap<string, string>;
 
 /** The numbers the register would have given them in this order, on the project's code. */
@@ -150,6 +159,7 @@ beforeAll(async () => {
       [id, TENANT, PROJECT, partyType, accessMode],
     );
   }
+  organisations = organisationIds;
   companyOfParticipant = new Map([...organisationIds].map(([reference, id]) => [id, reference]));
   seed = () =>
     seedDemoContracts(
@@ -362,5 +372,42 @@ describe('the demo payment claims', () => {
       'select count(*)::int as n from payment_claim_amount',
     );
     expect(amounts?.n).toBe(DEMO_CLAIMS.length);
+  });
+});
+
+describe('the demo contract terms', () => {
+  it('are seeded once, with their rates, events and notices', async () => {
+    const seedTerms = () =>
+      seedDemoCommercialTerms(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          calendars: new CalendarService(new DrizzleCalendarSettings()),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedTerms();
+    await seedTerms();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from contract_term)::int as terms,
+              (select count(*) from contract_money_term)::int as money,
+              (select count(*) from contract_event)::int as events,
+              (select count(*) from contract_notice where reply_due_on is not null)::int as notices`,
+    );
+    expect(counts).toEqual({
+      terms: DEMO_TERMS.length,
+      money: DEMO_MONEY_TERMS.length,
+      events: DEMO_EVENTS.length,
+      notices: DEMO_NOTICES.length,
+    });
   });
 });

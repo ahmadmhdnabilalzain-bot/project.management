@@ -65,18 +65,22 @@ export class TermsDecisions {
     });
   }
 
-  /** The caller's company on the contract; `404` when it is no party, or there is no contract. */
-  async standing(
-    tx: TenantTransaction,
-    caller: TermsCaller,
-    contractId: string,
-  ): Promise<Standing> {
-    const parties = await contractParties(tx, contractId);
-    const mine = parties.filter((party) => party.participantId === caller.participantId);
-    if (mine.length === 0) throw termsNotFound();
-    return {
-      participantIds: new Set(parties.map((party) => party.participantId)),
-      moneySide: mine.some((party) => (MONEY_SIDE_ROLES as readonly string[]).includes(party.role)),
-    };
+  standing(tx: TenantTransaction, caller: TermsCaller, contractId: string): Promise<Standing> {
+    return contractStanding(tx, caller, contractId);
   }
+}
+
+/** The caller's company on the contract; `404` when it is no party, or there is no contract. */
+export async function contractStanding(
+  tx: TenantTransaction,
+  caller: TermsCaller,
+  contractId: string,
+): Promise<Standing> {
+  const parties = await contractParties(tx, contractId);
+  const mine = parties.filter((party) => party.participantId === caller.participantId);
+  if (mine.length === 0) throw termsNotFound();
+  return {
+    participantIds: new Set(parties.map((party) => party.participantId)),
+    moneySide: mine.some((party) => (MONEY_SIDE_ROLES as readonly string[]).includes(party.role)),
+  };
 }
