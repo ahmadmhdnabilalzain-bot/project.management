@@ -13,12 +13,19 @@ export interface DecisionViewer {
 }
 
 /** Working days past the due date while undecided; the stored count once decided. */
-function daysLate(decision: Decision, { calendar, now }: DecisionViewer): number {
+export function daysLate(
+  decision: Decision,
+  { calendar, now }: Pick<DecisionViewer, 'calendar' | 'now'>,
+): number {
   if (decision.status === 'decided') return decision.decidedLateWorkingDays ?? 0;
   if (decision.status !== 'open' && decision.status !== 'returned') return 0;
   const days = calendar.workingDaysBetween(civilDate(decision.dueOn), dubaiDateOf(now));
   return Math.max(days, 0);
 }
+
+/** What the company that asked declared: a late critical decision slips handover. */
+export const declaredSlipDays = (decision: Decision, late: number): number =>
+  decision.criticalToHandover ? Math.ceil(late * decision.slipDaysPerDayLate) : 0;
 
 /** What this person may do with the decision now; the routes check the same again. */
 function actionsOf(decision: Decision, access: DecisionAccess): DecisionResponse['actions'] {
@@ -75,9 +82,7 @@ export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): 
     lateEffectText: decision.lateEffectText,
     lateEffectLang: decision.lateEffectLang as DecisionResponse['lateEffectLang'],
     daysLate: late,
-    declaredSlipDays: decision.criticalToHandover
-      ? Math.ceil(late * decision.slipDaysPerDayLate)
-      : 0,
+    declaredSlipDays: declaredSlipDays(decision, late),
     effectBasis: 'declared',
     rowVersion: decision.rowVersion,
     overdue: decision.status !== 'decided' && late > 0,

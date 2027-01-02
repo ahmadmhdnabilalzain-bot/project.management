@@ -20,6 +20,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplates = {
   developer: [
     'W01',
     'W32',
+    'W48',
     'W36',
     'W03',
     'W41',
@@ -46,6 +47,7 @@ export const DASHBOARD_TEMPLATES: DashboardTemplates = {
     'W01',
     'W02',
     'W32',
+    'W48',
     'W03',
     'W36',
     'W37',

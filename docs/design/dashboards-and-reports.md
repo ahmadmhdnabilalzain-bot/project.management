@@ -132,6 +132,7 @@ Legend. Data class: L live, R read model, S snapshot. Scope: WSH shared on the p
 | **W45** | **Approved samples gallery** (client side, built on W39) | list (photos) | L (`ApprovedSamples` port) | WSH, no money | `approved_sample:view` (PR #94) | R1 |
 | **W46** | **Deliveries and site stock (lite)** (expected this week, late, awaiting inspection, quarantined, and the quantity on hand per material) | tile, table | L | WSH (A2), no money | `delivery:view` and `site_stock:view` (`docs/design/deliveries-and-site-stock.md`) | R1 |
 | **W47** | **Authority fines**: cause, authority and responsible party, with the amount for the client side and the main contractor only (authority approvals design section 2.6.4, L-061) | table | L (authority penalties port) | WSH, amount restricted | `noc:view` | R1 |
+| **W48** | **Client decisions** (open, overdue, due in seven days, and the decisions due first with their declared effect in days) | tile, list | L | WSH, per company by record grant, no money | `client_decision:view` (`docs/design/client-decisions-and-owner-brief.md`, where it is written `Wdec`) | R1 |
 
 Notes on the new widgets:
 
@@ -152,8 +153,8 @@ The template for each type starts from PARTIES.md section 2 and keeps only the w
 
 | Party type | R1 default widgets | Commercial widgets, in the template from R2 | Notes |
 | --- | --- | --- | --- |
-| `developer` | W01, W32, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09, W14, W19, W47 | W13, W29 | The **owner dashboard** (section 2.7). 22 widgets, inside the limit of 30. W14 shows claim status without amounts. W19 shows counts by trade and company only. |
-| `pmc` | W01, W02, W32, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40, W14, W19, W47 | none | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
+| `developer` | W01, W32, W48, W36, W03, W41, W35, W33, W37, W43, W42, W15, W44, W45, W40, W02, W12, W34, W22, W09, W14, W19, W47 | W13, W29 | The **owner dashboard** (section 2.7). 23 widgets, inside the limit of 30. W14 shows claim status without amounts. W19 shows counts by trade and company only. |
+| `pmc` | W01, W02, W32, W48, W03, W36, W37, W35, W41, W05, W06, W22, W09, W33, W34, W42, W43, W44, W45, W15, W46, W40, W14, W19, W47 | none | Acts for the client within its delegation. W15 shows only the contracts it holds a role on (CON). |
 | `cost_consultant` | W01, W32, W03, W15, W40, W14 | W29, W30, W17 | W03 is **proposed**: the PQS verifies valuations against certified progress and PARTIES.md lists no R1 widget for it. Section 9.1. |
 | `lead_consultant` | W01, W02, W27, W06, W05, W07, W08, W22, W03, W33, W35, W40, W14, W19, W47 | none | |
 | `supervision_consultant` | W01, W02, W07, W08, W11, W22, W09, W10, W33, W35, W36, W46, W40, W14, W19, W47 | none | |

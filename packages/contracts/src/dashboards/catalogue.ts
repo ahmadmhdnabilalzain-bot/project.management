@@ -4,8 +4,8 @@ import { OVERSIGHT_WIDGETS } from './catalogue-oversight.js';
 import type { WidgetDefinition } from './widget-definition.js';
 
 /**
- * The widget catalogue: W01 to W45 from dashboards design §2.3 (W16, W25, W26 and W31 are
- * unused ids and stay unused). Definitions only. No data provider exists in this slice.
+ * The widget catalogue: W01 to W45 and W48 from dashboards design §2.3 (W16, W25, W26 and W31 are
+ * unused ids and stay unused; W46 and W47 are kept for deliveries and fines).
  *
  * Reading the design table:
  * - A row listing several classes ("tile, table") registers its first class. The widget

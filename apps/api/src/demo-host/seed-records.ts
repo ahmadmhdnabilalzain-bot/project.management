@@ -1,7 +1,8 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date, payment claims and responsibility matrix of the demo, written by the modules' own seeds. Not the site
- * roster: its trades are an installation list that nothing fills yet.
+ * contracts, completion date, payment claims, client decisions and responsibility matrix of the
+ * demo, written by the modules' own seeds. Not the site roster: its trades are an installation list
+ * that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
  *
@@ -22,6 +23,10 @@ import {
   primaryMainContract,
   seedDemoContracts,
 } from '../modules/contracts/index.js';
+import { DecisionLifecycle } from '../modules/client-decisions/decision-lifecycle.service.js';
+import { DecisionPartsService } from '../modules/client-decisions/decision-parts.service.js';
+import { DecisionService } from '../modules/client-decisions/decision.service.js';
+import { seedDemoDecisions } from '../modules/client-decisions/demo-seed.js';
 import { seedDemoPaymentClaims } from '../modules/payment-claims/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
@@ -98,6 +103,20 @@ async function main(): Promise<void> {
         today: new Date(),
       },
     );
+    await seedDemoDecisions(
+      {
+        decisions: app.get(DecisionService, { strict: false }),
+        parts: app.get(DecisionPartsService, { strict: false }),
+        lifecycle: app.get(DecisionLifecycle, { strict: false }),
+      },
+      {
+        projectId,
+        raiser: demoRaiser(mainContractorOrgId),
+        clientOrgId: organisationIds.get('dev-cedar-plateau') ?? '',
+        organisationIds,
+        today: new Date(),
+      },
+    );
     await seedDemoResponsibility(database, {
       tenantId,
       projectId,
@@ -106,11 +125,23 @@ async function main(): Promise<void> {
       packageIds: demoPackages(),
     });
     process.stdout.write(
-      'Demo calendar, contracts, dates, claims and responsibilities are there.\n',
+      'Demo calendar, contracts, dates, claims, decisions and responsibilities are there.\n',
     );
   } finally {
     await app.close();
   }
+}
+
+/** The main contractor's project manager, who raises the demo decisions. */
+function demoRaiser(orgId: string): Principal {
+  return {
+    tenantId: DEMO_HOST.tenantId,
+    userId: DEMO_HOST.quantitySurveyorId,
+    orgId,
+    partyType: 'contractor',
+    partyTypeId: 'contractor',
+    assignments: [],
+  };
 }
 
 /**

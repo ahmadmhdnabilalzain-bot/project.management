@@ -181,6 +181,11 @@ export async function stopStory(): Promise<void> {
   await fixture.stop();
 }
 
+/** A service another module is given, taken from the running application. */
+export function provided<T>(token: abstract new (...args: never[]) => T): T {
+  return app.app.get<T>(token, { strict: false });
+}
+
 export interface Sent {
   readonly body?: object;
   readonly version?: number;

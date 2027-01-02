@@ -112,10 +112,7 @@ export async function sentNow(
  */
 export function asSentTo<
   T extends Pick<Decision, 'ownerOrgId' | 'status' | 'sentContent' | 'sentLocationPath'>,
->(
-  record: T,
-  organisationId: string,
-): T & { readonly readsSentVersion?: boolean } {
+>(record: T, organisationId: string): T & { readonly readsSentVersion?: boolean } {
   const { sentContent, status, ownerOrgId } = record;
   const isBehind =
     ownerOrgId !== organisationId && (UNSENT_CHANGE_STATES as readonly string[]).includes(status);

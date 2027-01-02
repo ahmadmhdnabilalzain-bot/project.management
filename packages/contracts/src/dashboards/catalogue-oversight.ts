@@ -1,4 +1,5 @@
 import { widget } from './catalogue-builder.js';
+import { decisionWidgetSchema } from './decision-widget.js';
 import { alertsWidgetSchema, handoverWidgetSchema } from './progress-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
 
@@ -245,5 +246,17 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['approved_sample:view'] },
     { module: 'material-samples', port: 'ApprovedSamples' },
     { en: 'Approved samples gallery', ar: 'معرض العينات المعتمدة' },
+  ),
+  widget(
+    'W48',
+    'list',
+    'L',
+    'WSH',
+    'per_user',
+    'R1',
+    { allOf: ['client_decision:view'] },
+    { module: 'client-decisions', port: 'ClientDecisions' },
+    { en: 'Client decisions', ar: 'قرارات العميل' },
+    { version: 1, schema: decisionWidgetSchema },
   ),
 ];

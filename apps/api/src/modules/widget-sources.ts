@@ -3,7 +3,11 @@ import { type AppConfig, APP_CONFIG } from '../config/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import { CalendarService } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
+import { systemClock } from '../platform/events/clock.js';
 import { CursorSigner } from '../platform/http/cursor/signed-cursor.js';
+import { buildClientDecisions } from './client-decisions/decision.reads.js';
+import { DecisionRepository } from './client-decisions/decision.repository.js';
+import { decisionWidget } from './client-decisions/decision.widget.js';
 import { WIDGET_PROVIDERS, type WidgetProvider } from './dashboards/widget-provider.js';
 import { NotificationFeed } from './platform/notifications/feed/notification-feed.js';
 import { MyWork } from './platform/notifications/my-work/my-work.service.js';
@@ -21,6 +25,8 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
   providers: [
     {
       provide: WIDGET_PROVIDERS,
+      // A module's reads are built here and its Nest module is not imported: that would bring its
+      // routes back on an installation that has switched it off.
       inject: [
         MyWork,
         NotificationFeed,
@@ -41,6 +47,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
       ): readonly WidgetProvider[] => [
         ...workWidgets(work, feed, workGate(config.database.poolMax)),
         ...progressWidgetSources({ database, cursors, calendars, audit }),
+        decisionWidget(buildClientDecisions(database, new DecisionRepository(), systemClock)),
       ],
     },
   ],

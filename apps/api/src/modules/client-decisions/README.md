@@ -51,3 +51,23 @@ their options, links and files, and their way to an answer through the approval 
 | `422 REFERENCE_INVALID` on a link           | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet.           |
 | A company that joined sees no sent decision | Its participant must be `active` with a login. Then the failed jobs of `client-decisions.share-decisions-on-activation`. |
 | Others do not see a change to a decision    | Expected while it is returned: send it again.                                                                            |
+
+## Figures and reads for other screens
+
+`ClientDecisions` (`decision.reads.ts`, exported by the module) answers `summary`, `waiting` and
+`forRecord`, each under the viewer's own company and role. `GET /client-decisions/summary` is the
+same `summary`. A record link is only ever added to a draft, so `forRecord` also finds the record a
+decision was raised from.
+
+Search (`decision.search.ts`) finds a decision by its reference and titles. It reads the version
+the company reads, so a title changed on a returned decision is found by nobody else until it is
+sent again.
+
+Not built: metrics.
+
+## The dashboard card (W48)
+
+`decision.widget.ts` answers the card from `ClientDecisions.board`, so it counts and lists only
+what the caller's company holds and may read. It is wired in `modules/widget-sources.ts`, which
+builds the reads itself: importing this Nest module there would bring its routes back on an
+installation that has switched it off. Checked by `decision-widget.session.integration.test.ts`.

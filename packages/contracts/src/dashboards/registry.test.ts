@@ -12,6 +12,8 @@ const OPTIONS: LintOptions = { permissions: new Set<string>(PERMISSIONS) };
 const EXPECTED_IDS = [
   ...Array.from({ length: 45 }, (_, index) => `W${String(index + 1).padStart(2, '0')}`),
 ].filter((id) => !['W16', 'W25', 'W26', 'W31'].includes(id));
+// W46 and W47 are designed and not built; W48 is client decisions.
+EXPECTED_IDS.push('W48');
 
 const audienceWith = (widgetId: string, parties: readonly string[]): CommercialAudience =>
   ({ ...COMMERCIAL_AUDIENCE, [widgetId]: parties }) as CommercialAudience;

@@ -15,6 +15,8 @@ import {
   type DecisionDetail,
   type DecisionListResponse,
   type DecisionParties,
+  type DecisionSummary,
+  getDecisionSummaryRoute,
   listDecisionPartiesRoute,
   type DecisionUpdateList,
   getDecisionRoute,
@@ -47,6 +49,7 @@ import { IDEMPOTENCY_KEY_HEADER } from '../../platform/idempotency/index.js';
 import { DecisionPartsService } from './decision-parts.service.js';
 import { type decisionAccess, decisionRouteResource } from './decision.access.js';
 import { DecisionCommands } from './decision.commands.js';
+import { ClientDecisions } from './decision.reads.js';
 import {
   DECISION_CLOCK,
   idPipe,
@@ -81,6 +84,7 @@ export class DecisionController {
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(DECISION_CLOCK) private readonly clock: Clock,
     @Inject(RetiredObjects) private readonly objects: RetiredObjects,
+    @Inject(ClientDecisions) private readonly reads: ClientDecisions,
   ) {}
 
   @Route(listDecisionPartiesRoute)
@@ -90,6 +94,15 @@ export class DecisionController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<DecisionParties> {
     return this.decisions.parties(scopeOf(request, projectId));
+  }
+
+  @Route(getDecisionSummaryRoute)
+  @RequirePermission('client_decision:view', decisionRouteResource('client_decision:view'))
+  async summary(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<DecisionSummary> {
+    return this.reads.summary(scopeOf(request, projectId).principal, projectId);
   }
 
   @Route(createDecisionRoute)
