@@ -39,6 +39,7 @@ const projectResource =
 export const choicesResource = projectResource('blocker:create');
 export const readResource = projectResource('blocker:view');
 export const editResource = projectResource('blocker:edit');
+export const acknowledgeResource = projectResource('blocker:acknowledge');
 export const closeResource = projectResource('blocker:close');
 export const assignResource = projectResource('blocker:assign');
 
