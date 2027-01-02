@@ -59,6 +59,17 @@ function asPage(bytes: Uint8Array, page: CodePage): Decoded {
  */
 const ARABIC_1256 =
   /^[\x81\x8d\x8e\x90\x9d\x9e\xa1\xab\xba\xbb\xbf\xc1-\xdf\xe1\xe3-\xe6\xec\xed\xf0-\xf3\xf5\xf6\xf8\xfa\xfd\xfe]+$/;
+/**
+ * The marks and signs both pages write with the same byte (dash, quotes, degree, no-break space):
+ * they stand beside Arabic words and beside western ones, so they tell nothing.
+ */
+const SHARED_MARKS =
+  /[\x80\x82\x84-\x87\x89\x8b\x91-\x97\x99\x9b\xa0\xa2-\xa9\xab-\xb9\xbb-\xbe\xd7\xf7]/g;
+/**
+ * A byte that is a capital with an accent in windows-1252 and a letter in windows-1256, with no
+ * letter or digit beside it: matches "Block \xc3", rejects "\xc9tage".
+ */
+const LONE_LETTER = /(?<![A-Za-z0-9\x80-\xff])[\xc1-\xd6\xd8-\xdf](?![A-Za-z0-9\x80-\xff])/;
 /** Letters in a row that no western text has, and any Arabic word longer than two has. */
 const WORD = 3;
 
@@ -68,11 +79,12 @@ const WORD = 3;
  */
 function detect(bytes: Uint8Array): CodePage {
   // Each run of high bytes: in "ab\xc7\xe1 c" it matches "\xc7\xe1" and nothing of "ab" or "c".
-  const runs =
-    Buffer.from(bytes)
-      .toString('latin1')
-      .match(/[\x80-\xff]+/g) ?? [];
-  if (runs.every((run) => run.length === 1)) return 'windows-1252';
+  const text = Buffer.from(bytes).toString('latin1').replace(SHARED_MARKS, ' ');
+  const runs = text.match(/[\x80-\xff]+/g) ?? [];
+  if (runs.every((run) => run.length === 1)) {
+    if (LONE_LETTER.test(text)) throw unknown();
+    return 'windows-1252';
+  }
   const arabic =
     runs.some((run) => run.length >= WORD) && runs.every((run) => ARABIC_1256.test(run));
   if (arabic) return 'windows-1256';
