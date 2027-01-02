@@ -6,6 +6,7 @@ export const HSE_PROBLEM_CODES = {
   ptwPrerequisiteUnmet: 'PTW_PREREQUISITE_UNMET',
   ptwTeamInductionInvalid: 'PTW_TEAM_INDUCTION_INVALID',
   ptwConflictAckRequired: 'PTW_CONFLICT_ACK_REQUIRED',
+  ptwStopStands: 'PTW_STOP_STANDS',
   ptwNotPendingChecks: 'PTW_NOT_PENDING_CHECKS',
   ptwValidityExceeded: 'PTW_VALIDITY_EXCEEDED',
   ptwNotRenewalDue: 'PTW_NOT_RENEWAL_DUE',

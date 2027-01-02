@@ -143,7 +143,10 @@ export class PermitLifecycle {
    * contractor stopped, the client side or a consultant puts its own stop (`mayTakeOverStop`).
    */
   async suspend(tx: TenantTransaction, change: Change, reason: string): Promise<void> {
-    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend');
+    // Behind a permit just going to work in the place, which then sees this stop or is seen.
+    const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend', {
+      underPlaceLock: true,
+    });
     if (!WORKING.has(status) && !(await this.takesOver(tx, change.caller, permit, status))) {
       throw notActive();
     }
