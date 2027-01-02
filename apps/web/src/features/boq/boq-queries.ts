@@ -29,7 +29,7 @@ import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { useOperationKey } from '../../api/use-operation-key';
 
 /** Under the project's key, so it is dropped with the project's own answers. */
-const boqKey = (scope: ProjectScope, projectId: string) =>
+export const boqKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'boq'] as const;
 
 export function useBills(scope: ProjectScope, projectId: string) {
@@ -122,7 +122,7 @@ export function useBillPrices(
 }
 
 /** Whatever a change answers, the bill is read again, so a refusal shows what is there now. */
-function useRefresh(scope: ProjectScope, projectId: string) {
+export function useRefresh(scope: ProjectScope, projectId: string) {
   const queries = useQueryClient();
   return () => queries.invalidateQueries({ queryKey: boqKey(scope, projectId) });
 }

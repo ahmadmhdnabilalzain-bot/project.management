@@ -98,11 +98,13 @@ async function serve(page: Page) {
         return route.fulfill({ json: { items: ITEMS, nextAfter: null } });
       }
       if (path.endsWith('/prices')) return route.fulfill({ json: PRICES });
+      if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [] } });
       return route.fulfill({
         json: {
           ...SUMMARY,
           sections: [{ id: SECTION, parentId: null, code: 'A', title: 'Concrete works' }],
           actions: ['edit', 'import', 'view_price', 'edit_price'],
+          openStep: null,
         },
       });
     },

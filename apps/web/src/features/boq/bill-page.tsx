@@ -9,19 +9,23 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
-import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useBill, useBillItems, useBillPrices } from './boq-queries';
+import { ChangesSection } from './changes-section';
+import { CommentsSection } from './comments-section';
 import { ImportDialog } from './import-dialog';
 import { ItemDialog } from './item-dialog';
 import { ItemsTable } from './items-table';
 import { REGISTER_PATH } from './paths';
 import { PriceDialog } from './price-dialog';
+import { ReviewActions } from './review-actions';
 import { billGroups } from './sections';
+import { STATUS_TONES } from './status';
 
 /** One bill: its items under their sections, and the prices for those who may read them. */
 export function BillPage() {
@@ -96,9 +100,16 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
             {may('import') && action(t('import.items'), { kind: 'items' })}
             {may('edit_price') && action(t('import.prices'), { kind: 'prices' })}
             {may('edit') && action(t('item.add'), { kind: 'add' }, true)}
+            <ReviewActions projectId={projectId} bill={bill} />
           </span>
         }
       />
+      <p className="mb-2 flex flex-wrap items-center gap-x-3">
+        <Badge tone={STATUS_TONES[bill.status]}>{t(`status.${bill.status}`)}</Badge>
+        <span className="text-sm text-text-muted">
+          {t('comments.revision', { number: bill.revisionNo })}
+        </span>
+      </p>
       <p role="status" className="mb-2 text-sm">
         {done}
       </p>
@@ -137,6 +148,8 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
         </div>
       )}
       {prices.data && <Total totalMinor={prices.data.totalMinor} />}
+      {bill.revisionNo > 1 && <ChangesSection projectId={projectId} bill={bill} />}
+      <CommentsSection projectId={projectId} bill={bill} items={items} />
       {(open?.kind === 'add' || open?.kind === 'edit') && (
         <ItemDialog
           projectId={projectId}
