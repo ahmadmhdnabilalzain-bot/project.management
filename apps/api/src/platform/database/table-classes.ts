@@ -31,6 +31,7 @@ import { tableClasses as numbering } from '../numbering/numbering.table-classes.
 import { tableClasses as projectStages } from '../project-stages/project-stages.table-classes.js';
 import { tableClasses as exportsArea } from '../../modules/exports/exports.table-classes.js';
 import { tableClasses as variations } from '../../modules/variations/variations.table-classes.js';
+import { tableClasses as payroll } from '../../modules/payroll/payroll.table-classes.js';
 import { tableClasses as paymentClaims } from '../../modules/payment-claims/payment-claims.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
@@ -95,6 +96,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },
   { area: 'payment-claims', tableClasses: paymentClaims },
+  { area: 'payroll', tableClasses: payroll },
   { area: 'programme', tableClasses: programme },
   { area: 'progress', tableClasses: progress },
   { area: 'project-stages', tableClasses: projectStages },

@@ -188,6 +188,17 @@ export const PRODUCT_MODULES = {
     resources: [],
     recordTypes: ['programme'],
   },
+  payroll: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'staff-documents',
+        because: 'a pay line is sealed under the key of a person record (design payroll 11)',
+      },
+    ],
+    resources: ['payroll', 'wps'],
+    recordTypes: ['pay_run'],
+  },
   progress: {
     kind: 'switchable',
     requires: [],

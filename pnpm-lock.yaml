@@ -300,6 +300,9 @@ importers:
       '@pm/forms':
         specifier: workspace:*
         version: link:../../packages/forms
+      '@pm/payroll':
+        specifier: workspace:*
+        version: link:../../packages/payroll
       '@pm/policy':
         specifier: workspace:*
         version: link:../../packages/policy

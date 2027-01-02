@@ -26,6 +26,9 @@ export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
   'public.org_stamp_signatory': 'Authority to apply a company’s stamp is not a project’s.',
   'public.org_stamp_version': 'A company’s stamp is the same on every project.',
   'public.person_document': 'The documents travel with the person across projects.',
+  'public.pay_line':
+    'An employer pays its own people for the month, whatever projects they worked on.',
+  'public.pay_run': 'A company runs one pay month for all its projects.',
   'public.person_record': 'A person belongs to an organisation and works on several projects.',
   'public.worker': 'A person belongs to an organisation and works on several projects.',
 };
