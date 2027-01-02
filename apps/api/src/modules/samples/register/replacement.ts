@@ -10,6 +10,25 @@ import type { EntryRow, RegisterRepository } from './register.repository.js';
 
 export type ReplacementReader = Pick<RegisterRepository, 'findBySubmittal' | 'areas' | 'pathsOf'>;
 
+/** Whether a further approval of the entry's own sample enters the register. */
+export const takesANewVersion = (entry: Pick<EntryRow, 'status' | 'endedByRevisionId'>): boolean =>
+  entry.status === 'current' || entry.endedByRevisionId !== null;
+
+/**
+ * Whether the sample named has already given way to this one, which an earlier revision did: it is
+ * then not asked to stand, nor to match, a second time.
+ */
+export async function hasTaken(
+  register: Pick<RegisterRepository, 'findBySubmittal'>,
+  tx: TenantTransaction,
+  own: Pick<EntryRow, 'id'> | null,
+  { replacesSubmittalId }: Pick<MaterialSampleFields, 'replacesSubmittalId'>,
+): Promise<boolean> {
+  if (own === null || replacesSubmittalId === null) return false;
+  const replaced = await register.findBySubmittal(tx, replacesSubmittalId);
+  return replaced?.supersededBySampleId === own.id;
+}
+
 export async function lineOfEntry(
   register: ReplacementReader,
   tx: TenantTransaction,

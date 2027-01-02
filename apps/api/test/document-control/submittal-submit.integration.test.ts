@@ -299,6 +299,7 @@ describe('sending a submittal for review', () => {
         recallIn: () => Promise.reject(new Error('Nothing else is asked here.')),
         withdrawIn: () => Promise.reject(new Error('Nothing else is asked here.')),
         startRevisionIn: () => Promise.reject(new Error('Nothing else is asked here.')),
+        discardRevisionIn: () => Promise.reject(new Error('Nothing else is asked here.')),
       },
       { askAgain: () => Promise.resolve() },
     );

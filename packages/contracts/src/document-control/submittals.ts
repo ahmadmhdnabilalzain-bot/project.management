@@ -50,7 +50,14 @@ export const SUBMITTAL_STATES = [
 export type SubmittalState = (typeof SUBMITTAL_STATES)[number];
 
 /** What the caller may do with a record now. The screen offers these and guesses nothing. */
-export const SUBMITTAL_ACTIONS = ['edit', 'submit', 'recall', 'withdraw', 'startRevision'] as const;
+export const SUBMITTAL_ACTIONS = [
+  'edit',
+  'submit',
+  'recall',
+  'withdraw',
+  'startRevision',
+  'discardRevision',
+] as const;
 export type SubmittalAction = (typeof SUBMITTAL_ACTIONS)[number];
 
 export const SUBMITTAL_OUTCOMES = [
@@ -551,6 +558,13 @@ export const startSubmittalRevisionRoute = command(
   'revisions',
   'Start the next revision.',
   { status: 201, description: 'A new draft revision.' },
+);
+
+export const discardSubmittalRevisionRoute = command(
+  'discardSubmittalRevision',
+  'discard-revision',
+  'Throw away the draft of a revision that follows an approval.',
+  { status: 200, description: 'Thrown away; the submittal stands as it was.' },
 );
 
 export const submittalDocumentsAskedSchema = z.object({

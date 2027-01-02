@@ -301,13 +301,15 @@
       "edit": "Edit",
       "recall": "Recall",
       "withdraw": "Withdraw",
-      "startRevision": "Start new revision"
+      "startRevision": "Start new revision",
+      "discardRevision": "Discard draft"
     },
     "confirm": {
       "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
       "recall": "It comes back to you to change. This works only while no other company has been given the record.",
       "withdraw": "It is closed without a result. This cannot be undone.",
-      "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
+      "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again.",
+      "discardRevision": "This draft revision is thrown away. The approved revision stays as it is."
     },
     "decision": {
       "title": "Your decision",

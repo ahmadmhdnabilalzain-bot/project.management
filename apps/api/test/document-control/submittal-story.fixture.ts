@@ -182,7 +182,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-export type Command = 'submit' | 'recall' | 'withdraw' | 'revisions';
+export type Command = 'submit' | 'recall' | 'withdraw' | 'revisions' | 'discard-revision';
 
 /** Runs a command on the version this person reads now, unless another is given. */
 export async function command(who: Person, id: string, verb: Command, options: Sent = {}) {

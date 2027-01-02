@@ -1,0 +1,222 @@
+/**
+ * A new revision of an approved sample (design material samples 3.2), over the real application
+ * and real sessions: the approval stands while the next revision is drafted, reviewed or sent
+ * back, a newer approval takes its place, and a rejection ends it.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  call,
+  command,
+  commanded,
+  COMMENT,
+  decided,
+  read as submittal,
+  sentForReview,
+  stopStory,
+} from '../document-control/submittal-story.fixture.js';
+import { IDS } from '../grants/grants-fixture.js';
+import {
+  codeOf,
+  complete,
+  creation,
+  fields,
+  location,
+  sampleOf,
+  save,
+  started,
+} from './material-samples.fixture.js';
+import {
+  addPlace,
+  answered,
+  entry,
+  entryOf,
+  startRegisterStory,
+  withdraw,
+} from './approved-sample-register.fixture.js';
+
+const second = '11111111-2222-4333-8444-555555555555';
+
+beforeAll(async () => {
+  await startRegisterStory();
+  await addPlace(second, 'TB', 'Tower B');
+});
+afterAll(stopStory);
+
+type Answer = 'approved' | 'revise_and_resubmit' | 'rejected';
+
+/** The draft of the next revision, sent and answered by the consultant. */
+async function sendAndAnswer(id: string, outcome: Answer): Promise<void> {
+  await complete(id);
+  await commanded('engineer', id, 'submit');
+  await decided('checker', id, { outcome: 'approved' });
+  await decided('resident', id, {
+    outcome,
+    ...(outcome === 'approved' ? {} : { comment: COMMENT }),
+  });
+}
+
+async function revised(id: string, outcome: Answer, changed = {}): Promise<void> {
+  await commanded('engineer', id, 'revisions');
+  const saved = await save('engineer', id, fields(changed));
+  expect(saved.statusCode, saved.body).toBe(200);
+  await sendAndAnswer(id, outcome);
+}
+
+const actionsOf = async (id: string) => (await submittal('engineer', id)).actions;
+
+describe('revising an approved sample', () => {
+  it('is offered, and the approval stands while the next revision is a draft', async () => {
+    const id = await answered();
+    expect(await actionsOf(id)).toEqual(['startRevision']);
+
+    await commanded('engineer', id, 'revisions');
+
+    expect(await entry(id)).toMatchObject({ status: 'current', current: { versionNo: 1 } });
+    expect(await actionsOf(id)).toEqual(
+      expect.arrayContaining(['edit', 'submit', 'discardRevision']),
+    );
+    expect((await submittal('manager', id)).actions).not.toContain('withdraw');
+  });
+
+  it('is not offered for any other kind of submittal', async () => {
+    const id = await sentForReview();
+    await decided('checker', id, { outcome: 'approved' });
+    await decided('resident', id, { outcome: 'approved' });
+
+    expect(await actionsOf(id)).not.toContain('startRevision');
+    expect((await command('engineer', id, 'revisions')).statusCode).toBe(422);
+  });
+
+  it('puts the newer approval in the register, with its own facts and places', async () => {
+    const id = await answered();
+
+    await revised(id, 'approved', {
+      categoryCode: 'stone',
+      systemCode: 'facade',
+      responsibleOrganisationId: IDS.subcontractor,
+      usageLocationNodeIds: [second],
+      model: 'GC-700 Satin',
+    });
+
+    expect(await entry(id)).toMatchObject({
+      status: 'current',
+      categoryCode: 'stone',
+      responsibleOrganisation: { nameEn: 'Subcontractor' },
+      locations: [{ id: second }],
+      current: { versionNo: 2, revisionNo: 2, model: 'GC-700 Satin' },
+    });
+  });
+
+  it('keeps the earlier approval when the next revision is sent back', async () => {
+    const id = await answered();
+
+    await revised(id, 'revise_and_resubmit', { model: 'GC-700 Satin' });
+
+    expect(await entry(id)).toMatchObject({
+      status: 'current',
+      current: { versionNo: 1, model: 'GC-600 Matt' },
+    });
+    // The project manager may close a submittal, but not one that was approved.
+    expect((await submittal('manager', id)).actions).not.toContain('withdraw');
+    const response = await command('manager', id, 'withdraw');
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('ends the approval when a later revision is rejected, until one is approved again', async () => {
+    const id = await answered();
+
+    await revised(id, 'rejected');
+
+    expect(await entry(id)).toMatchObject({
+      status: 'withdrawn',
+      endedByRejection: true,
+      withdrawnReason: null,
+      current: { versionNo: 1 },
+    });
+
+    await revised(id, 'approved');
+
+    expect(await entry(id)).toMatchObject({
+      status: 'current',
+      endedByRejection: false,
+      current: { versionNo: 2, revisionNo: 3 },
+    });
+  });
+
+  it('is not sent for a sample that the consultant withdrew', async () => {
+    const id = await answered();
+    const listed = await entry(id);
+    expect((await withdraw('resident', listed.id, listed.rowVersion)).statusCode).toBe(200);
+    await commanded('engineer', id, 'revisions');
+    await complete(id);
+
+    const response = await command('engineer', id, 'submit');
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(codeOf(response)).toBe('APPROVED_SAMPLE_NOT_CURRENT');
+  });
+
+  it('is saved and sent for a sample that had itself replaced another', async () => {
+    const old = await answered();
+    const id = await answered('approved', { replacesSubmittalId: old });
+    expect(await entry(old)).toMatchObject({ status: 'superseded' });
+
+    await revised(id, 'approved', { replacesSubmittalId: old });
+
+    expect(await entry(id)).toMatchObject({ status: 'current', current: { versionNo: 2 } });
+    expect((await sampleOf('engineer', id)).sample.replacesSubmittalId).toBe(old);
+  });
+
+  it('still refuses a new sample that names the one already replaced', async () => {
+    const old = await answered();
+    await answered('approved', { replacesSubmittalId: old });
+
+    const response = await call('engineer', 'POST', '/material-samples', {
+      body: creation(fields({ replacesSubmittalId: old, usageLocationNodeIds: [location] })),
+    });
+
+    expect(response.statusCode, response.body).toBe(422);
+  });
+});
+
+describe('throwing away the draft of a revision', () => {
+  it('leaves the sample approved, and a later revision can be started', async () => {
+    const id = await answered();
+    await commanded('engineer', id, 'revisions');
+
+    await commanded('engineer', id, 'discard-revision');
+
+    const after = await submittal('engineer', id);
+    expect(after).toMatchObject({ state: 'approved', revisionNo: 1, actions: ['startRevision'] });
+    expect(await entry(id)).toMatchObject({ status: 'current', current: { versionNo: 1 } });
+    await commanded('engineer', id, 'revisions');
+    expect((await submittal('engineer', id)).revisionNo).toBe(3);
+  });
+
+  it.each([
+    ['resident', 403],
+    ['developer', 403],
+    ['stranger', 404],
+  ] as const)('is not open to the %s', async (who, status) => {
+    const id = await answered();
+    await commanded('engineer', id, 'revisions');
+    const version = (await submittal('engineer', id)).rowVersion;
+
+    const response = await call(who, 'POST', `/submittals/${id}/discard-revision`, { version });
+
+    expect(response.statusCode, response.body).toBe(status);
+    expect((await submittal('engineer', id)).state).toBe('draft');
+  });
+
+  it('is not offered for a first draft, which is withdrawn instead', async () => {
+    const { submittalId } = await started();
+    const version = (await submittal('engineer', submittalId)).rowVersion;
+
+    expect(await actionsOf(submittalId)).not.toContain('discardRevision');
+    const response = await call('engineer', 'POST', `/submittals/${submittalId}/discard-revision`, {
+      version,
+    });
+    expect(response.statusCode, response.body).toBe(422);
+    expect(await entryOf(submittalId)).toBeUndefined();
+  });
+});

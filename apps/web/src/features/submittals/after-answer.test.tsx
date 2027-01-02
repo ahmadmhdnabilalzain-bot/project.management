@@ -1,4 +1,9 @@
-import { listAttachmentsRoute, submitSubmittalRoute, type RouteContract } from '@pm/contracts';
+import {
+  discardSubmittalRevisionRoute,
+  listAttachmentsRoute,
+  submitSubmittalRoute,
+  type RouteContract,
+} from '@pm/contracts';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +91,18 @@ describe('a new revision', () => {
     await open({ records: [submittal({ state: 'returned', actions: ['startRevision'] })] });
     await userEvent.click(await screen.findByRole('button', { name: 'Start new revision' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('upload them again');
+  });
+
+  it('after_an_approval_is_thrown_away_only_when_confirmed', async () => {
+    const { sent } = await open({
+      records: [submittal({ state: 'draft', actions: ['discardRevision'] })],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard draft' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('The approved revision stays as it is.');
+    expect(sent(discardSubmittalRevisionRoute)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard draft' }));
+    expect(sent(discardSubmittalRevisionRoute)).toHaveLength(1);
   });
 });
 

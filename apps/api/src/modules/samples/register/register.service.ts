@@ -277,6 +277,7 @@ export class RegisterService {
           replaces: linked(entry.replacesSampleId),
           supersededBy: linked(entry.supersededBySampleId),
           withdrawnReason: entry.withdrawnReason,
+          endedByRejection: entry.endedByRevisionId !== null,
           withdrawnAt: entry.withdrawnAt?.toISOString() ?? null,
           custody: custodyOf(entry, companies),
           current: latest,

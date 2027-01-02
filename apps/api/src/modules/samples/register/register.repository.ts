@@ -35,6 +35,11 @@ export type EntryChange = Partial<
     | 'withdrawnReason'
     | 'withdrawnAt'
     | 'withdrawnBy'
+    | 'endedByRevisionId'
+    | 'categoryCode'
+    | 'systemCode'
+    | 'disciplineCode'
+    | 'responsibleOrgId'
     | 'appliesProjectWide'
     | 'custodyState'
     | 'custodyPlaceText'
@@ -74,6 +79,21 @@ export const attributesOf = (
 /** Reads and writes the register. Row security keeps it inside the tenant and project. */
 export class RegisterRepository {
   /** The newest approved revision the caller can read, or null. */
+  async latestRejectedRevision(tx: TenantTransaction, submittalId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ id: submittalRevisions.id })
+      .from(submittalRevisions)
+      .where(
+        and(
+          eq(submittalRevisions.submittalId, submittalId),
+          eq(submittalRevisions.state, 'rejected'),
+        ),
+      )
+      .orderBy(desc(submittalRevisions.revisionNo))
+      .limit(1);
+    return row?.id ?? null;
+  }
+
   async approvedRevision(
     tx: TenantTransaction,
     submittalId: string,

@@ -14,6 +14,7 @@ import {
 const at = (state: SubmittalState, more: Partial<SubmittalPosition> = {}): SubmittalPosition => ({
   state,
   previousRevision: 'none',
+  wasApproved: false,
   hasDecision: false,
   ...more,
 });
@@ -25,6 +26,8 @@ const ALLOWED: Readonly<Record<SubmittalCommand, readonly SubmittalState[]>> = {
   recall: ['submitted', 'in_review'],
   withdraw: ['draft', 'submitted', 'in_review', 'returned', 'rejected'],
   startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments', 'withdrawn'],
+  // Only for a draft that follows an approval, which a first revision does not.
+  discardRevision: [],
 };
 
 describe('checkCommand', () => {
@@ -43,11 +46,22 @@ describe('checkCommand', () => {
   });
 
   it('refuses to withdraw a draft revision opened after an approval', () => {
-    expect(checkCommand('withdraw', at('draft', { previousRevision: 'approved' }))).toEqual({
+    expect(
+      checkCommand('withdraw', at('draft', { previousRevision: 'approved', wasApproved: true })),
+    ).toEqual({
       ok: false,
-      refusal: 'draft_after_approval',
+      refusal: 'approval_stands',
     });
     expect(checkCommand('withdraw', at('draft', { previousRevision: 'returned' })).ok).toBe(true);
+  });
+
+  it('throws away only a draft that follows an approval, and withdraws nothing once approved', () => {
+    const approved = { wasApproved: true };
+    expect(checkCommand('discardRevision', at('draft', approved)).ok).toBe(true);
+    expect(checkCommand('discardRevision', at('in_review', approved)).ok).toBe(false);
+    for (const state of SUBMITTAL_STATES) {
+      expect(checkCommand('withdraw', at(state, approved)).ok).toBe(false);
+    }
   });
 
   it('names a submit of a revision already in review', () => {
