@@ -1,4 +1,6 @@
 /** Requesting, booking, holding and calling off a visit, and who came to it. */
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
+import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import { sendVisitNotice } from './visit-notice.js';
 import type {
@@ -18,7 +20,12 @@ import type { Caller } from '../register/authority.access.js';
 import { forbidden, referenceInvalid, requirementNotFound } from '../register/authority.errors.js';
 import { mayRequest, mayRun, mayReinspect } from './inspection.access.js';
 import { reinspectionSources } from './report-state.js';
-import { actionsOpen, reinspectionNotAllowed, visitNotOpen } from './inspection.errors.js';
+import {
+  actionsOpen,
+  periodPassed,
+  reinspectionNotAllowed,
+  visitNotOpen,
+} from './inspection.errors.js';
 import {
   type AuthorityVisitRepository,
   type NewVisit,
@@ -34,6 +41,7 @@ export interface VisitDependencies {
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly outbox: Pick<Outbox, 'emit'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
 }
 
 export interface Versioned {
@@ -119,6 +127,8 @@ export class AuthorityVisitService {
       throw actionsOpen(count, first.chainRootId);
     }
     const slot = slotOf(input);
+    // An unannounced visit is written down after the fact; every other booking looks ahead.
+    if (input.initiator !== 'unannounced') this.assertPeriodAhead(slot);
     const booked = slot.scheduledStart !== null || slot.windowStart !== null;
     const id = await this.file(tx, caller, {
       projectId,
@@ -180,6 +190,7 @@ export class AuthorityVisitService {
   ): Promise<void> {
     const { visit, status } = await this.move(tx, caller, change, 'schedule');
     const slot = slotOf(input);
+    this.assertPeriodAhead(slot);
     await this.apply(tx, caller, visit.id, 'authority_inspection.scheduled', { status, ...slot });
     await this.tellBooked(tx, caller, visit.id, slot);
   }
@@ -242,6 +253,11 @@ export class AuthorityVisitService {
       recordId: id,
       after: { side: input.side },
     });
+  }
+
+  /** The last day of a period is still bookable (UAE date). */
+  private assertPeriodAhead({ windowEnd }: ReturnType<typeof slotOf>): void {
+    if (windowEnd !== null && windowEnd < dubaiDateOf(this.deps.clock.now())) throw periodPassed();
   }
 
   private async tellBooked(

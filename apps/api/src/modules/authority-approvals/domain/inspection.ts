@@ -10,6 +10,13 @@ export const VISIT_STATUSES = [
   'result_recorded',
   'cancelled',
 ] as const;
+/** Who takes part in a chain of visits today. */
+export interface ChainSituation {
+  readonly hostTakesPart: boolean;
+  /** The active main contractors of the project. */
+  readonly mainContractors: readonly string[];
+}
+
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
 
 export const VISIT_RESULTS = [

@@ -17,6 +17,16 @@ import type {
 import { ensureWaiverChain, WAIVER_TEMPLATE_KEY } from './authority-waiver.chain.js';
 import { AUTHORITY_REQUIREMENT_RECORD_TYPE } from './authority-waiver.registration.js';
 
+/** The item open again. The run stays named: the engine has the next request follow it. */
+const NO_WAIVER = {
+  decision: 'open',
+  waiverReason: null,
+  waiverRequestedBy: null,
+  waiverRequestedByOrgId: null,
+  waivedAt: null,
+  waivedBy: null,
+} as const;
+
 export interface WaiverDependencies {
   readonly repository: AuthorityRegisterRepository;
   readonly reads: Pick<AuthorityRegisterReads, 'judged'>;
@@ -117,16 +127,30 @@ export class AuthorityWaiverService {
 
   /**
    * An authority has judged the item: a request to waive it is about something that has changed, and
-   * a screen that still shows the old state is told it is stale.
+   * a screen that still shows the old state is told it is stale. The latest event counts, so a
+   * visit that failed also ends a waiver granted before it.
    */
   async judged(
     tx: TenantTransaction,
     projectId: string,
     id: string,
-    actorId: string,
+    verdict: { readonly failed: boolean; readonly actorId: string },
   ): Promise<void> {
+    const { actorId, failed } = verdict;
     await this.lapseMoved(tx, projectId, [id], actorId);
-    await this.deps.repository.update(tx, id, {}, actorId);
+    const row = await this.deps.repository.find(tx, projectId, id, { lock: true });
+    if (row === null) return;
+    const ended = failed && row.decision === 'waived';
+    await this.deps.repository.update(tx, id, ended ? NO_WAIVER : {}, actorId);
+    if (!ended) return;
+    await this.deps.audit.record(tx, {
+      actorType: 'user',
+      actorId,
+      action: 'authority_requirement.waiver_ended',
+      recordType: AUTHORITY_REQUIREMENT_RECORD_TYPE,
+      recordId: id,
+      after: { instanceId: row.waiverInstanceId },
+    });
   }
 
   /** The same for the rows a rerun of the rules changed, whoever or whatever made it run. */

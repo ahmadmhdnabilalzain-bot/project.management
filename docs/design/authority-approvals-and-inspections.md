@@ -728,9 +728,14 @@ A `failed` or `violation_recorded` chain stays `failed` until a later visit in t
 
 - The next attempt follows the latest visit that was judged. A later attempt that was cancelled or not held does not end the chain.
 - A pass counts only when its report is clean; until then the item is `in_progress`. A report the scan refused allows a further attempt.
-- Recording a result ends a pending waiver request. A waiver the developer has already granted stays.
+- Recording a result ends a pending waiver request.
 - Where the item needs acceptance, a pass leaves it `awaiting_acceptance`. One person never records the result and accepts it.
 - Whoever once marked a comment done never confirms it, also after it was sent back.
+- The latest event counts for a waiver: a visit that failed or recorded a violation ends a waiver
+  granted before it, and the item is open again.
+- A chain whose host left the project is not left stuck. The only active main contractor takes it
+  over; with more than one, a senior seat of the client side or of the host company names it. Every
+  visit of the chain and the old company's open comments move, and open work is asked for again.
 
 ### 3.3 Soil investigation
 
