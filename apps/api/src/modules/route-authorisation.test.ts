@@ -54,6 +54,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The key of the caller's own drafts; requires an active session itself.",
   'AccountController.choose':
     "Chooses among the caller's own companies; checks cookie and CSRF itself.",
+  'MobileController.installation':
+    'Asked before sign-in: which identity provider the phone app signs in with, and no tenant data.',
+  'MobileController.me':
+    "The caller's own account only; verifies the bearer token itself, before a project is chosen.",
   'AttendanceIngestController.ingest':
     'Device request: no user session, the service verifies the signature.',
   'AttendanceIngestController.quarantine':

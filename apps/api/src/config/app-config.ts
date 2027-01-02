@@ -202,6 +202,8 @@ const baseEnvSchema = z.object({
   PUBLIC_ORIGIN: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
   OIDC_ISSUER_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^https?$/ }).optional()),
   OIDC_CLIENT_ID: optionalText,
+  /** The Keycloak client of the phone app. Unset: the API accepts no token (ADR-0021). */
+  OIDC_MOBILE_CLIENT_ID: optionalText,
   OIDC_CLIENT_SECRET: optionalText,
   /** The Valkey instance that holds sessions: `noeviction` and AOF (ADR-0011 provider requirements). */
   SESSION_VALKEY_URL: z.preprocess(blankToUndefined, z.url({ protocol: /^rediss?$/ }).optional()),
@@ -751,6 +753,8 @@ export interface AuthConfig {
     readonly clientId: string;
     readonly clientSecret: string;
   };
+  /** The phone app's client, or `null` where phones are off. */
+  readonly mobileClientId: string | null;
   readonly sessionValkeyUrl: string;
   readonly keyProvider: 'local' | 'managed';
   /** Raw 32-byte key-encryption key of the local provider. */
@@ -835,6 +839,7 @@ function toAuth(env: Env): AuthConfig | null {
   return {
     publicOrigin: PUBLIC_ORIGIN,
     oidc: { issuer: OIDC_ISSUER_URL, clientId: OIDC_CLIENT_ID, clientSecret: OIDC_CLIENT_SECRET },
+    mobileClientId: env.OIDC_MOBILE_CLIENT_ID ?? null,
     sessionValkeyUrl: SESSION_VALKEY_URL,
     keyProvider: env.SESSION_KEY_PROVIDER,
     localKeyEncryptionKey:

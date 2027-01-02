@@ -1,3 +1,4 @@
+import type { AccessTokenSubject } from '../domain/access-token.js';
 import type { LogoutTokenClaims } from '../domain/logout-token.js';
 
 /** Injection token for the OIDC client port. */
@@ -65,6 +66,25 @@ export class IdTokenInvalidError extends Error {
   ) {
     super(`ID token invalid: ${reason}`, options);
     this.name = 'IdTokenInvalidError';
+  }
+}
+
+/** Judges an access token that the phone app sends (ADR-0011 D8, ADR-0021). */
+export interface AccessTokenVerifier {
+  /**
+   * The person the token names. Throws `AccessTokenInvalidError`, or `SigningKeysUnavailableError`
+   * when no token can be judged just now.
+   */
+  verifyAccessToken(token: string, clientId: string): Promise<AccessTokenSubject>;
+}
+
+export class AccessTokenInvalidError extends Error {
+  constructor(
+    readonly reason: string,
+    options?: { readonly cause?: unknown },
+  ) {
+    super(`Access token invalid: ${reason}`, options);
+    this.name = 'AccessTokenInvalidError';
   }
 }
 

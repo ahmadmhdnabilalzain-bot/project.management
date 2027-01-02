@@ -7,6 +7,8 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PRINCIPAL_SOURCE, STEP_UP_CHECK } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { AccountController } from './account.controller.js';
+import { MobileController } from './mobile.controller.js';
+import { MobileAccountService } from './services/mobile-account.service.js';
 import { BackchannelLogoutController } from './backchannel-logout.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthRequestChecks } from './auth-request-checks.js';
@@ -22,7 +24,11 @@ import { SecurityLogAuditSink } from './adapters/security-log-audit-sink.js';
 import { DatabaseTenantAuditChain } from './adapters/tenant-audit-chain.js';
 import { ValkeySessionStore } from './adapters/valkey-session-store.js';
 import { AUTH_AUDIT_SINK, type AuthAuditSink } from './ports/auth-audit.port.js';
-import { OIDC_CLIENT, type OidcClient } from './ports/oidc-client.port.js';
+import {
+  type AccessTokenVerifier,
+  OIDC_CLIENT,
+  type OidcClient,
+} from './ports/oidc-client.port.js';
 import {
   SESSION_KEY_PROVIDER,
   type SessionKeyProvider,
@@ -40,6 +46,7 @@ import { RateLimiter } from './services/rate-limiter.js';
 import { RemovedUserSessions } from './services/removed-user-sessions.js';
 import { SessionAccessService } from './services/session-access.service.js';
 import { StepUpService } from './services/step-up.service.js';
+import { BearerCallers } from './services/bearer-caller.js';
 import { SessionPrincipalSource } from './services/session-principal-source.js';
 import { SessionProjectService } from './services/session-project.service.js';
 import { SessionRevalidationService } from './services/session-revalidation.service.js';
@@ -68,6 +75,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
       controllers: [
         AuthController,
         AccountController,
+        MobileController,
         BackchannelLogoutController,
         InvitationController,
       ],
@@ -105,7 +113,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
         },
         {
           provide: OIDC_CLIENT,
-          useFactory: (): OidcClient =>
+          useFactory: (): OidcClient & AccessTokenVerifier =>
             new KeycloakOidcClient({
               issuer: auth.oidc.issuer,
               clientId: auth.oidc.clientId,
@@ -297,6 +305,44 @@ export class AuthSessionModule implements OnApplicationShutdown {
             new StepUpService({ access, audit, ipPepper: auth.ipPepper }),
         },
         {
+          provide: BearerCallers,
+          inject: [OIDC_CLIENT, IdentityRepository, PinoLogger],
+          useFactory: (
+            oidc: OidcClient & AccessTokenVerifier,
+            identities: IdentityRepository,
+            logger: PinoLogger,
+          ): BearerCallers | null => {
+            logger.setContext('BearerCallers');
+            return auth.mobileClientId === null
+              ? null
+              : new BearerCallers({
+                  verifier: oidc,
+                  clientId: auth.mobileClientId,
+                  identities,
+                  log: logger,
+                });
+          },
+        },
+        {
+          provide: MobileAccountService,
+          inject: [BearerCallers, IdentityRepository, Database],
+          useFactory: (
+            bearer: BearerCallers | null,
+            identities: IdentityRepository,
+            database: Database,
+          ) =>
+            new MobileAccountService({
+              phones:
+                bearer === null || auth.mobileClientId === null
+                  ? null
+                  : { bearer, clientId: auth.mobileClientId },
+              issuer: auth.oidc.issuer,
+              identities,
+              participations: new ParticipationRepository(),
+              database,
+            }),
+        },
+        {
           provide: PRINCIPAL_SOURCE,
           inject: [
             SessionAccessService,
@@ -306,6 +352,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             AuthAuditService,
             AuditWriter,
             PinoLogger,
+            BearerCallers,
           ],
           useFactory: (
             access: SessionAccessService,
@@ -315,6 +362,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             audit: AuthAuditService,
             writer: AuditWriter,
             logger: PinoLogger,
+            bearer: BearerCallers | null,
           ) => {
             logger.setContext('SessionPrincipal');
             return new SessionPrincipalSource({
@@ -328,6 +376,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               publicOrigin: auth.publicOrigin,
               ipPepper: auth.ipPepper,
               log: logger,
+              bearer,
             });
           },
         },

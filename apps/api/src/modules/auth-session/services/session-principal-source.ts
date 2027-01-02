@@ -10,6 +10,7 @@ import type { Database } from '../../../platform/database/database.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { parseCookieHeader, SESSION_COOKIE } from '../domain/cookies.js';
 import { checkCsrf } from '../domain/csrf.js';
+import { recordTaken } from '../domain/record-taken.js';
 import { requireSameWriter } from '../domain/same-writer.js';
 import { ipHashOf } from '../domain/ids.js';
 import { companySeatFor } from '../domain/company.js';
@@ -27,6 +28,7 @@ import type { CallerContext } from './auth-flow.service.js';
 import type { RemovedUserSessions } from './removed-user-sessions.js';
 import { readInTenant } from './tenant-read.js';
 import type { ActiveSession, SessionAccessService } from './session-access.service.js';
+import type { BearerCallers, CallerRecord } from './bearer-caller.js';
 
 const projectIdSchema = z.uuid();
 /** Sent by the web app with a request a timer made. */
@@ -41,39 +43,19 @@ const notFound = (): DomainError =>
 /** The type demands a party class; with no assignment it is never consulted for a right. */
 const NO_PARTY: PartyType = 'other';
 
-/** Path parameters that say where the caller is, not which record was read. */
-const SCOPE_PARAMETERS: ReadonlySet<string> = new Set(['projectId', 'organisationId']);
-
-/**
- * The record of a read, from the last record id of the route. It comes from the route parameters
- * only, never from the body or the query. The type says what the id is: `attachmentId` is an
- * `attachment`, and a `revisionId` is a revision of the permission's resource (`drawing_revision`).
- */
-function recordTaken(
-  params: unknown,
-  permission: string,
-): { type: string; id: string } | undefined {
-  const last = Object.entries((params ?? {}) as Record<string, unknown>)
-    .filter(
-      ([name, value]) => !SCOPE_PARAMETERS.has(name) && projectIdSchema.safeParse(value).success,
-    )
-    .at(-1);
-  if (last === undefined) return undefined;
-  const [name, id] = last as [string, string];
-  const kind = name
-    .replace(/Id$/, '')
-    .replaceAll(/([a-z])([A-Z])/g, '$1_$2')
-    .toLowerCase();
-  const [resource] = permission.split(':');
-  return { type: kind === 'revision' ? `${resource}_revision` : kind, id };
-}
-
-function tenantOf(session: ActiveSession): string {
+function tenantOf(session: Pick<ActiveSession | SignedIn, 'record'>): string {
   const { activeTenantId } = session.record;
   if (activeTenantId === null) {
     throw forbidden('No company account is selected for this session.');
   }
   return activeTenantId;
+}
+
+/** The signed-in caller of one request, from the session cookie or from the phone's token. */
+interface SignedIn {
+  readonly record: CallerRecord;
+  /** The person's user row is gone: ends whatever there is to end, and refuses. */
+  readonly gone: () => Promise<never>;
 }
 
 /**
@@ -97,6 +79,8 @@ export class SessionPrincipalSource implements PrincipalSource {
       readonly chain: TenantAuditChain;
       readonly publicOrigin: string;
       readonly ipPepper: string;
+      /** Null where the installation offers no phone app: then a token is never accepted. */
+      readonly bearer: BearerCallers | null;
       readonly log: { warn(fields: Record<string, unknown>, message: string): void };
     },
   ) {}
@@ -108,38 +92,52 @@ export class SessionPrincipalSource implements PrincipalSource {
 
   private async identify(request: PrincipalRequest, route: RouteKind): Promise<void> {
     const { ownData, company, reference } = route;
-    // The bearer path is not built. It must never fall through to the cookie (D8).
-    if (request.headers.authorization !== undefined) {
-      throw new NotSignedInError();
-    }
-    const sessionId = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
-    if (sessionId === undefined || sessionId === '') {
-      return;
-    }
-    const caller = { ipHash: ipHashOf(request.ip, this.deps.ipPepper), requestId: request.id };
-    await this.requireCsrf(request, caller);
-    // A client can only shorten its own session with this: nothing else changes.
-    const isBackground = request.headers[BACKGROUND_HEADER] === '1';
-    const session = await this.deps.access.requireActive(sessionId, caller, { isBackground });
+    const ipHash = ipHashOf(request.ip, this.deps.ipPepper);
+    const session = await this.signedIn(request, { ipHash, requestId: request.id });
+    if (session === null) return;
     if (company) {
       // `reference` here: the route's refusals follow a reference list, so the seats are read too.
-      await this.actForCompany(request, session, caller, reference);
+      await this.actForCompany(request, session, reference);
       return;
     }
     if (reference) {
-      await this.actForReference(request, session, caller);
+      await this.actForReference(request, session);
       return;
     }
     if (ownData) {
-      const { companies: _count, ...own } = await this.ownPrincipal(session, caller);
+      const { companies: _count, ...own } = await this.ownPrincipal(session);
       if (own.orgId === null) throw forbidden('Choose a company first.');
       request.principal = { ...own, orgId: own.orgId };
       return;
     }
-    const seat = await this.seatOf(session, request, caller);
+    const seat = await this.seatOf(session, request);
     this.reportIgnoredRoles(seat.ignoredRoles);
     request.principal = seat.principal;
     request.scope = seat.scope;
+  }
+
+  /** `null`: no sign-in at all, so the guard answers 401. */
+  private async signedIn(
+    request: PrincipalRequest,
+    caller: CallerContext,
+  ): Promise<SignedIn | null> {
+    // A request with this header never falls through to the cookie (D8). It carries no cookie
+    // authority, so it needs no CSRF check.
+    if (request.headers.authorization !== undefined) {
+      if (this.deps.bearer === null) throw new NotSignedInError();
+      const record = await this.deps.bearer.resolve(request.headers, request.id);
+      return { record, gone: () => Promise.reject(new NotSignedInError()) };
+    }
+    const sessionId = parseCookieHeader(request.headers.cookie).get(SESSION_COOKIE);
+    if (sessionId === undefined || sessionId === '') return null;
+    await this.requireCsrf(request, caller);
+    // A client can only shorten its own session with this: nothing else changes.
+    const isBackground = request.headers[BACKGROUND_HEADER] === '1';
+    const session = await this.deps.access.requireActive(sessionId, caller, { isBackground });
+    return {
+      record: session.record,
+      gone: () => this.deps.removed.end(session, tenantOf(session), caller),
+    };
   }
 
   async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
@@ -167,11 +165,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     );
   }
 
-  private async seatOf(
-    session: ActiveSession,
-    request: PrincipalRequest,
-    caller: CallerContext,
-  ): Promise<SeatPrincipal> {
+  private async seatOf(session: SignedIn, request: PrincipalRequest): Promise<SeatPrincipal> {
     const { identityId } = session.record;
     const tenantId = tenantOf(session);
     const { projectId } = request.params as { projectId?: string };
@@ -187,7 +181,7 @@ export class SessionPrincipalSource implements PrincipalSource {
     });
 
     if (found.userId === null) {
-      return this.deps.removed.end(session, tenantId, caller);
+      return session.gone();
     }
     if (projectId === undefined) {
       throw forbidden('You are not permitted to perform this action.');
@@ -205,11 +199,10 @@ export class SessionPrincipalSource implements PrincipalSource {
    */
   private async actForCompany(
     request: PrincipalRequest,
-    session: ActiveSession,
-    caller: CallerContext,
+    session: SignedIn,
     withSeats: boolean,
   ): Promise<void> {
-    const { companies, ...own } = await this.ownPrincipal(session, caller);
+    const { companies, ...own } = await this.ownPrincipal(session);
     const { tenantId, userId, orgId } = own;
     if (companies === 0) {
       throw new DomainError(PROBLEM_CODES.noAccess, 403, 'You have no access to a company.');
@@ -251,12 +244,8 @@ export class SessionPrincipalSource implements PrincipalSource {
    * lists hold no project or company data, and `decideReference` reads them for one question,
    * whether the person holds the permission anywhere, with an explicit deny winning.
    */
-  private async actForReference(
-    request: PrincipalRequest,
-    session: ActiveSession,
-    caller: CallerContext,
-  ): Promise<void> {
-    const { companies: _count, ...own } = await this.ownPrincipal(session, caller);
+  private async actForReference(request: PrincipalRequest, session: SignedIn): Promise<void> {
+    const { companies: _count, ...own } = await this.ownPrincipal(session);
     const { tenantId, userId, orgId } = own;
     if (orgId === null) throw forbidden('Choose a company first.');
     const found = await readInTenant(this.deps.database, tenantId, async (tx) => ({
@@ -309,7 +298,7 @@ export class SessionPrincipalSource implements PrincipalSource {
    * For a route over the caller's own data: no project, so no seat and no role. It can permit
    * nothing but what membership itself grants, which the guard checks on every request.
    */
-  private async ownPrincipal(session: ActiveSession, caller: CallerContext) {
+  private async ownPrincipal(session: SignedIn) {
     const { identityId } = session.record;
     const tenantId = tenantOf(session);
     const found = await readInTenant(this.deps.database, tenantId, async (tx) => {
@@ -323,7 +312,7 @@ export class SessionPrincipalSource implements PrincipalSource {
       return { userId, orgId, seats, companies: profile.organisations.length };
     });
     if (found === null) {
-      return this.deps.removed.end(session, tenantId, caller);
+      return session.gone();
     }
     const { userId, orgId, companies } = found;
     // A seat that gives no access says nothing about suspension.

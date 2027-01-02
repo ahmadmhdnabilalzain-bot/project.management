@@ -19,7 +19,64 @@
   "refreshTokenMaxReuse": 0,
   "clients": [
     {
+      "clientId": "pm-mobile",
+      "name": "Phone app (story walk)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "com.mubinflow.projects:/callback",
+        "http://127.0.0.1:8099/callback"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8099"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "client.offline.session.idle.timeout": "604800",
+        "client.offline.session.max.lifespan": "2592000"
+      },
+      "protocolMappers": [
+        {
+          "name": "installation-1",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "https://127.0.0.1:10443",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "installation-2",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://127.0.0.1:8099",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "pm-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "pm-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "pm-web",
+      "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "basic", "email"],
+      "optionalClientScopes": ["address", "phone", "organization", "microprofile-jwt"],
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -40,6 +97,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000001",
       "username": "story.controller",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Sara",
@@ -56,6 +114,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000002",
       "username": "story.manager",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Omar",
@@ -72,6 +131,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000003",
       "username": "story.engineer",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Mariam",
@@ -88,6 +148,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000011",
       "username": "contracts.client",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Huda",
@@ -104,6 +165,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000012",
       "username": "contracts.consultant",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Yusuf",
@@ -120,6 +182,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000013",
       "username": "contracts.main",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Lina",
@@ -136,6 +199,7 @@
     {
       "id": "70000000-0000-4000-8000-000000000014",
       "username": "contracts.second",
+      "realmRoles": ["offline_access"],
       "enabled": true,
       "emailVerified": true,
       "firstName": "Karim",

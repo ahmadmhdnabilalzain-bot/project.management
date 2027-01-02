@@ -123,6 +123,7 @@ services:
       PUBLIC_ORIGIN: https://127.0.0.1:10443
       OIDC_ISSUER_URL: https://127.0.0.1:8443/realms/pm-story
       OIDC_CLIENT_ID: pm-web
+      OIDC_MOBILE_CLIENT_ID: pm-mobile
       OIDC_CLIENT_SECRET: ${STORY_OIDC_CLIENT_KEY:?}
       SESSION_VALKEY_URL: redis://127.0.0.1:6380
       SESSION_LOCAL_KEK: ${STORY_SESSION_ROOT:?}

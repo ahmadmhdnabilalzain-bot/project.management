@@ -26,6 +26,29 @@ import { readInTenant } from './tenant-read.js';
 const notFound = (): DomainError =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'The requested resource was not found.');
 
+/** The projects of these seats that give access, as the screens list them. */
+export function seatedProjects(
+  tenantId: string,
+  userId: string,
+  seats: Awaited<ReturnType<ParticipationRepository['listSeats']>>,
+): SessionProject[] {
+  if (seats.length > MAX_SESSION_PROJECTS) {
+    throw new TooManySeatsError();
+  }
+  return seats
+    .filter(
+      (seat) =>
+        principalFor({ tenantId, userId, ...seat, roles: [], locationPaths: new Map() }) !== null,
+    )
+    .map((seat) => ({
+      projectId: seat.projectId,
+      name: seat.projectName,
+      code: seat.projectCode,
+      partyType: seat.partyType,
+      suspended: seat.participantStatus === 'suspended',
+    }));
+}
+
 /**
  * What a signed-in person can open (design `auth-session-slice-2.md`, slice 2b). A seat appears
  * only if `principalFor` accepts it, so the screens never offer what a route would refuse.
@@ -65,21 +88,7 @@ export class SessionProjectService implements ProfileReader {
         ? []
         : this.deps.participations.listSeats(tx, userId, organisationId);
     });
-    if (seats.length > MAX_SESSION_PROJECTS) {
-      throw new TooManySeatsError();
-    }
-    return seats
-      .filter(
-        (seat) =>
-          principalFor({ tenantId, userId, ...seat, roles: [], locationPaths: new Map() }) !== null,
-      )
-      .map((seat) => ({
-        projectId: seat.projectId,
-        name: seat.projectName,
-        code: seat.projectCode,
-        partyType: seat.partyType,
-        suspended: seat.participantStatus === 'suspended',
-      }));
+    return seatedProjects(tenantId, userId, seats);
   }
 
   /** One seat with what it permits. Any reason it is not the caller's answers the same 404. */
