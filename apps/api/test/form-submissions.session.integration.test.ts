@@ -373,12 +373,15 @@ describe('filling in a form', () => {
 
   it('keeps_the_version_it_was_started_on_and_refuses_a_revoked_one', async () => {
     const made = await draft(answers());
-    // One signed by an earlier test: signing once more here would meet the rate limit.
+    // Signing meets a rate limit, so one an earlier test submitted serves. Run alone, make one.
     const log = formSubmissionListSchema.parse(
       (await get(filler, '/form-submissions?status=submitted&limit=100')).json(),
     );
     const [earlier] = log.items.filter((item) => item.definitionId === made.definitionId);
-    const signed = await read(filler, earlier?.id ?? '');
+    const signed =
+      earlier === undefined
+        ? await submit((await draft(answers())).id)
+        : await read(filler, earlier.id);
     await run(
       `update form_version set status = 'revoked', revoked_at = now(), revoked_by = $2,
          status_reason = 'Wrong' where id = $1`,

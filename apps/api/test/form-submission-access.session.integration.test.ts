@@ -8,6 +8,7 @@ import {
   formSubmissionListSchema,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
+import type { Principal, RoleId } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { formSubmissionFiles } from '../src/modules/forms/submissions/submission.attachments.js';
 import {
@@ -30,6 +31,7 @@ import {
   startFormWorld,
   stopFormWorld,
 } from './support/form-filling-world.js';
+import { principalFor } from './support/attachments-fixtures.js';
 import type { Person } from './support/seats.js';
 
 beforeAll(startFormWorld);
@@ -189,8 +191,36 @@ describe('who reads a filled-in form', () => {
     expect(await fileIds(consultant, first.id)).toEqual([shown]);
     expect((await fileIds(filler, first.id)).sort()).toEqual([shown, unused].sort());
     const files = formSubmissionFiles(database);
+    const seats = new Map([
+      [consultant, ['resident_engineer', 'consultant', 'lead_consultant']],
+      [filler, ['project_manager', 'contractor', 'main_contractor']],
+      [rival, ['project_manager', 'contractor', 'enabling_contractor']],
+    ] as const);
     const ask = async (person: Person, fileId: string) => {
-      const scope = { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId };
+      const [role, partyType, partyTypeId] = seats.get(person) ?? [];
+      const built = principalFor(role as RoleId, {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        userId: person.userId,
+        orgId: person.organisationId,
+      });
+      const scope = {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        partyOrgId: person.organisationId,
+        // The fixture's own trade and place lists name another site's.
+        principal: {
+          ...built,
+          partyType,
+          partyTypeId,
+          assignments: built.assignments.map(({ roleId, scope: at }) => ({
+            roleId,
+            scope: at,
+            disciplines: 'all' as const,
+            locationPrefixes: 'all' as const,
+          })),
+        } as Principal,
+      };
       return (await files.readableFiles?.(scope, [fileId]))?.has(fileId);
     };
     expect(await ask(consultant, shown)).toBe(true);

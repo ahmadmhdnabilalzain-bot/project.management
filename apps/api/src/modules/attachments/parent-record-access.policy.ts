@@ -39,7 +39,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     files: readonly ReadableFile[],
   ): Promise<ReadonlySet<string>> {
     const { tenantId, projectId, principal } = caller;
-    const scope = { tenantId, projectId, partyOrgId: principal.orgId };
+    const scope = { tenantId, projectId, partyOrgId: principal.orgId, principal };
     const open = new Set<string>();
     for (const recordType of new Set(files.map((file) => file.recordType))) {
       const ids = files.filter((file) => file.recordType === recordType).map((file) => file.id);

@@ -20,7 +20,11 @@ import type {
 import { signingMainContractors } from '../../../platform/parties/acting-main-contractor.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { answerLocations } from './submission.answers.js';
-import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
+import type {
+  RevisionRow,
+  SubmissionListRow,
+  SubmissionRepository,
+} from './submission.repository.js';
 
 /** The kinds of template whose submitted forms the other parties read. */
 export const SHARED_FORM_KINDS: ReadonlySet<string> = new Set(['inspection', 'safety']);
@@ -119,6 +123,11 @@ export interface SeenSubmission {
    * person limited to places must be allowed each one.
    */
   readonly placePaths: readonly string[];
+  /**
+   * Another company's form only: the revisions `placePaths` was read from. The answer is built
+   * from these, never from a second read that a correction may have overtaken.
+   */
+  readonly revisions?: readonly RevisionRow[];
 }
 
 type Reading = Pick<SubmissionRepository, 'revisionsOf' | 'locationPaths'>;
@@ -146,6 +155,7 @@ export async function withPlaces(
   const paths = await repository.locationPaths(tx, projectId, [...chosen.values()].flat());
   return rows.map((row) => ({
     row,
+    revisions: revisions.filter(({ submissionId }) => submissionId === row.id),
     placePaths: [...new Set((chosen.get(row.id) ?? []).flatMap((id) => paths.get(id) ?? []))],
   }));
 }

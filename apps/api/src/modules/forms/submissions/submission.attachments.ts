@@ -1,4 +1,5 @@
 import type { FormDefinition } from '@pm/forms';
+import type { Principal } from '@pm/policy';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import {
@@ -12,10 +13,10 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
-import { may, submissionDimensions } from './submission.access.js';
+import { may, mayAt, submissionDimensions } from './submission.access.js';
 import { answerFileIds } from './submission.answers.js';
-import { SubmissionRepository, type SubmissionListRow } from './submission.repository.js';
-import { asSeen } from './submission.sharing.js';
+import { SubmissionRepository } from './submission.repository.js';
+import { asSeen, type SeenSubmission } from './submission.sharing.js';
 
 /** The form a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -39,13 +40,14 @@ async function fileParent(
 }
 
 /**
- * Which of `fileIds` the company may open: every file of its own forms, and of another company's
- * only those a submitted revision names.
+ * Which of `fileIds` the person may open: every file of their company's own forms, and of another
+ * company's only those a submitted revision names. The places are checked again here, against the
+ * revisions that name the files: a correction may have moved the form since the record was resolved.
  */
 async function readable(
   tx: TenantTransaction,
   repository: SubmissionRepository,
-  projectId: string,
+  { projectId, principal }: { readonly projectId: string; readonly principal: Principal },
   fileIds: readonly string[],
 ): Promise<ReadonlySet<string>> {
   const files = await tx
@@ -61,8 +63,13 @@ async function readable(
   // In turn: one connection, and a list holds the files of one form.
   for (const submissionId of new Set(files.map((file) => file.submissionId))) {
     const seen = await asSeen(tx, repository, projectId, submissionId);
-    if (seen === undefined) continue;
-    const named = await namedFiles(tx, repository, seen.row);
+    if (
+      seen === undefined ||
+      !mayAt(principal, 'form_submission:view', projectId, seen.row, seen.placePaths)
+    ) {
+      continue;
+    }
+    const named = namedFiles(seen);
     for (const file of files) {
       if (file.submissionId === submissionId && (named === 'all' || named.has(file.id))) {
         open.add(file.id);
@@ -72,16 +79,10 @@ async function readable(
   return open;
 }
 
-/** `all` for the company's own form, which alone has a working row it can read. */
-async function namedFiles(
-  tx: TenantTransaction,
-  repository: SubmissionRepository,
-  row: SubmissionListRow,
-): Promise<'all' | ReadonlySet<string>> {
-  const own = await repository.find(tx, row.projectId, row.id);
-  if (own !== undefined) return 'all';
+/** `all` for the company's own form, which alone comes without the revisions it was read from. */
+function namedFiles({ row, revisions }: SeenSubmission): 'all' | ReadonlySet<string> {
+  if (revisions === undefined) return 'all';
   const definition = row.document as FormDefinition;
-  const revisions = await repository.revisions(tx, row.id);
   return new Set(revisions.flatMap(({ values }) => answerFileIds(definition, values)));
 }
 
@@ -97,11 +98,12 @@ export function formSubmissionFiles(database: Database): AttachableRecordType {
     parentViewPermission: 'form_submission:view',
     parentWritePermission: 'form_submission:edit',
     // Another company sees the files a submitted revision names, never one of an open draft.
-    // Another company sees the files a submitted revision names, never one of an open draft.
-    readableFiles: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileIds) => {
-      if (partyOrgId === undefined || fileIds.length === 0) return new Set<string>();
+    readableFiles: async ({ tenantId, projectId, partyOrgId, principal }: RecordScope, fileIds) => {
+      if (partyOrgId === undefined || principal === undefined || fileIds.length === 0) {
+        return new Set<string>();
+      }
       return database.withScope({ tenantId, projectId, partyOrgId }, (tx) =>
-        readable(tx, repository, projectId, fileIds),
+        readable(tx, repository, { projectId, principal }, fileIds),
       );
     },
     resolve: async ({ tenantId, projectId, partyOrgId, principal }: RecordScope, id) => {
