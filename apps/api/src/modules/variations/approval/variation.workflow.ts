@@ -24,7 +24,12 @@ import {
   statusWhileOpen,
   VARIATION_STEPS,
 } from '../domain/approval.js';
-import { noVariationReviewer, variationForbidden, variationNotFound } from '../variation.errors.js';
+import {
+  noVariationReviewer,
+  rejectionIsTheOwners,
+  variationForbidden,
+  variationNotFound,
+} from '../variation.errors.js';
 import type { VariationRecords } from '../variation.records.js';
 import * as repository from '../variation.repository.js';
 import type { StoredVariation } from '../variation.repository.js';
@@ -122,6 +127,11 @@ export class VariationWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
+    const row = await this.current(tx, event.record.id);
+    // `under_assessment` is the consultant's step: the owner's opens as `awaiting_owner`.
+    if (event.outcome === 'rejected' && row.status === 'under_assessment' && row.hasCost) {
+      throw rejectionIsTheOwners();
+    }
     await this.move(tx, event.record, statusWhenReturned(event.outcome));
   }
 
