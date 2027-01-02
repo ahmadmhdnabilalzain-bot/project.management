@@ -41,7 +41,11 @@ export class FakeModelAdapter implements AssistantModelPort {
 
   complete({ messages }: ModelRequest): Promise<ModelReply> {
     const asked = messages.findLast((message) => message.role === 'user');
-    const rule = this.rules.find(({ match }) => match.test(asked?.text ?? ''));
+    const rule = this.rules.find(({ match }) => {
+      // A global or sticky pattern remembers where it stopped last time.
+      match.lastIndex = 0;
+      return match.test(asked?.text ?? '');
+    });
     if (!rule) return Promise.resolve(say('[[decline:not_available]]'));
     if (messages.some((message) => message.role === 'tool')) {
       return Promise.resolve(say(citationsOf(messages)));

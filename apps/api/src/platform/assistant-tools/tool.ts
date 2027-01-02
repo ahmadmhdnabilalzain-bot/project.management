@@ -1,8 +1,11 @@
 /**
- * What a tool of the catalogue is (design §4.1): a read through a module's own read port, as the
- * asking user. The model supplies only the arguments, never who is asking or which project.
+ * What a tool of the assistant is (design §4.1): a read through a module's own read service, as
+ * the asking user. The model supplies only the arguments, never who is asking or which project.
+ * The port lives in `platform/` so that the module that owns the records can implement it.
  */
+import type { Permission, Principal } from '@pm/policy';
 import type { z } from 'zod';
+import type { RequestScope } from '../database/scope-transaction.js';
 
 export interface Bilingual {
   readonly en: string;
@@ -18,7 +21,11 @@ export interface AskContext {
   readonly projectId: string;
   readonly userId: string;
   readonly orgId: string;
-  readonly may: (permission: string) => boolean;
+  /** What the module's own access rules judge. */
+  readonly principal: Principal;
+  /** The database scope of the request: a tool's transaction is bound to it. */
+  readonly scope: RequestScope;
+  readonly may: (permission: Permission) => boolean;
   /** The tenant's ceiling: a record above it is counted, never sent to the model. */
   readonly maxClass: 'S1' | 'S2';
 }
@@ -32,8 +39,8 @@ export interface ToolRecord {
   readonly status?: string | undefined;
   /** Further values of the list view: dates and company names. */
   readonly facts?: readonly { readonly label: Bilingual; readonly value: string }[] | undefined;
-  /** The record's page in the app, built by our code. */
-  readonly path: string;
+  /** The record's page in the app, built by our code; absent while the record has no screen. */
+  readonly path?: string | undefined;
   readonly dataClass: DataClass;
 }
 
@@ -41,8 +48,8 @@ export interface ToolReading {
   /** What was looked at, in words: "open inspections of this project". */
   readonly scope: Bilingual;
   readonly records: readonly ToolRecord[];
-  /** All that match, which may be more than were returned. */
-  readonly total: number;
+  /** More match than were returned. */
+  readonly more: boolean;
 }
 
 export interface AssistantTool<Args = unknown> {
@@ -50,7 +57,7 @@ export interface AssistantTool<Args = unknown> {
   readonly description: string;
   readonly argsSchema: z.ZodType<Args>;
   /** The permissions the screen's own route needs, all of them. */
-  readonly requires: readonly string[];
+  readonly requires: readonly Permission[];
   /** Opens its own short read-only transaction; none is held across a model call (AS-3). */
   read(context: AskContext, args: Args): Promise<ToolReading>;
 }

@@ -45,6 +45,16 @@ const WITH_SCOPE_CALLERS = [
   // The AI switch of a project, class WSH: the tenant of the principal and the project of the
   // route, which only the host's administrator reaches. No party binding.
   'modules/assistant/settings/settings.service.ts',
+  // The assistant: a person's own conversations and the switches, in the scope the seat factory
+  // built for the route's project, unchanged.
+  // The reservation holds the project's own switch, whose row is visible only in the project's
+  // scope: tenant and project of a question the guard has already admitted.
+  'modules/assistant/budget/budget.service.ts',
+  'modules/assistant/chat/ask.service.ts',
+  'modules/assistant/chat/conversation.service.ts',
+  // The assistant's read tools: the scope of the question, which is that same seat scope.
+  'modules/blockers/blocker.assistant-tool.ts',
+  'modules/quality/inspections/inspection.assistant-tool.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -298,6 +308,11 @@ const PARTY_BINDING_FILES = [
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // The assistant: the seat scope the factory built, typed and passed on; the company a
+  // conversation is stored for is read from it, never from the request.
+  'modules/assistant/chat/ask.service.ts',
+  'modules/assistant/chat/asker.ts',
+  'modules/assistant/chat/chat.controller.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   // The export job acts for the company of the person who asked (`actingAs`); the event is
   // written with their job, in their own scope. The list itself is read in the factory's scope.
