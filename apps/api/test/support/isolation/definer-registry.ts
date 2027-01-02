@@ -250,6 +250,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "Tender design 4.6: closes one tender of the transaction's tenant and project once the database clock has passed its deadline, and lapses what was not answered; before that it does nothing.",
   },
   {
+    signature: 'public.bidder_invitation_lapsed()',
+    owner: 'pm_seal',
+    // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.
+    callers: ['pm_app', 'pm_bidder', 'pm_migrator'],
+    reason:
+      "Tender design 4.5: says whether the caller company's own invitation to the transaction's tender lapsed, so that a late write is answered with the passed deadline. One boolean, nothing of another company.",
+  },
+  {
     signature: 'public.answer_bidder_invitation(text)',
     owner: 'pm_tender_party',
     // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.
