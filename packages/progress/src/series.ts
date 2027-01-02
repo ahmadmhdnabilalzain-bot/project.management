@@ -178,7 +178,8 @@ function weightedSums(leaves: readonly SeriesLeaf[], dates: readonly IsoDate[]) 
     addChanges(sums.claimed, weeks, leaf.nano, leaf.claimed);
     addChanges(sums.certified, weeks, leaf.nano, leaf.certified);
     if (leaf.planned === null) {
-      sums.unplanned = true;
+      // A leaf of no weight has no share in the plan, so it cannot make it incomplete.
+      if (leaf.nano > 0) sums.unplanned = true;
       continue;
     }
     if (leaf.planned.length !== dates.length) {

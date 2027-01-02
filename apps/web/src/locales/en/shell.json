@@ -30,6 +30,9 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
+    "responsibility": "Responsibilities",
+    "progress": "Progress",
+    "paymentClaims": "Payment claims",
     "transmittals": "Transmittals",
     "setUp": "Set-up"
   },
@@ -67,7 +70,10 @@
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "orgChart": "Companies, seats and who holds them.",
-    "transmittals": "What your company sent and received"
+    "transmittals": "What your company sent and received",
+    "responsibility": "Who answers for each trade and work package.",
+    "progress": "Planned against real progress.",
+    "paymentClaims": "Where each payment claim stands, and how late it is."
   },
   "partyType": {
     "developer": "Developer",
