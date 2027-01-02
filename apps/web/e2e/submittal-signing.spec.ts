@@ -2,7 +2,13 @@ import type { SignatureChallengeResponse, SubmittalSignature } from '@pm/contrac
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
 import { FILES, submittals } from './submittal-data';
-import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
+import {
+  fakeServer,
+  outsideTheViewport,
+  PROJECT,
+  seriousViolations,
+  servePrecheck,
+} from './support';
 
 // Deciding a review with a signature, and the signatures afterwards, over a fake API with synthetic
 // records. With SCREENSHOT_DIR set, the same run also writes the pictures of the pull request.
@@ -134,6 +140,7 @@ async function serve(page: Page, language: 'en' | 'ar', refusal?: string) {
     };
     return route.fulfill({ json: isSigned ? returned : waiting });
   });
+  await servePrecheck(page);
   await page.route(under('signatures/challenges'), (route) =>
     route.fulfill({ status: 201, json: challenge(language) }),
   );

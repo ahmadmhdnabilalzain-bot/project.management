@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 11:17 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 11:25 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -178,7 +178,7 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-`main` is at `449da131` (#746); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
+`main` is at `4e9851a2` (#818); look at `git log origin/main` for the newest. Thirty-six Sonnet workers were opened as cloud sessions, children of the leader's session, each with the standing brief of `docs/AGENT_PLAYBOOK.md` §10. They report only at the top of their pull requests. Check each by its own ID every ten minutes (L-106).
 
 | Worker | Session | Lane, in order |
 | --- | --- | --- |
@@ -375,6 +375,13 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 11:25 (it goes before the block of 11:17 and all below).**
+
+- **Package 5, #818, is merged:** `main` is `4e9851a25`, its content equals the tested head `8c01e1148`. The repeated part passed, every check was green. Migrations end at 0135.
+- **Its pull requests are closed,** all but #580: that one holds a later correction of the design text and joins package 6.
+- **Nothing of it counts as proven yet** (L-107). W37 walks it on `main` now. Known gaps until their corrections are in: a form with very long notes cannot be submitted (W10), the rehearsal of an upgrade does not run (#843, W27), and no installation signs a variation before #825 (W26).
+- **Next:** the workers merge `main`; the leader builds package 6 with fewer than 500 files.
 
 **State on 2 January, 11:17 (it goes before the block of 10:50 and all below).**
 
@@ -853,7 +860,7 @@ Dependabot opens such pull requests by itself after a merge and may renumber the
 
 ### Order of the migration numbers
 
-Main ends at **0128** (#746). Package 5 takes 0129 to 0135; the next free number is then 0136. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0135** (#818); the next free number is **0136**. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
