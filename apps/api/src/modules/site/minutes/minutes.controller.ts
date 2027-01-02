@@ -1,5 +1,11 @@
 import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/common';
 import {
+  addMinutesCommentRequestSchema,
+  addMinutesCommentRoute,
+  type AddMinutesCommentRequest,
+  resolveMinutesCommentRequestSchema,
+  resolveMinutesCommentRoute,
+  type ResolveMinutesCommentRequest,
   getLatestMinutesRoute,
   getMeetingMinutesRoute,
   getMinutesRoute,
@@ -24,6 +30,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { MeetingCommands } from '../meetings/meeting.commands.js';
 import { principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
+import { MinutesComments } from './comments/comments.service.js';
 import { MinutesService, type MinutesTarget } from './minutes.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -38,7 +45,52 @@ export class MinutesController {
   constructor(
     @Inject(MinutesService) private readonly minutes: MinutesService,
     @Inject(MeetingCommands) private readonly commands: MeetingCommands,
+    @Inject(MinutesComments) private readonly comments: MinutesComments,
   ) {}
+
+  @Route(addMinutesCommentRoute)
+  @RequirePermission('minutes:comment', meetingResource)
+  async addComment(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('minutesId', idPipe) minutesId: string,
+    @Body(new ZodValidationPipe(addMinutesCommentRequestSchema)) body: AddMinutesCommentRequest,
+  ): Promise<IssuedMinutesResponse> {
+    const principal = principalOf(request);
+    const response = await this.commands.runOnMinutes(
+      {
+        principal,
+        projectId,
+        routeTemplate: addMinutesCommentRoute.path,
+        pathParams: { projectId, minutesId },
+        headers: request.headers,
+        body,
+        status: 201,
+        committed: 'Comment on minutes made',
+      },
+      (tx) => this.comments.add(tx, principal, projectId, minutesId, body),
+      (tx) => this.comments.assertMayAdd(tx, principal, projectId, minutesId),
+      { read: () => this.minutes.byId(principal, projectId, minutesId) },
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
+  }
+
+  /** No key: a repeat finds the comment answered and is refused. */
+  @Route(resolveMinutesCommentRoute)
+  @RequirePermission('minutes:issue', meetingResource)
+  async resolveComment(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('commentId', idPipe) commentId: string,
+    @Body(new ZodValidationPipe(resolveMinutesCommentRequestSchema))
+    body: ResolveMinutesCommentRequest,
+  ): Promise<IssuedMinutesResponse> {
+    const principal = principalOf(request);
+    const minutesId = await this.comments.resolve(principal, projectId, commentId, body);
+    return this.minutes.byId(principal, projectId, minutesId);
+  }
 
   @Route(getMeetingMinutesRoute)
   @RequirePermission('minutes:view', meetingResource)

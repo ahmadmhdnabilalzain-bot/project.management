@@ -12,6 +12,12 @@ export const DECIDING_PARTY_CLASSES = [
   'authority',
 ] as const;
 
+/** What the chair company answered to a comment; `open` until it did. */
+export const MINUTES_COMMENT_STATUSES = ['open', 'accepted', 'rejected'] as const;
+export const MINUTES_COMMENT_LANGUAGES = ['en', 'ar'] as const;
+/** How long a company may comment, counted from the issue (design 03 §3.6). */
+export const MINUTES_COMMENT_WINDOW_WORKING_DAYS = 3;
+
 export const MINUTES_STATUSES = ['issued_for_comment', 'approved'] as const;
 
 export const MEETING_ACTION_STATUSES = ['open', 'reported_done', 'accepted', 'sent_back'] as const;

@@ -137,6 +137,14 @@ export function meetingMinutesExport(deps: {
           runsSeries: false,
           mayGive: false,
           openStep: null,
+          // Comments are the working notes of two companies and are not printed.
+          comments: {
+            rows: [],
+            readerOrgId: principal.orgId,
+            now: deps.clock.now(),
+            mayAdd: false,
+            mayResolve: false,
+          },
         });
         return {
           table: tableOf(found, locale),

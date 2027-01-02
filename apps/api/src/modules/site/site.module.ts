@@ -41,6 +41,8 @@ import {
   buildMinutesWorkflow,
   minutesRegistration,
 } from './minutes/approval/minutes.registration.js';
+import { CommentsRepository } from './minutes/comments/comments.repository.js';
+import { MinutesComments } from './minutes/comments/comments.service.js';
 import { MinutesController } from './minutes/minutes.controller.js';
 import { MinutesRepository } from './minutes/minutes.repository.js';
 import { MinutesService } from './minutes/minutes.service.js';
@@ -141,6 +143,7 @@ import { WeatherService } from './weather/weather.service.js';
         AuditWriter,
         ActionsRepository,
         WorkflowEngineService,
+        CalendarService,
       ],
       useFactory: (
         database: Database,
@@ -153,8 +156,11 @@ import { WeatherService } from './weather/weather.service.js';
         audit: AuditWriter,
         actions: ActionsRepository,
         engine: WorkflowEngineService,
+        calendar: CalendarService,
       ): MinutesService =>
         new MinutesService({
+          calendar,
+          comments: new CommentsRepository(),
           approval: new MinutesApproval(engine, minutes),
           database,
           minutes,
@@ -165,6 +171,32 @@ import { WeatherService } from './weather/weather.service.js';
           shortCodes,
           audit,
           actions,
+          now: () => new Date(),
+        }),
+    },
+    {
+      provide: MinutesComments,
+      inject: [
+        Database,
+        MinutesRepository,
+        SiteSettingsRepository,
+        RecordGrantService,
+        AuditWriter,
+      ],
+      useFactory: (
+        database: Database,
+        minutes: MinutesRepository,
+        settings: SiteSettingsRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+      ): MinutesComments =>
+        new MinutesComments({
+          database,
+          minutes,
+          comments: new CommentsRepository(),
+          settings,
+          grants,
+          audit,
           now: () => new Date(),
         }),
     },

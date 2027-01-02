@@ -10,6 +10,8 @@ import {
   MINUTE_ITEM_KINDS,
   MINUTE_VISIBILITIES,
   MINUTES_COMMANDS,
+  MINUTES_COMMENT_LANGUAGES,
+  MINUTES_COMMENT_STATUSES,
   MINUTES_STATUSES,
   NO_COPY_REASONS,
 } from './minutes-values.js';
@@ -110,6 +112,22 @@ const issuedItemSchema = z.object({
   action: meetingActionSchema.nullable(),
 });
 
+const commentText = moneyFreeText(z.string().trim().min(1).max(MAX_MEETING_TEXT_LENGTH));
+
+const minutesCommentSchema = z.object({
+  id: z.uuid(),
+  /** The item the comment is on; null for the minutes as a whole. */
+  itemKey: z.uuid().nullable(),
+  organisationName: meetingCompanyNameSchema,
+  byName: z.string(),
+  text: z.string(),
+  language: z.enum(MINUTES_COMMENT_LANGUAGES),
+  createdAt: z.iso.datetime(),
+  status: z.enum(MINUTES_COMMENT_STATUSES),
+  resolutionNote: z.string().nullable(),
+});
+export type MinutesComment = z.infer<typeof minutesCommentSchema>;
+
 /** One issued version as the caller's company reads it: only the items it was given. */
 export const issuedMinutesSchema = z.object({
   id: z.uuid(),
@@ -125,6 +143,13 @@ export const issuedMinutesSchema = z.object({
   approval: z.object({ approvedAt: z.iso.datetime(), approvedByName: z.string() }).nullable(),
   /** The approval step the caller may decide now (`decideWorkflowStepRoute`), or null. */
   openStep: z.object({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
+  commentWindowClosesAt: z.iso.datetime().nullable(),
+  /** The caller may add a comment now. */
+  canComment: z.boolean(),
+  /** The caller may answer the open comments. */
+  canResolve: z.boolean(),
+  /** The caller's company's own comments, or every comment for the chair company. */
+  comments: z.array(minutesCommentSchema),
   attendees: z.array(
     z.object({
       organisationId: z.uuid(),
@@ -267,5 +292,50 @@ export const giveMinutesCopyRoute = defineRoute({
   responses: {
     200: { description: 'The minutes.', schema: issuedMinutesSchema },
     ...COMMAND_ERRORS,
+  },
+});
+
+export const addMinutesCommentRequestSchema = z.strictObject({
+  itemKey: z.uuid().nullable().default(null),
+  text: commentText,
+  language: z.enum(MINUTES_COMMENT_LANGUAGES),
+});
+export type AddMinutesCommentRequest = z.infer<typeof addMinutesCommentRequestSchema>;
+
+export const resolveMinutesCommentRequestSchema = z
+  .strictObject({
+    status: z.enum(['accepted', 'rejected']),
+    note: commentText.nullable().default(null),
+  })
+  .refine((answer) => answer.status === 'accepted' || answer.note !== null, {
+    error: 'a rejection needs a reason',
+    path: ['note'],
+  });
+export type ResolveMinutesCommentRequest = z.infer<typeof resolveMinutesCommentRequestSchema>;
+
+export const addMinutesCommentRoute = defineRoute({
+  operationId: 'addMinutesComment',
+  method: 'post',
+  path: `${BASE}/minutes/{minutesId}/comments`,
+  summary: 'Comment on issued minutes while the window is open (Idempotency-Key required)',
+  tags: ['site'],
+  responses: {
+    201: { description: 'The minutes.', schema: issuedMinutesSchema },
+    403: problem('The company that issued the minutes does not comment on them.'),
+    404: NOT_FOUND,
+    422: problem('COMMENT_WINDOW_CLOSED, REFERENCE_INVALID or MONEY_IN_TEXT.'),
+  },
+});
+export const resolveMinutesCommentRoute = defineRoute({
+  operationId: 'resolveMinutesComment',
+  method: 'patch',
+  path: `${BASE}/minutes-comments/{commentId}`,
+  summary: 'Answer a comment; the company that issued the minutes only',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The minutes.', schema: issuedMinutesSchema },
+    403: problem('Only the company that issued the minutes answers a comment.'),
+    404: NOT_FOUND,
+    422: problem('MINUTES_COMMENT_RESOLVED or MONEY_IN_TEXT.'),
   },
 });

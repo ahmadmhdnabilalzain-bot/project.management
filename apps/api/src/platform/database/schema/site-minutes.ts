@@ -23,6 +23,8 @@ import {
   MEETING_ACTION_STATUSES,
   MINUTE_ITEM_KINDS,
   MINUTE_VISIBILITIES,
+  MINUTES_COMMENT_LANGUAGES,
+  MINUTES_COMMENT_STATUSES,
   MINUTES_STATUSES,
   NO_COPY_REASONS,
 } from '@pm/contracts';
@@ -100,6 +102,8 @@ export const meetingMinutes = pgTable(
     /** The name as printed: other companies may not read the chair company's users. */
     approvedByName: text('approved_by_name'),
     workflowInstanceId: uuid('workflow_instance_id'),
+    /** Comments are taken until then; null for minutes issued before there were comments. */
+    commentWindowClosesAt: timestamp('comment_window_closes_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -360,6 +364,81 @@ export const meetingActionEvents = pgTable(
       for: 'insert',
       to: 'pm_app',
       withCheck: sql`${table.byOrgId} = ${currentPartyOrgId} and exists (select 1 from meeting_actions a where a.tenant_id = ${table.tenantId} and a.id = ${table.actionId} and ${currentPartyOrgId} = any(array[a.owner_org_id, a.assignee_org_id, a.check_org_id]))`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * What a company said about issued minutes. Its own company and the chair company read it; the
+ * chair company answers it.
+ */
+export const meetingMinuteComments = pgTable(
+  'meeting_minute_comments',
+  {
+    ...keys(),
+    minutesId: uuid('minutes_id').notNull(),
+    /** The company that issued the minutes, which the foreign key holds to them. */
+    chairOrgId: uuid('chair_org_id').notNull(),
+    itemKey: uuid('item_key'),
+    body: text('body').notNull(),
+    lang: text('lang').notNull(),
+    byUserId: uuid('by_user_id').notNull(),
+    /** The name as printed: the chair company may not read another company's users. */
+    byName: text('by_name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull().default('open'),
+    resolutionNote: text('resolution_note'),
+    resolvedBy: uuid('resolved_by'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'meeting_minute_comments_minutes_fk',
+      columns: [table.tenantId, table.projectId, table.minutesId, table.chairOrgId],
+      foreignColumns: [
+        meetingMinutes.tenantId,
+        meetingMinutes.projectId,
+        meetingMinutes.id,
+        meetingMinutes.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'meeting_minute_comments_item_fk',
+      columns: [table.tenantId, table.minutesId, table.itemKey],
+      foreignColumns: [
+        meetingMinuteItems.tenantId,
+        meetingMinuteItems.minutesId,
+        meetingMinuteItems.itemKey,
+      ],
+    }).onDelete('restrict'),
+    index('meeting_minute_comments_minutes_idx').on(table.tenantId, table.minutesId),
+    check('meeting_minute_comments_lang_valid', inList(table.lang, MINUTES_COMMENT_LANGUAGES)),
+    check('meeting_minute_comments_status_valid', inList(table.status, MINUTES_COMMENT_STATUSES)),
+    check(
+      'meeting_minute_comments_answer_whole',
+      sql`(${table.status} = 'open') = (${table.resolvedAt} is null and ${table.resolvedBy} is null)`,
+    ),
+    check(
+      'meeting_minute_comments_rejection_reason',
+      sql`${table.status} <> 'rejected' or ${table.resolutionNote} is not null`,
+    ),
+    check(
+      'meeting_minute_comments_text_length',
+      sql`length(${table.body}) <= ${textLimit} and length(${table.resolutionNote}) <= ${textLimit}`,
+    ),
+    ...grtPolicies(table, 'minutes_comment'),
+    // Written in the writer's own name, on minutes the writer's company reads.
+    pgPolicy('meeting_minute_comments_writer_inserter', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and exists (select 1 from ${meetingMinutes} where ${meetingMinutes.id} = ${table.minutesId} and ${meetingMinutes.status} = 'issued_for_comment')`,
+    }),
+    pgPolicy('meeting_minute_comments_chair_updater', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.chairOrgId} = ${currentPartyOrgId}`,
     }),
   ],
 ).enableRLS();

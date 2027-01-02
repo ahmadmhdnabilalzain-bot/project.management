@@ -172,7 +172,7 @@ export const asCompany = (who: Party, statement: string) =>
 
 export const write = (
   who: Party,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'PATCH',
   url: string,
   payload: object = {},
   version?: number,

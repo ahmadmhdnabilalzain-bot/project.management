@@ -4,6 +4,7 @@ import { ParticipationRepository } from '../../../auth-session/index.js';
 import type { WorkflowRegistration } from '../../../platform/workflow/workflow-registry.js';
 import { MinutesRepository } from '../minutes.repository.js';
 import { MinutesApprovers } from './minutes-approvers.js';
+import { CommentsRepository } from '../comments/comments.repository.js';
 import { MinutesWorkflow } from './minutes.workflow.js';
 
 export const MINUTES_RECORD_TYPE = 'meeting_minutes';
@@ -19,5 +20,6 @@ export function buildMinutesWorkflow(clock: Clock = systemClock): MinutesWorkflo
     new MinutesApprovers(new ParticipationRepository()),
     new AuditWriter(),
     clock,
+    new CommentsRepository(),
   );
 }

@@ -226,6 +226,7 @@ export const PRODUCT_MODULES = {
       'agenda_item',
       'meeting_minutes',
       'minutes_item',
+      'minutes_comment',
       'meeting_action',
       'site_project_settings',
       'site_weather_entry',

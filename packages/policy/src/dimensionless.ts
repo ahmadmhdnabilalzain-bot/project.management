@@ -32,6 +32,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'minutes:issue',
       // Still only for the assignee of an open step, and never for the one who issued.
       'minutes:approve',
+      'minutes:comment',
       'meeting_action:view',
       'meeting_action:edit',
       'meeting_action:close',
