@@ -22,6 +22,13 @@ export interface RecordFileLink {
 
 export type LinkDisposition = 'inline' | 'attachment';
 
+/** An object made from a record's file, as the module that made it names it. */
+export interface DerivedObject {
+  readonly key: string;
+  readonly filename: string;
+  readonly contentType: string;
+}
+
 /**
  * Links to the files of grant-protected records, for the module that decides which copy may be
  * fetched. Storage keys stay here. Only a file that passed the scan is linked, and only while the
@@ -32,6 +39,22 @@ export class RecordFileLinks {
     private readonly storage: Pick<ObjectStorage, 'presignGet'>,
     private readonly ttlSeconds: number,
   ) {}
+
+  /**
+   * A link to an object made from a file, which only the job that made it names. The caller has
+   * read that job under row security, in the same request; a key never comes from the client.
+   */
+  async linkToDerived(object: DerivedObject): Promise<{ url: string; expiresAt: string }> {
+    const { url, expiresAt } = await callStorage(() =>
+      this.storage.presignGet({
+        key: object.key,
+        expiresInSeconds: readLinkSeconds(this.ttlSeconds),
+        contentDisposition: attachmentContentDisposition(object.filename),
+        responseContentType: object.contentType,
+      }),
+    );
+    return { url, expiresAt: expiresAt.toISOString() };
+  }
 
   async linkTo(
     tx: TenantTransaction,
