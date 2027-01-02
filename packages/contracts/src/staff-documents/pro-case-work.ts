@@ -21,6 +21,12 @@ export type ProCompanyRenewal = z.infer<typeof proCompanyRenewalSchema>;
 export const assignProCaseSchema = z.strictObject({ proUserId: z.uuid().nullable() });
 export type AssignProCase = z.infer<typeof assignProCaseSchema>;
 
+/** Why HR takes a paper off a case. Free text of the company: never an identity number. */
+export const removeProCaseItemSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(1000),
+});
+export type RemoveProCaseItem = z.infer<typeof removeProCaseItemSchema>;
+
 export const proListSchema = z.object({
   data: z.array(z.object({ userId: z.uuid(), name: z.string() })),
 });
@@ -59,6 +65,20 @@ export const proCaseWorkRoutes = {
     `${ITEM}/company-renewal`,
     'company paper',
   ),
+  removeItem: defineRoute({
+    operationId: 'removeProCaseItem',
+    method: 'post',
+    path: `${ITEM}/removal`,
+    summary: 'Take a paper off a live case, with a reason (If-Match and Idempotency-Key required)',
+    tags,
+    responses: {
+      200: { description: 'The case.', schema: proCaseSchema },
+      404: problem('No such case or paper.'),
+      409: problem('STALE_VERSION.'),
+      422: problem('PRO_CASE_STATE_INVALID: a closed case, a renewal, or the last paper.'),
+      428: problem('PRECONDITION_REQUIRED.'),
+    },
+  }),
   listPros: defineRoute({
     operationId: 'listCompanyPros',
     method: 'get',

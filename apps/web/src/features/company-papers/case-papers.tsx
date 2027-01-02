@@ -9,6 +9,7 @@ import { companyDatedState, STATE_TONE } from './paper-state';
 import { PAPERS_PATH, PERSON_PATH } from './paths';
 import type { useCaseChanges } from './pro-case-queries';
 import { useCompany } from './queries';
+import { RemovePaperDialog } from './remove-paper-dialog';
 import { RenewalDialog } from './renewal-dialog';
 import { ScanDialog } from './scan-dialog';
 import { useTypeWords } from './words';
@@ -33,12 +34,18 @@ export function CasePapers({
   const words = useTypeWords();
   const [filesOf, setFilesOf] = useState<string>();
   const [renewing, setRenewing] = useState<ProCaseItemResponse>();
+  const [removing, setRemoving] = useState<ProCaseItemResponse>();
 
   const mayProcess = may('pro_case:process') && isLiveCase(found.status);
   // Only the PRO who has the case changes anything on it.
   const isMine = mayProcess && found.assignedProUserId === userId;
   const hasRenewal = (item: ProCaseItemResponse) =>
     found.items.some((each) => each.role === 'renewal' && each.typeCode === item.typeCode);
+  // The last paper stays: a case that names nothing is cancelled instead.
+  const mayRemovePaper =
+    may('pro_case:assign') &&
+    isLiveCase(found.status) &&
+    found.items.filter((item) => item.role === 'subject').length > 1;
   const filed = found.items.find((item) => item.id === filesOf);
   const isWaiting = found.items.some((item) => item.role === 'renewal' && item.state === 'draft');
 
@@ -49,16 +56,18 @@ export function CasePapers({
       const type = words.typeByCode(item.typeCode);
       return (
         <span className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-label={t('scan.openNamed', { type })}
-            onClick={() => {
-              setFilesOf(item.id);
-            }}
-          >
-            {t('scan.open')}
-          </Button>
+          {may('pro_case:process') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={t('scan.openNamed', { type })}
+              onClick={() => {
+                setFilesOf(item.id);
+              }}
+            >
+              {t('scan.open')}
+            </Button>
+          )}
           {isMine && item.role === 'subject' && !hasRenewal(item) && (
             <Button
               size="sm"
@@ -70,6 +79,19 @@ export function CasePapers({
               }}
             >
               {t('cases.upload')}
+            </Button>
+          )}
+          {mayRemovePaper && item.role === 'subject' && (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={t('cases.removeNamed', { type })}
+              onClick={() => {
+                changes.remove.reset();
+                setRemoving(item);
+              }}
+            >
+              {t('cases.remove')}
             </Button>
           )}
         </span>
@@ -135,7 +157,7 @@ export function CasePapers({
               ),
             },
             // HR reads the files on the person's or the company's own page.
-            ...(may('pro_case:process') ? [actions] : []),
+            ...(may('pro_case:process') || mayRemovePaper ? [actions] : []),
           ]}
         />
       )}
@@ -153,6 +175,16 @@ export function CasePapers({
           mayRemove={isMine}
           onClose={() => {
             setFilesOf(undefined);
+          }}
+        />
+      )}
+      {removing && (
+        <RemovePaperDialog
+          item={removing}
+          typeName={words.typeByCode(removing.typeCode)}
+          changes={changes}
+          onClose={() => {
+            setRemoving(undefined);
           }}
         />
       )}

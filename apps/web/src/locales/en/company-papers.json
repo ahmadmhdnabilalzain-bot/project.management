@@ -217,6 +217,8 @@
     "assignSave": "Save",
     "papers": "Papers of the case",
     "openPapers": "Open their papers",
+    "remove": "Take off the case",
+    "removeNamed": "Take off the case: {{type}}",
     "noPapers": "The papers of a closed case are no longer shown.",
     "role": "Part",
     "subject": "To be renewed",
@@ -234,7 +236,8 @@
       "item_added": "A paper was added",
       "status_changed": "State changed to {{status}}",
       "assigned": "The PRO was changed",
-      "renewal_added": "The renewed paper was added"
+      "renewal_added": "The renewed paper was added",
+      "paper_removed": "A paper was taken off the case"
     },
     "sendTitle": "Send to the PRO: {{type}}",
     "byType": "Set from the type of paper",

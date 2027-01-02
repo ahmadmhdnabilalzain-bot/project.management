@@ -85,6 +85,7 @@ export function fakeCases(server: FakeCases = {}) {
         return answer(200, found);
       case 'changeProCase':
       case 'assignProCase':
+      case 'removeProCaseItem':
         return answer(200, found);
       case 'listCompanyPros':
         return answer(200, { data: [{ userId: PRO_ID, name: 'Priya Officer' }] });

@@ -3,7 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Heading } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 
-const EVENTS = ['created', 'item_added', 'status_changed', 'assigned', 'renewal_added'] as const;
+const EVENTS = [
+  'created',
+  'item_added',
+  'status_changed',
+  'assigned',
+  'renewal_added',
+  'paper_removed',
+] as const;
 
 /** What happened to the case, oldest first. */
 export function CaseTimeline({ found }: { readonly found: ProCaseDetailResponse }) {

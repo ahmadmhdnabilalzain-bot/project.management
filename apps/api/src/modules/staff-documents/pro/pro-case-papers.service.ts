@@ -16,7 +16,7 @@ import { notFound, proCaseStateInvalid, typeNotApplicable } from '../staff-docum
 import { ProCaseLog } from './pro-case-log.js';
 import { ProCaseNotices } from './pro-case-notices.js';
 import { isLive } from './pro-case-rules.js';
-import { itemsOf, type ProCaseRow } from './pro-case.reads.js';
+import { itemsOf, namedBy, type ProCaseRow } from './pro-case.reads.js';
 import { proCaseItems } from './pro-case.schema.js';
 import { ProCaseService } from './pro-case.service.js';
 
@@ -98,7 +98,7 @@ export class ProCasePapersService {
     const [item] = await tx
       .select()
       .from(proCaseItems)
-      .where(and(eq(proCaseItems.caseId, caseId), eq(proCaseItems.id, itemId)));
+      .where(and(namedBy(caseId), eq(proCaseItems.id, itemId)));
     if (item === undefined) throw notFound();
     return { theCase, item };
   }

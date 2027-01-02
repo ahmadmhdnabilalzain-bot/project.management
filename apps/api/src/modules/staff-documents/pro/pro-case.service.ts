@@ -28,6 +28,7 @@ import {
   caseDetail,
   caseResponse,
   caseResponses,
+  namedBy,
   type ProCaseRow,
   reachableBy,
   seesEveryCase,
@@ -150,7 +151,7 @@ export class ProCaseService {
     }
   }
 
-  /** The renewed papers of the case's subjects join it; without one it is not done. */
+  /** The renewed paper of each subject joins the case; while one is missing it is not done. */
   private async addRenewals(
     tx: TenantTransaction,
     actor: CompanyActor,
@@ -159,14 +160,14 @@ export class ProCaseService {
     const subjects = await tx
       .select()
       .from(proCaseItems)
-      .where(and(eq(proCaseItems.caseId, row.id), eq(proCaseItems.itemRole, 'subject')));
+      .where(and(namedBy(row.id), eq(proCaseItems.itemRole, 'subject')));
     const ofPeople = subjects.flatMap((item) => item.personDocumentId ?? []);
     const ofCompany = subjects.flatMap((item) => item.companyDocumentId ?? []);
     const people =
       ofPeople.length === 0
         ? []
         : await tx
-            .select({ id: personDocuments.id })
+            .select({ id: personDocuments.id, supersedesId: personDocuments.supersedesId })
             .from(personDocuments)
             .where(
               and(
@@ -179,7 +180,7 @@ export class ProCaseService {
       ofCompany.length === 0
         ? []
         : await tx
-            .select({ id: companyDocuments.id })
+            .select({ id: companyDocuments.id, supersedesId: companyDocuments.supersedesId })
             .from(companyDocuments)
             .where(
               and(
@@ -192,7 +193,11 @@ export class ProCaseService {
       ...people.map(({ id }) => ({ personDocumentId: id })),
       ...company.map(({ id }) => ({ companyDocumentId: id })),
     ];
-    if (renewals.length === 0) throw proRenewalMissing();
+    const renewed = new Set([...people, ...company].map((paper) => paper.supersedesId));
+    // A case with no paper left has nothing to show as renewed.
+    if (subjects.length === 0 || [...ofPeople, ...ofCompany].some((id) => !renewed.has(id))) {
+      throw proRenewalMissing();
+    }
     await tx
       .insert(proCaseItems)
       .values(

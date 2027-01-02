@@ -110,6 +110,10 @@ section 6). Code in `pro/`.
 - The PRO reads the files of those papers (each opening counts as a reveal) and uploads the
   renewed one as a draft with its scan. HR or the timekeeper submits it; only then can the case be
   completed. Health papers are never shared.
+- A renewal case is completed only when each paper it names has a submitted renewal. HR or the
+  timekeeper may take a paper off a live case, with a reason (`POST .../items/{itemId}/removal`):
+  the item is marked, not deleted, and the PRO's reach of it ends. The last paper stays; such a
+  case is cancelled instead.
 - HR or the timekeeper hands a case to another PRO or back to the pool, also when the first has
   left, and cancels it.
 - Notices (`compliance.pro_case_changed.v1`): assigned, blocked, completed, renewal waiting. Nobody

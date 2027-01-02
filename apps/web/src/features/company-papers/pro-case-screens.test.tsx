@@ -14,7 +14,7 @@ import {
   proCase,
   type FakeCases,
 } from '../../test/fake-cases';
-import { HOLDER_PERMISSIONS, person } from '../../test/fake-papers';
+import { HOLDER_PERMISSIONS, paperId, person } from '../../test/fake-papers';
 import { renderApp } from '../../test/render-app';
 
 const CASE = `/company/pro-cases/${CASE_ID}`;
@@ -175,6 +175,29 @@ describe('a case, for HR', () => {
       'href',
       `/company/people/${person().id}`,
     );
+  });
+
+  it('takes_one_of_two_papers_off_the_case_with_a_reason', async () => {
+    const two = proCase({
+      items: [caseItem(), caseItem({ id: paperId('0ca05'), typeCode: 'P-EID' })],
+    });
+    const { sent } = await open(CASE, HR_CASE_PERMISSIONS, { found: two });
+
+    const [first] = await screen.findAllByRole('button', { name: /^Take off the case:/ });
+    if (first === undefined) throw new Error('No paper can be taken off.');
+    await userEvent.click(first);
+    await userEvent.click(dialog().getByRole('button', { name: 'Confirm' }));
+    expect(sent('removeProCaseItem')).toHaveLength(0);
+    await userEvent.type(dialog().getByRole('textbox', { name: /Reason/ }), 'Renewed elsewhere');
+    await userEvent.click(dialog().getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(sent('removeProCaseItem')[0]).toMatchObject({
+        params: { caseId: CASE_ID, itemId: ITEM_ID },
+        body: { reason: 'Renewed elsewhere' },
+        ifMatch: 4,
+      });
+    });
   });
 
   it('offers_nothing_on_a_closed_case', async () => {
