@@ -8,6 +8,7 @@ import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
+import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
@@ -25,7 +26,8 @@ import type { HintAccess } from '../hints.resources.js';
 import { aiHintClauseRefs, aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
 import { type HintGateDependencies, hintsAreOn, MAX_HINT_FILE_BYTES } from './hint-gates.js';
-import { takeRunAllowance } from './hint-rate.js';
+import { latestRun, ONE_ACTIVE_RUN } from './hint-run.queries.js';
+import { returnRunAllowance, takeRunAllowance } from './hint-rate.js';
 import { QUEUED_RESERVATION_SECONDS } from './hint-reservation.js';
 
 const OUTPUT_TOKENS_ASSUMED = 4_000;
@@ -111,7 +113,8 @@ export class HintRunService {
       );
       return { active, wanted, checkIds: checks.map((check) => check.checkId) };
     });
-    await takeRunAllowance(this.deps.database, caller, plan.wanted.length);
+    const takenAt = new Date();
+    await takeRunAllowance(this.deps.database, caller, plan.wanted.length, takenAt);
     const made: RunRow[] = [];
     for (const file of plan.wanted) {
       const id = randomUUID();
@@ -132,7 +135,19 @@ export class HintRunService {
         );
       } catch (error) {
         await this.deps.budget.release(turn);
-        throw error;
+        if (!isUniqueViolation(error, ONE_ACTIVE_RUN)) throw error;
+        // Another request made this run in the meantime: its run is the answer to this one.
+        await returnRunAllowance(this.deps.database, caller, takenAt);
+        made.push(
+          await this.scoped(caller, projectId, (tx) =>
+            latestRun(tx, {
+              orgId: caller.orgId,
+              revisionId,
+              mode,
+              attachmentId: file.attachmentId,
+            }),
+          ),
+        );
       }
     }
     return [...plan.active, ...made].map(runView);
