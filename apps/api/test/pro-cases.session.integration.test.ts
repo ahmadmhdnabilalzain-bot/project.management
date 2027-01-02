@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expiryWarningRun } from '../src/modules/staff-documents/expiry/expiry-warning.js';
 import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import { Outbox } from '../src/platform/events/outbox.js';
+import { recordingLogger } from './events/support.js';
 import {
   type Company,
   type CompanyPapers,
@@ -94,6 +97,27 @@ const read = async (by: Company, id: string) => {
   return asCase(reply);
 };
 
+/** The expiry warning job, as it runs on a given day. */
+const warnAt = (at: string) =>
+  expiryWarningRun({
+    database: world.database,
+    outbox: new Outbox(),
+    logger: recordingLogger(),
+    now: () => new Date(at),
+  })({
+    signal: new AbortController().signal,
+    state: { read: () => Promise.resolve(undefined), write: () => Promise.resolve() },
+  });
+
+const warnings = async (paper: Pick<Paper, 'documentId'>): Promise<number> =>
+  Number(
+    await world.scalar(
+      `select count(*) as value from outbox_event
+        where event_type = 'compliance.expiry_alert_due.v1' and payload->>'document_id' = $1`,
+      [paper.documentId],
+    ),
+  );
+
 const opened = async (paper: Paper, body: object = {}) => {
   const reply = await share(paper, body);
   expect(reply.status, reply.text).toBe(201);
@@ -152,6 +176,21 @@ describe('with a PRO in the company', () => {
     );
     expect(detail.timeline.map((line) => line.kind)).toEqual(['created', 'item_added']);
     expect(detail.timeline[0]?.note).toBe('Renew before the site audit');
+  });
+
+  it('keeps a note sent with a paper the case already names', async () => {
+    const paper = await newPaper();
+    const made = await opened(paper);
+
+    const again = await share(paper, { note: 'The old one is lost' });
+    const silent = await share(paper);
+
+    expect([again.status, silent.status], again.text).toEqual([200, 200]);
+    const { timeline } = await read(hr, made.id);
+    expect(timeline.map((line) => [line.kind, line.note])).toEqual([
+      ['created', null],
+      ['note_added', 'The old one is lost'],
+    ]);
   });
 
   it('answers a repeated share with the first reply', async () => {
@@ -295,6 +334,24 @@ describe('with a PRO in the company', () => {
       expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
     },
   );
+
+  it('stops the expiry warnings of a paper once its cancellation is done', async () => {
+    const cancelled = await newPaper('P-PASSPORT', '2026-06-20');
+    const kept = await newPaper('P-PASSPORT', '2026-06-20');
+    const asked = await opened(cancelled, { requestedAction: 'cancel_document' });
+    const corrected = await opened(kept, { requestedAction: 'correct_document' });
+    // A correction done the same way leaves the paper wanted.
+    expect((await workedToTheEnd(corrected)).status).toBe(200);
+    // Asking is not cancelling: until it is done the paper is chased.
+    await warnAt('2026-06-01T08:00:00Z');
+    expect([await warnings(cancelled), await warnings(kept)]).toEqual([1, 1]);
+    const done = await workedToTheEnd(asked);
+    expect(done.status, done.text).toBe(200);
+
+    // The day it expires is a new step for the paper that is still wanted.
+    await warnAt('2026-06-21T08:00:00Z');
+    expect([await warnings(cancelled), await warnings(kept)]).toEqual([1, 2]);
+  });
 
   it('takes "other" only with a note, and keeps that note on the completed case', async () => {
     const paper = await newPaper('P-PASSPORT');
@@ -453,6 +510,64 @@ describe('with a PRO in the company', () => {
     expect(started.status, started.text).toBe(200);
     return { eid, visa, row: asCase(started) };
   };
+
+  it('chases a paper taken off a cancellation, and stops for a company paper on one', async () => {
+    const dropped = await newPaper('P-EID', '2026-06-20');
+    const cancelled = await addPaper(dropped.personId, 'P-PASSPORT', '2026-06-20');
+    const row = await opened(dropped, { requestedAction: 'cancel_document' });
+    expect((await share(cancelled, { requestedAction: 'cancel_document' })).status).toBe(200);
+    const companyPaper = {
+      base: 'company-documents',
+      personId: '',
+      documentId: await world.submitted(hr, 'company-documents', {
+        companyOrganisationId: hr.who.organisationId,
+        documentTypeId: await world.typeId('O-DCD'),
+        referenceNo: '999-DCD-020',
+        issueDate: '2026-01-01',
+        expiryDate: '2026-06-20',
+      }),
+    };
+    const ofCompany = await opened(companyPaper, { requestedAction: 'cancel_document' });
+    const detail = await read(hr, row.id);
+    const taken = await takeOff(hr, row, itemOf(detail, dropped.documentId), 'Keep this one');
+    expect(taken.status, taken.text).toBe(200);
+    for (const each of [asCase(taken), ofCompany]) {
+      expect((await workedToTheEnd(each)).status).toBe(200);
+    }
+
+    await warnAt('2026-06-01T08:00:00Z');
+
+    const seen = [dropped, cancelled, companyPaper].map((paper) => warnings(paper));
+    expect(await Promise.all(seen)).toEqual([1, 0, 0]);
+  });
+
+  it('chases the renewed paper that a cancellation case was given', async () => {
+    const paper = await newPaper('P-EID', '2031-03-15');
+    const row = await opened(paper, { requestedAction: 'cancel_document' });
+    const started = await move(pro, row, 'start');
+    const subject = itemOf(await read(hr, row.id), paper.documentId);
+    const upload = await pro.post(`pro-cases/${row.id}/items/${subject}/person-renewal`, {
+      number: NUMBER,
+      issueDate: '2026-01-02',
+      expiryDate: '2026-06-20',
+    });
+    expect(upload.status, upload.text).toBe(201);
+    const detail = await read(hr, row.id);
+    const renewal = detail.items.find((item) => item.role === 'renewal')?.documentId ?? '';
+    const submitted = await hr.command(`${paper.base}/${renewal}/submit`, 1);
+    expect(submitted.status, submitted.text).toBe(200);
+    const current = await read(hr, row.id);
+    const done = await move(
+      pro,
+      { ...asCase(started), rowVersion: current.rowVersion },
+      'complete',
+    );
+    expect(done.status, done.text).toBe(200);
+
+    await warnAt('2026-06-01T08:00:00Z');
+
+    expect(await warnings({ ...paper, documentId: renewal })).toBe(1);
+  });
 
   it('completes a case of two papers only when each has a submitted renewal', async () => {
     const { eid, visa, row } = await twoPapers();

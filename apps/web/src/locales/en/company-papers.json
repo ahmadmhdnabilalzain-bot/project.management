@@ -238,6 +238,7 @@
     "events": {
       "created": "Opened",
       "item_added": "A paper was added",
+      "note_added": "A note was added",
       "status_changed": "State changed to {{status}}",
       "assigned": "The PRO was changed",
       "renewal_added": "The renewed paper was added",

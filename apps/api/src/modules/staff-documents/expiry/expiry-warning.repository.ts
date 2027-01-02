@@ -1,10 +1,11 @@
-import { and, asc, eq, gt, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, lte, ne, notExists, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { companyDocuments } from '../company-document.schema.js';
 import { isCurrentCompany } from '../company-currency.js';
 import { companyExpiryDate } from '../company-expiry-date.js';
 import { personDocuments, personRecords } from '../person.schema.js';
+import { proCaseItems, proCases } from '../pro/pro-case.schema.js';
 import { complianceSettings, documentTypes } from '../staff-documents.schema.js';
 import type { DocumentKind } from './expiry-notice.schema.js';
 import { expiryNotices } from './expiry-notice.schema.js';
@@ -33,6 +34,31 @@ export type StoredNotice = Pick<NewNotice, 'documentKind' | 'documentId' | 'step
 
 /** Rows of one insert: well under the parameter limit of one statement. */
 const INSERT_ROWS = 1000;
+
+/**
+ * False once the PRO has completed the cancellation of a paper: it is no longer wanted, so its
+ * date is nobody's concern. Asking for the cancellation, or giving it up, changes nothing.
+ */
+const notCancelled = (
+  tx: TenantTransaction,
+  itemPaper: typeof proCaseItems.personDocumentId | typeof proCaseItems.companyDocumentId,
+  paperId: typeof personDocuments.id | typeof companyDocuments.id,
+) =>
+  notExists(
+    tx
+      .select({ id: proCaseItems.id })
+      .from(proCaseItems)
+      .innerJoin(proCases, eq(proCases.id, proCaseItems.caseId))
+      .where(
+        and(
+          eq(itemPaper, paperId),
+          eq(proCaseItems.itemRole, 'subject'),
+          isNull(proCaseItems.removedAt),
+          eq(proCases.requestedAction, 'cancel_document'),
+          eq(proCases.status, 'completed'),
+        ),
+      ),
+  );
 
 export class ExpiryWarningRepository {
   /** The companies in the register, in id order, after the one a stopped run reached. */
@@ -91,6 +117,7 @@ export class ExpiryWarningRepository {
           isCurrentCompany(holderOrgId, sql`${personRecords.employerOrgId}`),
           isNotNull(personDocuments.expiryDate),
           lte(personDocuments.expiryDate, until),
+          notCancelled(tx, proCaseItems.personDocumentId, personDocuments.id),
         ),
       );
     const expiry = companyExpiryDate;
@@ -109,6 +136,7 @@ export class ExpiryWarningRepository {
           isNull(companyDocuments.deletedAt),
           isCurrentCompany(holderOrgId, sql`${companyDocuments.companyOrgId}`),
           sql`(${expiry}) <= ${until}`,
+          notCancelled(tx, proCaseItems.companyDocumentId, companyDocuments.id),
         ),
       );
     return [
