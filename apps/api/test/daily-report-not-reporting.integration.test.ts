@@ -125,6 +125,19 @@ const held = (report: Dsr) => {
   return { status, notReporting, summaryText, lines: workLines.length };
 };
 
+/** A photo put in a section's files, by the id the upload was given. */
+const uploaded = async (who: Party, recordId: string): Promise<string> => {
+  const slot = await w.call(who, 'POST', 'attachments', {
+    recordType: 'dsr_section',
+    recordId,
+    filename: 'gate.jpg',
+    contentType: 'image/jpeg',
+    sizeBytes: 1000,
+  });
+  expect(slot.statusCode, slot.body).toBe(201);
+  return slot.json<{ attachment: { id: string } }>().attachment.id;
+};
+
 beforeAll(async () => {
   w = await startSessionWorld({ bucket: 'pm-report-not-reporting' });
   database = w.fixture.createAppDatabase(1);
@@ -352,6 +365,20 @@ describe('the files of a section the report goes without', () => {
 
     expect(answered).toEqual([200, 404, 404]);
   });
+
+  it('are named as evidence to that company only', async () => {
+    const report = await withWords(await draft(21));
+    const recordId = sectionOf(report).id;
+    const attachmentId = await uploaded('sectionWriter', recordId);
+    const path = `dsr-sections/${recordId}/evidence`;
+    dsr(await w.call('sectionWriter', 'POST', path, { attachmentId }));
+
+    const marked = dsr(await mark(report.id));
+
+    const others = [sectionOf(marked), sectionOf(await read('engineer', report.id))];
+    expect(others.map((section) => section.evidence)).toEqual([[], []]);
+    expect(sectionOf(await read('sectionWriter', report.id)).evidence).toHaveLength(1);
+  });
 });
 
 describe('a locked report that went without a company', () => {
@@ -531,19 +558,25 @@ describe('a person limited to one discipline', () => {
     const recordId = sectionOf(report, w.members.manager.organisationId).id;
     // A machine has no discipline either.
     dsr(await w.call('engineer', 'POST', `dsr-sections/${recordId}/equipment-lines`, CRANE));
-    const slot = await w.call('engineer', 'POST', 'attachments', {
-      recordType: 'dsr_section',
-      recordId,
-      filename: 'gate.jpg',
-      contentType: 'image/jpeg',
-      sizeBytes: 1000,
-    });
-    const attachmentId = slot.json<{ attachment: { id: string } }>().attachment.id;
+    const attachmentId = await uploaded('engineer', recordId);
 
     const named = await w.call('engineer', 'POST', `dsr-sections/${recordId}/evidence`, {
       attachmentId,
     });
 
     expect(named.statusCode, named.body).toBe(201);
+  });
+
+  /** A file of no line has no trade: the limit by discipline ends at the person's own company. */
+  it('names none in the section of another company', async () => {
+    const report = await withWords(await draft(22));
+    const recordId = sectionOf(report).id;
+    const attachmentId = await uploaded('sectionWriter', recordId);
+
+    const named = await w.call('engineer', 'POST', `dsr-sections/${recordId}/evidence`, {
+      attachmentId,
+    });
+
+    expect(named.statusCode, named.body).toBe(403);
   });
 });
