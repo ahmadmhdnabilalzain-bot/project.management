@@ -11,7 +11,7 @@ import { applyAllMigrations } from './apply-migrations.js';
  * fails when this differs from the dev stack's Valkey, tag or digest.
  */
 const VALKEY_IMAGE =
-  'valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a';
+  'valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c';
 const VALKEY_PORT = 6379;
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
 export const DEV_PASSWORDS = {

@@ -5,13 +5,17 @@ administrator of their company asks for a reset; the worker removes the person's
 recovery codes at the identity provider and ends their sessions there. At their next sign-in that
 needs the second factor, they set it up again.
 
-| Step                            | Where                                                         |
-| ------------------------------- | ------------------------------------------------------------- |
-| Ask, and read how it ended      | `second-factor-reset.controller.ts`                           |
-| Who may ask for whom            | `second-factor-reset.service.ts`                              |
-| Do it at the provider           | `second-factor-reset.consumer.ts`, `keycloak-factor-admin.ts` |
-| Tell the person                 | `second-factor-reset.notifications.ts`                        |
-| The request's row and its state | table `second_factor_reset`                                   |
+The first try notes the ids of the factors it found (`removal_factor_ids`) before it removes any,
+and a later try removes those and no other: a factor enrolled in between stays. The sessions are
+ended again all the same, in case the first try never got that far.
+
+| Step | Where |
+| --- | --- |
+| Ask, and read how it ended | `second-factor-reset.controller.ts` |
+| Who may ask for whom | `second-factor-reset.service.ts` |
+| Do it at the provider | `second-factor-reset.consumer.ts`, `keycloak-factor-admin.ts` |
+| Tell the person | `second-factor-reset.notifications.ts` |
+| The request's row and its state | table `second_factor_reset` |
 
 Rules: the administrator proves their own second factor within the last five minutes; nobody resets
 their own; somebody who is a member of two companies, or who holds a host role, is left to the

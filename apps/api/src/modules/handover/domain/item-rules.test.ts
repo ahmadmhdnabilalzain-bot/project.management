@@ -5,6 +5,7 @@ import { actionsFor, isEditable, type ItemViewer, mayWriteItem } from './item-ru
 
 const PROVIDER = 'provider';
 const viewer = (orgId: string, contractorSide: boolean): ItemViewer => ({
+  userId: 'user',
   orgId,
   contractorSide,
   may: () => true,
@@ -22,37 +23,88 @@ describe('what may be done to an item', () => {
   });
 
   it('offers submit and attach to the provider alone', () => {
-    const item = { status: 'draft', ownerOrgId: PROVIDER, disciplineCode: null } as const;
+    const item = {
+      status: 'draft',
+      ownerOrgId: PROVIDER,
+      disciplineCode: null,
+      required: true,
+    } as const;
 
     expect(actionsFor(viewer(PROVIDER, true), item)).toEqual([
       'edit',
       'attach',
       'submit',
       'set_not_applicable',
+      'request_waiver',
+      'request_due_date',
     ]);
-    expect(actionsFor(viewer('consultant', false), item)).toEqual(['edit', 'set_not_applicable']);
+    expect(actionsFor(viewer('consultant', false), item)).toEqual([
+      'edit',
+      'set_not_applicable',
+      'request_waiver',
+    ]);
     expect(actionsFor(viewer('rival', true), item)).toEqual(['set_not_applicable']);
   });
 
   it('offers nothing the roles do not give', () => {
-    const none: ItemViewer = { orgId: PROVIDER, contractorSide: true, may: () => false };
+    const none: ItemViewer = {
+      userId: 'user',
+      orgId: PROVIDER,
+      contractorSide: true,
+      may: () => false,
+    };
 
     expect(
-      actionsFor(none, { status: 'draft', ownerOrgId: PROVIDER, disciplineCode: null }),
+      actionsFor(none, {
+        status: 'draft',
+        ownerOrgId: PROVIDER,
+        disciplineCode: null,
+        required: true,
+      }),
     ).toEqual([]);
   });
 
-  it.each(['in_review', 'accepted', 'waived'] as const)(
-    'offers nothing on an item %s',
-    (status) => {
-      expect(
-        actionsFor(viewer(PROVIDER, true), { status, ownerOrgId: PROVIDER, disciplineCode: null }),
-      ).toEqual([]);
-    },
-  );
+  it('offers no waiver of an optional item', () => {
+    const item = {
+      status: 'draft',
+      ownerOrgId: PROVIDER,
+      disciplineCode: null,
+      required: false,
+    } as const;
+
+    expect(actionsFor(viewer(PROVIDER, true), item)).not.toContain('request_waiver');
+  });
+
+  it('offers reopening of an accepted item to nobody of the contractor’s side', () => {
+    const item = {
+      status: 'accepted',
+      ownerOrgId: PROVIDER,
+      disciplineCode: null,
+      required: true,
+    } as const;
+
+    expect(actionsFor(viewer(PROVIDER, true), item)).toEqual([]);
+    expect(actionsFor(viewer('consultant', false), item)).toEqual(['reopen']);
+  });
+
+  it.each(['in_review', 'waived'] as const)('offers nothing on an item %s', (status) => {
+    expect(
+      actionsFor(viewer(PROVIDER, true), {
+        status,
+        ownerOrgId: PROVIDER,
+        disciplineCode: null,
+        required: true,
+      }),
+    ).toEqual([]);
+  });
 
   it('offers only restoring on an item that does not apply', () => {
-    const item = { status: 'not_applicable', ownerOrgId: PROVIDER, disciplineCode: null } as const;
+    const item = {
+      status: 'not_applicable',
+      ownerOrgId: PROVIDER,
+      disciplineCode: null,
+      required: true,
+    } as const;
 
     expect(actionsFor(viewer(PROVIDER, true), item)).toEqual(['restore']);
   });

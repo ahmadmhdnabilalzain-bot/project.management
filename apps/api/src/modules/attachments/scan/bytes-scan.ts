@@ -19,7 +19,7 @@ export class BytesScan {
     file: { readonly bytes: Uint8Array; readonly contentType: string },
   ): Promise<ScanVerdict> {
     const key = pendingKeyFor({ tenantId: owner.tenantId, projectId: owner.ownerId }, randomUUID());
-    await this.storage.put({ key, contentType: file.contentType, body: file.bytes });
+    await this.storage.putPending({ key, contentType: file.contentType, body: file.bytes });
     try {
       return await this.scanner.scan({ key, sizeBytes: file.bytes.byteLength });
     } finally {

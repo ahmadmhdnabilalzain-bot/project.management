@@ -1,4 +1,4 @@
-import type { AttendanceDeviceResponse } from './attendance-device.contract.js';
+import type { AttendanceDeviceResponse } from '@pm/contracts';
 import type { AttendanceDevice } from './attendance-device.model.js';
 
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());

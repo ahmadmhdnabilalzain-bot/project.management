@@ -59,7 +59,10 @@ export {
 export * from './progress-import.js';
 export * from './progress-milestones.js';
 export * from './progress-plan.js';
+export * from './progress-reports.js';
 export * from './progress-series.js';
+export * from './calendar.js';
+export * from './programme.js';
 export {
   PROGRESS_METHODS,
   type ProgressMethod,
@@ -284,8 +287,11 @@ export {
 export {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
+  closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';

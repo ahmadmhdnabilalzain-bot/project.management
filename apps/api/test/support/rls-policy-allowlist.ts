@@ -528,6 +528,23 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0005 Amendment 10: the trigger that closes a channel its last person left writes its state as pm_chat; those two columns, tenant and project of the transaction. Mutation-tested in chat-channel-admins.integration.test.ts.',
   },
+  'public.chat_company_window.chat_company_window_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0020 D4, ruling R10: the history policy of the messages and the window trigger read as pm_chat, in the tenant and project of the transaction. Mutation-tested in chat-history.session.integration.test.ts.',
+  },
+  'public.chat_company_window.chat_company_window_pm_chat_insert': {
+    roles: ['pm_chat'],
+    command: 'INSERT',
+    reason:
+      'ADR-0020 D4: the trigger opens a window as pm_chat; tenant and project of the transaction. No runtime role writes the table.',
+  },
+  'public.chat_company_window.chat_company_window_pm_chat_update': {
+    roles: ['pm_chat'],
+    command: 'UPDATE',
+    reason: 'ADR-0020 D4: the trigger closes a window as pm_chat; its two end columns only.',
+  },
   'public.participants.participants_pm_chat_read': {
     roles: ['pm_chat'],
     command: 'SELECT',

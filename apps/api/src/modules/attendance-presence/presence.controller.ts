@@ -23,7 +23,7 @@ import {
   type PresenceQuery,
   presenceQuerySchema,
   presenceRoute,
-} from './presence.contract.js';
+} from '@pm/contracts';
 import { PresenceReads } from './presence.read.js';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());

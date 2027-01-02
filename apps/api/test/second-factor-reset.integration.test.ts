@@ -253,8 +253,8 @@ async function failureActions(resetId: string): Promise<string[]> {
 
 /** A provider that stops answering, before a removal was started or after it. */
 function unansweredAfter(step: 'nothing' | 'removal'): FactorAdmin['resetSecondFactor'] {
-  return async (_subject, _signal, beforeRemoving) => {
-    if (step === 'removal') await beforeRemoving();
+  return async (_subject, _signal, chooseRemoval) => {
+    if (step === 'removal') await chooseRemoval(['otp-1']);
     throw new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true });
   };
 }
@@ -577,8 +577,9 @@ describe('the worker', () => {
           ? Promise.reject(new Error('the audit could not be written'))
           : writer.record(tx, entry),
     };
-    const removed: FactorAdmin['resetSecondFactor'] = (_subject, _signal, beforeRemoving) =>
-      beforeRemoving();
+    const removed: FactorAdmin['resetSecondFactor'] = async (_subject, _signal, chooseRemoval) => {
+      await chooseRemoval(['otp-1']);
+    };
 
     await expect(deliver(resetId, removed, undefined, LAST, { audit })).rejects.toThrow();
 
@@ -593,8 +594,9 @@ describe('the worker', () => {
     ['to record the success', 3],
   ])('ends as failed when the last try gets no transaction %s', async (_stage, nth) => {
     const { url, resetId } = await requested(await colleague());
-    const removed: FactorAdmin['resetSecondFactor'] = (_subject, _signal, beforeRemoving) =>
-      beforeRemoving();
+    const removed: FactorAdmin['resetSecondFactor'] = async (_subject, _signal, chooseRemoval) => {
+      await chooseRemoval(['otp-1']);
+    };
 
     await expect(deliver(resetId, removed, undefined, LAST, {}, nth)).rejects.toThrow();
 
@@ -625,6 +627,44 @@ describe('the worker', () => {
 
     expect((await look(admin, url)).json()).toMatchObject({
       reset: { status: 'failed', removalStarted: true },
+    });
+  });
+
+  it('gives a later try the factors the first one found, and no factor enrolled since', async () => {
+    const { resetId } = await requested(await colleague());
+    const chosen: (readonly string[])[] = [];
+    const found =
+      (ids: readonly string[]): FactorAdmin['resetSecondFactor'] =>
+      async (_subject, _signal, chooseRemoval) => {
+        chosen.push(await chooseRemoval(ids));
+        throw new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true });
+      };
+
+    await expect(deliver(resetId, found(['otp-1', 'codes-1']))).rejects.toThrow();
+    await expect(deliver(resetId, found(['otp-new']))).rejects.toThrow();
+
+    expect(chosen).toEqual([
+      ['otp-1', 'codes-1'],
+      ['otp-1', 'codes-1'],
+    ]);
+  });
+
+  it('keeps an empty choice, and notes no removal for it', async () => {
+    const { url, resetId } = await requested(await colleague());
+    const chosen: (readonly string[])[] = [];
+    const found =
+      (ids: readonly string[]): FactorAdmin['resetSecondFactor'] =>
+      async (_subject, _signal, chooseRemoval) => {
+        chosen.push(await chooseRemoval(ids));
+        throw new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true });
+      };
+
+    await expect(deliver(resetId, found([]))).rejects.toThrow();
+    await expect(deliver(resetId, found(['otp-new']), undefined, LAST)).rejects.toThrow();
+
+    expect(chosen).toEqual([[], []]);
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', removalStarted: false },
     });
   });
 

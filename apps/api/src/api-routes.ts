@@ -11,6 +11,7 @@ import {
   PAYMENT_CLAIM_ROUTES,
   VARIATION_ROUTES,
   DEVIATION_ROUTES,
+  getHandoverMeterRoute,
   getHandoverSettingsRoute,
   updateHandoverSettingsRoute,
   listCloseoutItemsRoute,
@@ -19,6 +20,9 @@ import {
   getCloseoutItemRoute,
   updateCloseoutItemRoute,
   submitCloseoutItemRoute,
+  requestCloseoutDueDateRoute,
+  requestCloseoutWaiverRoute,
+  reopenCloseoutItemRoute,
   setCloseoutApplicabilityRoute,
   listHandoverAttestationsRoute,
   recordHandoverAttestationRoute,
@@ -31,6 +35,8 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  changeProgrammeOwnerAsHostRoute,
+  PROGRAMME_ROUTES,
   AUTHORITY_ROUTES,
   healthDetailsRoute,
   INSPECTION_ROUTES,
@@ -166,6 +172,9 @@ import {
   createMilestoneRoute,
   updateMilestoneRoute,
   certifyMilestoneRoute,
+  freezeProgressReportRoute,
+  listProgressReportsRoute,
+  getProgressReportRoute,
   listProgressAlertsRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
@@ -197,15 +206,8 @@ import {
 } from '@pm/contracts';
 import { DOCUMENT_ROUTES } from '@pm/contracts';
 import {
-  approveDeviceRoute,
-  enrolDeviceRoute,
-  getDeviceRoute,
   ingestRoute,
-  listDevicesRoute,
   quarantineIngestRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
-  suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
 import {
   createDefinitionRoute,
@@ -233,6 +235,7 @@ import {
 import {
   createDrawingRoute,
   createRevisionRoute,
+  issueForConstructionRoute,
   issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
@@ -280,20 +283,6 @@ import {
   replaceItemsRoute,
 } from './modules/tendering/package/package.contract.js';
 import { appointRoleRoute, removeRoleRoute } from './modules/tenancy/company-role.contract.js';
-import {
-  cosignEntryRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  reviewQueueRoute,
-} from './modules/attendance-events/attendance-event.contract.js';
-import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import {
-  absentRoute,
-  lateRoute,
-  manpowerRoute,
-  musterRoute,
-  presenceRoute,
-} from './modules/attendance-presence/presence.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
 import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
@@ -313,6 +302,7 @@ import {
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
+  changeProgrammeOwnerAsHostRoute,
   ...DOCUMENT_ROUTES,
   ...STAMP_ROUTES,
   createDocumentTypeRoute,
@@ -374,18 +364,12 @@ export const API_ROUTES: readonly RouteContract[] = [
   placePinRoute,
   removePinRoute,
   createRevisionRoute,
+  issueForConstructionRoute,
   issueRevisionRoute,
   shareRevisionRoute,
   withdrawToWipRoute,
   publishRevisionRoute,
   withdrawRevisionRoute,
-  enrolDeviceRoute,
-  listDevicesRoute,
-  getDeviceRoute,
-  approveDeviceRoute,
-  suspendDeviceRoute,
-  resumeDeviceRoute,
-  revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,
   getSiteSettingsRoute,
@@ -438,16 +422,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   changePersonRoute,
   endPersonRoute,
   listTradesRoute,
-  headcountRoute,
-  presenceRoute,
-  musterRoute,
-  lateRoute,
-  absentRoute,
-  manpowerRoute,
-  listEventsRoute,
-  recordEntryRoute,
-  cosignEntryRoute,
-  reviewQueueRoute,
   listTendersRoute,
   getTenderRoute,
   createTenderRoute,
@@ -479,6 +453,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   createMilestoneRoute,
   updateMilestoneRoute,
   certifyMilestoneRoute,
+  freezeProgressReportRoute,
+  listProgressReportsRoute,
+  getProgressReportRoute,
   listProgressAlertsRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
@@ -500,6 +477,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   returnBaselineRoute,
   lockBaselineRoute,
   acknowledgeBaselineRoute,
+  ...PROGRAMME_ROUTES,
   getStageRoute,
   openStageRoute,
   listSchemesRoute,
@@ -590,6 +568,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProjectFormsRoute,
   getProjectFormRoute,
   ...PAYMENT_CLAIM_ROUTES,
+  getHandoverMeterRoute,
   getHandoverSettingsRoute,
   updateHandoverSettingsRoute,
   listCloseoutItemsRoute,
@@ -598,6 +577,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   getCloseoutItemRoute,
   updateCloseoutItemRoute,
   submitCloseoutItemRoute,
+  requestCloseoutDueDateRoute,
+  requestCloseoutWaiverRoute,
+  reopenCloseoutItemRoute,
   setCloseoutApplicabilityRoute,
   listHandoverAttestationsRoute,
   recordHandoverAttestationRoute,

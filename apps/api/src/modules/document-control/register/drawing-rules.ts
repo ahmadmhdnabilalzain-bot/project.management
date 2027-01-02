@@ -9,13 +9,42 @@ export type RevisionPhase = (typeof REVISION_PHASES)[number];
 
 const PREFIX: Record<RevisionPhase, string> = { preliminary: 'P', contract: 'C' };
 
-/** The code of the `seq`th revision of a phase: `P01`, `P02`, then `C01`. It is never typed (R-15). */
-export function revisionCode(phase: RevisionPhase, seq: number): string {
-  if (!Number.isInteger(seq) || seq < 1) {
-    throw new RangeError(`A revision sequence starts at 1, got ${String(seq)}.`);
+/** The `number`th code of a phase: `P01`, `P02`, then `C01`. It is never typed (R-15). */
+export function revisionCode(phase: RevisionPhase, number: number): string {
+  if (!Number.isInteger(number) || number < 1) {
+    throw new RangeError(`A revision number starts at 1, got ${String(number)}.`);
   }
-  return `${PREFIX[phase]}${String(seq).padStart(2, '0')}`;
+  return `${PREFIX[phase]}${String(number).padStart(2, '0')}`;
 }
+
+/** The number counts inside its phase; `codes` are all the codes of the drawing so far. */
+export function nextRevisionCode(phase: RevisionPhase, codes: readonly string[]): string {
+  const inPhase = codes.filter((code) => code.startsWith(PREFIX[phase]));
+  return revisionCode(phase, inPhase.length + 1);
+}
+
+const DESIGN_TYPES: readonly DrawingType[] = ['concept', 'schematic', 'detailed_design'];
+
+/** Design turns into a contract drawing; shop and as-built drawings are what their approval says. */
+export const mayIssueForConstruction = (drawing: {
+  readonly drawingType: DrawingType;
+  readonly revisionPhase: RevisionPhase;
+}): boolean =>
+  drawing.revisionPhase === 'preliminary' && DESIGN_TYPES.includes(drawing.drawingType);
+
+/**
+ * A drawing that is for construction before any contract revision (C) of it is published: what it
+ * holds is not to be built from, and every place that shows or prints it says so.
+ */
+export const isContractRevisionPending = (drawing: {
+  readonly drawingType: DrawingType;
+  readonly currentPublishedRevisionId: string | null;
+  readonly currentIsContract: boolean;
+  readonly constructionIssuedAt: Date | null;
+}): boolean =>
+  drawing.drawingType === 'ifc' &&
+  !drawing.currentIsContract &&
+  (drawing.currentPublishedRevisionId !== null || drawing.constructionIssuedAt !== null);
 
 const MOVES = {
   share: { from: 'wip', to: 'shared' },

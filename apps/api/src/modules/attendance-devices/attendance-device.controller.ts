@@ -10,6 +10,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -30,7 +31,6 @@ import {
 import {
   type AttendanceDeviceResponse,
   approveDeviceRoute,
-  deviceIdParamSchema,
   type DeviceListResponse,
   enrolDeviceRequestSchema,
   type EnrolDeviceRequest,
@@ -40,21 +40,27 @@ import {
   listDevicesQuerySchema,
   listDevicesRoute,
   type ListDevicesQuery,
-  projectIdParamSchema,
+  GATE_LOCATIONS_PATH,
+  gateLocationsRoute,
+  listLocationsQuerySchema,
+  type ListLocationsQuery,
+  type LocationPage,
   reasonRequestSchema,
   type ReasonRequest,
   resumeDeviceRoute,
   revokeDeviceRoute,
   suspendDeviceRoute,
-} from './attendance-device.contract.js';
+} from '@pm/contracts';
+import { nextLink } from '../../platform/http/next-link.js';
+import { LocationList } from '../project-structure/location-list.js';
 import { toDeviceResponse } from './attendance-device.mapper.js';
 import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
 import { deviceResource, deviceViewPolicy, projectResource } from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { parseIfMatch } from './device-rules.js';
 
-const projectPipe = new ZodValidationPipe(projectIdParamSchema);
-const devicePipe = new ZodValidationPipe(deviceIdParamSchema);
+const projectPipe = new ZodValidationPipe(z.uuid());
+const devicePipe = new ZodValidationPipe(z.uuid());
 const CURSOR = instantList('attendance.devices', 'createdAt desc,id desc');
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
@@ -80,6 +86,7 @@ export class AttendanceDeviceController {
     @Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(LocationList) private readonly locations: LocationList,
   ) {}
 
   /**
@@ -125,6 +132,24 @@ export class AttendanceDeviceController {
       items: page.items.map(toDeviceResponse),
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
+  }
+
+  // For whoever enrols a device: a gate stands somewhere, and the enroller may prepare no record.
+  @Route(gateLocationsRoute)
+  @RequirePermission('attendance_device:manage', projectResource)
+  async gateLocations(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listLocationsQuerySchema)) query: ListLocationsQuery,
+  ): Promise<LocationPage> {
+    const page = await this.locations.list(callerOf(request).tenantId, projectId, query);
+    const { nextCursor, limit } = page.page;
+    if (nextCursor !== null) {
+      const path = GATE_LOCATIONS_PATH.replace('{projectId}', projectId);
+      reply.header('link', nextLink(path, { limit, cursor: nextCursor }));
+    }
+    return page;
   }
 
   @Route(getDeviceRoute)

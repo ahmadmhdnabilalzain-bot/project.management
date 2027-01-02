@@ -13,8 +13,12 @@ const WITH_SCOPE_CALLERS = [
   // Handover: both controllers bind the participant scope the session built, unchanged. The file
   // resolver binds tenant and project of the record scope; the provider is compared in code.
   'modules/handover/closeout-item.controller.ts',
+  // Notifications: each reader's own seat decides what of an item they are told.
+  'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -80,12 +84,12 @@ const WITH_SCOPE_CALLERS = [
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
-  // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
-  'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
   'modules/chat/chat.describe.ts',
   // Who is told of a message is read as its sender: user and seat from the signed event.
   'modules/chat/chat.notifications.ts',
+  // Every chat route of the signed-in person binds the scope the seat factory built, whole.
+  'modules/chat/chat.viewer.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
@@ -189,6 +193,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  // The programme: one project's, opened by its controller for the read; the route has already
+  // decided that the caller may see it.
+  'modules/programme/programme.controller.ts',
   'modules/progress/baseline/baseline.controller.ts',
   'modules/progress/baseline/import.controller.ts',
   'modules/progress/baseline/import.files.ts',
@@ -199,6 +206,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress-widgets.ts',
   'modules/progress/progress.scope-loader.ts',
+  // Progress reports: tenant and project of the route the guard allowed, no party binding. The
+  // freeze reads through it in a read-only snapshot; its tables are project scoped.
+  'modules/progress/reports/report.service.ts',
   // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
   // system context without a party; all their tables are project scoped.
   'modules/progress/alerts/alert-evaluation.ts',

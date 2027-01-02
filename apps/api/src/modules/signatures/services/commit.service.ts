@@ -115,6 +115,7 @@ export class CommitService {
             permission: request.permission,
           }),
           record,
+          recordClass,
           intent,
           localeShown: request.localeShown,
           mark: request.mark,

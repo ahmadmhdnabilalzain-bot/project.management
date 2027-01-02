@@ -109,6 +109,7 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   status: 'invited',
   isHost: false,
   shortCode: 'GB',
+  statusReason: null,
   waitingFor: 'activation',
   ...changes,
 });
@@ -206,6 +207,8 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'createProject':
         return ok(PROJECT_RECORD);
       case 'appointCompany':
+      case 'suspendParticipant':
+      case 'reinstateParticipant':
       case 'activateParticipant':
         return ok(participation({ status: 'active', waitingFor: null }));
       case 'seatPerson':

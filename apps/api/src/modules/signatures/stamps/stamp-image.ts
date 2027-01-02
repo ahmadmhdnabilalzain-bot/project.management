@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { MAX_STAMP_IMAGE_BYTES } from '@pm/contracts';
+import { ObjectStorageError } from '../../../platform/storage/index.js';
 import type { BytesScan } from '../../attachments/scan/bytes-scan.js';
 import { ScanFailedError } from '../../attachments/scan/virus-scanner.js';
 import { sanitisePng } from './png-sanitise.js';
@@ -22,26 +23,44 @@ async function assertDrawable(bytes: Buffer): Promise<void> {
   }
 }
 
+export interface PreparedStampImage {
+  /** As sent: what the scanner reads. */
+  readonly sent: Buffer;
+  /** What is kept: only what is drawn. */
+  readonly image: StampImage;
+}
+
 /**
- * A PNG within the limits of the design (section 9.3) that the scanner calls clean. The scanner sees
- * the bytes as sent; what is kept holds only what is drawn.
+ * A PNG within the limits of the design (section 9.3), cut down to what is drawn. Nothing outside
+ * the process is asked, so a repeated request is recognised before the scanner is needed.
  */
+export function prepareStampImage(base64: string): PreparedStampImage {
+  const sent = Buffer.from(base64, 'base64');
+  if (sent.length > MAX_STAMP_IMAGE_BYTES) throw stampImageInvalid('it is too large');
+  // Refused before the scanner is troubled, and before anything decodes it.
+  const bytes = sanitisePng(sent);
+  return {
+    sent,
+    image: { bytes, sha256: createHash('sha256').update(bytes).digest('hex') },
+  };
+}
+
+/** The image to keep, once the scanner calls what was sent clean and a PDF can take it. */
 export async function checkStampImage(
-  base64: string,
+  { sent, image }: PreparedStampImage,
   owner: { readonly tenantId: string; readonly ownerId: string },
   scanner: BytesScan,
 ): Promise<StampImage> {
-  const bytes = Buffer.from(base64, 'base64');
-  if (bytes.length > MAX_STAMP_IMAGE_BYTES) throw stampImageInvalid('it is too large');
-  // Refused before the scanner is troubled, and before anything decodes it.
-  const clean = sanitisePng(bytes);
   const verdict = await scanner
-    .scan(owner, { bytes, contentType: 'image/png' })
+    .scan(owner, { bytes: sent, contentType: 'image/png' })
     .catch((error: unknown) => {
-      if (error instanceof ScanFailedError) throw scanUnavailable(error);
+      // The scan needs the object store too: either one away is a try again, not a fault.
+      if (error instanceof ScanFailedError || error instanceof ObjectStorageError) {
+        throw scanUnavailable(error);
+      }
       throw error;
     });
   if (verdict.outcome !== 'clean') throw stampImageInvalid(`the scanner says ${verdict.outcome}`);
-  await assertDrawable(clean);
-  return { bytes: clean, sha256: createHash('sha256').update(clean).digest('hex') };
+  await assertDrawable(image.bytes);
+  return image;
 }

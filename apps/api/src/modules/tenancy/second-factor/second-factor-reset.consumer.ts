@@ -38,13 +38,13 @@ export interface SecondFactorResetDependencies {
 interface Input {
   readonly admin: FactorAdmin | null;
   readonly subject: string | null;
-  readonly noteRemovalStarted: () => Promise<void>;
+  readonly chooseRemoval: Parameters<FactorAdmin['resetSecondFactor']>[2];
 }
 
 const permanent = (code: string) => new EffectFailure(code, { retryable: false });
 
 async function reset(
-  { admin, subject, noteRemovalStarted }: Input,
+  { admin, subject, chooseRemoval }: Input,
   signal: AbortSignal,
   deadlineMs: number,
 ): Promise<void> {
@@ -53,7 +53,7 @@ async function reset(
   await admin.resetSecondFactor(
     subject,
     AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
-    noteRemovalStarted,
+    chooseRemoval,
   );
 }
 
@@ -125,11 +125,11 @@ export function secondFactorResetConsumer(
       row === undefined || admin === null
         ? null
         : await repository.signInSubject(tx, row.userId, admin.issuer);
-    const noteRemovalStarted = () =>
+    const chooseRemoval: Input['chooseRemoval'] = (found) =>
       deps.database.withTenant(event.envelope.tenantId, (own) =>
-        repository.markRemovalStarted(own, resetId),
+        repository.chooseRemoval(own, resetId, found),
       );
-    return { admin, subject, noteRemovalStarted };
+    return { admin, subject, chooseRemoval };
   };
 
   const recordDone = async (tx: TenantTransaction, resetId: string): Promise<void> => {

@@ -1,0 +1,223 @@
+import { z } from 'zod';
+import { locationPageSchema } from '../project-structure/locations.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import {
+  CREDENTIAL_CLASSES,
+  DEVICE_KINDS,
+  DEVICE_MODES,
+  DEVICE_REASONS,
+  DEVICE_STATUSES,
+} from './constants.js';
+
+/** The device registry: who may manage or approve a gate device, and what each sees of it. */
+
+export const MAX_DEVICE_LIST_LIMIT = 100;
+export const DEFAULT_DEVICE_LIST_LIMIT = 50;
+
+const deviceName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  // No control characters: a name is plain text shown on screens and in audit exports.
+  .refine((value) => !/\p{Cc}/u.test(value), 'must not contain control characters');
+
+export const enrolDeviceRequestSchema = z.strictObject({
+  /** Client-generated id of this request: repeating it with the same body returns the same device. */
+  clientId: z.uuid(),
+  name: deviceName,
+  kind: z.enum(DEVICE_KINDS),
+  locationId: z.uuid(),
+  /** Attended (a person runs it) or unattended (stands alone at a gate). */
+  mode: z.enum(DEVICE_MODES).default('unattended'),
+  /**
+   * How the device proves itself. Slice 1 issues a secret for `vendor_hmac` and `managed`; a
+   * `managed_web` or `vendor_pull` device is registered with no secret and cannot ingest yet.
+   */
+  credentialClass: z.enum(CREDENTIAL_CLASSES).default('vendor_hmac'),
+  /** The organisation that runs the device. Defaults to the enroller's own organisation. */
+  ownerOrganisationId: z.uuid().optional(),
+});
+export type EnrolDeviceRequest = z.infer<typeof enrolDeviceRequestSchema>;
+
+export const reasonRequestSchema = z.strictObject({ reason: z.enum(DEVICE_REASONS) });
+export type ReasonRequest = z.infer<typeof reasonRequestSchema>;
+
+export const listDevicesQuerySchema = z.strictObject({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_DEVICE_LIST_LIMIT)
+    .default(DEFAULT_DEVICE_LIST_LIMIT),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+  status: z.enum(DEVICE_STATUSES).optional(),
+});
+export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>;
+
+export const attendanceDeviceSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  locationId: z.uuid(),
+  kind: z.enum(DEVICE_KINDS),
+  status: z.enum(DEVICE_STATUSES),
+  mode: z.enum(DEVICE_MODES),
+  credentialClass: z.enum(CREDENTIAL_CLASSES),
+  /** Highest device sequence number accepted so far. */
+  lastSeq: z.number().int(),
+  /** Scans the platform refused (a reused number, an impossible time) and kept for this device. */
+  rejectedScans: z.number().int(),
+  /** True only for demo devices a simulator drives. */
+  isSimulated: z.boolean(),
+  name: z.string(),
+  ownerOrganisationId: z.uuid(),
+  /** False when the owning employer is suspended or removed: its punches are stored flagged. */
+  ownerActive: z.boolean(),
+  enrolledBy: z.uuid(),
+  approvedBy: z.uuid().nullable(),
+  approvedAt: z.iso.datetime().nullable(),
+  suspendedAt: z.iso.datetime().nullable(),
+  suspendReason: z.enum(DEVICE_REASONS).nullable(),
+  revokedAt: z.iso.datetime().nullable(),
+  revokeReason: z.enum(DEVICE_REASONS).nullable(),
+  /** The concurrency token: send it back in `If-Match` (also in the `ETag` header). */
+  rowVersion: z.number().int(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type AttendanceDeviceResponse = z.infer<typeof attendanceDeviceSchema>;
+
+/** The credential the enroller copies to the device. Shown once; only a sealed copy is stored. */
+export const enrolmentCredentialSchema = z.object({
+  /** The value of the `X-Device-Key-Id` header: `pmd1.<tenantId>.<projectId>.<deviceId>`. */
+  keyId: z.string(),
+  secret: z.string(),
+});
+
+export const enrolDeviceResponseSchema = z.object({
+  device: attendanceDeviceSchema,
+  /** Null when the request repeated an earlier `clientId`: the secret is never shown twice. */
+  credential: enrolmentCredentialSchema.nullable(),
+});
+export type EnrolDeviceResponse = z.infer<typeof enrolDeviceResponseSchema>;
+
+export const deviceListSchema = z.object({
+  items: z.array(attendanceDeviceSchema),
+  nextCursor: z.string().nullable(),
+});
+export type DeviceListResponse = z.infer<typeof deviceListSchema>;
+
+const problem = (description: string) => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+
+const BASE = '/v1/projects/{projectId}/attendance-devices';
+
+export const enrolDeviceRoute = defineRoute({
+  operationId: 'enrolAttendanceDevice',
+  method: 'post',
+  path: BASE,
+  summary: 'Enrol an attendance device (pending until a different user approves it)',
+  tags: ['attendance-devices'],
+  responses: {
+    201: {
+      description: 'Device enrolled. The secret is in the response once.',
+      schema: enrolDeviceResponseSchema,
+    },
+    200: {
+      description: 'The same clientId and body were sent before.',
+      schema: enrolDeviceResponseSchema,
+    },
+    422: problem('REFERENCE_INVALID (location, owner organisation), CLIENT_ID_REUSED.'),
+    503: problem('No sealing key is configured for device secrets.'),
+  },
+});
+
+export const listDevicesRoute = defineRoute({
+  operationId: 'listAttendanceDevices',
+  method: 'get',
+  path: BASE,
+  summary: 'List the attendance devices of a project (keyset pagination)',
+  tags: ['attendance-devices'],
+  responses: { 200: { description: 'A page of devices.', schema: deviceListSchema } },
+});
+
+export const getDeviceRoute = defineRoute({
+  operationId: 'getAttendanceDevice',
+  method: 'get',
+  path: `${BASE}/{deviceId}`,
+  summary: 'Read one attendance device',
+  tags: ['attendance-devices'],
+  responses: {
+    200: { description: 'The device. `ETag` is its rowVersion.', schema: attendanceDeviceSchema },
+    404: problem('The device does not exist or is hidden from the caller.'),
+  },
+});
+
+const transition = (operationId: string, action: string, summary: string) =>
+  defineRoute({
+    operationId,
+    method: 'post',
+    path: `${BASE}/{deviceId}/${action}`,
+    summary,
+    tags: ['attendance-devices'],
+    responses: {
+      200: { description: 'The device after the change.', schema: attendanceDeviceSchema },
+      403: problem('FORBIDDEN: the caller may see the device but not change it.'),
+      404: problem('The device does not exist or is hidden from the caller.'),
+      409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
+      422: problem('DEVICE_STATE_INVALID, SEGREGATION_OF_DUTIES (approver is the enroller).'),
+      428: problem('PRECONDITION_REQUIRED: send If-Match.'),
+    },
+  });
+
+export const approveDeviceRoute = transition(
+  'approveAttendanceDevice',
+  'approve',
+  'Approve a pending device (a user other than the enroller)',
+);
+export const suspendDeviceRoute = transition(
+  'suspendAttendanceDevice',
+  'suspend',
+  'Suspend an active device',
+);
+export const resumeDeviceRoute = defineRoute({
+  operationId: 'resumeAttendanceDevice',
+  method: 'post',
+  path: `${BASE}/{deviceId}/resume`,
+  summary: 'Resume a suspended device (a user other than the one who suspended it)',
+  tags: ['attendance-devices'],
+  idempotency: 'required',
+  responses: {
+    200: { description: 'The device after the change.', schema: attendanceDeviceSchema },
+    403: problem('FORBIDDEN: the caller may see the device but not change it.'),
+    404: problem('The device does not exist or is hidden from the caller.'),
+    409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
+    422: problem(
+      'DEVICE_STATE_INVALID (also after a suspension as lost, stolen or compromised), SEGREGATION_OF_DUTIES (resumer is the suspender).',
+    ),
+    428: problem('PRECONDITION_REQUIRED: send If-Match.'),
+  },
+});
+export const revokeDeviceRoute = transition(
+  'revokeAttendanceDevice',
+  'revoke',
+  'Revoke a device for good and retire its credential',
+);
+
+export const GATE_LOCATIONS_PATH = '/v1/projects/{projectId}/attendance/gate-locations';
+
+export const gateLocationsRoute = defineRoute({
+  operationId: 'listAttendanceGateLocations',
+  method: 'get',
+  path: GATE_LOCATIONS_PATH,
+  summary: 'The locations a gate device may stand at, for whoever enrols one',
+  tags: ['attendance-devices'],
+  responses: {
+    200: { description: 'A page, in tree order', schema: locationPageSchema },
+    400: problem('Invalid query or cursor'),
+  },
+});

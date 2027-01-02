@@ -12,6 +12,7 @@ export * from './typed-text.js';
 // list is unsorted, names a folder twice, or misses a folder that has an `index.ts`.
 export * from './assistant/index.js';
 export * from './attachments/index.js';
+export * from './attendance/index.js';
 export * from './auth/index.js';
 export * from './authority/index.js';
 export * from './blockers/index.js';
@@ -30,6 +31,7 @@ export * from './money-guard/index.js';
 export * from './notifications/index.js';
 export * from './org-chart/index.js';
 export * from './payment-claims/index.js';
+export * from './programme/index.js';
 export * from './progress/index.js';
 export * from './project-stage/index.js';
 export * from './project-structure/index.js';

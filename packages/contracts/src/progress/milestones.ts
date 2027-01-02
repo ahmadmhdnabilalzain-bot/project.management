@@ -115,6 +115,8 @@ export const progressAlertSchema = z.strictObject({
   /** The code and name of the activity or milestone; null for the project. */
   subjectCode: z.string().nullable(),
   subjectName: z.string().nullable(),
+  /** Null where the record has no Arabic name of its own, and for the project. */
+  subjectNameAr: z.string().nullable(),
   responsibleOrgId: z.uuid().nullable(),
   responsibleOrgName: z.string().nullable(),
   raisedAt: z.iso.datetime(),

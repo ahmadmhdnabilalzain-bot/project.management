@@ -40,6 +40,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'closeout_item_round_file.name': {
     notFreeText: 'copied from a guarded file name, or a drawing number and revision',
   },
+  'closeout_due_request.outcome': { notFreeText: 'CHECK list' },
+  'closeout_due_request.reason': {
+    guardedBy: 'CloseoutExceptionService.requestDueDate: MoneyGuard.checkAll',
+  },
+  'closeout_item_reopening.reason': {
+    guardedBy: 'CloseoutExceptionService.reopen: MoneyGuard.checkAll',
+  },
+  'closeout_waiver.outcome': { notFreeText: 'CHECK list' },
+  'closeout_waiver.reason': {
+    guardedBy: 'CloseoutExceptionService.requestWaiver: MoneyGuard.checkAll',
+  },
   'handover_attestation.kind': { notFreeText: 'CHECK list' },
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
@@ -124,6 +135,17 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
   'markup_layers.canonical_sha256': { notFreeText: 'A hash the server computes.' },
   'markup_layers.colour_token': { notFreeText: 'A closed list the server picks from.' },
+  'calendar.kind': { notFreeText: 'CHECK list' },
+  'calendar.name': { guardedBy: 'programmeCalendarSchema.name' },
+  'programme.lag_calendar': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint_type': { notFreeText: 'CHECK list' },
+  'programme_activity.constraint2_type': { notFreeText: 'CHECK list' },
+  'programme_activity.code': { guardedBy: 'programmeActivityInputSchema.code' },
+  'programme_activity.kind': { notFreeText: 'CHECK list' },
+  'programme_activity.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
+  'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
+  'programme_activity.status': { notFreeText: 'CHECK list' },
+  'programme_link.type': { notFreeText: 'CHECK list' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
@@ -170,6 +192,29 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'wbs_progress_config.discipline': { notFreeText: 'a trade code, its shape enforced by a check' },
   'wbs_progress_config.progress_method': { notFreeText: 'A closed list (CHECK constraint).' },
   'wbs_progress_config.uom': { notFreeText: 'a unit of at most 16 letters, digits and /%.' },
+  'progress_report.number': { notFreeText: 'issued by NumberingService' },
+  'progress_report.profile_key': { notFreeText: 'CHECK list' },
+  'progress_report.state': { notFreeText: 'CHECK list' },
+  'progress_snapshot.snapshot_hash': { notFreeText: '64 hex characters, enforced by a check' },
+  'progress_snapshot_node.code': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.method': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.name_ar': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.name_en': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_node.path': {
+    notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
+  },
+  'progress_snapshot_section.payload': {
+    notFreeText: 'Built by the server from stored figures, ids and guarded milestone names.',
+  },
+  'progress_snapshot_section.section_key': { notFreeText: 'A key the server picks.' },
   'progress_weight_set.basis': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_weight_set.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'progress_weight_set.tree_sha256': { notFreeText: '64 hex characters, enforced by a check' },
