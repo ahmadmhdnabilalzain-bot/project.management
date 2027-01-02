@@ -20,6 +20,7 @@ import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { SupplierRepository } from './supplier.repository.js';
 import type { SupplierStatus } from './vocabulary.js';
 import type { MaterialHold } from './material-hold.js';
+import type { RequisitionClosing } from './requisition-closing.js';
 
 export type OrderFlow = ApprovalFlow<OrderRow, Partial<typeof purchaseOrders.$inferInsert>>;
 
@@ -29,6 +30,7 @@ const DONE: Readonly<Record<OrderStep, string>> = {
   return: 'returned',
   issue: 'issued',
   cancel: 'cancelled',
+  close: 'closed',
 };
 
 const REFUSALS = {
@@ -45,6 +47,7 @@ export class OrderService {
     private readonly numbering: NumberingService,
     private readonly clock: Clock,
     private readonly hold: MaterialHold,
+    private readonly closing: RequisitionClosing,
   ) {}
 
   async list(
@@ -142,6 +145,8 @@ export class OrderService {
         return { issuedAt: this.clock.now() };
       },
     );
+    if (step === 'issue') await this.closing.afterIssue(tx, buyer, row.id);
+    if (step === 'cancel') await this.closing.afterCancel(tx, buyer, row.id);
     return this.detail(tx, buyer, row);
   }
 

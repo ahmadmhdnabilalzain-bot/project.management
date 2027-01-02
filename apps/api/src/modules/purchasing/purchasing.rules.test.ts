@@ -9,7 +9,7 @@ import {
   REQUISITION_STEPS,
   supplierRefusal,
 } from './purchasing.rules.js';
-import { ORDER_STATUSES } from './vocabulary.js';
+import { ORDER_STATUSES, REQUISITION_STATUSES } from './vocabulary.js';
 
 describe('the steps of a requisition and an order', () => {
   it('approves only what was submitted', () => {
@@ -24,6 +24,15 @@ describe('the steps of a requisition and an order', () => {
     expect(nextStatus(ORDER_STEPS.return, 'approved')).toBe('draft');
     expect(nextStatus(ORDER_STEPS.return, 'issued')).toBeNull();
     expect(nextStatus(ORDER_STEPS.cancel, 'cancelled')).toBeNull();
+  });
+
+  it('closes an approved requisition and an issued order, and nothing else', () => {
+    const closable = <Status>(
+      step: Parameters<typeof nextStatus<Status>>[0],
+      all: readonly Status[],
+    ) => all.filter((from) => nextStatus(step, from) !== null);
+    expect(closable(REQUISITION_STEPS.close, REQUISITION_STATUSES)).toEqual(['approved']);
+    expect(closable(ORDER_STEPS.close, ORDER_STATUSES)).toEqual(['issued']);
   });
 });
 

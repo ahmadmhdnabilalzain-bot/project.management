@@ -46,6 +46,7 @@ export const toRequisition = (row: RequisitionRow): RequisitionSummary => ({
   neededBy: row.neededBy,
   purpose: row.purpose,
   status: row.status as RequisitionSummary['status'],
+  closedHow: row.closedHow as RequisitionSummary['closedHow'],
   ...approvalOf(row),
 });
 
