@@ -66,11 +66,10 @@ export function ConversationList({
                   <PersonAvatar id={other.userId} name={other.name} />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span
-                    dir="auto"
-                    className={`truncate rtl:text-right ${unread > 0 ? 'font-semibold' : 'font-medium'}`}
-                  >
-                    {titleOf(conversation)}
+                  <span className={`flex ${unread > 0 ? 'font-semibold' : 'font-medium'}`}>
+                    <span dir="auto" className="min-w-0 truncate">
+                      {titleOf(conversation)}
+                    </span>
                   </span>
                   <span className="truncate text-sm text-text-muted">
                     {other === null ? t('channel') : <bdi>{company(other)}</bdi>}

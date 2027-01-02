@@ -30,7 +30,11 @@ export function ActionMenu({
 
   // Inside a scrolling list the panel may open below what is in view.
   useEffect(() => {
-    if (isOpen) panel.current?.scrollIntoView?.({ block: 'nearest' });
+    const element = panel.current;
+    // Absent where there is no layout.
+    if (isOpen && element && 'scrollIntoView' in Element.prototype) {
+      element.scrollIntoView({ block: 'nearest' });
+    }
   }, [isOpen]);
 
   return (

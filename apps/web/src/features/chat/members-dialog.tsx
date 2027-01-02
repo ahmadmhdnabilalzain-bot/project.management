@@ -80,10 +80,7 @@ export function MembersDialog({
         setEnding(member);
       },
     };
-    return [
-      ...(member.role !== 'admin' && member.active ? [promote] : []),
-      takeOut,
-    ];
+    return [...(member.role !== 'admin' && member.active ? [promote] : []), takeOut];
   };
 
   return (

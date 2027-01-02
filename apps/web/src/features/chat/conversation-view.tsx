@@ -14,7 +14,6 @@ import {
 } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
 import { Composer } from './composer';
-import { useKept } from './kept';
 import { titleOf } from './conversation-list';
 import { MembersDialog } from './members-dialog';
 import { PendingItem } from './message-item';
@@ -25,6 +24,7 @@ import { Problem } from './problem';
 import { useMarkRead } from './queries';
 import { threadRows } from './thread-model';
 import { useThread, type Outgoing } from './thread-queries';
+import { useOutbox } from './use-outbox';
 import { ThreadRowItem } from './thread-row-item';
 
 /** This close to the end, the reader is following the conversation and stays at the end. */
@@ -48,7 +48,11 @@ export function ConversationView({
   const markRead = useMarkRead(scope, projectId);
   // Where the unread messages began when the conversation was opened.
   const [readTo] = useState(() => (conversation.unread > 0 ? conversation.lastReadSeq : null));
-  const [{ draft, pending }, keep] = useKept(userId, conversation.id);
+  const { draft, keepDraft, pending, send, discard, failure } = useOutbox(
+    userId,
+    conversation.id,
+    post.mutateAsync,
+  );
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [removing, setRemoving] = useState<ChatMessage | null>(null);
   const [showsMembers, setShowsMembers] = useState(false);
@@ -76,35 +80,11 @@ export function ConversationView({
     }
   }, [newest, conversation.id, conversation.lastReadSeq, markRead]);
 
-  const without = (clientMsgId: string) => {
-    keep((held) => ({
-      ...held,
-      pending: held.pending.filter((one) => one.clientMsgId !== clientMsgId),
-    }));
-  };
-  const send = (message: Outgoing) => {
+  /** Whoever sends is following the conversation again. */
+  const sendAtEnd = (message: Outgoing) => {
     isFollowing.current = true;
-    keep((held) => ({
-      ...held,
-      pending: [...held.pending.filter((one) => one.clientMsgId !== message.clientMsgId), message],
-    }));
-    // The failure is shown on the message itself, with the reason under the thread.
-    post.mutateAsync(message).then(
-      () => {
-        without(message.clientMsgId);
-      },
-      (error: unknown) => {
-        // Only what is still kept: sign-out may have dropped it meanwhile.
-        keep((held) => ({
-          ...held,
-          pending: held.pending.map((one) =>
-            one.clientMsgId === message.clientMsgId ? { ...one, failure: { error } } : one,
-          ),
-        }));
-      },
-    );
+    send(message);
   };
-  const failure = pending.findLast((one) => one.failure !== undefined)?.failure;
 
   /** Back to the message that was being edited. */
   const stopEditing = (messageId: string) => {
@@ -129,9 +109,11 @@ export function ConversationView({
         </Link>
         {other === null ? <ChannelMark /> : <PersonAvatar id={other.userId} name={other.name} />}
         <div className="min-w-0 flex-1">
-          {/* `dir` on the cut element, so a Latin name on an Arabic page is cut at its own end. */}
-          <h2 dir="auto" className="truncate text-lg font-semibold rtl:text-right">
-            {titleOf(conversation)}
+          {/* The name is cut by its own direction, and stands at the page's start. */}
+          <h2 className="flex text-lg font-semibold">
+            <span dir="auto" className="min-w-0 truncate">
+              {titleOf(conversation)}
+            </span>
           </h2>
           <p className="truncate text-sm text-text-muted">
             {other === null ? t('channel') : <bdi>{company(other)}</bdi>}
@@ -212,10 +194,10 @@ export function ConversationView({
               body={one.body}
               hasFailed={one.failure !== undefined}
               onRetry={() => {
-                send(one);
+                sendAtEnd(one);
               }}
               onDiscard={() => {
-                without(one.clientMsgId);
+                discard(one.clientMsgId);
               }}
             />
           ))}
@@ -233,13 +215,11 @@ export function ConversationView({
       {canWrite && editing === null && (
         <Composer
           initial={draft}
-          onDraft={(text) => {
-            keep((held) => ({ ...held, draft: text }));
-          }}
+          onDraft={keepDraft}
           label={t('write')}
           sendLabel={t('send')}
           onSend={(body) => {
-            send({ body, clientMsgId: crypto.randomUUID() });
+            sendAtEnd({ body, clientMsgId: crypto.randomUUID() });
           }}
         />
       )}

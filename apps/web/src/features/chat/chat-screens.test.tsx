@@ -9,6 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forgetUnsent } from '../../api/unsent-work';
+import type { Language } from '../../i18n/resources';
 import { TEST_PROJECT } from '../../test/fake-ids';
 import {
   AMAL,
@@ -28,9 +29,15 @@ const SLAB = conversation();
 const DIRECT = directWith(AMAL);
 const ALL = ['chat_dm:view', 'chat_channel:view', 'chat_message:create'] as const;
 
+interface OpenOptions {
+  readonly at?: string;
+  readonly permissions?: readonly string[];
+  readonly language?: Language;
+}
+
 async function open(
   server: FakeChat = {},
-  { at = SLAB.id, permissions = ALL as readonly string[], language = 'en' as 'en' | 'ar' } = {},
+  { at = SLAB.id, permissions = ALL, language = 'en' }: OpenOptions = {},
 ) {
   const chat = fakeChat(server);
   const app = await renderApp({
@@ -163,7 +170,7 @@ describe('what may be done', () => {
 
     const actions = await screen.findAllByRole('button', { name: /^Message actions/ });
     expect(actions).toHaveLength(1);
-    await user.click(actions[0]!);
+    await user.click(screen.getByRole('button', { name: /^Message actions/ }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeVisible();
   });
@@ -194,7 +201,9 @@ describe('what may be done', () => {
     expect(chat.callsOf(deleteChatMessageRoute)).toHaveLength(0);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
 
-    await waitFor(() => expect(chat.callsOf(deleteChatMessageRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(chat.callsOf(deleteChatMessageRoute)).toHaveLength(1);
+    });
   });
 
   it('shows New channel and New message only with the permission for each', async () => {
@@ -263,7 +272,9 @@ describe('the members of a channel', () => {
     await user.selectOptions(dialog.getByRole('combobox', { name: 'Add a person' }), BADR.userId);
     await user.click(dialog.getByRole('button', { name: 'Add' }));
 
-    await waitFor(() => expect(chat.callsOf(putChatChannelMemberRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(chat.callsOf(putChatChannelMemberRoute)).toHaveLength(1);
+    });
   });
 
   it('asks before removing somebody', async () => {
@@ -274,7 +285,9 @@ describe('the members of a channel', () => {
     expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(0);
     await user.click(dialog.getByRole('button', { name: 'Remove' }));
 
-    await waitFor(() => expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(1);
+    });
   });
 
   it('asks before leaving', async () => {
@@ -284,7 +297,9 @@ describe('the members of a channel', () => {
     expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(0);
     await user.click(dialog.getByRole('button', { name: 'Leave' }));
 
-    await waitFor(() => expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(1));
+    await waitFor(() => {
+      expect(chat.callsOf(removeChatChannelMemberRoute)).toHaveLength(1);
+    });
   });
 
   it('says why only your own company is offered', async () => {
@@ -299,6 +314,6 @@ describe('a long English channel name on the Arabic page', () => {
     await open({}, { language: 'ar' });
 
     const heading = await screen.findByRole('heading', { name: 'Level 3 slab' });
-    expect(heading).toHaveAttribute('dir', 'auto');
+    expect(within(heading).getByText('Level 3 slab')).toHaveAttribute('dir', 'auto');
   });
 });
