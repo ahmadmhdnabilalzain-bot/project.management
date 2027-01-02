@@ -9,7 +9,14 @@ import { visibleTextSchema } from '../visible-text.js';
  * is put on a drawing through the pin routes with record type `snag`.
  */
 
-export const SNAG_STATUSES = ['open', 'assigned', 'rectified', 'verified', 'accepted', 'waived'] as const;
+export const SNAG_STATUSES = [
+  'open',
+  'assigned',
+  'rectified',
+  'verified',
+  'accepted',
+  'waived',
+] as const;
 export type SnagStatus = (typeof SNAG_STATUSES)[number];
 export const SNAG_CRITICALITIES = ['normal', 'critical'] as const;
 export type SnagCriticality = (typeof SNAG_CRITICALITIES)[number];
@@ -164,7 +171,7 @@ export const createSnagListRoute = defineRoute({
   operationId: 'createSnagList',
   method: 'post',
   path: LISTS,
-  summary: 'Open a snagging round on a building, floor or zone.',
+  summary: 'Open a snagging round on a building, floor or zone. Needs `Idempotency-Key`.',
   tags,
   responses: { 201: { description: 'The list', schema: snagListSchema }, ...written },
 });

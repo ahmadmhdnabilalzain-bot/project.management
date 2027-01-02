@@ -416,6 +416,73 @@ describe('who may do what with a snag', () => {
     expect((await read(manager, id)).title).toBe('Cracked tile, lobby B');
   });
 
+  it('keeps the place and the trade of a snag that is in repair', async () => {
+    const id = await log(siteEngineer);
+    await ok(assign(manager, id, manager.organisationId));
+    const { rows } = await run(
+      `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+         created_by, updated_by)
+       values ($1, $2, 'building', 'B3', 'B3', '/B3', 0, $3, $3) returning id`,
+      [TENANT, PROJECT, manager.userId],
+    );
+    const edit = async (extra: object) =>
+      send(siteEngineer, 'PUT', `/snags/${id}`, fields(extra), await versionOf(id));
+
+    for (const moved of [
+      { disciplineCode: 'ELEC' },
+      { locationNodeId: (rows[0] as { id: string }).id },
+    ]) {
+      await refused(edit(moved), 422, 'SNAG_NOT_EDITABLE');
+    }
+    // The words are still corrected, and the repair goes on with the same people.
+    await ok(edit({ title: 'Cracked tile by the door', disciplineCode: 'civil' }));
+    await photo(siteEngineer, id);
+    await ok(decide(siteEngineer, id));
+  });
+
+  it('lets the consultant and the client correct an open snag of their own', async () => {
+    for (const writer of [resident, developer]) {
+      const id = await log(writer);
+      const body = fields({ title: 'Seen again at handover', disciplineCode: 'MEP' });
+      await ok(send(writer, 'PUT', `/snags/${id}`, body, await versionOf(id)));
+      expect((await read(manager, id)).disciplineCode).toBe('MEP');
+    }
+  });
+
+  it('is given out again after a failed check by another contractor that may', async () => {
+    const id = await log();
+    await ok(assign(manager, id, manager.organisationId));
+    await photo(siteEngineer, id);
+    await ok(decide(siteEngineer, id));
+    await ok(decide(contractorQa, id, 'revise_and_resubmit'));
+    const other = await company('enabling_contractor', 'project_manager');
+    await colleague(other, 'site_engineer');
+    await colleague(other, 'qa_qc_engineer');
+
+    await ok(assign(other, id, other.organisationId));
+
+    expect(await read(other, id)).toMatchObject({
+      status: 'assigned',
+      assignedOrgId: other.organisationId,
+    });
+  });
+
+  it('opens one round for one key, however often it is sent', async () => {
+    const body = { nameEn: 'Second round', scopeLocationNodeId: place };
+    const key = randomUUID();
+    const first = await ok(send(resident, 'POST', '/snag-lists', body, undefined, key), 201);
+    const again = await ok(send(resident, 'POST', '/snag-lists', body, undefined, key), 201);
+    expect(again.json()).toEqual(first.json());
+    const { rows } = await run(`select count(*)::int as n from snag_lists where name_en = $1`, [
+      body.nameEn,
+    ]);
+    expect(rows[0]).toEqual({ n: 1 });
+    await refused(
+      send(resident, 'POST', '/snag-lists', { ...body, nameEn: 'X' }, undefined, key),
+      422,
+    );
+  });
+
   it('refuses money in its words and a place that is not the project’s', async () => {
     const money = { snagListId: list, ...fields({ title: 'Replace the tile, AED 5,000' }) };
     await refused(send(resident, 'POST', '/snags', money), 422, 'MONEY_IN_TEXT');

@@ -33,6 +33,7 @@ import { mayLogAt, mayOnSnag } from './snag.access.js';
 import { ensureSnagChain, SNAG_TEMPLATE_KEY } from './snag-chain.js';
 import {
   snagForbidden,
+  snagNotFound,
   snagNotEditable,
   snagNotOpen,
   snagReferenceInvalid,
@@ -66,7 +67,7 @@ export interface SnagServiceDependencies {
   readonly parties: Pick<NcrRepository, 'party'>;
   readonly numbering: QualityNumbering;
   readonly calendars: Pick<CalendarService, 'forTenant'>;
-  readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit' | 'systemWithdraw'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
@@ -87,11 +88,18 @@ export class SnagService {
     return { items: rows.map(listOf) };
   }
 
+  async list(tx: TenantTransaction, { projectId }: Caller, id: string): Promise<SnagListRecord> {
+    const row = await this.deps.repository.findList(tx, projectId, id);
+    if (row === null) throw snagNotFound();
+    return listOf(row);
+  }
+
+  /** The id of the round it opens. */
   async createList(
     tx: TenantTransaction,
     { principal, projectId }: Caller,
     input: CreateSnagListRequest,
-  ): Promise<SnagListRecord> {
+  ): Promise<string> {
     const { places, moneyGuard, repository } = this.deps;
     const path = await places.locationPath(tx, projectId, input.scopeLocationNodeId);
     if (path === null) throw snagReferenceInvalid('scopeLocationNodeId');
@@ -108,7 +116,7 @@ export class SnagService {
     };
     await repository.insertList(tx, row);
     await this.note(tx, { principal, projectId }, 'snag_list', row.id, 'snag_list.created');
-    return { ...input, id: row.id, nameAr: row.nameAr };
+    return row.id;
   }
 
   /** Whether the caller may still log snags here: asked before a stored answer is replayed. */
@@ -158,6 +166,11 @@ export class SnagService {
     const snag = await this.held(tx, change, 'snag:edit');
     if (snag.ownerOrgId !== principal.orgId) throw snagForbidden();
     if (snag.status !== 'open' && snag.status !== 'assigned') throw snagNotEditable();
+    // The open repair step keeps the people chosen for this place and trade.
+    const moved =
+      input.locationNodeId !== snag.locationNodeId ||
+      input.disciplineCode !== snag.disciplineCode.toUpperCase();
+    if (moved && snag.status !== 'open') throw snagNotEditable();
     await this.assertWritable(tx, change.caller, 'snag:edit', input);
     await repository.update(tx, snag.id, {
       ...input,
@@ -232,6 +245,11 @@ export class SnagService {
     await this.note(tx, change.caller, SNAG_RECORD_TYPE, snag.id, 'snag.waived');
   }
 
+  /**
+   * Starts the three steps, or opens the next cycle after a failed check. The engine lets only the
+   * company that started a run reopen it, so another contractor closes that run and starts its own.
+   * `snag` is as it was before this assignment.
+   */
   private async startSteps(
     tx: TenantTransaction,
     actor: ActorContext,
@@ -239,15 +257,20 @@ export class SnagService {
   ): Promise<string> {
     const { engine } = this.deps;
     const round = { actor, factsPublic: { snagId: snag.id } };
-    if (snag.workflowInstanceId !== null) {
-      await engine.resubmit(tx, { ...round, instanceId: snag.workflowInstanceId });
-      return snag.workflowInstanceId;
+    const previous = snag.workflowInstanceId;
+    if (previous !== null && snag.checkerOrgId === actor.organisationId) {
+      await engine.resubmit(tx, { ...round, instanceId: previous });
+      return previous;
+    }
+    if (previous !== null) {
+      await engine.systemWithdraw(tx, { instanceId: previous, reasonCode: 'reassigned' });
     }
     await ensureSnagChain(tx, snag.tenantId);
     const snapshot = await engine.submit(tx, {
       ...round,
       record: { type: SNAG_RECORD_TYPE, id: snag.id },
       templateKey: SNAG_TEMPLATE_KEY,
+      ...(previous === null ? {} : { previousInstanceId: previous }),
     });
     return snapshot.state.id;
   }
