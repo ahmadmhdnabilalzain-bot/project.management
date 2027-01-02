@@ -8,6 +8,7 @@ export {
   type ButtonVariant,
 } from './button';
 export { Card, type CardProps } from './card';
+export { ChoiceButton } from './choice-button';
 export {
   DataTable,
   type DataTableColumn,
