@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AssistantSlot } from './assistant-slot';
 import { SideNav } from './side-nav';
 import { TopBar } from './top-bar';
 
@@ -35,6 +36,8 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
           <div className="mx-auto w-full max-w-(--container)">{children}</div>
         </main>
       </div>
+      {/* Last in the tab order, after the page. */}
+      <AssistantSlot />
     </div>
   );
 }
