@@ -8,6 +8,7 @@ import { ColumnEncryption } from '../../platform/crypto/index.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { decodeCursor, pageOf } from './cursor.js';
 import { type DocumentAction, documentPermission } from './document-access.js';
 import {
@@ -26,13 +27,13 @@ import {
   type PersonDocumentResponse,
   recordParamSchema,
   type RenewPersonDocument,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { sealDocumentNumber } from './person-document-number.js';
 import { PersonRecordService } from './person-record.service.js';
 import { personDocuments } from './person.schema.js';
 import { notFound, referenceInvalid, typeNotApplicable } from './staff-documents.errors.js';
 import { documentTypes } from './staff-documents.schema.js';
-import { DOCUMENT_DOMAINS } from './vocabulary.js';
+import { DOCUMENT_DOMAINS } from '@pm/contracts';
 
 const cursorShape = recordParamSchema.array().length(1);
 
@@ -135,9 +136,10 @@ export class PersonDocumentService {
     tx: TenantTransaction,
     actor: CompanyActor,
     personId: string,
-    { documentTypeId, ...input }: CreatePersonDocument,
+    { documentTypeId, submit, ...input }: CreatePersonDocument,
   ): Promise<PersonDocumentResponse> {
-    return this.insert(tx, actor, personId, { documentTypeId }, input);
+    const draft = await this.insert(tx, actor, personId, { documentTypeId }, input);
+    return this.submittedIf(tx, actor, draft, submit);
   }
 
   async renewIn(
@@ -145,11 +147,23 @@ export class PersonDocumentService {
     actor: CompanyActor,
     personId: string,
     documentId: string,
-    input: RenewPersonDocument,
+    { submit, ...input }: RenewPersonDocument,
   ): Promise<PersonDocumentResponse> {
     const { row } = await this.authorise(tx, actor, personId, documentId, 'create');
     const source = { documentTypeId: row.documentTypeId, supersedesId: row.id };
-    return this.insert(tx, actor, personId, source, input);
+    const draft = await this.insert(tx, actor, personId, source, input);
+    return this.submittedIf(tx, actor, draft, submit);
+  }
+
+  private async submittedIf(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    draft: PersonDocumentResponse,
+    submit: boolean | undefined,
+  ): Promise<PersonDocumentResponse> {
+    return submit === true
+      ? this.submitIn(tx, actor, draft.personId, draft.id, draft.rowVersion)
+      : draft;
   }
 
   async update(
@@ -220,6 +234,34 @@ export class PersonDocumentService {
     );
   }
 
+  /** Only a draft is removed: what was submitted is evidence, and stays. */
+  async remove(
+    actor: CompanyActor,
+    personId: string,
+    documentId: string,
+    expected: number,
+  ): Promise<{ documentId: string }> {
+    return answeringRefusals(() =>
+      this.database.withScope(companyScope(actor), async (tx) => {
+        const before = await this.lock(tx, actor, personId, documentId, expected);
+        if (before.state !== 'draft') throw stateInvalid(undefined);
+        await tx
+          .update(personDocuments)
+          .set({
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+            updatedBy: actor.userId,
+            rowVersion: before.rowVersion + 1,
+          })
+          .where(eq(personDocuments.id, documentId));
+        await this.record(tx, actor, 'person_document.removed', documentId, {
+          rowVersion: before.rowVersion + 1,
+        });
+        return { documentId };
+      }),
+    );
+  }
+
   private async lock(
     tx: TenantTransaction,
     actor: CompanyActor,
@@ -228,6 +270,7 @@ export class PersonDocumentService {
     expected: number,
   ): Promise<DocumentRow> {
     await this.authorise(tx, actor, personId, documentId, 'edit');
+    await this.assertPersonCurrent(tx, actor, personId);
     const [row] = await tx
       .select()
       .from(personDocuments)
@@ -236,6 +279,16 @@ export class PersonDocumentService {
     if (row === undefined) throw notFound();
     assertRowVersionMatches(expected, row.rowVersion);
     return row;
+  }
+
+  /** A document takes a change only while its person's company is current. */
+  async assertPersonCurrent(
+    tx: TenantTransaction,
+    actor: CompanyActor,
+    personId: string,
+  ): Promise<void> {
+    const { employerOrgId } = await this.people.find(tx, personId);
+    await assertCompanyCurrent(tx, actor, employerOrgId);
   }
 
   /** The two number columns; `null` clears them. */
@@ -255,8 +308,9 @@ export class PersonDocumentService {
     actor: CompanyActor,
     personId: string,
     source: { readonly documentTypeId: string; readonly supersedesId?: string },
-    { number, ...fields }: RenewPersonDocument,
+    { number, ...fields }: Omit<RenewPersonDocument, 'submit'>,
   ): Promise<PersonDocumentResponse> {
+    await this.assertPersonCurrent(tx, actor, personId);
     // The number is sealed to its row, so the id is made first.
     const id = randomUUID();
     const sealed =

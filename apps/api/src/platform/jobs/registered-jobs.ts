@@ -1,6 +1,8 @@
+import { assistantRetentionJob } from '../../modules/assistant/chat/retention.job.js';
 import { aiBudgetSweepJob } from '../../modules/assistant/budget/budget-sweep.job.js';
 import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
+import { exportCleanupJob } from '../../modules/exports/export.cleanup.job.js';
 import { contactErasureJob } from '../../modules/document-control/sends/contact-erasure.job.js';
 import { paymentClaimReminderJob } from '../../modules/payment-claims/payment-claim.reminder.job.js';
 import { alertEvaluationJob } from '../../modules/progress/alerts/alert-evaluation.job.js';
@@ -17,9 +19,11 @@ import type { JobDefinition } from './define-job.js';
  */
 export const REGISTERED_JOBS: readonly JobDefinition[] = [
   aiBudgetSweepJob,
+  assistantRetentionJob,
   attachmentOrphanSweepJob,
   attachmentRescanJob,
   contactErasureJob,
+  exportCleanupJob,
   workflowTimerSweepJob,
   paymentClaimReminderJob,
   auditVerificationJob,

@@ -1,4 +1,5 @@
 import { eq, and, inArray, ne, sql } from 'drizzle-orm';
+import { grtConversionJobs } from '../../platform/documents/jobs/conversion-job.schema.js';
 import { grtDocumentJobs } from '../../platform/documents/jobs/document-job.schema.js';
 import { grtAttachments } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -23,10 +24,17 @@ export async function retireUpload(
     .from(grtAttachments)
     .where(eq(grtAttachments.id, attachmentId))
     .for('update');
-  const copies = await tx
-    .select({ id: grtDocumentJobs.resultAttachmentId })
-    .from(grtDocumentJobs)
-    .where(eq(grtDocumentJobs.attachmentId, attachmentId));
+  const copies = [
+    ...(await tx
+      .select({ id: grtDocumentJobs.resultAttachmentId })
+      .from(grtDocumentJobs)
+      .where(eq(grtDocumentJobs.attachmentId, attachmentId))),
+    // And the PDF made of a drawing file.
+    ...(await tx
+      .select({ id: grtConversionJobs.resultAttachmentId })
+      .from(grtConversionJobs)
+      .where(eq(grtConversionJobs.attachmentId, attachmentId))),
+  ];
   const ids = [attachmentId, ...copies.flatMap(({ id }) => (id === null ? [] : [id]))];
   await tx
     .update(grtAttachments)

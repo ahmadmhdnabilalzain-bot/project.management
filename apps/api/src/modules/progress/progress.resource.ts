@@ -158,11 +158,20 @@ export const nodeListResource: ResourceResolver = async (request) => {
   const scope = await target.loadLeaves();
   if (!scope.participates) return undefined;
   visibility.set(request, visibleLeavesOf(target.principal, target.projectId, scope.leaves));
-  const first = scope.leaves.find((leaf) => mayViewLeaf(target.principal, target.projectId, leaf));
-  return first === undefined
-    ? { tenantId: target.principal.tenantId, projectId: target.projectId }
-    : leafResource(target.principal, target.projectId, first);
+  return anyLeafResource(target.principal, target.projectId, scope.leaves);
 };
+
+/** A read of many leaves is allowed to who may see one of them; with none, the project is asked. */
+export function anyLeafResource(
+  principal: Principal,
+  projectId: string,
+  leaves: readonly LeafScope[],
+): ResourceContext {
+  const first = leaves.find((leaf) => mayViewLeaf(principal, projectId, leaf));
+  return first === undefined
+    ? { tenantId: principal.tenantId, projectId }
+    : leafResource(principal, projectId, first);
+}
 
 const NO_ATTRIBUTES = {
   responsibleOrgId: null,
