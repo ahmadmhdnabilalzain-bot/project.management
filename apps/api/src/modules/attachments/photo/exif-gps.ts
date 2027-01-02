@@ -49,12 +49,12 @@ function note(tiff: Tiff, plan: Plan, from: number, length: number): void {
   toEmpty(plan, tiff.at + from, tiff.at + from + length);
 }
 
-/** Whether the walk can go on to the directory a pointer names; a reader could not either. */
-function isReadable(tiff: Tiff, directory: number): boolean {
-  if (directory < 8 || directory + 2 > tiff.bytes.length) return false;
-  const count = tiff.u16(directory);
-  return count <= MAX_ENTRIES && directory + 2 + count * 12 <= tiff.bytes.length;
-}
+/**
+ * Whether a pointer names a place a directory can stand at. One that does is read in full or the
+ * photo is refused: a lenient reader might still find a position in half a directory.
+ */
+const namesDirectory = (tiff: Tiff, directory: number): boolean =>
+  directory >= 8 && directory + 2 <= tiff.bytes.length;
 
 function removeDirectory(tiff: Tiff, plan: Plan, directory: number): void {
   const entries = entriesOf(tiff, directory);
@@ -72,7 +72,7 @@ export function removeExifPosition(file: Buffer, from: number, to: number, plan:
   const tiff = open(file, from, to);
   // Any number of entries may point at one directory; it is read once.
   const removed = new Set<number>();
-  // The first directory must be readable. A later pointer some phones leave broken ends the walk.
+  // The first directory must be named. A later pointer some phones leave pointing nowhere ends it.
   let directory = tiff.u32(4);
   for (let i = 0; directory !== 0; i += 1) {
     need(i < MAX_DIRECTORIES);
@@ -86,6 +86,6 @@ export function removeExifPosition(file: Buffer, from: number, to: number, plan:
     }
     const next = directory + 2 + entries.length * 12;
     directory = next + 4 <= tiff.bytes.length ? tiff.u32(next) : 0;
-    if (directory !== 0 && !isReadable(tiff, directory)) directory = 0;
+    if (directory !== 0 && !namesDirectory(tiff, directory)) directory = 0;
   }
 }

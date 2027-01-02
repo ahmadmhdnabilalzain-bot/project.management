@@ -156,6 +156,14 @@ describe('removePhotoLocation', () => {
     return exif(data);
   };
 
+  /** A second directory that states this many entries; its first one points at a position. */
+  function halfDirectory(count: number): Buffer {
+    const entry = Buffer.alloc(2 + 12);
+    entry.writeUInt16LE(count, 0);
+    entry.writeUInt16LE(0x8825, 2);
+    return exif(Buffer.concat([tiff(true, { next: tiff().length }), entry]));
+  }
+
   it.each([
     ['a jpeg that never ends', jpeg().subarray(0, -2)],
     ['a jpeg segment longer than the file', Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff])],
@@ -194,6 +202,8 @@ describe('removePhotoLocation', () => {
     ['a webp that states more than it holds', webp().subarray(0, 40)],
     ['camera data of a heic that is not located', heic({ unlocated: true })],
     ['a heic cut short', heic().subarray(0, 50)],
+    ['a later directory with more entries than any camera writes', halfDirectory(600)],
+    ['a later directory that ends before its last entry', halfDirectory(40)],
   ])('refuses %s', async (_name, input) => {
     const format = photoFormatOf(input);
     expect(format).toBeDefined();
