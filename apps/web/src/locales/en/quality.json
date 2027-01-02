@@ -131,7 +131,10 @@
     },
     "endDay": "Ends on",
     "choicesFailed": "The choices for a request could not be loaded",
-    "answerNeeded": "Answer the question, or clear the comment"
+    "answerNeeded": "Answer the question, or clear the comment",
+    "overtaken": "This has since been answered “{{answer}}”. Yours is not saved unless you keep it.",
+    "keepMine": "Keep mine",
+    "useTheirs": "Use theirs"
   },
   "materials": {
     "title": "Material inspections",

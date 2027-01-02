@@ -226,7 +226,9 @@ export function raisableDisciplines(
     a.disciplines === 'all' ? [] : (a.disciplines ?? []),
   );
   const anyDiscipline = raises(ANOTHER_DISCIPLINE);
-  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
+  // A limit may name a trade the appointments do not, beside another that takes any: it stays.
+  const own = listed.filter(raises);
+  const codes = anyDiscipline ? [...projectCodes, ...own] : own;
   return {
     disciplines: distinctDisciplines(codes.map(disciplineKey).filter(isSendable)).sort(),
     anyDiscipline,
