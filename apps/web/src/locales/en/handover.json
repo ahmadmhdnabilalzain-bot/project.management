@@ -181,7 +181,15 @@
     "reopen": "The accepted round is kept; a new one is needed."
   },
   "files": "Files of this round",
-  "beingChecked": "Being checked",
+  "fileStatus": {
+    "pending_upload": "Upload not finished",
+    "quarantined": "Being checked",
+    "infected": "Refused: it did not pass the safety check",
+    "scan_failed": "Could not be checked yet",
+    "rejected": "Refused",
+    "deleted": "Deleted"
+  },
+  "stillChecking": "A file you added is still being checked. Submit when the check ends, or close this window to leave it out.",
   "addFile": "Add a file",
   "uploading": "Uploading…",
   "uploadFailed": "The file was not uploaded",

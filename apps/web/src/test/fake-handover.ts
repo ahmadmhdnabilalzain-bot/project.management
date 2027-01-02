@@ -4,7 +4,9 @@ import {
   getTocRoute,
   listCloseoutItemsRoute,
   listTocsRoute,
+  type AttachmentResponse,
   type CloseoutItemDetail,
+  type HandoverAttestation,
   type HandoverMeter,
   type TocDetail,
 } from '@pm/contracts';
@@ -130,6 +132,13 @@ export interface FakeHandover {
   readonly mayDraft?: boolean;
   readonly certificate?: TocDetail | Error;
   readonly mayAttest?: boolean;
+  readonly attestations?: readonly HandoverAttestation[];
+  /** The files of the item. */
+  readonly files?: readonly Partial<AttachmentResponse>[] | Error;
+  readonly drawings?: Error;
+  /** The cursor of a further page of the items, the files and the drawings. */
+  readonly nextCursor?: string;
+  readonly mayGenerate?: boolean;
   /** What every change answers; an error refuses it. */
   readonly command?: Error;
 }
@@ -150,10 +159,18 @@ export function fakeHandover(server: FakeHandover = {}) {
         comment: null,
         signer: { nameEn: 'R. Engineer', nameAr: null, roleKey: 'resident_engineer' },
       },
-    listHandoverAttestations: () => ({ items: [], mayAttest: server.mayAttest ?? false }),
-    listAttachments: () => ({
-      items: [{ id: ID(11), filename: 'manual.pdf', status: 'clean' }],
+    listHandoverAttestations: () => ({
+      items: server.attestations ?? [],
+      mayAttest: server.mayAttest ?? false,
     }),
+    listAttachments: () => {
+      const items = server.files ?? [{ id: ID(11), filename: 'manual.pdf', status: 'clean' }];
+      return items instanceof Error
+        ? items
+        : { items: [...items], nextCursor: server.nextCursor ?? null };
+    },
+    listDrawings: () =>
+      server.drawings ?? { data: [], page: { limit: 200, nextCursor: server.nextCursor ?? null } },
     [getHandoverMeterRoute.operationId]: () => server.meter ?? handoverMeter(),
     [listCloseoutItemsRoute.operationId]: () => {
       const items = server.items ?? [handoverItem()];
@@ -161,9 +178,9 @@ export function fakeHandover(server: FakeHandover = {}) {
         ? items
         : {
             data: items,
-            page: { limit: 50, nextCursor: null },
+            page: { limit: 50, nextCursor: server.nextCursor ?? null },
             mayCreate: false,
-            mayGenerate: false,
+            mayGenerate: server.mayGenerate ?? false,
             worksTakenOver: false,
           };
     },

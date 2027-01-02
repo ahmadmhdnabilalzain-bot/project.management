@@ -1,5 +1,4 @@
 import { act as act_, cleanup, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Language } from '../../i18n/resources';
 import { seriousViolations } from '../../test/axe';
@@ -11,6 +10,7 @@ import {
   handoverMeter,
   type FakeHandover,
 } from '../../test/fake-handover';
+import { renderHandover as act } from '../../test/render-handover';
 import { renderApp } from '../../test/render-app';
 
 const ROOT = `/projects/${TEST_PROJECT.projectId}/handover`;
@@ -123,20 +123,6 @@ describe('the certificates', () => {
     expect(await screen.findByRole('heading', { name: 'No certificate yet' })).toBeDefined();
   });
 });
-
-async function act(path: string, server: FakeHandover) {
-  const handover = fakeHandover(server);
-  await renderApp({
-    path,
-    permissions: ['closeout:view', 'toc:view', 'toc:create'],
-    apiClient: handover.client,
-  });
-  const sent = (operationId: string) =>
-    handover.call.mock.calls
-      .filter(([route]) => route.operationId === operationId)
-      .map(([, options]) => options);
-  return { sent, user: userEvent.setup() };
-}
 
 describe('acting on an item', () => {
   it('offers only what the server allows', async () => {

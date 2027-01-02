@@ -1,67 +1,24 @@
-import {
-  listAttachmentsRoute,
-  listDrawingsRoute,
-  submitCloseoutItemRoute,
-  type AttachmentResponse,
-  type CloseoutItemDetail,
-  type Drawing,
-} from '@pm/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { submitCloseoutItemRoute, type CloseoutItemDetail } from '@pm/contracts';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { unexpectedAnswer } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { attemptFor, uploadRecordFile, type UploadAttempt } from '../../api/upload-record-file';
-import { ErrorState, Skeleton, TextArea } from '../../components/ui';
+import { ErrorState, TextArea } from '../../components/ui';
 import { useCommand } from './commands';
 import { FormDialog } from './form-dialog';
-import { useLocalTitle } from './text';
+import {
+  DrawingChoices,
+  FileChoices,
+  isAwaitingCheck,
+  RECORD_TYPE,
+  useSubmittable,
+} from './submit-files';
 
-const RECORD_TYPE = 'closeout_item';
-/** A file is scanned before it can go into a round. */
-const CHECK_POLL_MS = 3000;
-
-/** The files of the item, and for an as-built item the published as-built drawings. */
-function useSubmittable(projectId: string, item: CloseoutItemDetail) {
-  const client = useApiClient();
-  const files = useQuery({
-    queryKey: ['handover-files', projectId, item.id],
-    queryFn: async ({ signal }): Promise<AttachmentResponse[]> => {
-      const { data, status } = await client.call(listAttachmentsRoute, {
-        signal,
-        params: { projectId },
-        query: { recordType: RECORD_TYPE, recordId: item.id, limit: '200' },
-      });
-      if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
-      return data.items;
-    },
-    refetchInterval: (query) =>
-      query.state.data?.some((file) => file.status === 'quarantined') === true
-        ? CHECK_POLL_MS
-        : false,
-  });
-  const drawings = useQuery({
-    queryKey: ['handover-drawings', projectId, item.disciplineCode],
-    enabled: item.category === 'as_built_drawing',
-    queryFn: async ({ signal }): Promise<Drawing[]> => {
-      const { data, status } = await client.call(listDrawingsRoute, {
-        signal,
-        params: { projectId },
-        query: {
-          'filter[drawingType]': 'as_built',
-          'filter[container]': 'published',
-          ...(item.disciplineCode === null
-            ? {}
-            : { 'filter[disciplineCode]': item.disciplineCode }),
-          limit: '200',
-        },
-      });
-      if (!('data' in data)) throw unexpectedAnswer(listDrawingsRoute.operationId, status);
-      return data.data;
-    },
-  });
-  return { files, drawings };
-}
+const MISSING_KEYS = {
+  files: 'chooseFiles',
+  declaration: 'declarePriceFree',
+  check: 'stillChecking',
+} as const;
 
 export function SubmitDialog({
   projectId,
@@ -74,14 +31,13 @@ export function SubmitDialog({
 }) {
   const { t } = useTranslation('handover');
   const client = useApiClient();
-  const titleOf = useLocalTitle();
   const command = useCommand(projectId);
   const { files, drawings } = useSubmittable(projectId, item);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [sheets, setSheets] = useState<readonly string[]>([]);
   const [declared, setDeclared] = useState(false);
   const [note, setNote] = useState('');
-  const [missing, setMissing] = useState<'files' | 'declaration'>();
+  const [missing, setMissing] = useState<keyof typeof MISSING_KEYS>();
   const [isUploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>(null);
   const attempt = useRef<UploadAttempt>(undefined);
@@ -117,7 +73,14 @@ export function SubmitDialog({
       error={command.error}
       onClose={onClose}
       onSubmit={() => {
-        if (chosen.length + sheets.length === 0) {
+        const ticked = (files.data?.items ?? []).filter((file) => chosen.includes(file.id));
+        // Only a file that passed the check is sent; one still being checked holds the round back.
+        const clean = ticked.filter((file) => file.status === 'clean').map((file) => file.id);
+        if (ticked.some(isAwaitingCheck)) {
+          setMissing('check');
+          return;
+        }
+        if (clean.length + sheets.length === 0) {
           setMissing('files');
           return;
         }
@@ -127,7 +90,7 @@ export function SubmitDialog({
         }
         setMissing(undefined);
         const body = {
-          attachmentIds: [...chosen],
+          attachmentIds: clean,
           drawingRevisionIds: [...sheets],
           priceFreeDeclared: true,
           ...(note.trim() === '' ? {} : { note: note.trim() }),
@@ -143,25 +106,13 @@ export function SubmitDialog({
         );
       }}
     >
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-sm font-medium">{t('files')}</legend>
-        {files.isPending && <Skeleton />}
-        {files.data?.map((file) => (
-          <label key={file.id} className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={chosen.includes(file.id)}
-              disabled={file.status !== 'clean'}
-              onChange={() => {
-                setChosen(toggle(chosen, file.id));
-              }}
-            />
-            <bdi>{file.filename}</bdi>
-            {file.status !== 'clean' && (
-              <span className="text-sm text-text-muted">{t('beingChecked')}</span>
-            )}
-          </label>
-        ))}
+      <FileChoices
+        files={files}
+        chosen={chosen}
+        onToggle={(id) => {
+          setChosen(toggle(chosen, id));
+        }}
+      >
         <label className="flex flex-col gap-1">
           <span className="text-sm">{t(isUploading ? 'uploading' : 'addFile')}</span>
           <input
@@ -178,29 +129,15 @@ export function SubmitDialog({
         {uploadError !== null && (
           <ErrorState title={t('uploadFailed')} error={uploadError} headingLevel={3} />
         )}
-      </fieldset>
+      </FileChoices>
       {item.category === 'as_built_drawing' && (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 text-sm font-medium">{t('asBuilt')}</legend>
-          {drawings.data?.length === 0 && <p className="text-text-muted">{t('noAsBuilt')}</p>}
-          {drawings.data?.map((drawing) => {
-            const revision = drawing.currentRevision;
-            if (revision === null) return null;
-            return (
-              <label key={revision.id} className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={sheets.includes(revision.id)}
-                  onChange={() => {
-                    setSheets(toggle(sheets, revision.id));
-                  }}
-                />
-                <bdi dir="ltr">{`${drawing.ref} ${revision.code}`}</bdi>
-                <bdi>{titleOf(drawing)}</bdi>
-              </label>
-            );
-          })}
-        </fieldset>
+        <DrawingChoices
+          drawings={drawings}
+          chosen={sheets}
+          onToggle={(id) => {
+            setSheets(toggle(sheets, id));
+          }}
+        />
       )}
       <TextArea
         label={t('note')}
@@ -221,7 +158,7 @@ export function SubmitDialog({
       </label>
       {missing !== undefined && (
         <p role="alert" className="font-medium text-attention">
-          {t(missing === 'files' ? 'chooseFiles' : 'declarePriceFree')}
+          {t(MISSING_KEYS[missing])}
         </p>
       )}
     </FormDialog>
