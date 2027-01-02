@@ -2,11 +2,12 @@
 import type {
   PlantAsset,
   PlantAssetDetail,
+  PlantBoardEntry,
   PlantCertificate,
   PlantLocation,
   PlantStatus,
 } from '@pm/contracts';
-import { certificateState, certificationOf } from './domain/certification.js';
+import { certificateState, certificationOf, daysBetween } from './domain/certification.js';
 import type { PlantAccess, PlantCaller } from './plant.access.js';
 import type { PlantCompanies } from './plant.companies.js';
 import type { StoredAsset, StoredCertificate, StoredMove } from './plant.repository.js';
@@ -72,7 +73,7 @@ export function describeAsset(
   };
 }
 
-function describeCertificate(
+export function describeCertificate(
   certificate: StoredCertificate,
   asset: StoredAsset,
   context: DescribeContext,
@@ -100,6 +101,20 @@ function describeCertificate(
       waiting &&
       certificate.recordedOrgId === caller.principal.orgId &&
       access.may(caller, 'plant_certificate:create'),
+  };
+}
+
+export function describeBoardEntry(
+  { asset, certificate }: { asset: StoredAsset; certificate: StoredCertificate },
+  context: DescribeContext,
+): PlantBoardEntry {
+  return {
+    assetId: asset.id,
+    assetRef: asset.ref,
+    category: asset.category,
+    makeModel: asset.makeModel,
+    certificate: describeCertificate(certificate, asset, context),
+    daysLeft: daysBetween(context.today, certificate.validTo),
   };
 }
 

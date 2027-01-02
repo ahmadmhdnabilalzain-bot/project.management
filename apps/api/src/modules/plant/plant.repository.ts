@@ -38,6 +38,33 @@ export function certificatesOf(
     .orderBy(desc(plantCertificates.validTo), desc(plantCertificates.ref));
 }
 
+/**
+ * Certificates that count or wait, of machines still on the register, the soonest to run out first.
+ */
+export function boardCertificates(
+  tx: TenantTransaction,
+  limit: number,
+): Promise<{ certificate: StoredCertificate; asset: StoredAsset }[]> {
+  return tx
+    .select({ certificate: plantCertificates, asset: plantAssets })
+    .from(plantCertificates)
+    .innerJoin(
+      plantAssets,
+      and(
+        eq(plantAssets.tenantId, plantCertificates.tenantId),
+        eq(plantAssets.id, plantCertificates.assetId),
+      ),
+    )
+    .where(
+      and(
+        inArray(plantCertificates.status, ['pending_verification', 'verified']),
+        isNull(plantAssets.demobilisedOn),
+      ),
+    )
+    .orderBy(asc(plantCertificates.validTo), asc(plantCertificates.ref))
+    .limit(limit);
+}
+
 export async function findCertificate(
   tx: TenantTransaction,
   id: string,

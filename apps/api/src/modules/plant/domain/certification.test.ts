@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { certificateState, certificationOf, needsCertificate } from './certification.js';
+import {
+  certificateState,
+  certificationOf,
+  eligibilityOf,
+  needsCertificate,
+} from './certification.js';
 
 const TODAY = '2027-03-01';
 const certificate = (
   over: Partial<Parameters<typeof certificationOf>[1][number]> = {},
 ): Parameters<typeof certificationOf>[1][number] => ({
   certificateType: 'third_party_examination',
+  id: 'c-1',
   status: 'verified',
   serialNoOnCertificate: 'SN-1',
   validFrom: '2027-01-01',
@@ -117,5 +123,54 @@ describe('certificationOf', () => {
       state: 'expired',
       validTo: '2027-02-01',
     });
+  });
+});
+
+describe('eligibilityOf', () => {
+  const on = (date: string, ...certificates: ReturnType<typeof certificate>[]) =>
+    eligibilityOf(crane, certificates, date);
+
+  it('names the certificate that covers the day', () => {
+    expect(on(TODAY, certificate({ id: 'c-9' }))).toEqual({
+      ok: true,
+      reason: null,
+      certificateId: 'c-9',
+      validTo: '2027-12-31',
+    });
+  });
+
+  it('asks nothing of a category that needs no examination', () => {
+    const truck = { category: 'truck', certRequired: false, serialNo: null } as const;
+    expect(eligibilityOf(truck, [], TODAY)).toEqual({
+      ok: true,
+      reason: null,
+      certificateId: null,
+      validTo: null,
+    });
+  });
+
+  it('says why not: none, run out, or not yet confirmed', () => {
+    expect(on(TODAY)).toMatchObject({ ok: false, reason: 'missing' });
+    expect(on(TODAY, certificate({ validTo: '2027-02-28' }))).toMatchObject({
+      ok: false,
+      reason: 'expired',
+      validTo: '2027-02-28',
+    });
+    expect(on(TODAY, certificate({ status: 'pending_verification' }))).toMatchObject({
+      ok: false,
+      reason: 'unverified',
+    });
+  });
+
+  it('answers for the day asked, not for today', () => {
+    expect(on('2028-01-01', certificate())).toMatchObject({ ok: false, reason: 'expired' });
+    expect(on('2026-12-31', certificate())).toMatchObject({ ok: false });
+  });
+
+  it('still counts a certificate that was later replaced, for the days it ran', () => {
+    const replaced = certificate({ id: 'old', status: 'superseded', validTo: '2027-02-15' });
+    const newer = certificate({ id: 'new', validFrom: '2027-02-10', validTo: '2028-02-09' });
+    expect(on('2027-01-20', replaced, newer)).toMatchObject({ ok: true, certificateId: 'old' });
+    expect(on(TODAY, replaced, newer)).toMatchObject({ ok: true, certificateId: 'new' });
   });
 });

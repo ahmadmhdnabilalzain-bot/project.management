@@ -4,6 +4,7 @@ import {
   createPlantCertificateRoute,
   demobilisePlantAssetRoute,
   getPlantAssetRoute,
+  getPlantCertificateBoardRoute,
   listAttachmentsRoute,
   listPlantAssetsRoute,
   movePlantAssetRoute,
@@ -12,6 +13,7 @@ import {
   verifyPlantCertificateRoute,
   type PlantAssetDetail,
   type PlantAssetList,
+  type PlantBoardEntry,
   type RouteContract,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -72,6 +74,7 @@ export function plantAsset(changes: Partial<PlantAssetDetail> = {}): PlantAssetD
 export interface FakePlant {
   assets?: readonly PlantAssetDetail[];
   mayCreate?: boolean;
+  board?: readonly PlantBoardEntry[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
   failOnce?: Record<string, Error[]>;
@@ -103,6 +106,8 @@ export function fakePlant(server: FakePlant = {}) {
         };
         return ok(list);
       }
+      case getPlantCertificateBoardRoute.operationId:
+        return ok({ items: server.board ?? [], truncated: false });
       case getPlantAssetRoute.operationId:
         return record ? ok(record) : Promise.reject(refusal(404, 'NOT_FOUND', operationId));
       case listAttachmentsRoute.operationId:

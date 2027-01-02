@@ -3,7 +3,14 @@
  * once the file is attached and has passed its check. A certificate is never edited.
  */
 import { randomUUID } from 'node:crypto';
-import { type CreatePlantCertificate, mayCertify, type PlantAssetDetail } from '@pm/contracts';
+import {
+  type CreatePlantCertificate,
+  mayCertify,
+  type PlantAssetDetail,
+  PLANT_LIST_MAX,
+  type PlantCertificateBoard,
+  plantCertificateStatusChangedV1,
+} from '@pm/contracts';
 import { and, eq, lte, ne } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
@@ -12,6 +19,7 @@ import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import { plantCertificates } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
+import type { Outbox } from '../../platform/events/outbox.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { findSharedRecordFiles } from '../attachments/record-files.js';
@@ -30,6 +38,8 @@ import {
   serialMismatch,
   typeMismatch,
 } from './plant.errors.js';
+import { certificateState } from './domain/certification.js';
+import { describeBoardEntry } from './plant.describe.js';
 import type { PlantReader } from './plant.reader.js';
 import * as repository from './plant.repository.js';
 import type { StoredAsset, StoredCertificate } from './plant.repository.js';
@@ -39,6 +49,7 @@ export const PLANT_CERTIFICATE_SERIES = 'PCERT';
 const NEVER_SHOWN: readonly string[] = ['infected', 'rejected', 'deleted'];
 
 export interface PlantCertificateDependencies {
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly access: Pick<PlantAccess, 'require'>;
   readonly reader: Pick<PlantReader, 'context' | 'detail'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -52,6 +63,17 @@ export type CertificateDecision =
 
 export class PlantCertificateService {
   constructor(private readonly deps: PlantCertificateDependencies) {}
+
+  async board(tx: TenantTransaction, caller: PlantCaller): Promise<PlantCertificateBoard> {
+    await this.deps.access.require(tx, caller, 'plant_certificate:view');
+    // One more than the board holds, to say when it is cut.
+    const found = await repository.boardCertificates(tx, PLANT_LIST_MAX + 1);
+    const context = await this.deps.reader.context(tx, caller);
+    return {
+      items: found.slice(0, PLANT_LIST_MAX).map((one) => describeBoardEntry(one, context)),
+      truncated: found.length > PLANT_LIST_MAX,
+    };
+  }
 
   async record(
     tx: TenantTransaction,
@@ -121,7 +143,7 @@ export class PlantCertificateService {
         ? await this.assertConfirmable(tx, asset, certificate, decision.attachmentIds)
         : undefined;
     const now = this.deps.clock.now();
-    await tx
+    const [decided] = await tx
       .update(plantCertificates)
       .set({
         status: decision.outcome,
@@ -130,13 +152,43 @@ export class PlantCertificateService {
         rejectionReason: decision.outcome === 'rejected' ? decision.reason : null,
         verifiedFileIds: seen === undefined ? null : [...seen],
       })
-      .where(eq(plantCertificates.id, certificate.id));
-    if (decision.outcome === 'verified') await this.replaceOlder(tx, certificate);
+      .where(eq(plantCertificates.id, certificate.id))
+      .returning({ rowVersion: plantCertificates.rowVersion });
+    if (decided === undefined) throw plantNotFound();
+    if (decision.outcome === 'verified') {
+      await this.replaceOlder(tx, certificate);
+      await this.announceVerified(tx, caller, asset, certificate, decided.rowVersion);
+    }
     await this.note(tx, caller, `plant_certificate.${decision.outcome}`, certificate.id, {
       assetId: asset.id,
       ...(seen === undefined ? {} : { attachmentIds: seen }),
     });
     return this.deps.reader.detail(tx, caller, asset.id);
+  }
+
+  private async announceVerified(
+    tx: TenantTransaction,
+    caller: PlantCaller,
+    asset: StoredAsset,
+    certificate: StoredCertificate,
+    version: number,
+  ): Promise<void> {
+    const today = dubaiDateOf(this.deps.clock.now());
+    const state = certificateState({ status: 'verified', validTo: certificate.validTo }, today);
+    await this.deps.outbox.emit(tx, plantCertificateStatusChangedV1, {
+      aggregateId: certificate.id,
+      aggregateVersion: version,
+      projectId: caller.projectId,
+      actor: { type: 'user', id: caller.principal.userId },
+      payload: {
+        asset_id: asset.id,
+        category: asset.category,
+        cert_type: certificate.certificateType,
+        valid_to: certificate.validTo,
+        // A certificate that ran out is refused above, so a confirmed one is in date.
+        status: state === 'expiring' ? 'expiring' : 'verified',
+      },
+    });
   }
 
   /** The files confirmed, or the reason the certificate cannot be confirmed. */

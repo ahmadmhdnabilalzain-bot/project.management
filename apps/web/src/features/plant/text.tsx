@@ -1,4 +1,9 @@
-import type { PlantCertificationState, PlantCompany, PlantLocation } from '@pm/contracts';
+import type {
+  PlantCertificateState,
+  PlantCertificationState,
+  PlantCompany,
+  PlantLocation,
+} from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Badge, type BadgeTone } from '../../components/ui';
 
@@ -19,6 +24,15 @@ const TONES: Record<PlantCertificationState, BadgeTone> = {
   unverified: 'info',
   expired: 'danger',
   missing: 'danger',
+};
+
+export const CERTIFICATE_TONES: Record<PlantCertificateState, BadgeTone> = {
+  pending_verification: 'info',
+  verified: 'success',
+  expiring: 'warning',
+  expired: 'danger',
+  rejected: 'danger',
+  superseded: 'neutral',
 };
 
 /** Whether the machine may be worked as far as its certificates go, in words. */

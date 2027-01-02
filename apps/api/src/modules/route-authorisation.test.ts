@@ -153,6 +153,7 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'CloseoutItemService.generate: closeout:create; a contractor only for itself.',
   'PlantController.list': 'PlantAssetService.list: plant:view or plant_certificate:view.',
   'PlantController.get': 'PlantAssetService.get: plant:view or plant_certificate:view.',
+  'PlantController.board': 'PlantCertificateService.board: plant_certificate:view.',
   'PlantController.create':
     'PlantAssetService.create: plant:create; own company or one without a login.',
   'PlantController.update': 'PlantAssetService.update: plant:edit, on a machine it records.',

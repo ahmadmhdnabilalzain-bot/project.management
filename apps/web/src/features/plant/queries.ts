@@ -3,6 +3,7 @@ import {
   createPlantCertificateRoute,
   demobilisePlantAssetRoute,
   getPlantAssetRoute,
+  getPlantCertificateBoardRoute,
   listPlantAssetsRoute,
   movePlantAssetRoute,
   rejectPlantCertificateRoute,
@@ -12,6 +13,7 @@ import {
   type CreatePlantCertificate,
   type PlantAssetDetail,
   type PlantAssetList,
+  type PlantCertificateBoard,
   type UpdatePlantAsset,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +53,24 @@ export function usePlantAsset(scope: ProjectScope, projectId: string, assetId: s
       });
       if (!('certificates' in data)) {
         throw unexpectedAnswer(getPlantAssetRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useCertificateBoard(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...plantKey(scope, projectId), 'certificates'],
+    queryFn: async ({ signal }): Promise<PlantCertificateBoard> => {
+      const { data, status } = await client.call(getPlantCertificateBoardRoute, {
+        signal,
+        params: { projectId },
+      });
+      if (!('items' in data)) {
+        throw unexpectedAnswer(getPlantCertificateBoardRoute.operationId, status);
       }
       return data;
     },

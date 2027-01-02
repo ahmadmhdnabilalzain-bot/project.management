@@ -174,5 +174,18 @@
       "PLANT_SERIAL_DUPLICATE": "This owner already has a machine with this serial number here.",
       "PLANT_DEMOBILISED": "This machine has left the site."
     }
+  },
+  "board": {
+    "title": "Certificates",
+    "description": "What has run out, what waits to be confirmed, and how long the rest still counts.",
+    "emptyTitle": "No certificates yet",
+    "emptyBody": "Certificates recorded on the machines of this project appear here.",
+    "errorTitle": "The certificates could not be loaded",
+    "truncated": "Only the first 500 certificates are shown.",
+    "lastDay": "Runs out today",
+    "ranOut_one": "Ran out {{count}} day ago",
+    "ranOut_other": "Ran out {{count}} days ago",
+    "left_one": "{{count}} day left",
+    "left_other": "{{count}} days left"
   }
 }

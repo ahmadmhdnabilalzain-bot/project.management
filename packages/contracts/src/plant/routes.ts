@@ -1,6 +1,10 @@
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
-import { plantAssetDetailSchema, plantAssetListSchema } from './schemas.js';
+import {
+  plantAssetDetailSchema,
+  plantAssetListSchema,
+  plantCertificateBoardSchema,
+} from './schemas.js';
 
 const problem = (description: string) =>
   ({
@@ -86,6 +90,18 @@ export const demobilisePlantAssetRoute = defineRoute({
   responses: { 200: asset, ...writeProblems },
 });
 
+export const getPlantCertificateBoardRoute = defineRoute({
+  operationId: 'getPlantCertificateBoard',
+  method: 'get',
+  path: '/v1/projects/{projectId}/plant-certificates/board',
+  summary: 'Certificates of the machines on the project, in force or waiting to be confirmed',
+  tags,
+  responses: {
+    200: { description: 'The certificates.', schema: plantCertificateBoardSchema },
+    ...readProblems,
+  },
+});
+
 export const createPlantCertificateRoute = defineRoute({
   operationId: 'createPlantCertificate',
   method: 'post',
@@ -120,6 +136,7 @@ export const PLANT_ROUTES = [
   updatePlantAssetRoute,
   movePlantAssetRoute,
   demobilisePlantAssetRoute,
+  getPlantCertificateBoardRoute,
   createPlantCertificateRoute,
   verifyPlantCertificateRoute,
   rejectPlantCertificateRoute,

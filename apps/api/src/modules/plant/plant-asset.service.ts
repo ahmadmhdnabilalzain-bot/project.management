@@ -18,8 +18,9 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
-import { certificationOf, needsCertificate } from './domain/certification.js';
+import { needsCertificate } from './domain/certification.js';
 import { PLANT_ASSET_RECORD_TYPE } from './persistence/schema.js';
+import type { PlantEligibility } from './plant-eligibility.js';
 import type { PlantAccess, PlantCaller } from './plant.access.js';
 import { notePlant } from './plant.audit.js';
 import { describeAsset } from './plant.describe.js';
@@ -38,6 +39,7 @@ import type { StoredAsset } from './plant.repository.js';
 export const PLANT_SERIES = 'EQP';
 
 export interface PlantAssetDependencies {
+  readonly eligibility: Pick<PlantEligibility, 'check'>;
   readonly access: Pick<PlantAccess, 'require' | 'requireSee' | 'may'>;
   readonly reader: Pick<PlantReader, 'context' | 'detail'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -193,9 +195,8 @@ export class PlantAssetService {
   ): Promise<PlantAssetDetail> {
     const asset = await this.lockKept(tx, caller, 'plant:assign', assetId, expectedRowVersion);
     const today = dubaiDateOf(this.deps.clock.now());
-    const certificates = await repository.certificatesOf(tx, [asset.id]);
-    const { state } = certificationOf(asset, certificates, today);
-    if (!['not_required', 'certified', 'expiring'].includes(state)) throw certificateRequired();
+    const { ok } = await this.deps.eligibility.check(tx, asset.id, today, 'assign');
+    if (!ok) throw certificateRequired();
     if (!(await repository.liveLocation(tx, caller.projectId, input.locationId))) {
       throw referenceInvalid('locationId');
     }
