@@ -58,6 +58,7 @@ const ENTRY: ApprovedSampleDetail = {
   replaces: null,
   supersededBy: null,
   withdrawnReason: null,
+  endedByRejection: false,
   withdrawnAt: null,
   custody: null,
   current: VERSION,
@@ -246,6 +247,13 @@ describe('one approved sample', () => {
     const reason = await screen.findByText('The maker stopped the range.');
     expect(reason.tagName).toBe('BDI');
     expect(reason.closest('[dir="auto"]')).toBeNull();
+  });
+
+  it('says_that_a_later_rejection_ended_the_approval', async () => {
+    const entry = { ...ENTRY, status: 'withdrawn' as const, actions: [], endedByRejection: true };
+    await open(record, { entry });
+
+    expect(await screen.findByText('A later revision was rejected.')).toBeInTheDocument();
   });
 
   it('offers_only_what_the_server_lists', async () => {

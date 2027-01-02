@@ -142,6 +142,7 @@ function Ended({
     <div className="mb-4">
       {link(t('approved.replacedBy'), entry.supersededBy)}
       {link(t('sample.term.replaces'), entry.replaces)}
+      {entry.endedByRejection && <p>{t('approved.endedByRejection')}</p>}
       {entry.withdrawnReason !== null && (
         <p>
           {t('approved.withdrawnBecause')}
