@@ -8,7 +8,7 @@
   "onHand": "المتوفر",
   "awaiting": "للفحص",
   "quarantined": "محجوز",
-  "onHandNow": "المتوفر الآن: {{quantity}} {{unit}}",
+  "onHandNow": "المتوفر الآن: ⁨{{quantity}} {{unit}}⁩",
   "more": "عرض المزيد",
   "show": "عرض الحركات",
   "hide": "إخفاء الحركات",

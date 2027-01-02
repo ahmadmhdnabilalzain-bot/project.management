@@ -39,8 +39,8 @@
   "receivedQty": "الكمية المستلمة ({{unit}})",
   "batchNo": "رقم الدفعة أو الصهرة",
   "batch": "دفعة {{number}}",
-  "quantityExpected": "المنتظر: {{quantity}} {{unit}}",
-  "quantityReceived": "المستلم: {{quantity}} {{unit}}",
+  "quantityExpected": "المنتظر: ⁨{{quantity}} {{unit}}⁩",
+  "quantityReceived": "المستلم: ⁨{{quantity}} {{unit}}⁩",
   "overDelivered": "وصل أكثر من المنتظر",
   "failed": "لم يتم التغيير",
   "stale": "غيّر شخص آخر هذا التوريد في الأثناء. أغلق وأعد الاطلاع.",
@@ -58,7 +58,7 @@
     "action": "استلام",
     "title": "استلام التوريد",
     "hint": "أحصِ ما وصل. يجب إرفاق صورة أو مسح لإذن التسليم واجتيازه الفحص.",
-    "expected": "المنتظر {{quantity}} {{unit}}",
+    "expected": "المنتظر ⁨{{quantity}} {{unit}}⁩",
     "confirm": "تأكيد الاستلام"
   },
   "cancel": {
