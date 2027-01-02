@@ -19,7 +19,11 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../platform/database/schema/common.js';
-import { currentPartyOrgId } from '../../../../platform/database/schema/current-scope.js';
+import {
+  currentParticipantId,
+  currentPartyOrgId,
+  currentUserId,
+} from '../../../../platform/database/schema/current-scope.js';
 import { participants } from '../../../../platform/database/schema/participants.js';
 import {
   activeEmployerOf,
@@ -112,7 +116,8 @@ export const subcontractVariation = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: pmApp,
-      withCheck: sql`${ownEmployer(table)} and ${table.status} = 'draft'`,
+      // The person and the company that wrote it are the caller's own.
+      withCheck: sql`${ownEmployer(table)} and ${table.status} = 'draft' and ${table.raisedByParticipantId} = ${currentParticipantId} and ${table.createdBy} = ${currentUserId}`,
     }),
     // A withdrawn record is kept as it was.
     pgPolicy('subcontract_variation_update', {

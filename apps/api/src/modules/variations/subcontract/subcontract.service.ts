@@ -175,8 +175,8 @@ export class SubcontractVariationService {
     values: repository.SubcontractVariationChange,
     action: 'subcontract_variation.updated' | 'subcontract_variation.withdrawn',
   ): Promise<SubcontractVariation> {
-    const stored = await repository.updateSubcontractVariation(tx, row.id, values);
-    if (stored === undefined) throw variationForbidden();
+    const stored = await repository.updateSubcontractVariation(tx, row, values);
+    if (stored === undefined) throw staleVariation();
     await this.record(tx, caller, action, stored);
     return toWire(stored);
   }
