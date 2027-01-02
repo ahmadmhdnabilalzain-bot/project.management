@@ -38,7 +38,7 @@ const CURRENCY = oneOf(
   [...SYMBOL, ...SIGNS, 'dirhams?', 'dollars?', 'riyals?', 'euros?', 'pounds?'],
   ['درهم', 'دراهم', 'د.إ', 'ريال', 'دولار'],
 );
-const SPACE = '[\\p{Zs}\\p{Pd}]{0,3}';
+const SPACE = '[\\p{Zs}\\p{Pd}\\p{Cf}]{0,3}';
 
 const AMOUNTS: readonly string[] = [
   // The currency first: "AED 4,500,000", "$12 million".
@@ -52,8 +52,15 @@ const AMOUNTS: readonly string[] = [
 
 const PASSPORT_LABEL =
   `(?:passport|${arabic('جواز')}(?:\\p{L}\\p{M}*){0,2}(?: ${arabic('السفر')})?)` +
-  `(?:[ \\p{Pd}]{0,3}(?:no\\.?|num\\.?|number|#|${arabic('رقم')}))?` +
-  `(?:\\s{0,3}(?:is|${arabic('هو')}))?[ :#=\\p{Pd}]{0,4}`;
+  `(?:[ \\p{Pd}\\p{Cf}]{0,3}(?:no\\.?|num\\.?|number|#|${arabic('رقم')}))?` +
+  `(?:[\\s\\p{Cf}]{0,3}(?:is|${arabic('هو')}))?[ :#=\\p{Pd}\\p{Cf}]{0,4}`;
+
+/** Thousands written in threes, with nothing of a longer number after them. */
+const GROUPED = `${DIGIT}{1,3}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]${DIGIT}{3}(?!${DIGIT}))+(?!${NEXT})`;
+const GROUPED_AMOUNTS: readonly string[] = [
+  `(?<!\\p{Script=Latin})${CURRENCY}${SPACE}${GROUPED}(?:${SPACE}${ANY_SIZE})?`,
+  `${NUMBER_START}${GROUPED}${SPACE}(?:${ANY_SIZE}${SPACE})?${CURRENCY}(?!\\p{Script=Latin})`,
+];
 
 type Shape = readonly [kind: string, pattern: string];
 
@@ -69,10 +76,12 @@ const IDENTIFIERS: readonly Shape[] = [
 ];
 
 /**
- * One pass each, in this order. Identifiers come first: a figure of money read before them could
- * take the first digits of a number standing after it, and leave the rest in the clear.
+ * One pass each, in this order. Money grouped in threes comes first: its last groups look like a
+ * phone number, which would leave the first ones in the clear. Identifiers come before the other
+ * amounts: a figure of money read before them could take the first digits of a number after it.
  */
 export const SHAPE_PASSES: readonly (readonly Shape[])[] = [
+  [['amount', GROUPED_AMOUNTS.join('|')]],
   IDENTIFIERS,
   [['amount', AMOUNTS.join('|')]],
 ];

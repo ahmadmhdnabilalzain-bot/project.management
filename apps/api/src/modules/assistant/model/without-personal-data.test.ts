@@ -138,6 +138,36 @@ describe('withoutPersonalData', () => {
     expect(sentText(sent)).not.toContain(secretPart);
   });
 
+  it.each([
+    ['25.000.000.000 dirhams', ['25']],
+    ['25 000 000 000 AED', ['25']],
+    ['12 500 000 000 AED', ['12', '500']],
+    ['1 050 000 000 AED', ['1 ', '050']],
+    ['AED 1 050 000 000', ['1 ', '050']],
+  ])('leaves no leading digits of %s', async (amount, left) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(`paid ${amount} today`));
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'user' ? message.text.replace(/⟨[a-z-]+-\d+⟩/g, '') : '';
+    for (const part of left) expect(got).not.toContain(part);
+  });
+
+  it.each([
+    ['an email address', 'write to sa\u200fra\u200e@exam\u200fple.ae', ['sa', 'exam']],
+    ['a passport number', 'Passport\u200f No:\u200e N\u200f1234567', ['1234567']],
+    ['an amount', 'AED\u200f 4,5\u200e00,000', ['4,5', '000']],
+    ['a name after a zero width space', 'ask\u200bSara', ['Sara']],
+    ['a name after a direction mark', 'ask\u200fSara', ['Sara']],
+  ])('is not put off by unseen characters in %s', async (_label, text, left) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    for (const part of left) expect(sentText(sent)).not.toContain(part);
+  });
+
   it('answers at once with the names of five thousand people', async () => {
     const names = Array.from({ length: 5_000 }, (_, at) => {
       const tag = at.toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)] ?? 'q');

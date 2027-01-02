@@ -12,6 +12,16 @@ import { SHAPE_PASSES, UUID } from './text-shapes.js';
 /** What is already out, and record ids: no name is looked for inside them. */
 const KEPT = new RegExp(`(⟨[a-z-]+-\\d+⟩|${UUID})`, 'iu');
 
+/**
+ * Direction and joining characters are invisible and would cut a number or an address in two, so
+ * they leave the words that hold one. Elsewhere they stay, where they may part two words.
+ */
+const joinedUp = (text: string): string =>
+  text
+    .split(/(\s+)/)
+    .map((word) => (/[@\p{Nd}]/u.test(word) ? word.replace(/\p{Cf}/gu, '') : word))
+    .join('');
+
 class Vault {
   private readonly placeholders = new Map<string, string>();
   private readonly originals = new Map<string, string>();
@@ -38,7 +48,7 @@ class Vault {
           const at = kinds.findIndex((_kind, index) => groups[index + 1] !== undefined);
           return this.placeholderOf(found, kinds[at] ?? 'data');
         }),
-      text.normalize('NFD'),
+      joinedUp(text.normalize('NFD')),
     );
     // The parts at odd places are the kept ones.
     return shaped

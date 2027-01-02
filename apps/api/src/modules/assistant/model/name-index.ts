@@ -16,10 +16,14 @@ const folded = (text: string): string =>
   bare(text).toLowerCase().replace(/ٱ/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
 /** A stored name and a text are split into words the same way. */
-const WORD = /[\p{L}\p{M}\p{Cf}\u0640]+/gu;
+const WORD = /[\p{L}\p{M}\u0640]+/gu;
+/** Nothing to see between two pieces: they may be one word, or two. Both readings are looked up. */
+const ONLY_UNSEEN = /^\p{Cf}+$/u;
 /** What may stand between two parts of one name in a text. */
 const BETWEEN_PARTS = /^[\s\p{Pd}\p{Cf}'’.,_()/]*$/u;
 const MOST_WORDS = 6;
+/** How far a run is followed, however often unseen characters cut it. */
+const MOST_PIECES = 16;
 
 /** "and", "so", "with", "like", "for" and "the", as Arabic writes them joined to the next word. */
 const ARABIC_JOINED = ['و', 'ف', 'ب', 'ل', 'ك'].flatMap((letter) => [letter, `${letter}ال`]);
@@ -118,10 +122,14 @@ function nameAt(
   if (!first) return undefined;
   let joined = first.text;
   let best: { found: FoundName; taken: number } | undefined;
-  for (let next = at + 1; next < at + keys.longest; next += 1) {
+  let parts = 1;
+  for (let next = at + 1; next < at + MOST_PIECES; next += 1) {
     const word = words[next];
     const previous = words[next - 1];
-    if (!word || !previous || !BETWEEN_PARTS.test(text.slice(previous.end, word.start))) break;
+    if (!word || !previous) break;
+    const gap = text.slice(previous.end, word.start);
+    if (!ONLY_UNSEEN.test(gap)) parts += 1;
+    if (parts > keys.longest || !BETWEEN_PARTS.test(gap)) break;
     joined += word.text;
     const start = nameStartIn(keys, joined);
     if (start !== undefined) {
