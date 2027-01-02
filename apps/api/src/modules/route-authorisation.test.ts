@@ -73,6 +73,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
   'WorkflowDecisionController.reassign':
     "StepReassignService.assertMayReassign: approval_step:reassign on the step's company, 404 when hidden.",
+  'ExportController.create':
+    "ExportService.permitted: the module of the list is on, then the list's own right.",
+  'ExportController.get':
+    'ExportService.own: the job of the person who asked, 404 for anyone else.',
+  'ExportController.download':
+    "ExportService.download: the person's own job, then the list's right again, then an audit line.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -121,6 +127,26 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
   'VariationMoneyController.setPolicy':
     'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
+  'InvitationController.list':
+    'TenderService.requireReadable: 404 unless on the tender, then tender_invitation:view.',
+  'InvitationController.invite':
+    'InvitationService.assertMayInvite: 404 unless on the tender, then tender_invitation:create.',
+  'InvitationController.remove':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_invitation:edit.',
+  'IssueController.issue':
+    'IssueService.issue: 404 unless on the tender, then tender_package:issue.',
+  'PackageController.items':
+    'PackageService.documents: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.criteria':
+    'PackageService.criteria: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceCriteria':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.boqItems':
+    'PackageService.boqItems: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceBoqItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
   'CloseoutItemController.create':
@@ -258,6 +284,17 @@ describe('company routes', () => {
   });
 });
 
+/**
+ * Routes whose service authorises cannot carry the copy mark (the two exclude each other), so each
+ * one under a copy's path says here what it records itself, or that it hands nothing out.
+ */
+const COPIES_RECORDED_IN_SERVICE: Readonly<Record<string, string>> = {
+  'ExportController.create': 'Hands out nothing: it asks for a file and writes export.requested.',
+  'ExportController.get': 'Hands out nothing: the state of the job, no rows and no link.',
+  'ExportController.download':
+    'ExportService.download writes export.downloaded, noting a suspended reader, before signing.',
+};
+
 describe('route authorisation', () => {
   // The session reads a seat from the project of the path (RULINGS 15): a permission checked
   // route without one, and not declared otherwise, refuses every signed-in person.
@@ -322,10 +359,16 @@ describe('route authorisation', () => {
             !/:(download|export)$/.test(requirement?.permission ?? '')
           );
         })
-        .map(({ key }) => `${controller.name}.${key}`);
+        .map(({ key }) => `${controller.name}.${key}`)
+        .filter((name) => !(name in COPIES_RECORDED_IN_SERVICE));
     });
 
     expect(unmarked).toEqual([]);
+    // Only a route its service authorises may be recorded there.
+    const inService = new Set(routes.filter((route) => route.inService).map((route) => route.name));
+    expect(Object.keys(COPIES_RECORDED_IN_SERVICE).filter((name) => !inService.has(name))).toEqual(
+      [],
+    );
   });
 
   // By what the answer holds, not by the path: a link can be handed out under any name.
@@ -361,6 +404,7 @@ describe('route authorisation', () => {
           { permission: string } | undefined;
         return (
           !(name in LINKS_THAT_HAND_OUT_NOTHING) &&
+          !(name in COPIES_RECORDED_IN_SERVICE) &&
           Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
           !/:(download|export)$/.test(requirement?.permission ?? '')
         );
@@ -418,6 +462,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // A note is written on a drawing: the same stages as the drawing.
+  'DrawingNotesController.remove',
+  'DrawingNotesController.save',
+  'DrawingNotesController.share',
+  'DrawingNotesController.start',
   // As the work package choices: a read under `submittal:create`.
   // Work inspections are site records: raising, answering, sending, booking and cancelling.
   'InspectionController.accept',
@@ -429,6 +478,19 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  // Non-conformance reports are site records, as inspections are.
+  'NcrController.acknowledge',
+  'NcrController.close',
+  'NcrController.create',
+  'NcrController.edit',
+  'NcrController.effectiveness',
+  'NcrController.issue',
+  'NcrController.rectified',
+  'NcrController.reinspection',
+  'NcrController.respond',
+  'NcrController.withdraw',
+  'NcrCostController.decide',
+  'NcrCostController.decideWithoutContract',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
@@ -456,6 +518,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.confirmContact',
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
+  'SubmittalController.confirmDrawing',
   'SubmittalController.create',
   'SubmittalController.recall',
   'SubmittalController.removeFile',
