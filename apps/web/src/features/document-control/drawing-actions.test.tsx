@@ -4,6 +4,7 @@ import {
   getDrawingRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
+  issueForConstructionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   type RouteContract,
@@ -66,6 +67,10 @@ function fakeServer(shown: ReturnType<typeof detail>, shareFailure?: string) {
         return shareFailure
           ? Promise.reject(refusal(422, shareFailure, route.operationId))
           : ok(wip);
+      case issueForConstructionRoute.operationId:
+        return shareFailure
+          ? Promise.reject(refusal(422, shareFailure, route.operationId))
+          : ok(shown);
       case publishRevisionRoute.operationId:
       case createRevisionRoute.operationId:
         return ok(wip, 201);
@@ -143,5 +148,68 @@ describe('what the originator does with a drawing', () => {
 
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review|revision|Publish/ })).toBeNull();
+  });
+});
+
+describe('issuing a design drawing for construction', () => {
+  const design = () =>
+    own({ drawingType: 'detailed_design', actions: ['issue-for-construction'], rowVersion: 4 });
+
+  it('says what follows and sends the version it read, once confirmed', async () => {
+    const server = fakeServer(design());
+    await open(server);
+
+    await userEvent.click(await button('Issue for construction'));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('next revision is C01');
+    expect(dialog).toHaveTextContent('cannot be undone');
+    expect(server.of(issueForConstructionRoute)).toHaveLength(0);
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue for construction' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.of(issueForConstructionRoute)).toMatchObject([{ ifMatch: 4 }]);
+  });
+
+  it('keeps the dialog and says why when the server refuses', async () => {
+    await open(fakeServer(design(), 'STALE_VERSION'));
+    await userEvent.click(await button('Issue for construction'));
+    const dialog = screen.getByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue for construction' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'not issued for construction',
+    );
+  });
+
+  it.each([
+    ['the server does not offer it', own({ actions: ['add-revision'] }), EVERY],
+    ['the person may not publish', design(), ['drawing:view', 'drawing:create']],
+    [
+      'the company did not originate it',
+      detail({ originatorOrgId: OTHER_ORGANISATION_ID, actions: ['issue-for-construction'] }),
+      EVERY,
+    ],
+  ])('is not offered when %s', async (_why, shown, permissions) => {
+    await open(fakeServer(shown), permissions);
+
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Issue for construction' })).toBeNull();
+  });
+
+  it.each([
+    ['its own company', 'Dana Nasser', /Dana Nasser/],
+    ['another company', null, /2026/],
+  ])('shows %s when, and the person only inside the company', async (_who, byName, shows) => {
+    const at = '2026-12-14T06:00:00.000Z';
+    await open(fakeServer(own({ constructionIssue: { at, byName } })));
+
+    const label = await screen.findByText('Issued for construction', { selector: 'dt' });
+
+    expect(label.nextElementSibling).toHaveTextContent(shows);
+    expect(label.nextElementSibling).toHaveTextContent('14');
   });
 });

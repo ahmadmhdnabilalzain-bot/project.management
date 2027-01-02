@@ -31,16 +31,22 @@ async function issueNumber(): Promise<string> {
   return number;
 }
 
-const insertDrawing = (tx: TenantTransaction, id: string, ref: string, owner: string) =>
+const insertDrawing = (
+  tx: TenantTransaction,
+  id: string,
+  ref: string,
+  owner: string,
+  drawingType = 'ifc',
+) =>
   tx.execute(sql`
     insert into drawings (id, tenant_id, project_id, owner_org_id, ref, title_en, discipline_code, drawing_type)
-    values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${owner}, ${ref}, 'Ground floor', 'ARC', 'ifc')
+    values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${owner}, ${ref}, 'Ground floor', 'ARC', ${drawingType})
   `);
 
-async function createDrawing(owner: string = IDS.contractor): Promise<string> {
+async function createDrawing(owner: string = IDS.contractor, drawingType = 'ifc'): Promise<string> {
   const id = newId();
   const ref = await issueNumber();
-  await fixture.asParty(owner, (tx) => insertDrawing(tx, id, ref, owner));
+  await fixture.asParty(owner, (tx) => insertDrawing(tx, id, ref, owner, drawingType));
   return id;
 }
 
@@ -83,6 +89,63 @@ async function publish(id: string): Promise<void> {
 
 const change = (statement: ReturnType<typeof sql>) =>
   fixture.asParty(IDS.contractor, (tx) => tx.execute(statement));
+
+describe('the revision phase of a drawing', () => {
+  const phaseOf = async (id: string) =>
+    (
+      await fixture.postgres.adminPool.query<{ revision_phase: string }>(
+        'select revision_phase from drawings where id = $1',
+        [id],
+      )
+    ).rows[0]?.revision_phase;
+
+  it('is contract for an IFC drawing, whoever writes the row', async () => {
+    expect(await phaseOf(await createDrawing())).toBe('contract');
+  });
+
+  it.each([
+    ['goes back', sql`revision_phase = 'preliminary'`],
+    [
+      'turns back into design',
+      sql`drawing_type = 'detailed_design', revision_phase = 'preliminary'`,
+    ],
+    [
+      'turns into a shop drawing',
+      sql`drawing_type = 'shop_drawing', revision_phase = 'preliminary'`,
+    ],
+  ])('never %s', async (_what, assignment) => {
+    const id = await createDrawing();
+
+    await expect(
+      change(sql`update drawings set ${assignment} where id = ${id}`),
+    ).rejects.toMatchObject(sqlState('DC007'));
+  });
+
+  it.each([
+    ['detailed_design', 'shop_drawing', 'preliminary'],
+    ['concept', 'schematic', 'preliminary'],
+    ['shop_drawing', 'ifc', 'contract'],
+    ['as_built', 'ifc', 'contract'],
+  ])('never turns a %s drawing into a %s one', async (from, to, phase) => {
+    const id = await createDrawing(IDS.contractor, from);
+
+    await expect(
+      change(
+        sql`update drawings set drawing_type = ${to}, revision_phase = ${phase} where id = ${id}`,
+      ),
+    ).rejects.toMatchObject(sqlState('DC007'));
+  });
+
+  it('keeps the moment and the person of an issue for construction', async () => {
+    const id = await createDrawing(IDS.contractor, 'concept');
+    await change(sql`update drawings set drawing_type = 'ifc', revision_phase = 'contract',
+      construction_issued_at = now(), construction_issued_by = ${IDS.user} where id = ${id}`);
+
+    await expect(
+      change(sql`update drawings set construction_issued_by = ${newId()} where id = ${id}`),
+    ).rejects.toMatchObject(sqlState('DC007'));
+  });
+});
 
 describe('the number of a drawing', () => {
   it('is only one that NumberingService issued on the project', async () => {

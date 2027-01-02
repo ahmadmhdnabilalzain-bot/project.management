@@ -371,6 +371,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.create',
   'DrawingController.createRevision',
   'DrawingController.issue',
+  'DrawingController.issueForConstruction',
   // What the add form offers: read with the right to add, so refused when adding is.
   'DrawingController.options',
   'DrawingController.publish',

@@ -89,6 +89,7 @@ export function detail(changes: Partial<DrawingDetail> = {}): DrawingDetail {
   return {
     ...drawing(),
     publishedRevisionWithheld: false,
+    constructionIssue: null,
     revisions: [revision(), SUPERSEDED],
     ...changes,
   };

@@ -936,6 +936,14 @@
     "chooseOne": "Choose at least one company.",
     "failed": "The revision was not sent"
   },
+  "construction": {
+    "open": "Issue for construction",
+    "title": "Issue this drawing for construction?",
+    "follows": "It becomes an IFC drawing and its next revision is C01. Published revisions stay as they are. This cannot be undone.",
+    "confirm": "Issue for construction",
+    "failed": "The drawing was not issued for construction",
+    "history": "Issued for construction"
+  },
   "publish": {
     "open": "Publish {{code}}",
     "title": "Publish {{code}}?",

@@ -58,6 +58,7 @@ import {
   idParamSchema,
   issueRequestSchema,
   type IssueRequest,
+  issueForConstructionRoute,
   issueRevisionRoute,
   projectIdParamSchema,
   publishRevisionRoute,
@@ -279,6 +280,34 @@ export class DrawingController {
       body,
       (tx) => this.service.createRevision(caller, drawingId, body, tx),
     );
+  }
+
+  @Route(issueForConstructionRoute)
+  @RequirePermission('drawing:publish', drawingResource)
+  @HttpCode(200)
+  async issueForConstruction(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(emptyRequestSchema)) _body: unknown,
+  ) {
+    const expected = parseIfMatch(ifMatch);
+    const caller = callerOf(request, projectId);
+    const drawing = await this.once(
+      { route: issueForConstructionRoute, status: 200 },
+      caller,
+      reply,
+      key,
+      // The version read is part of the request, as for a move.
+      { projectId, drawingId, ifMatch: String(expected) },
+      {},
+      (tx) => this.service.issueForConstruction(caller, drawingId, expected, tx),
+    );
+    reply.header('etag', `"${String(drawing.rowVersion)}"`);
+    return drawing;
   }
 
   @Route(shareRevisionRoute)

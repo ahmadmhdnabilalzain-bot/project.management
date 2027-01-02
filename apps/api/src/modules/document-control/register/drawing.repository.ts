@@ -17,6 +17,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import { participants } from '../../../platform/database/schema/participants.js';
+import { users } from '../../../platform/database/schema/users.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
@@ -149,6 +150,37 @@ export async function holdDrawing(tx: TenantTransaction, id: string): Promise<vo
 
 export async function insertDrawing(tx: TenantTransaction, row: DrawingInsert): Promise<void> {
   await tx.insert(drawings).values(row);
+}
+
+/** The drawing turns contract; the caller holds its row lock. */
+export async function issueForConstruction(
+  tx: TenantTransaction,
+  drawingId: string,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(drawings)
+    .set({
+      drawingType: 'ifc',
+      revisionPhase: 'contract',
+      constructionIssuedAt: sql`now()`,
+      constructionIssuedBy: userId,
+      version: sql`${drawings.version} + 1`,
+      updatedAt: sql`now()`,
+      updatedBy: userId,
+    })
+    .where(eq(drawings.id, drawingId));
+}
+
+export async function displayNameOf(
+  tx: TenantTransaction,
+  userId: string,
+): Promise<string | undefined> {
+  const [person] = await tx
+    .select({ name: users.displayName })
+    .from(users)
+    .where(eq(users.id, userId));
+  return person?.name;
 }
 
 export async function setCurrentRevision(
