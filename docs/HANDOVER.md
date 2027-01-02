@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 09:49 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **49 of the 174 slices of release 1** (2 January, 05:59 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 10:23 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,30 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 10:23 (it goes before the block of 09:49 and all below).**
+
+- **Proven: 51 of 174** (#528, `3bb7fd567`), walked on `main` `449da131d`. New with package 4: M05-3a (who answers for what) and L62-PAY-b (claim screens). An upgrade with data lost no table and no row; restoring the backup was not walked. 62 rows passed, 3 failed, 29 are not proven. Failed: M04-6b (the curve printed one date under every tick with little data; corrected in #820, W9 reviews), M11-7b (#503 follow-up, W5), and the notice that a blocker raised offline was sent (#753, in package 5).
+- **`main` `449da131`:** 27 checks green, 1 waits for a machine, none failed.
+- **Package 5, #818, has a new head: `8c01e1148`.** Its checks on `409e01611` found four real faults, all corrected:
+  - The first load of the web app was 200.4 KB in the demo build; the limit is 200. The sentences for refusals load after the start now (`i18n/problem-sentences.ts`, `failures.json`): 192.8 KB.
+  - Migration 0133 lacked the foreign key from `second_factor_reset` to `tenants`.
+  - `signature_event.subject_id` was missing in the register of columns that name a person; it names a signed record.
+  - CodeQL: a test helper unescaped `&amp;` first.
+  - Passed locally: 2,696 web tests, the tests of the corrected files, and the three parts of the browser suite (621, before the corrections). The demo part of the browser suite and all database tests run now.
+  - **Do not merge before** every check is green, those runs are read, and W14 says MERGE on #661 (`2708d8de3`).
+- **The automatic reviewer raised 50 points on #818,** seven of them major. The leader read the major and the privacy ones: none shows one company the data of another, and none holds the package. They are with the workers as follow-ups: forms (W10), submittals and checks before sending (W13), notes and marks (W6), stamps and the second factor (W26), release tools and the rest (W27). Until they are merged these areas stay not proven. Known until then: a form with very long notes cannot be submitted, and the rehearsal of an upgrade does not run.
+- **Trap:** before a package is pushed, also build the web app with `VITE_DEPLOYMENT_PROFILE=demo` and run `constraint-names` and `named-person-privacy`.
+- **Approved since 09:49, for package 6:** #734 (at `f64728346`), #803 (at `e35a550ec`), #805 (at `08af87eb4`, after #594), #664, #776. All have moved since by merging `main`: read what changed.
+- **Authors who merged `main` since 09:50:** #587, #590, #591, #594, #595, #597, #601, #602, #606, #608, #612, #614, #616, #618, #619, #620, #623, #628, #629, #632, #633, #634, #639, #640, #644, #645, #651 to #654, #656, #663, #665, #668, #670, #674, #675, #676, #682, #687, #693 to #695, #697, #698, #700 to #702, #704, #705, #709, #710, #715 to #717, #721, #724, #726, #728, #734, #747, #751, #756, #762, #767, #770, #775 to #778, #787, #795 to #798, #801, #803, #805, #806.
+- **New:** #819 (comparing the prices of opened bids, W21), #820, #821 (who keeps a machine after a company left, W18). About 250 are open.
+- **Follow-ups of #548 on `main`** (W14): a person who filed a document cannot correct it in one case; a refused filing can be shown as the standing.
+- **No place:** W7. W5 stood at a permission prompt and was freed.
+
+**Decided on 2 January between 09:49 and 10:23:**
+
+- Submittals: with two reviews the first resubmission date of a round stays, also when it has passed; a second decision never replaces it (W13).
+- Tender: where a weighted method was announced, technical scoring closes before the prices are opened, and who scores sees no price before that. An adjustment after the opening has a reason and never changes the opened price (W21).
 
 **State on 2 January, 09:49 (it goes before the block of 06:21 and all below).**
 
