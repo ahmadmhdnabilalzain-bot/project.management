@@ -28,7 +28,7 @@ const permit = (over: Partial<StoredPermit> = {}) =>
     ...over,
   }) as StoredPermit;
 
-function actions(
+function offered(
   userId: string,
   status: ActionFacts['status'],
   facts: Partial<ActionFacts> = {},
@@ -48,11 +48,25 @@ function actions(
   });
 }
 
+/** Without `record`, which every holder's right gives and one test below covers on its own. */
+const actions = (...args: Parameters<typeof offered>) =>
+  offered(...args).filter((action) => action !== 'record');
+
 describe('what a caller may do with a permit', () => {
   it('is nothing once it ended', () => {
     expect(actions('holder', 'closed')).toEqual([]);
     expect(actions('holder', 'expired')).toEqual([]);
     expect(actions('second', 'closed', { hasOpenConflict: true })).toEqual([]);
+  });
+
+  it('is recording a reading for as long as the permit runs, stopped or not', () => {
+    for (const status of ['pending_checks', 'issued', 'active', 'suspended'] as const) {
+      expect(offered('holder', status)).toContain('record');
+    }
+    expect(offered('x', 'suspended', {}, { orgId: 'other' })).not.toContain('record');
+    expect(offered('holder', 'suspended', {}, { holding: ['ptw:suspend'] })).not.toContain(
+      'record',
+    );
   });
 
   it('is changing and sending while it is a draft or came back, for its company', () => {

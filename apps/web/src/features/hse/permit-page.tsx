@@ -127,7 +127,12 @@ function Record({
                 onRun={run}
               />
             )}
-            <Readings permit={permit} canRecord={canEdit} isBusy={command.isPending} onRun={run} />
+            <Readings
+              permit={permit}
+              canRecord={permit.actions.includes('record')}
+              isBusy={command.isPending}
+              onRun={run}
+            />
             <Checks permit={permit} />
             <Conflicts permit={permit} projectId={projectId} />
           </div>

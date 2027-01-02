@@ -108,7 +108,8 @@ describe('one permit', () => {
 
   it('records_the_confirmation_its_kind_of_work_needs', async () => {
     const user = userEvent.setup();
-    const record = permit({ status: 'requested', usableNow: false, actions: ['edit', 'submit'] });
+    // Stopped and no draft: the restart asks for the area to be confirmed again.
+    const record = permit({ status: 'suspended', usableNow: false, actions: ['record'] });
     const { client, call } = server(record);
     await open(record, client);
     await user.click(await screen.findByRole('button', { name: 'Confirm the area is cleared' }));

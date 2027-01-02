@@ -72,6 +72,12 @@ INSERT INTO wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path
 VALUES ('80000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001',
         '20000000-0000-4000-8000-000000000003', 'project', 'P', 'Harbour Tower', '/P', 0,
         '70000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031');
+INSERT INTO wbs_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar,
+                       path, depth, created_by, updated_by)
+VALUES ('80000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000003', '80000000-0000-4000-8000-000000000001',
+        'package', 'STL', 'Steelwork', 'الأعمال الحديدية', '/P/STL', 1,
+        '70000000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000031');
 INSERT INTO location_nodes (id, tenant_id, project_id, node_type, code, name_en, name_ar, path,
                             depth, created_by, updated_by)
 SELECT ('80000000-0000-4000-8000-00000000001' || n)::uuid,

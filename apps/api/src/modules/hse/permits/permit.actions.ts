@@ -42,6 +42,8 @@ export function permitActions(
 
   const allowed: Readonly<Record<PermitAction, boolean>> = {
     edit: own && draft && holds('ptw:edit'),
+    // A gas test or a confirmation, for as long as the permit runs: a restart needs fresh ones.
+    record: own && holds('ptw:edit'),
     submit: own && draft && holds('ptw:submit'),
     acknowledge:
       own &&
