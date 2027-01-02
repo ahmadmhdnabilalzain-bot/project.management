@@ -23,6 +23,12 @@ export const tooManyComments = () =>
     'There are too many comments on this step. Delete some or join them.',
   );
 
+export const deviationOnInternalStep = () =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.stateInvalid,
+    'A departure from the specification is flagged by a reviewer, not on your own company’s check.',
+  );
+
 export const actionWithApproval = () =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.stateInvalid,

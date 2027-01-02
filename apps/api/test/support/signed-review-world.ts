@@ -6,7 +6,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SignatureChallengeResponse, SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  DEFAULT_SUBMITTAL_CHAIN,
+  DEFAULT_SUBMITTAL_HSE_CHAIN,
+} from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -21,6 +24,8 @@ import { makeCopy } from './made-copies.js';
 
 /** A second contractor on the project, with no part in the first one's records. */
 const RIVAL = randomUUID();
+/** A second consultant, which reviews a discipline routed to it. */
+export const MEP = randomUUID();
 export const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
@@ -28,6 +33,8 @@ export const PEOPLE = {
   rival: { org: RIVAL, role: 'contractor_document_controller' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller' },
   manager: { org: IDS.contractor, role: 'project_manager' },
+  hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  mepResident: { org: MEP, role: 'resident_engineer' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -106,14 +113,30 @@ export async function startSignedReviewWorld(): Promise<void> {
      values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
     [IDS.tenantA, IDS.projectA1, RIVAL],
   );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
-    }),
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'MEP consultant', '{mep_consultant}')`,
+    [MEP, IDS.tenantA],
   );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'mep_consultant', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, MEP],
+  );
+  for (const [templateKey, definition] of [
+    ['02.submittal_review', DEFAULT_SUBMITTAL_CHAIN],
+    ['02.submittal_review_hse', DEFAULT_SUBMITTAL_HSE_CHAIN],
+  ] as const) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey,
+        definition,
+        publishedBy: null,
+      }),
+    );
+  }
   app = await startAuthApp(
     {
       CRYPTO_KEY_PROVIDER: 'development',
@@ -169,7 +192,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-async function uploaded(revisionId: string, sha256 = 'a'.repeat(64)): Promise<string> {
+export async function uploaded(revisionId: string, sha256 = 'a'.repeat(64)): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
@@ -205,7 +228,7 @@ interface Drafted {
   readonly removedBeforeSending?: string;
 }
 
-async function nameFile(id: string, attachmentId: string, role: string): Promise<void> {
+export async function nameFile(id: string, attachmentId: string, role: string): Promise<void> {
   const { rowVersion } = await read('engineer', id);
   const named = await call('engineer', 'PUT', `/submittals/${id}/files/${attachmentId}`, {
     body: { role },
