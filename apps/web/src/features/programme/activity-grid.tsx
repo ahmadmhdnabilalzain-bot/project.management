@@ -135,7 +135,7 @@ function Bars({
             className="absolute top-3 border-s border-divider-strong ps-1 whitespace-nowrap"
             style={{ insetInlineStart: `${tick.at}%` }}
           >
-            {format.dateParts(new Date(tick.date), { month: 'short', year: '2-digit' })}
+            {format.dateParts(new Date(tick.date), { month: 'short', year: 'numeric' })}
           </span>
         ))}
       </div>

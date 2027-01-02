@@ -107,6 +107,7 @@
     "xer": "Primavera (XER)",
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
+    "downloadFailedBody": "Nothing was saved to your device.",
     "baseline": "Baseline",
     "baselineHint": "The dates of this programme, one row for each node of the work breakdown, as the file the progress baseline import reads. Nothing is locked by downloading it. The file carries no weights: the import drafts equal shares, and the weights in force stay until somebody approves the draft.",
     "baselineGet": "Download the baseline file",
