@@ -5,6 +5,7 @@
  */
 import type { LineInspectionResult } from '@pm/contracts';
 import { Module } from '@nestjs/common';
+import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 
 export interface MaterialInspectionFact {
@@ -15,19 +16,28 @@ export interface MaterialInspectionFact {
   readonly quantity: number;
   readonly uom: string;
   readonly result: LineInspectionResult;
+  readonly createdAt: Date;
 }
 
 export interface MaterialInspectionSource {
+  /** Any of them, for what the system itself decides. Never answered to a person. */
   find(
     tx: TenantTransaction,
     projectId: string,
     id: string,
   ): Promise<MaterialInspectionFact | null>;
-  /** Every material inspection this company requested on the project. */
-  ofCompany(
+  /** One this person may see under the inspection module's own rule, else `null`. */
+  visible(
     tx: TenantTransaction,
+    principal: Principal,
     projectId: string,
-    organisationId: string,
+    id: string,
+  ): Promise<MaterialInspectionFact | null>;
+  /** Those their company requested and they may see. */
+  ownOf(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
   ): Promise<readonly MaterialInspectionFact[]>;
 }
 
@@ -68,8 +78,12 @@ export class MaterialInspectionRegistry implements MaterialInspectionSource {
     return (await this.source?.find(tx, projectId, id)) ?? null;
   }
 
-  async ofCompany(tx: TenantTransaction, projectId: string, organisationId: string) {
-    return (await this.source?.ofCompany(tx, projectId, organisationId)) ?? [];
+  async visible(tx: TenantTransaction, principal: Principal, projectId: string, id: string) {
+    return (await this.source?.visible(tx, principal, projectId, id)) ?? null;
+  }
+
+  async ownOf(tx: TenantTransaction, principal: Principal, projectId: string) {
+    return (await this.source?.ownOf(tx, principal, projectId)) ?? [];
   }
 }
 

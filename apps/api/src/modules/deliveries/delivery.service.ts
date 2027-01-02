@@ -46,7 +46,7 @@ export interface DeliveryDependencies {
   readonly repository: DeliveryRepository;
   /** Keeps the balance of each approved material that is received. */
   readonly keeper: Pick<StockKeeper, 'balanceOf'>;
-  readonly inspections: Pick<MaterialInspectionSource, 'find'>;
+  readonly inspections: Pick<MaterialInspectionSource, 'visible'>;
   /** Who may name which approved material is one rule, of the module that knows them (DR-3). */
   readonly materials: ApprovedMaterialSource;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;

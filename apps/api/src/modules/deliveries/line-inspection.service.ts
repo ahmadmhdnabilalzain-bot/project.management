@@ -10,6 +10,7 @@ import type {
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { Clock } from '../../platform/events/clock.js';
 import type {
   MaterialDecision,
   MaterialInspectionFact,
@@ -39,6 +40,7 @@ export interface LineInspectionDependencies {
   readonly keeper: StockKeeper;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly clock: Clock;
 }
 
 interface LineChange extends DeliveryChange {
@@ -55,6 +57,17 @@ const covers = (inspection: MaterialInspectionFact, line: DeliveryLineRow): bool
   unitOf(inspection.uom) === unitOf(line.uom) &&
   inspection.quantity === line.receivedQty;
 
+const isOf = (
+  inspection: MaterialInspectionFact,
+  row: DeliveryRow,
+  line: DeliveryLineRow,
+): boolean => inspection.ownerOrgId === row.ownerOrgId && covers(inspection, line);
+
+/** Goods that failed once are not cleared by an inspection raised before they failed. */
+const mayDecide = (inspection: MaterialInspectionFact, line: DeliveryLineRow): boolean =>
+  covers(inspection, line) &&
+  (line.quarantinedAt === null || inspection.createdAt > line.quarantinedAt);
+
 export class LineInspectionService {
   constructor(private readonly deps: LineInspectionDependencies) {}
 
@@ -67,8 +80,8 @@ export class LineInspectionService {
     const row = await this.deps.deliveries.changeable(tx, caller, deliveryId);
     const line = await this.line(tx, row, lineId);
     await this.assertInspectable(tx, row, line);
-    const all = await this.deps.inspections.ofCompany(tx, row.projectId, row.ownerOrgId);
-    const fitting = all.filter((one) => one.result !== 'cancelled' && covers(one, line));
+    const all = await this.deps.inspections.ownOf(tx, caller.principal, row.projectId);
+    const fitting = all.filter((one) => one.result !== 'cancelled' && mayDecide(one, line));
     const taken = await this.deps.repository.linkedInspections(
       tx,
       fitting.map((one) => one.id),
@@ -89,16 +102,21 @@ export class LineInspectionService {
     const row = await this.deps.deliveries.changeable(tx, caller, change.id, change);
     const line = await this.line(tx, row, change.lineId);
     await this.assertInspectable(tx, row, line);
-    const inspection = await this.deps.inspections.find(tx, row.projectId, input.inspectionId);
+    const { principal } = caller;
+    const inspection = await this.deps.inspections.visible(
+      tx,
+      principal,
+      row.projectId,
+      input.inspectionId,
+    );
     if (inspection?.ownerOrgId !== row.ownerOrgId) {
       throw deliveryReferenceInvalid('inspectionId');
     }
     const taken = await this.deps.repository.linkedInspections(tx, [inspection.id]);
     const elsewhere = (taken.get(inspection.id) ?? line.id) !== line.id;
-    if (inspection.result === 'cancelled' || elsewhere || !covers(inspection, line)) {
+    if (inspection.result === 'cancelled' || elsewhere || !mayDecide(inspection, line)) {
       throw inspectionDoesNotCover();
     }
-    const { principal } = caller;
     const actor = { userId: principal.userId, organisationId: principal.orgId };
     await this.deps.repository.updateLine(tx, line.id, {
       inspectionId: inspection.id,
@@ -144,8 +162,28 @@ export class LineInspectionService {
     if (row === null) return;
     const line = await this.line(tx, row, found.id);
     if (line.inspectionId !== inspectionId || line.state !== 'awaiting_inspection') return;
-    await this.apply(tx, row, line, decision.approved, decision.actor);
+    // The request may have been edited since it was linked: a draft's material can still change.
+    const inspection = await this.deps.inspections.find(tx, projectId, inspectionId);
+    if (inspection !== null && isOf(inspection, row, line)) {
+      await this.apply(tx, row, line, decision.approved, decision.actor);
+    } else {
+      await this.release(tx, row, line, decision.actor);
+    }
     await this.deps.deliveries.touch(tx, decision.actor.userId, row);
+  }
+
+  /** Unlinks an inspection that no longer is of these goods: its result says nothing of them. */
+  private async release(
+    tx: TenantTransaction,
+    row: DeliveryRow,
+    line: DeliveryLineRow,
+    actor: Actor,
+  ): Promise<void> {
+    await this.deps.repository.updateLine(tx, line.id, {
+      inspectionId: null,
+      state: line.quarantinedAt === null ? 'received' : 'quarantined',
+    });
+    await this.audit(tx, actor, row.id, 'delivery.line_released', { lineId: line.id });
   }
 
   private async apply(
@@ -161,7 +199,10 @@ export class LineInspectionService {
       : balance === null
         ? 'inspected_unlinked'
         : 'accepted';
-    await this.deps.repository.updateLine(tx, line.id, { state });
+    await this.deps.repository.updateLine(tx, line.id, {
+      state,
+      ...(approved ? {} : { quarantinedAt: this.deps.clock.now() }),
+    });
     if (state === 'accepted' && balance !== null && line.receivedQty !== null) {
       await this.deps.keeper.move(tx, balance, {
         type: 'receipt',

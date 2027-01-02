@@ -82,7 +82,7 @@ async function company(partyType: string, role: string): Promise<Person> {
 
 async function send(
   person: Person,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'PATCH',
   url: string,
   body: object,
   version?: number,
@@ -196,7 +196,7 @@ const act = async (
   id: string,
   path: string,
   body: object,
-  method: 'POST' | 'PUT' = 'POST',
+  method: 'POST' | 'PUT' | 'PATCH' = 'POST',
 ) => {
   const { rowVersion } = await inspection(person, id);
   return ok(send(person, method, `/material-inspections/${id}${path}`, body, rowVersion));
@@ -206,8 +206,17 @@ const answers = {
   items: ITEMS.map((itemKey) => ({ itemKey, answer: 'yes' })),
 };
 
-/** A material inspection the consultant has accepted the time of, ready for its decision. */
-async function inspectionOf(materialId: string | null, quantity = 1000): Promise<string> {
+const materialOf = (materialId: string | null, quantity: number) => ({
+  ...(materialId === null
+    ? { noMasReason: 'Sand needs no material submittal.' }
+    : { materialSubmittalId: materialId }),
+  brand: 'Al Noor',
+  quantity,
+  uom: 'kg',
+  damageFound: false,
+});
+
+async function draftOf(materialId: string | null, quantity = 1000): Promise<string> {
   const made = await ok(
     send(storekeeper, 'POST', '/material-inspections', {
       disciplineCode: 'civil',
@@ -215,23 +224,25 @@ async function inspectionOf(materialId: string | null, quantity = 1000): Promise
       locationNodeId: place,
       noItpReason: 'No plan point covers this delivery.',
       lang: 'en',
-      material: {
-        ...(materialId === null
-          ? { noMasReason: 'Sand needs no material submittal.' }
-          : { materialSubmittalId: materialId }),
-        brand: 'Al Noor',
-        quantity,
-        uom: 'kg',
-        damageFound: false,
-      },
+      material: materialOf(materialId, quantity),
     }),
     201,
   );
-  const { id } = JSON.parse(made.body) as { id: string };
+  return (JSON.parse(made.body) as { id: string }).id;
+}
+
+/** Sends a draft and has the consultant accept the time and answer the checklist. */
+async function present(id: string): Promise<void> {
   await act(storekeeper, id, '/checklist', answers, 'PUT');
   await act(storekeeper, id, '/submit', SLOT);
   await act(consultant, id, '/slots', { action: 'accept' });
   await act(consultant, id, '/checklist', answers, 'PUT');
+}
+
+/** A material inspection ready for the consultant's decision. */
+async function inspectionOf(materialId: string | null, quantity = 1000): Promise<string> {
+  const id = await draftOf(materialId, quantity);
+  await present(id);
   return id;
 }
 
@@ -367,6 +378,8 @@ describe('a received line', () => {
       expect.objectContaining({ id: mir, result: 'open' }),
     ]);
     await ok(link(delivery, mir));
+    expect((await read(storekeeper, delivery.id)).canInspect).toBe(true);
+    expect((await read(consultant, delivery.id)).canInspect).toBe(false);
     expect(line(await read(storekeeper, delivery.id))).toMatchObject({
       state: 'awaiting_inspection',
       inspection: { id: mir, result: 'open' },
@@ -420,6 +433,63 @@ describe('a received line', () => {
     const mir = await inspectionOf(materialId);
     await ok(link(first, mir));
     expect(code(await link(second, mir))).toBe('INSPECTION_DOES_NOT_COVER');
+  });
+
+  it('that failed is cleared only by an inspection raised after it failed', async () => {
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const passedEarlier = await inspectionOf(materialId);
+    await decide(passedEarlier, 'approved');
+    const failing = await inspectionOf(materialId);
+    await ok(link(delivery, failing));
+    await decide(failing, 'rejected');
+
+    expect(code(await link(delivery, passedEarlier))).toBe('INSPECTION_DOES_NOT_COVER');
+    const again = await inspectionOf(materialId);
+    const choices = await ok(get(storekeeper, `${lineUrl(delivery)}/inspection-choices`));
+    const offered = inspectionChoiceListSchema.parse(JSON.parse(choices.body)).items;
+    expect(offered.map((one) => one.id)).toEqual([again]);
+    await ok(link(delivery, again));
+    await decide(again, 'approved');
+    expect(line(await read(storekeeper, delivery.id)).state).toBe('accepted');
+  });
+
+  it('is released when its inspection changed to other goods after the link', async () => {
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await draftOf(materialId);
+    await ok(link(delivery, mir));
+    await act(storekeeper, mir, '', { material: materialOf(materialId, 5) }, 'PATCH');
+    await present(mir);
+    await decide(mir, 'approved');
+    expect(line(await read(storekeeper, delivery.id))).toMatchObject({
+      state: 'received',
+      inspection: null,
+    });
+    expect((await balanceOf(delivery)).onHand).toBe(0);
+  });
+
+  it('shows and takes an inspection only for who may see it', async () => {
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await inspectionOf(materialId);
+    await ok(link(delivery, mir));
+    // A storekeeper of another trade: the delivery is theirs to read, the inspection is not.
+    const narrow = await seatsOn(run, TENANT).colleague(PROJECT, manager, 'storekeeper');
+    await run(
+      `update project_member_roles set role_key = 'storekeeper',
+         abac_conditions = '{"disciplines":["mechanical"],"locations":"all"}'
+       where project_member_id in (select id from project_members where user_id = $1)`,
+      [narrow.userId],
+    );
+    expect(line(await read(narrow, delivery.id)).inspection).toBeNull();
+    expect(line(await read(storekeeper, delivery.id)).inspection?.id).toBe(mir);
+
+    const second = await received(materialId);
+    const other = await inspectionOf(materialId);
+    const choices = await ok(get(narrow, `${lineUrl(second)}/inspection-choices`));
+    expect(inspectionChoiceListSchema.parse(JSON.parse(choices.body)).items).toEqual([]);
+    expect(code(await link(second, other, narrow))).toBe('REFERENCE_INVALID');
   });
 
   it('takes a result that was given before the link', async () => {

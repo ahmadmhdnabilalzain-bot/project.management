@@ -161,6 +161,8 @@ export const deliverySchema = deliverySummarySchema.extend({
   rowVersion: z.number().int(),
   /** Whether the caller may change, receive or cancel it. */
   canEdit: z.boolean(),
+  /** The caller may link an inspection or dispose of quarantined goods: theirs, and received. */
+  canInspect: z.boolean(),
 });
 export type Delivery = z.infer<typeof deliverySchema>;
 

@@ -142,6 +142,8 @@ export const deliveryLines = pgTable(
     inspectionId: uuid('inspection_id'),
     disposition: text('disposition', { enum: DISPOSITIONS }),
     dispositionReason: text('disposition_reason'),
+    /** When it last failed an inspection: only one raised after this may decide on it again. */
+    quarantinedAt: timestamp('quarantined_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({

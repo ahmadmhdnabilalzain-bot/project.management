@@ -79,6 +79,7 @@ import { StockService } from './stock.service.js';
           keeper,
           moneyGuard,
           audit,
+          clock: systemClock,
         }),
     },
     {

@@ -11,7 +11,7 @@ import { lineView, summaryOf } from './delivery.views.js';
 export interface ViewDependencies {
   readonly repository: Pick<DeliveryRepository, 'lines'>;
   readonly materials: Pick<ApprovedMaterialSource, 'named'>;
-  readonly inspections: Pick<MaterialInspectionSource, 'find'>;
+  readonly inspections: Pick<MaterialInspectionSource, 'visible'>;
 }
 
 export async function deliveryView(
@@ -30,7 +30,13 @@ export async function deliveryView(
   const inspections = new Map<string, Delivery['lines'][number]['inspection']>();
   for (const line of lines) {
     if (line.inspectionId === null) continue;
-    const fact = await deps.inspections.find(tx, caller.projectId, line.inspectionId);
+    // Shown only to who may see the inspection itself.
+    const fact = await deps.inspections.visible(
+      tx,
+      caller.principal,
+      caller.projectId,
+      line.inspectionId,
+    );
     if (fact !== null) {
       inspections.set(line.id, { id: fact.id, ref: fact.ref, result: fact.result });
     }
@@ -50,5 +56,6 @@ export async function deliveryView(
     lines: lines.map((line) => lineView(line, materials, inspections.get(line.id) ?? null)),
     rowVersion: row.rowVersion,
     canEdit: row.status === 'expected' && mayChange(caller, row.ownerOrgId),
+    canInspect: row.status === 'received' && mayChange(caller, row.ownerOrgId),
   };
 }

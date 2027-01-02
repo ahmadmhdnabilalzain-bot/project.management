@@ -1,12 +1,14 @@
 -- P-STOCK (L61-DELIV): stock on site, quantities only, and the link from a delivery line to its
 -- material inspection. Number it after P-DELIV, whose "delivery_lines" it extends. Class WSH.
--- Rollback: drop "site_stock_ledger" and "site_stock_balances"; drop the three added columns of
+-- Rollback: drop "site_stock_ledger" and "site_stock_balances"; drop the four added columns of
 -- "delivery_lines" and its constraint "delivery_lines_scope_uq".
 ALTER TABLE "delivery_lines" ADD COLUMN "inspection_id" uuid;
 --> statement-breakpoint
 ALTER TABLE "delivery_lines" ADD COLUMN "disposition" text;
 --> statement-breakpoint
 ALTER TABLE "delivery_lines" ADD COLUMN "disposition_reason" text;
+--> statement-breakpoint
+ALTER TABLE "delivery_lines" ADD COLUMN "quarantined_at" timestamp with time zone;
 --> statement-breakpoint
 ALTER TABLE "delivery_lines" ADD CONSTRAINT "delivery_lines_scope_uq" UNIQUE("tenant_id","project_id","id");
 --> statement-breakpoint
