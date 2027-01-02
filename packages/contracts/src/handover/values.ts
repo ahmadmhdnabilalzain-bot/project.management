@@ -82,6 +82,21 @@ export type HandoverMeterWarning = (typeof HANDOVER_METER_WARNINGS)[number];
 /** As many blocking rows as one answer names; `truncated` says there are more. */
 export const HANDOVER_BLOCKING_MAX = 500;
 
+/** The taking-over certificate (design section 5.1). `certified` and `withdrawn` are final. */
+export const TOC_STATUSES = [
+  'draft',
+  'requested',
+  'under_inspection',
+  'recommended',
+  'certified',
+  'refused',
+  'withdrawn',
+] as const;
+export type TocStatus = (typeof TOC_STATUSES)[number];
+
+export const TOC_ISSUER_KINDS = ['engineer', 'employer'] as const;
+export type TocIssuerKind = (typeof TOC_ISSUER_KINDS)[number];
+
 /** A request for a new due date ends the same ways a waiver does. */
 export const CLOSEOUT_DUE_REQUEST_OUTCOMES = CLOSEOUT_WAIVER_OUTCOMES;
 export type CloseoutDueRequestOutcome = CloseoutWaiverOutcome;

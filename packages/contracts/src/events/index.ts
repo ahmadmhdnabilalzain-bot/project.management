@@ -1,6 +1,7 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
+import { tocCompletionCorrectedV1 } from './handover/toc-completion-corrected.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
@@ -92,6 +93,7 @@ export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-remind
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
+export { tocCompletionCorrectedV1 } from './handover/toc-completion-corrected.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
@@ -131,6 +133,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
+  tocCompletionCorrectedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,

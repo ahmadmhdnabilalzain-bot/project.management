@@ -15,6 +15,7 @@ import {
   paymentClaimReminderDueV1,
   progressAlertRunRecordedV1,
   paymentClaimSteppedV1,
+  tocCompletionCorrectedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
 } from '@pm/contracts';
@@ -53,6 +54,7 @@ describe('registeredConsumers', () => {
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
       chatMessagePostedV1.type,
+      tocCompletionCorrectedV1.type,
       progressAlertRunRecordedV1.type,
     ]);
   });

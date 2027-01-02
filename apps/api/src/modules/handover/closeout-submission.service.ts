@@ -81,7 +81,7 @@ export class CloseoutSubmissionService {
     this.deps.moneyGuard.checkAll({ note: input.note });
 
     const context = await itemContext(tx, caller, this.deps.access, this.deps.clock);
-    const reviewer = context.companies.reviewerFor(item.reviewerOrgId);
+    const reviewer = context.companies.reviewerFor(item.reviewerOrgId, item.disciplineCode);
     if (reviewer === null) throw noReviewer();
     const files = await this.evidence(tx, caller, item, reviewer, input);
 
@@ -166,7 +166,11 @@ export class CloseoutSubmissionService {
       readerOrgId: reviewerOrgId,
     });
     if (drawings.length !== revisionIds.length) throw asBuiltRequired();
-    if (item.category === 'as_built_drawing' && drawings.length === 0) throw asBuiltRequired();
+    // Other disciplines' sheets may come along, but never stand in for the item's own.
+    const ownDiscipline = drawings.some(
+      (d) => item.disciplineCode === null || d.disciplineCode === item.disciplineCode,
+    );
+    if (item.category === 'as_built_drawing' && !ownDiscipline) throw asBuiltRequired();
     if (uploaded.length + drawings.length === 0) throw filesRequired();
     return [
       ...uploaded.map((file) => ({

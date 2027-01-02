@@ -174,6 +174,13 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'CloseoutExceptionService.requestDueDate: closeout:submit, and only the providing company.',
   'CloseoutItemController.reopen':
     'CloseoutExceptionService.reopen: closeout:reopen, and nobody of the contractor side.',
+  'TocController.list': 'TocService.list: toc:view.',
+  'TocController.get': 'TocService.get: toc:view.',
+  'TocController.create': 'TocService.create: toc:create, and a main contractor.',
+  'TocController.update':
+    'TocService.update: toc:create for the requester, toc:review for the consultant with its date.',
+  'TocController.request': 'TocService.request: toc:submit, and only the requester.',
+  'TocController.withdraw': 'TocService.withdraw: toc:submit, and only the requester.',
   'HandoverController.meter': 'HandoverMeterService.read: toc:view.',
   'HandoverController.getSettings': 'HandoverSettingsService.get: closeout:view.',
   'HandoverController.updateSettings': 'HandoverSettingsService.update: closeout:admin.',

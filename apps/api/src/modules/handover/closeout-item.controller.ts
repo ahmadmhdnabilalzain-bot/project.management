@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   closeoutApplicabilitySchema,
   type CloseoutApplicability,
@@ -11,6 +11,8 @@ import {
   type GenerateCloseoutItemsResult,
   getCloseoutItemRoute,
   listCloseoutItemsRoute,
+  type ListCloseoutItemsQuery,
+  listCloseoutItemsQuerySchema,
   setCloseoutApplicabilityRoute,
   submitCloseoutItemRoute,
   type CloseoutReason,
@@ -55,9 +57,10 @@ export class CloseoutItemController {
   async list(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(listCloseoutItemsQuerySchema)) query: ListCloseoutItemsQuery,
   ): Promise<CloseoutItemList> {
     const { caller, scope } = handoverRequest(request, projectId);
-    return this.database.withScope(scope, (tx) => this.items.list(tx, caller));
+    return this.database.withScope(scope, (tx) => this.items.list(tx, caller, query));
   }
 
   @Route(createCloseoutItemRoute)

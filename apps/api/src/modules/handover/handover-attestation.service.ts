@@ -15,9 +15,11 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { noteHandover } from './handover.audit.js';
-import { attestationExists, handoverNotFound } from './handover.errors.js';
+import { attestationExists, attestationFinal, handoverNotFound } from './handover.errors.js';
+import { holdCertification } from './handover.gate-lock.js';
 import { ProjectCompanies } from './handover.parties.js';
 import { handoverAttestation } from './persistence/schema.js';
+import { worksTakenOver } from './toc/toc.repository.js';
 
 export interface HandoverAttestationDependencies {
   readonly access: Pick<HandoverAccess, 'require' | 'may'>;
@@ -49,7 +51,8 @@ export class HandoverAttestationService {
     const companies = await ProjectCompanies.of(tx, caller.projectId);
     return {
       items: rows.map((row) => describe(row, companies)),
-      mayAttest: this.deps.access.may(caller, 'toc:approve'),
+      // After the certificate there is nothing left to attest or take back.
+      mayAttest: this.deps.access.may(caller, 'toc:approve') && !(await worksTakenOver(tx)),
     };
   }
 
@@ -60,6 +63,7 @@ export class HandoverAttestationService {
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
     this.deps.moneyGuard.checkAll({ reason: input.reason });
+    await this.assertStillOpen(tx, caller);
     const inserted = await tx
       .insert(handoverAttestation)
       .values({
@@ -87,6 +91,7 @@ export class HandoverAttestationService {
     attestationId: string,
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
+    await this.assertStillOpen(tx, caller);
     const [row] = await tx
       .update(handoverAttestation)
       .set({ revokedBy: caller.principal.userId, revokedAt: this.deps.clock.now() })
@@ -95,6 +100,15 @@ export class HandoverAttestationService {
     if (row === undefined) throw handoverNotFound();
     await this.note(tx, caller, 'handover_attestation.revoked', row);
     return describe(row, await ProjectCompanies.of(tx, caller.projectId));
+  }
+
+  /**
+   * A certificate rests on what was attested: after it nothing is attested or taken back, and an
+   * error found later is an outstanding item beside it. Held against a certification under way.
+   */
+  private async assertStillOpen(tx: TenantTransaction, caller: HandoverCaller): Promise<void> {
+    await holdCertification(tx, caller);
+    if (await worksTakenOver(tx)) throw attestationFinal();
   }
 
   private note(

@@ -45,7 +45,7 @@ export const CLOSEOUT_WAIVER_RECORD_TYPE = 'closeout_waiver';
 
 export const CLOSEOUT_DUE_REQUEST_RECORD_TYPE = 'closeout_due_request';
 
-const wshPolicies = (table: {
+export const wshPolicies = (table: {
   readonly tenantId: AnyPgColumn;
   readonly projectId: AnyPgColumn;
 }) => {
@@ -57,12 +57,12 @@ const wshPolicies = (table: {
   ];
 };
 
-const scopeColumns = () => ({
+export const scopeColumns = () => ({
   tenantId: tenantIdColumn(),
   projectId: uuid('project_id').notNull(),
 });
 
-const projectKey = (
+export const projectKey = (
   table: { readonly tenantId: AnyPgColumn; readonly projectId: AnyPgColumn },
   name: string,
 ) =>
@@ -72,7 +72,7 @@ const projectKey = (
     foreignColumns: [projects.tenantId, projects.id],
   }).onDelete('restrict');
 
-const companyKey = (tenantId: AnyPgColumn, orgId: AnyPgColumn, name: string) =>
+export const companyKey = (tenantId: AnyPgColumn, orgId: AnyPgColumn, name: string) =>
   foreignKey({
     name,
     columns: [tenantId, orgId],

@@ -41,6 +41,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
       'closeout_item',
       'closeout_waiver',
       'closeout_due_request',
+      'toc',
       'authority_requirement',
       'rfi',
     ])

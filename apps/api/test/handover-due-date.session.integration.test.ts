@@ -10,12 +10,14 @@ import {
   cleanFile,
   ITEMS,
   ok,
+  PROJECT,
   read,
   run,
+  TENANT,
   useHandoverProject,
   who,
 } from './support/handover-session.js';
-import type { Person } from './support/seats.js';
+import { type Person, seatsOn } from './support/seats.js';
 
 useHandoverProject();
 
@@ -158,5 +160,28 @@ describe('a request the item has overtaken', () => {
     });
     expect(await outcomes(id)).toEqual(['withdrawn']);
     expect(code(await ask(id))).toBe('CLOSEOUT_WAIVER_PENDING');
+  });
+});
+
+describe('a request whose item has another reviewer since', () => {
+  it('is not decided by the consultant who reviewed the item before', async () => {
+    const id = await add();
+    expect((await ask(id)).statusCode).toBe(201);
+    const { dueDateDecision } = await read(who.lead, id);
+    const other = await seatsOn(run, TENANT).seat(PROJECT, { partyType: 'supervision_consultant' });
+    await run(`update closeout_item set reviewer_org_id = $2 where id = $1`, [
+      id,
+      other.organisationId,
+    ]);
+
+    const decided = await call(
+      who.lead,
+      'POST',
+      `${BASE}/workflow/steps/${dueDateDecision?.stepId ?? ''}/decisions`,
+      { version: dueDateDecision?.rowVersion ?? 0, body: { outcome: 'approved' } },
+    );
+
+    expect([403, 404]).toContain(decided.statusCode);
+    expect((await read(who.director, id)).dueOn).toBeNull();
   });
 });

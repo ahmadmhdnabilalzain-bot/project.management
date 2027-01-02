@@ -58,9 +58,38 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   side and the consultants only. Another contractor sees the outcome and no comment.
 - A reviewer that left the project is shown as not appointed.
 
+- Nobody chosen means the lead consultant, else the supervision consultant, by an appointment
+  that stands. A stand-in is one of those two, or the MEP consultant for a services item.
+- A route on one item reads it before the idempotency key, so a person limited to a discipline
+  is judged on that item's discipline, also at a replay.
+- The contractor's side does not change an item's reviewer, due date or discipline once set.
+- The package list is read by keyset on the reference (`limit`, `cursor`).
+
+## The taking-over certificate (`toc/`)
+
+- The main contractor creates and requests it (the one the primary main contract names, when it
+  names one); the inspecting consultant inspects, records the date
+  of completion and recommends under a signature; the issuer the contract form names certifies
+  under a signature (`toc/domain/issuer.ts`). The chain is `toc/toc-chain.ts`.
+- The gate (`toc/domain/gate.ts`) reads what the meter reads. It runs at the request and again at
+  certification, under the project's gate lock (`platform/database/project-gate-lock.ts`). A new
+  writer that can leave a taking over less ready takes that lock shared (`handover.gate-lock.ts`),
+  before any row lock.
+- `toc` is read by the whole project. A signature can hang only on a granted record, so
+  `toc_signing_record` (same id) is held by the requester, the consultant, the issuer and the
+  developer.
+- Who recommends does not also certify, so the consultant needs two people where it is the Engineer.
+- A certified or withdrawn certificate is refused any change by the database.
+- The resident engineer inspects and recommends; the lead design manager only where no supervision
+  consultant is appointed. A recommendation is offered only where somebody else can still certify.
+- A certificate is withdrawn up to the recommendation. A recommended one also when its consultant
+  or issuer can no longer act.
+- A signature binds the list of outstanding items as certified: a change under way is waited for.
+- Once the works are taken over, no attestation is taken back. A later error is an outstanding item.
+
 ## When something is refused
 
 Every refusal carries a code (`HANDOVER_PROBLEM_CODES` in `@pm/contracts`). Every change has an
-audit entry with the action `closeout_item.*`, `handover_attestation.*` or
-`handover_settings.changed`. Each authorisation decision is logged as `Authorization decision`,
+audit entry with the action `closeout_item.*`, `handover_attestation.*`,
+`handover_settings.changed` or `toc.*`. Each authorisation decision is logged as `Authorization decision`,
 with the permission and the effect.

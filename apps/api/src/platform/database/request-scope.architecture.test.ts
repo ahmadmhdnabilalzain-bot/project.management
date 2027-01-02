@@ -16,7 +16,12 @@ const WITH_SCOPE_CALLERS = [
   // Notifications: each reader's own seat decides what of an item they are told.
   'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
+  'modules/handover/toc/toc.controller.ts',
+  'modules/handover/toc/toc.notifications.ts',
+  'modules/handover/toc/toc.notify-describe.ts',
+  'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',
@@ -311,6 +316,8 @@ const PARTY_BINDING_FILES = [
   // The limits count, and the cleanup deletes, one company's export jobs at a time.
   'modules/exports/export.limits.ts',
   'modules/exports/export.cleanup.ts',
+  // Binds the company the certificate names to certify, to find who of it may.
+  'modules/handover/toc/toc.notifications.ts',
   // Compares the acting company with the item's provider; binds no party itself.
   'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.

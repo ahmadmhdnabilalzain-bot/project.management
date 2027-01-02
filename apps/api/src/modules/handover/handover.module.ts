@@ -1,3 +1,4 @@
+import { Outbox } from '../../platform/events/outbox.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
@@ -13,6 +14,8 @@ import {
 import { AUTHZ_OPTIONS } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
+import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
@@ -36,8 +39,17 @@ import { HandoverAccess } from './handover.access.js';
 import { HandoverCommands } from './handover.commands.js';
 import { HandoverController } from './handover.controller.js';
 import { handoverRegistrations } from './review/closeout-review.registration.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
+import { TocCommands } from './toc/toc.commands.js';
+import { TocController } from './toc/toc.controller.js';
+import { ParticipationRepository } from '../auth-session/index.js';
+import { CloseoutDeciders } from './review/closeout-deciders.js';
+import { tocRegistration } from './toc/toc.registration.js';
+import { signableToc } from './toc/toc-signable.js';
+import { TocService } from './toc/toc.service.js';
 
-/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a and M15-2a). */
+/** The handover package (`docs/design/handover-and-taking-over.md`, slices M15-1a to M15-3a). */
 @Module({
   imports: [
     AsBuiltDrawingsModule,
@@ -46,9 +58,10 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
     IdempotencyModule,
     MoneyGuardModule,
     NumberingModule,
+    SigningModule,
     WorkflowModule,
   ],
-  controllers: [CloseoutItemController, HandoverController],
+  controllers: [CloseoutItemController, HandoverController, TocController],
   providers: [
     {
       provide: HandoverAccess,
@@ -60,13 +73,21 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
     },
     {
       provide: CloseoutItemService,
-      inject: [HandoverAccess, AuditWriter, MoneyGuard, NumberingService, WorkflowEngineService],
+      inject: [
+        HandoverAccess,
+        AuditWriter,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+        CursorSigner,
+      ],
       useFactory: (
         access: HandoverAccess,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
         numbering: NumberingService,
         engine: WorkflowEngineService,
+        cursors: CursorSigner,
       ) =>
         new CloseoutItemService({
           access,
@@ -75,6 +96,7 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
           numbering,
           engine,
           clock: systemClock,
+          cursors,
         }),
     },
     {
@@ -133,16 +155,70 @@ import { handoverRegistrations } from './review/closeout-review.registration.js'
         CloseoutItemService,
         CloseoutSubmissionService,
         CloseoutExceptionService,
+        HandoverAttestationService,
         IdempotencyService,
         HandoverAccess,
+        Database,
       ],
       useFactory: (
         items: CloseoutItemService,
         submissions: CloseoutSubmissionService,
         exceptions: CloseoutExceptionService,
+        attestations: HandoverAttestationService,
         idempotency: IdempotencyService,
         access: HandoverAccess,
-      ) => new HandoverCommands(items, submissions, exceptions, idempotency, access),
+        database: Database,
+      ) =>
+        new HandoverCommands({
+          items,
+          submissions,
+          exceptions,
+          attestations,
+          idempotency,
+          access,
+          database,
+        }),
+    },
+    {
+      provide: TocService,
+      inject: [
+        HandoverAccess,
+        AuditWriter,
+        MoneyGuard,
+        NumberingService,
+        WorkflowEngineService,
+        AuthorityOutputs,
+      ],
+      useFactory: (
+        access: HandoverAccess,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+        numbering: NumberingService,
+        engine: WorkflowEngineService,
+        authority: AuthorityOutputs,
+      ) =>
+        new TocService({
+          access,
+          deciders: new CloseoutDeciders(new ParticipationRepository()),
+          audit,
+          moneyGuard,
+          numbering,
+          engine,
+          authority,
+          grants: new RecordGrantService(audit),
+          outbox: new Outbox(),
+          clock: systemClock,
+        }),
+    },
+    {
+      provide: TocCommands,
+      inject: [TocService, IdempotencyService, HandoverAccess, Database],
+      useFactory: (
+        tocs: TocService,
+        idempotency: IdempotencyService,
+        access: HandoverAccess,
+        database: Database,
+      ) => new TocCommands(tocs, idempotency, access, database),
     },
   ],
 })
@@ -151,10 +227,14 @@ export class HandoverModule implements OnModuleInit {
     @Inject(Database) private readonly database: Database,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(AuthorityOutputs) private readonly authority: AuthorityOutputs,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(closeoutAttachments(this.database));
     for (const registration of handoverRegistrations()) this.workflows.register(registration);
+    this.workflows.register(tocRegistration(this.authority));
+    this.signable.register(signableToc);
   }
 }

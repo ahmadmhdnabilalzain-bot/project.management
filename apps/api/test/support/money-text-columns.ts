@@ -55,6 +55,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'handover_attestation.reason': {
     guardedBy: 'HandoverAttestationService.record: MoneyGuard.checkAll',
   },
+  'toc.conditions': { guardedBy: 'TocService.create and update: MoneyGuard.checkAll' },
+  'toc.issuer_kind': { notFreeText: 'CHECK list' },
+  'toc.ref': { notFreeText: 'issued by NumberingService' },
+  'toc.status': { notFreeText: 'CHECK list' },
+  'toc_outstanding_item.record_ref': { notFreeText: "a close-out item's issued ref" },
+  'toc_outstanding_item.status_at_snapshot': { notFreeText: "a close-out item's status code" },
   'attendance_event_decision.decision': { notFreeText: 'CHECK list' },
   'attendance_event_decision.refusal_reason': { notFreeText: 'CHECK list' },
   'authority_documents.authority_key': {

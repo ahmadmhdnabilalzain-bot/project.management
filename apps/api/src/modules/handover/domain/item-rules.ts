@@ -18,6 +18,8 @@ export interface ItemViewer {
   /** A contractor or subcontractor class company writes only what it provides itself. */
   readonly contractorSide: boolean;
   may(permission: Permission, item: ItemRecord): boolean;
+  /** The certificate is issued: nothing new that is required is accepted. */
+  readonly worksTakenOver: boolean;
 }
 
 export interface ItemStanding extends ItemRecord {
@@ -41,7 +43,12 @@ export function actionsFor(viewer: ItemViewer, item: ItemStanding): CloseoutActi
     ['attach', editable && own && may('closeout:edit')],
     ['submit', editable && own && may('closeout:submit')],
     ['set_not_applicable', editable && may('closeout:approve')],
-    ['restore', status === 'not_applicable' && may('closeout:approve')],
+    [
+      'restore',
+      status === 'not_applicable' &&
+        may('closeout:approve') &&
+        !(viewer.worksTakenOver && item.required),
+    ],
     [
       'request_waiver',
       isWaivable(item) && mayWriteItem(viewer, ownerOrgId) && may('closeout:create'),

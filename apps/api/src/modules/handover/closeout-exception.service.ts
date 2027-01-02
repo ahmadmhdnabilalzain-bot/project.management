@@ -23,6 +23,7 @@ import {
   itemNotWaivable,
   waiverPending,
 } from './handover.errors.js';
+import { holdCertification } from './handover.gate-lock.js';
 import {
   CLOSEOUT_DUE_REQUEST_RECORD_TYPE,
   CLOSEOUT_ITEM_RECORD_TYPE,
@@ -160,6 +161,7 @@ export class CloseoutExceptionService {
     itemId: string,
     input: CloseoutReason,
   ): Promise<CloseoutItemDetail> {
+    await holdCertification(tx, caller);
     const item = await this.locked(tx, caller, itemId);
     await this.deps.access.require(tx, caller, 'closeout:reopen', item);
     const context = await itemContext(tx, caller, this.deps.access, this.deps.clock);

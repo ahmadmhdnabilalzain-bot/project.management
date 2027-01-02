@@ -52,7 +52,7 @@ export class CloseoutDueRequestWorkflow implements WorkflowModulePort, AssigneeR
     const { request, item } = await this.read(tx, record.id);
     if ([request.requestedOrgId, item.ownerOrgId].includes(actor.organisationId)) return;
     const companies = await ProjectCompanies.of(tx, item.projectId);
-    if (companies.reviewerFor(item.reviewerOrgId) !== actor.organisationId) {
+    if (companies.reviewerFor(item.reviewerOrgId, item.disciplineCode) !== actor.organisationId) {
       throw handoverNotFound();
     }
   }
@@ -75,7 +75,7 @@ export class CloseoutDueRequestWorkflow implements WorkflowModulePort, AssigneeR
     if (typeof id !== 'string') return [];
     const { item } = await this.read(tx, id);
     const companies = await ProjectCompanies.of(tx, context.projectId);
-    const organisationId = companies.reviewerFor(item.reviewerOrgId);
+    const organisationId = companies.reviewerFor(item.reviewerOrgId, item.disciplineCode);
     if (organisationId === null) return [];
     const users = await this.deciders.of(tx, {
       tenantId: item.tenantId,
@@ -100,7 +100,8 @@ export class CloseoutDueRequestWorkflow implements WorkflowModulePort, AssigneeR
     const { request, item } = await this.read(tx, context.record.id);
     const companies = await ProjectCompanies.of(tx, item.projectId);
     const { organisationId, userId } = context.cause;
-    if (companies.reviewerFor(item.reviewerOrgId) !== organisationId) throw handoverForbidden();
+    if (companies.reviewerFor(item.reviewerOrgId, item.disciplineCode) !== organisationId)
+      throw handoverForbidden();
     const at = this.clock.now();
     await closeDueRequest(tx, request.id, result, at);
     if (result === 'approved') {

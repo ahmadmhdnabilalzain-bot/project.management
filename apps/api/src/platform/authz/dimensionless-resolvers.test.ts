@@ -23,6 +23,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'Telling of an item: every party reads the whole package, as in the handover access.',
   'modules/handover/closeout.attachments.ts':
     'Reading the files of an item: every party reads the whole package.',
+  'modules/handover/toc/toc.notify-describe.ts':
+    'Telling of a certificate: it is of the whole of the works.',
   'modules/handover/handover.access.ts':
     'Only the two reads closeout:view and toc:view: the package belongs to every trade and place.',
   'modules/platform/org-chart/org-chart.resource.ts':

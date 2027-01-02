@@ -25,6 +25,8 @@ import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { describeChats } from './chat/chat.describe.js';
 import { chatNotifications } from './chat/chat.notifications.js';
 import { describeCloseoutItems } from './handover/closeout-item.notify-describe.js';
+import { tocCompletionCorrectedNotification } from './handover/toc/toc.notifications.js';
+import { describeTocs } from './handover/toc/toc.notify-describe.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -83,6 +85,7 @@ export function notificationSources(
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
+      tocCompletionCorrectedNotification(database),
       ...progressAlertNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
@@ -111,6 +114,7 @@ export function notificationSources(
         ['closeout_item', describeCloseoutItems(database, logger)],
         ['closeout_waiver', describeCloseoutItems(database, logger, 'waiver')],
         ['closeout_due_request', describeCloseoutItems(database, logger, 'dueRequest')],
+        ['toc', describeTocs(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],

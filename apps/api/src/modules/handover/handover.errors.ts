@@ -5,6 +5,7 @@ import {
   type ProblemCode,
 } from '@pm/contracts';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import type { GateRefusal } from './toc/domain/gate.js';
 
 const refuse = (code: ProblemCode | HandoverProblemCode, status: number, message: string) =>
   new DomainError(code, status, message);
@@ -28,6 +29,43 @@ export const asBuiltRequired = () =>
   rule(
     HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired,
     'Link a published as-built revision of the drawing register.',
+  );
+export const gateRefused = (refusal: GateRefusal) =>
+  new DomainError(refusal.code, 422, 'The taking over is not ready.', {
+    clientParams: refusal.params,
+  });
+export const completionDateInvalid = (reason: 'missing' | 'future' | 'before_first_record') =>
+  new DomainError(
+    HANDOVER_PROBLEM_CODES.tocCompletionDateInvalid,
+    422,
+    reason === 'before_first_record'
+      ? 'No start date of the project or contract is recorded, so the date of completion must not lie before the first record of the project.'
+      : 'The date of completion is missing or not accepted.',
+    { clientParams: { reason } },
+  );
+export const worksTakenOver = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.closeoutWorksTakenOver,
+    'The works are taken over. Add it as an optional item or as a snag.',
+  );
+export const tocIssuerNotResolved = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.tocIssuerNotResolved,
+    'The main contract names no Engineer to certify the taking over.',
+  );
+export const tocNoDecider = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.tocNoDecider,
+    'Nobody can take the next step. Who recommends does not also certify, so a second person is needed.',
+  );
+export const tocScopeOverlap = () =>
+  rule(HANDOVER_PROBLEM_CODES.tocScopeOverlap, 'A certificate is already open or certified.');
+export const tocNotEditable = () =>
+  rule(HANDOVER_PROBLEM_CODES.tocNotEditable, 'The certificate cannot be changed as it stands.');
+export const tocNotWithdrawable = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.tocNotWithdrawable,
+    'The certificate cannot be withdrawn as it stands.',
   );
 export const noContractor = () =>
   rule(
@@ -70,6 +108,11 @@ export const attestationExists = () =>
   rule(
     HANDOVER_PROBLEM_CODES.handoverAttestationExists,
     'This attestation already stands. Take it back before making another.',
+  );
+export const attestationFinal = () =>
+  rule(
+    HANDOVER_PROBLEM_CODES.handoverAttestationFinal,
+    'The works are taken over, so nothing more is attested or taken back. Add an outstanding item.',
   );
 export const notAParticipant = (field: string) =>
   new DomainError(

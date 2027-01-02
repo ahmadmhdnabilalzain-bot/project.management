@@ -5,6 +5,7 @@ import { organisations, participants } from '../../platform/database/schema/inde
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 interface Appointment {
+  readonly participantId: string;
   readonly organisationId: string;
   readonly partyType: string;
   readonly partyClass: string;
@@ -15,6 +16,10 @@ interface Appointment {
 
 const OVERSIGHT = ['developer', 'consultant'];
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
+/** Who may take over a review nobody chose them for: design or supervision of any discipline. */
+const STAND_IN_ANY = ['lead_consultant', 'supervision_consultant'];
+const STAND_IN_MEP = 'mep_consultant';
+const MEP_DISCIPLINES = ['MEP', 'MEC', 'ELE', 'PHE', 'FF'];
 const CONTRACTOR_SIDE = ['contractor', 'subcontractor', 'supplier'];
 const RECORD_ONLY_NAMED = ['subcontractor', 'supplier'];
 
@@ -28,6 +33,7 @@ export class ProjectCompanies {
   static async of(tx: TenantTransaction, projectId: string): Promise<ProjectCompanies> {
     const rows = await tx
       .select({
+        participantId: participants.id,
         organisationId: participants.organisationId,
         partyType: participants.partyType,
         partyClass: participants.partyClass,
@@ -41,6 +47,7 @@ export class ProjectCompanies {
       .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
       .orderBy(participants.createdAt, participants.id);
     const appointments = rows.map((row) => ({
+      participantId: row.participantId,
       organisationId: row.organisationId,
       partyType: row.partyType,
       partyClass: row.partyClass,
@@ -111,6 +118,46 @@ export class ProjectCompanies {
     );
   }
 
+  /** The company behind an appointment, as a contract names it. */
+  organisationOf(participantId: string): string | null {
+    const found = this.appointments.find((a) => a.participantId === participantId);
+    return found?.organisationId ?? null;
+  }
+
+  /** The appointment of the developer, who takes over where no contract says otherwise. */
+  developerParticipant(): string | null {
+    const found = this.appointments.find((a) => a.active && a.partyType === 'developer');
+    return found?.participantId ?? null;
+  }
+
+  isMainContractor(organisationId: string): boolean {
+    return this.any(organisationId, (a) => a.active && a.partyType === 'main_contractor');
+  }
+
+  /** Who inspects for a taking over: the supervision consultant, else the lead consultant. */
+  inspectingConsultant(): string | null {
+    for (const partyType of [...REVIEWER_ORDER].reverse()) {
+      const found = this.appointments.find(
+        (a) => a.partyType === partyType && a.active && this.mayReview(a.organisationId),
+      );
+      if (found !== undefined) return found.organisationId;
+    }
+    return null;
+  }
+
+  /** Whether a supervision consultant is appointed who can inspect. */
+  supervisionAppointed(): boolean {
+    return this.appointments.some(
+      (a) => a.partyType === 'supervision_consultant' && this.mayReview(a.organisationId),
+    );
+  }
+
+  /** The developer's companies with a seat, who may read what was signed. */
+  developers(): string[] {
+    const found = this.appointments.filter((a) => a.active && a.partyType === 'developer');
+    return found.map((a) => a.organisationId);
+  }
+
   waiverApprovers(): string[] {
     const ids = new Set(this.appointments.map((a) => a.organisationId));
     return [...ids].filter((id) => this.mayApproveWaivers(id));
@@ -120,7 +167,8 @@ export class ProjectCompanies {
   defaultReviewer(): string | null {
     for (const partyType of REVIEWER_ORDER) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
+        // The appointment itself must stand: a removed lead does not outrank the one who replaced it.
+        (a) => a.partyType === partyType && a.active && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }
@@ -129,14 +177,18 @@ export class ProjectCompanies {
 
   /**
    * Who reviews a submission now: the company set on the item, or the default when none is. When
-   * the one set can no longer review, the one other consultant if there is exactly one, else none:
-   * a person chooses.
+   * the one set can no longer review, the one other consultant appointed to design or supervise
+   * the item's discipline if there is exactly one, else none: a person chooses.
    */
-  reviewerFor(standing: string | null): string | null {
+  reviewerFor(standing: string | null, disciplineCode: string | null): string | null {
     if (standing === null) return this.defaultReviewer();
     if (this.mayReview(standing)) return standing;
+    const mep = disciplineCode !== null && MEP_DISCIPLINES.includes(disciplineCode);
     const others = new Set(
-      this.appointments.map((a) => a.organisationId).filter((id) => this.mayReview(id)),
+      this.appointments
+        .filter((a) => a.active && this.mayReview(a.organisationId))
+        .filter((a) => STAND_IN_ANY.includes(a.partyType) || (mep && a.partyType === STAND_IN_MEP))
+        .map((a) => a.organisationId),
     );
     const [only] = others;
     return others.size === 1 ? (only ?? null) : null;
