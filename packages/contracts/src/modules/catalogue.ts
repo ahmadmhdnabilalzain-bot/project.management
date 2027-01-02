@@ -118,6 +118,7 @@ export const PRODUCT_MODULES = {
       'letter',
       'permit',
       'pin',
+      'model_link',
       'rfi',
       'rfi_answer',
       'site_memo',

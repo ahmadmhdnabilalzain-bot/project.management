@@ -154,6 +154,18 @@ made it.
   named; the link is written when the record is.
 - On a newer revision the link stays. If the element is gone, the link says so.
 
+#### As built (V3, first part)
+
+| Point | Built | Why |
+| --- | --- | --- |
+| Table | `model_element_links`: drawing, revision it was made on, element id, record type and id, company. Row security: read with a revision of the drawing, written under the own company on a revision it holds. A link is removed, never changed | Same shape as the pins on drawings |
+| Targets | Any record type registered as one that can be pinned; the screen offers open blockers | One registry answers "may this company read it" for a sheet and a model |
+| Rights | `drawing_pin:view`, `create` and `edit` | V-1: no new permission |
+| Revisions | Shown on the revision it was made on and on later ones | A link must not appear on a revision older than it |
+| Element id | Its format is checked, not that the model holds it | The ids are inside the parts in storage, not in the database |
+| Element gone | The list of linked elements says so once every part has loaded | "The element is gone" cannot be said of a part not yet read |
+| Not built yet | The two "raise" actions (request for information, snag); links to drawings and places | They need the forms to take an element |
+
 ## 8. Arabic and accessibility
 
 - All words through the translation files, English and Arabic. The page is right to left in

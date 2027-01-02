@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, ErrorState, Heading, Select, Skeleton } from '../../../components/ui';
 import { useSignedInUser } from '../../auth/session-context';
-import { usePinnableBlockers } from './pin-queries';
+import { isPartyTo, usePinnableBlockers } from './pin-queries';
 import { usePinTitle } from './use-pin-title';
 import type { Pins, PinsView } from './use-pins';
 
@@ -129,14 +129,7 @@ function AddPin({ pins }: { readonly pins: Pins }) {
   // As the server judges it: a company that is a party to the blocker, and one pin to a record.
   const pinned = new Set(pins.pins.map((pin) => pin.record.id));
   const open = blockers.data.filter(
-    (blocker) =>
-      !pinned.has(blocker.id) &&
-      [
-        blocker.ownerOrgId,
-        blocker.blockedOrgId,
-        blocker.blockingOrgId,
-        blocker.proxyOrgId,
-      ].includes(user.organisationId),
+    (blocker) => !pinned.has(blocker.id) && isPartyTo(blocker, user.organisationId),
   );
   const record = open.find((blocker) => blocker.id === chosen);
 

@@ -111,6 +111,26 @@ export async function askForModelAgain(
   return true;
 }
 
+/** Whether a record has a converted model that the caller's company may see. */
+export async function hasModelOfRecord(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: grtModelJobs.id })
+    .from(grtModelJobs)
+    .where(
+      and(
+        eq(grtModelJobs.recordType, recordType),
+        eq(grtModelJobs.recordId, recordId),
+        eq(grtModelJobs.status, 'succeeded'),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** The state of a file's model as the caller's company may see it. */
 export async function readModelJob(tx: TenantTransaction, attachmentId: string) {
   const [job] = await tx

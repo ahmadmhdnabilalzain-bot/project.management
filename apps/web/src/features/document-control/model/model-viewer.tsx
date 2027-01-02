@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { ElementList } from './element-list';
+import { ElementLinks, LinkedElements } from './element-links';
 import { MeasurePanel } from './measure-panel';
 import { storeysOf, type PickedElement, type Storey } from './model-parts';
 import { boundsOf, type Cut } from './model-tools';
 import type { Viewpoint } from './model-view';
 import { SectionControl } from './section-control';
 import { useMeasurement } from './use-measurement';
+import { useElementLinks } from './use-element-links';
 import { useModelPart, type RevisionOfDrawing } from './use-model';
 import { useModelView } from './use-model-view';
 
@@ -56,6 +58,12 @@ export function ModelViewer({
     view?.cut(cut);
   }, [view, cut]);
   const measurement = useMeasurement(view);
+  const links = useElementLinks(of);
+  // Every storey, hidden or not: a link is gone only when no part of the model holds its element.
+  const everything = useCallback(
+    () => view?.elements(new Set(manifest.parts.keys())) ?? [],
+    [view, manifest],
+  );
   // From what is to be shown, not from what the picture shows: that changes a moment later.
   const onScreen = useCallback(() => view?.elements(shown) ?? [], [view, shown]);
 
@@ -158,6 +166,7 @@ export function ModelViewer({
         <section aria-live="polite" className="rounded-card border border-border p-4">
           <h2 className="font-semibold">{t('model.element')}</h2>
           {picked ? <Element element={picked} /> : <p>{t('model.press')}</p>}
+          {picked && <ElementLinks key={picked.globalId} links={links} element={picked} />}
         </section>
         <fieldset className="rounded-card border border-border p-4">
           <legend className="font-semibold">{t('model.storeys')}</legend>
@@ -179,6 +188,12 @@ export function ModelViewer({
           })}
         </fieldset>
         <ElementList elements={onScreen} version={loaded} onPick={setPicked} />
+        <LinkedElements
+          links={links}
+          elements={everything}
+          isWhole={loaded === manifest.parts.length}
+          onPick={setPicked}
+        />
       </div>
     </div>
   );
