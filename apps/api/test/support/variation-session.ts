@@ -37,6 +37,7 @@ export type Who =
   | 'certifier'
   | 'consultantQs'
   | 'resident'
+  | 'designManager'
   | 'costConsultant'
   | 'surveyor'
   | 'manager'
@@ -246,6 +247,7 @@ export function useVariationWorld(
     who.consultantQs = await colleague(who.certifier, 'consultant_quantity_surveyor');
     who.manager = await colleague(who.surveyor, 'project_manager');
     who.resident = await colleague(who.certifier, 'resident_engineer');
+    who.designManager = await colleague(who.certifier, 'lead_consultant_design_manager');
 
     database = fixture.createAppDatabase(6);
     app = await startAuthApp(

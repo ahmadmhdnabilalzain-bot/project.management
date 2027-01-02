@@ -1,4 +1,5 @@
 import {
+  authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -13,6 +14,7 @@ import {
   rfiChangedV1,
   chatMessagePostedV1,
   paymentClaimReminderDueV1,
+  progressAlertRunRecordedV1,
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
@@ -39,6 +41,7 @@ describe('registeredConsumers', () => {
       workflowStepOpenedV1.type,
       workflowReturnedV1.type,
       workflowClosedV1.type,
+      authorityRequirementRemovedFromGateV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
       meetingSeriesInvitedV1.type,
@@ -52,6 +55,7 @@ describe('registeredConsumers', () => {
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
       chatMessagePostedV1.type,
+      progressAlertRunRecordedV1.type,
     ]);
   });
 

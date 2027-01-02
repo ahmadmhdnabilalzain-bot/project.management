@@ -9,7 +9,7 @@ import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { exportDatasets } from '../../modules/export-datasets.js';
 import { exportConsumers } from '../../modules/exports/register-consumers.js';
-import { progressConsumers } from '../../modules/progress/series/series.consumer.js';
+import { progressConsumers } from '../../modules/progress/progress.consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import { secondFactorResetConsumers } from '../../modules/tenancy/second-factor/second-factor-reset-consumers.js';
@@ -19,6 +19,8 @@ import {
 } from '../../modules/tenancy/second-factor/factor-admin.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
+import { createTextReader } from '../documents/text/index.js';
+import { createTurns } from '../process/turns.js';
 import { oneAtATime } from '../documents/overlay/one-at-a-time.js';
 import { createOverlayCompositor } from '../documents/overlay/sandbox.js';
 import type { DeferredDatabase } from '../database/deferred-database.js';
@@ -40,16 +42,18 @@ export function registeredConsumers(
   factors: DeferredFactorAdmin = deferredFactorAdmin(),
 ): readonly ConsumerDefinition[] {
   // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
-  const compositor = oneAtATime(createOverlayCompositor());
+  const turns = createTurns();
+  const compositor = oneAtATime(createOverlayCompositor(), turns);
+  const reader = createTextReader({ turns });
   return [
     ...notificationConsumers(logger, switches, database),
-    ...documentConsumers(switches, documents, compositor),
     ...exportConsumers(
       switches,
       database,
       documents,
       exportDatasets({ database, logger, policy: {}, clock: systemClock }),
     ),
+    ...documentConsumers(switches, documents, compositor, reader, turns),
     ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
     ...pinConsumers(logger, switches, documents, compositor),
