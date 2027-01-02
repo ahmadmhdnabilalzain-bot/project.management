@@ -65,6 +65,7 @@ export function PlacesDialog({
           <LocationField
             locations={choices.data.locations}
             truncated={choices.data.truncated}
+            saved={entry.locations}
             isWhole={isWhole}
             chosen={chosen}
             onChange={(change) => {

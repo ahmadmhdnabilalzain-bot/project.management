@@ -264,6 +264,29 @@ describe('one approved sample', () => {
     });
   });
 
+  it('lets_a_place_that_is_gone_be_removed', async () => {
+    const gone = '0190c7a1-0000-7000-8000-0000000000b9';
+    const entry = {
+      ...ENTRY,
+      locations: [{ id: gone, code: 'TZ', nameEn: 'Tower Z', nameAr: null }],
+    };
+    const { sent } = await open(record, { entry });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change places' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change places' });
+
+    await userEvent.click(
+      await within(dialog).findByRole('checkbox', { name: 'Tower Z (no longer available)' }),
+    );
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Tower B' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(saveApprovedSampleAreasRoute)).toMatchObject([
+        { body: { locationNodeIds: [TOWER_B] } },
+      ]);
+    });
+  });
+
   it('changes_the_places_and_never_to_none', async () => {
     const { sent } = await open(record);
     await userEvent.click(await screen.findByRole('button', { name: 'Change places' }));
