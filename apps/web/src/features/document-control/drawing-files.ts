@@ -9,13 +9,16 @@ export interface FileGroup {
   readonly files: readonly File[];
 }
 
-export type Refusal = 'type' | 'dxf-off' | 'ifc-off';
+export type Refusal = 'type' | 'dxf-off' | 'dwg' | 'ifc-off';
 
 /** What this installation converts, beside PDF which it always takes. */
 export interface Accepts {
   readonly acceptsDxf: boolean;
   readonly acceptsIfc: boolean;
 }
+
+/** AutoCAD's own format, which is not read here. */
+export const isDwg = (file: File): boolean => /\.dwg$/i.test(file.name);
 
 export interface Grouped {
   readonly groups: readonly FileGroup[];
@@ -24,8 +27,8 @@ export interface Grouped {
 
 const ENDING = /\.(pdf|dxf|ifc)$/i;
 
-function refusalOf(ending: string | undefined, accepts: Accepts): Refusal | undefined {
-  if (ending === undefined) return 'type';
+function refusalOf(file: File, ending: string | undefined, accepts: Accepts): Refusal | undefined {
+  if (ending === undefined) return isDwg(file) ? 'dwg' : 'type';
   if (ending === 'dxf' && !accepts.acceptsDxf) return 'dxf-off';
   return ending === 'ifc' && !accepts.acceptsIfc ? 'ifc-off' : undefined;
 }
@@ -35,9 +38,10 @@ export function groupFiles(files: readonly File[], accepts: Accepts): Grouped {
   const groups = new Map<string, { stem: string; files: File[] }>();
   for (const file of files) {
     const ending = ENDING.exec(file.name)?.[1]?.toLowerCase();
-    const why = refusalOf(ending, accepts);
+    const why = refusalOf(file, ending, accepts);
     if (why !== undefined) {
       refused.push({ file, why });
+      continue;
       continue;
     }
     const stem = file.name.replace(ENDING, '');
