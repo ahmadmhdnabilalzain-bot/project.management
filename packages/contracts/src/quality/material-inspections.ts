@@ -16,6 +16,8 @@ const notes = visibleTextSchema(2_000);
 export const inspectionMaterialSchema = z.object({
   /** The approved material submittal; `null` only with a reason. */
   materialSubmittalId: z.uuid().nullable(),
+  /** What the reader may know of it: its reference, and whether its page opens for them. */
+  submittal: z.object({ ref: z.string().nullable(), mayOpen: z.boolean() }).nullable(),
   noMasReason: z.string().nullable(),
   brand: z.string(),
   model: z.string().nullable(),

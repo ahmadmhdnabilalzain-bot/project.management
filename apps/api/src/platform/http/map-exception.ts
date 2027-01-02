@@ -183,6 +183,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [QUALITY_PROBLEM_CODES.slotInvalid]: 'Slot Invalid',
   [QUALITY_PROBLEM_CODES.geotaggedPhotoRequired]: 'Geotagged Photo Required',
   [QUALITY_PROBLEM_CODES.mirMasMismatch]: 'MIR Submittal Mismatch',
+  [QUALITY_PROBLEM_CODES.mirMasNotApproved]: 'MIR Submittal Not Approved',
   [QUALITY_PROBLEM_CODES.ncrRcaIncomplete]: 'NCR RCA Incomplete',
   [QUALITY_PROBLEM_CODES.ncrReinspectionRequired]: 'NCR Reinspection Required',
   [QUALITY_PROBLEM_CODES.ncrBackchargeDecisionRequired]: 'NCR Backcharge Decision Required',

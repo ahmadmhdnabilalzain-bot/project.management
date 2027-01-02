@@ -1,4 +1,4 @@
-import { createInspectionRequestSchema } from '@pm/contracts';
+import { createInspectionRequestSchema, type InspectionChoices } from '@pm/contracts';
 import {
   decide,
   disciplineKey,
@@ -226,9 +226,88 @@ export function raisableDisciplines(
     a.disciplines === 'all' ? [] : (a.disciplines ?? []),
   );
   const anyDiscipline = raises(ANOTHER_DISCIPLINE);
-  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
+  // A limit may name a trade the appointments do not, beside another that takes any: it stays.
+  const own = listed.filter(raises);
+  const codes = anyDiscipline ? [...projectCodes, ...own] : own;
   return {
     disciplines: distinctDisciplines(codes.map(disciplineKey).filter(isSendable)).sort(),
     anyDiscipline,
   };
+}
+
+/** A material submittal, with what a right over it is decided on. */
+export interface NamedSubmittal {
+  readonly id: string;
+  readonly ref: string | null;
+  readonly ownerOrgId: string;
+  readonly createdBy: string;
+  readonly disciplineCode: string | null;
+  readonly locationPath: string | null;
+}
+
+export interface ApprovedMaterial extends NamedSubmittal {
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly revisionNo: number;
+}
+
+/**
+ * The submittal as a right over it is asked. A company reads it through a grant, which row security
+ * has already asked about, so for reading the caller's organisation is an assigned one.
+ */
+function submittalResource(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): ResourceContext {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    id: one.id,
+    ownerOrgId: one.ownerOrgId,
+    assignedOrgId: principal.orgId,
+    createdBy: one.createdBy,
+    ...(one.disciplineCode === null ? {} : { discipline: one.disciplineCode }),
+    ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
+  };
+}
+
+/** Whether the submittal's own page opens for this person. */
+export function mayViewSubmittal(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): boolean {
+  const resource = submittalResource(principal, projectId, one);
+  return decide({ principal, permission: 'submittal:view', resource }).effect === 'allow';
+}
+
+/**
+ * The approved materials a person may pick, in the list and by id alike. Whoever may view the
+ * submittal may, and whoever holds the narrow right to pick one of their own company's. A person
+ * with neither right gets `undefined`; limits of discipline and place narrow both.
+ */
+export function offeredMaterials(
+  principal: Principal,
+  projectId: string,
+  materials: readonly ApprovedMaterial[],
+): InspectionChoices['materialSubmittals'] {
+  const allows = (permission: Permission, resource: ResourceContext): boolean =>
+    decide({ principal, permission, resource }).effect === 'allow';
+  const mayPick = (resource: ResourceContext): boolean =>
+    allows('submittal:view', resource) ||
+    (resource.ownerOrgId === principal.orgId && allows('submittal:pick_approved', resource));
+  const anywhere = (['submittal:view', 'submittal:pick_approved'] as const).some((permission) =>
+    allows(permission, anywhereResource(principal, projectId, permission)),
+  );
+  if (!anywhere) return undefined;
+  return materials
+    .filter((one) => mayPick(submittalResource(principal, projectId, one)))
+    .map(({ id, ref, titleEn, titleAr, revisionNo }) => ({
+      id,
+      ref,
+      titleEn,
+      titleAr,
+      revisionNo,
+    }));
 }

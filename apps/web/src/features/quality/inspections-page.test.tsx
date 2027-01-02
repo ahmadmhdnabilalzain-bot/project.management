@@ -10,29 +10,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { CHOICES, inspection, SEEN_BY, summary } from '../../test/fake-inspections';
+import { CHOICES, inspection, SEEN_BY } from '../../test/fake-inspections';
+import { inspectionServer as server, sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
 const LIST = `/projects/${TEST_PROJECT.projectId}/quality`;
-
-function server(record: InspectionDetail, rows = [summary(record)], canCreate = true) {
-  const call = vi.fn((route: RouteContract, _options?: unknown) => {
-    const answers: Readonly<Record<string, unknown>> = {
-      listInspectionRequests: { items: rows, nextCursor: null },
-      getInspectionChoices: canCreate
-        ? CHOICES
-        : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
-      getInspectionRequest: record,
-    };
-    return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
-  });
-  return { client: { call } as unknown as ApiClient, call };
-}
-
-const sent = (call: ReturnType<typeof server>['call'], operation: string) =>
-  call.mock.calls
-    .filter(([route]) => route.operationId === operation)
-    .map(([, options]) => options);
 
 describe('the fake records', () => {
   it('are_what_the_contract_says', () => {
@@ -113,6 +95,9 @@ describe('the places a new request offers', () => {
 
     // The place the new trade does not take is gone, and is no longer chosen.
     expect(places()).toHaveLength(2);
+    expect(dialog.getByLabelText('Place')).toHaveValue('');
+    // It is cleared, not merely out of the list: taking the first trade again brings nothing back.
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'CIVIL');
     expect(dialog.getByLabelText('Place')).toHaveValue('');
   });
 });

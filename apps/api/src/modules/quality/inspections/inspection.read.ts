@@ -4,14 +4,18 @@ import {
   type InspectionChoices,
   type InspectionDetail,
   type InspectionList,
+  type InspectionMaterial,
   type InspectionSummary,
 } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
+import type { Clock } from '../../../platform/events/clock.js';
 import { actionsFor, outcomesFor } from './inspection.actions.js';
 import {
   anywhereResource,
+  mayViewSubmittal,
+  offeredMaterials,
   type InspectionKind,
   may,
   disciplinesAt,
@@ -117,7 +121,25 @@ export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
     private readonly openStepOf: OpenStepOf,
+    private readonly clock: Clock,
   ) {}
+
+  private async delivery(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    requestId: string,
+  ): Promise<InspectionMaterial | null> {
+    const delivery = await this.repository.material(tx, requestId);
+    if (delivery === null) return null;
+    const id = delivery.materialSubmittalId;
+    const named = id === null ? null : await this.repository.namedSubmittal(tx, projectId, id);
+    const submittal =
+      named === null
+        ? null
+        : { ref: named.ref, mayOpen: mayViewSubmittal(principal, projectId, named) };
+    return { ...delivery, submittal };
+  }
 
   /** A request the caller may see at all, with how much of it; else `404`. */
   async visible(
@@ -198,8 +220,17 @@ export class InspectionReads {
       if (only === undefined) return [node];
       return only.length > 0 ? [{ ...node, only }] : [];
     });
+    const materials =
+      kind === 'material'
+        ? offeredMaterials(
+            principal,
+            projectId,
+            await this.repository.approvedMaterials(tx, projectId),
+          )?.slice(0, INSPECTION_LIMITS.choices)
+        : undefined;
     return {
       canCreate,
+      ...(materials === undefined ? {} : { materialSubmittals: materials }),
       ...offered,
       locations: locations.slice(0, INSPECTION_LIMITS.choices),
       workPackages: namable(nodes.workPackages)
@@ -249,7 +280,7 @@ export class InspectionReads {
     // The delivery is fixed once sent, so a redraft shows a reader nothing new.
     const material =
       request.kind === 'material' && readsDetail
-        ? await this.repository.material(tx, request.id)
+        ? await this.delivery(tx, principal, caller.projectId, request.id)
         : null;
     return {
       ...of(shown),
@@ -266,6 +297,7 @@ export class InspectionReads {
               startsAt: latest.startsAt,
               endsAt: latest.endsAt,
             },
+            now: this.clock.now(),
             may: allows,
           })
         : [],

@@ -1,3 +1,4 @@
+import { INSPECTION_PAGES } from '@pm/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import {
@@ -12,8 +13,8 @@ import { seatReader } from '../../platform/notifications/seat-reader.js';
 import { visibilityOf } from './inspection.access.js';
 
 const TYPES = {
-  work: { en: 'Work inspection', ar: 'معاينة أعمال', page: 'inspections' },
-  material: { en: 'Material inspection', ar: 'معاينة مواد', page: 'material-inspections' },
+  work: { en: 'Work inspection', ar: 'معاينة أعمال' },
+  material: { en: 'Material inspection', ar: 'معاينة مواد' },
 } as const;
 
 /**
@@ -62,7 +63,7 @@ export function describeInspections(
             title: (locale === 'ar' ? (row.placeAr ?? row.place) : row.place) ?? row.request.ref,
             status: row.request.status,
             dueDate: null,
-            deepLink: `/projects/${projectId}/quality/${TYPES[row.request.kind].page}/${row.request.id}`,
+            deepLink: `/projects/${projectId}/quality/${INSPECTION_PAGES[row.request.kind]}/${row.request.id}`,
           };
           return [row.request.id, presentation] as const;
         });

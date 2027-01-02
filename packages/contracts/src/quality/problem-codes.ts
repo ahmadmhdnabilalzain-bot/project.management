@@ -62,6 +62,7 @@ export const QUALITY_PROBLEM_CODES = {
   geotaggedPhotoRequired: 'GEOTAGGED_PHOTO_REQUIRED',
   /** R-11. */
   mirMasMismatch: 'MIR_MAS_MISMATCH',
+  mirMasNotApproved: 'MIR_MAS_NOT_APPROVED',
   /** R-16. */
   ncrRcaIncomplete: 'NCR_RCA_INCOMPLETE',
   /** Close without a passed re-inspection. */

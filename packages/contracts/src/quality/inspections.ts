@@ -59,6 +59,9 @@ export const INSPECTION_RESULTS = [
 ] as const;
 export type InspectionOutcome = (typeof INSPECTION_RESULTS)[number];
 
+/** The page of a request of each kind: the web's route, and the link a notice carries. */
+export const INSPECTION_PAGES = { work: 'inspections', material: 'materials' } as const;
+
 export const INSPECTION_LIMITS = {
   choices: 1_000,
   text: 2_000,
@@ -168,6 +171,22 @@ export const inspectionChoicesSchema = z.object({
     }),
   ),
   workPackages: z.array(inspectionNodeSchema),
+  /**
+   * Material inspections only: the approved material submittals the caller may pick. Absent for a
+   * caller whose role may pick none, which is not the same as none being approved.
+   */
+  materialSubmittals: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        ref: z.string().nullable(),
+        titleEn: z.string().nullable(),
+        titleAr: z.string().nullable(),
+        /** The approved revision, the newest one decided. */
+        revisionNo: z.number().int().positive(),
+      }),
+    )
+    .optional(),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
 
