@@ -11,6 +11,7 @@ import { createSessionLossHandler } from '../features/auth/session';
 import { createStepUpRequests } from '../features/auth/step-up-requests';
 import { createI18n } from '../i18n';
 import type { Language } from '../i18n/resources';
+import sentences from '../locales/en/errors.json';
 import { disabledModulesQueryKey, sessionQueryKey } from '../api/query-keys';
 import { createFakeApi, testUser, type FakeServer } from './fake-api';
 
@@ -45,6 +46,8 @@ export async function renderApp(options: RenderAppOptions = {}) {
     storage: window.localStorage,
     browserLanguages: [language],
     root: document.documentElement,
+    // At once, so that no test depends on how fast a file is read.
+    loadSentences: () => Promise.resolve(sentences),
   });
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   // Resolve the matched route and its lazy chunk first, so tests never race the pending skeleton.

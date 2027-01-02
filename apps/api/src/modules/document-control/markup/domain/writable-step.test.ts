@@ -17,6 +17,7 @@ const step: ReviewStepRecord = {
   decidedAt: null,
   rowVersion: 1,
   candidateUserIds: ['resident'],
+  decidedById: null,
   submitterId: 'engineer',
   submitterIds: ['engineer'],
   outcomePermissions: new Map(),
