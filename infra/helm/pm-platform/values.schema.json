@@ -402,6 +402,34 @@
         }
       }
     },
+    "identityAdmin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "url", "clientId", "clientSecretRef"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "url": { "type": "string", "pattern": "^(https://[^\\s/]+(/[^\\s]*)?)?$" },
+        "clientId": { "$ref": "#/$defs/nonEmpty" },
+        "clientSecretRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key"],
+          "properties": {
+            "name": { "type": "string" },
+            "key": { "$ref": "#/$defs/secretKey" }
+          }
+        }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "properties": {
+          "clientSecretRef": {
+            "required": ["name"],
+            "properties": { "name": { "$ref": "#/$defs/k8sName" } }
+          }
+        }
+      }
+    },
     "session": {
       "type": "object",
       "additionalProperties": false,

@@ -24,7 +24,10 @@ import { TenancyModule } from './tenancy.module.js';
     { provide: PersonDataKeys, useValue: createStub<PersonDataKeys>({}) },
     { provide: AuditWriter, useValue: createStub<AuditWriter>({}) },
     { provide: CursorSigner, useValue: createStub<CursorSigner>({}) },
-    { provide: APP_CONFIG, useValue: createStub<AppConfig>({}) },
+    {
+      provide: APP_CONFIG,
+      useValue: createStub<AppConfig>({ isSecondFactorResetEnabled: false }),
+    },
   ],
   exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, CursorSigner, APP_CONFIG],
 })
