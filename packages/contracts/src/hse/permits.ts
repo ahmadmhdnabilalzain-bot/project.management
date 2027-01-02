@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { inspectionNodeSchema } from '../quality/inspections.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import { visibleTextSchema } from '../visible-text.js';
 import {
+  PERMIT_ACTIONS,
   HSE_LIMIT_KEYS,
   PTW_CHECK_DETAILS,
   PTW_CHECK_KEYS,
@@ -17,7 +19,7 @@ import {
  * Permits to work (design `docs/design/04-hse-core.md` §3.1 and §6.3). Issue and authorise are
  * decisions of the approval engine (`POST /workflow/steps/{stepId}/decisions`).
  */
-export const PTW_LIMITS = { text: 2_000, team: 50, page: 100 } as const;
+export const PTW_LIMITS = { text: 2_000, team: 50, page: 100, choices: 500 } as const;
 
 const words = visibleTextSchema(PTW_LIMITS.text);
 const lang = z.enum(['en', 'ar']);
@@ -169,6 +171,8 @@ export const permitDetailSchema = permitSummarySchema.extend({
   limited: z.boolean(),
   /** Whether an authoriser decides after the issuer. */
   twoRole: z.boolean(),
+  /** What the caller may do now. Issue and authorise are `openStep`. */
+  actions: z.array(z.enum(PERMIT_ACTIONS)),
   description: z.string().nullable(),
   lang: lang.nullable(),
   holderUserId: z.uuid().nullable(),
@@ -231,6 +235,24 @@ export const permitDetailSchema = permitSummarySchema.extend({
 });
 export type PermitDetail = z.infer<typeof permitDetailSchema>;
 
+/** What a new request may name. */
+export const permitChoicesSchema = z.object({
+  /** `false`: the caller does not raise permits, and the lists are empty. */
+  canCreate: z.boolean(),
+  locations: z.array(inspectionNodeSchema),
+  workPackages: z.array(inspectionNodeSchema),
+  /** Who can be named on a team: the caller's own people, and nobody else's. */
+  people: z.array(
+    z.object({
+      userId: z.uuid().nullable(),
+      workerId: z.uuid().nullable(),
+      name: z.string(),
+      employerOrgId: z.uuid(),
+    }),
+  ),
+});
+export type PermitChoices = z.infer<typeof permitChoicesSchema>;
+
 const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
@@ -260,6 +282,19 @@ export const listPermitsRoute = defineRoute({
   responses: {
     200: { description: 'The permits', schema: permitListSchema },
     400: problem('Invalid query'),
+    403: problem('Not allowed'),
+    404: problem('No such project for this caller'),
+  },
+});
+
+export const permitChoicesRoute = defineRoute({
+  operationId: 'getPermitChoices',
+  method: 'get',
+  path: `${PROJECT}/permit-choices`,
+  summary: 'Whether the caller may ask for a permit, and the places and work packages to name.',
+  tags,
+  responses: {
+    200: { description: 'The choices', schema: permitChoicesSchema },
     403: problem('Not allowed'),
     404: problem('No such project for this caller'),
   },
@@ -404,6 +439,7 @@ export const putOwnHseLimitsRoute = defineRoute({
 
 export const PERMIT_ROUTES = [
   listPermitsRoute,
+  permitChoicesRoute,
   getPermitRoute,
   createPermitRoute,
   editPermitRoute,

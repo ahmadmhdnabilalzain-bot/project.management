@@ -1,5 +1,13 @@
 /** Reading incidents: one file decides who sees which, and nothing private passes through it. */
-import type { IncidentDetail, IncidentList, IncidentStatus, IncidentSummary } from '@pm/contracts';
+import type {
+  IncidentDetail,
+  IncidentList,
+  IncidentStatus,
+  IncidentSummary,
+  InspectionNode,
+} from '@pm/contracts';
+import { projectNodes } from '../../../platform/database/project-nodes.js';
+import type { CompanyName } from '../hse.places.repository.js';
 import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
@@ -17,7 +25,26 @@ const ANOTHER_COMPANY = '00000000-0000-0000-0000-000000000000';
 const reportedIt = (principal: Principal, incident: IncidentRow): boolean =>
   incident.ownerOrgId === principal.orgId;
 
-const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary => ({
+/** The name read for a company; every id passed in came from a row that references one. */
+const nameIn = (names: ReadonlyMap<string, CompanyName>, organisationId: string): CompanyName => {
+  const name = names.get(organisationId);
+  if (name === undefined) throw new Error(`No name for organisation ${organisationId}`);
+  return name;
+};
+
+/** What an answer names besides the record: the companies and the places. */
+interface Named {
+  readonly companies: ReadonlyMap<string, CompanyName>;
+  readonly places: ReadonlyMap<string, InspectionNode>;
+}
+
+const placeIn = ({ places }: Named, locationNodeId: string): InspectionNode => {
+  const place = places.get(locationNodeId);
+  if (place === undefined) throw new Error(`No location node ${locationNodeId}`);
+  return place;
+};
+
+const summaryOf = (principal: Principal, incident: IncidentRow, named: Named): IncidentSummary => ({
   id: incident.id,
   ref: incident.ref,
   status: incident.status as IncidentSummary['status'],
@@ -27,6 +54,8 @@ const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary
   occurredAt: incident.occurredAt.toISOString(),
   locationNodeId: incident.locationNodeId,
   ownerOrgId: incident.ownerOrgId,
+  ownerName: nameIn(named.companies, incident.ownerOrgId),
+  location: placeIn(named, incident.locationNodeId),
   workStopped: incident.workStopped,
   personsInjured: reportedIt(principal, incident) ? incident.personsInjured : null,
   hasCost: incident.hasCost,
@@ -71,8 +100,13 @@ export class IncidentReads {
       limit + 1,
     );
     const page = rows.slice(0, limit);
+    const named = await this.named(
+      tx,
+      projectId,
+      page.map((row) => row.ownerOrgId),
+    );
     return {
-      items: page.map((row) => summaryOf(principal, row)),
+      items: page.map((row) => summaryOf(principal, row, named)),
       next: rows.length > limit ? (page.at(-1)?.position ?? null) : null,
     };
   }
@@ -93,6 +127,18 @@ export class IncidentReads {
     const incident = await this.repository.find(tx, id);
     if (incident?.projectId !== projectId) throw hseNotFound();
     return this.full(tx, principal, incident);
+  }
+
+  private async named(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationIds: readonly string[],
+  ): Promise<Named> {
+    const { locations } = await projectNodes(tx, projectId);
+    return {
+      companies: await this.repository.companyNames(tx, organisationIds),
+      places: new Map(locations.map(({ node }) => [node.id, node])),
+    };
   }
 
   private async reach(tx: TenantTransaction, principal: Principal, projectId: string) {
@@ -124,8 +170,12 @@ export class IncidentReads {
       own || handles(principal, incident, 'incident:investigate')
         ? every
         : every.filter((one) => one.employerOrgId === principal.orgId);
+    const named = await this.named(tx, incident.projectId, [
+      incident.ownerOrgId,
+      ...cases.map((one) => one.employerOrgId),
+    ]);
     return {
-      ...summaryOf(principal, incident),
+      ...summaryOf(principal, incident, named),
       wbsNodeId: incident.wbsNodeId,
       summary: own ? incident.summary : null,
       reportedOnBehalfOf: own ? incident.reportedOnBehalfOf : null,
@@ -136,6 +186,7 @@ export class IncidentReads {
         id: one.id,
         caseNo: one.caseNo,
         employerOrgId: one.employerOrgId,
+        employerName: nameIn(named.companies, one.employerOrgId),
         tradeId: one.tradeId,
         injuryClass: one.injuryClass as IncidentDetail['cases'][number]['injuryClass'],
         lostDays: one.lostDays,

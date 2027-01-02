@@ -1,0 +1,98 @@
+{
+  "title": "الحوادث",
+  "description": "بلّغ عمّا حدث، وتابعه حتى إغلاقه.",
+  "reportOnly": "بلّغ عمّا حدث. دورك لا يطّلع على سجل الحوادث.",
+  "new": "الإبلاغ عن حادث",
+  "sent": "أُرسل بلاغك بالرقم {{ref}}.",
+  "list": {
+    "status": "الحالة",
+    "allStatuses": "كل الحالات",
+    "emptyTitle": "لا توجد حوادث",
+    "emptyBody": "يظهر الحادث هنا بعد الإبلاغ عنه.",
+    "noMatch": "لا يوجد حادث بهذه الحالة",
+    "more": "عرض المزيد",
+    "loadFailed": "تعذّر تحميل الحوادث",
+    "workStopped": "العمل متوقف"
+  },
+  "one": {
+    "loadFailed": "تعذّر تحميل الحادث",
+    "occurred": "وقت الحدوث",
+    "place": "المكان",
+    "reporter": "الجهة المبلِّغة",
+    "class": "التصنيف",
+    "notClassified": "لم يُصنَّف بعد",
+    "work": "العمل",
+    "workResumed": "توقف العمل ثم استُؤنف",
+    "workNotStopped": "لم يتوقف العمل",
+    "shared": "ما تقرؤه كل الشركات",
+    "summary": "ما حدث",
+    "sharedView": "ترى شركتك الوصف المشترك لهذا الحادث.",
+    "injured": "المصابون",
+    "case": "الشخص {{number}}، يعمل لدى"
+  },
+  "form": {
+    "title": "الإبلاغ عن حادث",
+    "siteClock": "الأوقات بتوقيت الموقع في الإمارات.",
+    "cancel": "إلغاء",
+    "send": "إرسال البلاغ",
+    "choose": "اختر",
+    "none": "غير محدد",
+    "required": "هذا الحقل مطلوب",
+    "kind": "نوع الحدث",
+    "day": "اليوم",
+    "time": "الوقت",
+    "place": "المكان",
+    "workPackage": "حزمة العمل (اختياري)",
+    "summary": "ما حدث",
+    "summaryHint": "لا يقرأ هذا إلا شركتك. لا تكتب أرقام هوية.",
+    "shared": "ما تقرؤه الشركات الأخرى",
+    "sharedHint": "تقرؤه الشركات الأخرى في المشروع، ومنها العميل. لا تكتب أسماء.",
+    "injured": "المصابون",
+    "injuredHint": "سطر لكل شخص، بجهة عمله فقط. لا تُكتب الأسماء هنا.",
+    "employer": "جهة عمل المصاب {{number}}",
+    "remove": "حذف",
+    "removeInjured": "حذف المصاب {{number}}",
+    "addInjured": "إضافة مصاب",
+    "severity": "ما أسوأ ما كان يمكن أن يحدث (اختياري)",
+    "behalf": "البلاغ نيابة عن أي فريق (اختياري)",
+    "workStopped": "توقف العمل بسببه",
+    "failed": "لم يُرسل البلاغ",
+    "failedBody": "اقرأ السبب أدناه وصحّحه ثم حاول مرة أخرى."
+  },
+  "problem": {
+    "PERSONAL_IDENTIFIER_IN_TEXT": "احذف رقم الهوية أو جواز السفر من النص ثم أعد الإرسال.",
+    "INCIDENT_OCCURRED_IN_FUTURE": "اليوم والوقت في المستقبل. صحّحهما."
+  },
+  "kind": {
+    "injury": "إصابة",
+    "near_miss": "حادث وشيك",
+    "property_damage": "ضرر في الممتلكات",
+    "fire_or_explosion": "حريق أو انفجار",
+    "environmental": "بيئي",
+    "other": "أخرى"
+  },
+  "severity": {
+    "minor": "بسيط",
+    "major": "كبير",
+    "critical": "حرج"
+  },
+  "class": {
+    "near_miss": "حادث وشيك",
+    "dangerous_occurrence": "واقعة خطرة",
+    "property_damage": "ضرر في الممتلكات",
+    "environmental": "بيئي",
+    "first_aid": "إسعافات أولية",
+    "medical_treatment": "علاج طبي",
+    "restricted_work": "عمل مقيّد",
+    "lost_time": "ضياع وقت عمل",
+    "fatality": "وفاة"
+  },
+  "state": {
+    "reported": "مُبلَّغ عنه",
+    "classified": "مُصنَّف",
+    "investigating": "قيد التحقيق",
+    "actions_open": "إجراءات مفتوحة",
+    "closed": "مغلق",
+    "void": "ملغى"
+  }
+}

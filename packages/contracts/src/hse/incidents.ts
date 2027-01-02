@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import { inspectionNodeSchema } from '../quality/inspections.js';
 import { visibleTextSchema } from '../visible-text.js';
 import {
   INCIDENT_CLASSES,
@@ -18,6 +19,7 @@ import {
 
 const instant = z.iso.datetime();
 const lang = z.enum(['en', 'ar']);
+const companyName = z.object({ en: z.string(), ar: z.string().nullable() });
 
 export const reportIncidentSchema = z.strictObject({
   reportedKind: z.enum(REPORTED_KINDS),
@@ -50,7 +52,10 @@ export const incidentSummarySchema = z.object({
   reportedKind: z.enum(REPORTED_KINDS),
   occurredAt: instant,
   locationNodeId: z.uuid(),
+  /** The place with its ancestors, as a screen names it. */
+  location: inspectionNodeSchema,
   ownerOrgId: z.uuid(),
+  ownerName: companyName,
   workStopped: z.boolean(),
   /** `null` to another company than the reporting one. */
   personsInjured: z.number().int().nullable(),
@@ -82,6 +87,7 @@ export const incidentDetailSchema = incidentSummarySchema.extend({
       id: z.uuid(),
       caseNo: z.number().int(),
       employerOrgId: z.uuid(),
+      employerName: companyName,
       tradeId: z.uuid().nullable(),
       injuryClass: z.enum(INJURY_CLASSES).nullable(),
       lostDays: z.number().int(),
@@ -102,6 +108,15 @@ export const listIncidentsQuerySchema = z.strictObject({
   cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
 });
 export type ListIncidentsQuery = z.infer<typeof listIncidentsQuerySchema>;
+
+/** What a new report may name. */
+export const incidentChoicesSchema = z.object({
+  locations: z.array(inspectionNodeSchema),
+  workPackages: z.array(inspectionNodeSchema),
+  /** The companies on the project, as the employer of an injured person. */
+  companies: z.array(z.object({ organisationId: z.uuid(), name: companyName })),
+});
+export type IncidentChoices = z.infer<typeof incidentChoicesSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -155,4 +170,22 @@ export const reportIncidentRoute = defineRoute({
   },
 });
 
-export const INCIDENT_ROUTES = [listIncidentsRoute, getIncidentRoute, reportIncidentRoute] as const;
+export const incidentChoicesRoute = defineRoute({
+  operationId: 'getIncidentChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/incident-choices',
+  summary: 'The places, work packages and companies a new report may name, for who may report.',
+  tags,
+  responses: {
+    200: { description: 'The choices', schema: incidentChoicesSchema },
+    403: problem('Not allowed'),
+    404: problem('No such project for this caller'),
+  },
+});
+
+export const INCIDENT_ROUTES = [
+  listIncidentsRoute,
+  getIncidentRoute,
+  reportIncidentRoute,
+  incidentChoicesRoute,
+] as const;

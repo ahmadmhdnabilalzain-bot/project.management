@@ -1,4 +1,5 @@
 import { getRequestPrincipal, type ResourceResolver } from '../../platform/authz/index.js';
+import { ownRoster } from './roster.access.js';
 
 /**
  * The resource of every roster route: the project, with the caller's own organisation as the
@@ -10,5 +11,5 @@ export const rosterResource: ResourceResolver = (request) => {
   if (principal === undefined || projectId === undefined) {
     return undefined;
   }
-  return { tenantId: principal.tenantId, projectId, ownerOrgId: principal.orgId };
+  return ownRoster(principal, projectId);
 };

@@ -18,7 +18,8 @@ import {
   visibilityOf,
 } from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
-import { companyNames, lookup, projectNodes } from './inspection.names.js';
+import { projectNodes } from '../../../platform/database/project-nodes.js';
+import { companyNames, lookup } from './inspection.names.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
 
 export interface Caller {

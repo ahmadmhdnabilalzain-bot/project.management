@@ -14,6 +14,7 @@ import {
   liftPermitSuspensionRoute,
   listPermitsQuerySchema,
   listPermitsRoute,
+  permitChoicesRoute,
   permitReasonSchema,
   putPermitTeamRoute,
   putPermitTeamSchema,
@@ -29,6 +30,7 @@ import {
   type CreatePermit,
   type EditPermit,
   type ListPermitsQuery,
+  type PermitChoices,
   type PermitDetail,
   type PermitList,
   type PermitReason,
@@ -41,11 +43,13 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
+import { systemClock } from '../../../platform/events/clock.js';
 import { Database } from '../../../platform/database/database.js';
 import { instantList, listScope } from '../../../platform/http/cursor/instant-position.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
+import { permitChoices } from './permit.choices.js';
 import { PermitCommands } from './permit.commands.js';
 import { PermitLifecycle } from './permit.lifecycle.service.js';
 import { PermitRenewal } from './permit.renewal.service.js';
@@ -89,6 +93,16 @@ export class PermitController {
       items: page.items,
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, bound, page.next),
     };
+  }
+
+  @Route(permitChoicesRoute)
+  @RequirePermission('ptw:view', anywhereRoute('ptw:view'))
+  async choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<PermitChoices> {
+    const { caller, scope } = this.requests.callerOf(request, projectId);
+    return this.database.withScope(scope, (tx) => permitChoices(tx, caller, systemClock.now()));
   }
 
   @Route(getPermitRoute)

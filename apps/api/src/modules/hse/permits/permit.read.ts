@@ -16,6 +16,7 @@ import { may } from '../hse.access.js';
 import type { Caller } from '../hse.commands.js';
 import type { CompanyName } from '../hse.places.repository.js';
 import { canSee } from './permit.access.js';
+import { permitActions } from './permit.actions.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import { permitNotFound } from './permit.errors.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
@@ -166,9 +167,25 @@ export class PermitReads {
     const names = await repository.companyNames(tx, [permit.ownerOrgId]);
     const summary = summaryOf(permit, now, { viewer: principal, names });
     const { twoRole } = PTW_TYPES[permit.typeKey as PtwTypeKey];
-    if (!seesWhole(principal, permit.ownerOrgId)) return { ...summary, ...WITHHELD, twoRole };
+    const status = statusOf(permit, now);
+    const over = isOver(status);
+    const conflicts = over ? [] : await evaluation.conflicts(tx, permit, now);
+    // Asked before anything is withheld: another contractor may still stop the work.
+    const actions = permitActions(caller, {
+      permit,
+      status,
+      now,
+      stopper:
+        permit.suspendedOrgId === null
+          ? []
+          : await repository.appointments(tx, permit.projectId, permit.suspendedOrgId),
+      renewalDays: (await repository.renewals(tx, id)).map((one) => one.renewalDate),
+      hasOpenConflict: conflicts.some((one) => !one.acknowledged),
+    });
+    if (!seesWhole(principal, permit.ownerOrgId)) {
+      return { ...summary, ...WITHHELD, twoRole, actions };
+    }
     const own = permit.ownerOrgId === principal.orgId;
-    const over = isOver(statusOf(permit, now));
     const team = own ? await repository.team(tx, id) : null;
     const openStep =
       permit.workflowInstanceId === null || over
@@ -195,14 +212,12 @@ export class PermitReads {
         passed: check.passed,
         detail: check.detail as PermitDetail['checks'][number]['detail'],
       })),
-      conflicts: over
-        ? []
-        : (await evaluation.conflicts(tx, permit, now)).map((one) => ({
-            permitId: one.permit.id,
-            ref: one.permit.ref,
-            type: one.permit.typeKey as PtwTypeKey,
-            acknowledged: one.acknowledged,
-          })),
+      conflicts: conflicts.map((one) => ({
+        permitId: one.permit.id,
+        ref: one.permit.ref,
+        type: one.permit.typeKey as PtwTypeKey,
+        acknowledged: one.acknowledged,
+      })),
       history: (await repository.history(tx, id)).map((line) => ({
         from: line.fromStatus as PtwStatus | null,
         to: line.toStatus as PtwStatus,
@@ -210,6 +225,7 @@ export class PermitReads {
         cause: line.cause as 'user' | 'expiry',
       })),
       twoRole,
+      actions,
       suspendedReason: permit.suspendedReason,
       renewalRequest: over ? null : renewalRequestOf(permit),
       rejectedReason: permit.rejectedReason,
