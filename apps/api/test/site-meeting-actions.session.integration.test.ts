@@ -94,7 +94,7 @@ describe('an action of a meeting', () => {
   it('goes_to_the_company_asked_and_comes_back_to_the_company_that_checks', async () => {
     const { action } = await asked('CYC');
     expect((await seen(contractor, action.id)).actions).toEqual(['reportDone']);
-    expect((await seen(consultant, action.id)).actions).toEqual(['accept']);
+    expect((await seen(consultant, action.id)).actions).toEqual(['accept', 'check']);
     expect((await seen(client, action.id)).actions).toEqual([]);
     expect(await kindsFor(contractor, action.id)).toEqual(['actionDo']);
     expect(await kindsFor(consultant, action.id)).toEqual([]);
@@ -179,7 +179,7 @@ describe('an action of a meeting', () => {
     }
     expect(await kindsFor(consultant, action.id)).toEqual(['actionCheck']);
     const flagged = await taken(consultant, action.id, 'flag', { note: 'Not on site' });
-    expect(flagged).toMatchObject({ flagged: true, status: 'open', actions: ['accept'] });
+    expect(flagged).toMatchObject({ flagged: true, status: 'open', actions: ['accept', 'check'] });
     const again = await step(consultant, action.id, 'flag', {});
     expect(again.statusCode, again.body).toBe(422);
   });

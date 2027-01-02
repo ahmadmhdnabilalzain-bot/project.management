@@ -4,12 +4,15 @@ import {
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
   projectSeatRemovedByHostV1,
+  secondFactorRemovedV1,
   companyInvitationRenewedV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
   workflowStepOpenedV1,
   meetingActionFlaggedV1,
+  meetingActionCancelledV1,
+  meetingActionChangedV1,
   meetingActionSentBackV1,
   meetingChangedV1,
   rfiChangedV1,
@@ -50,9 +53,12 @@ describe('registeredConsumers', () => {
       meetingChangedV1.type,
       meetingActionFlaggedV1.type,
       meetingActionSentBackV1.type,
+      meetingActionChangedV1.type,
+      meetingActionCancelledV1.type,
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
+      secondFactorRemovedV1.type,
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
@@ -113,6 +119,19 @@ describe('registeredConsumers', () => {
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
     expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
+  });
+
+  it('shares submitted forms with a company that joins, unless the forms are off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'forms.share-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'forms')).toBeUndefined();
   });
 
   it('fits the smallest pool a deployment uses', () => {

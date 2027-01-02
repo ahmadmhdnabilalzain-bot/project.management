@@ -15,6 +15,8 @@ import { documentRenderRequestedV1 } from './documents/document-render-requested
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
 import { documentOcrRequestedV1 } from './documents/document-ocr-requested.v1.js';
 import { documentTextRequestedV1 } from './documents/document-text-requested.v1.js';
+import { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+import { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -30,6 +32,8 @@ import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.j
 import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+import { meetingActionChangedV1 } from './site/meeting-action-changed.v1.js';
+import { meetingActionCancelledV1 } from './site/meeting-action-cancelled.v1.js';
 import { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 import {
   progressAlertClearedV1,
@@ -74,6 +78,8 @@ export {
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,
 } from './progress/progress-alert.v1.js';
+export { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+export { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
 export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
@@ -98,6 +104,8 @@ export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-r
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+export { meetingActionChangedV1 } from './site/meeting-action-changed.v1.js';
+export { meetingActionCancelledV1 } from './site/meeting-action-cancelled.v1.js';
 export { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
 export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
@@ -147,8 +155,12 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentSendRequestedV1,
   documentTextRequestedV1,
   documentOcrRequestedV1,
+  secondFactorResetRequestedV1,
+  secondFactorRemovedV1,
   participantActivatedV1,
   meetingActionFlaggedV1,
+  meetingActionChangedV1,
+  meetingActionCancelledV1,
   meetingActionSentBackV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,

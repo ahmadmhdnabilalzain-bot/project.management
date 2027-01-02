@@ -1,5 +1,22 @@
-import { and, asc, desc, eq, getTableColumns, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import {
+  and,
+  type AnyColumn,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
+import {
+  actionChecks,
   meetingActionEvents,
   meetingActions,
   meetings,
@@ -13,9 +30,18 @@ import type { ActionRow } from '../minutes/minutes.repository.js';
 
 export type ActionEventRow = typeof meetingActionEvents.$inferSelect;
 
-export interface ActionPage {
+export type ActionCheckRow = typeof actionChecks.$inferSelect;
+
+export interface ActionFilters {
   readonly seriesId?: string | undefined;
   readonly open?: boolean | undefined;
+  readonly flagged?: boolean | undefined;
+  readonly checkDueBefore?: string | undefined;
+  readonly checkerUserId?: string | undefined;
+  readonly side?: 'do' | 'check' | undefined;
+}
+
+export interface ActionPage extends ActionFilters {
   readonly after?: { readonly dueOn: string; readonly id: string } | undefined;
   readonly limit: number;
 }
@@ -31,6 +57,39 @@ const grantedTo = (orgId: string) =>
     eq(recordPartyGrant.recordId, meetingActions.id),
     eq(recordPartyGrant.orgId, orgId),
   );
+
+/** Whether the person still has a seat of the company on the project of the action. */
+export const isSeated = (orgId: string, userId: AnyColumn): SQL => sql`exists (
+  select 1 from ${projectMembers}
+  join ${participants} on ${participants.id} = ${projectMembers.participantId}
+  where ${projectMembers.projectId} = ${meetingActions.projectId}
+    and ${projectMembers.userId} = ${userId}
+    and ${participants.organisationId} = ${orgId}
+    and ${projectMembers.deletedAt} is null
+    and ${participants.deletedAt} is null
+)`;
+
+/** Neither accepted nor cancelled: somebody still has something to do. */
+const isOpen = notInArray(meetingActions.status, ['accepted', 'cancelled']);
+const isFlagged = and(isNotNull(meetingActions.flaggedAt), isOpen);
+
+/** One condition for each filter of the list; an absent filter adds none. */
+function filtersOf(orgId: string, filters: ActionFilters): (SQL | undefined)[] {
+  const { seriesId, open, flagged, checkDueBefore, checkerUserId, side } = filters;
+  const sideColumn = side === 'do' ? meetingActions.assigneeOrgId : meetingActions.checkOrgId;
+  return [
+    seriesId === undefined ? undefined : eq(meetingActions.seriesId, seriesId),
+    open === true ? isOpen : undefined,
+    flagged === undefined
+      ? undefined
+      : flagged
+        ? isFlagged
+        : or(isNull(meetingActions.flaggedAt), eq(meetingActions.status, 'accepted')),
+    checkDueBefore === undefined ? undefined : lt(meetingActions.checkOn, checkDueBefore),
+    checkerUserId === undefined ? undefined : eq(meetingActions.checkerUserId, checkerUserId),
+    side === undefined ? undefined : eq(sideColumn, orgId),
+  ];
+}
 
 /** Runs inside a `withScope` transaction. */
 export class ActionsRepository {
@@ -52,7 +111,7 @@ export class ActionsRepository {
     tx: TenantTransaction,
     projectId: string,
     orgId: string,
-    { seriesId, open, after, limit }: ActionPage,
+    { after, limit, ...filters }: ActionPage,
   ): Promise<readonly ActionRow[]> {
     return tx
       .select(getTableColumns(meetingActions))
@@ -61,8 +120,7 @@ export class ActionsRepository {
       .where(
         and(
           eq(meetingActions.projectId, projectId),
-          seriesId === undefined ? undefined : eq(meetingActions.seriesId, seriesId),
-          open === true ? ne(meetingActions.status, 'accepted') : undefined,
+          ...filtersOf(orgId, filters),
           after === undefined
             ? undefined
             : sql`(${meetingActions.dueOn}, ${meetingActions.id}) > (${after.dueOn}::date, ${after.id}::uuid)`,
@@ -86,7 +144,7 @@ export class ActionsRepository {
       .where(
         and(
           eq(meetingActions.seriesId, meeting.seriesId),
-          ne(meetingActions.status, 'accepted'),
+          isOpen,
           lt(meetings.scheduledAt, meeting.scheduledAt),
         ),
       )
@@ -104,12 +162,49 @@ export class ActionsRepository {
   async update(
     tx: TenantTransaction,
     actionId: string,
-    values: { readonly status?: string; readonly flaggedAt?: Date | null },
+    values: Partial<
+      Pick<
+        typeof meetingActions.$inferInsert,
+        | 'status'
+        | 'flaggedAt'
+        | 'checkOn'
+        | 'lineCheckOn'
+        | 'textEn'
+        | 'textAr'
+        | 'dueOn'
+        | 'assigneeUserId'
+        | 'assigneeName'
+        | 'checkerUserId'
+        | 'hasCost'
+      >
+    >,
   ): Promise<void> {
     await tx
       .update(meetingActions)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(meetingActions.id, actionId));
+  }
+
+  /** Locked: the actions a meeting has made, before its minutes say what becomes of them. */
+  async liveOfMeeting(tx: TenantTransaction, meetingId: string): Promise<readonly ActionRow[]> {
+    return tx
+      .select()
+      .from(meetingActions)
+      .where(and(eq(meetingActions.meetingId, meetingId), ne(meetingActions.status, 'cancelled')))
+      .orderBy(asc(meetingActions.id))
+      .for('update');
+  }
+
+  async checks(tx: TenantTransaction, actionId: string): Promise<readonly ActionCheckRow[]> {
+    return tx
+      .select()
+      .from(actionChecks)
+      .where(eq(actionChecks.actionId, actionId))
+      .orderBy(asc(actionChecks.at), asc(actionChecks.id));
+  }
+
+  async addCheck(tx: TenantTransaction, values: typeof actionChecks.$inferInsert) {
+    await tx.insert(actionChecks).values(values);
   }
 
   /** Who said it was done, while it waits for the check. */

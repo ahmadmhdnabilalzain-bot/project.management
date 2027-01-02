@@ -26,7 +26,7 @@ describe('the draft of the minutes', () => {
   it('is_written_by_the_company_that_runs_the_series_and_read_by_nobody_else', async () => {
     const held = await meeting('DRF');
     const page = await drafted(held.id, [note('Progress is on programme')]);
-    expect(page.actions).toEqual(['editDraft', 'issue']);
+    expect(page.actions).toEqual(['editDraft', 'assignNow', 'issue']);
     expect(page.draft?.items.map((item) => item.textEn)).toEqual(['Progress is on programme']);
 
     const theirs = parsed(await read(contractor, minutesUrl(held.id)));
@@ -201,7 +201,7 @@ describe('issuing the minutes', () => {
       version = meetingDetailSchema.parse(answer.json()).rowVersion;
     }
     const page = await drafted(coming.id, [note('Progress')]);
-    expect(page.actions).toEqual(['editDraft']);
+    expect(page.actions).toEqual(['editDraft', 'assignNow']);
     const early = await issue(consultant, coming.id, page.draft?.rowVersion ?? 0);
     expect(early.statusCode, early.body).toBe(422);
     expect(early.json()).toMatchObject({ code: 'MEETING_STATE_INVALID' });

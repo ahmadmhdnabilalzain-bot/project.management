@@ -14,6 +14,11 @@ import type {
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  DEVIATION_REGISTER,
+  type DeviationRaise,
+  type DeviationRegister,
+} from '../../src/modules/document-control/submittals/deviation-register.port.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -44,6 +49,15 @@ const cloud: MarkupDocument = {
     { page: 1, kind: 'cloud', geometry: { rect: [1000, 2000, 5000, 4000] } },
     { page: 1, kind: 'text', geometry: { rect: [1000, 8000, 90000, 12000] }, text: WORDS },
   ],
+};
+
+/** The register of deviations does not exist yet: the test keeps what it is handed. */
+const raised: DeviationRaise[] = [];
+const register: DeviationRegister = {
+  raise: (_tx, deviation) => {
+    raised.push(deviation);
+    return Promise.resolve({ deviationId: 'DEV-1', created: true });
+  },
 };
 
 let fixture: GrantsFixture;
@@ -119,7 +133,9 @@ beforeAll(async () => {
       publishedBy: randomUUID(),
     }),
   );
-  app = await startAuthApp({}, undefined, fixture.database);
+  app = await startAuthApp({}, undefined, fixture.database, [], (builder) => {
+    builder.overrideProvider(DEVIATION_REGISTER).useValue(register);
+  });
   for (const name of Object.keys(PEOPLE) as Person[]) {
     await seat(name);
     const browser = new Browser(app);
@@ -809,5 +825,68 @@ describe('markup of a review, in real sessions', () => {
     // What they drew is sealed with the step, so no mark is lost.
     await decide('resident', s.id, { outcome: 'approved' });
     expect((await layersOf('resident', s.layers)).data).toMatchObject([{ state: 'sealed' }]);
+  });
+});
+
+describe('a departure from the specification, flagged in a comment', () => {
+  const flag = { severity: 'major', specSectionRef: '09 30 00' };
+  const flagged = { body: WORDS, lang: 'en', deviation: flag };
+
+  const atTheResident = async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    raised.length = 0;
+    return s;
+  };
+
+  it('reaches the register once, when the step is sealed, without any words', async () => {
+    const s = await atTheResident();
+    const draft = await ok<ReviewComment>(comment('resident', s.comments, flagged), 201);
+    expect(draft.deviation).toEqual(flag);
+    await ok(comment('resident', s.comments), 201);
+    expect(raised).toEqual([]);
+
+    await decide('resident', s.id, { outcome: 'revise_and_resubmit', comment: 'Resubmit.' });
+
+    expect(raised).toEqual([
+      { sourceKind: 'submittal_review', sourceRecordId: s.id, sourceRevisionNo: 1, ...flag },
+    ]);
+    const { data } = await commentsOf('engineer', s.comments);
+    expect(data.map((each) => each.deviation)).toEqual(expect.arrayContaining([flag, null]));
+    const { rows } = await run(
+      `select deviation_ref from review_comments
+        where submittal_revision_id = $1 and is_deviation`,
+      [s.revisionId],
+    );
+    expect(rows).toEqual([{ deviation_ref: 'DEV-1' }]);
+  });
+
+  it('is not taken on the contractor’s own check, which never reaches the other side', async () => {
+    const s = await submitted();
+
+    const added = await comment('checker', s.comments, flagged);
+    const plain = await ok<ReviewComment>(comment('checker', s.comments), 201);
+    const changed = await call('checker', 'PATCH', `${s.comments}/${plain.commentId}`, {
+      body: { deviation: flag },
+      version: plain.rowVersion ?? 0,
+    });
+
+    expect([added.statusCode, changed.statusCode]).toEqual([422, 422]);
+  });
+
+  it('is not raised once the reviewer has taken the flag back', async () => {
+    const s = await atTheResident();
+    const draft = await ok<ReviewComment>(comment('resident', s.comments, flagged), 201);
+    const changed = await ok<ReviewComment>(
+      call('resident', 'PATCH', `${s.comments}/${draft.commentId}`, {
+        body: { deviation: null },
+        version: draft.rowVersion ?? 0,
+      }),
+    );
+    expect(changed.deviation).toBeNull();
+
+    await decide('resident', s.id, { outcome: 'revise_and_resubmit', comment: 'Resubmit.' });
+
+    expect(raised).toEqual([]);
   });
 });

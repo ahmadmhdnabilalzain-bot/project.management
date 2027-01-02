@@ -18,6 +18,7 @@ import type { SubmittalSubmitService } from './submittal-submit.service.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { submittals } from './submittal.schema.js';
+import { SEEDED_UNCHECKED } from './precheck/checked-draft.js';
 
 export { DEMO_SUBMITTALS };
 
@@ -69,7 +70,8 @@ const SEEDING: SubmittalAccess = {
   mayDecide: () => true,
 };
 
-const FILES: Readonly<Record<SubmittalKind, readonly SubmittalFileRole[]>> = {
+/** The kinds the demo records use. */
+const FILES: Readonly<Partial<Record<SubmittalKind, readonly SubmittalFileRole[]>>> = {
   mas: ['datasheet', 'compliance_statement'],
   shop_drawing: ['primary'],
 };
@@ -136,7 +138,7 @@ async function seedOne(
   const { preparer } = context;
   let record = (await find(services, context, demo)) ?? (await raise(services, context, demo));
   if (record.state === 'draft') {
-    for (const role of FILES[demo.kind]) {
+    for (const role of FILES[demo.kind] ?? []) {
       if (record.files.some((file) => file.role === role)) continue;
       const attachmentId = await inScope(services, context, preparer, (tx) =>
         context.attachFile(tx, preparer, record.revisionId, demoSubmittalSheet(demo.key)),
@@ -156,7 +158,7 @@ async function seedOne(
         await actorOf(tx, context, preparer),
         context.projectId,
         SEEDING,
-        { id: record.id, expectedRowVersion: record.rowVersion },
+        { id: record.id, expectedRowVersion: record.rowVersion, checked: SEEDED_UNCHECKED },
       ),
     );
   }

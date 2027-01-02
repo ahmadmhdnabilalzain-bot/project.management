@@ -58,6 +58,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // Meetings are reached by record grants.
   'meeting_action.flagged.v1': 'GRT',
   'meeting_action.sent_back.v1': 'GRT',
+  'meeting_action.changed.v1': 'GRT',
+  'meeting_action.cancelled.v1': 'GRT',
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
   'meeting_series.invited.v1': 'GRT',
@@ -71,6 +73,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
   'company.invitation_renewed.v1': 'TEN',
+  'second_factor_reset.requested.v1': 'TEN',
+  'second_factor_reset.removed.v1': 'TEN',
   'drawing.revision_shared.v1': 'GRT',
   'document.drawing_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',

@@ -5,9 +5,12 @@ import { isOverdue } from './domain/action-state.js';
 export const companyOf = (names: CompanyNames, id: string) =>
   names.get(id) ?? { nameEn: '', nameAr: null };
 
+export type PersonNames = ReadonlyMap<string, string>;
+
 export const toAction = (
   found: ActionRow,
   names: CompanyNames,
+  people: PersonNames,
   today: string,
 ): MeetingActionResponse => {
   const status = found.status as MeetingActionStatus;
@@ -26,10 +29,14 @@ export const toAction = (
     checkOrganisationId: found.checkOrgId,
     checkOrganisationName: companyOf(names, found.checkOrgId),
     checkOn: found.checkOn,
+    checker:
+      found.checkerUserId === null
+        ? null
+        : { userId: found.checkerUserId, name: people.get(found.checkerUserId) ?? '' },
     hasCost: found.hasCost,
     status,
     overdue: isOverdue({ status, dueOn: found.dueOn, today }),
-    flagged: found.flaggedAt !== null,
+    flagged: found.flaggedAt !== null && status !== 'accepted',
     rowVersion: found.rowVersion,
   };
 };

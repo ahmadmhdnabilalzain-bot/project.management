@@ -4,7 +4,12 @@
  * person named, else to those who answer for the company's actions. A named person who has left the
  * project is replaced by these. The planner asks again what each may see.
  */
-import { meetingActionFlaggedV1, meetingActionSentBackV1 } from '@pm/contracts';
+import {
+  meetingActionCancelledV1,
+  meetingActionChangedV1,
+  meetingActionFlaggedV1,
+  meetingActionSentBackV1,
+} from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
@@ -123,6 +128,30 @@ export function meetingActionNotifications(
       },
       {
         stillTrue: (action) => action.status === 'sent_back',
+        otherwise: (principal, projectId) => mayAssignActions(principal, projectId),
+      },
+    ),
+    noticeType(
+      'site.meeting_action_changed',
+      meetingActionChangedV1,
+      {
+        en: 'The minutes changed an action assigned to you',
+        ar: 'غيّر المحضر إجراءً مسندًا إليكم',
+      },
+      {
+        stillTrue: (action) => action.status !== 'cancelled',
+        otherwise: (principal, projectId) => mayAssignActions(principal, projectId),
+      },
+    ),
+    noticeType(
+      'site.meeting_action_cancelled',
+      meetingActionCancelledV1,
+      {
+        en: 'The minutes cancelled an action assigned to you',
+        ar: 'ألغى المحضر إجراءً مسندًا إليكم',
+      },
+      {
+        stillTrue: (action) => action.status === 'cancelled',
         otherwise: (principal, projectId) => mayAssignActions(principal, projectId),
       },
     ),

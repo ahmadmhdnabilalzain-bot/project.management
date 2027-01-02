@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { MinuteItemInput } from '@pm/contracts';
-import { type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
+import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { siteDate } from '../weather/weather-days.js';
 import type { MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
@@ -11,52 +11,21 @@ import {
   READS_ISSUED_MINUTES,
 } from './domain/audience.js';
 import { type CheckedItem, checkForIssue } from './domain/issue-rules.js';
-import {
-  type Company,
-  companiesOf,
-  expectsCopy,
-  isReader,
-  splitByStanding,
-} from './domain/standing.js';
-import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
+import { type Company, expectsCopy, isReader, splitByStanding } from './domain/standing.js';
+import { reconcile } from './domain/live-actions.js';
+import { issueFacts } from './issue-facts.js';
+import { LiveActions } from './live-actions.js';
 import type { MinutesDependencies } from './minutes.service.js';
-
-const rolesHolding = (permission: Permission): string[] =>
-  ROLE_IDS.filter((role) => ROLE_GRANTS[role].permissions.includes(permission));
-
-const actionPrefix = (series: SeriesRow): string => `A${series.numberingPrefix.slice(1)}`;
-
-function actionRef(formatted: string, series: SeriesRow, chairCode: string): string {
-  const cut = formatted.lastIndexOf('-');
-  const project = formatted.slice(actionPrefix(series).length + 1, cut);
-  return `ACT-${project}-${chairCode}-${series.code}${formatted.slice(cut)}`;
-}
 
 /**
  * Freezes the version and its attendance, numbers each action and gives every item to the
  * companies that read it. The caller has locked the draft and checked who asks.
  */
 export class MinutesIssue {
-  constructor(private readonly deps: MinutesDependencies) {}
+  private readonly actions: LiveActions;
 
-  private async numberActions(
-    tx: TenantTransaction,
-    projectId: string,
-    issuer: string,
-    series: SeriesRow,
-    count: number,
-  ): Promise<string[]> {
-    if (count === 0) return [];
-    const chairCode = await this.deps.shortCodes.issue(tx, { projectId, organisationId: issuer });
-    const numbers: string[] = [];
-    for (let at = 0; at < count; at += 1) {
-      const number = await this.deps.numbering.allocateNumber(tx, {
-        projectId,
-        series: actionPrefix(series),
-      });
-      numbers.push(actionRef(number.formatted, series, chairCode));
-    }
-    return numbers;
+  constructor(private readonly deps: MinutesDependencies) {
+    this.actions = new LiveActions(deps);
   }
 
   async publish(
@@ -69,35 +38,11 @@ export class MinutesIssue {
     if (meeting.heldAt === null) throw new Error('A held meeting has a time.');
     const { projectId } = meeting;
     const issuer = principal.orgId;
-    const companies = companiesOf(await this.deps.minutes.places(tx, projectId));
-    const attendees = await this.deps.meetings.attendees(tx, meeting.id);
-    const came = attendees.filter(
-      ({ attendance }) => attendance !== null && !attendance.startsWith('absent'),
-    );
     const { timeZone } = await this.deps.settings.find(tx, projectId);
     const heldOn = siteDate(meeting.heldAt, timeZone);
-    const items = checkForIssue(draft, {
-      heldOn,
-      issuer,
-      companies,
-      carrier: await actingMainContractor(tx, projectId, issuer),
-      names: await this.deps.minutes.companyNames(tx, [...companies.keys()]),
-      canAct: await this.deps.minutes.companiesWithRole(
-        tx,
-        projectId,
-        rolesHolding('meeting_action:edit'),
-      ),
-      canCheck: await this.deps.minutes.companiesWithRole(
-        tx,
-        projectId,
-        rolesHolding('meeting_action:close'),
-      ),
-      attended: new Set(
-        came.flatMap(({ organisationId, userId }) =>
-          userId === null ? [] : [`${organisationId} ${userId}`],
-        ),
-      ),
-    });
+    const { facts, attendees } = await issueFacts(this.deps, tx, principal, meeting, heldOn);
+    const { companies } = facts;
+    const items = checkForIssue(draft, facts);
     const invited = [...new Set(attendees.map((attendee) => attendee.organisationId))].filter(
       (id) => {
         const company = companies.get(id);
@@ -111,9 +56,20 @@ export class MinutesIssue {
       .map((company) => company.organisationId);
     const audiences: MinutesCompanies = { issuer, invited, readers };
 
-    // Numbers first: the numbering lock is taken before anything that audits.
-    const acting = items.filter((item) => item.action !== null).length;
-    const numbers = await this.numberActions(tx, projectId, issuer, series, acting);
+    // What is live already keeps its number. Numbers first: their lock comes before any audit.
+    const live = await this.deps.actions.liveOfMeeting(tx, meeting.id);
+    const { kept, dropped } = reconcile(live, items);
+    const writing = { principal, meeting, series };
+    const unnumbered = items.filter((item) => item.action !== null && !kept.has(item.itemKey));
+    const numbers = await this.actions.numbers(tx, writing, unnumbered.length);
+    // A dropped line first leaves its place to the action that replaces it.
+    for (const action of dropped) {
+      const isStillAsked = items.some(
+        (item) =>
+          item.action !== null && item.itemKey.toLowerCase() === action.itemKey.toLowerCase(),
+      );
+      await this.actions.cancel(tx, writing, action, { isStillAsked });
+    }
 
     const keys = { tenantId: meeting.tenantId, projectId, ownerOrgId: issuer };
     const minutesId = randomUUID();
@@ -170,30 +126,18 @@ export class MinutesIssue {
     );
 
     for (const [seq, { item, audience }] of perItem.entries()) {
-      const actionId = item.action === null ? null : randomUUID();
-      if (actionId !== null && item.action !== null) {
-        const ref = numbers.shift();
-        if (ref === undefined) throw new Error('An action has no number.');
-        const { assignee, forCompany, personId, dueOn, checker, checkOn } = item.action;
-        await this.deps.minutes.insertAction(tx, {
-          ...keys,
-          id: actionId,
-          ref,
-          seriesId: series.id,
-          meetingId: meeting.id,
-          itemKey: item.itemKey,
-          textEn: item.textEn,
-          textAr: item.textAr,
-          assigneeOrgId: assignee,
-          forOrgId: forCompany,
-          assigneeUserId: personId,
-          assigneeName: personId === null ? null : (names.get(personId) ?? null),
-          dueOn,
-          checkOrgId: checker,
-          checkOn,
-          hasCost: item.hasCost,
-          createdBy: principal.userId,
-        });
+      let actionId: string | null = null;
+      if (item.action !== null) {
+        const asked = { ...item, action: item.action };
+        const existing = kept.get(item.itemKey);
+        if (existing !== undefined) {
+          await this.actions.confirm(tx, writing, existing, asked);
+          actionId = existing.id;
+        } else {
+          const ref = numbers.shift();
+          if (ref === undefined) throw new Error('An action has no number.');
+          actionId = await this.actions.insert(tx, writing, asked, ref);
+        }
         await this.share(tx, principal, 'meeting_action', actionId, issuer, audience);
       }
       await this.insertItem(tx, keys, minutesId, seq + 1, item, actionId);
