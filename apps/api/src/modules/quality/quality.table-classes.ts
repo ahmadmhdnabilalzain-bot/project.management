@@ -15,5 +15,8 @@ export const tableClasses: AreaTableClasses = {
   ncr_costs: 'CON',
   ncr_responses: 'WSH',
   ncrs: 'WSH',
+  snag_lists: 'WSH',
+  snag_status_history: 'WSH',
+  snags: 'WSH',
   wir_comment_actions: 'WSH',
 };

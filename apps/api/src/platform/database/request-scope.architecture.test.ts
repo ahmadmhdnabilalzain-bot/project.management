@@ -187,6 +187,10 @@ const WITH_SCOPE_CALLERS = [
   // Non-conformance reports: the scope of the request, as the guard built it from the seat.
   'modules/quality/ncr/ncr.controller.ts',
   'modules/quality/ncr/ncr-cost.controller.ts',
+  // Snags: the scope of the request; a file of a snag is read in the scope of the upload route,
+  // and a notification reader's snags in the scope built for that reader.
+  'modules/quality/snags/snag.controller.ts',
+  'modules/quality/snags/snag.registration.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
   'modules/quality/inspections/inspection.controller.ts',
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
@@ -280,6 +284,8 @@ const PARTY_BINDING_FILES = [
   // The limits count, and the cleanup deletes, one company's export jobs at a time.
   'modules/exports/export.limits.ts',
   'modules/exports/export.cleanup.ts',
+  // Who may add a photo to a snag: the company of the request's own scope.
+  'modules/quality/snags/snag.registration.ts',
   // Compares the acting company with the item's provider; binds no party itself.
   'modules/handover/closeout.attachments.ts',
   // The provisioning of the hosted demo, as above.

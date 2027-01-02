@@ -197,7 +197,7 @@ site_stock:view	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 snag:assign	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 snag:close	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 snag:create	x	x	-	x	x	x	x	x	x	-	-	.	.	-	-	x	.	.	.	.	-	.
-snag:edit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
+snag:edit	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 snag:fix	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 snag:verify	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 snag:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.

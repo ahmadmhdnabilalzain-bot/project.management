@@ -171,6 +171,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [QUALITY_PROBLEM_CODES.ncrNotClosed]: 'NCR Not Closed',
   [QUALITY_PROBLEM_CODES.snagNotEditable]: 'Snag Not Editable',
   [QUALITY_PROBLEM_CODES.snagNotOpen]: 'Snag Not Open',
+  [QUALITY_PROBLEM_CODES.snagNoChecker]: 'Snag No Checker',
   [QUALITY_PROBLEM_CODES.snagNotAssigned]: 'Snag Not Assigned',
   [QUALITY_PROBLEM_CODES.snagNotRectified]: 'Snag Not Rectified',
   [QUALITY_PROBLEM_CODES.snagNotVerified]: 'Snag Not Verified',
