@@ -11,6 +11,7 @@ import {
   workflowStepOpenedV1,
   meetingChangedV1,
   rfiChangedV1,
+  chatMessagePostedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
@@ -50,6 +51,7 @@ describe('registeredConsumers', () => {
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
+      chatMessagePostedV1.type,
     ]);
   });
 
@@ -63,7 +65,9 @@ describe('registeredConsumers', () => {
       ).map(({ name }) => name);
 
     expect(names()).toContain('documents.canonical-copy');
-    expect(names('quality', 'document-control')).not.toContain('documents.canonical-copy');
+    expect(names('quality', 'document-control', 'tendering')).not.toContain(
+      'documents.canonical-copy',
+    );
   });
 
   it('issues drawings to a company that joins, unless document control is off', () => {
@@ -76,7 +80,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.issue-on-activation');
 
     expect(issuer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(issuer('quality', 'document-control')).toBeUndefined();
+    expect(issuer('quality', 'document-control', 'tendering')).toBeUndefined();
   });
 
   it('shares submittals with a company that joins, unless document control is off', () => {
@@ -89,7 +93,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.share-submittals-on-activation');
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(sharer('quality', 'document-control')).toBeUndefined();
+    expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
   });
 
   it('shares requests with a company that joins, unless document control is off', () => {
@@ -102,7 +106,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.share-rfis-on-activation');
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(sharer('quality', 'document-control')).toBeUndefined();
+    expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
   });
 
   it('fits the smallest pool a deployment uses', () => {

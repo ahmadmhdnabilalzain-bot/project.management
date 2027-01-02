@@ -9,13 +9,15 @@ import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
-import { useDrawing, useDrawingFile } from './drawing-queries';
+import { useDrawing, useDrawingFile, useRefusedFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
+import { PinsCard } from './pins/pins-card';
+import { usePins } from './pins/use-pins';
 import { revisionState, revisionTone } from './revision-state';
 import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
 import { SheetPanel } from './sheet-panel';
@@ -67,8 +69,17 @@ function Drawing({
   const revision = shownRevision(drawing, search.rev);
   const user = useSignedInUser();
   const { conversion, confirm, refetch } = useConversion(user, projectId, drawing.id, revision?.id);
+  const refused = useRefusedFile(user, projectId, drawing, revision);
+  // A refused upload with no checked file under it: nothing here can be shown or handed out.
+  const lacksFile = refused !== undefined && refused.fileLeft !== 'ready';
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
+  const pins = usePins({
+    scope: user,
+    projectId,
+    drawing,
+    revision: isUnmade ? undefined : revision,
+  });
   // The register is open to the whole project; a revision is open only to those it was granted to.
   const current = drawing.currentRevision;
   const isListed = (id: unknown) => drawing.revisions.some((entry) => entry.id === id);
@@ -114,7 +125,7 @@ function Drawing({
             )}
           </p>
         }
-        {...(revision === undefined
+        {...(revision === undefined || lacksFile
           ? {}
           : {
               actions: (
@@ -165,18 +176,23 @@ function Drawing({
         <div
           className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
         >
-          {revision && !isUnmade ? (
+          {revision && !isUnmade && !lacksFile ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.
               key={`${revision.id}:${revision.container}`}
               projectId={projectId}
               drawing={drawing}
               revision={revision}
+              layer={pins.layer}
             />
           ) : (
             // One message, with who to ask, where the sheet would be.
             <Statement>
-              {isUnmade ? t('conversion.noSheet') : (closedMessage ?? t('viewer.nothing'))}
+              {isUnmade
+                ? t('conversion.noSheet')
+                : lacksFile
+                  ? t(refused.fileLeft === 'none' ? 'refused.noFile' : 'refused.waiting')
+                  : (closedMessage ?? t('viewer.nothing'))}
             </Statement>
           )}
         </div>
@@ -184,6 +200,7 @@ function Drawing({
           {drawing.revisions.length > 0 && (
             <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
           )}
+          <PinsCard pins={pins} />
           <Details drawing={drawing} />
         </div>
       </div>

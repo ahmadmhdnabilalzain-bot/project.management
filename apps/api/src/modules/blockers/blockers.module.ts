@@ -20,6 +20,8 @@ import { blockerRegistration, buildBlockerWorkflow } from './blocker.registratio
 import { BlockerWorkflow } from './blocker.workflow.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { blockerSearchSource } from './blocker.search.js';
 import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { blockerPinSource } from './blocker.pins.js';
@@ -44,6 +46,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     PinSourcesModule,
     ResponsibilityModule,
     WorkflowModule,
+    SearchSourcesModule,
   ],
   controllers: [BlockerController],
   providers: [
@@ -161,12 +164,14 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(BlockerWorkflow) private readonly workflow: BlockerWorkflow,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(blockerRegistration(this.workflow));
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
+    this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),
