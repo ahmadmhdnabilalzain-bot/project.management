@@ -37,7 +37,9 @@ export function DeliveryPage() {
   return <Record projectId={projectId} delivery={delivery.data} />;
 }
 
-type Open = 'edit' | 'receive' | 'cancel' | undefined;
+type Kind = 'edit' | 'receive' | 'cancel';
+/** A dialog keeps the record it was opened on: a save is made at the version the person read. */
+type Open = { readonly kind: Kind; readonly base: Delivery } | undefined;
 
 function Record({
   projectId,
@@ -56,13 +58,14 @@ function Record({
   const workPackage = choices.data?.workPackages.find((node) => node.id === delivery.wbsNodeId);
   const { path } = useNames();
 
-  const show = (next: Open) => {
+  const show = (kind: Kind | undefined) => {
     command.reset();
-    setOpen(next);
+    setOpen(kind === undefined ? undefined : { kind, base: delivery });
   };
   const run = (change: Command) => {
+    if (open === undefined) return;
     command.mutate(
-      { command: change, rowVersion: delivery.rowVersion },
+      { command: change, rowVersion: open.base.rowVersion },
       {
         onSuccess: () => {
           setOpen(undefined);
@@ -143,11 +146,11 @@ function Record({
         <Lines delivery={delivery} />
         <FilesCard projectId={projectId} delivery={delivery} mayRecord={delivery.canEdit} />
       </div>
-      {open === 'edit' && choices.data && (
+      {open?.kind === 'edit' && choices.data && (
         <DeliveryForm
           title={t('edit')}
           choices={choices.data}
-          initial={delivery}
+          initial={open.base}
           isBusy={command.isPending}
           error={command.error}
           onClose={() => {
@@ -158,9 +161,9 @@ function Record({
           }}
         />
       )}
-      {open === 'receive' && (
+      {open?.kind === 'receive' && (
         <ReceiveDialog
-          delivery={delivery}
+          delivery={open.base}
           isBusy={command.isPending}
           error={command.error}
           onClose={() => {
@@ -171,7 +174,7 @@ function Record({
           }}
         />
       )}
-      {open === 'cancel' && (
+      {open?.kind === 'cancel' && (
         <CancelDialog
           isBusy={command.isPending}
           error={command.error}

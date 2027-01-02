@@ -66,8 +66,23 @@ const fields = {
 export const createDeliveryRequestSchema = z.strictObject(fields);
 export type CreateDeliveryRequest = z.infer<typeof createDeliveryRequestSchema>;
 
+/**
+ * A line of a change. The lines are replaced whole, so a link the editor may not see, or may no
+ * longer pick, is kept by naming the line that carries it.
+ */
+export const deliveryLineChangeSchema = deliveryLineInputSchema
+  .extend({ keepMaterialOf: z.uuid().optional() })
+  .refine((line) => line.keepMaterialOf === undefined || line.materialSubmittalId === undefined, {
+    path: ['keepMaterialOf'],
+    message: 'Keep the link or name another material, not both.',
+  });
+export type DeliveryLineChange = z.infer<typeof deliveryLineChangeSchema>;
+
 /** The whole expected delivery is replaced; once received or cancelled it is not changed. */
-export const putDeliveryRequestSchema = z.strictObject(fields);
+export const putDeliveryRequestSchema = z.strictObject({
+  ...fields,
+  lines: z.array(deliveryLineChangeSchema).min(1).max(DELIVERY_LINES_MAX),
+});
 export type PutDeliveryRequest = z.infer<typeof putDeliveryRequestSchema>;
 
 export const receiveDeliveryRequestSchema = z.strictObject({

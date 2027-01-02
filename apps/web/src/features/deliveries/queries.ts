@@ -9,6 +9,7 @@ import {
   getDeliveryRoute,
   listDeliveriesRoute,
   putDeliveryRoute,
+  type PutDeliveryRequest,
   receiveDeliveryRoute,
   type ReceiveDeliveryRequest,
 } from '@pm/contracts';
@@ -107,7 +108,7 @@ export function useCreateDelivery(scope: ProjectScope, projectId: string) {
 
 /** A change to one delivery, at the version the person saw. */
 export type Command =
-  | { readonly kind: 'edit'; readonly body: CreateDeliveryRequest }
+  | { readonly kind: 'edit'; readonly body: PutDeliveryRequest }
   | { readonly kind: 'receive'; readonly body: ReceiveDeliveryRequest }
   | { readonly kind: 'cancel'; readonly reason: string };
 

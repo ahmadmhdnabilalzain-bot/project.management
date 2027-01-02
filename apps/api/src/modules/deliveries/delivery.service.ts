@@ -34,7 +34,7 @@ import {
   type DeliveryRepository,
   type DeliveryRow,
 } from './delivery.repository.js';
-import { headerOf, lineView, linesOf, summaryOf } from './delivery.views.js';
+import { headerOf, lineView, keptLinks, linesOf, summaryOf } from './delivery.views.js';
 
 /** The number series of a delivery note, `DEL-<project code>-<seq>` (design §2.1). */
 export const DELIVERY_SERIES = 'DEL';
@@ -166,7 +166,8 @@ export class DeliveryService {
     const row = await this.expected(tx, caller, change);
     const holderOrgId = await this.assertInput(tx, caller, input);
     await this.touch(tx, caller, row, { ...headerOf(input), holderOrgId });
-    await this.deps.repository.replaceLines(tx, row.id, linesOf(caller, row.id, input.lines));
+    const lines = keptLinks(input.lines, await this.deps.repository.lines(tx, row.id));
+    await this.deps.repository.replaceLines(tx, row.id, linesOf(caller, row.id, lines));
     await this.audit(tx, caller, row.id, 'delivery.edited', {});
   }
 

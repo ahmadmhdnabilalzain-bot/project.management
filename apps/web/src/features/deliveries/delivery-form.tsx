@@ -1,9 +1,16 @@
-import type { CreateDeliveryRequest, Delivery, DeliveryChoices } from '@pm/contracts';
+import type { Delivery, PutDeliveryRequest, DeliveryChoices } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextField } from '../../components/ui';
 import { CommandError } from './command-error';
-import { emptyLine, formValues, requestOf, type FormValues, type LineValues } from './form-model';
+import {
+  emptyLine,
+  formValues,
+  KEEP_MATERIAL,
+  requestOf,
+  type FormValues,
+  type LineValues,
+} from './form-model';
 import { useNames } from './names';
 
 /** A new delivery, or an expected one being changed. */
@@ -22,7 +29,7 @@ export function DeliveryForm({
   readonly isBusy: boolean;
   readonly error: unknown;
   readonly onClose: () => void;
-  readonly onSave: (body: CreateDeliveryRequest) => void;
+  readonly onSave: (body: PutDeliveryRequest) => void;
 }) {
   const { t } = useTranslation('deliveries');
   const { name, path } = useNames();
@@ -189,17 +196,28 @@ function LineFields({
           }}
         />
       </div>
-      {choices.materialSubmittals.length > 0 && (
+      {(line.kept !== undefined || choices.materialSubmittals.length > 0) && (
         <Select
           label={t('material')}
-          value={line.materialSubmittalId}
+          value={line.material}
           placeholder={t('noMaterial')}
-          options={choices.materialSubmittals.map((one) => ({
-            value: one.id,
-            label: material(one),
-          }))}
+          options={[
+            ...(line.kept === undefined
+              ? []
+              : [
+                  {
+                    value: KEEP_MATERIAL,
+                    label: line.kept.submittal
+                      ? material(line.kept.submittal)
+                      : t('materialRestricted'),
+                  },
+                ]),
+            ...choices.materialSubmittals
+              .filter((one) => one.id !== line.kept?.submittal?.id)
+              .map((one) => ({ value: one.id, label: material(one) })),
+          ]}
           onChange={(event) => {
-            onChange({ materialSubmittalId: event.target.value });
+            onChange({ material: event.target.value });
           }}
         />
       )}

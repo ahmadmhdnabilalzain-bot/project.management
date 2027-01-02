@@ -1,8 +1,7 @@
-import {
-  createDeliveryRequestSchema,
-  type CreateDeliveryRequest,
-  type Delivery,
-} from '@pm/contracts';
+import { putDeliveryRequestSchema, type Delivery, type PutDeliveryRequest } from '@pm/contracts';
+
+/** The choice that leaves a line's link as it is, also one this person may not see. */
+export const KEEP_MATERIAL = 'keep';
 
 export interface LineValues {
   /** For React only: which row is which while rows come and go. */
@@ -10,7 +9,10 @@ export interface LineValues {
   readonly description: string;
   readonly uom: string;
   readonly expectedQty: string;
-  readonly materialSubmittalId: string;
+  /** `''` for none, {@link KEEP_MATERIAL}, or the submittal chosen. */
+  readonly material: string;
+  /** The link the line already has. */
+  readonly kept?: NonNullable<Delivery['lines'][number]['material']>;
 }
 
 export interface FormValues {
@@ -28,7 +30,7 @@ export const emptyLine = (): LineValues => ({
   description: '',
   uom: '',
   expectedQty: '',
-  materialSubmittalId: '',
+  material: '',
 });
 
 export function formValues(of: Delivery | undefined): FormValues {
@@ -44,7 +46,9 @@ export function formValues(of: Delivery | undefined): FormValues {
       description: line.description,
       uom: line.uom,
       expectedQty: String(line.expectedQty),
-      materialSubmittalId: line.material?.submittal?.id ?? '',
+      ...(line.material === null
+        ? { material: '' }
+        : { material: KEEP_MATERIAL, kept: line.material }),
     })) ?? [emptyLine()],
   };
 }
@@ -55,8 +59,8 @@ const optional = <K extends string>(key: K, value: string) =>
 /** The request the values make, or the paths of the fields that stop it. */
 export function requestOf(
   values: FormValues,
-): { readonly body: CreateDeliveryRequest } | { readonly wrong: ReadonlySet<string> } {
-  const parsed = createDeliveryRequestSchema.safeParse({
+): { readonly body: PutDeliveryRequest } | { readonly wrong: ReadonlySet<string> } {
+  const parsed = putDeliveryRequestSchema.safeParse({
     supplierName: values.supplierName,
     wbsNodeId: values.wbsNodeId,
     expectedOn: values.expectedOn,
@@ -67,7 +71,10 @@ export function requestOf(
       description: line.description,
       uom: line.uom,
       expectedQty: Number(line.expectedQty),
-      ...optional('materialSubmittalId', line.materialSubmittalId),
+      // A kept line is keyed by the id of the line it came from.
+      ...(line.material === KEEP_MATERIAL
+        ? { keepMaterialOf: line.key }
+        : optional('materialSubmittalId', line.material)),
     })),
   });
   return parsed.success

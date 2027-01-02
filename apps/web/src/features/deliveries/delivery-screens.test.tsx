@@ -1,5 +1,6 @@
 import { deliveryChoicesSchema, deliverySchema } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import {
@@ -103,5 +104,54 @@ describe('the delivery log', () => {
     for (const name of ['Receive', 'Change', 'Cancel delivery', 'Add file']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+  });
+
+  it('keeps_a_restricted_link_when_something_else_is_changed', async () => {
+    const user = userEvent.setup();
+    const record = delivery();
+    const lines = record.lines.map((line) => ({ ...line, material: { submittal: null } }));
+    const { client, call } = deliveryServer(delivery({ lines }));
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Change' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('option', { name: 'Linked submittal (restricted)' })).toHaveProperty(
+      'selected',
+      true,
+    );
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(call, 'putDelivery')[0]).toMatchObject({
+        body: { lines: [{ keepMaterialOf: LINE_ID }] },
+      });
+    });
+  });
+
+  it('saves_at_the_version_the_person_had_in_front_of_them', async () => {
+    const user = userEvent.setup();
+    let record = delivery();
+    const { client, call } = deliveryServer(record);
+    const answer = call.getMockImplementation();
+    call.mockImplementation((route, options) =>
+      route.operationId === 'getDelivery'
+        ? Promise.resolve({ status: 200, data: record })
+        : (answer?.(route, options) ?? Promise.reject(new Error(route.operationId))),
+    );
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Change' }));
+    // A colleague saves meanwhile, and the page reads the record again.
+    record = delivery({ rowVersion: 4, supplierName: 'Emirates Steel' });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await screen.findByRole('heading', { level: 1, name: /Emirates Steel/ });
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(call, 'putDelivery')[0]).toMatchObject({
+        ifMatch: 3,
+        body: { supplierName: 'Gulf Steel' },
+      });
+    });
+    focusManager.setFocused(undefined);
   });
 });
