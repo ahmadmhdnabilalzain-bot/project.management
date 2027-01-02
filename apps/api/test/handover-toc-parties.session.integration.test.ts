@@ -61,7 +61,9 @@ const requested = async (): Promise<string> => {
 const withdraw = (id: string) =>
   ok<TocDetail>(200, who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
 
-const dateIt = async (person: Person, id: string) => { expect((await dated(person, await get(person, id), TODAY)).statusCode).toBe(200); };
+const dateIt = async (person: Person, id: string) => {
+  expect((await dated(person, await get(person, id), TODAY)).statusCode).toBe(200);
+};
 
 const setStatus = (person: Person, status: 'active' | 'removed') =>
   run(`update participants set status = $2 where id = $1`, [person.participantId, status]);
@@ -152,6 +154,20 @@ describe('who inspects', () => {
     await withdraw(id);
   });
 
+  it('takes no date from the lead design manager once one is appointed', async () => {
+    const id = await requested();
+    await decided(who.lead, id);
+    const supervision = await supervisionConsultant();
+
+    const seen = await get(who.lead, id);
+    expect(seen.actions).not.toContain('record_completion');
+    expect((await dated(who.lead, seen, TODAY)).statusCode).toBe(403);
+    await dateIt(resident, id);
+
+    await setStatus(supervision.engineer, 'removed');
+    await withdraw(id);
+  });
+
   it('records no decision of a company that joined the contractor’s side', async () => {
     const id = await requested();
 
@@ -229,5 +245,13 @@ describe('a second round', () => {
       `${BASE}/handover-attestations`,
     );
     expect(list.mayAttest).toBe(false);
+    await refused(
+      422,
+      'HANDOVER_ATTESTATION_FINAL',
+      who.director,
+      'POST',
+      `${BASE}/handover-attestations`,
+      { body: { kind: 'quality_records', reason: 'Once more.' } },
+    );
   });
 });

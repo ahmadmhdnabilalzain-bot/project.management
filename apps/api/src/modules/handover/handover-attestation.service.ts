@@ -63,6 +63,7 @@ export class HandoverAttestationService {
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
     this.deps.moneyGuard.checkAll({ reason: input.reason });
+    await this.assertStillOpen(tx, caller);
     const inserted = await tx
       .insert(handoverAttestation)
       .values({
@@ -90,9 +91,7 @@ export class HandoverAttestationService {
     attestationId: string,
   ): Promise<HandoverAttestation> {
     await this.deps.access.require(tx, caller, 'toc:approve');
-    await holdCertification(tx, caller);
-    // A certificate rests on what was attested: a later error is an outstanding item beside it.
-    if (await worksTakenOver(tx)) throw attestationFinal();
+    await this.assertStillOpen(tx, caller);
     const [row] = await tx
       .update(handoverAttestation)
       .set({ revokedBy: caller.principal.userId, revokedAt: this.deps.clock.now() })
@@ -101,6 +100,15 @@ export class HandoverAttestationService {
     if (row === undefined) throw handoverNotFound();
     await this.note(tx, caller, 'handover_attestation.revoked', row);
     return describe(row, await ProjectCompanies.of(tx, caller.projectId));
+  }
+
+  /**
+   * A certificate rests on what was attested: after it nothing is attested or taken back, and an
+   * error found later is an outstanding item beside it. Held against a certification under way.
+   */
+  private async assertStillOpen(tx: TenantTransaction, caller: HandoverCaller): Promise<void> {
+    await holdCertification(tx, caller);
+    if (await worksTakenOver(tx)) throw attestationFinal();
   }
 
   private note(
