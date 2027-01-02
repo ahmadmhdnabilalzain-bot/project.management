@@ -4,12 +4,16 @@
  */
 import type { ApprovedSampleDetail, CustodyLog } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
   commanded,
   decided,
+  fixture,
+  OTHER_CONTRACTOR,
   run,
+  userOf,
   stopStory,
   type Person,
 } from '../document-control/submittal-story.fixture.js';
@@ -115,6 +119,24 @@ describe('the log of a sample', () => {
     expect((await read('engineer', id)).actions).toContain('custody');
   });
 
+  it('is no longer added to by the sender once the answering company has a login', async () => {
+    const { id } = await newEntry({ responsibleOrganisationId: IDS.subcontractor });
+    // The same company also takes a working seat: it is then no longer only a record.
+    const seat = randomUUID();
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, $4, 'enabling_contractor', 'active', 'user')`,
+      [seat, IDS.tenantA, IDS.projectA1, IDS.subcontractor],
+    );
+    try {
+      const sender = await record('engineer', id);
+      expect(sender.statusCode, sender.body).toBe(403);
+    } finally {
+      await run(`update participants set status = 'removed' where id = $1`, [seat]);
+    }
+    expect((await record('engineer', id)).statusCode).toBe(201);
+  });
+
   it('is not shown to a suspended company', async () => {
     const { id } = await newEntry();
     const standing = (status: string) =>
@@ -152,6 +174,61 @@ describe('the log of a sample', () => {
     expect(again.statusCode, again.body).toBe(201);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect(await logOf('resident', id)).toHaveLength(1);
+  });
+
+  it('gives no stored answer to somebody who may no longer record a move', async () => {
+    const { id } = await newEntry();
+    await record('resident', id, { holderOrganisationId: OTHER_CONTRACTOR });
+    const key = randomUUID();
+    // The company that holds the sample hands it back: from then on it has no say.
+    expect((await record('stranger', id, { eventKind: 'returned' }, key)).statusCode).toBe(201);
+
+    const again = await record('stranger', id, { eventKind: 'returned' }, key);
+
+    expect(again.statusCode, again.body).toBe(403);
+    expect(await logOf('resident', id)).toHaveLength(2);
+  });
+
+  it('is kept by the database to the companies with a part in the entry', async () => {
+    const { id } = await newEntry();
+    const asStranger = (statement: ReturnType<typeof sql>) =>
+      fixture.asParty(OTHER_CONTRACTOR, (tx) => tx.execute(statement));
+
+    for (const statement of [
+      sql`update approved_samples set status = 'withdrawn' where id = ${id}`,
+      sql`delete from approved_sample_areas where approved_sample_id = ${id}`,
+      sql`insert into approved_sample_areas (tenant_id, project_id, approved_sample_id, location_node_id)
+          values (${IDS.tenantA}, ${IDS.projectA1}, ${id}, ${towerB})`,
+      sql`insert into sample_custody_events
+            (tenant_id, project_id, approved_sample_id, seq, event_kind, holder_org_id, recorded_by)
+          values (${IDS.tenantA}, ${IDS.projectA1}, ${id}, 99, 'lost', ${OTHER_CONTRACTOR},
+            ${userOf('stranger')})`,
+    ]) {
+      await expect(asStranger(statement)).rejects.toMatchObject({
+        cause: { message: 'only a company with a part in the entry changes it' },
+      });
+    }
+    expect(await read('resident', id)).toMatchObject({ status: 'current', custody: null });
+  });
+
+  it('lets the approver of a replacement supersede, and nobody else', async () => {
+    const old = await newEntry();
+    const next = await newEntry();
+    const supersede = sql`update approved_samples
+      set status = 'superseded', superseded_by_sample_id = ${next.id} where id = ${old.id}`;
+    const asStranger = () => fixture.asParty(OTHER_CONTRACTOR, (tx) => tx.execute(supersede));
+
+    await expect(asStranger()).rejects.toMatchObject({
+      cause: { message: 'only a company with a part in the entry changes it' },
+    });
+
+    // An approver that cannot read the replaced sample: another consultant's review.
+    await run(
+      `update approved_sample_versions set approved_by_org_id = $2 where approved_sample_id = $1`,
+      [next.id, OTHER_CONTRACTOR],
+    );
+    await asStranger();
+    expect(await read('resident', old.id)).toMatchObject({ status: 'superseded' });
   });
 
   it('refuses a company that is not on the project, an unknown place and an amount', async () => {
