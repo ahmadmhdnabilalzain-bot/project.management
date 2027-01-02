@@ -67,26 +67,33 @@ export function AnswerView({
 }) {
   const { t } = useTranslation('assistant');
   const formatters = useFormatters();
+  // The label and the line under an answer are the screen's words, in the screen's language and
+  // direction; only what is inside follows the language of the question (design §8.1).
   return (
-    <div lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} className="flex flex-col gap-2">
-      {answer.parts.map((part, index) =>
-        part.kind === 'records' ? (
-          <ul key={index}>
-            {part.records.map((record) => (
-              <RecordItem
-                key={record.recordId}
-                record={record}
-                language={language}
-                onFollow={onFollow}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p key={index}>{part.text[language]}</p>
-        ),
-      )}
+    <div className="flex flex-col gap-2">
+      <p className="self-start rounded-card border border-divider px-2 text-xs font-medium">
+        {t('aiLabel')}
+      </p>
+      <div lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} className="flex flex-col gap-2">
+        {answer.parts.map((part, index) =>
+          part.kind === 'records' ? (
+            <ul key={index}>
+              {part.records.map((record) => (
+                <RecordItem
+                  key={record.recordId}
+                  record={record}
+                  language={language}
+                  onFollow={onFollow}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p key={index}>{part.text[language]}</p>
+          ),
+        )}
+      </div>
       <p className="text-xs text-text-muted">
-        {t('checked', { time: formatters.dateTime(new Date(answer.asOf)) })}
+        {t('basis', { time: formatters.dateTime(new Date(answer.asOf)) })}
       </p>
     </div>
   );

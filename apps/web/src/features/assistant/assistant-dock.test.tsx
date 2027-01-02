@@ -1,7 +1,8 @@
 import { askAssistantRoute, getAssistantStatusRoute, type RouteContract } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { PHONE_QUERY } from '../../components/ui';
 import { TEST_PROJECT } from '../../test/fake-api';
 import {
   assistantRefusal,
@@ -107,8 +108,41 @@ describe('the assistant panel', () => {
     expect(panel).toHaveTextContent('Ceiling not ready');
     expect(panel).toHaveTextContent('Needed by');
     expect(panel).toHaveTextContent('Only the first are listed.');
-    expect(panel).toHaveTextContent(/Checked/);
     expect(sent(askAssistantRoute)[0]?.body).toEqual({ question: 'Which blockers are open?' });
+  });
+
+  it('labels_every_answer_as_ai_and_says_what_it_rests_on', async () => {
+    await open({ turns: [turn({ question: 'ما العوائق المفتوحة؟' })] });
+    const panel = await openPanel();
+
+    await ask('ما العوائق المفتوحة؟');
+
+    const basis = await within(panel).findByText(
+      /^Answers use only records you can see in this project, as of .+\. Check the linked records\.$/,
+    );
+    const label = within(panel).getByText('AI', { selector: 'p' });
+    // The screen's words, though the answer beside them is Arabic and right to left.
+    for (const words of [label, basis]) expect(words.closest('[lang="ar"]')).toBeNull();
+  });
+
+  it('keeps_tab_inside_the_sheet_that_covers_a_phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE_QUERY,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await open();
+    const panel = await openPanel();
+    const close = within(panel).getByRole('button', { name: 'Close' });
+    const askButton = within(panel).getByRole('button', { name: 'Ask' });
+    const user = userEvent.setup();
+
+    askButton.focus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(askButton).toHaveFocus();
+    vi.unstubAllGlobals();
   });
 
   it('answers_in_the_language_of_the_question', async () => {

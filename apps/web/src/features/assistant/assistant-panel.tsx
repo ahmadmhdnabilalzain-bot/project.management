@@ -28,6 +28,18 @@ interface PanelProps {
   readonly onClose: () => void;
 }
 
+/** From the last control Tab goes to the first, and back: the page behind is not seen. */
+function keepTabInside(event: KeyboardEvent<HTMLElement>): void {
+  const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), textarea:not([disabled])',
+  );
+  const [first, last] = [stops[0], stops[stops.length - 1]];
+  const from = event.shiftKey ? first : last;
+  if (document.activeElement !== from) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first)?.focus();
+}
+
 /** Docked at the bottom and not modal: the page behind stays usable (design §8). */
 export function AssistantPanel({
   ask,
@@ -36,8 +48,9 @@ export function AssistantPanel({
   onChange,
   onClose,
 }: PanelProps) {
-  // On a phone the panel covers the page, so following a record has to put it away.
-  const onFollow = useMediaQuery(PHONE_QUERY) ? onClose : undefined;
+  // On a phone the panel covers the page: following a record puts it away, and Tab stays inside.
+  const isSheet = useMediaQuery(PHONE_QUERY);
+  const onFollow = isSheet ? onClose : undefined;
   const { t } = useTranslation(['assistant', 'errors']);
   const titleId = useId();
   const question = useRef<HTMLTextAreaElement>(null);
@@ -79,7 +92,8 @@ export function AssistantPanel({
     question.current?.focus();
   };
 
-  const closeOnEscape = (event: KeyboardEvent) => {
+  const handleKeys = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Tab' && isSheet) keepTabInside(event);
     if (event.key !== 'Escape') return;
     event.stopPropagation();
     onClose();
@@ -91,7 +105,7 @@ export function AssistantPanel({
     <section
       role="dialog"
       aria-labelledby={titleId}
-      onKeyDown={closeOnEscape}
+      onKeyDown={handleKeys}
       className="fixed inset-0 z-30 flex flex-col bg-raised text-text shadow-elev-2 md:inset-auto md:end-4 md:bottom-20 md:h-[max(40vh,26rem)] md:max-h-[calc(100dvh-6rem)] md:w-[28rem] md:rounded-card"
     >
       <header className="flex items-center justify-between gap-2 border-b border-divider p-3">

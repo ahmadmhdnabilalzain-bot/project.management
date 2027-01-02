@@ -9,7 +9,8 @@
   "working": "Looking at the project’s records…",
   "you": "You asked",
   "answer": "Answer",
-  "checked": "Checked {{time}}",
+  "aiLabel": "AI",
+  "basis": "Answers use only records you can see in this project, as of {{time}}. Check the linked records.",
   "noAnswer": "There is no answer. Nothing was changed.",
   "unavailable": {
     "refusal": "The model declined to answer. Nothing was changed.",
