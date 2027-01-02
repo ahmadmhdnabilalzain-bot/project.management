@@ -40,6 +40,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
   party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
   assessor boolean;
+  contractor boolean;
   employer boolean;
   starting boolean := OLD.status = 'raised' AND NEW.status = 'under_assessment';
 BEGIN
@@ -47,8 +48,9 @@ BEGIN
     RAISE EXCEPTION 'an ended deviation is not changed' USING ERRCODE = 'check_violation';
   END IF;
   SELECT coalesce(bool_or(c.role IN ('engineer', 'pmc')), false),
+         coalesce(bool_or(c.role = 'contractor'), false),
          coalesce(bool_or(c.role = 'employer'), false)
-    INTO assessor, employer
+    INTO assessor, contractor, employer
     FROM public.contract_party c
    WHERE c.tenant_id = OLD.tenant_id AND c.contract_id = OLD.contract_id
      AND c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid;
@@ -122,22 +124,35 @@ BEGIN
   ELSIF (NEW.decision, NEW.decided_at) IS DISTINCT FROM (OLD.decision, OLD.decided_at) THEN
     RAISE EXCEPTION 'a decision is written with its step' USING ERRCODE = 'check_violation';
   END IF;
+  -- The assessor binds the first chain. A cost that arrives later starts it again, with the
+  -- owner's step, in the contractor's transaction.
   IF NEW.workflow_instance_id IS DISTINCT FROM OLD.workflow_instance_id
-     AND NOT (assessor AND OLD.workflow_instance_id IS NULL AND OLD.status = 'under_assessment') THEN
+     AND NOT (OLD.status = 'under_assessment'
+              AND ((assessor AND OLD.workflow_instance_id IS NULL)
+                   OR (contractor AND OLD.has_cost))) THEN
     RAISE EXCEPTION 'a chain is bound once' USING ERRCODE = 'check_violation';
   END IF;
 
   IF OLD.has_cost AND NOT NEW.has_cost THEN
     RAISE EXCEPTION 'a cost is not unsaid' USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.has_cost AND NOT OLD.has_cost AND (OLD.status <> 'raised' OR NOT EXISTS (
-    SELECT 1 FROM public.deviation_commercial c
-     WHERE c.tenant_id = NEW.tenant_id AND c.deviation_id = NEW.id
-  )) THEN
-    RAISE EXCEPTION 'has_cost follows the cost row' USING ERRCODE = 'check_violation';
+  IF NEW.has_cost AND NOT OLD.has_cost THEN
+    IF OLD.status NOT IN ('raised', 'under_assessment') OR NOT EXISTS (
+      SELECT 1 FROM public.deviation_commercial c
+       WHERE c.tenant_id = NEW.tenant_id AND c.deviation_id = NEW.id
+    ) THEN
+      RAISE EXCEPTION 'has_cost follows the cost row' USING ERRCODE = 'check_violation';
+    END IF;
+    -- A first cost during the assessment takes the decision to the owner (L-086).
+    IF OLD.status = 'under_assessment' THEN
+      NEW.owner_approval_required := true;
+    END IF;
   END IF;
   RETURN NEW;
 END $$;--> statement-breakpoint
 GRANT SELECT, INSERT ON "deviation_owner_rules" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("owner_always", "reserved_severities") ON "deviation_owner_rules" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("ref", "decision", "decided_at", "workflow_instance_id") ON "deviations" TO "pm_app";
+GRANT UPDATE ("ref", "decision", "decided_at", "workflow_instance_id") ON "deviations" TO "pm_app";--> statement-breakpoint
+CREATE POLICY "deviation_owner_rules_parties" ON "deviation_owner_rules" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from contract_party c where c.tenant_id = "deviation_owner_rules"."tenant_id" and c.contract_id = "deviation_owner_rules"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid) and exists (select 1 from participants p where p.tenant_id = "deviation_owner_rules"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null));--> statement-breakpoint
+ALTER POLICY "deviation_cost_insert" ON "deviation_commercial" TO pm_app WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and exists (select 1 from deviations d where d.tenant_id = "deviation_commercial"."tenant_id" and d.id = "deviation_commercial"."deviation_id" and d.status in ('raised', 'under_assessment')));--> statement-breakpoint
+ALTER POLICY "deviation_cost_update" ON "deviation_commercial" TO pm_app USING (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and exists (select 1 from deviations d where d.tenant_id = "deviation_commercial"."tenant_id" and d.id = "deviation_commercial"."deviation_id" and d.status in ('raised', 'under_assessment'))) WITH CHECK (exists (select 1 from contract_party c where c.tenant_id = "deviation_commercial"."tenant_id" and c.contract_id = "deviation_commercial"."contract_id" and c.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and c.role in ('contractor')) and exists (select 1 from participants p where p.tenant_id = "deviation_commercial"."tenant_id" and p.id = nullif(current_setting('app.participant_id', true), '')::uuid and p.status in ('active') and p.access_mode = 'user' and p.deleted_at is null) and exists (select 1 from deviations d where d.tenant_id = "deviation_commercial"."tenant_id" and d.id = "deviation_commercial"."deviation_id" and d.status in ('raised', 'under_assessment')));

@@ -241,4 +241,48 @@ describe('a contract whose only consultant is a PMC', () => {
     expect(answer.statusCode, answer.body).toBe(200);
     expect((await read(who.manager, id)).status).toBe('awaiting_owner');
   });
+
+  const COST = { currency: 'AED', costImpactMinor: AMOUNT, contractorShareMinor: null, notes: '' };
+  const price = (id: string) =>
+    call(who.manager, 'PUT', `${BASE}/contracts/${contractId}/deviations/${id}/commercial`, {
+      body: COST,
+    });
+  async function expectChains(id: string, chains: number): Promise<void> {
+    const found = await run(
+      `select count(*)::int as chains from workflow_instance where record_id = $1`,
+      [id],
+    );
+    expect(found.rows).toEqual([{ chains }]);
+  }
+
+  it('starts the chain again, with the owner’s step, when the first cost arrives', async () => {
+    await consultantMayDecide();
+    const id = await raise();
+    await start(who.designManager, id);
+    const before = await read(who.designManager, id);
+    expect(before.ownerApprovalRequired).toBe(false);
+
+    const priced = await price(id);
+    expect(priced.statusCode, priced.body).toBe(200);
+
+    expect(await read(who.manager, id)).toMatchObject({
+      status: 'under_assessment',
+      hasCost: true,
+      ownerApprovalRequired: true,
+    });
+    const stale = await decide(who.designManager, id, 'approved', before.openStep);
+    expect(stale.statusCode, stale.body).toBe(409);
+    const agreed = await decide(who.designManager, id, 'approved');
+    expect(agreed.statusCode, agreed.body).toBe(200);
+    expect((await read(who.manager, id)).status).toBe('awaiting_owner');
+    await expectChains(id, 2);
+  });
+
+  it('keeps the chain that already has the owner’s step', async () => {
+    const id = await raise({ severity: 'critical' });
+    await start(who.designManager, id, { ...ASSESSMENT, severity: 'critical' });
+    const priced = await price(id);
+    expect(priced.statusCode, priced.body).toBe(200);
+    await expectChains(id, 1);
+  });
 });
