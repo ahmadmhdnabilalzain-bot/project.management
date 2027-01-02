@@ -187,3 +187,23 @@ describe('an edit the XER has no column for', () => {
     expect(written).toEqual(Buffer.from(original));
   });
 });
+
+describe('an XER made to cost memory', () => {
+  const padded = (): Uint8Array => utf8(xer() + '\r\n'.repeat(FILE_LIMITS.lines));
+
+  it('is refused by the reader before its lines are split', () => {
+    expect(refusal(() => readXer(padded())).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('is refused by the writer too, which keeps every line', () => {
+    const programme = readXer(utf8(xer()));
+
+    expect(refusal(() => writeXer({ original: padded(), programme })).code).toBe('FILE_TOO_LARGE');
+  });
+
+  it('may not hold more links than the limit', () => {
+    const links = Array.from({ length: FILE_LIMITS.links + 1 }, (_, n) => `${n}\t2\t1\tPR_FS\t0`);
+
+    expect(refusal(() => readXer(utf8(xer({ links })))).code).toBe('FILE_TOO_LARGE');
+  });
+});

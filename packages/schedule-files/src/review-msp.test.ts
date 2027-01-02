@@ -171,3 +171,72 @@ describe('a Project XML that cannot be read faithfully', () => {
     expect(written).toContain('<RemainingDuration>PT0H0M0S</RemainingDuration>');
   });
 });
+
+describe('what Project holds and the programme cannot', () => {
+  const pred = (uid: string): string =>
+    `<PredecessorLink><PredecessorUID>${uid}</PredecessorUID><Type>1</Type></PredecessorLink>`;
+  const read = (tasks: string) => readMspXml(utf8(xml({ tasks })));
+
+  it('says so for every link onto a summary task, which has no bar to hold it', () => {
+    const summary =
+      '<Task><UID>3</UID><Name>Phase</Name><OutlineLevel>1</OutlineLevel><Summary>1</Summary>' +
+      `${pred('1')}${pred('2')}</Task>`;
+
+    const { links, warnings } = read(xmlTask('1') + xmlTask('2') + summary);
+
+    expect(links).toEqual([]);
+    expect(warnings).toEqual([
+      { code: 'LINK_SKIPPED', ref: '3' },
+      { code: 'LINK_SKIPPED', ref: '3' },
+    ]);
+  });
+
+  it('leaves out an inactive task and its links, says so, and writes it back untouched', () => {
+    const tasks = xmlTask('1') + xmlTask('2', `<Active>0</Active>${pred('1')}`);
+    const original = utf8(xml({ tasks }));
+
+    const programme = readMspXml(original);
+
+    expect(programme.activities.map((activity) => activity.key)).toEqual(['1']);
+    expect(programme.warnings).toContainEqual({ code: 'ACTIVITY_SKIPPED', ref: '2' });
+    expect(writeMspXml({ original, programme }).bytes).toEqual(Buffer.from(original));
+  });
+
+  // Formats 8 and 40 are elapsed days, certain and estimated: PT168H is a week, not 21 days.
+  it.each(['8', '40'])(
+    'reads an elapsed duration (format %s) as calendar days, and says so',
+    (f) => {
+      const cure =
+        '<Task><UID>1</UID><Name>Cure</Name><OutlineLevel>1</OutlineLevel>' +
+        `<Duration>PT168H0M0S</Duration><DurationFormat>${f}</DurationFormat></Task>`;
+
+      const { activities, warnings } = read(cure);
+
+      expect(activities[0]?.durationDays).toBe(7);
+      expect(warnings).toContainEqual({ code: 'DURATION_ELAPSED', ref: '1' });
+    },
+  );
+
+  it('writes a changed elapsed duration back as working days, not as elapsed ones', () => {
+    const cure =
+      '<Task><UID>1</UID><Name>Cure</Name><OutlineLevel>1</OutlineLevel>' +
+      '<Duration>PT168H0M0S</Duration><DurationFormat>8</DurationFormat></Task>';
+    const original = utf8(xml({ tasks: cure }));
+    const was = readMspXml(original);
+    const programme = {
+      ...was,
+      activities: was.activities.map((activity) => ({ ...activity, durationDays: 9 })),
+    };
+
+    const again = readMspXml(writeMspXml({ original, programme }).bytes);
+
+    expect(again.activities[0]?.durationDays).toBe(9);
+    expect(again.warnings.map((warning) => warning.code)).not.toContain('DURATION_ELAPSED');
+  });
+
+  it('refuses more elements than the limit before it holds them', () => {
+    const padded = xml({ tasks: '<a/>'.repeat(FILE_LIMITS.elements + 1) });
+
+    expect(refusal(() => readMspXml(utf8(padded))).code).toBe('FILE_TOO_LARGE');
+  });
+});
