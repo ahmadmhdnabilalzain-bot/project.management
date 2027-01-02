@@ -28,6 +28,7 @@ import {
   run,
   type Sent,
   startStory,
+  userOf,
   stopStory,
 } from './submittal-story.fixture.js';
 import { issue, requirements, SECTION, seedSection } from './requirements.fixture.js';
@@ -447,6 +448,45 @@ describe('an accepted equal as the reason to change the requirements', () => {
     return found.id;
   }
 
+  it('lists them to each party, naming the submittal only to who may read it', async () => {
+    await accepted();
+    const revisionIds = async (who: Person) => {
+      const answer = await equals(who);
+      expect(answer.statusCode, `${who}: ${answer.body}`).toBe(200);
+      return answer.json<AcceptedEquals>().data.map((row) => row.submittalRevisionId);
+    };
+
+    for (const who of ['developer', 'engineer', 'resident'] as const) {
+      expect(await revisionIds(who), who).not.toContain(null);
+    }
+    const toAnotherContractor = await equals('stranger');
+    expect(toAnotherContractor.json<AcceptedEquals>().data).toContainEqual(
+      expect.objectContaining({
+        maker: 'Southgate Devices',
+        model: 'ND-200',
+        submittalRevisionId: null,
+      }),
+    );
+    expect(new Set(await revisionIds('stranger'))).toEqual(new Set([null]));
+  });
+
+  it('refuses who is not on the project, and who may not read requirements', async () => {
+    // The HSE adviser reads submittals and not requirements.
+    await join('hse');
+    await join('structural');
+    await run(
+      `delete from project_member_roles where project_member_id in
+      (select id from project_members where user_id = $1)`,
+      [userOf('structural')],
+    );
+    await run(`delete from project_members where user_id = $1`, [userOf('structural')]);
+
+    for (const who of ['hse', 'structural'] as const) {
+      const answer = await equals(who);
+      expect([403, 404], `${who}: ${answer.body}`).toContain(answer.statusCode);
+    }
+  });
+
   it('issues a revision that names the record', async () => {
     const acceptedEqualId = await accepted();
 
@@ -458,7 +498,7 @@ describe('an accepted equal as the reason to change the requirements', () => {
       'GET',
       `/requirement-systems/${SECTION}/accepted-equals`,
     );
-    expect(elsewhere.json<AcceptedEquals>().data).toEqual([]);
+    expect(elsewhere.statusCode, elsewhere.body).toBe(404);
   });
 
   it('refuses a record that is not an accepted equal of this system', async () => {

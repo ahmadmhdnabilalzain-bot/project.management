@@ -213,7 +213,8 @@ export const acceptedEqualsSchema = z.object({
       id: z.uuid(),
       maker: z.string(),
       model: z.string().nullable(),
-      submittalRevisionId: z.uuid(),
+      /** Null for a company that may not read the submittal it was accepted on. */
+      submittalRevisionId: z.uuid().nullable(),
       acceptedAt: z.iso.datetime({ offset: true }),
     }),
   ),

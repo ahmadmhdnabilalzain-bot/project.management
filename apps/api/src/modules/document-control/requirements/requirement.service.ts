@@ -290,15 +290,13 @@ export class RequirementService {
   }
 
   listAcceptedEquals(target: RequirementCaller, systemId: string): Promise<AcceptedEquals> {
-    return this.scoped(target, async (tx) => ({
-      data: (await repository.acceptedEqualsOf(tx, target.projectId, systemId)).map((row) => ({
-        id: row.id,
-        maker: row.maker,
-        model: row.model,
-        submittalRevisionId: row.submittalRevisionId,
-        acceptedAt: row.acceptedAt.toISOString(),
-      })),
-    }));
+    return this.scoped(target, async (tx) => {
+      // A system exists only with an issued revision.
+      const revisions = await repository.revisionsOf(tx, target.projectId, systemId);
+      if (revisions.length === 0) throw requirementNotFound();
+      const rows = await repository.acceptedEqualsOf(tx, target.projectId, systemId);
+      return { data: rows.map((row) => ({ ...row, acceptedAt: row.acceptedAt.toISOString() })) };
+    });
   }
 
   readRevision(
