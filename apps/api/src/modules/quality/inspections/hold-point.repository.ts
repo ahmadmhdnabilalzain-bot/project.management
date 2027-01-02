@@ -1,6 +1,6 @@
 /** What a work inspection needs of the plan point it names (design 04-itp §4 and §5). */
 import type { ItpChecklistItem, ItpPointType, ItpStatus } from '@pm/contracts';
-import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   holdPointReleases,
@@ -30,7 +30,16 @@ export interface PlanPoint {
 
 export class HoldPointRepository {
   /** The points of one company's plans in use, in the order of the plan and its steps. */
-  async usable(tx: TenantTransaction, projectId: string, ownerOrgId: string, limit: number) {
+  async usable(
+    tx: TenantTransaction,
+    of: {
+      readonly projectId: string;
+      readonly ownerOrgId: string;
+      /** The trades the caller is limited to, or null for any. */
+      readonly trades: readonly string[] | null;
+    },
+    limit: number,
+  ) {
     return await tx
       .select({
         pointId: itpPoints.id,
@@ -45,7 +54,12 @@ export class HoldPointRepository {
       .from(itpPoints)
       .innerJoin(itp, eq(itp.id, itpPoints.itpId))
       .where(
-        and(eq(itp.projectId, projectId), eq(itp.ownerOrgId, ownerOrgId), eq(itp.status, 'active')),
+        and(
+          eq(itp.projectId, of.projectId),
+          eq(itp.ownerOrgId, of.ownerOrgId),
+          eq(itp.status, 'active'),
+          of.trades === null ? undefined : inArray(itp.disciplineCode, [...of.trades]),
+        ),
       )
       .orderBy(itp.ref, itpPoints.stepNo)
       .limit(limit);

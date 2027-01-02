@@ -14,6 +14,7 @@ import {
   openStageWith,
   resident,
   rival,
+  run,
 } from './support/ncr-stage.js';
 import { activePlan, read, readyToDecide, under } from './support/hold-points.js';
 import type { Person } from './support/seats.js';
@@ -58,6 +59,27 @@ describe('the plan points offered to a new request', () => {
 
     expect(offered?.workPackageIds).toEqual([own, child]);
     expect(offered?.workPackageIds).not.toContain(beside);
+  });
+
+  it('are only of the trades a limited person works in', async () => {
+    const plan = await activePlan();
+    const limitTo = (disciplines: unknown) =>
+      run(
+        `update project_member_roles set abac_conditions = $2
+          where project_member_id in (select id from project_members where user_id = $1)`,
+        [contractorQa.userId, JSON.stringify({ disciplines, locations: 'all' })],
+      );
+    const pointsNow = async () =>
+      (await choicesOf(contractorQa)).planPoints.map((point) => point.pointId);
+
+    try {
+      await limitTo(['MECH']);
+      expect(await pointsNow()).not.toContain(plan.first);
+      await limitTo(['CIVIL']);
+      expect(await pointsNow()).toContain(plan.first);
+    } finally {
+      await limitTo('all');
+    }
   });
 
   it('are none of another contractor’s, and none for a consultant', async () => {

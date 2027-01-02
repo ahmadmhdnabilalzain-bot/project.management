@@ -11,20 +11,21 @@ interface TreeNode {
   readonly isNamable: boolean;
 }
 
-/** What `create` accepts as a plan point, less the discipline limit the form already applies. */
+/** What `create` accepts as a plan point: own plans in use, within the caller's trades. */
 export async function usablePlanPoints(
   holdPoints: HoldPointRepository,
   tx: TenantTransaction,
   at: {
     readonly projectId: string;
     readonly ownerOrgId: string;
+    readonly raisable: { readonly disciplines: readonly string[]; readonly anyDiscipline: boolean };
     readonly tree: readonly TreeNode[];
   },
 ): Promise<PlanPoint[]> {
+  const { projectId, ownerOrgId, raisable } = at;
   const points = await holdPoints.usable(
     tx,
-    at.projectId,
-    at.ownerOrgId,
+    { projectId, ownerOrgId, trades: raisable.anyDiscipline ? null : raisable.disciplines },
     INSPECTION_LIMITS.choices,
   );
   // A plan may stand on the project's own root, which no request names.

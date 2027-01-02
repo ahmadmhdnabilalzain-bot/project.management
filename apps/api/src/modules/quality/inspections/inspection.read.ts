@@ -218,6 +218,7 @@ export class InspectionReads {
       planPoints: await usablePlanPoints(this.holdPoints, tx, {
         projectId,
         ownerOrgId: principal.orgId,
+        raisable,
         tree: nodes.workPackages,
       }),
     };
