@@ -5,6 +5,11 @@ import fastifySwaggerUi from '@fastify/swagger-ui';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AppConfig } from '../config/index.js';
 import { INGEST_BODY_LIMIT_BYTES } from '../modules/attendance-devices/ingest.schema.js';
+import {
+  BOQ_BODY_LIMIT_BYTES,
+  BOQ_ITEMS_PATH,
+} from '../modules/tendering/package/package.contract.js';
+import { registerRouteBodyLimits } from '../platform/http/route-body-limits.js';
 import { OpenApiService } from '../modules/openapi/openapi.service.js';
 import { runWithRequestContext } from '../platform/context/request-context.js';
 import { API_PREFIX } from '../platform/http/api-prefix.js';
@@ -55,6 +60,9 @@ export async function configureHttpApp(
   // OpenAPI document included, lives under /api, so every hop forwards the path unchanged.
   app.setGlobalPrefix(API_PREFIX);
   const fastify = app.getHttpAdapter().getInstance();
+  registerRouteBodyLimits(fastify, {
+    [`/${API_PREFIX}${BOQ_ITEMS_PATH}`]: BOQ_BODY_LIMIT_BYTES,
+  });
   // Signed device messages are read as raw bytes and parsed once by the handler (device attendance).
   registerRawJsonRoutes(
     fastify,

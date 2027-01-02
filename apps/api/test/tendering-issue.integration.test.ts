@@ -393,3 +393,97 @@ describe("a main contractor's subcontract tender", () => {
     expect((await consultant.browser.request('GET', one(id))).statusCode).toBe(404);
   });
 });
+
+const criterion = (weightPct: number, isPassFail = false) => ({
+  kind: 'technical',
+  labelEn: 'Method',
+  maxScore: 10,
+  weightPct,
+  isPassFail,
+});
+
+const missing = (response: Awaited<ReturnType<typeof issue>>) =>
+  response.json<{ errors?: { path: string }[] }>().errors?.map((error) => error.path);
+
+describe('the weights of the announced criteria', () => {
+  it.each([
+    ['fall short of', [criterion(40), criterion(50)]],
+    ['pass', [criterion(60), criterion(50)]],
+    ['are nothing beside a pass or fail one', [criterion(0), criterion(0, true)]],
+  ])('stop an issue when they %s 100', async (_, criteria) => {
+    const tender = await prepared({ criteria });
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(missing(response)).toEqual(['criteriaWeights']);
+  });
+
+  it.each([
+    ['add up to 100', [criterion(60), criterion(40), criterion(0, true)]],
+    ['are all pass or fail', [criterion(0, true), criterion(0, true)]],
+  ])('allow an issue when the criteria %s', async (_, criteria) => {
+    const tender = await prepared({ criteria });
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    expect(response.statusCode, response.body).toBe(200);
+  });
+});
+
+describe('an invited company that has since been removed', () => {
+  it('stops the issue until its invitation is taken back', async () => {
+    const tender = await prepared();
+    const removed = (at: string) =>
+      world.run(`update organisations set deleted_at = ${at} where id = $1`, [bidder]);
+    await removed('now()');
+
+    const response = await issue(consultant, tender.id, tender.rowVersion);
+
+    await removed('null');
+    expect(response.statusCode, response.body).toBe(422);
+    expect(missing(response)).toEqual(['removedInvitations']);
+  });
+});
+
+describe('a bill of the largest size', () => {
+  const words = (start: string, length: number) => start.repeat(length).slice(0, length);
+  const line = (index: number) => ({
+    itemNo: `${String(index)}.01`,
+    section: words('Substructure ', 60),
+    descriptionEn: words('Reinforced concrete to footings, as drawn. ', 400),
+    descriptionAr: words('خرسانة مسلحة للقواعد حسب الرسومات. ', 400),
+    uom: 'm3',
+    quantity: '125.5',
+  });
+  const items = Array.from({ length: 2000 }, (_, index) => line(index));
+
+  it('is taken, in two languages', async () => {
+    const tender = await prepared();
+    expect(Buffer.byteLength(JSON.stringify({ items }))).toBeGreaterThan(1_048_576);
+
+    const response = await call(
+      consultant,
+      'PUT',
+      one(tender.id, '/boq-items'),
+      { items },
+      ifMatch(tender.rowVersion),
+    );
+
+    expect(response.statusCode, response.body.slice(0, 500)).toBe(200);
+  });
+
+  it('is the only body allowed to be that large', async () => {
+    const tender = await prepared();
+
+    const response = await call(
+      consultant,
+      'PUT',
+      one(tender.id, '/criteria'),
+      { criteria: [criterion(100)], padding: 'x'.repeat(1_100_000) },
+      ifMatch(tender.rowVersion),
+    );
+
+    expect(response.statusCode).toBe(413);
+  });
+});

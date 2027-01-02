@@ -67,6 +67,9 @@ reaches that it does not list.
 
 | Symptom                                                 | Cause                                                                               |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `422` on issue naming `criteriaWeights`                 | The weights of the announced criteria do not add up to 100.                         |
+| `422` on issue naming `removedInvitations`              | An invited company was removed from the installation; take its invitation back.     |
+| `413` on the bill                                       | Over `BOQ_BODY_LIMIT_BYTES`; only that route takes more than 1 MiB.                 |
 | `404` for a tender that exists                          | The caller's participant has no `tender_party` row, or is no longer active.         |
 | `403` on create                                         | No `tender_package:create`, or the company's party type does not run this kind.     |
 | `422 REFERENCE_INVALID` on `employerParticipantId`      | The company named is not an active developer of the project.                        |

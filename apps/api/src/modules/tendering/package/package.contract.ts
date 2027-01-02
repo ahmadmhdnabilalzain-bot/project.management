@@ -6,6 +6,9 @@ import { BASE, common, problem, tags, tenderSchema } from '../tendering.contract
 export const MAX_CRITERIA = 50;
 export const MAX_DOCUMENTS = 500;
 export const MAX_BOQ_ITEMS = 2000;
+/** Where the bill is replaced, and the room its largest size needs: every text at full length. */
+export const BOQ_ITEMS_PATH = '/v1/projects/:projectId/tenders/:tenderId/boq-items';
+export const BOQ_BODY_LIMIT_BYTES = 8_388_608;
 export const MAX_BOQ_PAGE = 500;
 export const DEFAULT_BOQ_PAGE = 100;
 
