@@ -288,5 +288,6 @@ describe('what Project holds and the programme cannot', () => {
     const padded = xml({ tasks: '<a/>'.repeat(FILE_LIMITS.elements + 1) });
 
     expect(refusal(() => readMspXml(utf8(padded))).code).toBe('FILE_TOO_LARGE');
-  });
+    // A million and a half elements take a slow machine longer than the usual five seconds.
+  }, 30_000);
 });

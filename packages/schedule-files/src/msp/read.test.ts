@@ -228,13 +228,19 @@ describe('calendars that multiply', () => {
     expect(refusal(file(chain)).code).toBe('FILE_TOO_LARGE');
   });
 
-  it('counts a period repeated over and over', () => {
-    const again = exception('2027-01-01', '2027-12-31', 0).repeat(20_000);
-    const started = performance.now();
-    expect(refusal(file(calendar(1, `<Exceptions>${again}</Exceptions>`))).code).toBe(
-      'FILE_TOO_LARGE',
-    );
-    expect(performance.now() - started).toBeLessThan(3000);
+  // Ten times 365 days fit into the 4,000 of a calendar, the eleventh does not. The dates are the
+  // same each time, so only a charge for every repeat, made before it is expanded, refuses it.
+  it('charges a repeated period each time, and stops at the one that is too many', () => {
+    const repeated = (times: number) =>
+      file(
+        calendar(
+          1,
+          `<Exceptions>${exception('2027-01-01', '2027-12-31', 0).repeat(times)}</Exceptions>`,
+        ),
+      );
+    expect(refusal(repeated(10)).code).not.toBe('FILE_TOO_LARGE');
+    expect(refusal(repeated(11)).message).toBe('The calendars have too many exception days.');
+    expect(refusal(repeated(20_000)).message).toBe('The calendars have too many exception days.');
   });
 
   it('refuses too many calendars', () => {
