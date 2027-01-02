@@ -58,7 +58,6 @@ CREATE TABLE "client_decision_settings" (
 	"project_id" uuid NOT NULL,
 	"default_lead_time_working_days" integer DEFAULT 10 NOT NULL,
 	"min_response_working_days" integer DEFAULT 2 NOT NULL,
-	"signature_required" boolean DEFAULT false NOT NULL,
 	"reminder_offsets_working_days" integer[] DEFAULT '{5,2,0}' NOT NULL,
 	CONSTRAINT "client_decision_settings_pk" PRIMARY KEY("tenant_id","project_id")
 );
