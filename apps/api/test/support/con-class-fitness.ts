@@ -22,9 +22,10 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
 /**
  * Money that is not contract money of both parties, and must not be CON, because CON would let the
  * other party read it. Each is PRV, private to one company (RULINGS §14: the amount of a payment
- * claim is the raising contractor's alone). The exception holds only while the table is PRV.
+ * claim is the raising contractor's alone; the cost of a risk is its owner's). The exception holds
+ * only while the table is PRV.
  */
-const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
+const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount', 'public.risk_cost']);
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];
 /** Columns a CON row is placed by: changing one would move the row to another contract or scope. */

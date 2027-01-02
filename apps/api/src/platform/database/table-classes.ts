@@ -30,6 +30,7 @@ import { tableClasses as projectStages } from '../project-stages/project-stages.
 import { tableClasses as exportsArea } from '../../modules/exports/exports.table-classes.js';
 import { tableClasses as variations } from '../../modules/variations/variations.table-classes.js';
 import { tableClasses as paymentClaims } from '../../modules/payment-claims/payment-claims.table-classes.js';
+import { tableClasses as risk } from '../../modules/risk/risk.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
 
 export type { AreaTableClasses, TableClass } from './table-class.js';
@@ -97,6 +98,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'project-stages', tableClasses: projectStages },
   { area: 'quality', tableClasses: quality },
   { area: 'responsibility', tableClasses: responsibility },
+  { area: 'risk', tableClasses: risk },
   { area: 'roster', tableClasses: roster },
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },

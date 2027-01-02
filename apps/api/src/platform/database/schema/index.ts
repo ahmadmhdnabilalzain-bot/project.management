@@ -260,3 +260,4 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export { risk, riskCost } from '../../../modules/risk/persistence/schema.js';

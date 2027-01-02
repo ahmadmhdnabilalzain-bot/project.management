@@ -34,6 +34,7 @@ export * from './project-stage/index.js';
 export * from './project-structure/index.js';
 export * from './quality/index.js';
 export * from './responsibility/index.js';
+export * from './risk/index.js';
 export * from './search/index.js';
 export * from './signatures/index.js';
 export * from './site/index.js';
