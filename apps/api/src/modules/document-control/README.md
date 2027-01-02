@@ -109,7 +109,7 @@ audit entry. The web page at that address posts the token to `POST /v1/me/drawin
 the drawing on the printed revision, whose page says whether it is current.
 
 A scan is decided exactly as the register decides a read: `drawing:view` on the register as a whole
-(no trade and no area), in the register's database scope, with the grant on the revision. So whoever
+(no trade and no area), in the reader's database scope, with the grant on the revision. So whoever
 can open the print's drawing can check the print, a suspended company included; the route is marked
 `@ReadByPost()` for that. It also needs a signed-in person (ledger L-033) and the drawings switched
 on. An unknown code and one that is not the reader's get the same 404. A permitted scan is a `qr.scanned` audit entry; any other is a

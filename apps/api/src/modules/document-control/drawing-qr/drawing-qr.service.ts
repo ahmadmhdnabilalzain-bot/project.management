@@ -1,6 +1,6 @@
 /**
  * What a scanned drawing QR code leads to (spec 02 R-34). It is decided exactly as the register
- * decides a read: the same question to the policy, the same database scope and the grant on the
+ * decides a read: the same question to the policy, the database scope of the reader's seat and the grant on the
  * revision. A print whose drawing a person can open in the register can be checked by that person.
  * Everyone else, and every unknown code, gets one and the same answer.
  */
@@ -69,8 +69,8 @@ export class DrawingScanService {
     const { projectId, revisionId } = target;
     // A seat is held only on a company that still takes part, which the register asks too.
     if (seat === undefined || !this.mayReadRegister(seat, projectId)) return undefined;
-    const { tenantId, userId, orgId } = caller;
-    return this.deps.database.withScope({ tenantId, projectId, partyOrgId: orgId }, async (tx) => {
+    const { userId } = caller;
+    return this.deps.database.withScope(seat.scope, async (tx) => {
       // Row security shows the revision only to a company that holds a grant on it.
       const [row] = await drawings.selectRevisionWithDrawing(tx, revisionId).limit(1);
       if (row === undefined) return undefined;
