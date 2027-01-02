@@ -16,6 +16,7 @@ import { FormsModule } from './forms/forms.module.js';
 import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
+import { ItpModule } from './quality/itp/itp.module.js';
 import { NcrModule } from './quality/ncr/ncr.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
@@ -74,6 +75,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'quality', module: NcrModule },
+  { id: 'quality', module: ItpModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
   { id: 'org-chart', module: OrgChartModule },

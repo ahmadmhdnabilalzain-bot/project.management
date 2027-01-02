@@ -16,6 +16,7 @@ import {
   buildInspectionWorkflow,
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
+import { buildItpWorkflow, itpRegistration } from './quality/itp/itp.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
 import {
   buildVariationWorkflow,
@@ -40,6 +41,7 @@ const registrations = (
   submittalRegistration(buildSubmittalWorkflow(new AuditWriter())),
   inspectionRegistration(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
+  itpRegistration(buildItpWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
 ];
 

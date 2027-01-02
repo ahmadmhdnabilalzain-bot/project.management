@@ -199,7 +199,7 @@ export const PRODUCT_MODULES = {
       { module: 'forms', because: 'inspection checklists are forms (design forms-builder)' },
     ],
     resources: ['itp', 'mir', 'ncr', 'snag', 'wir'],
-    recordTypes: ['capa', 'mir', 'ncr', 'snag', 'wir'],
+    recordTypes: ['capa', 'itp', 'mir', 'ncr', 'snag', 'wir'],
   },
   responsibility: {
     ...core('A raise is routed to a company through it.'),
