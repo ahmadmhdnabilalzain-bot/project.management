@@ -1,5 +1,5 @@
 import { askAssistantRoute, getAssistantStatusRoute, type RouteContract } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PHONE_QUERY } from '../../components/ui';
@@ -339,5 +339,76 @@ describe('the assistant panel', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(await launcher()).toHaveFocus();
+  });
+
+  it('keeps_no_word_of_one_project_when_another_is_opened', async () => {
+    const other = {
+      ...TEST_PROJECT,
+      projectId: '0190c7a1-0000-7000-8000-0000000000f7',
+      code: 'P-OTHER',
+    };
+    const { router } = await open({}, { projects: [TEST_PROJECT, other] });
+    // Both projects are visited first: a project already read is shown with no gap between.
+    await launcher();
+    await act(() => router.navigate({ to: `/projects/${other.projectId}` }));
+    await launcher();
+    await act(() => router.navigate({ to: HOME }));
+    await openPanel();
+    await ask('Which blockers are open?');
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    await userEvent.type(screen.getByLabelText('Your question'), 'a half typed question');
+
+    await act(() => router.navigate({ to: `/projects/${other.projectId}` }));
+
+    // The panel of the first project is gone, and the one opened now holds none of its words.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const panel = await openPanel();
+    expect(within(panel).queryByRole('link', { name: /BLK-0001/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Your question')).toHaveValue('');
+  });
+
+  it('is_taken_away_once_the_server_refuses_the_status', async () => {
+    const assistant = fakeAssistant();
+    const answered =
+      assistant.call.getMockImplementation() ?? (() => Promise.reject(new Error('none')));
+    const { queryClient } = await renderApp({
+      path: HOME,
+      permissions: MAY_ASK,
+      apiClient: assistant.client,
+    });
+    await launcher();
+    assistant.call.mockImplementation((route, options) =>
+      route.operationId === getAssistantStatusRoute.operationId
+        ? Promise.reject(assistantRefusal(403, 'FORBIDDEN'))
+        : answered(route, options),
+    );
+
+    await act(() => queryClient.invalidateQueries());
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('asks_once_while_an_answer_is_on_its_way', async () => {
+    const assistant = fakeAssistant();
+    await renderApp({ path: HOME, permissions: MAY_ASK, apiClient: assistant.client });
+    await openPanel();
+    await waitFor(() => {
+      expect(assistant.call).toHaveBeenCalled();
+    });
+    const arrive = delayed(assistant);
+    const asked = () =>
+      assistant.call.mock.calls.filter(
+        ([route]) => route.operationId === askAssistantRoute.operationId,
+      );
+
+    await userEvent.type(screen.getByLabelText('Your question'), 'First{Enter}');
+    await userEvent.type(screen.getByLabelText('Your question'), '{Enter}');
+
+    expect(asked()).toHaveLength(1);
+    arrive();
+    await screen.findByRole('link', { name: /BLK-0001/ });
+    expect(asked()).toHaveLength(1);
   });
 });
