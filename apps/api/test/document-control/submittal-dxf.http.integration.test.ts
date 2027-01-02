@@ -15,7 +15,6 @@ import { runConsumerDelivery } from '../../src/platform/events/consumers/run-con
 import { signEnvelope } from '../../src/platform/events/envelope.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
-import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { createCapturingLogger } from '../support/capturing-logger.js';
 import {
@@ -28,6 +27,7 @@ import {
   read,
   run,
   startStory,
+  storage,
   stopStory,
   userOf,
   type Person,
@@ -35,7 +35,6 @@ import {
 
 const SOURCE = new TextEncoder().encode('0\nSECTION');
 const HASH = createHash('sha256').update(SOURCE).digest('hex');
-const storage = new InMemoryObjectStorage();
 let trade: string;
 
 /** A scanned DXF on the revision, as the scan leaves it. */

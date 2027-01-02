@@ -31,18 +31,28 @@ import { sendsBack } from './domain/resubmission-due.js';
 import { keepTerms, proposedTerms } from './resubmission-terms.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isSharedKind, reachesReaders } from './domain/reader-rule.js';
-import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
+import {
+  isConsultantStep,
+  isReviewStepKey,
+  REVIEW_STEPS,
+  takesStep,
+} from './domain/review-chain.js';
+import type { ReviewStepKey } from './domain/review-chain.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
-import { stateAfterEngine } from './domain/submittal-state.js';
+import { stateAfterEngine, workMayProceed } from './domain/submittal-state.js';
+import { type MaterialSamples, noMaterialSamples } from './material-samples.port.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import { actsAsOriginator, readerCompanies, shareWithReaders } from './submittal-readers.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import type { ReviewSheetRequests } from './submittal-review-sheet.js';
-import { noReviewer, notFound, ownWork } from './submittal.errors.js';
+import { noReviewer, notFound, noLongerTheReviewer, ownWork } from './submittal.errors.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalTransmittals } from './submittal-transmittals.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+
+const SAMPLE: SubmittalKind = 'material_sample';
 
 /**
  * What a submittal gives the approval engine (ADR-0014): its row lock, its attributes, who may take
@@ -52,7 +62,7 @@ import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submitt
 export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep' | 'grant'>,
-    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
+    private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible' | 'mayStillTake'>,
     private readonly reviews: Pick<
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
@@ -61,6 +71,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     private readonly transmittals: Pick<SubmittalTransmittals, 'stepOpened' | 'roundEnded'>,
     private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
     private readonly days: SubmittalDays = submittalDays(),
+    private readonly samples: MaterialSamples = noMaterialSamples,
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -117,6 +128,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       organisationId,
       permissions: [...new Set(stepOutcomePermissions(step).values())] as Permission[],
       record: current,
+      takes: (roles) => takesStep(current.kind as SubmittalKind, step.key as ReviewStepKey, roles),
     });
     return users
       .filter((userId) => !current.contributorIds.includes(userId))
@@ -234,8 +246,14 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     }
     if (context.cause.kind !== 'person') return;
     const [revision] = await tx
-      .select({ contributorIds: submittalRevisions.contributorIds })
+      .select({
+        contributorIds: submittalRevisions.contributorIds,
+        tenantId: submittalRevisions.tenantId,
+        projectId: submittalRevisions.projectId,
+        kind: submittals.kind,
+      })
       .from(submittalRevisions)
+      .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
       .where(
         and(
           eq(submittalRevisions.workflowInstanceId, context.instanceId),
@@ -244,17 +262,26 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       );
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
-    if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+    const { userId } = context.cause;
+    if (revision.contributorIds.includes(userId)) throw ownWork();
+    const { key } = context.step;
+    if (isConsultantStep(key) && isReviewStepKey(key)) {
+      const { tenantId, projectId, kind } = revision;
+      const seat = { tenantId, projectId, userId };
+      if (!(await this.reviewers.mayStillTake(tx, seat, kind as SubmittalKind, key))) {
+        throw noLongerTheReviewer();
+      }
+    }
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
     // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).
-    const kept = context.step.key === 'consultantReview' && sendsBack(context.step.outcome);
+    const kept = isConsultantStep(context.step.key) && sendsBack(context.step.outcome);
     await this.sheets.request(tx, context, kept ? context.cause.resubmissionDueOn : undefined);
   }
 
   proposeResubmissionDate(
     tx: TenantTransaction,
-    decision: { readonly stepKey: string; readonly outcome: string },
+    decision: { readonly instanceId: string; readonly stepKey: string; readonly outcome: string },
   ): Promise<string | undefined> {
     return proposedTerms(tx, this.days, decision);
   }
@@ -281,15 +308,16 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const recall = event.outcome === 'withdrawn' && event.closedBy === 'user';
     if (recall && (await this.backToAuthor(tx, event))) return;
     if (event.outcome !== 'withdrawn') await this.sendBack(tx, event);
-    await this.settle(
-      tx,
-      event,
-      stateAfterEngine({
-        status: 'closed',
-        closeOutcome: event.outcome,
-        decisiveOutcome: event.decisiveOutcome,
-      }),
-    );
+    const state = stateAfterEngine({
+      status: 'closed',
+      closeOutcome: event.outcome,
+      decisiveOutcome: event.decisiveOutcome,
+    });
+    await this.settle(tx, event, state);
+    if (workMayProceed(state) && (await this.current(tx, event.record.id)).kind === SAMPLE) {
+      const { instanceId, cycle } = event;
+      await this.samples.publishApproved(tx, { submittalId: event.record.id, instanceId, cycle });
+    }
   }
 
   private async sendBack(tx: TenantTransaction, event: ReturnedEvent | ClosedEvent) {

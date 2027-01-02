@@ -264,8 +264,13 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const read = rows.slice(0, page.limit);
+    const last = read.at(-1);
+    // The list names only what may be opened, asked once for the whole page.
+    const open = await this.policy.readableFiles(caller, read);
+    const items: AttachmentRecord[] = read
+      .filter((file) => open.has(file.id))
+      .map(({ cursorAt: _, ...file }) => file);
     return {
       items,
       next:

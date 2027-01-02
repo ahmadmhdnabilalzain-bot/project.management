@@ -35,17 +35,19 @@ export const option = (key: string, label: Text) => ({ key, label: text(label) }
 
 interface Checklist {
   readonly key: string;
+  /** `inspection` and `safety` forms are read by the other parties once submitted (L-061). */
+  readonly kind?: 'checklist' | 'inspection' | 'safety';
   readonly title: Text;
   /** What was inspected, asked with the area and the date. */
   readonly subject?: readonly Readonly<Record<string, unknown>>[];
   readonly items: readonly ReturnType<typeof item>[];
 }
 
-export const checklist = ({ key, title, subject = [], items }: Checklist) => ({
+export const checklist = ({ key, kind = 'checklist', title, subject = [], items }: Checklist) => ({
   schema: 1,
   key,
   title: text(title),
-  kind: 'checklist',
+  kind,
   bind: { mode: 'standalone' },
   audience: { parties: ['contractor'] },
   sections: [
