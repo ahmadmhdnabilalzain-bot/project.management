@@ -20,8 +20,6 @@ export interface PlannedDates {
   readonly leadTimeDays: number;
   readonly requiredOnSiteDate: string | null;
   readonly submitted: boolean;
-  /** A submittal is linked that the reader may not see, so nothing is claimed about it. */
-  readonly unseen: boolean;
   readonly withdrawn: boolean;
 }
 
@@ -39,7 +37,7 @@ function latestSubmitDateOf(item: PlannedDates): string | null {
 
 function progressOf(item: PlannedDates, today: string): SubmissionProgress | null {
   if (item.submitted) return 'submitted';
-  if (item.withdrawn || item.unseen) return null;
+  if (item.withdrawn) return null;
   const left = dayOf(item.plannedSubmitDate) - dayOf(today);
   if (left < 0) return 'late';
   return left <= DUE_SOON_DAYS ? 'due_soon' : null;
@@ -51,7 +49,6 @@ export function derivedDates(item: PlannedDates, today: string): DerivedDates {
     latestSubmitDate,
     plannedTooLate:
       !item.submitted &&
-      !item.unseen &&
       !item.withdrawn &&
       latestSubmitDate !== null &&
       item.plannedSubmitDate > latestSubmitDate,

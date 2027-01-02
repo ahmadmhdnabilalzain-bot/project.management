@@ -58,6 +58,42 @@ describe('the submission schedule', () => {
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument();
   });
 
+  it('says_which_rows_one_submittal_covers', async () => {
+    const shared = { submittalId: submittal().id };
+    await open({
+      rows: [
+        planItem(shared),
+        planItem({ ...shared, id: 'b', titleEn: 'Call points' }),
+        planItem({ ...shared, id: 'c', titleEn: 'Old sounders', status: 'withdrawn' }),
+        planItem({ id: 'd', titleEn: 'Cables' }),
+      ],
+    });
+
+    const first = await screen.findByRole('row', { name: /^Fire alarm detectors/ });
+    expect(first).toHaveTextContent('Also covers Call points');
+    expect(first).not.toHaveTextContent('Old sounders');
+    expect(screen.getByRole('row', { name: /^Call points/ })).toHaveTextContent(
+      'Also covers Fire alarm detectors',
+    );
+    expect(screen.getByRole('row', { name: /Cables/ })).not.toHaveTextContent('Also covers');
+  });
+
+  it('keeps_a_subcontractor_who_left_the_project_chosen', async () => {
+    const left = { subcontractorOrgId: 'gone', subcontractorName: 'Leaving Works' };
+    const { sent } = await open({ rows: [planItem(left)] });
+    await press('Change', await row());
+    const dialog = screen.getByRole('dialog', { name: 'Change' });
+    await within(dialog).findByRole('option', { name: 'Cool Air Works' });
+
+    expect(within(dialog).getByLabelText(/^Subcontractor/)).toHaveValue('gone');
+    await press('Save', dialog);
+    await waitFor(() => {
+      expect(sent(saveSubmissionPlanItemRoute)[0]?.body).toMatchObject({
+        subcontractorOrgId: 'gone',
+      });
+    });
+  });
+
   it('says_when_nothing_is_planned', async () => {
     await open({ rows: [] });
 

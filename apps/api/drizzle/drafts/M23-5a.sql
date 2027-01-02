@@ -61,3 +61,44 @@ CREATE POLICY "grt_writer_delete" ON "submission_plan_items" AS RESTRICTIVE FOR 
 ALTER TABLE "submission_plan_items" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "submission_plan_items" TO "pm_app";
+--> statement-breakpoint
+-- Whether the submittal of a planned row has reached the reviewer (its review due date is set, which
+-- is also when the consultants and the client are given it). Everybody who reads the schedule reads
+-- the same answer, so it is asked apart from row security: yes or no, of the transaction's tenant
+-- and project only, for the row id given (RULINGS section 3).
+-- Rollback: DROP FUNCTION "submission_reached_reviewer"(uuid); DROP POLICY
+-- "submission_definer_read" ON "submission_plan_items" and ON "submittal_revisions"; REVOKE SELECT
+-- ON both FROM "pm_workflow_definer". Nothing stores anything from it.
+ALTER TABLE "submittal_revisions" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "submission_definer_read" ON "submission_plan_items" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("submission_plan_items"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submission_plan_items"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "submission_definer_read" ON "submittal_revisions" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("submittal_revisions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "submittal_revisions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "submittal_id") ON "submission_plan_items" TO "pm_workflow_definer";
+--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "submittal_id", "review_due_on", "state") ON "submittal_revisions" TO "pm_workflow_definer";
+--> statement-breakpoint
+CREATE FUNCTION "public"."submission_reached_reviewer"(p_item_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+	SELECT EXISTS (
+		SELECT 1 FROM public.submission_plan_items i
+		JOIN public.submittal_revisions r
+			ON r.tenant_id = i.tenant_id AND r.project_id = i.project_id
+			AND r.submittal_id = i.submittal_id
+		WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+			AND i.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+			AND i.id = p_item_id
+			AND r.review_due_on IS NOT NULL AND r.state <> 'withdrawn'
+	)
+$$;
+--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";
+--> statement-breakpoint
+ALTER FUNCTION "public"."submission_reached_reviewer"(uuid) OWNER TO "pm_workflow_definer";
+--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."submission_reached_reviewer"(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."submission_reached_reviewer"(uuid) TO "pm_app";

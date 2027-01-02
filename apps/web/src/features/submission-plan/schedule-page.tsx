@@ -30,6 +30,15 @@ type Open =
   | { readonly dialog: 'add' | 'import' }
   | { readonly dialog: 'change' | 'withdraw'; readonly item: SubmissionPlanItem };
 
+/** The other rows that the submittal of a row also carries out. */
+function coveredTogether(rows: readonly SubmissionPlanItem[]) {
+  const planned = rows.filter((row) => row.status === 'planned');
+  return (row: SubmissionPlanItem) =>
+    row.submittalId === null || row.status === 'withdrawn'
+      ? []
+      : planned.filter((other) => other.id !== row.id && other.submittalId === row.submittalId);
+}
+
 /** What will be submitted and by when: a contractor sees its own rows, the others all. */
 export function SchedulePage() {
   const { t, i18n } = useTranslation('document-control');
@@ -45,6 +54,8 @@ export function SchedulePage() {
     setOpen(undefined);
   };
   const date = (value: string | null) => (value === null ? '–' : format.date(new Date(value)));
+  const titleOf = (row: SubmissionPlanItem) => (i18n.language === 'ar' ? row.titleAr : row.titleEn);
+  const coveredBy = coveredTogether(rows);
 
   const columns: readonly DataTableColumn<SubmissionPlanItem>[] = [
     {
@@ -52,7 +63,7 @@ export function SchedulePage() {
       header: t('submissionPlan.column.title'),
       cell: (row) => (
         <span className="flex flex-col">
-          <bdi className="font-medium">{i18n.language === 'ar' ? row.titleAr : row.titleEn}</bdi>
+          <bdi className="font-medium">{titleOf(row)}</bdi>
           <span className="text-sm text-text-muted">
             {t(`submittals.kind.${row.kind}`)}
             {row.systemCode !== null && (
@@ -62,6 +73,13 @@ export function SchedulePage() {
               </>
             )}
           </span>
+          {coveredBy(row).length > 0 && (
+            <span className="text-sm text-text-muted">
+              {t('submissionPlan.alsoCovers', {
+                titles: new Intl.ListFormat(i18n.language).format(coveredBy(row).map(titleOf)),
+              })}
+            </span>
+          )}
         </span>
       ),
     },

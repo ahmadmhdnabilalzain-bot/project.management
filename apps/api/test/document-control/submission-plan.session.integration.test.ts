@@ -1,10 +1,13 @@
 /** The submission schedule (design M23 section 3.1), in real sessions. */
 import type { ProblemDetails, SubmissionPlan, SubmissionPlanItem } from '@pm/contracts';
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import { seedSection, issue } from './requirements.fixture.js';
 import {
   call,
+  create,
   decided,
   fixture,
   join,
@@ -167,6 +170,66 @@ describe('a planned submission', () => {
     expect((await save(gone.json(), { leadTimeDays: 1 })).statusCode).toBe(409);
   });
 
+  it('warns the developer of a plan that is too late although a draft is linked', async () => {
+    const item = await planned({ requiredOnSiteDate: day(40), leadTimeDays: 30 });
+    const draft = await create();
+
+    const linked = await save(item, { submittalId: draft });
+
+    expect(linked.statusCode, linked.body).toBe(200);
+    expect(await rowOf('developer', item.id)).toMatchObject({ plannedTooLate: true });
+  });
+
+  it('says only of its own project whether a submission reached the reviewer', async () => {
+    const item = await planned();
+    const submittalId = await sentForReview();
+    await decided('checker', submittalId, { outcome: 'approved' });
+    await save(item, { submittalId });
+    const reached = async (projectId: string) => {
+      const found = await fixture.database.withScope({ tenantId: IDS.tenantA, projectId }, (tx) =>
+        tx.execute(sql`select public.submission_reached_reviewer(${item.id}) as reached`),
+      );
+      return found.rows;
+    };
+
+    expect(await reached(IDS.projectA1)).toEqual([{ reached: true }]);
+    expect(await reached(IDS.projectA2)).toEqual([{ reached: false }]);
+  });
+
+  it('is not renamed onto another planned row', async () => {
+    const first = await planned();
+    const second = await planned();
+
+    const answer = await save(second, { titleEn: first.titleEn });
+
+    expect(answer.statusCode, answer.body).toBe(409);
+    expect(code(answer)).toBe('CONFLICT');
+  });
+
+  it('is still saved after its subcontractor left, while that field is unchanged', async () => {
+    const leaving = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Leaving Works', '{domestic_subcontractor}')`,
+      [leaving, IDS.tenantA],
+    );
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, 'domestic_subcontractor', 'active', 'record_only')`,
+      [IDS.tenantA, IDS.projectA1, leaving],
+    );
+    const item = await planned({ subcontractorOrgId: leaving });
+    const other = await planned();
+    await run(`update participants set status = 'removed' where organisation_id = $1`, [leaving]);
+
+    const kept = await save(item, { leadTimeDays: 2 });
+    const chosen = await save(other, { subcontractorOrgId: leaving });
+
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(chosen.statusCode, chosen.body).toBe(422);
+  });
+
   it('is changed only on the version that was read', async () => {
     const item = await planned();
     const first = await save(item, { leadTimeDays: 3 });
@@ -195,10 +258,11 @@ describe('a planned submission', () => {
     const linked = await save(item, { submittalId });
     expect(linked.statusCode, linked.body).toBe(200);
 
-    // With the contractor's own check: not yet submitted, and nothing is claimed by those who
-    // cannot see it.
-    expect(await rowOf('checker', item.id)).toMatchObject({ progress: 'late' });
-    expect(await rowOf('resident', item.id)).toMatchObject({ progress: null });
+    // With the contractor's own check: not yet submitted, and late also to those who cannot see
+    // the draft.
+    for (const who of ['checker', 'resident', 'developer'] as const) {
+      expect(await rowOf(who, item.id), who).toMatchObject({ progress: 'late' });
+    }
     await decided('checker', submittalId, { outcome: 'approved' });
 
     for (const who of ['checker', 'resident', 'developer'] as const) {

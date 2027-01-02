@@ -12,6 +12,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import { assertRowVersionMatches, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { refuseFaults, type Fault } from '../../../platform/csv/checked-rows.js';
 import type { Database } from '../../../platform/database/database.js';
+import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { defaultReviewDays } from './domain/plan-dates.js';
 import { readPlanFile, type PlanRow } from './domain/plan-file.js';
@@ -37,6 +38,7 @@ export interface PlanTarget {
 }
 
 const RECORD = 'submission_plan_item';
+const PLANNED_ONCE = 'submission_plan_items_planned_uq';
 
 export class SubmissionPlanService {
   constructor(private readonly deps: SubmissionPlanDependencies) {}
@@ -81,9 +83,15 @@ export class SubmissionPlanService {
   ): Promise<SubmissionPlanItem> {
     return this.scoped(target, async (tx) => {
       const before = await this.changeable(tx, target, itemId, ifMatch);
-      await this.assertReferences(tx, target, change);
+      await this.assertReferences(tx, target, change, before);
       const reviewDays = change.reviewDays ?? defaultReviewDays(change.kind);
-      await repository.updateItem(tx, before, { ...change, reviewDays }, target.caller.userId);
+      try {
+        await repository.updateItem(tx, before, { ...change, reviewDays }, target.caller.userId);
+      } catch (error) {
+        // Renamed onto another planned row.
+        if (isUniqueViolation(error, PLANNED_ONCE)) throw plannedAlready();
+        throw error;
+      }
       await this.record(tx, target, 'submission_plan_item.changed', itemId, change);
       return this.one(tx, target, itemId);
     });
@@ -168,13 +176,15 @@ export class SubmissionPlanService {
     tx: TenantTransaction,
     { caller, projectId }: PlanTarget,
     item: CreateSubmissionPlanItem & { readonly submittalId?: string | null },
+    before?: repository.PlanItemRow,
   ): Promise<void> {
     const { systemId, subcontractorOrgId, submittalId, kind } = item;
     if (systemId !== null) {
       const systems = await repository.systemIds(tx, projectId);
       if (![...systems.values()].includes(systemId)) throw unknownPlanReference('systemId');
     }
-    if (subcontractorOrgId !== null) {
+    // A company that has since left stays on a row that named it.
+    if (subcontractorOrgId !== null && subcontractorOrgId !== before?.subcontractorOrgId) {
       const known = await repository.subcontractors(tx, projectId);
       if (!known.some((company) => company.organisationId === subcontractorOrgId)) {
         throw unknownPlanReference('subcontractorOrgId');

@@ -10,6 +10,7 @@ import {
   foreignKey,
   integer,
   pgPolicy,
+  pgRole,
   pgTable,
   text,
   timestamp,
@@ -30,6 +31,7 @@ import { requirementSystems } from '../requirements/requirement.schema.js';
 import { submittals } from '../submittals/submittal.schema.js';
 
 const restrictive = { as: 'restrictive', to: 'pm_app' } as const;
+const pmWorkflowDefiner = pgRole('pm_workflow_definer').existing();
 
 export const submissionPlanItems = pgTable(
   'submission_plan_items',
@@ -117,6 +119,12 @@ export const submissionPlanItems = pgTable(
         for: 'update',
         using: own,
         withCheck: own,
+      }),
+      // `submission_reached_reviewer` finds the linked submittal.
+      pgPolicy('submission_definer_read', {
+        for: 'select',
+        to: pmWorkflowDefiner,
+        using: inScope,
       }),
       ...grtWritePolicies(),
     ];

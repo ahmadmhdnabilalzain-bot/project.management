@@ -202,6 +202,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0015 D5: the notification planner reads who sent a returned or closed record, within the transaction's tenant and project; ids only.",
   },
   {
+    signature: 'public.submission_reached_reviewer(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M23-5a, design M23 section 3.1: whether the submittal linked to a planned submission has reached the reviewer, so that everybody reads the same status; yes or no, of the transaction's tenant and project.",
+  },
+  {
     signature: 'public.workflow_stuck_instances()',
     owner: 'pm_workflow_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

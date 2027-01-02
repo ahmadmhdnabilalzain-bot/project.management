@@ -7,7 +7,6 @@ const item: PlannedDates = {
   leadTimeDays: 30,
   requiredOnSiteDate: '2027-05-01',
   submitted: false,
-  unseen: false,
   withdrawn: false,
 };
 const on = (today: string, more: Partial<PlannedDates> = {}) =>
@@ -51,13 +50,6 @@ describe('the progress of a planned submission', () => {
 
   it('is submitted once it is, however late', () => {
     expect(on('2027-06-01', { submitted: true }).progress).toBe('submitted');
-  });
-
-  it('claims nothing about a submittal the reader may not see', () => {
-    expect(on('2027-06-01', { unseen: true })).toMatchObject({
-      progress: null,
-      plannedTooLate: false,
-    });
   });
 
   it('is nothing for a withdrawn row', () => {

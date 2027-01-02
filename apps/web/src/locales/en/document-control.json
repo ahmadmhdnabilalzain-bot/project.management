@@ -1049,6 +1049,7 @@
     "errorTitle": "The schedule could not be loaded",
     "emptyTitle": "Nothing is planned yet",
     "emptyBody": "What the contractor plans to submit, and by when, is listed here.",
+    "alsoCovers": "Also covers {{titles}}",
     "tooLate": "Planned after this date",
     "column": {
       "title": "Submission",

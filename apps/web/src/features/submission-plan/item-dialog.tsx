@@ -26,6 +26,16 @@ export function ItemDialog({
   const [base] = useState(item);
   const [values, setValues] = useState(() => valuesOf(item));
   const [errors, setErrors] = useState<ItemErrors>({});
+  const companies = (choices.data?.subcontractors ?? []).map(({ organisationId, name }) => ({
+    value: organisationId,
+    label: name,
+  }));
+  // A company that has since left the project stays chosen on the row that named it.
+  const left =
+    base?.subcontractorOrgId != null &&
+    !companies.some((company) => company.value === base.subcontractorOrgId)
+      ? [{ value: base.subcontractorOrgId, label: base.subcontractorName ?? '' }]
+      : [];
   const set = (field: keyof ItemValues) => (event: { target: { value: string } }) => {
     // A submittal of another kind cannot carry the row out.
     const cleared = field === 'kind' ? { submittalId: '' } : {};
@@ -109,13 +119,7 @@ export function ItemDialog({
         />
         <Select
           label={t('submissionPlan.field.subcontractor')}
-          options={[
-            { value: '', label: t('submissionPlan.field.none') },
-            ...(choices.data?.subcontractors ?? []).map(({ organisationId, name }) => ({
-              value: organisationId,
-              label: name,
-            })),
-          ]}
+          options={[{ value: '', label: t('submissionPlan.field.none') }, ...companies, ...left]}
           value={values.subcontractorOrgId}
           onChange={set('subcontractorOrgId')}
         />

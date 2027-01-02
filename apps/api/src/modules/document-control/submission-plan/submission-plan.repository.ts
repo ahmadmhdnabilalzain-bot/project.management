@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { organisations, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { requirementSystems } from '../requirements/requirement.schema.js';
-import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
+import { submittals } from '../submittals/submittal.schema.js';
 import { submissionPlanItems as items } from './submission-plan.schema.js';
 
 export type PlanItemRow = typeof items.$inferSelect;
@@ -19,7 +19,6 @@ export interface ReadPlanItem {
   readonly responsibleName: string;
   readonly subcontractorName: string | null;
   readonly submitted: boolean;
-  readonly unseen: boolean;
 }
 
 const SUBCONTRACTOR_TYPES = Object.entries(PARTY_TYPE_CATALOGUE)
@@ -32,16 +31,10 @@ const responsible = alias(organisations, 'plan_responsible');
 const subcontractor = alias(organisations, 'plan_subcontractor');
 
 /**
- * A revision of the linked submittal has reached the reviewer, which is when its review due date is
- * set. That is also when the consultants and the client are given the submittal to read.
+ * A revision of the linked submittal has reached the reviewer. Everybody reads the same answer,
+ * also who may not read the submittal yet, so a definer function says yes or no.
  */
-const submitted = sql<boolean>`exists (select 1 from ${submittalRevisions} r
-  where r.tenant_id = ${items.tenantId} and r.submittal_id = ${items.submittalId}
-    and r.review_due_on is not null and r.state <> 'withdrawn')`;
-
-/** Row security decides what the reader sees of the linked submittal. */
-const unseen = sql<boolean>`${items.submittalId} is not null and not exists (select 1
-  from ${submittals} s where s.tenant_id = ${items.tenantId} and s.id = ${items.submittalId})`;
+const submitted = sql<boolean>`public.submission_reached_reviewer(${items.id})`;
 
 /** In the order they are due to be submitted. `ownedBy` leaves out every other company's rows. */
 export const readItems = (
@@ -56,7 +49,6 @@ export const readItems = (
       responsibleName: responsible.legalNameEn,
       subcontractorName: subcontractor.legalNameEn,
       submitted,
-      unseen,
     })
     .from(items)
     .leftJoin(requirementSystems, eq(requirementSystems.id, items.systemId))
