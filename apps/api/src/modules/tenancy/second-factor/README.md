@@ -15,7 +15,7 @@ needs the second factor, they set it up again.
 
 Rules: the administrator proves their own second factor within the last five minutes; nobody resets
 their own; somebody who is a member of two companies, or who holds a host role, is left to the
-host's administrator.
+host's administrator. Only somebody who may ask for a person's reset sees what became of it.
 
 The client that may change credentials at the provider is given to the worker only. The API reads
 its id alone (`IDENTITY_ADMIN_CLIENT_ID`) to say whether resets are on.
@@ -31,3 +31,6 @@ its id alone (`IDENTITY_ADMIN_CLIENT_ID`) to say whether resets are on.
 | `RESET_PROVIDER_REFUSED` | The provider refused the client | Check the client's key and its `manage-users` role |
 | `RESET_PERSON_UNKNOWN` | The provider has no such person | Check that the worker points at the right realm |
 | `RESET_INTERNAL_ERROR` | Our own side failed on the last try, such as the database | Read the worker log, then ask for the reset again |
+
+A reset that stays `queued` after the queue gave up means the database could not even take the word
+`failed`. Replay the dead letter once it is back; the reset then runs.

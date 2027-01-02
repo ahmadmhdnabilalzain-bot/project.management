@@ -3,6 +3,7 @@ import { HttpStatus } from '@nestjs/common';
 import { secondFactorRemovedV1, secondFactorResetRequestedV1 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTIFICATION_CLASSES } from '../src/modules/platform/notifications/domain/notification-class.js';
 import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from '../src/modules/platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
@@ -15,7 +16,10 @@ import {
   deferredFactorAdmin,
   type FactorAdmin,
 } from '../src/modules/tenancy/second-factor/factor-admin.js';
-import { secondFactorResetConsumer } from '../src/modules/tenancy/second-factor/second-factor-reset.consumer.js';
+import {
+  secondFactorResetConsumer,
+  type SecondFactorResetDependencies,
+} from '../src/modules/tenancy/second-factor/second-factor-reset.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import type { Database } from '../src/platform/database/database.js';
 import { Outbox } from '../src/platform/events/outbox.js';
@@ -136,6 +140,8 @@ async function deliver(
   answer?: FactorAdmin['resetSecondFactor'],
   providerDeadlineMs?: number,
   attempt = 1,
+  /** A part of our own side that fails. */
+  broken: Partial<Pick<SecondFactorResetDependencies, 'admin' | 'audit'>> = {},
 ): Promise<void> {
   const holder = deferredFactorAdmin();
   if (answer !== undefined) {
@@ -147,6 +153,7 @@ async function deliver(
     outbox: new Outbox(),
     database,
     ...(providerDeadlineMs === undefined ? {} : { providerDeadlineMs }),
+    ...broken,
   });
   const [event] = await rows(
     `select id, payload from outbox_event where event_type = $1 and aggregate_id = $2`,
@@ -398,6 +405,8 @@ describe('asking for a reset', () => {
     expect(refused.statusCode, refused.body).toBe(HttpStatus.FORBIDDEN);
     const accepted = await ask(host, url);
     expect(accepted.statusCode).toBe(HttpStatus.ACCEPTED);
+    // Who may not reset this person does not see what became of a reset either.
+    expect((await look(admin, url)).statusCode).toBe(HttpStatus.FORBIDDEN);
     // The one reset of this person shows wherever they are looked at.
     expect((await look(host, await path(elsewhere, shared.userId))).json()).toMatchObject({
       reset: { resetId: accepted.json<{ resetId: string }>().resetId, status: 'queued' },
@@ -522,6 +531,44 @@ describe('the worker', () => {
     });
   });
 
+  it('ends as failed when the last try cannot even read what to do', async () => {
+    const { url, resetId } = await requested(await colleague());
+    const unreadable = {
+      current: () => {
+        throw new Error('the request could not be read');
+      },
+    };
+
+    await expect(
+      deliver(resetId, undefined, undefined, LAST, { admin: unreadable }),
+    ).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', failureCode: 'RESET_INTERNAL_ERROR' },
+    });
+  });
+
+  it('ends as failed, and still tells the person, when the success cannot be recorded', async () => {
+    const target = await colleague();
+    const { url, resetId } = await requested(target);
+    const writer = new AuditWriter();
+    const audit: SecondFactorResetDependencies['audit'] = {
+      record: (tx, entry) =>
+        entry.action === 'auth.second_factor_reset.done'
+          ? Promise.reject(new Error('the audit could not be written'))
+          : writer.record(tx, entry),
+    };
+    const removed: FactorAdmin['resetSecondFactor'] = (_subject, _signal, beforeRemoving) =>
+      beforeRemoving();
+
+    await expect(deliver(resetId, removed, undefined, LAST, { audit })).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', failureCode: 'RESET_INTERNAL_ERROR', removalStarted: true },
+    });
+    expect(await toldAbout(resetId)).toHaveLength(1);
+  });
+
   it('audits a reset that failed after a removal was started, and tells the person', async () => {
     const target = await colleague();
     const { url, resetId } = await requested(target);
@@ -573,6 +620,14 @@ describe('the worker', () => {
     await deliver(resetId, () => Promise.resolve());
 
     expect(await toldAbout(resetId)).toEqual([{ user_id: target.userId }]);
+  });
+
+  it('tells it on both channels, and neither can be switched off', () => {
+    expect(NOTIFICATION_CLASSES[secondFactorRemovedNotification.class]).toMatchObject({
+      inAppLocked: true,
+      emailLocked: true,
+      emailByDefault: true,
+    });
   });
 
   it('shows a reset only to the person it was about', async () => {

@@ -83,9 +83,7 @@ export class SecondFactorResetService {
     membershipId: string,
   ): Promise<SecondFactorReset | null> {
     return this.database.withTenant(actor.tenantId, async (tx) => {
-      await requireCompany(this.people, tx, companyId);
-      const member = await this.people.member(tx, companyId, membershipId);
-      if (member === undefined) throw new TenancyNotFoundError('Member');
+      const member = await this.requireMayReset(tx, actor, companyId, membershipId);
       const row = await this.resets.latestFor(tx, member.userId);
       if (row === undefined) return null;
       return {
@@ -100,6 +98,23 @@ export class SecondFactorResetService {
   }
 
   private async requireResettable(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    companyId: string,
+    membershipId: string,
+  ) {
+    const member = await this.requireMayReset(tx, actor, companyId, membershipId);
+    if (!member.signedIn) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.notAccepted,
+        'This person has never signed in, so there is nothing to reset.',
+      );
+    }
+    return member;
+  }
+
+  /** Who may reset a person's factor. Only they see what became of a reset. */
+  private async requireMayReset(
     tx: TenantTransaction,
     actor: PeopleActor,
     companyId: string,
@@ -120,12 +135,6 @@ export class SecondFactorResetService {
     // One factor serves every company the person works for, so one company does not decide.
     if (!actor.isHostAdmin && (await this.people.isMemberElsewhere(tx, member.userId, companyId))) {
       throw refused("This person also works for another company: ask the host's administrator.");
-    }
-    if (!member.signedIn) {
-      throw new TenancyRuleError(
-        TENANCY_RULES.notAccepted,
-        'This person has never signed in, so there is nothing to reset.',
-      );
     }
     return member;
   }

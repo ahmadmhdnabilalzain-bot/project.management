@@ -45,27 +45,33 @@ interface Input {
 
 const permanent = (code: string, cause?: unknown) =>
   new EffectFailure(code, { retryable: false, ...(cause === undefined ? {} : { cause }) });
-async function reset(
-  { admin, subject, attempt, noteRemovalStarted }: Input,
-  signal: AbortSignal,
-  deadlineMs: number,
-): Promise<null> {
-  if (admin === null) throw permanent('RESET_NOT_CONFIGURED');
-  if (subject === null) throw permanent('RESET_PERSON_UNKNOWN');
+/**
+ * Every stage of a delivery runs in this. No delivery follows the last one, so whatever fails
+ * then, the provider or our own side, ends the reset as failed: a row left waiting refuses every
+ * new request for the person.
+ */
+async function settlingOnLast<T>(attempt: number, stage: () => Promise<T>): Promise<T> {
   try {
-    await admin.resetSecondFactor(
-      subject,
-      AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
-      noteRemovalStarted,
-    );
-    return null;
+    return await stage();
   } catch (error) {
-    // No delivery follows the last one: the row must not be left waiting for ever.
-    // The provider's failures are `EffectFailure`s; anything else is ours, such as the note of
-    // the removal that could not be written.
     if (attempt < MAX_DELIVERY_ATTEMPTS) throw error;
+    // The provider's failures are `EffectFailure`s, and keep their code.
     throw permanent(error instanceof EffectFailure ? error.code : 'RESET_INTERNAL_ERROR', error);
   }
+}
+
+async function reset(
+  { admin, subject, noteRemovalStarted }: Input,
+  signal: AbortSignal,
+  deadlineMs: number,
+): Promise<void> {
+  if (admin === null) throw permanent('RESET_NOT_CONFIGURED');
+  if (subject === null) throw permanent('RESET_PERSON_UNKNOWN');
+  await admin.resetSecondFactor(
+    subject,
+    AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
+    noteRemovalStarted,
+  );
 }
 
 const resetIdOf = (event: ConsumedEvent) =>
@@ -129,12 +135,7 @@ export function secondFactorResetConsumer(
 ): OutsideEffectConsumerDefinition {
   const repository = new SecondFactorResetRepository();
 
-  const prepare = async ({
-    tx,
-    event,
-    jobId: resetId,
-    attempt,
-  }: PrepareContext): Promise<Input> => {
+  const load = async ({ tx, event, jobId: resetId, attempt }: PrepareContext): Promise<Input> => {
     const row = await repository.find(tx, resetId);
     const admin = deps.admin.current();
     const subject =
@@ -148,7 +149,22 @@ export function secondFactorResetConsumer(
     return { attempt, admin, subject, noteRemovalStarted };
   };
 
-  return defineOutsideEffectConsumer<Input, null>({
+  const recordDone = async (tx: TenantTransaction, resetId: string): Promise<void> => {
+    const row = await repository.find(tx, resetId);
+    if (row === undefined) return;
+    await repository.complete(tx, resetId);
+    await deps.audit.record(tx, {
+      actorType: 'system',
+      actorId: null,
+      action: 'auth.second_factor_reset.done',
+      recordType: 'membership',
+      recordId: row.membershipId,
+      after: { resetId, requestedBy: row.requestedBy, userId: row.userId },
+    });
+    await announceRemoval(deps, tx, resetId);
+  };
+
+  return defineOutsideEffectConsumer<Input, { readonly attempt: number }>({
     name: SECOND_FACTOR_RESET_CONSUMER,
     module: 'tenancy',
     subscribes: [secondFactorResetRequestedV1.type],
@@ -160,22 +176,12 @@ export function secondFactorResetConsumer(
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
-    prepare,
+    prepare: (context) => settlingOnLast(context.attempt, () => load(context)),
     effect: ({ input, signal }) =>
-      reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS),
-    record: async ({ tx, jobId }) => {
-      const row = await repository.find(tx, jobId);
-      if (row === undefined) return;
-      await repository.complete(tx, jobId);
-      await deps.audit.record(tx, {
-        actorType: 'system',
-        actorId: null,
-        action: 'auth.second_factor_reset.done',
-        recordType: 'membership',
-        recordId: row.membershipId,
-        after: { resetId: jobId, requestedBy: row.requestedBy, userId: row.userId },
-      });
-      await announceRemoval(deps, tx, jobId);
-    },
+      settlingOnLast(input.attempt, async () => {
+        await reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS);
+        return { attempt: input.attempt };
+      }),
+    record: ({ tx, jobId, result }) => settlingOnLast(result.attempt, () => recordDone(tx, jobId)),
   });
 }
