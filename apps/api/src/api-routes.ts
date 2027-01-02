@@ -1,4 +1,5 @@
 import {
+  ASSISTANT_ROUTES,
   addContractPartyRoute,
   createContractRoute,
   getContractAuthorityRoute,
@@ -8,6 +9,18 @@ import {
   listContractPartyChoicesRoute,
   listContractsRoute,
   PAYMENT_CLAIM_ROUTES,
+  getHandoverSettingsRoute,
+  updateHandoverSettingsRoute,
+  listCloseoutItemsRoute,
+  createCloseoutItemRoute,
+  generateCloseoutItemsRoute,
+  getCloseoutItemRoute,
+  updateCloseoutItemRoute,
+  submitCloseoutItemRoute,
+  setCloseoutApplicabilityRoute,
+  listHandoverAttestationsRoute,
+  recordHandoverAttestationRoute,
+  revokeHandoverAttestationRoute,
   putContractAuthorityRoute,
   getProjectContractDatesRoute,
   getContractDatesRoute,
@@ -16,6 +29,7 @@ import {
   removeContractPartyRoute,
   updateContractRoute,
   ALL_ROUTES,
+  healthDetailsRoute,
   INSPECTION_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
@@ -32,6 +46,12 @@ import {
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
@@ -111,6 +131,7 @@ import {
   updateHolderRoute,
   removeHolderRoute,
   getProgressOverviewRoute,
+  getProgressSeriesRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
   getWeightSetRoute,
@@ -219,8 +240,8 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
-import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
-import { PROJECT_SETUP_ROUTES } from './modules/tenancy/project-setup.contract.js';
+import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
+import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -234,7 +255,7 @@ import {
 } from './platform/numbering/numbering-scheme.contract.js';
 
 /**
- * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
+ * The routes that act for the chosen company (`@CompanyRoute`) and not for a seat, one by one.
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
@@ -261,6 +282,9 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   listRegisterLocationsRoute,
   appointRoleRoute,
   removeRoleRoute,
+  healthDetailsRoute,
+  // The AI switches are the host administrator's, also the one of a project.
+  ...ASSISTANT_ROUTES,
 ];
 
 /**
@@ -321,6 +345,12 @@ export const API_ROUTES: readonly RouteContract[] = [
   meetingInvitationRoute,
   meetingChoicesRoute,
   myMeetingsRoute,
+  startMinutesRoute,
+  putMinutesDraftRoute,
+  issueMinutesRoute,
+  getMinutesRoute,
+  giveMinutesCopyRoute,
+  getMeetingMinutesRoute,
   issueAgendaRoute,
   listMeetingsRoute,
   openMeetingRoute,
@@ -371,6 +401,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   updateHolderRoute,
   removeHolderRoute,
   getProgressOverviewRoute,
+  getProgressSeriesRoute,
   listProgressNodesRoute,
   listWeightSetsRoute,
   getWeightSetRoute,
@@ -459,6 +490,18 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProjectFormsRoute,
   getProjectFormRoute,
   ...PAYMENT_CLAIM_ROUTES,
+  getHandoverSettingsRoute,
+  updateHandoverSettingsRoute,
+  listCloseoutItemsRoute,
+  createCloseoutItemRoute,
+  generateCloseoutItemsRoute,
+  getCloseoutItemRoute,
+  updateCloseoutItemRoute,
+  submitCloseoutItemRoute,
+  setCloseoutApplicabilityRoute,
+  listHandoverAttestationsRoute,
+  recordHandoverAttestationRoute,
+  revokeHandoverAttestationRoute,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,

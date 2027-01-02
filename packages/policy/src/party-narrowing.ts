@@ -79,6 +79,8 @@ const only = (resources: string[], viewOnly: string[] = []): PartyTypeRule => ({
 /** A stage is administered by the client side, or by the lead consultant that hosts alone. */
 const STAGE_ADMIN = 'project_stage:admin';
 const NOC_WRITES = ['noc:create', 'noc:edit', 'noc:submit'] as const;
+/** The owner's tenders are run by the lead consultant alone (tender design 4.2). */
+const TENDER_WRITES = ['tender_package:create', 'tender_package:edit'] as const;
 /** The list spec 01 3.7 gives the manpower agency, testing lab and hotel operator. */
 const RECORD_SHARING = only(
   ['document', 'correspondence', 'ball_in_court', 'report'],
@@ -104,7 +106,7 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     ['submittal', 'rfi', 'deviation', 'project_stage', 'boq'],
   ),
   lead_consultant: ALL,
-  mep_consultant: except(STAGE_ADMIN),
+  mep_consultant: except(STAGE_ADMIN, ...TENDER_WRITES),
   design_subconsultant: except(
     'drawing:publish',
     'drawing:manage_register',
@@ -113,6 +115,7 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     'rfi:reopen',
     ...NOC_WRITES,
     STAGE_ADMIN,
+    ...TENDER_WRITES,
   ),
   supervision_consultant: except(
     'drawing:create',
@@ -122,6 +125,7 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     'transmittal:void',
     ...NOC_WRITES,
     STAGE_ADMIN,
+    ...TENDER_WRITES,
   ),
   enabling_contractor: except(
     'noc:record_decision',

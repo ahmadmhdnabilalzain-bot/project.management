@@ -65,7 +65,16 @@ export const subcontract = (member: Member, titleEn = 'Facade works') => ({
   titleEn,
 });
 
-export async function provisionTenderWorld(): Promise<TenderWorld> {
+/** An owner-run tender: drafted by the lead consultant, for the developer. */
+export const ownerTender = (
+  employerParticipantId: string,
+  kind: 'main_contract' | 'mep_contract' = 'main_contract',
+  titleEn = 'Main works',
+) => ({ kind, employerParticipantId, titleEn });
+
+export async function provisionTenderWorld(
+  stage: 'design' | 'construction' = 'construction',
+): Promise<TenderWorld> {
   const fixture = await startMigratedPostgres();
   const database = fixture.createAppDatabase(4);
   const run: TenderWorld['run'] = async <Row extends Record<string, unknown>>(
@@ -81,9 +90,9 @@ export async function provisionTenderWorld(): Promise<TenderWorld> {
     `insert into project_stage_transitions
        (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
         evidence_id)
-     values ($1, $2, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+     values ($1, $2, 'appointment', $3, 'opening', 'Work under way', 'contract',
        gen_random_uuid())`,
-    [TENANT, PROJECT],
+    [TENANT, PROJECT, stage],
   );
 
   const people = seatsOn(run, TENANT);
