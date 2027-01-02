@@ -148,6 +148,12 @@ export const PROBLEM_CODES = {
   lastOriginator: 'LAST_ORIGINATOR',
   /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
   moneyInText: 'MONEY_IN_TEXT',
+  /** An emergency plan with no active line in any list is not confirmed. */
+  emergencyPlanEmpty: 'EMERGENCY_PLAN_EMPTY',
+  /** A call list already holds as many lines as it may. */
+  emergencyListFull: 'EMERGENCY_LIST_FULL',
+  /** A new call order names other lines than the ones on that list. */
+  emergencyReorderIncomplete: 'EMERGENCY_REORDER_INCOMPLETE',
   /** The meeting is not in a state that allows the step. */
   meetingStateInvalid: 'MEETING_STATE_INVALID',
   /** A meeting closes only when every invitee has an attendance value. */

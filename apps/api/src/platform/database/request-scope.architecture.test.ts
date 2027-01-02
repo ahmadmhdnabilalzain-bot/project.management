@@ -79,6 +79,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/blockers/blocker.attachments.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
+  'modules/emergency/emergency.controller.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.
   // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
   'modules/chat/chat.controller.ts',
@@ -356,6 +357,7 @@ const PARTY_BINDING_FILES = [
   // Presence reads bind the organisation of the principal, never one from the request.
   'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
+  'modules/emergency/emergency.controller.ts',
   'modules/blockers/blocker.controller.ts',
   // Files of an authority requirement: the company the attachment layer took from the principal.
   'modules/authority-approvals/register/authority.attachments.ts',

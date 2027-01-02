@@ -1,0 +1,11 @@
+/* The wall poster is A3; the name keeps this page size to the poster alone. */
+@media print {
+  .emergency-poster {
+    page: emergency-poster;
+  }
+
+  @page emergency-poster {
+    size: a3 portrait;
+    margin: 12mm;
+  }
+}

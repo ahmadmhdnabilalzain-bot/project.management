@@ -217,6 +217,11 @@ export {
   REQUIREMENT_BASES,
 } from '../../../modules/platform/org-chart/org-chart.schema.js';
 export {
+  emergencyEntries,
+  emergencyExternalContacts,
+  emergencyPlans,
+} from '../../../modules/emergency/emergency.schema.js';
+export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
   responsibilityRows,

@@ -17,6 +17,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'Every route of the register: a gate concerns the whole project, never one trade or place.',
   'modules/document-control/register/drawing.resource.ts':
     'Reading the drawing register: every drawing of the project is listed to everyone on it.',
+  'modules/emergency/emergency.resource.ts':
+    'One call tree for the whole site: no trade and no area.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
   'modules/forms/submissions/submission.access.ts':

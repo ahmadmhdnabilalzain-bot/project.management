@@ -17,7 +17,7 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingText } from '../document-control/drawing-text';
-import './print.css';
+import '../../styles/print-sheet.css';
 import { useRfi } from './queries';
 import { RfiActions } from './rfi-actions';
 import { AnswerFiles, EntryFiles, RfiFiles } from './rfi-files';

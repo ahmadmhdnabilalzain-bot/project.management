@@ -1,4 +1,4 @@
-/* Printing a request gives the question and its answer alone, on white. */
+/* Printing a page that has a `.print-sheet` gives that sheet alone, on white. */
 @media print {
   /* What holds the sheet keeps no height, space or layout of its own. */
   body:has(.print-sheet),

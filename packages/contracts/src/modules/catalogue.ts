@@ -132,6 +132,17 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  emergency: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'org-chart',
+        because: 'a call list names seats of the chart (design emergency tree)',
+      },
+    ],
+    resources: ['emergency_plan'],
+    recordTypes: ['emergency_plan', 'emergency_entry', 'emergency_external_contact'],
+  },
   exports: core('Platform: every list is exported through it.'),
   forms: {
     kind: 'switchable',

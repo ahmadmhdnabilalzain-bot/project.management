@@ -11,6 +11,7 @@ import { tableClasses as contracts } from '../../modules/contracts/contracts.tab
 import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
+import { tableClasses as emergency } from '../../modules/emergency/emergency.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as handover } from '../../modules/handover/handover.table-classes.js';
@@ -86,6 +87,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'document-jobs', tableClasses: documentJobs },
+  { area: 'emergency', tableClasses: emergency },
   { area: 'exports', tableClasses: exportsArea },
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },

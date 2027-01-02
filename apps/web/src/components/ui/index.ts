@@ -43,6 +43,7 @@ export {
   PersonIcon,
   ResponsibilityIcon,
   ProgressIcon,
+  PhoneIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,

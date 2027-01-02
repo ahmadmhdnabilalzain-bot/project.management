@@ -35,7 +35,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dispute_matter
   dlc
   dlp
-  emergency_plan
   envlog
   eot_claim
   erp

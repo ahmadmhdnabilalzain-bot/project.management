@@ -21,6 +21,7 @@ export * from './dashboards/index.js';
 export * from './document-control/index.js';
 export * from './typed-line.js';
 export * from './documents/index.js';
+export * from './emergency/index.js';
 export * from './events/index.js';
 export { FORM_PROBLEM_MESSAGES } from './forms/problem-messages.js';
 export * from './forms/submissions.js';
