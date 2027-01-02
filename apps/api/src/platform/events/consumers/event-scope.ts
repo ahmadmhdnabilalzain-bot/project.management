@@ -84,6 +84,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'participant.activated.v1': 'WSH',
   // Payment claims are reached by record grants. Neither carries an amount.
   'payment_claim.reminder_due.v1': 'GRT',
+  'client_decision.reminder_due.v1': 'GRT',
   'payment_claim.stepped.v1': 'GRT',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON

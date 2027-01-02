@@ -138,6 +138,8 @@ export const clientDecisionUpdates = pgTable(
     dueOnBefore: date('due_on_before'),
     dueOnAfter: date('due_on_after'),
     reasonCode: text('reason_code'),
+    body: text('body'),
+    lang: text('lang'),
     /** The company that acted; null for the platform's own marks. */
     orgId: uuid('org_id'),
     actorId: uuid('actor_id'),
@@ -151,6 +153,35 @@ export const clientDecisionUpdates = pgTable(
     }),
     index('client_decision_updates_decision_idx').on(table.tenantId, table.decisionId, table.at),
     check('client_decision_updates_kind_valid', inList(table.kind, DECISION_UPDATE_KINDS)),
+    check('client_decision_updates_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    ...grtChildPolicies({ ...table, parentId: table.decisionId }, DECISION_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: DECISION_RECORD_TYPE, id: table.decisionId }),
+  ],
+).enableRLS();
+
+/** A reminder that was sent: once for each decision, date and offset. */
+export const clientDecisionReminders = pgTable(
+  'client_decision_reminders',
+  {
+    ...partColumns(),
+    dueOn: date('due_on').notNull(),
+    offsetDays: integer('offset_days').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'client_decision_reminders_decision_fk',
+      columns: [table.tenantId, table.projectId, table.decisionId],
+      foreignColumns: [clientDecisions.tenantId, clientDecisions.projectId, clientDecisions.id],
+    }),
+    unique('client_decision_reminders_once_uq').on(
+      table.tenantId,
+      table.decisionId,
+      table.dueOn,
+      table.offsetDays,
+    ),
+    // The reminder job reads across companies what was sent, and no more.
+    pgPolicy('decision_reminder_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
     ...grtChildPolicies({ ...table, parentId: table.decisionId }, DECISION_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: DECISION_RECORD_TYPE, id: table.decisionId }),
   ],

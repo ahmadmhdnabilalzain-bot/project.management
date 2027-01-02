@@ -73,12 +73,17 @@ export const createDecisionRequestSchema = z.strictObject({
   category: decisionFields.category,
   lang,
   addressedOrganisationId: decisionFields.addressedOrganisationId,
-  dueDate: decisionFields.dueDate,
+  /** Left out, the date comes from the programme: the activity's start less the lead time. */
+  dueDate: decisionFields.dueDate.optional(),
 });
 export type CreateDecisionRequest = z.infer<typeof createDecisionRequestSchema>;
 
 export const updateDecisionRequestSchema = z
-  .strictObject(z.strictObject(decisionFields).partial().shape)
+  .strictObject({
+    ...z.strictObject(decisionFields).partial().shape,
+    /** `null` takes the date from the programme again. */
+    dueDate: decisionFields.dueDate.nullable().optional(),
+  })
   .refine((body) => Object.keys(body).length > 0, { error: 'Send at least one field.' });
 export type UpdateDecisionRequest = z.infer<typeof updateDecisionRequestSchema>;
 
@@ -183,6 +188,8 @@ export const decisionSchema = z.object({
   hasCostIfLate: z.boolean(),
   lateEffectText: z.string().nullable(),
   lateEffectLang: lang.nullable(),
+  /** The planned start the due date was derived from; null for a date somebody typed. */
+  activityPlannedStart: z.iso.date().nullable(),
   /** Working days past the due date while it is still undecided; 0 when on time. */
   daysLate: z.number().int(),
   declaredSlipDays: z.number().int(),
@@ -195,6 +202,8 @@ export const decisionSchema = z.object({
   decisionNote: z.string().nullable(),
   decisionNoteLang: lang.nullable(),
   decidedAt: z.iso.datetime().nullable(),
+  /** Set while a question of the company asked waits for its reply. */
+  questionOpenSince: z.iso.datetime().nullable(),
   supersedesDecisionId: z.uuid().nullable(),
   supersededByDecisionId: z.uuid().nullable(),
   rowVersion: z.number().int(),
@@ -225,6 +234,9 @@ export const decisionUpdateListSchema = z.object({
       dueDateBefore: z.iso.date().nullable(),
       dueDateAfter: z.iso.date().nullable(),
       reasonCode: z.string().nullable(),
+      /** The words of a question or of its reply. */
+      body: z.string().nullable(),
+      bodyLang: lang.nullable(),
       organisationId: z.uuid().nullable(),
       at: z.iso.datetime(),
     }),

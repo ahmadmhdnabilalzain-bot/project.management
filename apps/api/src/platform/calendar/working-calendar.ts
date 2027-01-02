@@ -183,6 +183,20 @@ export function workingDayFrom(calendar: WorkingCalendar, date: CivilDate): Civi
   throw new InvalidCalendarRulesError(`No working day in the year after ${date}.`);
 }
 
+/** The working day `days` working days before `date`; with none, `date` or the one before it. */
+export function workingDaysBefore(
+  calendar: WorkingCalendar,
+  date: CivilDate,
+  days: number,
+): CivilDate {
+  if (days === 0) return workingDayOnOrBefore(calendar, date);
+  let day = date;
+  for (let taken = 0; taken < days; taken += 1) {
+    day = workingDayOnOrBefore(calendar, addDays(day, -1));
+  }
+  return day;
+}
+
 /** `date` itself when it is a working day, else the one before it. */
 export function workingDayOnOrBefore(calendar: WorkingCalendar, date: CivilDate): CivilDate {
   let day = date;

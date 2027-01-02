@@ -74,6 +74,7 @@ describe('recurring jobs', () => {
     expect(REGISTERED_JOBS.filter((job) => job.usesTimerLogin).map((job) => job.name)).toEqual([
       'workflow.timer-sweep',
       'payment-claims.reminders',
+      'client-decisions.reminders',
     ]);
   });
 

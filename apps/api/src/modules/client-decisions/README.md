@@ -37,7 +37,17 @@ their options, links and files, and their way to an answer through the approval 
 - The engine's own decision route cannot name an option, so an approval through it
   is refused with `DECISION_ANSWER_REQUIRED`.
 - "Overdue" is not a state and not a stored mark: it is read from the due date.
-- Not built: the overdue blocker, reminders, and the pause for a question back.
+- The company asked may ask one question each time a decision is sent (`decision-question.service.ts`);
+  the company that asked replies. The decision stays open, its due date stands, and deciding,
+  sending back or withdrawing closes the question. The words are in the history.
+- A due date left out comes from the programme (`decision.due-date.ts`): the planned start of the
+  activity in the newest locked baseline less the lead time in working days. A typed date is `manual`
+  and needs a reason; `null` on an edit takes the programme's date again. A new baseline moves the
+  derived dates (`due-on-baseline.consumer.ts`).
+- Reminders (`decision.reminder.job.ts`, hourly): at each of the project's offsets in working days
+  before the due date, once, to those of the company asked who may decide. None while a question is
+  open. A person who derives a date must see the progress of every activity it rests on.
+- Not built: the overdue blocker, and notices of a question or a reply.
 - The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
   the job that will raise the blocker, and nothing writes it yet.
 

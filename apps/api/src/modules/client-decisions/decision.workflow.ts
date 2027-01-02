@@ -117,7 +117,7 @@ export class DecisionWorkflow implements WorkflowModulePort, AssigneeResolver {
       : await this.decided(tx, decision, organisationId, at);
     await tx
       .update(clientDecisions)
-      .set({ ...set, updatedBy: userId, updatedAt: at })
+      .set({ ...set, questionOpenSince: null, updatedBy: userId, updatedAt: at })
       .where(eq(clientDecisions.id, decision.id));
     await tx.insert(clientDecisionUpdates).values({
       tenantId: decision.tenantId,

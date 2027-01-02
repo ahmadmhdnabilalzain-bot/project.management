@@ -34,6 +34,7 @@ import { paymentClaimNotifications } from './payment-claims/payment-claim.notifi
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeDecisions } from './client-decisions/decision.describe.js';
+import { decisionNotifications } from './client-decisions/decision.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
@@ -88,6 +89,7 @@ export function notificationSources(
       secondFactorRemovedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
+      ...decisionNotifications(database, logger),
       ...chatNotifications(database),
       ...progressAlertNotifications(database, logger),
     ]),

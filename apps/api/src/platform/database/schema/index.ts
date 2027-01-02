@@ -79,6 +79,7 @@ export {
   clientDecisionOptions,
   clientDecisionSettings,
   clientDecisionUpdates,
+  clientDecisionReminders,
 } from '../../../modules/client-decisions/decision-parts.schema.js';
 export { projects } from './projects.js';
 export { identity, identityRole } from './identity.js';

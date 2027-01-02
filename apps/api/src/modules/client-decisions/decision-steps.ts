@@ -64,12 +64,14 @@ export class DecisionSteps {
     { caller, projectId }: DecisionTarget,
     decision: Decision,
     kind: UpdateKind,
+    words?: { readonly body: string; readonly lang: string },
   ): Promise<void> {
     await tx.insert(clientDecisionUpdates).values({
       tenantId: caller.tenantId,
       projectId,
       decisionId: decision.id,
       kind,
+      ...words,
       orgId: caller.orgId,
       actorId: caller.userId,
       at: this.dependencies.clock.now(),

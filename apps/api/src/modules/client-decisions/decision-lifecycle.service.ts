@@ -24,6 +24,7 @@ import {
   notFound,
   notOpen,
 } from './decision.errors.js';
+import { typedDueDate } from './decision.due-date.js';
 import type { Decision } from './decision.model.js';
 import { assertReadable } from './decision.references.js';
 import type { DecisionRepository } from './decision.repository.js';
@@ -109,6 +110,7 @@ export class DecisionLifecycle {
     if (!['draft', 'open', 'returned'].includes(before.status)) throw notOpen();
     await this.dependencies.steps.write(tx, target, before.id, {
       status: 'withdrawn',
+      questionOpenSince: null,
       decisionNote: reason,
       decisionNoteLang: before.lang,
     });
@@ -143,8 +145,7 @@ export class DecisionLifecycle {
       id,
       supersedesDecisionId: old.id,
       raisedByParticipantId: party.participantId,
-      dueOn: body.dueDate,
-      dueBasis: 'manual',
+      ...typedDueDate(body.dueDate),
       dueReasonCode: body.dueReasonCode,
       createdBy: caller.userId,
       updatedBy: caller.userId,

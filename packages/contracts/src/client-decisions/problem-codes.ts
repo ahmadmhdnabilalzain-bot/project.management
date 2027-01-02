@@ -12,6 +12,9 @@ export const CLIENT_DECISION_PROBLEM_CODES = {
   decisionNoAnswerer: 'DECISION_NO_ANSWERER',
   decisionAnswerRequired: 'DECISION_ANSWER_REQUIRED',
   decisionAlreadySuperseded: 'DECISION_ALREADY_SUPERSEDED',
+  decisionQuestionAsked: 'DECISION_QUESTION_ASKED',
+  decisionNoQuestion: 'DECISION_NO_QUESTION',
+  decisionNoProgrammeDate: 'DECISION_NO_PROGRAMME_DATE',
 } as const;
 
 export type ClientDecisionProblemCode =

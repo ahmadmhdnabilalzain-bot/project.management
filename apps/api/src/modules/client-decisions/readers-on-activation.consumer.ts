@@ -45,7 +45,7 @@ interface Run {
 }
 
 /** Every company of the project with a login that is active now. */
-async function activeCompanies(tx: TenantTransaction, projectId: string): Promise<string[]> {
+export async function activeCompanies(tx: TenantTransaction, projectId: string): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ orgId: participants.organisationId })
     .from(participants)

@@ -22,6 +22,18 @@ export type ReturnDecisionRequest = z.infer<typeof returnDecisionRequestSchema>;
 export const withdrawDecisionRequestSchema = z.strictObject({ reason: text() });
 export type WithdrawDecisionRequest = z.infer<typeof withdrawDecisionRequestSchema>;
 
+export const askDecisionQuestionRequestSchema = z.strictObject({
+  question: text(),
+  lang: lang.optional(),
+});
+export type AskDecisionQuestionRequest = z.infer<typeof askDecisionQuestionRequestSchema>;
+
+export const replyDecisionQuestionRequestSchema = z.strictObject({
+  reply: text(),
+  lang: lang.optional(),
+});
+export type ReplyDecisionQuestionRequest = z.infer<typeof replyDecisionQuestionRequestSchema>;
+
 export const supersedeDecisionRequestSchema = z.strictObject({
   dueDate: z.iso.date(),
   dueReasonCode: z.enum(DECISION_DUE_REASONS),
@@ -63,6 +75,18 @@ export const returnDecisionRoute = lifecycleStep(
   'return',
   200,
   'Ask for different options, with the reason. Needs `If-Match`.',
+);
+export const askDecisionQuestionRoute = lifecycleStep(
+  'askClientDecisionQuestion',
+  'question',
+  200,
+  'Ask one question before deciding. The company asked does this. Needs `If-Match`.',
+);
+export const replyDecisionQuestionRoute = lifecycleStep(
+  'replyClientDecisionQuestion',
+  'reply',
+  200,
+  'Reply to the question of the company asked. Needs `If-Match`.',
 );
 export const withdrawDecisionRoute = lifecycleStep(
   'withdrawClientDecision',

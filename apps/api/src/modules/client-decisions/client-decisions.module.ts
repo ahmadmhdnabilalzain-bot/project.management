@@ -20,6 +20,8 @@ import { DecisionAnswering } from './decision-answering.service.js';
 import { DecisionLifecycleController } from './decision-lifecycle.controller.js';
 import { DecisionLifecycle } from './decision-lifecycle.service.js';
 import { DecisionSteps } from './decision-steps.js';
+import { DecisionQuestionController } from './decision-question.controller.js';
+import { DecisionQuestions } from './decision-question.service.js';
 import { DecisionPartsService } from './decision-parts.service.js';
 import { buildDecisionWorkflow, decisionRegistration } from './decision.registration.js';
 import { DecisionWorkflow } from './decision.workflow.js';
@@ -49,7 +51,7 @@ import {
     WorkflowModule,
     SearchSourcesModule,
   ],
-  controllers: [DecisionController, DecisionLifecycleController],
+  controllers: [DecisionQuestionController, DecisionController, DecisionLifecycleController],
   providers: [
     { provide: DECISION_CLOCK, useValue: systemClock },
     { provide: DecisionRepository, useFactory: () => new DecisionRepository() },
@@ -104,6 +106,11 @@ import {
         clock: Clock,
         logger: PinoLogger,
       ) => new DecisionSteps({ decisions, repository, clock, logger }),
+    },
+    {
+      provide: DecisionQuestions,
+      inject: [DecisionSteps, DECISION_CLOCK],
+      useFactory: (steps: DecisionSteps, clock: Clock) => new DecisionQuestions(steps, clock),
     },
     {
       provide: DecisionAnswering,
