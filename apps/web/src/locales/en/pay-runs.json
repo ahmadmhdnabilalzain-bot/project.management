@@ -1,0 +1,57 @@
+{
+  "title": "Pay runs",
+  "description": "Your company's salaries, month by month.",
+  "month": "Month",
+  "empty": "There is no pay run for this month.",
+  "loadFailed": "The pay run could not be loaded",
+  "stepFailed": "The step was not taken",
+  "people_one": "{{count}} person",
+  "people_other": "{{count}} people",
+  "blocked_one": "{{count}} line is blocked",
+  "blocked_other": "{{count}} lines are blocked",
+  "unverified": "Some of the rules behind these figures are not yet checked by a professional.",
+  "returned": "Sent back:",
+  "submit": "Hand to finance",
+  "approve": "Approve",
+  "more": "Show more people",
+  "status": {
+    "draft": "Draft",
+    "calculated": "Calculated",
+    "in_review": "With finance",
+    "approved": "Approved",
+    "submitted": "Sent to the bank",
+    "accepted": "Accepted",
+    "closed": "Closed"
+  },
+  "return": {
+    "open": "Send back",
+    "title": "Send the run back",
+    "description": "Say what has to be corrected.",
+    "reason": "Reason",
+    "cancel": "Cancel",
+    "confirm": "Send back"
+  },
+  "lines": {
+    "caption": "People in this run",
+    "name": "Name",
+    "gross": "Gross",
+    "deductions": "Deductions",
+    "net": "Net",
+    "notes": "To look at",
+    "unreadable": "Figures no longer readable"
+  },
+  "blocker": {
+    "day_missing": "A day has no record",
+    "day_unaccounted": "A day is not accounted for",
+    "day_needs_review": "A day needs review",
+    "leave_and_work": "Leave and work on one day",
+    "rest_day_choice": "Choose pay or a day off for a rest day",
+    "ramadan_dates_missing": "Ramadan dates are not entered",
+    "deduction": "A deduction breaks a limit or has no evidence"
+  },
+  "warning": {
+    "daily_overtime": "Daily overtime limit",
+    "three_weeks": "Three-week working limit",
+    "night_on_rest_day": "Night work on a rest day"
+  }
+}

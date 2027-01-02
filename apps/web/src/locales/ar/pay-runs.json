@@ -1,0 +1,65 @@
+{
+  "title": "مسيرات الرواتب",
+  "description": "رواتب شركتك، شهرًا بشهر.",
+  "month": "الشهر",
+  "empty": "لا يوجد مسير رواتب لهذا الشهر.",
+  "loadFailed": "تعذّر تحميل مسير الرواتب",
+  "stepFailed": "لم تُنفَّذ الخطوة",
+  "people_zero": "لا أشخاص",
+  "people_one": "شخص واحد",
+  "people_two": "شخصان",
+  "people_few": "{{count}} أشخاص",
+  "people_many": "{{count}} شخصًا",
+  "people_other": "{{count}} شخص",
+  "blocked_zero": "لا سطور موقوفة",
+  "blocked_one": "سطر واحد موقوف",
+  "blocked_two": "سطران موقوفان",
+  "blocked_few": "{{count}} سطور موقوفة",
+  "blocked_many": "{{count}} سطرًا موقوفًا",
+  "blocked_other": "{{count}} سطر موقوف",
+  "unverified": "بعض القواعد التي بُنيت عليها هذه الأرقام لم يراجعها مختص بعد.",
+  "returned": "أُعيد:",
+  "submit": "إرسال إلى المالية",
+  "approve": "اعتماد",
+  "more": "عرض المزيد من الأشخاص",
+  "status": {
+    "draft": "مسودة",
+    "calculated": "محسوب",
+    "in_review": "لدى المالية",
+    "approved": "معتمد",
+    "submitted": "أُرسل إلى البنك",
+    "accepted": "مقبول",
+    "closed": "مغلق"
+  },
+  "return": {
+    "open": "إعادة",
+    "title": "إعادة المسير",
+    "description": "اذكر ما يجب تصحيحه.",
+    "reason": "السبب",
+    "cancel": "إلغاء",
+    "confirm": "إعادة"
+  },
+  "lines": {
+    "caption": "الأشخاص في هذا المسير",
+    "name": "الاسم",
+    "gross": "الإجمالي",
+    "deductions": "الاستقطاعات",
+    "net": "الصافي",
+    "notes": "للمراجعة",
+    "unreadable": "لم تعد الأرقام قابلة للقراءة"
+  },
+  "blocker": {
+    "day_missing": "يوم بلا سجل",
+    "day_unaccounted": "يوم غير محتسب",
+    "day_needs_review": "يوم يحتاج إلى مراجعة",
+    "leave_and_work": "إجازة وعمل في يوم واحد",
+    "rest_day_choice": "اختر الأجر أو يوم راحة بديلًا",
+    "ramadan_dates_missing": "تواريخ رمضان غير مُدخلة",
+    "deduction": "استقطاع يتجاوز الحد أو بلا مستند"
+  },
+  "warning": {
+    "daily_overtime": "حد العمل الإضافي اليومي",
+    "three_weeks": "حد العمل خلال ثلاثة أسابيع",
+    "night_on_rest_day": "عمل ليلي في يوم الراحة"
+  }
+}
