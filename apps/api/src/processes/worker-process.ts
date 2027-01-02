@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import type { DeferredFactorAdmin } from '../modules/tenancy/second-factor/factor-admin.js';
+import { keycloakFactorAdmin } from '../modules/tenancy/second-factor/keycloak-factor-admin.js';
 import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
@@ -102,6 +104,7 @@ export async function startWorkerProcess(
     database: deferred,
     documents,
     mail,
+    factors,
     confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
@@ -115,6 +118,8 @@ export async function startWorkerProcess(
     readonly documents?: DeferredDocumentJobs;
     /** Receives the mail server and the sealing key, when this process has both. */
     readonly mail?: DeferredMail;
+    /** Receives the identity provider's client, when this process is given one. */
+    readonly factors?: DeferredFactorAdmin;
     /** Tests only say what this server can confine. */
     readonly confinement?: () => Promise<string | null>;
   } = {},
@@ -156,6 +161,7 @@ export async function startWorkerProcess(
       addresses: new ContactAddresses(config.contactSealing),
     });
   }
+  if (config.identityAdmin !== null) factors?.bind(keycloakFactorAdmin(config.identityAdmin));
   const { mailProblem } = config;
   if (mailProblem !== null) {
     logger.error(

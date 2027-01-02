@@ -19,7 +19,12 @@ export function DecisionComments({ steps }: { readonly steps: SubmittalDetail['r
         {commented.map((step) => (
           <li key={step.stepId} className="flex flex-col gap-1">
             <p className="text-sm font-medium">
-              {[step.organisationName, step.outcome && t(`submittals.outcome.${step.outcome}`)]
+              {[
+                step.organisationName,
+                // The consultant answers twice on a method statement; this says which is which.
+                step.stepKey === 'hseReview' && t('submittals.review.hse'),
+                step.outcome && t(`submittals.outcome.${step.outcome}`),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

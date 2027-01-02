@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { DETAIL } from './drawing-data';
+import { DETAIL, noNotes } from './drawing-data';
 import type { Storage } from './edge-server';
 import { fakeServer, PROJECT } from './support';
 
@@ -14,9 +14,11 @@ export async function openDrawing(
   await fakeServer(page, { signedIn: true, permissions });
   await page.route(
     (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/drawings`),
-    (route) =>
-      route.fulfill({
-        json: new URL(route.request().url()).pathname.endsWith('/file')
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/notes')) return route.fulfill({ json: noNotes(url) });
+      return route.fulfill({
+        json: url.pathname.endsWith('/file')
           ? {
               url: `${storage.origin}/sheet.pdf?t=${storage.token}`,
               expiresAt: '2026-12-22T12:00:00.000Z',
@@ -24,7 +26,8 @@ export async function openDrawing(
               contentType: 'application/pdf',
             }
           : DETAIL,
-      }),
+      });
+    },
   );
   await page.goto(`${origin}/projects/${PROJECT.projectId}/document-control/drawings/${DETAIL.id}`);
 }
