@@ -82,6 +82,16 @@ If a configuration shows a scan newer than 2026-12-22 01:15 UTC, leave it and re
 
 Also confirm, without changing anything, that the `main-protection` ruleset requires these eight checks: `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`, `lint`, `typecheck`, `test` and `build`.
 
+### Release tags (needs the owner's admin right)
+
+Release tags must never move or be deleted: every client copy trusts them. In the repository's
+**Settings**, open **Rules**, then **Rulesets**, then **New ruleset**, **New tag ruleset**:
+
+1. Name `release-tags`, enforcement **Active**, no bypass list.
+2. Target tags: **Include by pattern** `v*`.
+3. Tick **Restrict updates** and **Restrict deletions**. Leave the other rules off.
+4. Create. Report what the page shows.
+
 ### Part D: deliver
 
 1. Write everything to a new file, `docs/research/local-verification-2026-12.md`, with one section per part:

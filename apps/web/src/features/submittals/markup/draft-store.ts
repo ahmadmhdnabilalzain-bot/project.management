@@ -5,6 +5,8 @@
  */
 import { markupDocumentSchema, type MarkupAnnotation, type MarkupDocument } from '@pm/contracts';
 import { ApiError } from '../../../api/errors';
+import { keepCopy, readCopy } from './draft-copy';
+import { missingFrom, same, stateOf, toDocument } from './draft-marks';
 
 export type SaveState =
   | 'saved'
@@ -23,6 +25,11 @@ export type SaveState =
 export interface Saved {
   readonly rowVersion: number;
   readonly annotations: readonly MarkupAnnotation[];
+  /**
+   * Which layer these are, where a file's layer can be replaced by a new one (notes on a drawing:
+   * sharing or deleting one starts another, at version 1 again). Absent where there is only one.
+   */
+  readonly layerId?: string | null;
 }
 
 export interface DraftSnapshot {
@@ -36,8 +43,15 @@ export interface DraftSnapshot {
 
 export interface DraftOptions {
   readonly server: Saved;
-  /** Replaces the draft on the server; refuses when `rowVersion` is not the current one. */
-  readonly write: (document: MarkupDocument, rowVersion: number) => Promise<Saved>;
+  /**
+   * Replaces the draft on the server; refuses when `rowVersion` is not the current one. `layerId`
+   * is the layer these marks were read from, where the server names one.
+   */
+  readonly write: (
+    document: MarkupDocument,
+    rowVersion: number,
+    layerId?: string | null,
+  ) => Promise<Saved>;
   /** The draft as the server has it now. */
   readonly read: () => Promise<Saved>;
   readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -50,34 +64,12 @@ export const SAVE_PAUSE_MS = 800;
 export const RETRY_MS = [2_000, 5_000, 15_000, 30_000] as const;
 const HISTORY = 100;
 
-const toDocument = (annotations: readonly MarkupAnnotation[]): MarkupDocument => ({
-  schema: 1,
-  annotations: [...annotations],
-});
-
-const same = (a: readonly MarkupAnnotation[], b: readonly MarkupAnnotation[]) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-/** The marks of `some` that `all` does not hold. */
-function missingFrom(all: readonly MarkupAnnotation[], some: readonly MarkupAnnotation[]) {
-  const held = new Set(all.map((mark) => JSON.stringify(mark)));
-  return some.filter((mark) => !held.has(JSON.stringify(mark)));
-}
-
-function stateOf(error: unknown): SaveState {
-  const status = error instanceof ApiError ? error.status : undefined;
-  if (status === 401) return 'signedOut';
-  if (status === 409 || status === 412 || status === 428) return 'conflict';
-  if (status === 400 || status === 422) return 'refused';
-  if (status === 403 || status === 404) return 'closed';
-  return 'offline';
-}
-
 export class DraftStore {
   private annotations: readonly MarkupAnnotation[];
   private past: (readonly MarkupAnnotation[])[] = [];
   private future: (readonly MarkupAnnotation[])[] = [];
   private rowVersion: number;
+  private layerId: string | null | undefined;
   /** What the server holds, as far as this tab knows. */
   private stored: readonly MarkupAnnotation[];
   private state: SaveState = 'saved';
@@ -86,6 +78,7 @@ export class DraftStore {
   private sending: Promise<void> | undefined;
   private failures = 0;
   private isDisposed = false;
+  private holds = 0;
   private readonly listeners = new Set<() => void>();
   private readonly warn = (event: Event) => {
     event.preventDefault();
@@ -94,6 +87,7 @@ export class DraftStore {
 
   constructor(private readonly options: DraftOptions) {
     this.rowVersion = options.server.rowVersion;
+    this.layerId = options.server.layerId;
     this.stored = options.server.annotations;
     this.annotations = this.stored;
     this.restore();
@@ -117,9 +111,31 @@ export class DraftStore {
     return this.snapshot;
   };
 
+  /** The layer whose marks are on the screen. */
+  layer(): string | null | undefined {
+    return this.layerId;
+  }
+
+  /** The version of what the server holds, as far as this tab knows. */
+  version(): number {
+    return this.rowVersion;
+  }
+
   /** Takes what the server has now, when that is newer and nothing here is unsent. */
   adopt(server: Saved): void {
-    if (this.isDirty() || this.sending || server.rowVersion <= this.rowVersion) return;
+    if (this.sending || this.state === 'closed') return;
+    // Another layer has taken this one's place, whatever its version.
+    const isReplaced = server.layerId !== this.layerId;
+    if (this.isDirty()) {
+      // Marks not yet sent belong to the layer that is gone: the person chooses.
+      if (isReplaced && this.state !== 'conflict') {
+        clearTimeout(this.timer);
+        this.set('conflict');
+      }
+      return;
+    }
+    if (!isReplaced && server.rowVersion <= this.rowVersion) return;
+    this.layerId = server.layerId;
     this.rowVersion = server.rowVersion;
     this.stored = server.annotations;
     this.annotations = server.annotations;
@@ -140,9 +156,20 @@ export class DraftStore {
     return !same(this.annotations, this.stored);
   }
 
-  /** Puts a change on the screen. False when the layer would hold more than one may. */
+  /**
+   * Takes no change until released: for while these marks are on their way to become something
+   * else, when a new mark would belong to neither.
+   */
+  hold(): () => void {
+    this.holds += 1;
+    return () => {
+      this.holds -= 1;
+    };
+  }
+
+  /** Puts a change on the screen. False when it cannot: the layer is full, held or closed. */
   change(next: readonly MarkupAnnotation[]): boolean {
-    if (this.state === 'closed') return false;
+    if (this.state === 'closed' || this.holds > 0) return false;
     if (!markupDocumentSchema.safeParse(toDocument(next)).success) return false;
     this.past = [...this.past.slice(-HISTORY + 1), this.annotations];
     this.future = [];
@@ -152,7 +179,7 @@ export class DraftStore {
 
   undo(): void {
     const previous = this.past.at(-1);
-    if (!previous || this.state === 'closed') return;
+    if (!previous || this.state === 'closed' || this.holds > 0) return;
     this.past = this.past.slice(0, -1);
     this.future = [this.annotations, ...this.future];
     this.show(previous);
@@ -160,7 +187,7 @@ export class DraftStore {
 
   redo(): void {
     const [next, ...rest] = this.future;
-    if (!next || this.state === 'closed') return;
+    if (!next || this.state === 'closed' || this.holds > 0) return;
     this.future = rest;
     this.past = [...this.past, this.annotations];
     this.show(next);
@@ -223,6 +250,7 @@ export class DraftStore {
   }
 
   private async sendOver(theirs: Saved): Promise<void> {
+    this.layerId = theirs.layerId;
     this.rowVersion = theirs.rowVersion;
     this.stored = theirs.annotations;
     this.keep();
@@ -241,6 +269,7 @@ export class DraftStore {
     }
     this.past = [...this.past, this.annotations];
     this.future = [];
+    this.layerId = theirs.layerId;
     this.rowVersion = theirs.rowVersion;
     this.stored = theirs.annotations;
     this.annotations = theirs.annotations;
@@ -276,7 +305,12 @@ export class DraftStore {
   private send(): Promise<void> {
     const sent = this.annotations;
     this.set('saving');
-    this.sending = this.options.write(toDocument(sent), this.rowVersion).then(
+    const document = toDocument(sent);
+    const request =
+      this.layerId === undefined
+        ? this.options.write(document, this.rowVersion)
+        : this.options.write(document, this.rowVersion, this.layerId);
+    this.sending = request.then(
       (saved) => {
         if (this.isDisposed) {
           this.sending = undefined;
@@ -285,6 +319,8 @@ export class DraftStore {
         this.failures = 0;
         this.refusal = undefined;
         this.rowVersion = saved.rowVersion;
+        // Only a store that was given a layer follows one: other answers may name theirs too.
+        if (this.layerId !== undefined) this.layerId = saved.layerId ?? this.layerId;
         this.stored = sent;
         this.sending = undefined;
         if (this.isDirty()) {
@@ -333,37 +369,23 @@ export class DraftStore {
   }
 
   private keep(): void {
-    try {
-      this.options.storage.setItem(
-        this.options.key,
-        JSON.stringify({ rowVersion: this.rowVersion, ...toDocument(this.annotations) }),
-      );
-    } catch {
-      // A full or closed storage loses only the copy for a lost session; the marks are on screen.
-    }
+    const { storage, key } = this.options;
+    const { rowVersion, layerId, annotations } = this;
+    keepCopy(storage, key, { rowVersion, layerId, annotations });
   }
 
   /** Marks of an earlier visit of this tab that never reached the server. */
   private restore(): void {
-    const kept = this.options.storage.getItem(this.options.key);
-    if (kept === null) return;
-    let rowVersion: unknown;
-    let document: unknown;
-    try {
-      const { rowVersion: version, ...rest } = JSON.parse(kept) as { rowVersion?: unknown };
-      rowVersion = version;
-      document = rest;
-    } catch {
-      document = undefined;
-    }
-    const parsed = markupDocumentSchema.safeParse(document);
-    if (!parsed.success || same(parsed.data.annotations, this.stored)) {
+    const kept = readCopy(this.options.storage, this.options.key);
+    if (!kept) return;
+    if (same(kept.annotations, this.stored)) {
       this.options.storage.removeItem(this.options.key);
       return;
     }
     this.past = [this.annotations];
-    this.annotations = parsed.data.annotations;
-    if (rowVersion !== this.rowVersion) {
+    this.annotations = kept.annotations;
+    // Marked over another layer, or an older state of this one: the person chooses.
+    if (kept.rowVersion !== this.rowVersion || kept.layerId !== this.layerId) {
       this.state = 'conflict';
     } else {
       this.state = 'unsaved';

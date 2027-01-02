@@ -1,4 +1,5 @@
 import { checklist, identifier, item, option, text } from './checklist-parts.js';
+import { consultantSiteInspection } from './consultant-inspection.js';
 
 /**
  * The standalone site checklists the product ships (design forms-builder §2.3, "System seeds").
@@ -18,7 +19,7 @@ export interface ShippedForm {
 }
 
 export interface ShippedChecklist extends ShippedForm {
-  readonly document: ReturnType<typeof checklist>;
+  readonly document: ReturnType<typeof checklist> | typeof consultantSiteInspection;
 }
 
 const housekeeping = checklist({
@@ -193,4 +194,5 @@ export const SYSTEM_CHECKLISTS: readonly ShippedChecklist[] = [
   { seedVersion: 2, document: housekeeping },
   { seedVersion: 2, document: scaffold },
   { seedVersion: 2, document: plant },
+  { seedVersion: 1, document: consultantSiteInspection },
 ];

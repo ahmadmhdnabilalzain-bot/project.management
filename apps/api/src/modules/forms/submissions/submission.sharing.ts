@@ -3,8 +3,12 @@
  * side of the project, for inspection and safety forms, from the first submission on. They are
  * given a copy of the submitted revisions; a draft, an opened correction included, stays with its
  * company. Whoever joins later is given the same by `share-on-activation.consumer.ts`.
+ *
+ * A consultant's form also goes to the main contractor, when there is exactly one to send it to.
+ * That is decided once, at the first submission: one that takes over later, or that is the only one
+ * left when a correction is submitted, may not have done the work inspected.
  */
-import { PARTY_TYPE_CLASSES } from '@pm/policy';
+import { PARTY_TYPE_CLASSES, type Principal } from '@pm/policy';
 import type { FormDefinition } from '@pm/forms';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { participants } from '../../../platform/database/schema/index.js';
@@ -13,6 +17,7 @@ import type {
   GrantActor,
   RecordGrantService,
 } from '../../../platform/grants/record-grant.service.js';
+import { signingMainContractors } from '../../../platform/parties/acting-main-contractor.js';
 import { FORM_SUBMISSION_RECORD_TYPE } from '../persistence/schema/form-submissions.schema.js';
 import { answerLocations } from './submission.answers.js';
 import type { SubmissionListRow, SubmissionRepository } from './submission.repository.js';
@@ -75,16 +80,35 @@ export async function grantCopies(
   }
 }
 
+/**
+ * A form does not say whose work it looked at, so with several main contractors none of them is
+ * sent a consultant's findings: they could be another's.
+ */
+async function inspected(
+  tx: TenantTransaction,
+  principal: Principal,
+  form: Pick<SubmissionListRow, 'projectId' | 'revisionNo'>,
+): Promise<string[]> {
+  // A copy already given stays, and reads every later revision.
+  if (principal.partyType !== 'consultant' || form.revisionNo !== 1) return [];
+  const mains = await signingMainContractors(tx, form.projectId);
+  return mains.length === 1 ? mains : [];
+}
+
 /** Shares a form just submitted, if it is of a kind the others read. */
 export async function shareSubmitted(
   tx: TenantTransaction,
   grants: Pick<RecordGrantService, 'grant'>,
-  actor: GrantActor,
+  principal: Principal,
   row: SubmissionListRow,
 ): Promise<void> {
   if (!SHARED_FORM_KINDS.has(row.formKind)) return;
   await tx.execute(sql`select pg_advisory_xact_lock_shared(${sharingLock(row.projectId)})`);
-  await grantCopies(tx, grants, actor, row, await viewerCompanies(tx, row.projectId));
+  const readers = [
+    ...(await viewerCompanies(tx, row.projectId)),
+    ...(await inspected(tx, principal, row)),
+  ];
+  await grantCopies(tx, grants, { userId: principal.userId }, row, [...new Set(readers)]);
 }
 
 /** A form as one company reads it. */

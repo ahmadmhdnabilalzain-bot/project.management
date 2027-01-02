@@ -38,6 +38,8 @@ export interface Submittal {
   readonly kind: SubmittalKind;
   /** The date offered today for sending it again; only on a single record under review. */
   readonly proposedResubmissionOn?: string | null;
+  /** The date one of the reviews of this round has already fixed, while it can still be met. */
+  readonly keptResubmissionOn?: string;
   readonly reviewDueOn: string | null;
   readonly resubmissionDueOn: string | null;
   readonly state: SubmittalState;
@@ -46,7 +48,12 @@ export interface Submittal {
   readonly titleEn: string | null;
   readonly titleAr: string | null;
   readonly specSection: string | null;
+  /** The row of the specification index the section text names, if it names one. */
+  readonly specSectionId: string | null;
   readonly countryOfOrigin: string | null;
+  readonly sampleDescription: string | null;
+  /** The activity a method statement or RAMS is written for. */
+  readonly activityNodeId: string | null;
   readonly drawingRef: string | null;
   readonly disciplineCode: string | null;
   readonly wbsNodeId: string | null;

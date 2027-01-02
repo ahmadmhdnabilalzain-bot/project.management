@@ -19,6 +19,7 @@ import {
   DRAWING_CONVERSION_RECORD_TYPES,
 } from './canonical-copy-record-types.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
+import { BytesScan } from './scan/bytes-scan.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
 import { RecordFileLinks } from './record-file-links.js';
@@ -67,8 +68,14 @@ import { RetiredObjects } from './retired-objects.js';
       inject: [APP_CONFIG, ObjectStorage],
       useFactory: createVirusScanner,
     },
+    {
+      provide: BytesScan,
+      inject: [ObjectStorage, VirusScanner],
+      useFactory: (storage: ObjectStorage, scanner: VirusScanner) =>
+        new BytesScan(storage, scanner),
+    },
   ],
-  exports: [AttachableRecordRegistry, RecordFileLinks, RetiredObjects],
+  exports: [AttachableRecordRegistry, BytesScan, RecordFileLinks, RetiredObjects],
 })
 export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(

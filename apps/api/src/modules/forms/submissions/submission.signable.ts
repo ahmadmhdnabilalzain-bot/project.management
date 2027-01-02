@@ -85,6 +85,7 @@ export function submissionSigningPort(
 ): SignableRecordPort {
   return {
     recordType: FORM_SUBMISSION_RECORD_TYPE,
+    recordClass: 'GRT',
     load: async (tx, { recordId, forUpdate }) => {
       const projectId = await projectOf(tx, recordId);
       if (projectId === undefined) return undefined;
