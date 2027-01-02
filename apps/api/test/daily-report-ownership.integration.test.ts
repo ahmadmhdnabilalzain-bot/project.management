@@ -171,6 +171,7 @@ describe('a person limited to their own records', () => {
     const raised = await manager('POST', 'blockers', {
       clientId: randomUUID(),
       blockedOrgId: w.members.manager.organisationId,
+      blockingOrgId: w.members.sectionWriter.organisationId,
       locationId: LOCATION,
       reasonCategory: 'preceding_work',
       titleEn: 'Screed is not cured',
