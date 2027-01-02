@@ -99,7 +99,7 @@ export async function runConsumerDelivery(
     if (error instanceof DeliveryDeferred) {
       runtime.logger.info(
         logFields(consumer, envelope, runtime.clock, startedAt, error.message, delivery),
-        'another delivery holds the job; this one comes back later',
+        'the delivery is put off and comes back later',
       );
       throw error;
     }

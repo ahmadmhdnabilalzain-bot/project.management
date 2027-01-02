@@ -26,6 +26,22 @@ const unavailable = (cause: unknown) =>
 const refused = (status: number) =>
   new EffectFailure('MAIL_DIRECTORY_REFUSED', { retryable: true, cause: status });
 
+/** An answer in a form we do not know. It is not the same as a person without an address. */
+const unreadable = () => new EffectFailure('MAIL_DIRECTORY_UNREADABLE', { retryable: true });
+
+/** The answer as this schema. The parser's own error is dropped: it may quote the address. */
+async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw unreadable();
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw unreadable();
+  return parsed.data;
+}
+
 export function keycloakMailDirectory(
   config: KeycloakDirectoryConfig,
   call: typeof fetch = fetch,
@@ -52,7 +68,7 @@ export function keycloakMailDirectory(
     });
     if (response.status === 400 || response.status === 401) throw refused(response.status);
     if (!response.ok) throw unavailable(new Error(`token ${String(response.status)}`));
-    return tokenSchema.parse(await response.json()).access_token;
+    return (await read(response, tokenSchema)).access_token;
   };
 
   return {
@@ -65,9 +81,7 @@ export function keycloakMailDirectory(
       // The client may not ask: its set-up is wrong, and the code says so where an operator looks.
       if (response.status === 401 || response.status === 403) throw refused(response.status);
       if (!response.ok) throw unavailable(new Error(`user ${String(response.status)}`));
-      const user = userSchema.safeParse(await response.json());
-      if (!user.success) return null;
-      const { email, emailVerified, enabled } = user.data;
+      const { email, emailVerified, enabled } = await read(response, userSchema);
       return emailVerified === true && enabled !== false ? (email ?? null) : null;
     },
   };

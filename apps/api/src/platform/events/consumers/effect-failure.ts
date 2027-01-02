@@ -76,12 +76,16 @@ export class EffectDeliveryError extends EventError {
 }
 
 /**
- * Not a failure: another delivery holds the job's lease. This one must come back once the lease
- * can have run out, without spending an attempt. Acknowledging it instead would lose the job when
- * the holder has died, because nothing else would ever deliver it again.
+ * Not a failure: this delivery cannot run the job yet, and must come back later without spending
+ * an attempt. The runner throws it when another delivery holds the lease: acknowledging would lose
+ * the job when the holder has died. A consumer's `prepare` throws it when something it needs is
+ * switched off; the job is then released as `queued` and keeps `code`.
  */
 export class DeliveryDeferred extends Error {
-  constructor(readonly delayMs: number) {
+  constructor(
+    readonly delayMs: number,
+    readonly code = 'DELIVERY_DEFERRED',
+  ) {
     super('DELIVERY_DEFERRED');
     this.name = 'DeliveryDeferred';
   }

@@ -148,7 +148,8 @@ async function settleFailure(
   lease: JobLease,
   error: unknown,
 ): Promise<'duplicate'> {
-  const verdict = classifyEffectFailure(error);
+  const deferred = error instanceof DeliveryDeferred;
+  const verdict = deferred ? { code: error.code, retryable: true } : classifyEffectFailure(error);
   const end: JobEnd = {
     status: verdict.retryable ? 'queued' : 'failed',
     code: verdict.code,
@@ -165,7 +166,7 @@ async function settleFailure(
     logSuperseded(consumer, delivery, lease, verdict.code);
     return 'duplicate';
   }
-  throw EffectDeliveryError.of(verdict, error);
+  throw deferred ? error : EffectDeliveryError.of(verdict, error);
 }
 
 /** Races the effect against its timeout, so one that ignores the signal cannot hold the worker. */

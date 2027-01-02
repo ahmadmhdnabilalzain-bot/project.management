@@ -45,6 +45,16 @@ describe('the address of a person, from the identity provider', () => {
     ).rejects.toMatchObject(refused);
   });
 
+  it.each([
+    ['not_JSON', new Response('<html>')],
+    ['of_another_shape', json({ email: 7 })],
+  ])('says_that_it_cannot_read_an_answer_that_is_%s', async (_label, user) => {
+    await expect(addressFrom(user)).rejects.toMatchObject({
+      code: 'MAIL_DIRECTORY_UNREADABLE',
+      retryable: true,
+    });
+  });
+
   it.each([401, 403])('says_that_it_was_refused_when_answered_%i', async (status) => {
     await expect(addressFrom(json({}, status))).rejects.toMatchObject({
       code: 'MAIL_DIRECTORY_REFUSED',

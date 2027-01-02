@@ -10,12 +10,16 @@ export type PlannedMail = Omit<NewDelivery, 'id' | 'class' | 'recipientUserId'> 
 };
 
 /** Whether this class goes by mail to this person: by default, and unless they turned it off. */
-async function wanted(tx: HandlerContext['tx'], mail: PlannedMail): Promise<boolean> {
-  const { emailByDefault, emailLocked } = NOTIFICATION_CLASSES[mail.class];
+export async function mailWanted(
+  tx: HandlerContext['tx'],
+  notificationClass: NotificationClass,
+  userId: string,
+): Promise<boolean> {
+  const { emailByDefault, emailLocked } = NOTIFICATION_CLASSES[notificationClass];
   if (emailLocked) return true;
   if (!emailByDefault) return false;
-  const muted = await mutedInMail(tx, [mail.recipientUserId], mail.class);
-  return !muted.has(mail.recipientUserId);
+  const muted = await mutedInMail(tx, [userId], notificationClass);
+  return !muted.has(userId);
 }
 
 /** Writes the delivery and asks for it to be sent, in the transaction of the notification. */
@@ -23,9 +27,8 @@ export async function planMail(
   { tx, emit }: Pick<HandlerContext, 'tx' | 'emit'>,
   mail: PlannedMail,
 ): Promise<void> {
-  if (!(await wanted(tx, mail))) return;
   const id = randomUUID();
-  await insertDelivery(tx, { ...mail, id });
+  if (!(await insertDelivery(tx, { ...mail, id }))) return;
   await emit(notificationMailRequestedV1, {
     aggregateId: id,
     aggregateVersion: 1,

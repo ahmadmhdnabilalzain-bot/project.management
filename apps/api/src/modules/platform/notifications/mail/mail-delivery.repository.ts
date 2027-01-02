@@ -6,10 +6,16 @@ import { notificationDeliveries } from './mail-delivery.schema.js';
 export type NewDelivery = typeof notificationDeliveries.$inferInsert;
 export type Delivery = typeof notificationDeliveries.$inferSelect;
 
-export type MailSuppression = 'too_old' | 'not_visible' | 'no_address' | 'bad_link';
+export type MailSuppression = 'too_old' | 'muted' | 'not_visible' | 'no_address' | 'bad_link';
 
-export async function insertDelivery(tx: TenantTransaction, row: NewDelivery): Promise<void> {
-  await tx.insert(notificationDeliveries).values(row);
+/** `false` when this person already has a mail for this event. */
+export async function insertDelivery(tx: TenantTransaction, row: NewDelivery): Promise<boolean> {
+  const inserted = await tx
+    .insert(notificationDeliveries)
+    .values(row)
+    .onConflictDoNothing()
+    .returning({ id: notificationDeliveries.id });
+  return inserted.length === 1;
 }
 
 export async function deliveryById(tx: TenantTransaction, id: string): Promise<Delivery | null> {
