@@ -257,6 +257,16 @@ export function CalendarIcon({ className = small }: IconProps) {
   );
 }
 
+/** A calendar with a day ticked: what is due and when. */
+export function ScheduleIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 5h14v15H5zM5 10h14" />
+      <path d="M8 3v4M16 3v4M9 15l2 2 4-4" />
+    </Svg>
+  );
+}
+
 /** Four corners pulled apart: fill the window. */
 export function ExpandIcon({ className = small }: IconProps) {
   return (

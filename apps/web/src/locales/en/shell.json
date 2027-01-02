@@ -29,6 +29,7 @@
     "siteWeather": "Site weather",
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
+    "submissionPlan": "Submission schedule",
     "orgChart": "Organisation",
     "setUp": "Set-up"
   },
@@ -65,6 +66,7 @@
     "siteWeather": "The weather of each day, and the days that reached your limits.",
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
+    "submissionPlan": "What will be submitted and by when, against the latest dates.",
     "orgChart": "Companies, seats and who holds them."
   },
   "partyType": {

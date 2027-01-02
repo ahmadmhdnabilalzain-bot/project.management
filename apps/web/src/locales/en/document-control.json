@@ -1026,5 +1026,68 @@
     "blockersFailed": "The blockers could not be loaded",
     "cut": "There are more pins than this list shows.",
     "selected": "Chosen pin"
+  },
+  "submissionPlan": {
+    "title": "Submission schedule",
+    "add": "Add to the schedule",
+    "change": "Change",
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrawn",
+    "withdrawBody": "“{{title}}” leaves the schedule. The row stays on record and cannot be brought back.",
+    "errorTitle": "The schedule could not be loaded",
+    "emptyTitle": "Nothing is planned yet",
+    "emptyBody": "What the contractor plans to submit, and by when, is listed here.",
+    "tooLate": "Planned after this date",
+    "column": {
+      "title": "Submission",
+      "company": "Company",
+      "planned": "Planned",
+      "latest": "Latest date",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "progress": {
+      "submitted": "Submitted",
+      "due_soon": "Due soon",
+      "late": "Late"
+    },
+    "field": {
+      "kind": "Kind",
+      "choose": "Choose",
+      "none": "None",
+      "titleEn": "Title in English",
+      "titleAr": "Title in Arabic",
+      "system": "System",
+      "subcontractor": "Subcontractor or supplier",
+      "planned": "Planned submission date",
+      "requiredOnSite": "Required on site",
+      "leadTime": "Lead time in days",
+      "reviewDays": "Days for one review",
+      "reviewHint": "Left empty, the usual days of the kind apply.",
+      "submittal": "Submittal that carries it out",
+      "draft": "Draft",
+      "linked": "The linked submittal"
+    },
+    "formError": {
+      "required": "Fill in this field.",
+      "reviewDays": "Enter a whole number from 1 to 90.",
+      "leadTime": "Enter a whole number from 0 to 730."
+    },
+    "import": {
+      "open": "Import from CSV",
+      "hint": "Columns: kind, title_en, title_ar, system_code, subcontractor, planned_submit_date, review_days, lead_time_days, required_on_site_date. Dates as year-month-day.",
+      "file": "CSV file",
+      "load": "Import",
+      "done": "Done",
+      "added_one": "{{count}} row added.",
+      "added_other": "{{count}} rows added.",
+      "ignored": "Columns not read: {{list}}",
+      "failed": "The file was not imported",
+      "nothingAdded": "Nothing was added. Correct the file and try again.",
+      "line": "Line {{line}}",
+      "noFile": "Choose a file.",
+      "tooLarge": "The file is too large.",
+      "notUtf8": "Save the file as CSV UTF-8, then choose it again."
+    }
   }
 }
