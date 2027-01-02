@@ -99,4 +99,13 @@ describe('the roles of memberships that had ended', () => {
 
     expect(result.keptBy).toEqual(['leftHost']);
   }, 120_000);
+
+  it('keep that trace beside a live administrator of the company', async () => {
+    const result = await upgraded('beside_company_admin', {
+      live: { ended: false, role: 'organisation_admin' },
+      leftHost: { ended: true, role: 'tenant_admin' },
+    });
+
+    expect(result.keptBy).toEqual(['live', 'leftHost']);
+  }, 120_000);
 });
