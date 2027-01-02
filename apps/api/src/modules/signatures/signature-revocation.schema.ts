@@ -24,6 +24,12 @@ const REASONS = sql.raw(
   "('signed_in_error', 'account_compromised', 'authority_withdrawn', 'fraud_suspected')",
 );
 
+/**
+ * The records one person revokes: they carry no amount. The database asks a second person for every
+ * other record type, so a new one that states `revocationApprovals: 1` has to be added here.
+ */
+const ONE_PERSON_RECORDS = sql.raw("('submittal')");
+
 /** The two tables of one set, over the events of the same set. */
 function revocationTables(
   prefix: 'grt_' | '',
@@ -124,6 +130,10 @@ function revocationTables(
       }).onDelete('restrict'),
       check(`${names.revocation}_reason`, sql`${table.reasonCode} in ${REASONS}`),
       check(`${names.revocation}_two_people`, sql`${table.secondApproverId} <> ${table.revokedBy}`),
+      check(
+        `${names.revocation}_second_person`,
+        sql`${table.recordType} in ${ONE_PERSON_RECORDS} or ${table.secondApproverId} is not null`,
+      ),
       check(`${names.revocation}_digest`, bytesMatch(table.statement, table.evidenceSha256)),
       check(`${names.revocation}_seal`, sql`octet_length(${table.sealSignature}) = 64`),
       ownSignature(

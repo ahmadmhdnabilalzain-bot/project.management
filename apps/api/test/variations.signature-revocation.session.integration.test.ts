@@ -183,6 +183,9 @@ describe('revoking the signature of an approval', () => {
     expect(await write(own, colleague, another)).toBe('inserted');
     expect(await write(own, signer, colleague)).toBe('42501');
     expect(await write(own, colleague, signer)).toBe('42501');
+    // A variation carries an amount: the second person is there, and is not the first.
+    expect(await write(own, colleague, null)).toBe('23514');
+    expect(await write(own, colleague, colleague)).toBe('23514');
     expect(await write(other, who.manager.userId, null)).toBe('42501');
     expect(await write(own, colleague, null, other)).toBe('42501');
   });

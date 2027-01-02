@@ -183,6 +183,23 @@ describe('revoking the signature of a review', () => {
     expect(await write(own, colleague, signer)).toBe('42501');
     expect(await write(other, outsider, null)).toBe('42501');
     expect(await write(own, colleague, null, other)).toBe('42501');
+
+    // One person is enough for a submittal, and for no other record of this class.
+    expect(await write(own, colleague, null)).toBe('inserted');
+    expect(await write(own, colleague, colleague)).toBe('23514');
+    const row = revocationRow(
+      { ...signature, record_type: 'variation' },
+      { by: colleague, organisationId: own, sealKid: signature.kid },
+    );
+    const columns = Object.keys(row);
+    const places = columns.map((_, index) => `$${String(index + 1)}`);
+    // As the owner of the table, so that no row policy answers before the constraint does.
+    await expect(
+      pool.query(
+        `insert into grt_signature_revocation (${columns.join(', ')}) values (${places.join(', ')})`,
+        Object.values(row),
+      ),
+    ).rejects.toMatchObject({ constraint: 'grt_signature_revocation_second_person' });
   });
 
   it('answers one of two requests made at the same time, and tells the other it is done', async () => {
