@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { decide, type Principal } from '@pm/policy';
 import { drawingRevisions } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { registerReading } from '../document-control/register/drawing.resource.js';
+import { registerContext } from '../document-control/register/drawing.resource.js';
 import { rfiAccess } from '../document-control/rfis/rfi.access.js';
 import { RfiRepository } from '../document-control/rfis/rfi.repository.js';
 import { submittalAccess } from '../document-control/submittals/submittal.access.js';
@@ -40,7 +40,7 @@ const READABLE: Readonly<Record<string, Readable>> = {
     const { effect } = decide({
       principal,
       permission: 'drawing:view',
-      resource: registerReading(principal, projectId),
+      resource: registerContext(principal, projectId),
     });
     if (effect !== 'allow') return false;
     const [row] = await tx
