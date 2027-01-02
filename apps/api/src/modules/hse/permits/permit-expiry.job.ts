@@ -125,7 +125,7 @@ export function expiryRun(deps: ExpiryDependencies): JobRun {
     const batch = deps.batch ?? BATCH;
     const counts = { examined: 0, expired: 0, failed: 0 };
     const now = deps.clock.now();
-    let page: readonly EndedPermit[] = [];
+    let page: readonly EndedPermit[];
     // A run that was cut off goes on where it stopped, so a slow start cannot hide the rest.
     let after = readCursor(await state.read());
     // Page by page to the end, so that no permit waits for those before it.

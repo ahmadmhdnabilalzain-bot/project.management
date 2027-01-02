@@ -137,8 +137,9 @@ describe('a permit that ended', () => {
     try {
       await job.run({
         signal: new AbortController().signal,
-        state: { read: async () => undefined, write: async () => undefined },
-      } as never);
+        // Nothing kept from an earlier run: the pass starts at the oldest.
+        state: { read: () => Promise.resolve(undefined), write: () => Promise.resolve() },
+      });
     } finally {
       await pool.end();
     }

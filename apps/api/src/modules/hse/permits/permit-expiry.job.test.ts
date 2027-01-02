@@ -28,8 +28,10 @@ async function sweep(kept: Kept, allowed: number): Promise<string[]> {
         return Promise.reject(new Error('slow'));
       },
     },
-    listEnded: async (_now: Date, limit: number, after?: Cursor) =>
-      ALL.filter((one) => after === undefined || one.valid_to > after.valid_to).slice(0, limit),
+    listEnded: (_now: Date, limit: number, after?: Cursor) =>
+      Promise.resolve(
+        ALL.filter((one) => after === undefined || one.valid_to > after.valid_to).slice(0, limit),
+      ),
     clock: { now: () => new Date('2026-02-01T00:00:00Z') },
     logger: { error: (fields: { permitId: string }) => looked.push(fields.permitId) },
     batch: 2,
@@ -37,9 +39,10 @@ async function sweep(kept: Kept, allowed: number): Promise<string[]> {
   await run({
     signal: stop.signal,
     state: {
-      read: async () => kept.value,
-      write: async (value: string | undefined) => {
+      read: () => Promise.resolve(kept.value),
+      write: (value: string | undefined) => {
         kept.value = value;
+        return Promise.resolve();
       },
     },
   });
