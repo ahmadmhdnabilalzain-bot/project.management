@@ -71,7 +71,8 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - A main contractor issues **its own package**: the items its company provides, once the required
   ones are accepted or waived and at least one is accepted, by a person who may submit close-out and
   create and send a transmittal. With two main contractors, each issues its own. The caller names no
-  item. Items that a company which is not a main contractor provides are in no package.
+  item. Items that a company which is not a main contractor provides are in no package yet: that is the
+  next slice (design 4.5).
 - It goes to the employer, and optionally its project manager, who sign in. Nobody else is
   addressed: a company without a login has no way to receive it, and external links are not built.
 - The files are those of each accepted item's accepted round, sent `for_record` by one transmittal
