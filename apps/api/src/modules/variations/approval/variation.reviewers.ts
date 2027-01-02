@@ -68,6 +68,17 @@ export class VariationReviewers {
     return undefined;
   }
 
+  /** The roles a step is offered to: a consultant's step goes to the one company that assesses. */
+  async stepRoles(
+    tx: TenantTransaction,
+    contractId: string,
+    roles: ReviewerSearch['roles'],
+  ): Promise<ReviewerSearch['roles']> {
+    if (roles !== ASSESSOR_ROLES) return roles;
+    const assessor = await this.assessor(tx, contractId);
+    return assessor ? [assessor.role] : [];
+  }
+
   async holding(
     tx: TenantTransaction,
     search: ReviewerSearch,
