@@ -29,6 +29,7 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   submittalCopyNotReady: 'SUBMITTAL_COPY_NOT_READY',
   /** A file cannot be prepared for review. `errors[]` names each file and why. */
   submittalCopyRefused: 'SUBMITTAL_COPY_REFUSED',
+  submittalDrawingNotConverted: 'SUBMITTAL_DRAWING_NOT_CONVERTED',
   /** Nothing is sent to a subcontractor before the consultant's answer has come back. */
   answerNotReturned: 'ANSWER_NOT_RETURNED',
   answerSuperseded: 'ANSWER_SUPERSEDED',
@@ -71,6 +72,7 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   PIN_NOT_CURRENT_REVISION: 422,
   SUBMITTAL_COPY_NOT_READY: 422,
   SUBMITTAL_COPY_REFUSED: 422,
+  SUBMITTAL_DRAWING_NOT_CONVERTED: 422,
   ANSWER_NOT_RETURNED: 422,
   ANSWER_SUPERSEDED: 422,
   NOT_SUBCONTRACTOR_WORK: 422,

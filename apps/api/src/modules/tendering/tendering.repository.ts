@@ -12,10 +12,17 @@ import {
   tenders,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { Tender } from './tendering.model.js';
+import type { Tender, TenderSettings } from './tendering.model.js';
 
 export type NewTenderRow = Omit<typeof tenders.$inferInsert, 'id'>;
-export type TenderRowChange = Partial<Pick<NewTenderRow, 'titleEn' | 'titleAr' | 'scopeLabel'>> &
+/** How the project's row is held while a write is judged: `update` by a caller that moves it. */
+export type StageLock = 'share' | 'update';
+export type TenderRowChange = Partial<
+  Pick<
+    NewTenderRow,
+    'titleEn' | 'titleAr' | 'scopeLabel' | 'status' | 'ref' | 'issuedAt' | keyof TenderSettings
+  >
+> &
   Pick<NewTenderRow, 'updatedBy' | 'updatedAt'>;
 
 export interface TenderPosition {
@@ -32,6 +39,21 @@ const columns = {
   titleAr: tenders.titleAr,
   scopeLabel: tenders.scopeLabel,
   status: tenders.status,
+  ref: tenders.ref,
+  issuedAt: tenders.issuedAt,
+  envelopeMode: tenders.envelopeMode,
+  evaluationMethod: tenders.evaluationMethod,
+  weightTechnicalPct: tenders.weightTechnicalPct,
+  weightCommercialPct: tenders.weightCommercialPct,
+  clarificationDeadline: tenders.clarificationDeadline,
+  bidDeadline: tenders.bidDeadline,
+  bidValidityDays: tenders.bidValidityDays,
+  bidSecurityRequired: tenders.bidSecurityRequired,
+  bidSecurityPct: tenders.bidSecurityPct,
+  bidSecurityValidityDays: tenders.bidSecurityValidityDays,
+  minBidders: tenders.minBidders,
+  acknowledgementRequired: tenders.acknowledgementRequired,
+  contractForm: tenders.contractForm,
   createdAt: tenders.createdAt,
   updatedAt: tenders.updatedAt,
   rowVersion: tenders.rowVersion,
@@ -169,13 +191,18 @@ export class TenderRepository {
     return rows.length > 0;
   }
 
-  /** The project's stage, share-locked so that no stage move overtakes the write. */
-  async stage(tx: TenantTransaction, projectId: string) {
+  /** Holds the tender's row until the transaction ends, so that no write crosses an issue. */
+  async lock(tx: TenantTransaction, tenderId: string): Promise<void> {
+    await tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.id, tenderId)).for('update');
+  }
+
+  /** The project's stage, locked so that no stage move overtakes the write. */
+  async stage(tx: TenantTransaction, projectId: string, lock: StageLock = 'share') {
     const [project] = await tx
       .select({ stage: projects.stage })
       .from(projects)
       .where(eq(projects.id, projectId))
-      .for('share');
+      .for(lock);
     if (project === undefined) return null;
     const marks = await tx
       .select({ projectId: projectEarlyWorks.projectId })

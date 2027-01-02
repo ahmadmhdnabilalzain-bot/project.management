@@ -6,8 +6,8 @@ off by a setting: its pages and routes go, its work stops, its data stays.
 ## The setting
 
 `MODULES_DISABLED` is a comma-separated deny list, read by the API, the relay and the worker. Give
-every process of one installation the same value. Empty means everything is on, so a new module is
-on until a client turns it off. The source sits behind `ModuleSwitchSource` in `@pm/contracts`, so
+every process of one installation the same value. Empty means every module is on except those
+marked off by default (below), so a new module is on until a client turns it off. The source sits behind `ModuleSwitchSource` in `@pm/contracts`, so
 a client copy can name the same modules in `client/modules.json` instead. There is one list:
 naming modules in both places stops start-up. The API, the relay and the worker resolve it in one
 function (`moduleSwitchesFor`).
@@ -17,7 +17,7 @@ function (`moduleSwitchesFor`).
 
 | Core | Switchable |
 | --- | --- |
-| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, site, staff-documents, tendering |
+| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, regulations (off by default), site, staff-documents, tendering |
 
 Start-up stops, naming `MODULES_DISABLED` and the reason, for an empty or repeated entry, an
 unknown id, a core module, or a module switched off while a module that requires it stays on. Each process logs the set it applied.
@@ -28,6 +28,17 @@ snags sit on drawing pins (design 04). It also requires forms, for its checklist
 contracts, because a tender sits under a main contract of the register. Authority approvals only links
 softly to other modules, so it requires none. The programme requires progress, whose schedule rights
 it uses, and blockers, which its look-ahead shows.
+
+## Off by default
+
+A module can be marked `offByDefault` in the catalogue, with the reason. It is off unless the
+installation names it in `MODULES_ENABLED`, read by the same three processes. Naming any other
+module there, or one that is also in the deny list, stops start-up.
+
+`regulations` is the one such module. The reference is the owner's own research and is public
+(L-072), but no permission of the authorities to republish their texts is recorded. An
+installation, the demo included, switches it on only when the written permission that ADR-0008 H1
+asks for is recorded (RULINGS §34).
 
 ## What off means
 
