@@ -90,7 +90,9 @@ export class Session {
   }
 
   private async refreshToken(): Promise<string | null> {
-    return this.unsaved ?? (await this.deps.secrets.read(REFRESH_KEY));
+    const kept = this.unsaved ?? (await this.deps.secrets.read(REFRESH_KEY));
+    // Empty is what is left where the keystore would not delete.
+    return kept === '' ? null : kept;
   }
 
   private async refresh(): Promise<string> {
@@ -189,13 +191,23 @@ export class Session {
     }
   }
 
+  /** A token the keystore will not delete is written over, so that no later start finds it. */
+  private async forgetRefreshToken(): Promise<void> {
+    try {
+      await this.deps.secrets.remove(REFRESH_KEY);
+    } catch (error) {
+      this.deps.report?.('The sign-in could not be deleted', error);
+      await this.deps.secrets.write(REFRESH_KEY, '');
+    }
+  }
+
   /** Forgets the tokens. Unsent work is not touched: it waits for the same person. */
   async end(): Promise<void> {
     this.ended += 1;
     this.access = null;
     this.unsaved = null;
     try {
-      await this.deps.secrets.remove(REFRESH_KEY);
+      await this.forgetRefreshToken();
     } finally {
       // Whatever the keystore did, nothing signed in stays on screen.
       this.deps.ended?.();
