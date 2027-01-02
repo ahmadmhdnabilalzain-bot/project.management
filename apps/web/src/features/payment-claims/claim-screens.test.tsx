@@ -68,11 +68,13 @@ const detail = (changes: Partial<PaymentClaimDetail> = {}): PaymentClaimDetail =
 
 interface Server {
   readonly claim?: PaymentClaimDetail;
+  /** The claim route refuses the caller. */
+  readonly isClaimRefused?: boolean;
   /** What the amount route says; left out, it refuses. */
   readonly amountMinor?: number | 'not-entered';
 }
 
-function fakeClaims({ claim = detail(), amountMinor }: Server) {
+function fakeClaims({ claim = detail(), isClaimRefused = false, amountMinor }: Server) {
   let hasSaved = false;
   return vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown, status = 200) => Promise.resolve({ status, data });
@@ -82,7 +84,7 @@ function fakeClaims({ claim = detail(), amountMinor }: Server) {
       case listPaymentClaimsRoute.operationId:
         return ok({ items: [LATE], truncated: false });
       case getPaymentClaimRoute.operationId:
-        return ok(claim);
+        return isClaimRefused ? no(403, 'FORBIDDEN') : ok(claim);
       case takePaymentClaimStepRoute.operationId:
         return ok(claim);
       case createPaymentClaimRoute.operationId:
@@ -326,5 +328,25 @@ describe('one payment claim', () => {
       expect(sent(getPaymentClaimAmountRoute)).toHaveLength(1);
     });
     expect(screen.queryByRole('region', { name: 'Claimed amount' })).not.toBeInTheDocument();
+  });
+
+  it('keeps_no_amount_once_the_page_is_left', async () => {
+    const { sent, router } = await open(CLAIM, 'contractor', { amountMinor: 123_456_700 });
+    await screen.findByRole('region', { name: 'Claimed amount' });
+
+    router.history.push(REGISTER);
+    await screen.findByRole('table', { name: 'Payment claims' });
+    router.history.push(CLAIM);
+    await screen.findByRole('region', { name: 'Claimed amount' });
+
+    // A cached amount would be drawn again without asking, and unseen by the audit log.
+    expect(sent(getPaymentClaimAmountRoute)).toHaveLength(2);
+  });
+
+  it('reads_as_a_missing_page_to_a_person_the_server_refuses', async () => {
+    await open(CLAIM, 'client', { isClaimRefused: true });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
   });
 });
