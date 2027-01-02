@@ -1,0 +1,5 @@
+{
+  "connect": "Connect a phone",
+  "how": "Open the app on the phone, choose “Scan the code” and point the camera here. Then sign in as usual.",
+  "code": "QR code of {{address}}"
+}

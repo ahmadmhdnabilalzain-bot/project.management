@@ -208,8 +208,9 @@ a start without the server after the first sign-in, Arabic, dark and sign-out.
 another person on the same phone is shown nothing; sign-out removes everything.
 
 **Scanning the code** is built: the camera reads a whole `https` address and nothing more, and the
-person confirms the host as when typing. It is not in the web build and **not proven** until it has run
-on a device. The web app does not show the code yet.
+person confirms the host as when typing. The web app shows the code in the account menu, _Connect a
+phone_, only where the installation offers phones. Scanning is not in the app's web build and **not
+proven** until it has run on a device.
 
 **Not built yet:** the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
