@@ -150,7 +150,7 @@ export const PRODUCT_MODULES = {
       { module: 'assistant', because: 'it uses the AI switches, the budget and the model port' },
       { module: 'document-control', because: 'it reviews the files of a submittal revision' },
     ],
-    resources: ['ai_document', 'ai_hint', 'hint_settings'],
+    resources: ['ai_document', 'ai_hint', 'code_basis', 'hint_settings'],
     recordTypes: ['ai_hint', 'ai_hint_run'],
   },
   'module-switches': core('Tells the web which modules are off.'),

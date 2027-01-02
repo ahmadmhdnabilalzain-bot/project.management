@@ -1,12 +1,13 @@
 /**
  * What a model says is untrusted. A candidate becomes a hint only if it answers a check of this
- * run, rests on clauses this run supplied for it, and holds no amount of money. The rest is
- * dropped and counted, never repaired.
+ * run, rests on clauses this run supplied for it, names no code or clause in its own words and
+ * holds no amount of money. The rest is dropped and counted, never repaired.
  */
 import { HINT_CATEGORIES, HINT_CONFIDENCES } from '@pm/contracts';
 import { z } from 'zod';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { HintCheck } from '../review/hint-review.port.js';
+import { namesACode } from './code-mentions.js';
 
 export const HINT_LIMIT = 25;
 
@@ -61,6 +62,7 @@ export function validateHints(
   guard: Pick<MoneyGuard, 'check'>,
 ): Validation {
   const byId = new Map(checks.map((check) => [check.id, check]));
+  const codeIds = checks.flatMap((check) => check.clauses.map((clause) => clause.codeId));
   const hints: ValidatedHint[] = [];
   for (const candidate of candidates) {
     const parsed = candidateSchema.safeParse(candidate);
@@ -70,7 +72,10 @@ export function validateHints(
     const clauses = check?.clauses.filter((clause) => clauseIds.has(clause.clauseId)) ?? [];
     // Every clause named must be one this run supplied for this check.
     if (clauses.length !== clauseIds.size) continue;
-    if (holdsMoney(guard, parsed.data.message, parsed.data.sheetRef)) continue;
+    const { message, sheetRef } = parsed.data;
+    // The reference shown is filled from the corpus, so the words can never name a different one.
+    if ([message, sheetRef].some((text) => text !== null && namesACode(text, codeIds))) continue;
+    if (holdsMoney(guard, message, sheetRef)) continue;
     hints.push({ ...parsed.data, clauses } as unknown as ValidatedHint);
   }
   return { hints, dropped: candidates.length - hints.length };

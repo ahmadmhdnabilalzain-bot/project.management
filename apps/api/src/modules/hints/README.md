@@ -67,3 +67,6 @@ answer is still 200 and lists every file: those queued, and those ended `unavail
 reason `budget`, which cost no place of the hourly allowance. When not one fits, the request is
 refused with `AI_HINT_BUDGET_EXHAUSTED`. A model call that fails is logged by error class and
 code with the run id, never its message.
+
+The words of a hint name no code, clause or standard (`runs/code-mentions.ts`): the reference
+shown beside it is filled from the corpus, so a hint that names one itself is dropped.
