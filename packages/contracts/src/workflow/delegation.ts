@@ -23,7 +23,7 @@ export const workflowDelegationCreateSchema = z
   })
   .refine((body) => body.startsOn <= body.endsOn, {
     path: ['endsOn'],
-    message: 'ENDS_BEFORE_START',
+    error: 'ENDS_BEFORE_START',
   });
 export type WorkflowDelegationCreateBody = z.infer<typeof workflowDelegationCreateSchema>;
 
