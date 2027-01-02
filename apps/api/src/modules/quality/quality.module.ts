@@ -31,6 +31,11 @@ import { ExternalRecordService } from './external-records/external-record.servic
 import { Database } from '../../platform/database/database.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import {
+  ApprovedMaterialRegistry,
+  ApprovedMaterialsModule,
+} from '../../platform/materials/approved-materials.js';
+import { approvedMaterialSource } from './inspections/approved-material-source.js';
 import { inspectionSearchSource } from './inspections/inspection.search.js';
 
 /**
@@ -40,6 +45,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
  */
 @Module({
   imports: [
+    ApprovedMaterialsModule,
     AttachmentsModule,
     IdempotencyModule,
     MoneyGuardModule,
@@ -187,11 +193,13 @@ export class QualityModule implements OnModuleInit {
     @Inject(ExternalRecordRepository) private readonly external: ExternalRecordRepository,
     @Inject(InspectionRepository) private readonly repository: InspectionRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(ApprovedMaterialRegistry) private readonly materials: ApprovedMaterialRegistry,
   ) {}
 
   onModuleInit(): void {
     for (const one of inspectionRegistrations(this.inspections)) this.workflows.register(one);
     this.attachable.register(externalRecordAttachments(this.database, this.external));
     this.search.register(inspectionSearchSource(this.repository));
+    this.materials.register(approvedMaterialSource(this.repository));
   }
 }

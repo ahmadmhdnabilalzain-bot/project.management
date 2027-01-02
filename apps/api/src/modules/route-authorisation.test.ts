@@ -366,6 +366,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.redate',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // The delivery log: material on site, from construction.
+  'DeliveryController.cancel',
+  'DeliveryController.create',
+  'DeliveryController.receive',
+  'DeliveryController.replace',
   // Drawings are design work: registering and every move, from the design stage.
   'DrawingController.confirmConversion',
   'DrawingController.create',

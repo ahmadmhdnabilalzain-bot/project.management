@@ -164,6 +164,9 @@ const WITH_SCOPE_CALLERS = [
   // A notification reader's inspections, in the scope the seat factory built for that reader.
   'modules/quality/inspections/inspection.describe.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
+  // Deliveries: the scope of the request, as the guard built it from the seat.
+  'modules/deliveries/delivery.attachments.ts',
+  'modules/deliveries/delivery.controller.ts',
   'modules/quality/external-records/external-record.attachments.ts',
   'modules/quality/external-records/external-record.controller.ts',
   'modules/quality/inspections/inspection.controller.ts',
@@ -326,6 +329,7 @@ const PARTY_BINDING_FILES = [
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/deliveries/delivery.attachments.ts',
   'modules/quality/external-records/external-record.attachments.ts',
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.

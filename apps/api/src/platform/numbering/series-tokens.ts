@@ -25,6 +25,7 @@ export const SERIES_TOKENS: Readonly<Record<string, readonly ValueToken[]>> = {
   EI: [],
   AI: [],
   MEMO: [],
+  DEL: [],
   PRM: [],
   PIN: [],
 };
