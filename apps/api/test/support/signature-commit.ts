@@ -44,6 +44,7 @@ export const records = new SignableRecords();
 records.register({
   recordType: 'submittal',
   recordClass: 'GRT',
+  revocationApprovals: 1,
   load: (_tx, { recordId }) => Promise.resolve(stored.get(recordId)),
 });
 

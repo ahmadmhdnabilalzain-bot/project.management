@@ -40,6 +40,7 @@ beforeAll(async () => {
   records.register({
     recordType: 'submittal',
     recordClass: 'GRT',
+    revocationApprovals: 1,
     load: (_tx, { recordId }) => Promise.resolve(stored.get(recordId)),
   });
   service = new ChallengeService({
@@ -196,6 +197,7 @@ describe('asking for a signature challenge', () => {
     const port = {
       recordType: 'submittal',
       recordClass: 'GRT' as const,
+      revocationApprovals: 1 as const,
       load: () => Promise.resolve(undefined),
     };
     records.register(port);

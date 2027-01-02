@@ -132,6 +132,7 @@ const post = (
 const testPort: SignableRecordPort = {
   recordType: 'submittal',
   recordClass: 'GRT',
+  revocationApprovals: 1,
   load: (_tx, { recordId, stepId, outcome, commentSha256 }) => {
     const open = records.get(recordId);
     if (open === undefined) return Promise.resolve(undefined);

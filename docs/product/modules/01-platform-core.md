@@ -616,6 +616,9 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Resident engineer (RE), Consultant | R1 | `stamp:apply` |
 | Lead consultant / design manager | R1 | `stamp:apply` |
 | Developer representative | R1 | `submittal:review`, `submittal:reject` |
+| Lead consultant / design manager | R1 | `signature:revoke`, `signature:verify` |
+| Resident engineer (RE), Consultant | R1 | `signature:revoke`, `signature:verify` |
+| Developer representative | R1 | `signature:revoke`, `signature:verify` |
 | Project manager (PM), Contractor | R1 | `drawing_note:create` |
 | Project director, Developer | R1 | `drawing_note:create` |
 | Developer representative | R1 | `drawing_note:create` |

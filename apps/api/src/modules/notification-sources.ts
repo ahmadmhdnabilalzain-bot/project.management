@@ -33,6 +33,16 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { SubmittalReviewRepository } from './document-control/submittals/submittal-review.repository.js';
+import { submittalSignatureReading } from './document-control/submittals/submittal-signature.reading.js';
+import { SubmittalRepository } from './document-control/submittals/submittal.repository.js';
+import { engineRecordSigning } from './signatures/services/engine-record-signing.js';
+import {
+  signatureRevokedNotification,
+  type SignatureReadings,
+} from './signatures/signature-revocation.notifications.js';
+import { variationSigningSource } from './variations/variation.signing.js';
+import { VariationPriceStore } from './variations/variation-price.store.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
@@ -54,6 +64,19 @@ import {
   workflowRecordReturned,
 } from './platform/notifications/types/workflow-record-answered.js';
 import { workflowStepAssigned } from './platform/notifications/types/workflow-step-assigned.js';
+
+/** Who reads the signatures of each record type that is signed, as the type's module registers it. */
+export function signatureReadings(): SignatureReadings {
+  const variation = engineRecordSigning(variationSigningSource(new VariationPriceStore()));
+  if (variation.reading === undefined) throw new Error('An engine record says who reads it.');
+  return new Map([
+    [
+      'submittal',
+      submittalSignatureReading(new SubmittalRepository(), new SubmittalReviewRepository()),
+    ],
+    ['variation', variation.reading],
+  ]);
+}
 
 /**
  * Wiring, like `registry.ts`: the one place that names every module's notification types and
@@ -85,6 +108,7 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       secondFactorRemovedNotification,
+      signatureRevokedNotification(database, logger, signatureReadings()),
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),

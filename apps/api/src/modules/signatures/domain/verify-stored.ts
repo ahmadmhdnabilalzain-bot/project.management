@@ -17,6 +17,7 @@ import type { prvSignatureDetail } from '../signature-detail.schema.js';
 import type { grtSignatureEvent, grtSignedSubject } from '../signature-evidence.schema.js';
 import { channelFieldsOf, storedColumnBytes } from './evidence-bytes.js';
 import { SEALED_COLUMNS } from './sealed-columns.js';
+import { revocationIntact, type SealedRevocation } from './revocation-evidence.js';
 
 /**
  * Verifies one signature from its stored rows (design 5.4): what `verifySignature` checks, and
@@ -44,6 +45,11 @@ export interface StoredSignature {
   /** Who made each of those, in the same order. */
   readonly earlierSigners: readonly EarlierSigner[];
   readonly supersededById: string | null;
+  /** The sealed revocation, if there is one, and the key it says it was sealed with. */
+  readonly revocation: {
+    readonly sealed: SealedRevocation;
+    readonly key: StoredKey | null;
+  } | null;
   readonly key: StoredKey | null;
 }
 
@@ -164,7 +170,10 @@ export async function verifyStored(
     evidenceSha256: stored.event.evidenceSha256,
     sealSignature: stored.event.sealSignature,
     requirement: context.requirement,
-    lifecycle: { revokedAt: null, supersededBySignatureId: stored.supersededById },
+    lifecycle: {
+      revokedAt: stored.revocation?.sealed.facts.revokedAt ?? null,
+      supersededBySignatureId: stored.supersededById,
+    },
     ...(await privateLookups(stored, context)),
     key: { status: 'ok', value: stored.key },
     chain: {
@@ -177,6 +186,11 @@ export async function verifyStored(
     verifiedAt: context.verifiedAt,
   });
   const wrong = mismatches(stored, statement, envelope);
+  const { revocation } = stored;
+  // A revocation that is not as it was sealed is worse than one that is: the verdict is `invalid`.
+  if (revocation !== null && !revocationIntact(revocation.sealed, revocation.key)) {
+    wrong.push('revocation');
+  }
   if (wrong.length === 0) return result;
   const code: FindingCode = 'COLUMN_MISMATCH';
   const detail = `stored values differ from the sealed evidence: ${wrong.join(', ')}`;

@@ -86,6 +86,8 @@ export function submissionSigningPort(
   return {
     recordType: FORM_SUBMISSION_RECORD_TYPE,
     recordClass: 'GRT',
+    // A filled-in form carries no amount. It has no `reading` yet, so no route revokes it.
+    revocationApprovals: 1,
     load: async (tx, { recordId, forUpdate }) => {
       const projectId = await projectOf(tx, recordId);
       if (projectId === undefined) return undefined;

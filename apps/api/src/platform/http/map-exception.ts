@@ -242,6 +242,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.signatureChallengeExpired]: 'Signing Request Expired',
   [PROBLEM_CODES.signatureChallengeUsed]: 'Signing Request Used',
   [PROBLEM_CODES.signatureKeyUnavailable]: 'Signing Unavailable',
+  [PROBLEM_CODES.signatureAlreadyRevoked]: 'Signature Already Revoked',
   [PROBLEM_CODES.recallNotAllowed]: 'Recall Not Allowed',
   [PROBLEM_CODES.decisionWouldStrandStep]: 'Decision Would Strand A Step',
   [PROBLEM_CODES.noEligibleAssignee]: 'No Eligible Assignee',

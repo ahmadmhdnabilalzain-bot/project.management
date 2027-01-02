@@ -8,6 +8,7 @@ const UNAVAILABLE = 503;
 
 /** Reasons a signature request is refused, each with its one problem code. */
 export const SIGNATURE_REFUSALS = {
+  alreadyRevoked: { code: PROBLEM_CODES.signatureAlreadyRevoked, status: UNPROCESSABLE },
   challengeExpired: { code: PROBLEM_CODES.signatureChallengeExpired, status: UNPROCESSABLE },
   challengeUsed: { code: PROBLEM_CODES.signatureChallengeUsed, status: UNPROCESSABLE },
   evidenceDamaged: { code: PROBLEM_CODES.signatureEvidenceDamaged, status: UNPROCESSABLE },

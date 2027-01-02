@@ -35,6 +35,7 @@ export const PEOPLE = {
   manager: { org: IDS.contractor, role: 'project_manager' },
   hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
   mepResident: { org: MEP, role: 'resident_engineer' },
+  designLead: { org: IDS.consultant, role: 'lead_consultant_design_manager' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 

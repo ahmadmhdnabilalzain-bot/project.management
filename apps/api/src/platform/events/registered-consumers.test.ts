@@ -18,6 +18,7 @@ import {
   paymentClaimSteppedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
+  signatureRevokedV1,
 } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
@@ -51,6 +52,7 @@ describe('registeredConsumers', () => {
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
       secondFactorRemovedV1.type,
+      signatureRevokedV1.type,
       rfiChangedV1.type,
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,

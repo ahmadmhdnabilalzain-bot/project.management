@@ -4,13 +4,16 @@
  * The evidence is read by every party of the project, and the price stays with the signer's company.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import type {
-  SignatureChallengeResponse,
-  SignatureVerification,
-  VariationDetail,
-} from '@pm/contracts';
+import type { SignatureChallengeResponse, SignatureVerification } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { seatsOn } from './support/seats.js';
+import {
+  assess,
+  awaitingOwner,
+  openStep,
+  signatureOf,
+  signed,
+} from './support/variation-signing.js';
 import {
   BASE,
   call,
@@ -20,7 +23,6 @@ import {
   read,
   run,
   stepUp,
-  submitted,
   TENANT,
   useVariationWorld,
   who,
@@ -30,83 +32,6 @@ useVariationWorld(undefined, {
   CRYPTO_KEY_PROVIDER: 'development',
   CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
 });
-
-const signatureOf = (challengeId: string) => ({
-  challengeId,
-  localeShown: 'en',
-  mark: { kind: 'none', sha256: null },
-  client: {
-    appVersion: '1.0.0',
-    platformClass: 'desktop',
-    browserFamily: 'chromium',
-    osFamily: 'linux',
-    installId: 'install-1',
-    deviceTime: new Date().toISOString(),
-  },
-});
-
-async function openStep(person: typeof who.director, id: string) {
-  const { openStep: step } = await read(person, id);
-  if (step === null) throw new Error('No open step.');
-  return step;
-}
-
-/** A variation the consultant has agreed, waiting for the owner. */
-async function awaitingOwner(): Promise<VariationDetail> {
-  const sent = await submitted();
-  return assess(sent.id);
-}
-
-/** The consultant agrees it. */
-async function assess(id: string): Promise<VariationDetail> {
-  const step = await openStep(who.consultantQs, id);
-  const answer = await call(
-    who.consultantQs,
-    'POST',
-    `${BASE}/workflow/steps/${step.stepId}/decisions`,
-    {
-      body: { outcome: 'approved' },
-      version: step.rowVersion,
-    },
-  );
-  expect(answer.statusCode, answer.body).toBe(200);
-  return read(who.director, id);
-}
-
-/** The owner signs in again, asks for the challenge and decides with the signature. */
-async function signed(
-  variation: VariationDetail,
-  outcome: string,
-  intentCode: string,
-  comment?: string,
-): Promise<void> {
-  const step = await openStep(who.director, variation.id);
-  await stepUp(who.director);
-  const said = comment === undefined ? {} : { comment };
-  const issued = await call(who.director, 'POST', `${BASE}/signatures/challenges`, {
-    body: {
-      recordType: 'variation',
-      recordId: variation.id,
-      stepId: step.stepId,
-      intentCode,
-      outcome,
-      ...said,
-    },
-    version: variation.rowVersion,
-  });
-  expect(issued.statusCode, issued.body).toBe(201);
-  const { challengeId } = issued.json<SignatureChallengeResponse>();
-  const decided = await call(
-    who.director,
-    'POST',
-    `${BASE}/workflow/steps/${step.stepId}/decisions`,
-    {
-      body: { outcome, ...said, signature: signatureOf(challengeId) },
-      version: step.rowVersion,
-    },
-  );
-  expect(decided.statusCode, decided.body).toBe(200);
-}
 
 const count = async (table: string, recordId: string): Promise<number> => {
   const { rows } = await run(`select count(*)::int as n from ${table} where record_id = $1`, [
