@@ -5,6 +5,15 @@ import type { Buyer } from './purchasing.actor.js';
 import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.js';
 import { isSecondPerson, nextStatus } from './purchasing.rules.js';
 
+/**
+ * What the audit entry of one step also covers. The log keeps a hash of it, not the values: they
+ * are read from the record and proved against the entry.
+ */
+export interface AuditDetail {
+  readonly lineNo?: number;
+  readonly deliveryLineId?: string;
+}
+
 /** What a requisition and an order share: a status, its authors and a version. */
 export interface ApprovableRow {
   readonly id: string;
@@ -104,15 +113,21 @@ export class ApprovalFlow<Row extends ApprovableRow, Changes> {
     return changed;
   }
 
-  /** Ids and status only: no amount and no free text goes to the audit log. */
-  async record(tx: TenantTransaction, buyer: Buyer, row: Row, done: string): Promise<void> {
+  /** Ids and status, and what `detail` names: never an amount or a name. */
+  async record(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    row: Row,
+    done: string,
+    detail: AuditDetail = {},
+  ): Promise<void> {
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: buyer.principal.userId,
       action: `${this.recordType}.${done}`,
       recordType: this.recordType,
       recordId: row.id,
-      after: { status: row.status, ownerOrgId: buyer.principal.orgId },
+      after: { status: row.status, ownerOrgId: buyer.principal.orgId, ...detail },
     });
   }
 }

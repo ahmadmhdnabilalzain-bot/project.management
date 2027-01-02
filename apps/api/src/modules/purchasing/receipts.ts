@@ -59,7 +59,7 @@ export class Receipts {
         createdBy: buyer.principal.userId,
       }),
     );
-    await this.flow.record(tx, buyer, order, 'receipt_linked');
+    await this.flow.record(tx, buyer, order, 'receipt_linked', { lineNo, deliveryLineId });
   }
 
   /** Takes a link made by mistake away again. */
@@ -75,9 +75,15 @@ export class Receipts {
     );
     if (link === undefined) throw new PurchasingError('notFound');
     await refusedAsPurchasingError(() =>
-      this.repository.remove(tx, link.orderLineId, deliveryLineId),
+      this.repository.remove(tx, link.id, {
+        removedBy: buyer.principal.userId,
+        removedAt: this.clock.now(),
+      }),
     );
-    await this.flow.record(tx, buyer, order, 'receipt_unlinked');
+    await this.flow.record(tx, buyer, order, 'receipt_unlinked', {
+      lineNo: link.lineNo,
+      deliveryLineId,
+    });
   }
 
   private async issuedLine(tx: TenantTransaction, orderId: string, lineNo: number) {

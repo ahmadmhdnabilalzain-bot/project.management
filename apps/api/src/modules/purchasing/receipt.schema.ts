@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { scopeColumns, scopePolicies } from './purchasing.columns.js';
 import { purchaseOrderLines } from './purchasing.schema.js';
 
@@ -19,13 +27,18 @@ export const purchaseReceiptLinks = pgTable(
       .notNull()
       .default(sql`now()`),
     createdBy: uuid('created_by').notNull(),
+    /** A link taken back stays, with who took it back: the history of the receipt. */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    removedBy: uuid('removed_by'),
   },
   (table) => [
-    // A delivery line arrived once, so it counts against one order line.
-    unique('purchase_receipt_link_once_uq').on(
-      table.tenantId,
-      table.ownerOrgId,
-      table.deliveryLineId,
+    // A delivery line arrived once, so it counts against one order line at a time.
+    uniqueIndex('purchase_receipt_link_once_uq')
+      .on(table.tenantId, table.ownerOrgId, table.deliveryLineId)
+      .where(sql`${table.removedAt} is null`),
+    check(
+      'purchase_receipt_link_removal_complete',
+      sql`num_nonnulls(${table.removedAt}, ${table.removedBy}) in (0, 2)`,
     ),
     index('purchase_receipt_link_line_idx').on(table.tenantId, table.orderLineId),
     foreignKey({

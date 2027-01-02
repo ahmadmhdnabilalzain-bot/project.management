@@ -10,8 +10,13 @@ CREATE TABLE "purchase_receipt_link" (
 	"delivery_line_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"created_by" uuid NOT NULL,
-	CONSTRAINT "purchase_receipt_link_once_uq" UNIQUE("tenant_id","owner_org_id","delivery_line_id")
+	-- A link taken back stays, with who took it back: the history of the receipt.
+	"removed_at" timestamp with time zone,
+	"removed_by" uuid,
+	CONSTRAINT "purchase_receipt_link_removal_complete" CHECK (num_nonnulls("purchase_receipt_link"."removed_at", "purchase_receipt_link"."removed_by") in (0, 2))
 );
+--> statement-breakpoint
+CREATE UNIQUE INDEX "purchase_receipt_link_once_uq" ON "purchase_receipt_link" USING btree ("tenant_id","owner_org_id","delivery_line_id") WHERE "purchase_receipt_link"."removed_at" is null;
 --> statement-breakpoint
 ALTER TABLE "purchase_receipt_link" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
@@ -41,10 +46,15 @@ BEGIN
     RAISE EXCEPTION 'goods are received against an issued order'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_step_allowed';
   END IF;
-  RETURN COALESCE(NEW, OLD);
+  -- The one change of a link is taking it back, once.
+  IF TG_OP = 'UPDATE' AND (OLD.removed_at IS NOT NULL OR NEW.removed_at IS NULL) THEN
+    RAISE EXCEPTION 'a receipt link is taken back once'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_content_frozen';
+  END IF;
+  RETURN NEW;
 END $$;
 --> statement-breakpoint
-CREATE TRIGGER "purchase_receipt_link_guard" BEFORE INSERT OR DELETE ON "purchase_receipt_link"
+CREATE TRIGGER "purchase_receipt_link_guard" BEFORE INSERT OR UPDATE ON "purchase_receipt_link"
   FOR EACH ROW EXECUTE FUNCTION pm_purchase_receipt_guard();
 --> statement-breakpoint
 -- An order with goods counted against it is not cancelled.
@@ -54,7 +64,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM purchase_receipt_link link
       JOIN purchase_order_line line ON line.id = link.order_line_id
-     WHERE line.order_id = NEW.id
+     WHERE line.order_id = NEW.id AND link.removed_at IS NULL
   ) THEN
     RAISE EXCEPTION 'goods were received against this order'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_order_received';
@@ -66,4 +76,6 @@ CREATE TRIGGER "purchase_order_received_guard" BEFORE UPDATE OF status ON "purch
   FOR EACH ROW WHEN (NEW.status = 'cancelled')
   EXECUTE FUNCTION pm_purchase_order_received_guard();
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON "purchase_receipt_link" TO "pm_app";
+GRANT SELECT, INSERT ON "purchase_receipt_link" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("removed_at", "removed_by") ON "purchase_receipt_link" TO "pm_app";

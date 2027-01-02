@@ -3,6 +3,8 @@
  * issue, the second person, prices, and what another company sees (nothing). Real application,
  * sessions, tables and row-level security; only the identity provider is a stand-in.
  */
+import { hashState } from '../src/platform/audit/canonical-json.js';
+import { whileHeld } from './support/lock-race.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -687,6 +689,36 @@ describe('from a requisition to an issued order', () => {
       call(who.keeper, 'POST', `${url}/unlink-receipt`, { body: { deliveryLineId: line } }),
     );
     expect(back.receipt).toBe('none');
+    // The link stays as history, and the audit entries are the hash of line and delivery line.
+    const history = await run(
+      `select removed_by from purchase_receipt_link where delivery_line_id = $1`,
+      [line],
+    );
+    expect(history.rows).toEqual([{ removed_by: who.keeper.userId }]);
+    const { rows } = await run(
+      `select action, after_hash from audit_event
+        where record_id = $1 and action like 'purchase_order.receipt_%' order by seq`,
+      [order.id],
+    );
+    const covered = hashState({
+      status: 'issued',
+      ownerOrgId: who.officer.organisationId,
+      lineNo: 1,
+      deliveryLineId: line,
+    });
+    expect(rows).toEqual([
+      { action: 'purchase_order.receipt_linked', after_hash: covered },
+      { action: 'purchase_order.receipt_unlinked', after_hash: covered },
+    ]);
+    await expect(
+      run(`update purchase_receipt_link set removed_at = null, removed_by = null
+            where delivery_line_id = '${line}'`),
+    ).rejects.toMatchObject({ constraint: 'purchase_content_frozen' });
+    // Taken back, it may be linked again.
+    await ok<OrderDetail>(receive(order, line));
+    await ok<OrderDetail>(
+      call(who.keeper, 'POST', `${url}/unlink-receipt`, { body: { deliveryLineId: line } }),
+    );
     expect((await cancel()).statusCode).toBe(200);
     await refused(receive(order, line), 422, 'PURCHASE_STATE_INVALID');
     // The database holds both rules against a writer who goes round the service.
@@ -699,6 +731,50 @@ describe('from a requisition to an issued order', () => {
         [order.id, line, who.keeper.userId],
       ),
     ).rejects.toMatchObject({ constraint: 'purchase_step_allowed' });
+  });
+
+  const cancelInDatabase = `update purchase_order set status = 'cancelled', updated_by = $2,
+    decision_note = 'Supplier closed' where id = $1`;
+  const linkInDatabase = `insert into purchase_receipt_link
+    (tenant_id, project_id, owner_org_id, order_line_id, delivery_line_id, created_by)
+    select tenant_id, project_id, owner_org_id, id, $2, $3
+      from purchase_order_line where order_id = $1`;
+
+  it('counts no goods against an order that is being cancelled at the same moment', async () => {
+    const order = await issuedOrder();
+    const line = await delivered(who.officer);
+
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(cancelInDatabase, [order.id, who.officer.userId]),
+      () => receive(order, line),
+    );
+
+    expect(race.waited).toBe(true);
+    const answer = await race.second;
+    expect(answer.statusCode, answer.body).toBe(422);
+    const { rows } = await run(`select 1 from purchase_receipt_link where delivery_line_id = $1`, [
+      line,
+    ]);
+    expect(rows).toEqual([]);
+  });
+
+  it('cancels no order that is receiving goods at the same moment', async () => {
+    const order = await issuedOrder();
+    const line = await delivered(who.officer);
+
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(linkInDatabase, [order.id, line, who.keeper.userId]),
+      () =>
+        call(who.officer, 'POST', `${ORDERS}/${order.id}/cancel`, {
+          body: { reason: 'Supplier closed' },
+          version: order.rowVersion,
+        }),
+    );
+
+    expect(race.waited).toBe(true);
+    await refused(race.second, 422, 'PURCHASE_STATE_INVALID');
   });
 
   it('changes only a draft, and only at the version that was read', async () => {
