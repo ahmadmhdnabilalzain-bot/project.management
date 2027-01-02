@@ -8,6 +8,7 @@ import { tableClasses as blockers } from '../../modules/blockers/blockers.table-
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as chat } from '../../modules/chat/chat.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
+import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
@@ -27,6 +28,7 @@ import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import { tableClasses as projectStages } from '../project-stages/project-stages.table-classes.js';
+import { tableClasses as exportsArea } from '../../modules/exports/exports.table-classes.js';
 import { tableClasses as variations } from '../../modules/variations/variations.table-classes.js';
 import { tableClasses as paymentClaims } from '../../modules/payment-claims/payment-claims.table-classes.js';
 import type { AreaTableClasses, TableClass } from './table-class.js';
@@ -84,6 +86,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },
   { area: 'document-jobs', tableClasses: documentJobs },
+  { area: 'exports', tableClasses: exportsArea },
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'handover', tableClasses: handover },
@@ -99,6 +102,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
+  { area: 'tenancy', tableClasses: tenancy },
   { area: 'tendering', tableClasses: tendering },
   { area: 'variations', tableClasses: variations },
   { area: 'workflow', tableClasses: workflow },

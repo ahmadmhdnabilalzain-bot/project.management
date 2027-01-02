@@ -102,9 +102,6 @@ describe('the owner signs an approval', () => {
       variation.id,
     ]);
     const signatureId = (rows[0] as { id: string }).id;
-    const checked = await call(who.director, 'POST', `${BASE}/signatures/${signatureId}/verify`);
-    // A director signs and holds no right to check (the role catalogue).
-    expect([403, 404], checked.body).toContain(checked.statusCode);
     const manager = await call(who.manager, 'POST', `${BASE}/signatures/${signatureId}/verify`);
     expect(manager.statusCode, manager.body).toBe(200);
     const result = manager.json<SignatureVerification>();
@@ -114,6 +111,11 @@ describe('the owner signs an approval', () => {
     const evidence = `${BASE}/signatures/${signatureId}/evidence-bundle`;
     const other = await call(who.manager, 'GET', evidence);
     expect(other.statusCode, other.body).toBe(403);
+    // The signer's own company gets it: the director who signed, and the representative.
+    for (const own of [who.director, who.representative]) {
+      const file = await call(own, 'GET', evidence);
+      expect(file.statusCode, file.body).toBe(200);
+    }
     // A company that is not on the contract reads the register and not this.
     const rival = await call(who.rival, 'POST', `${BASE}/signatures/${signatureId}/verify`);
     expect([403, 404], rival.body).toContain(rival.statusCode);
@@ -193,5 +195,40 @@ describe('the owner signs an approval', () => {
       expect(checked.statusCode, checked.body).toBe(200);
       expect(checked.json<SignatureVerification>().verdict).toBe('valid');
     }
+  });
+
+  it.each([
+    ['rejected', 'reject_record', 'rejected'],
+    ['revise_and_resubmit', 'return_record', 'returned'],
+  ])('signs a decision of %s, which then checks as intact', async (outcome, intent, status) => {
+    const variation = await awaitingOwner();
+
+    await signed(variation, outcome, intent, 'The quantities are not shown.');
+
+    expect((await read(who.director, variation.id)).status).toBe(status);
+    const { rows } = await run(`select id from signature_event where record_id = $1`, [
+      variation.id,
+    ]);
+    expect(rows).toHaveLength(1);
+    const checked = await call(
+      who.manager,
+      'POST',
+      `${BASE}/signatures/${(rows[0] as { id: string }).id}/verify`,
+    );
+    expect(checked.statusCode, checked.body).toBe(200);
+    expect(checked.json<SignatureVerification>().verdict).toBe('valid');
+  });
+
+  it('lets the owner sign the variation of a contractor that has since been suspended', async () => {
+    const variation = await awaitingOwner();
+    const suspended = await run(
+      `update participants set status = 'suspended' where organisation_id = $1 returning id`,
+      [who.surveyor.organisationId],
+    );
+    expect(suspended.rows.length).toBeGreaterThan(0);
+
+    await signed(variation, 'approved', 'approve_record');
+
+    expect((await read(who.director, variation.id)).status).toBe('approved');
   });
 });

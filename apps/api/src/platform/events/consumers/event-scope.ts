@@ -6,7 +6,7 @@ import { EVENT_ERROR_CODES, EventError } from '../errors.js';
  * scoped) is the one that restricts who may consume: its records are visible only to
  * the parties of one contract (ADR-0005 Amendment 4, rule R9).
  */
-export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON';
+export type EventScopeClass = 'TEN' | 'WSH' | 'GRT' | 'PRV' | 'CON' | 'MBR';
 
 /**
  * What a consumer declares about contract-scoped (CON) events.
@@ -43,8 +43,12 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
+  'ncr.issued.v1': 'WSH',
+  'ncr.closed.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  // A conversation's rows are read by its members only: ids only.
+  'chat.message_posted.v1': 'MBR',
   // A variation of the register moved: an id and a status, never an amount.
   'variation.changed.v1': 'WSH',
   // Ids and the type of the signed record. The strictest class a signed record has, since the
@@ -62,11 +66,15 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
   'company.invitation_renewed.v1': 'TEN',
+  'second_factor_reset.requested.v1': 'TEN',
+  'second_factor_reset.removed.v1': 'TEN',
   'drawing.revision_shared.v1': 'GRT',
   'document.drawing_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',
+  // Private to the company of the person who asked: the job acts as it.
+  'document.export_requested.v1': 'PRV',
   // Private to the company that sends: the job acts as it.
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.

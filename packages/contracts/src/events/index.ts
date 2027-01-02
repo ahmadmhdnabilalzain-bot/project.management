@@ -4,12 +4,16 @@ import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js'
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+import { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 import { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
+import { documentExportRequestedV1 } from './documents/document-export-requested.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { documentSendRequestedV1 } from './documents/document-send-requested.v1.js';
+import { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+import { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
@@ -38,6 +42,8 @@ import { workflowStepDeemedWithheldV1 } from './workflow/workflow-step-deemed-wi
 import { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
+import { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+import { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 
 export * from './canonical-json.js';
 export * from './contract-rules.js';
@@ -56,10 +62,14 @@ export { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+export { secondFactorRemovedV1 } from './identity/second-factor-removed.v1.js';
+export { secondFactorResetRequestedV1 } from './identity/second-factor-reset-requested.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+export { chatMessagePostedV1 } from './chat/chat-message-posted.v1.js';
 export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
 export { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
+export { documentExportRequestedV1 } from './documents/document-export-requested.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
@@ -70,6 +80,8 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -92,6 +104,8 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
  * listed here (ADR-0013 D6); `contract-rules.test.ts` walks this list.
  */
 export const EVENT_CONTRACTS: readonly EventContract[] = [
+  ncrClosedV1,
+  ncrIssuedV1,
   contractCommercialChangedV1,
   contractCreatedV1,
   contractDateAdjustedV1,
@@ -107,10 +121,14 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,
   documentGeneratedV1,
+  documentExportRequestedV1,
   rfiChangedV1,
+  chatMessagePostedV1,
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,
+  secondFactorResetRequestedV1,
+  secondFactorRemovedV1,
   participantActivatedV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,

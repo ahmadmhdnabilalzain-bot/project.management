@@ -15,6 +15,10 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { DeviationCostController } from './deviation/deviation-cost.controller.js';
+import { DeviationCostService } from './deviation/deviation-cost.service.js';
+import { DeviationController } from './deviation/deviation.controller.js';
+import { DeviationService } from './deviation/deviation.service.js';
 import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SigningModule } from '../signatures/signing.module.js';
@@ -36,7 +40,12 @@ import { variationSigningSource } from './variation.signing.js';
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
 @Module({
   imports: [IdempotencyModule, SigningModule, WorkflowModule],
-  controllers: [VariationController, VariationMoneyController],
+  controllers: [
+    VariationController,
+    VariationMoneyController,
+    DeviationController,
+    DeviationCostController,
+  ],
   providers: [
     VariationPriceStore,
     {
@@ -109,6 +118,21 @@ import { variationSigningSource } from './variation.signing.js';
         records: VariationRecords,
         prices: VariationPriceStore,
       ) => new VariationMoneyService({ decisions, records, prices }),
+    },
+    {
+      provide: DeviationService,
+      inject: [VariationDecisions, VariationRecords, MoneyGuard],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        moneyGuard: MoneyGuard,
+      ) => new DeviationService({ decisions, records, moneyGuard }),
+    },
+    {
+      provide: DeviationCostService,
+      inject: [VariationDecisions, VariationRecords],
+      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
+        new DeviationCostService({ decisions, records }),
     },
     {
       provide: VariationReads,

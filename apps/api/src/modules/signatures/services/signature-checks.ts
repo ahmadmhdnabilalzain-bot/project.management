@@ -1,3 +1,4 @@
+import type { AcrLevel } from '../../../platform/authz/step-up.js';
 import type {
   SignatureEvidenceBundle,
   SignatureFileCheck,
@@ -64,6 +65,10 @@ type Found = Awaited<ReturnType<typeof signaturesCovering>>[number] & {
 const mayVerify = ({ principal }: CheckCaller, reading: SignatureReading) =>
   decide({ principal, permission: 'signature:verify', resource: reading.resource });
 
+/** A step that is read is listed with its level; one the statement does not name asks the most. */
+export const levelRequired = (reading: SignatureReading, stepId: string | undefined): AcrLevel =>
+  (stepId === undefined ? undefined : reading.steps.get(stepId)) ?? 'pm-mfa';
+
 const damaged = (cause?: unknown) =>
   new SignatureRefusedError(
     'evidenceDamaged',
@@ -127,8 +132,7 @@ export class SignatureChecks {
       const { stored, reading, stepId } = await this.open(tx, caller, signatureId);
       const result = await verifyRecorded(tx, this.dependencies, stored, {
         organisationId: caller.principal.orgId,
-        // A step that is read is listed with its level.
-        minimumAcr: (stepId === undefined ? undefined : reading.steps.get(stepId)) ?? 'pm-mfa',
+        minimumAcr: levelRequired(reading, stepId),
       });
       const { recordType, recordId } = stored.event;
       const after = { signatureId, verdict: result.verdict };

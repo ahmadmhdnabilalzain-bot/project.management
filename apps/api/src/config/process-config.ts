@@ -61,6 +61,12 @@ import {
   toContactSealing,
   toMailServer,
 } from './mail-config.js';
+import {
+  checkIdentityAdminEnv,
+  type IdentityAdminConfig,
+  identityAdminEnvShape,
+  toIdentityAdmin,
+} from './identity-admin-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
@@ -186,6 +192,7 @@ const workerShape = {
   ...auditEnvShape,
   ...contactSealingEnvShape,
   ...mailServerEnvShape,
+  ...identityAdminEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -259,6 +266,7 @@ const relaySchema = z.object(relayShape).superRefine((env, context) => {
 
 const workerSchema = z.object(workerShape).superRefine((env, context) => {
   checkCommon(env, context);
+  checkIdentityAdminEnv(env, effectiveProfile(env) === 'production', context);
   checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   checkWorkerStorage(
     env,
@@ -354,6 +362,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly mail: MailServerConfig | null;
   /** Half-set mail settings, for the readiness of the worker; `null`: none. */
   readonly mailProblem: MailProblem | null;
+  /** The client that takes away a lost second factor; `null`: resets are off. */
+  readonly identityAdmin: IdentityAdminConfig | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -391,7 +401,7 @@ function toProcess(
     deploymentProfile: profile,
     logLevel: env.LOG_LEVEL,
     telemetry: toTelemetryConfig(env, profile),
-    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED),
+    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED, env.MODULES_ENABLED),
     host: env.HOST,
     healthPort,
     valkeyUrl: env.VALKEY_URL,
@@ -503,6 +513,7 @@ export function loadWorkerConfig(
     contactSealing: toContactSealing(env),
     mail: mailProblem === null ? toMailServer(env) : null,
     mailProblem,
+    identityAdmin: toIdentityAdmin(env),
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.

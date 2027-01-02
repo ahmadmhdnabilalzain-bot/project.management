@@ -4,6 +4,8 @@ import { ATTACHMENT_ROUTES } from './attachments/index.js';
 import { AUTH_ROUTES } from './auth/index.js';
 import { ASSISTANT_ROUTES } from './assistant/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
+import { EXPORT_ROUTES } from './documents/exports.js';
+import { CHAT_ROUTES } from './chat/index.js';
 import type { RouteContract } from './route-contract.js';
 import { SEARCH_ROUTES } from './search/index.js';
 import {
@@ -36,5 +38,7 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...ASSISTANT_ROUTES,
   ...ATTACHMENT_ROUTES,
   ...BLOCKER_ROUTES,
+  ...EXPORT_ROUTES,
+  ...CHAT_ROUTES,
   ...SEARCH_ROUTES,
 ];
