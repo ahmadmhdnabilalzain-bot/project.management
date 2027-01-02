@@ -11,6 +11,7 @@ import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
+import { isCurrentCompany } from './company-currency.js';
 import { companyDocuments } from './company-document.schema.js';
 import { companyExpiryDate } from './company-expiry-date.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
@@ -66,20 +67,7 @@ export class CompanyWatchService {
         select o.id, o.legal_name_en as name, o.legal_name_ar as name_ar,
                held.current, o.licence_expiry::text as licence_expiry
           from organisations o
-         cross join lateral (select o.id = ${actor.orgId}
-            or (exists (
-                  select 1 from participants holder
-                    join participants company on company.tenant_id = holder.tenant_id
-                     and company.project_id = holder.project_id
-                   where holder.organisation_id = ${actor.orgId}
-                     and holder.party_type = 'main_contractor'
-                     and holder.status <> 'removed' and holder.deleted_at is null
-                     and company.organisation_id = o.id
-                     and company.status <> 'removed' and company.deleted_at is null)
-                and not exists (
-                  select 1 from participants p
-                   where p.organisation_id = o.id and p.access_mode <> 'record_only'
-                     and p.status <> 'removed' and p.deleted_at is null)) as current) held
+         cross join lateral (select ${isCurrentCompany(actor.orgId, sql`o.id`)} as current) held
          where held.current or o.id in (select id from named)
          order by (o.id = ${actor.orgId}) desc, o.legal_name_en, o.id`);
       const found = rows as {
