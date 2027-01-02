@@ -1,8 +1,16 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { SEARCH_LIMITS, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
+import { locationNodes } from '../../../platform/database/schema/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
-import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
+import {
+  SUBMITTAL_RECORD_TYPE,
+  SUBMITTAL_REVISION_RECORD_TYPE,
+  submittalRevisions,
+  submittals,
+} from './submittal.schema.js';
+import { viewableRevisions } from './viewable-revisions.js';
 
 /**
  * Submittals in search. A record is found by what the register shows of it to this company: the
@@ -23,7 +31,15 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
         .where(
           and(
             eq(submittals.projectId, projectId),
-            match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
+            match(
+              submittals.ref,
+              storedWords(submittals),
+              storedWords(submittalRevisions),
+              fileTextWords(
+                SUBMITTAL_REVISION_RECORD_TYPE,
+                sql`select r.id from ${submittalRevisions} r where r.submittal_id = ${submittals.id}`,
+              ),
+            ),
           ),
         )
         .orderBy(desc(changed))
@@ -37,12 +53,41 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
             limit: ids.length,
           });
           const seen = items.filter((row) => access.mayView(row));
+          if (seen.length === 0) return [];
+          const revisions = await tx
+            .select({
+              recordId: submittalRevisions.id,
+              parentId: submittalRevisions.submittalId,
+              state: submittalRevisions.state,
+              ownerOrgId: submittalRevisions.ownerOrgId,
+              disciplineCode: submittalRevisions.disciplineCode,
+              locationPath: locationNodes.path,
+              createdBy: submittalRevisions.createdBy,
+            })
+            .from(submittalRevisions)
+            .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
+            .where(
+              inArray(
+                submittalRevisions.submittalId,
+                seen.map((row) => row.id),
+              ),
+            );
+          const readable = viewableRevisions(revisions, access).map(({ recordId, parentId }) => ({
+            recordId,
+            parentId,
+          }));
+          const pages = await fileText(tx, SUBMITTAL_REVISION_RECORD_TYPE, readable, match);
           return seen.map((row) => ({
             id: row.id,
             reference: row.ref,
             titleEn: row.titleEn,
             titleAr: row.titleAr,
-            body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+            body: [
+              row.specSection,
+              row.drawingRef,
+              row.countryOfOrigin,
+              ...(pages.get(row.id) ?? []),
+            ],
             updatedAt: row.updatedAt,
           }));
         },

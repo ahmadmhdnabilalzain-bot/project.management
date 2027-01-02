@@ -150,6 +150,14 @@ describe('rollSeries: design WE-10', () => {
     expect(points.map((p) => p.svPoints)).toEqual([null, null, null, null]);
   });
 
+  it('a leaf of weight zero without a plan does not withhold the plan of the others', () => {
+    const points = rollSeries([...leaves, { nano: 0, claimed: [], certified: [], planned: null }], {
+      dates: weeks,
+      dataDate: '2026-03-27',
+    });
+    expect(points.map((p) => p.plannedBp)).toEqual([1500, 3000, 6500, 10_000]);
+  });
+
   it("a scope's own weekly curve takes the place of the leaves' plan", () => {
     const points = rollSeries(leaves, {
       dates: weeks,

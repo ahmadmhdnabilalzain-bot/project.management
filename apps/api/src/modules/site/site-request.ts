@@ -20,5 +20,6 @@ export function callerOf(request: FastifyRequest): SiteCaller {
     tenantId: principal.tenantId,
     userId: principal.userId,
     orgId: principal.orgId,
+    ...(principal.hostTenant === true ? { hostTenant: true } : {}),
   };
 }
