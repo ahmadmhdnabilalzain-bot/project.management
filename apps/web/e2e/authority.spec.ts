@@ -21,7 +21,7 @@ async function serve(page: Page, { readsAmount }: { readsAmount: boolean }) {
     [/^authority-requirements$/, { items: [requirement()], mayRefresh: true }],
     [/^authority-requirements\/[^/]+$/, requirement()],
     [/^stage-gates$/, GATES],
-    [/^authority-inspections$/, { items: [visit()], mayCreate: true }],
+    [/^authority-inspections$/, { items: [visit()], mayCreate: true, nextCursor: null }],
     [
       /^authority-inspections\/[^/]+\/penalties$/,
       { items: [penalty({ readAmount: readsAmount })], mayCreate: true },

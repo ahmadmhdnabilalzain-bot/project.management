@@ -41,7 +41,7 @@ export function VisitsPage() {
   const list = useVisits(user, projectId, status);
   const choices = useChoices(user, projectId);
   const command = useAuthorityCommand(user, projectId);
-  const rows = [...(list.data?.items ?? [])].sort(byDate);
+  const rows = (list.data?.pages ?? []).flatMap((page) => page.items).sort(byDate);
 
   return (
     <>
@@ -53,7 +53,7 @@ export function VisitsPage() {
             <Link to={REGISTER_PATH} params={{ projectId }} className={buttonStyles('secondary')}>
               {t('registerLink')}
             </Link>
-            {list.data?.mayCreate && choices.data && (
+            {list.data?.pages[0]?.mayCreate && choices.data && (
               <Button
                 onClick={() => {
                   command.reset();
@@ -92,6 +92,18 @@ export function VisitsPage() {
         <EmptyState headingLevel={2} title={t(status ? 'visits.noMatch' : 'visits.emptyTitle')} />
       )}
       {rows.length > 0 && <Rows rows={rows} projectId={projectId} choices={choices.data} />}
+      {list.hasNextPage && (
+        <div className="mt-3 flex justify-end">
+          <Button
+            variant="secondary"
+            size="sm"
+            isLoading={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            {t('visits.loadMore')}
+          </Button>
+        </div>
+      )}
       {isCreating && choices.data && (
         <FormDialog
           title={t('visits.new')}

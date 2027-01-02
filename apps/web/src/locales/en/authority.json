@@ -107,6 +107,7 @@
   "fileRefused": "The file was refused by the virus check.",
   "fileSlow": "The file is still being checked. Try again in a minute.",
   "visits": {
+    "loadMore": "Show older visits",
     "title": "Inspection visits",
     "description": "Visits of the authorities, their results and comments.",
     "emptyTitle": "No visits yet",

@@ -4,13 +4,7 @@
  */
 import { decide, type Permission } from '@pm/policy';
 import { type Caller, may, registerResource } from '../register/authority.access.js';
-import {
-  allowsReinspection,
-  nextStatus,
-  type VisitCommand,
-  type VisitResult,
-  type VisitStatus,
-} from '../domain/inspection.js';
+import { nextStatus, type VisitCommand, type VisitStatus } from '../domain/inspection.js';
 import type { ActionRow, VisitRow } from './inspection.repository.js';
 
 export const mayRequest = (caller: Caller): boolean =>
@@ -51,7 +45,7 @@ export const mayMarkDone = (caller: Caller, action: ActionRow, visit: VisitRow):
  * the one who marked it done (R-54). The contractor does not sign off its own side's work.
  */
 export const mayConfirm = (caller: Caller, action: ActionRow): boolean =>
-  action.doneBy !== caller.principal.userId &&
+  !action.doneUserIds.includes(caller.principal.userId) &&
   mayOnAction(caller, 'authority_inspection:close_action', action);
 
 /** The next attempt is the chain's own host's: another main contractor follows none of it. */
@@ -59,7 +53,7 @@ export const mayReinspect = (caller: Caller, visit: VisitRow): boolean =>
   isHost(caller, visit) && mayRequest(caller);
 
 /** What the screen may offer on a visit. The commands check the same rules again. */
-export function visitMay(caller: Caller, visit: VisitRow, isLatest: boolean) {
+export function visitMay(caller: Caller, visit: VisitRow, isSource: boolean) {
   const takes = (command: VisitCommand): boolean =>
     nextStatus(visit.status as VisitStatus, command) !== null;
   return {
@@ -67,10 +61,7 @@ export function visitMay(caller: Caller, visit: VisitRow, isLatest: boolean) {
     markHeld: takes('mark_held') && mayRun(caller, visit),
     recordResult: takes('record_result') && mayRecord(caller, visit),
     cancel: takes('cancel') && mayRun(caller, visit),
-    reinspect:
-      isLatest &&
-      allowsReinspection(visit.result as VisitResult | null) &&
-      mayReinspect(caller, visit),
+    reinspect: isSource && mayReinspect(caller, visit),
     addAttendee: visit.status !== 'cancelled' && mayRun(caller, visit),
   };
 }

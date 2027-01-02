@@ -17,7 +17,7 @@ import {
   type AuthorityVisitList,
   type AuthorityVisitStatus,
 } from '@pm/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
@@ -111,25 +111,32 @@ export function useGates(scope: ProjectScope, projectId: string) {
   });
 }
 
+/** One page at a time, newest first: a project gathers hundreds of visits. */
 export function useVisits(
   scope: ProjectScope,
   projectId: string,
   status: AuthorityVisitStatus | undefined,
 ) {
   const client = useApiClient();
-  return useRead([...authorityKey(scope, projectId), 'visits', status ?? 'all'], async (signal) => {
-    const answer = await client.call(listAuthorityVisitsRoute, {
-      signal,
-      params: { projectId },
-      query: { status },
-    });
-    return expectShape<AuthorityVisitList>(
-      listAuthorityVisitsRoute.operationId,
-      answer.status,
-      answer.data,
-      'items',
-    );
+  const query = useInfiniteQuery({
+    queryKey: [...authorityKey(scope, projectId), 'visits', status ?? 'all'],
+    initialPageParam: '',
+    queryFn: async ({ signal, pageParam }) => {
+      const answer = await client.call(listAuthorityVisitsRoute, {
+        signal,
+        params: { projectId },
+        query: { status, cursor: pageParam || undefined },
+      });
+      return expectShape<AuthorityVisitList>(
+        listAuthorityVisitsRoute.operationId,
+        answer.status,
+        answer.data,
+        'items',
+      );
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
 export function useVisit(scope: ProjectScope, projectId: string, inspectionId: string) {

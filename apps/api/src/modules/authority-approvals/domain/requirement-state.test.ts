@@ -96,6 +96,14 @@ describe('a requirement judged by visits', () => {
     expect(computeState({ ...facts, inspection }, '2027-01-01')).toBe(state);
   });
 
+  it('waits for a second person to accept the report of a pass, where the item needs it', () => {
+    const passed = { ...facts, inspection: 'unaccepted' } as const;
+    expect(computeState({ ...passed, needsAcceptance: true }, '2027-01-01')).toBe(
+      'awaiting_acceptance',
+    );
+    expect(computeState({ ...passed, needsAcceptance: false }, '2027-01-01')).toBe('met');
+  });
+
   it('stays waived whatever the visit said', () => {
     const waived = { ...facts, decision: 'waived', inspection: 'failed' } as const;
     expect(computeState(waived, '2027-01-01')).toBe('waived');

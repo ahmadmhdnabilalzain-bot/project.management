@@ -12,8 +12,7 @@ import type {
 import { AUTHORITY_GATES } from '@pm/contracts';
 import type { Clock } from '../../../platform/events/clock.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
-import type { ChainOutcome } from '../domain/inspection.js';
-import { visitOutcomes } from '../inspections/inspection-evidence.js';
+import { type VisitEvidence, visitEvidence } from '../inspections/inspection-evidence.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { evaluateGate } from '../domain/gate.js';
 import { governingDocument } from '../domain/governing-document.js';
@@ -22,6 +21,7 @@ import {
   isHostOfficer,
   isResponsibleParty,
   mayAcceptFile,
+  mayAcceptReport,
   mayAnswer,
   mayFile,
   speaksFor,
@@ -44,6 +44,7 @@ export type OpenStepOf = (
 
 /** One requirement with everything its state is judged from. */
 export interface Judged {
+  readonly awaiting: VisitEvidence['awaiting'];
   readonly row: RequirementRow;
   /** The one filed last: what is accepted, and what a correction corrects. */
   readonly current: CurrentDocument | null;
@@ -96,9 +97,9 @@ export class AuthorityRegisterReads {
       (one) => one.document.requirementId,
     );
     const today = dubaiDateOf(this.clock.now());
-    const visits = await visitOutcomes(tx, projectId);
+    const visits = await visitEvidence(tx, projectId);
     const judged = rows.map((row) =>
-      judge(row, filed.get(row.id) ?? [], today, visits.get(row.id) ?? null),
+      judge(row, filed.get(row.id) ?? [], today, visits.get(row.id)),
     );
     return state === undefined ? judged : judged.filter((item) => item.state === state);
   }
@@ -122,9 +123,9 @@ export class AuthorityRegisterReads {
     const row = await this.repository.find(tx, caller.projectId, id);
     if (row === null) throw requirementNotFound();
     const filed = await this.repository.documents(tx, caller.projectId, id);
-    const visits = await visitOutcomes(tx, caller.projectId);
+    const visits = await visitEvidence(tx, caller.projectId);
     const today = dubaiDateOf(this.clock.now());
-    const judged = judge(row, filed, today, visits.get(id) ?? null);
+    const judged = judge(row, filed, today, visits.get(id));
     const [view] = await this.views(tx, caller, [judged]);
     if (view === undefined) throw requirementNotFound();
     return view;
@@ -185,7 +186,7 @@ function judge(
   row: RequirementRow,
   filed: readonly CurrentDocument[],
   today: string,
-  inspection: ChainOutcome | null,
+  visits: VisitEvidence | undefined,
 ): Judged {
   const { inForce, governing } = governingDocument(
     filed.map((one) => ({
@@ -204,7 +205,7 @@ function judge(
       applicability: row.applicability as 'applies' | 'not_applicable' | 'unanswered',
       needsAcceptance: row.needsAcceptance,
       reapprovalOpen: false,
-      inspection,
+      inspection: visits?.outcome ?? null,
       document:
         governing === null
           ? null
@@ -217,7 +218,8 @@ function judge(
     today,
   );
   const current = filed.find((one) => one.document.status === 'current') ?? null;
-  return { row, current, inForce: inForce?.one ?? null, state };
+  const awaiting = visits?.awaiting ?? [];
+  return { row, current, inForce: inForce?.one ?? null, state, awaiting };
 }
 
 interface ViewContext {
@@ -226,8 +228,29 @@ interface ViewContext {
   readonly waiverStep: AuthorityRequirement['waiverStep'];
 }
 
+/** A report of a passed visit comes first; without one, the current document. */
+function mayAcceptEvidence(
+  caller: Caller,
+  current: CurrentDocument | null,
+  awaiting: VisitEvidence['awaiting'],
+): boolean {
+  if (awaiting.length > 0) return awaiting.some((report) => mayAcceptReport(caller, report));
+  return (
+    current !== null &&
+    current.document.acceptedAt === null &&
+    mayAcceptFile(caller, {
+      uploadedByUserId: current.document.uploadedByUserId,
+      fileSuppliedByUserId: current.fileSuppliedByUserId,
+      fileStatus: current.fileStatus,
+    })
+  );
+}
+
 /** What the screen may offer. The commands check the same rules again for themselves. */
-function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequirement['may'] {
+function allowed(
+  { row, current, state, awaiting }: Judged,
+  caller: Caller,
+): AuthorityRequirement['may'] {
   const open = row.decision === 'open';
   const speaks = speaksFor(caller, row.obtainedByOrgId);
   return {
@@ -236,16 +259,7 @@ function allowed({ row, current, state }: Judged, caller: Caller): AuthorityRequ
       row.evidenceKind !== 'inspection' &&
       isResponsibleParty(caller, row.obtainedByOrgId) &&
       mayFile(caller),
-    accept:
-      open &&
-      row.needsAcceptance &&
-      current !== null &&
-      current.document.acceptedAt === null &&
-      mayAcceptFile(caller, {
-        uploadedByUserId: current.document.uploadedByUserId,
-        fileSuppliedByUserId: current.fileSuppliedByUserId,
-        fileStatus: current.fileStatus,
-      }),
+    accept: open && row.needsAcceptance && mayAcceptEvidence(caller, current, awaiting),
     // Offered when some answer would change something.
     answerApplicability:
       open &&

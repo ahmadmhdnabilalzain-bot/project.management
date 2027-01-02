@@ -50,7 +50,8 @@ export function computeState(facts: RequirementFacts, asOf: string): Requirement
   if (facts.reapprovalOpen) return 'reapproval_needed';
   const { document, inspection = null } = facts;
   if (inspection === 'failed' || inspection === 'open_actions') return inspection;
-  if (inspection === 'passed') return 'met';
+  if (inspection === 'unaccepted' && facts.needsAcceptance) return 'awaiting_acceptance';
+  if (inspection === 'passed' || inspection === 'unaccepted') return 'met';
   if (document === null) return inspection === 'pending' ? 'in_progress' : 'missing';
   // ISO days compare as text. The expiry day itself is still valid.
   if (document.expiresOn !== null && document.expiresOn < asOf) return 'expired';

@@ -48,7 +48,7 @@ function server({
       patchAuthorityRequirement: record,
       acceptAuthorityDocument: record,
       listAuthorityGates: GATES,
-      listAuthorityVisits: { items: [inspection], mayCreate },
+      listAuthorityVisits: { items: [inspection], mayCreate, nextCursor: null },
       getAuthorityVisit: inspection,
       holdAuthorityVisit: inspection,
       listAuthorityPenalties: { items: penalties, mayCreate: false },
@@ -67,6 +67,7 @@ const sent = (call: ReturnType<typeof server>['call'], operation: string) =>
 const open = (path: string, fake: ReturnType<typeof server>, language?: 'ar') =>
   renderApp({ path, apiClient: fake.client, ...(language ? { language } : {}) });
 
+const OLDER = '6f1c9a52-1d0b-4f3e-9a3a-2b0c8f1d4e77';
 const onRequirement = `${REGISTER}/requirements/${requirement().id}`;
 const onVisit = `${REGISTER}/visits/${visit().id}`;
 
@@ -185,5 +186,27 @@ describe('the list of visits', () => {
     await open(`${REGISTER}/visits`, server({ mayCreate: false }));
     expect(await screen.findByRole('link', { name: 'AIN-CT1-0001' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New visit' })).not.toBeInTheDocument();
+  });
+
+  it('reads_on_to_the_older_visits_where_the_server_has_more', async () => {
+    const fake = server();
+    const answer = fake.call.getMockImplementation();
+    fake.call.mockImplementation((route: RouteContract, options?: unknown) => {
+      if (route.operationId !== 'listAuthorityVisits') return answer!(route, options);
+      const { query } = options as { query: { cursor?: string } };
+      const first = query.cursor === undefined;
+      const item = first ? visit() : visit({ id: OLDER, ref: 'AIN-CT1-0000' });
+      return Promise.resolve({
+        status: 200,
+        data: { items: [item], mayCreate: false, nextCursor: first ? 'older' : null },
+      });
+    });
+    await open(`${REGISTER}/visits`, fake);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show older visits' }));
+
+    expect(await screen.findByRole('link', { name: 'AIN-CT1-0000' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'AIN-CT1-0001' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show older visits' })).not.toBeInTheDocument();
   });
 });

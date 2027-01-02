@@ -40,6 +40,8 @@ import {
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { listScope } from '../../../platform/http/cursor/instant-position.js';
+import { type CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyService } from '../../../platform/idempotency/index.js';
@@ -53,6 +55,13 @@ import { mayRequest } from './inspection.access.js';
 import { AuthorityVisitReads } from './inspection.read.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
+
+/** Newest first by the number of the visit. */
+const CURSOR: CursorList<{ seq: number }> = {
+  name: 'authority-inspections',
+  sort: '-seq',
+  position: z.strictObject({ seq: z.number().int() }),
+};
 
 const keyOf = (request: FastifyRequest): string | undefined => {
   const header = request.headers[IDEMPOTENCY_KEY_HEADER];
@@ -87,6 +96,7 @@ export class AuthorityInspectionController {
     @Inject(AuthorityVisitReads) private readonly reads: AuthorityVisitReads,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(Database) private readonly database: Database,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(listAuthorityVisitsRoute)
@@ -97,8 +107,18 @@ export class AuthorityInspectionController {
     @Query(new ZodValidationPipe(listAuthorityVisitsQuerySchema)) query: ListAuthorityVisitsQuery,
   ): Promise<AuthorityVisitList> {
     const { caller, scope } = this.callerOf(request, projectId);
-    const items = await this.database.withScope(scope, (tx) => this.reads.list(tx, caller, query));
-    return { items, mayCreate: mayRequest(caller) };
+    const { cursor, ...filter } = query;
+    const bound = listScope(caller.principal.tenantId, { projectId, ...filter });
+    const after = cursor === undefined ? undefined : this.cursors.decode(CURSOR, bound, cursor).seq;
+    const page = await this.database.withScope(scope, (tx) =>
+      this.reads.list(tx, caller, filter, after),
+    );
+    return {
+      items: page.items,
+      mayCreate: mayRequest(caller),
+      nextCursor:
+        page.next === null ? null : this.cursors.encode(CURSOR, bound, { seq: page.next }),
+    };
   }
 
   @Route(getAuthorityVisitRoute)
