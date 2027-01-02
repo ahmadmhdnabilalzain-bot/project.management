@@ -37,7 +37,6 @@ export function useSync(): void {
     };
     const all = () => {
       send();
-      services.outbox.purgeOthers(writer).catch(report);
       check();
     };
     all();

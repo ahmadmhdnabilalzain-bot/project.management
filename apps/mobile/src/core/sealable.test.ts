@@ -22,4 +22,14 @@ describe('the store of an installation at sign-out', () => {
 
     expect(await inner.keys('')).toEqual([]);
   });
+
+  it('keeps the keys it is told to keep, and only those', async () => {
+    const inner = new MemoryStore();
+    for (const key of ['cache:me', 'outbox:a', 'outbox:b']) await inner.write(key, 'x');
+    const { destroy } = sealable(inner);
+
+    await destroy(() => Promise.resolve(['outbox:b']));
+
+    expect(await inner.keys('')).toEqual(['outbox:b']);
+  });
 });

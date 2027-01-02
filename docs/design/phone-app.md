@@ -57,9 +57,10 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   person on to a true one gets nothing. The provider must send `iss` (Keycloak does by default).
 - The sign-in needs the `offline_access` role. People made in the realm have it by default; an
   installation must not take it from the default roles.
-- The phone must have a screen lock. Without one, nothing signed in is shown. The app asks for it
-  (biometric or code) when it starts and when it returns after 15 minutes away, and not right after a
-  sign-in. The screen underneath stays as it was, so nothing half-written is lost. Where the app
+- The phone must have a screen lock. On a phone without one, nothing signed in is shown, and
+  the notice also offers to sign out and remove what is held. The app asks for it
+  (biometric or code) when it starts and when it returns after 15 minutes away; a return within 15
+  minutes does not ask. The screen underneath stays as it was, so nothing half-written is lost. Where the app
   cannot tell how long it was away (a crash, a clock turned back, a keystore that refuses), it asks.
   The lock covers the screen only: unsent work goes on being sent. The app is also covered while
   it is not in front. No lock is asked right after a sign-in, which always takes the password. **Limits:** the time away is read from the phone's clock, so a
@@ -69,6 +70,12 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   one (`X-PM-Company`); the server checks it every time.
 - Signing steps that ask for a second proof (step-up) are not done on the phone: it says to use the web.
 - When the sign-in has run out, unsent work stays and goes after **the same person** signs in.
+- `offline_access` is withheld from every other client explicitly: Keycloak offers it to all of them,
+  built-in ones included, unless their scope lists leave it out.
+- **A lost refresh reply.** Rotation is on for the whole realm: a refresh token is spent on first use.
+  If the reply that carries the next one is lost, the next renewal is refused and the phone asks the
+  person to sign in again. Nothing unsent is lost: it waits for the same person, and each record keeps
+  the id the phone chose, so one that had already arrived is not created twice.
 
 ## 5. What is kept on the phone
 
@@ -77,11 +84,18 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 | Refresh token, database key | Sign-out, removal | Keystore, this device only, never backed up |
 | Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully |
 | Unsent work and its photos | Sent, or discarded by its writer (two presses) | Nothing is lost |
-| Another person's unsent work | 14 days, unreadable to anybody else | As on the web (offline drafts §2) |
-| Kept drawings | Removed by the person; 30 days unopened; access lost | Space, and stale sheets are dangerous |
+| Another person's unsent work | Until its writer signs in again; unreadable to anybody else | Never removed silently |
+| Kept drawings | Removed by the person; 30 days unopened; access lost; another person signs in | Space, and stale sheets are dangerous |
 
 Nothing is put in the photo gallery, shared with another app or included in a cloud backup. No amount
-of money is ever kept. Sign-out first says what is unsent, then removes everything.
+of money is ever kept. Sign-out first says what is unsent, then removes what was shown and the
+person's own unsent work. Unsent work of somebody else stays.
+
+**How old a copy may be.** A kept drawing locks after **7 days** without a successful check (or when
+the phone's clock stands before the last check): it stays on the phone and opens again after the next
+check. It locks **at once** when the sign-in is refused, because nothing signed in is shown then.
+Unsent work is never deleted on its own: it stays locked on the phone until the same person signs in
+again or an administrator confirms its removal.
 
 **Encryption at rest.** Everything kept, drawings and photos included, is in one SQLCipher database
 per installation, with a random 256-bit key held in the keystore. No file of the app's own holds
@@ -95,12 +109,16 @@ sign-in always asks for the password (`prompt=login`), so a browser still signed
 for instance, cannot sign the next person in as the previous one.
 
 **A lost phone.** The data is encrypted and behind the screen lock. An administrator signs the person
-out in the sign-in server's console (*Users → the person → Sessions → Sign out*); that ends the
-offline sign-in of the phone too, as does a reset of the second factor, which makes the same call.
-**Resetting the password does not.** The phone is refused at its next renewal, at the latest when
-its access token ends (five minutes). The test `mobile-sign-out.keycloak` holds the console's and the
-password's behaviour against the pinned Keycloak. A phone that never connects again is not wiped: we
-do not promise remote wipe.
+out in the sign-in server's console (*Users → the person → Sessions → Sign out*); that ends the phone's offline sign-in too, as does a reset of the
+second factor. A password reset alone does not. The phone is refused at its next renewal, so a `401`
+can come up to **5 minutes** late, when its access token ends. The test `mobile-sign-out.keycloak`
+holds this against the pinned Keycloak. A phone that never connects again is
+not wiped: we do not promise remote wipe.
+
+**Confirmed gone** means that an administrator of the installation has recorded that this person's
+work on this phone is to be removed, and the phone has received that order from the server. A refused
+sign-in, a `401` or silence is not confirmation. The first release has no such order, so the phone
+removes no unsent work on its own: it stays until its writer returns or the app is removed.
 
 ## 6. Unsent work
 

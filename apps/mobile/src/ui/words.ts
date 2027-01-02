@@ -49,6 +49,8 @@ export const en = {
   mayNotKeep: 'You may view this drawing with a signal, not keep a copy.',
   superseded: 'Superseded — a newer revision exists',
   checked: 'Checked',
+  sheetLocked:
+    'This copy has not been checked for 7 days, so it is locked. It opens again once the phone reaches the server.',
   revision: 'Revision',
   newBlocker: 'Report a blocker',
   what: 'What stops the work?',
@@ -81,7 +83,7 @@ export const en = {
   noLockHint:
     'This app holds site data, so the phone needs a code, a pattern or a biometric. Set one in the phone’s settings.',
   signOut: 'Sign out',
-  signOutUnsent: 'Unsent work will be deleted if you sign out now.',
+  signOutUnsent: 'Your unsent work will be deleted if you sign out now.',
   signOutAnyway: 'Sign out and delete it',
   installation: 'Installation',
   contractorCheck: 'Check and forward',
@@ -160,6 +162,8 @@ export const ar: Record<Word, string> = {
   mayNotKeep: 'يمكنك عرض هذا المخطط عند وجود إشارة، لا الاحتفاظ بنسخة.',
   superseded: 'ملغى — توجد مراجعة أحدث',
   checked: 'تم التحقق',
+  sheetLocked:
+    'لم يُتحقق من هذه النسخة منذ 7 أيام، لذا فهي مقفلة. تُفتح من جديد عندما يصل الهاتف إلى الخادم.',
   revision: 'المراجعة',
   newBlocker: 'سجّل عائقاً',
   what: 'ما الذي يوقف العمل؟',

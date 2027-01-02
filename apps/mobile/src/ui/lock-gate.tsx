@@ -4,6 +4,7 @@ import { useApp } from '../state/app';
 import { useWords } from '../state/language';
 import { useScreenLock } from '../state/use-screen-lock';
 import { Button, Words } from './kit';
+import { SignOut } from './sign-out';
 import { space, usePalette } from './theme';
 
 const followAppState = (changed: () => void) => {
@@ -56,6 +57,7 @@ export function LockGate({ children }: { readonly children: ReactNode }) {
           {state === 'no-lock' ? (
             <Ask title={t('noLockTitle')} hint={t('noLockHint')}>
               <Button label={t('retry')} onPress={() => void lock?.comeBack()} />
+              <SignOut />
             </Ask>
           ) : null}
         </View>

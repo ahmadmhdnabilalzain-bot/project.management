@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../../src/core/api';
 import { OfflineError } from '../../src/core/session';
-import type { Sheet } from '../../src/core/drawings';
+import type { HeldSheet, Sheet } from '../../src/core/drawings';
 import { latest } from '../../src/core/latest';
 import { useSignedIn } from '../../src/state/app';
 import { useWords } from '../../src/state/language';
@@ -26,7 +26,7 @@ export default function Drawing() {
   }>();
   const services = useSignedIn()?.services;
   const { t, language } = useWords();
-  const [kept, setKept] = useState<Sheet | null>(null);
+  const [kept, setKept] = useState<HeldSheet | null>(null);
   /** Looked at with a signal, and not kept. */
   const [viewed, setViewed] = useState<Sheet | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
@@ -93,11 +93,15 @@ export default function Drawing() {
               {`${t('revision')} ${sheet.kept.code} · ${t('checked')} ${time(sheet.kept.checkedAt, language)}`}
             </Words>
           </View>
-          <SheetView
-            base64={sheet.base64}
-            contentType={sheet.kept.contentType}
-            dom={{ style: { height: 520 }, scrollEnabled: true }}
-          />
+          {sheet.base64 === null ? (
+            <Notice tone="critical">{t('sheetLocked')}</Notice>
+          ) : (
+            <SheetView
+              base64={sheet.base64}
+              contentType={sheet.kept.contentType}
+              dom={{ style: { height: 520 }, scrollEnabled: true }}
+            />
+          )}
           {kept === null ? null : (
             <Button quiet label={t('removeKept')} onPress={() => void remove()} />
           )}

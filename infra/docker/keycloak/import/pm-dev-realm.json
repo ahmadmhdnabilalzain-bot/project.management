@@ -62,6 +62,8 @@
     },
     {
       "clientId": "pm-web",
+      "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "basic", "email"],
+      "optionalClientScopes": ["address", "phone", "organization", "microprofile-jwt"],
       "name": "MubinFlow - Projects web app (local development)",
       "enabled": true,
       "protocol": "openid-connect",

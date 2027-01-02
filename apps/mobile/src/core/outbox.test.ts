@@ -190,19 +190,38 @@ describe('unsent work', () => {
     expect(posts()).toHaveLength(1);
   });
 
-  it('shows and sends only the writer’s own, and removes another’s after 14 days', async () => {
-    const { outbox, api, add, posts, clock, store } = await setUp();
-    await add(1, OTHER);
+  it('shows and sends only the writer’s own, and keeps another’s through their sign-out', async () => {
+    const { outbox, api, add, posts } = await setUp();
+    const theirs = await add(1, OTHER);
+    const mine = await add(1);
 
+    await outbox.discard(OTHER, mine);
+    const keep = await outbox.keysToKeep(ME);
+
+    expect(keep).toHaveLength(2);
+    expect(keep[0]).toBe(`outbox:${theirs}`);
+    expect(keep[1]).toMatch(/^photo:/);
+    await outbox.discard(ME, mine);
     await outbox.send(api, ME);
     expect(posts()).toHaveLength(0);
-    expect(await outbox.list(ME)).toEqual([]);
-
-    await outbox.purgeOthers(ME);
     expect(await outbox.list(OTHER)).toHaveLength(1);
-    clock.now += 14 * DAY_MS;
-    await outbox.purgeOthers(ME);
-    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('keeps everything unsent when nobody is signed in', async () => {
+    const { outbox, add } = await setUp();
+    await add();
+    await add(0, OTHER);
+
+    expect(await outbox.keysToKeep(null)).toHaveLength(2);
+  });
+
+  it('does not let what another person left count against the limits', async () => {
+    const { outbox, add } = await setUp();
+    for (let count = 0; count < LIMITS.entries; count += 1) await add(0, OTHER);
+
+    await add();
+
+    expect(await outbox.list(ME)).toHaveLength(1);
   });
 
   it('refuses more than the limits, and writes nothing then', async () => {
@@ -338,13 +357,5 @@ describe('unsent work when something goes wrong half way', () => {
     await Promise.all([outbox.send(api, ME), outbox.discard(ME, id)]);
 
     expect(await store.keys('')).toEqual([]);
-  });
-
-  it('counts everything kept, whoever wrote it', async () => {
-    const { outbox, add } = await setUp();
-    await add();
-    await add(0, OTHER);
-
-    await expect(outbox.waiting()).resolves.toBe(2);
   });
 });

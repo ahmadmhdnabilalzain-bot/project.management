@@ -27,8 +27,11 @@ export interface Services {
   readonly outbox: Outbox;
   readonly drawings: Drawings;
   readonly lock: ScreenLock;
-  /** Empties the store for good, whatever is still on its way (sign-out). */
-  readonly destroy: () => Promise<void>;
+  /**
+   * Empties the store for good, whatever is still on its way (sign-out). Unsent work that the person
+   * leaving did not write stays.
+   */
+  readonly destroy: (writer: string | null) => Promise<void>;
 }
 
 export async function createServices(
@@ -55,14 +58,15 @@ export async function createServices(
       signOuts.add({ issuer: installation.issuer, clientId: installation.clientId, token }),
     report: warn,
   });
+  const outbox = new Outbox({ store, now, fetch: appFetch, codec });
   return {
     installation,
     store,
     session,
     api: new Api({ installation, session, fetch: appFetch }),
-    outbox: new Outbox({ store, now, fetch: appFetch, codec }),
+    outbox,
     drawings: new Drawings({ store, now, fetch: appFetch, base64: toBase64 }),
     lock: new ScreenLock({ store: keystore, device: deviceLock, now, report: warn }),
-    destroy,
+    destroy: (writer) => destroy(() => outbox.keysToKeep(writer)),
   };
 }

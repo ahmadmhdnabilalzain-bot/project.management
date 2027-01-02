@@ -7,7 +7,7 @@ import {
 } from '@pm/contracts';
 import { z } from 'zod';
 import { type Api, ApiError } from './api';
-import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports';
+import { type Clock, type Fetch, readJson, type Store } from './ports';
 import { serial } from './serial';
 import { OfflineError, SignedOutError } from './session';
 
@@ -20,8 +20,6 @@ export const LIMITS = {
 } as const;
 /** The refusal kept on an entry whose photo the server will not take. */
 export const PHOTO_REFUSED = 'PHOTO_REFUSED';
-/** Another person's unsent work is removed after this. */
-const OTHERS_KEPT_MS = 14 * DAY_MS;
 
 const photoSchema = z.object({
   id: z.uuid(),
@@ -106,7 +104,7 @@ export class Outbox {
     request: RaiseBlockerRequest,
     photos: readonly Photo[],
   ): Promise<void> {
-    const kept = await this.all();
+    const kept = await this.list(writer);
     const sizes = photos.map((photo) => sizeOf(photo.base64));
     if (kept.length >= LIMITS.entries) throw new OutboxFullError('entries');
     if (photos.length > LIMITS.photos) throw new OutboxFullError('photos');
@@ -140,9 +138,14 @@ export class Outbox {
     }
   }
 
-  /** How many entries are kept, whoever wrote them: signing out removes every one. */
-  async waiting(): Promise<number> {
-    return (await this.all()).length;
+  /**
+   * What must stay when this person signs out: what others wrote is never removed by them. With no
+   * person signed in, nobody has said whose work may go, so everything unsent stays.
+   */
+  async keysToKeep(writer: string | null): Promise<string[]> {
+    return (await this.all())
+      .filter((entry) => entry.writer !== writer)
+      .flatMap((entry) => [entryKey(entry.id), ...entry.photos.map((photo) => photoKey(photo.id))]);
   }
 
   discard(writer: string, id: string): Promise<void> {
@@ -150,14 +153,6 @@ export class Outbox {
       const entry = (await this.list(writer)).find((own) => own.id === id);
       if (entry !== undefined) await this.remove(entry);
     });
-  }
-
-  async purgeOthers(writer: string): Promise<void> {
-    for (const entry of await this.all()) {
-      if (entry.writer !== writer && this.deps.now() - entry.writtenAt > OTHERS_KEPT_MS) {
-        await this.remove(entry);
-      }
-    }
   }
 
   /** Sends what waits, one at a time in the order written. A second call joins the first. */

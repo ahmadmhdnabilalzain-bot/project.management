@@ -22,14 +22,16 @@ interface PhoneClient {
   redirectUris: string[];
 }
 
-function phoneClient(): PhoneClient {
+function realmClient(clientId: string): PhoneClient {
   const realm = JSON.parse(readFileSync(REALM_FILE, 'utf8')) as { clients: PhoneClient[] };
-  const client = realm.clients.find((one) => one.clientId === 'pm-mobile');
-  if (client === undefined) throw new Error('The realm file has no phone client');
+  const client = realm.clients.find((one) => one.clientId === clientId);
+  if (client === undefined) throw new Error(`The realm file has no client ${clientId}`);
   return client;
 }
 
-const client = phoneClient();
+const client = realmClient('pm-mobile');
+// The web's client as the file has it, with a secret of this run in place of the file's.
+const webClient = { ...realmClient('pm-web'), secret: randomBytes(24).toString('base64url') };
 const redirectUri = client.redirectUris[0] ?? '';
 let container: StartedTestContainer | undefined;
 let base = '';
@@ -150,7 +152,7 @@ beforeAll(async () => {
           // As every realm of the product: a refresh token is spent on first use.
           revokeRefreshToken: true,
           refreshTokenMaxReuse: 0,
-          clients: [client],
+          clients: [client, webClient],
           users: [
             {
               username: USERNAME,
@@ -208,6 +210,39 @@ describe('the offline sign-in of the phone app', () => {
     await admin('POST', `/users/${await userId()}/logout`);
 
     expect(await stillWorks(refreshToken)).toBe(false);
+  });
+
+  // Rotation is on for the whole realm, so a reply lost on a bad signal costs the sign-in.
+  it('is lost with a lost refresh reply, and a new sign-in works again', async () => {
+    const signIn = browser();
+    const { refreshToken } = await signIn();
+    expect(await stillWorks(refreshToken)).toBe(true);
+
+    expect(await stillWorks(refreshToken)).toBe(false);
+
+    const again = await signIn({ prompt: 'login' });
+    expect(await stillWorks(again.refreshToken)).toBe(true);
+  });
+
+  it('is not given to the web client', async () => {
+    const ask = async (scope: string) => {
+      const url = new URL(realmUrl('auth'));
+      url.search = new URLSearchParams({
+        client_id: webClient.clientId,
+        redirect_uri: webClient.redirectUris[0] ?? '',
+        response_type: 'code',
+        scope,
+        code_challenge: randomBytes(32).toString('base64url'),
+        code_challenge_method: 'S256',
+      }).toString();
+      return fetch(url, { redirect: 'manual' });
+    };
+
+    // Both scopes the web asks for reach the sign-in page.
+    expect((await ask('openid')).status).toBe(200);
+    expect((await ask('openid email')).status).toBe(200);
+    const offline = await ask('openid offline_access');
+    expect(offline.headers.get('location')).toContain('error=invalid_scope');
   });
 
   it('does not end when only the password is reset, so signing out is the step', async () => {

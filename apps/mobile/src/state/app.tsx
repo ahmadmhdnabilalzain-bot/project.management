@@ -134,12 +134,14 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
     void Promise.resolve().then(open);
   }, [open]);
 
+  const writer = me?.organisationId == null ? null : `${me.userId}:${me.organisationId}`;
+
   const value = useMemo<AppState>(
     () => ({
       phase,
       services,
       me,
-      writer: me?.organisationId == null ? null : `${me.userId}:${me.organisationId}`,
+      writer,
       async confirm(installation) {
         await secrets.write(INSTALLATION_KEY, JSON.stringify(installation));
         await start(installation);
@@ -175,7 +177,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
           // What is kept is removed all the same.
           warn('The sign-in could not be removed from the keystore', error);
         }
-        await services.destroy();
+        await services.destroy(writer);
         discardLeftovers();
         await secrets.remove(INSTALLATION_KEY);
         setServices(null);
@@ -189,7 +191,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         void open();
       },
     }),
-    [phase, services, me, start, load, loads, unended, open, endLeft],
+    [phase, services, me, writer, start, load, loads, unended, open, endLeft],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

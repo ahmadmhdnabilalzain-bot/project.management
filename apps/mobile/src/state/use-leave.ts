@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { warn } from '../platform/log';
 import { useApp } from './app';
 
-/** Signing out removes everything, so unsent work is spoken of first. */
+/** Signing out removes the person's unsent work, so it is spoken of first. */
 export function useLeave(): { warned: boolean; leave: () => void } {
-  const { services, signOut } = useApp();
+  const { services, signOut, writer } = useApp();
   const [warned, setWarned] = useState(false);
 
   const run = async () => {
-    if (!warned && services !== null && (await services.outbox.waiting()) > 0) {
+    const own = writer === null || services === null ? [] : await services.outbox.list(writer);
+    if (!warned && own.length > 0) {
       setWarned(true);
       return;
     }
