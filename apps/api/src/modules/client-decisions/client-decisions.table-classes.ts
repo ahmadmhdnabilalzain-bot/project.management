@@ -5,6 +5,7 @@ export const tableClasses = {
   client_decision_files: 'GRT',
   client_decision_links: 'GRT',
   client_decision_options: 'GRT',
+  client_decision_reminders: 'GRT',
   client_decision_settings: 'WSH',
   client_decision_updates: 'GRT',
   client_decisions: 'GRT',

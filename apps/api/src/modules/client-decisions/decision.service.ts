@@ -116,6 +116,7 @@ export class DecisionService {
             projectId,
             wbsNodeId: body.wbsNodeId ?? null,
             leadTimeWorkingDays: body.leadTimeWorkingDays ?? null,
+            viewer: principal,
           })
         : typedDueDate(body.dueDate);
     const draft: Draft = {
@@ -289,7 +290,7 @@ export class DecisionService {
     const { repository } = this.dependencies;
     return this.inScope(caller, projectId, async (tx) => {
       const before = await this.locked(tx, target, expectedRowVersion);
-      const due = await this.newDue(tx, projectId, before, input);
+      const due = await this.newDue(tx, principal, projectId, before, input);
       const dueBasis = due?.dueBasis ?? before.dueBasis;
       const draft: Draft = {
         titleEn: keptOr(input.titleEn, before.titleEn),
@@ -351,6 +352,7 @@ export class DecisionService {
    */
   private async newDue(
     tx: TenantTransaction,
+    principal: Principal,
     projectId: string,
     before: Decision,
     input: UpdateDecisionRequest,
@@ -364,6 +366,7 @@ export class DecisionService {
       projectId,
       wbsNodeId: keptOr(input.wbsNodeId, before.wbsNodeId),
       leadTimeWorkingDays: keptOr(input.leadTimeWorkingDays, before.leadTimeWorkingDays),
+      viewer: principal,
     });
   }
 

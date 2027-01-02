@@ -360,6 +360,17 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the tick orders its queue by retry time. The row holds ids, counts and a code, no deadline and no record or instance id; pm_timer cannot write.',
   },
+  'public.client_decisions.decision_awaited_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'M17-2a: the reminder job lists the open decisions across companies. The role holds SELECT on ids, the scope, the two companies, a date and two states only, never a text, and writes nothing. Tested in decision-reminder.session.integration.test.ts.',
+  },
+  'public.client_decision_reminders.decision_reminder_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason: 'M17-2a: the same job reads which reminders were sent: ids, a date and an offset.',
+  },
   'public.payment_claim.claim_due_for_tick': {
     roles: ['pm_timer'],
     command: 'SELECT',

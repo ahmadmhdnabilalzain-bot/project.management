@@ -4,7 +4,9 @@ import { baselineProgrammeLockedV1, type DecisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { decisionDueOnBaselineConsumer } from '../../src/modules/client-decisions/due-on-baseline.consumer.js';
+import type { Principal } from '@pm/policy';
 import { lockBaseline } from '../../src/modules/progress/baseline-lock.js';
+import { plannedStartOf } from '../../src/modules/progress/baseline-dates.js';
 import { Database } from '../../src/platform/database/database.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
 import { systemClock } from '../../src/platform/events/clock.js';
@@ -23,6 +25,8 @@ import { IDS } from '../grants/grants-fixture.js';
 const BASE = '/client-decisions';
 const WBS = randomUUID();
 const WEIGHTS = randomUUID();
+/** Beside `/A1`, not under it, though its path begins the same. */
+const SIBLING = randomUUID();
 
 const draft = (changes: object = {}) => ({
   titleEn: `Floor finish ${randomUUID()}`,
@@ -63,6 +67,12 @@ async function lockedBaseline(versionNo: number, start: string): Promise<string>
        planned_start, planned_finish, planned_working_days) values ($1, $2, $3, $4, $5, $5, 0)`,
     [IDS.tenantA, IDS.projectA1, id, WBS, start],
   );
+  await run(
+    `insert into baseline_programme_item (tenant_id, project_id, baseline_id, wbs_node_id,
+       planned_start, planned_finish, planned_working_days)
+     values ($1, $2, $3, $4, '2099-01-05', '2099-01-05', 0)`,
+    [IDS.tenantA, IDS.projectA1, id, SIBLING],
+  );
   const provisioning = new Database(fixture.postgres.adminPool, 10_000, {
     requireRestrictedRole: false,
   });
@@ -101,11 +111,26 @@ async function consume(baselineId: string): Promise<void> {
 
 beforeAll(async () => {
   await startStoryWith();
-  await run(
-    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-       created_by, updated_by) values ($1, $2, $3, 'project', 'A1', 'Floor', '/A1', 0, $4, $4)`,
-    [WBS, IDS.tenantA, IDS.projectA1, userOf('manager')],
-  );
+  const node = (id: string, parent: string | null, type: string, code: string, path: string) =>
+    run(
+      `insert into wbs_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en, path,
+         depth, created_by, updated_by) values ($1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $9)`,
+      [
+        id,
+        IDS.tenantA,
+        IDS.projectA1,
+        parent,
+        type,
+        code,
+        path,
+        parent === null ? 0 : 1,
+        userOf('manager'),
+      ],
+    );
+  const root = randomUUID();
+  await node(root, null, 'project', 'P', '/P');
+  await node(WBS, root, 'activity', 'A1', '/P/A1');
+  await node(SIBLING, root, 'activity', 'A10', '/P/A10');
   await run(
     `insert into progress_weight_set (id, tenant_id, project_id, version_no, basis, created_by)
      values ($1, $2, $3, 1, 'equal', $4)`,
@@ -150,6 +175,24 @@ describe('a due date by the programme', () => {
       dueDate: '2099-03-09',
       dueBasis: 'programme_derived',
     });
+  });
+
+  it('tells nothing to a person who may not see the progress of the activity', async () => {
+    const stranger: Principal = {
+      userId: randomUUID(),
+      tenantId: IDS.tenantA,
+      orgId: IDS.contractor,
+      partyType: 'contractor',
+      assignments: [],
+    };
+    const asked = await fixture.asParty(IDS.contractor, (tx) =>
+      plannedStartOf(tx, IDS.projectA1, WBS, stranger),
+    );
+    expect(asked).toBeNull();
+    const platform = await fixture.asParty(IDS.contractor, (tx) =>
+      plannedStartOf(tx, IDS.projectA1, WBS),
+    );
+    expect(platform?.plannedStart).toBe('2099-03-16');
   });
 
   it('moves with a new baseline, also for the decision that was sent', async () => {

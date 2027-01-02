@@ -19,6 +19,7 @@ import {
   integer,
   jsonb,
   numeric,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -220,6 +221,12 @@ export const clientDecisions = pgTable(
         or (${table.responseKind} = 'choice' and ${table.selectedOptionId} is not null)
         or (${table.responseKind} = 'answer' and ${table.decisionNote} is not null)`,
     ),
+    // The reminder job lists the decisions that are awaited, across companies.
+    pgPolicy('decision_awaited_for_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} = 'open'`,
+    }),
     ...grtPolicies(table, DECISION_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: DECISION_RECORD_TYPE, id: table.id }),
   ],

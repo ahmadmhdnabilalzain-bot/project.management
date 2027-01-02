@@ -44,7 +44,10 @@ their options, links and files, and their way to an answer through the approval 
   activity in the newest locked baseline less the lead time in working days. A typed date is `manual`
   and needs a reason; `null` on an edit takes the programme's date again. A new baseline moves the
   derived dates (`due-on-baseline.consumer.ts`).
-- Not built: the overdue blocker, reminders, and notices of a question or a reply.
+- Reminders (`decision.reminder.job.ts`, hourly): at each of the project's offsets in working days
+  before the due date, once, to those of the company asked who may decide. None while a question is
+  open. A person who derives a date must see the progress of every activity it rests on.
+- Not built: the overdue blocker, and notices of a question or a reply.
 - The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
   the job that will raise the blocker, and nothing writes it yet.
 

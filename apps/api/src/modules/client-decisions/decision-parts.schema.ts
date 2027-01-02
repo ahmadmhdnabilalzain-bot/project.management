@@ -159,6 +159,34 @@ export const clientDecisionUpdates = pgTable(
   ],
 ).enableRLS();
 
+/** A reminder that was sent: once for each decision, date and offset. */
+export const clientDecisionReminders = pgTable(
+  'client_decision_reminders',
+  {
+    ...partColumns(),
+    dueOn: date('due_on').notNull(),
+    offsetDays: integer('offset_days').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'client_decision_reminders_decision_fk',
+      columns: [table.tenantId, table.projectId, table.decisionId],
+      foreignColumns: [clientDecisions.tenantId, clientDecisions.projectId, clientDecisions.id],
+    }),
+    unique('client_decision_reminders_once_uq').on(
+      table.tenantId,
+      table.decisionId,
+      table.dueOn,
+      table.offsetDays,
+    ),
+    // The reminder job reads across companies what was sent, and no more.
+    pgPolicy('decision_reminder_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
+    ...grtChildPolicies({ ...table, parentId: table.decisionId }, DECISION_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: DECISION_RECORD_TYPE, id: table.decisionId }),
+  ],
+).enableRLS();
+
 /** The role of each file of a decision (§2.8). A priced file never gets a row. */
 export const clientDecisionFiles = pgTable(
   'client_decision_files',

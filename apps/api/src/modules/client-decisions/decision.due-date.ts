@@ -2,6 +2,7 @@
  * The due date by the programme (design §2.4): the planned start of the activity that waits for the
  * decision, less the lead time in working days. A date somebody types is `manual` and explained.
  */
+import type { Principal } from '@pm/policy';
 import { civilDate } from '../../platform/calendar/civil-date.js';
 import {
   workingDaysBefore,
@@ -31,6 +32,8 @@ export interface ProgrammeQuestion {
   readonly projectId: string;
   readonly wbsNodeId: string | null;
   readonly leadTimeWorkingDays: number | null;
+  /** Who asks; left out where the platform moves a date it derived before. */
+  readonly viewer?: Principal;
 }
 
 export interface ProgrammeDue extends DueDate {
@@ -43,10 +46,10 @@ export async function findProgrammeDue(
   tx: TenantTransaction,
   repository: Pick<DecisionRepository, 'defaultLeadTime'>,
   calendar: WorkingCalendar,
-  { projectId, wbsNodeId, leadTimeWorkingDays }: ProgrammeQuestion,
+  { projectId, wbsNodeId, leadTimeWorkingDays, viewer }: ProgrammeQuestion,
 ): Promise<ProgrammeDue | null> {
   if (wbsNodeId === null) return null;
-  const planned = await plannedStartOf(tx, projectId, wbsNodeId);
+  const planned = await plannedStartOf(tx, projectId, wbsNodeId, viewer);
   if (planned === null) return null;
   const lead = leadTimeWorkingDays ?? (await repository.defaultLeadTime(tx, projectId));
   return {
