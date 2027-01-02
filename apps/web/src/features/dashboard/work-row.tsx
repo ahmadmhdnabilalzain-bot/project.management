@@ -14,6 +14,8 @@ const VERBS: Readonly<Record<WorkKind, ParseKeys<'dashboard'>>> = {
   step: 'work.verb.step',
   resubmitReturned: 'work.verb.resubmitReturned',
   resubmitRejected: 'work.verb.resubmitRejected',
+  actionDo: 'work.verb.actionDo',
+  actionCheck: 'work.verb.actionCheck',
   rfiAnswer: 'work.verb.rfiAnswer',
   rfiReply: 'work.verb.rfiReply',
   rfiClose: 'work.verb.rfiClose',

@@ -34,6 +34,8 @@
       "step": "Act on your step: {{title}}",
       "resubmitReturned": "Revise and resubmit: {{title}}",
       "resubmitRejected": "Rejected, send a new revision: {{title}}",
+      "actionDo": "Meeting action: {{title}}",
+      "actionCheck": "Check: {{title}}",
       "rfiAnswer": "Answer the question: {{title}}",
       "rfiReply": "Reply to the clarification: {{title}}",
       "rfiClose": "Check the answer and close: {{title}}",

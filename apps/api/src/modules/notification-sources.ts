@@ -28,6 +28,9 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { meetingActionWork } from './site/actions/action-work.js';
+import { describeMeetingActions } from './site/actions/action.describe.js';
+import { meetingActionNotifications } from './site/actions/action.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
@@ -66,7 +69,7 @@ export function notificationSources(
   const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
-    workSources: [returnedSubmittals, rfiWork],
+    workSources: [returnedSubmittals, meetingActionWork, rfiWork],
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       workflowRecordReturned,
@@ -76,6 +79,7 @@ export function notificationSources(
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
+      ...meetingActionNotifications(database, logger),
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
@@ -111,6 +115,7 @@ export function notificationSources(
         ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
+        ['meeting_action', describeMeetingActions(database, logger)],
         ['rfi', describeRfis(database, logger)],
         ['chat_conversation', describeChats(database, logger)],
       ],

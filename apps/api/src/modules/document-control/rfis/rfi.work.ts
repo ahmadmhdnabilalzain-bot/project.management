@@ -9,8 +9,7 @@ import { locationNodes, rfis } from '../../../platform/database/schema/index.js'
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import type { WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
-import { endOfDubaiDay } from '../submittals/domain/review-due.js';
-import { placedWithin } from '../submittals/returned-work.js';
+import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiAccess, RfiAttributes } from './rfi.model.js';
 import { toBeSentAgain } from './rfi.repository.js';
@@ -95,7 +94,7 @@ function itemOf(row: Found, projectId: string) {
     recordType: RFI_RECORD_TYPE,
     recordId: row.id,
     kind: kindOf(row)[0],
-    dueAt: row.dueOn === null ? null : endOfDubaiDay(row.dueOn).toISOString().replace('Z', '000Z'),
+    dueAt: row.dueOn === null ? null : dueAtEndOfDay(row.dueOn),
     createdAt: row.createdAt,
   };
 }

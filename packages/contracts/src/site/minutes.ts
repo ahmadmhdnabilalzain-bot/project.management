@@ -64,7 +64,8 @@ export const putMinutesDraftRequestSchema = z.strictObject({
     .array(minuteItemInputSchema)
     .max(MAX_MINUTE_ITEMS)
     .refine(
-      (items) => new Set(items.map((item) => item.itemKey)).size === items.length,
+      // The database reads a key without regard to capital letters, so the check does too.
+      (items) => new Set(items.map((item) => item.itemKey.toLowerCase())).size === items.length,
       'must not repeat an item',
     ),
 });
@@ -87,6 +88,12 @@ export const meetingActionSchema = z.object({
   checkOn: z.iso.date(),
   hasCost: z.boolean(),
   status: z.enum(MEETING_ACTION_STATUSES),
+  seriesId: z.uuid(),
+  /** Not reported done and the date it was due has passed, on the project's calendar. */
+  overdue: z.boolean(),
+  flagged: z.boolean(),
+  /** The version `If-Match` takes on a step of the action. */
+  rowVersion: z.int().min(1),
 });
 export type MeetingActionResponse = z.infer<typeof meetingActionSchema>;
 
@@ -142,6 +149,8 @@ export const meetingMinutesSchema = z.object({
   /** Only for a person who may write the minutes of this meeting. */
   draft: z.object({ rowVersion: z.int().min(1), items: z.array(minuteItemInputSchema) }).nullable(),
   issued: issuedMinutesSchema.nullable(),
+  /** Actions of earlier meetings of the series that are not accepted yet, under their number. */
+  carriedActions: z.array(meetingActionSchema),
   actions: z.array(z.enum(MINUTES_COMMANDS)),
 });
 export type MeetingMinutesResponse = z.infer<typeof meetingMinutesSchema>;

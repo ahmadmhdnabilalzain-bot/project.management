@@ -30,8 +30,21 @@ export const TYPES_WITHOUT_DIMENSIONS = {
       'minutes:view',
       'minutes:create',
       'minutes:issue',
+      'meeting_action:view',
+      'meeting_action:edit',
+      'meeting_action:close',
+      'meeting_action:assign',
     ],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
+  },
+  meeting_action_file: {
+    permissions: [
+      'meeting_action:view',
+      'meeting_action:edit',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason: 'The evidence of an action of a meeting: reached by the action grant, not by a trade.',
   },
   weather_entry: {
     permissions: ['dsr:view', 'dsr:edit'],

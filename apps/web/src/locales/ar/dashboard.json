@@ -34,6 +34,8 @@
       "step": "أنجزوا خطوتكم: {{title}}",
       "resubmitReturned": "عدّلوا وأعيدوا التقديم: {{title}}",
       "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}",
+      "actionDo": "إجراء من اجتماع: {{title}}",
+      "actionCheck": "للتحقق: {{title}}",
       "rfiAnswer": "أجيبوا عن السؤال: {{title}}",
       "rfiReply": "ردّوا على طلب التوضيح: {{title}}",
       "rfiClose": "راجعوا الرد وأغلقوا الطلب: {{title}}",

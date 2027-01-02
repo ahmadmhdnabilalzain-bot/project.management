@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -24,6 +24,13 @@ import { MeetingService } from './meetings/meeting.service.js';
 import { MyMeetingsController } from './meetings/my-meetings.controller.js';
 import { MyMeetingsRepository } from './meetings/my-meetings.repository.js';
 import { MyMeetingsService } from './meetings/my-meetings.service.js';
+import { ActionsController } from './actions/actions.controller.js';
+import { ActionsRepository } from './actions/actions.repository.js';
+import { ActionsService } from './actions/actions.service.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { meetingActionFiles } from './actions/action-attachments.js';
 import { MinutesController } from './minutes/minutes.controller.js';
 import { MinutesRepository } from './minutes/minutes.repository.js';
 import { MinutesService } from './minutes/minutes.service.js';
@@ -38,13 +45,14 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule],
   controllers: [
     SiteController,
     MeetingController,
     MeetingScreenController,
     MyMeetingsController,
     MinutesController,
+    ActionsController,
   ],
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
@@ -80,6 +88,36 @@ import { WeatherService } from './weather/weather.service.js';
         new MyMeetingsService(database, repository),
     },
     { provide: MinutesRepository, useFactory: () => new MinutesRepository() },
+    { provide: ActionsRepository, useFactory: () => new ActionsRepository() },
+    {
+      provide: ActionsService,
+      inject: [
+        Database,
+        ActionsRepository,
+        MinutesRepository,
+        SiteSettingsRepository,
+        AuditWriter,
+        CursorSigner,
+      ],
+      useFactory: (
+        database: Database,
+        actions: ActionsRepository,
+        names: MinutesRepository,
+        settings: SiteSettingsRepository,
+        audit: AuditWriter,
+        cursors: CursorSigner,
+      ): ActionsService =>
+        new ActionsService({
+          database,
+          actions,
+          names,
+          settings,
+          audit,
+          cursors,
+          outbox: new Outbox(),
+          now: () => new Date(),
+        }),
+    },
     {
       provide: MinutesService,
       inject: [
@@ -91,6 +129,7 @@ import { WeatherService } from './weather/weather.service.js';
         NumberingService,
         PartyShortCodes,
         AuditWriter,
+        ActionsRepository,
       ],
       useFactory: (
         database: Database,
@@ -101,6 +140,7 @@ import { WeatherService } from './weather/weather.service.js';
         numbering: NumberingService,
         shortCodes: PartyShortCodes,
         audit: AuditWriter,
+        actions: ActionsRepository,
       ): MinutesService =>
         new MinutesService({
           database,
@@ -111,6 +151,8 @@ import { WeatherService } from './weather/weather.service.js';
           numbering,
           shortCodes,
           audit,
+          actions,
+          now: () => new Date(),
         }),
     },
     {
@@ -236,4 +278,13 @@ import { WeatherService } from './weather/weather.service.js';
   ],
   exports: [WeatherService, WeatherIngestService],
 })
-export class SiteModule {}
+export class SiteModule implements OnModuleInit {
+  constructor(
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(Database) private readonly database: Database,
+  ) {}
+
+  onModuleInit(): void {
+    this.attachable.register(meetingActionFiles(this.database));
+  }
+}

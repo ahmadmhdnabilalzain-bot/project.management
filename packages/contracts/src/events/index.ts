@@ -29,6 +29,8 @@ import { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+import { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 import {
   progressAlertClearedV1,
   progressAlertRaisedV1,
@@ -95,6 +97,8 @@ export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
+export { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+export { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
 export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 export { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -144,6 +148,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentTextRequestedV1,
   documentOcrRequestedV1,
   participantActivatedV1,
+  meetingActionFlaggedV1,
+  meetingActionSentBackV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,
   meetingChangedV1,

@@ -66,6 +66,18 @@ export const setStanding = async (who: Party, status: 'active' | 'suspended' | '
   ]);
 };
 
+/** Another signed-in person of a company that is already on the project. */
+export let colleagueOf: (who: Party, role: string) => Promise<Party>;
+
+/** Gives the person another role, held to one discipline. */
+export const limitTo = async (who: Party, role: string, discipline: string): Promise<void> => {
+  await fixtureRun(
+    `update project_member_roles set role_key = $2, abac_conditions = $3
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [who.person.userId, role, JSON.stringify({ disciplines: [discipline], locations: 'all' })],
+  );
+};
+
 /** A further place of a company on the project, beside the one it signs in with. */
 export const alsoSeat = async (
   organisationId: string,
@@ -79,14 +91,18 @@ export const alsoSeat = async (
   );
 };
 
-/** A transaction of the administrator that holds a row, so that requests queue behind it. */
-export const holding = async (text: string, values: unknown[]) => {
+/** Runs `work` while the administrator holds a row, so that requests queue behind it. */
+export const holding = async <T>(
+  text: string,
+  values: unknown[],
+  /** `waiters` resolves once that many other sessions wait for a lock. */
+  work: (waiters: (count: number) => Promise<void>) => Promise<T>,
+): Promise<T> => {
   const client = await fixture.adminPool.connect();
-  await client.query('begin');
-  await client.query(text, values);
-  return {
-    /** Resolves once that many other sessions wait for a lock. */
-    waiters: async (count: number) => {
+  try {
+    await client.query('begin');
+    await client.query(text, values);
+    return await work(async (count) => {
       await vi.waitFor(
         async () => {
           const { rows } = await fixture.adminPool.query<{ n: string }>(
@@ -96,12 +112,11 @@ export const holding = async (text: string, values: unknown[]) => {
         },
         { timeout: 15_000, interval: 50 },
       );
-    },
-    release: async () => {
-      await client.query('commit');
-      client.release();
-    },
-  };
+    });
+  } finally {
+    await client.query('commit');
+    client.release();
+  }
 };
 
 /** For a test that has to move a stored date into the past. */
@@ -125,6 +140,12 @@ beforeAll(async () => {
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
   party = async (partyType, role) => {
     const person = await people.seat(PROJECT, { partyType, role });
+    const browser = new Browser(app);
+    await browser.signIn(person.subject);
+    return { person, browser };
+  };
+  colleagueOf = async (who, role) => {
+    const person = await people.colleague(PROJECT, who.person, role);
     const browser = new Browser(app);
     await browser.signIn(person.subject);
     return { person, browser };

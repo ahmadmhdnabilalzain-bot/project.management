@@ -25,6 +25,11 @@ export type ActionRow = typeof meetingActions.$inferSelect;
 export type NoCopyRow = typeof meetingMinuteNoCopies.$inferSelect;
 export type MinuteAttendeeRow = typeof meetingMinuteAttendees.$inferSelect;
 
+export type CompanyNames = ReadonlyMap<
+  string,
+  { readonly nameEn: string; readonly nameAr: string | null }
+>;
+
 /** Runs inside a `withScope` transaction: what the company was not given does not exist here. */
 export class MinutesRepository {
   async draft(
@@ -183,10 +188,7 @@ export class MinutesRepository {
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 
-  async companyNames(
-    tx: TenantTransaction,
-    ids: readonly string[],
-  ): Promise<ReadonlyMap<string, { readonly nameEn: string; readonly nameAr: string | null }>> {
+  async companyNames(tx: TenantTransaction, ids: readonly string[]): Promise<CompanyNames> {
     if (ids.length === 0) return new Map();
     const rows = await tx
       .select({
