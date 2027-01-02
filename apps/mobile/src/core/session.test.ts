@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryStore } from './memory-store.js';
+import { OfflineError, Session, SignedOutError } from './session.js';
+import { fakeFetch, INSTALLATION, json } from './testing.js';
+
+function setUp(answer: () => Response | null) {
+  const secrets = new MemoryStore();
+  const clock = { now: 1_000_000 };
+  const { fetch, calls } = fakeFetch(answer);
+  const session = new Session({
+    installation: INSTALLATION,
+    secrets,
+    fetch,
+    now: () => clock.now,
+  });
+  return { session, secrets, calls, clock };
+}
+
+let issued = 0;
+const tokens = () => {
+  issued += 1;
+  return json({
+    access_token: `a${String(issued)}`,
+    refresh_token: `r${String(issued)}`,
+    expires_in: 300,
+  });
+};
+
+describe('the sign-in of an installation', () => {
+  it('asks only its issuer, as the phone client, and keeps the refresh token', async () => {
+    const { session, secrets, calls } = setUp(tokens);
+
+    await session.redeem({ code: 'c', codeVerifier: 'v', redirectUri: 'app:/callback' });
+
+    expect(calls[0]?.url).toBe(`${INSTALLATION.issuer}/protocol/openid-connect/token`);
+    expect(new URLSearchParams(calls[0]?.body).get('client_id')).toBe('pm-mobile');
+    expect(await secrets.keys('')).toEqual(['refresh-token']);
+    expect(await session.isSignedIn()).toBe(true);
+  });
+
+  it('refreshes once for calls made together, and only near the end of a token', async () => {
+    const { session, secrets, calls, clock } = setUp(tokens);
+    await secrets.write('refresh-token', 'r0');
+
+    const [first, second] = await Promise.all([session.accessToken(), session.accessToken()]);
+    expect(first).toBe(second);
+    await session.accessToken();
+    expect(calls).toHaveLength(1);
+
+    clock.now += 271_000;
+    expect(await session.accessToken()).not.toBe(first);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('ends when the provider refuses the refresh token', async () => {
+    const { session, secrets } = setUp(() => json({ error: 'invalid_grant' }, 400));
+    await secrets.write('refresh-token', 'r0');
+
+    await expect(session.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    expect(await session.isSignedIn()).toBe(false);
+  });
+
+  it.each([
+    ['there is no signal', null],
+    ['the provider fails', json({}, 503)],
+    ['the answer is not tokens', json({ hello: 1 })],
+  ])('stays signed in when %s', async (_name, response) => {
+    const { session, secrets } = setUp(() => response);
+    await secrets.write('refresh-token', 'r0');
+
+    await expect(session.accessToken()).rejects.toBeInstanceOf(OfflineError);
+    expect(await secrets.read('refresh-token')).toBe('r0');
+  });
+});

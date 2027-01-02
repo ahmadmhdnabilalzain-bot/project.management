@@ -1,0 +1,113 @@
+import { z } from 'zod';
+import type { Installation } from './installation.js';
+import type { Clock, Fetch, Store } from './ports.js';
+
+const REFRESH_KEY = 'refresh-token';
+/** A token this close to its end is replaced before it is used. */
+const EXPIRY_MARGIN_MS = 30_000;
+
+const tokenSchema = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  expires_in: z.number(),
+});
+
+export class SignedOutError extends Error {
+  constructor() {
+    super('The sign-in has ended.');
+    this.name = 'SignedOutError';
+  }
+}
+
+export class OfflineError extends Error {
+  constructor(options?: { cause?: unknown }) {
+    super('No answer from the server.', options);
+    this.name = 'OfflineError';
+  }
+}
+
+/**
+ * The sign-in of one installation. The refresh token stays in the keystore and the access token in
+ * memory; only the issuer the installation named ever receives either.
+ */
+export class Session {
+  private access: { token: string; until: number } | null = null;
+  private refreshing: Promise<string> | null = null;
+
+  constructor(
+    private readonly deps: {
+      readonly installation: Installation;
+      readonly secrets: Store;
+      readonly fetch: Fetch;
+      readonly now: Clock;
+    },
+  ) {}
+
+  async isSignedIn(): Promise<boolean> {
+    return (await this.deps.secrets.read(REFRESH_KEY)) !== null;
+  }
+
+  /** Trades the code the sign-in page returned for the first tokens. */
+  async redeem(input: { code: string; codeVerifier: string; redirectUri: string }): Promise<void> {
+    await this.ask({
+      grant_type: 'authorization_code',
+      code: input.code,
+      code_verifier: input.codeVerifier,
+      redirect_uri: input.redirectUri,
+    });
+  }
+
+  async accessToken(): Promise<string> {
+    const { access } = this;
+    if (access !== null && access.until - EXPIRY_MARGIN_MS > this.deps.now()) return access.token;
+    // One refresh at a time: the provider spends a refresh token on first use.
+    this.refreshing ??= this.refresh().finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async refresh(): Promise<string> {
+    const refreshToken = await this.deps.secrets.read(REFRESH_KEY);
+    if (refreshToken === null) throw new SignedOutError();
+    return this.ask({ grant_type: 'refresh_token', refresh_token: refreshToken });
+  }
+
+  private async ask(form: Record<string, string>): Promise<string> {
+    const { installation, fetch, secrets, now } = this.deps;
+    let response: Response;
+    try {
+      response = await fetch(`${installation.issuer}/protocol/openid-connect/token`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ ...form, client_id: installation.clientId }).toString(),
+        redirect: 'error',
+      });
+    } catch (cause) {
+      throw new OfflineError({ cause });
+    }
+    const body: unknown = await response.json().catch(() => null);
+    if (
+      response.status === 400 &&
+      (body as { error?: unknown } | null)?.error === 'invalid_grant'
+    ) {
+      await this.end();
+      throw new SignedOutError();
+    }
+    const parsed = tokenSchema.safeParse(body);
+    // Anything else may pass: the refresh token is kept.
+    if (!response.ok || !parsed.success) throw new OfflineError();
+    await secrets.write(REFRESH_KEY, parsed.data.refresh_token);
+    this.access = {
+      token: parsed.data.access_token,
+      until: now() + parsed.data.expires_in * 1000,
+    };
+    return parsed.data.access_token;
+  }
+
+  /** Forgets the tokens. Unsent work is not touched: it waits for the same person. */
+  async end(): Promise<void> {
+    this.access = null;
+    await this.deps.secrets.remove(REFRESH_KEY);
+  }
+}

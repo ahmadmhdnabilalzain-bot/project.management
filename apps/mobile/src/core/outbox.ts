@@ -1,0 +1,231 @@
+import {
+  attachmentSchema,
+  PROBLEM_CODES,
+  raisedBlockerSchema,
+  type RaiseBlockerRequest,
+  uploadSlotSchema,
+} from '@pm/contracts';
+import { z } from 'zod';
+import { type Api, ApiError } from './api.js';
+import { type Clock, DAY_MS, type Fetch, readJson, type Store } from './ports.js';
+import { OfflineError, SignedOutError } from './session.js';
+
+/** The limits of the web's offline drafts, so that one rule is learnt once. */
+export const LIMITS = {
+  entries: 20,
+  photos: 8,
+  photoBytes: 10 * 1024 * 1024,
+  totalBytes: 60 * 1024 * 1024,
+} as const;
+/** Another person's unsent work is removed after this. */
+const OTHERS_KEPT_MS = 14 * DAY_MS;
+
+const photoSchema = z.object({ id: z.uuid(), bytes: z.number(), sent: z.boolean() });
+const entrySchema = z.object({
+  /** The record's `clientId`: sending twice creates one blocker. */
+  id: z.uuid(),
+  projectId: z.uuid(),
+  /** `userId:organisationId` */
+  writer: z.string(),
+  writtenAt: z.number(),
+  request: z.record(z.string(), z.unknown()),
+  photos: z.array(photoSchema),
+  /** Set once the blocker exists and only photos are left. */
+  blockerId: z.uuid().nullable(),
+  /** The code of a refusal that will not pass by waiting. */
+  refused: z.string().nullable(),
+});
+export type Entry = z.infer<typeof entrySchema>;
+
+export class OutboxFullError extends Error {
+  constructor(readonly limit: keyof typeof LIMITS) {
+    super(`Too much unsent work: ${limit}`);
+    this.name = 'OutboxFullError';
+  }
+}
+
+/** A re-encoded photo: JPEG, without metadata. */
+export interface Photo {
+  readonly id: string;
+  readonly base64: string;
+}
+
+export interface PhotoCodec {
+  bytes(base64: string): Uint8Array<ArrayBuffer>;
+  sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
+}
+
+const entryKey = (id: string) => `outbox:${id}`;
+const photoKey = (id: string) => `photo:${id}`;
+const sizeOf = (base64: string) => Math.floor((base64.replaceAll('=', '').length * 3) / 4);
+
+export class Outbox {
+  private running: Promise<void> | null = null;
+
+  constructor(
+    private readonly deps: {
+      readonly store: Store;
+      readonly now: Clock;
+      readonly fetch: Fetch;
+      readonly codec: PhotoCodec;
+    },
+  ) {}
+
+  /** Everything kept, oldest first, whoever wrote it. */
+  private async all(): Promise<Entry[]> {
+    const { store } = this.deps;
+    const keys = await store.keys('outbox:');
+    const entries = await Promise.all(
+      keys.map((key) => readJson(store, key, (raw) => entrySchema.parse(raw))),
+    );
+    return entries
+      .filter((entry): entry is Entry => entry !== null)
+      .sort((a, b) => a.writtenAt - b.writtenAt);
+  }
+
+  /** Only the writer sees their own; another person's is not shown to anybody. */
+  async list(writer: string): Promise<Entry[]> {
+    return (await this.all()).filter((entry) => entry.writer === writer);
+  }
+
+  async add(
+    writer: string,
+    projectId: string,
+    request: RaiseBlockerRequest,
+    photos: readonly Photo[],
+  ): Promise<void> {
+    const kept = await this.all();
+    const sizes = photos.map((photo) => sizeOf(photo.base64));
+    if (kept.length >= LIMITS.entries) throw new OutboxFullError('entries');
+    if (photos.length > LIMITS.photos) throw new OutboxFullError('photos');
+    if (sizes.some((size) => size > LIMITS.photoBytes)) throw new OutboxFullError('photoBytes');
+    const held = kept.flatMap((entry) => entry.photos).reduce((sum, photo) => sum + photo.bytes, 0);
+    if (sizes.reduce((sum, size) => sum + size, held) > LIMITS.totalBytes) {
+      throw new OutboxFullError('totalBytes');
+    }
+    // Photos first: an entry never points at a photo that was not written.
+    for (const photo of photos) await this.deps.store.write(photoKey(photo.id), photo.base64);
+    await this.save({
+      id: request.clientId,
+      projectId,
+      writer,
+      writtenAt: this.deps.now(),
+      request,
+      photos: photos.map((photo, index) => ({
+        id: photo.id,
+        bytes: sizes[index] ?? 0,
+        sent: false,
+      })),
+      blockerId: null,
+      refused: null,
+    });
+  }
+
+  async discard(writer: string, id: string): Promise<void> {
+    const entry = (await this.list(writer)).find((own) => own.id === id);
+    if (entry !== undefined) await this.remove(entry);
+  }
+
+  async purgeOthers(writer: string): Promise<void> {
+    for (const entry of await this.all()) {
+      if (entry.writer !== writer && this.deps.now() - entry.writtenAt > OTHERS_KEPT_MS) {
+        await this.remove(entry);
+      }
+    }
+  }
+
+  /** Sends what waits, one at a time in the order written. A second call joins the first. */
+  send(api: Api, writer: string): Promise<void> {
+    this.running ??= this.run(api, writer).finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async run(api: Api, writer: string): Promise<void> {
+    for (const entry of await this.list(writer)) {
+      if (entry.refused !== null) continue;
+      try {
+        await this.sendOne(api, entry);
+      } catch (error) {
+        // Nothing later can be sent either: wait, and keep the order.
+        if (error instanceof OfflineError || error instanceof SignedOutError) return;
+        if (!(error instanceof ApiError)) throw error;
+        if (error.passes || error.code === PROBLEM_CODES.actingAsChanged) return;
+        await this.save({ ...entry, refused: error.code });
+      }
+    }
+  }
+
+  private async sendOne(api: Api, entry: Entry): Promise<void> {
+    const base = `/v1/projects/${entry.projectId}`;
+    let current = entry;
+    if (current.blockerId === null) {
+      const raised = await api.call(`${base}/blockers`, raisedBlockerSchema, {
+        method: 'POST',
+        body: current.request,
+        actingAs: current.writer,
+      });
+      current = { ...current, blockerId: raised.blockerId };
+      await this.save(current);
+    }
+    for (const photo of current.photos.filter((one) => !one.sent)) {
+      await this.upload(api, current, photo.id);
+      current = {
+        ...current,
+        photos: current.photos.map((one) => (one.id === photo.id ? { ...one, sent: true } : one)),
+      };
+      await this.save(current);
+    }
+    await this.remove(current);
+  }
+
+  private async upload(api: Api, entry: Entry, photoId: string): Promise<void> {
+    const base64 = await this.deps.store.read(photoKey(photoId));
+    if (base64 === null) return;
+    const bytes = this.deps.codec.bytes(base64);
+    const slot = await api.call(`/v1/projects/${entry.projectId}/attachments`, uploadSlotSchema, {
+      method: 'POST',
+      actingAs: entry.writer,
+      // The server answers the same key with the same slot, so a retry adds no second file.
+      idempotencyKey: photoId,
+      body: {
+        recordType: 'blocker',
+        recordId: entry.blockerId,
+        filename: `${photoId}.jpg`,
+        contentType: 'image/jpeg',
+        sizeBytes: bytes.length,
+      },
+    });
+    let stored: Response;
+    try {
+      stored = await this.deps.fetch(slot.upload.url, {
+        method: 'PUT',
+        headers: slot.upload.headers,
+        body: bytes,
+      });
+    } catch (cause) {
+      throw new OfflineError({ cause });
+    }
+    // An expired address passes: the next run asks for a new one.
+    if (!stored.ok) throw new OfflineError();
+    await api.call(
+      `/v1/projects/${entry.projectId}/attachments/${slot.attachment.id}/complete`,
+      attachmentSchema,
+      {
+        method: 'POST',
+        actingAs: entry.writer,
+        body: { sha256: await this.deps.codec.sha256(bytes) },
+      },
+    );
+  }
+
+  private async save(entry: Entry): Promise<void> {
+    await this.deps.store.write(entryKey(entry.id), JSON.stringify(entry));
+  }
+
+  private async remove(entry: Entry): Promise<void> {
+    for (const photo of entry.photos) await this.deps.store.remove(photoKey(photo.id));
+    await this.deps.store.remove(entryKey(entry.id));
+  }
+}
