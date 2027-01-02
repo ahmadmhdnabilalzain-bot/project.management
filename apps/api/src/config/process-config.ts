@@ -64,6 +64,12 @@ import {
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
+  checkWorkerKeys,
+  toWorkerKeys,
+  type WorkerKeysConfig,
+  workerKeysEnvShape,
+} from './worker-keys-config.js';
+import {
   assertRendererSet,
   checkWorkerRenderer,
   type RendererConnection,
@@ -170,6 +176,7 @@ const RELAY_ONLY = ['EVENTS_SIGNING_PRIVATE_KEY', 'EVENTS_RELAY_DATABASE_URL'] a
 
 const workerShape = {
   ...commonShape,
+  ...workerKeysEnvShape,
   EVENTS_WORKER_HEALTH_PORT: integerVariable(0, 65535).default(3002),
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
@@ -288,6 +295,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
   }
   checkScannerEnv(env, effectiveProfile(env), context);
+  checkWorkerKeys(env, effectiveProfile(env), context);
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -356,6 +364,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly mailProblem: MailProblem | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
+  /** For jobs that recompute keyed seals; `null`: no key provider is set. */
+  readonly keys: WorkerKeysConfig | null;
   /** `null` while no anchor bucket is set. */
   readonly anchorStorage: ObjectStorageConfig | null;
   /** Set only with `--with-relay` (demo). */
@@ -504,6 +514,7 @@ export function loadWorkerConfig(
     mail: mailProblem === null ? toMailServer(env) : null,
     mailProblem,
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
+    keys: toWorkerKeys(env),
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.
     relay: withRelay

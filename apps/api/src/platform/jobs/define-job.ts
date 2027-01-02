@@ -3,6 +3,7 @@
  * service it runs, and lists it in `registered-jobs.ts`. The worker's scheduler runs it once per
  * interval however many workers there are.
  */
+import type { KeyPort } from '../crypto/key-port.js';
 import type { ProductModuleId } from '@pm/contracts';
 import type pg from 'pg';
 import type { VirusScanner } from '../../modules/attachments/scan/virus-scanner.js';
@@ -32,10 +33,10 @@ export type TimerResources =
     }
   | { readonly unavailable: string };
 
-/** What verifying the audit chain needs beyond the worker's own login, or why it cannot. */
+/** What verifying a hash chain needs beyond the worker's own login, or why it cannot. */
 export type AuditResources =
   | {
-      /** Connects as `pm_auditor`: it reads the audit log and writes nothing. */
+      /** Connects as `pm_auditor`: it reads what is verified and writes nothing. */
       readonly database: Database;
       /** `null` without an anchor bucket: the chain is verified and its head not anchored. */
       readonly anchors: AuditAnchorStore | null;
@@ -64,6 +65,8 @@ export interface JobResources {
   readonly timers?: TimerResources;
   /** The `pm_auditor` login: only for a job that declares `usesAuditLogin`. */
   readonly audit?: AuditResources;
+  /** For a job that recomputes keyed seals; `null` while no key provider is configured. */
+  readonly keys?: KeyPort | null;
   readonly logger: EventLogger;
 }
 
@@ -99,7 +102,7 @@ export interface JobSpec {
   readonly timeLimitMs: number;
   /** The jobs that list what is due across companies: workflow timers and claim reminders. */
   readonly usesTimerLogin?: true;
-  /** The audit verification alone. */
+  /** The verifications of the hash chains: audit and chat. */
   readonly usesAuditLogin?: true;
   readonly create: (resources: JobResources) => JobPlan;
 }

@@ -66,24 +66,49 @@ export type ChainFault =
   | { readonly kind: 'body' | 'chain'; readonly chainNo: number }
   | { readonly kind: 'head' };
 
-/**
- * The first thing wrong with a conversation's chain, or `null`. `entries` are all of them in order
- * of `chainNo`; `head` is the seal the conversation holds, which catches a dropped last entry.
- */
+/** Walks a chain from its first entry, fed in order of `chainNo`, in as many pieces as wanted. */
+export class ChainWalk {
+  private previous: string | null = null;
+  private expected = 1;
+
+  constructor(private readonly key: Uint8Array) {}
+
+  /** The number the next entry has to carry. */
+  get nextChainNo(): number {
+    return this.expected;
+  }
+
+  /** What is wrong with the next entry, or `null`. A fault ends the walk. */
+  next(entry: StoredEntry): ChainFault | null {
+    const { chainNo } = entry;
+    if (chainNo !== this.expected) return { kind: 'gap', chainNo: this.expected };
+    if (!same(entry.bodyMac, bodyMac(this.key, entry.messageId, entry.revNo, entry.body))) {
+      return { kind: 'body', chainNo };
+    }
+    if (!same(entry.chainMac, chainMac(this.key, this.previous, entry))) {
+      return { kind: 'chain', chainNo };
+    }
+    this.previous = entry.chainMac;
+    this.expected += 1;
+    return null;
+  }
+
+  /** `head` is the seal the conversation holds, which catches a dropped last entry. */
+  end(head: string | null): ChainFault | null {
+    return this.previous === head ? null : { kind: 'head' };
+  }
+}
+
+/** The first thing wrong with a whole chain, or `null`. */
 export function verifyChain(
   key: Uint8Array,
   entries: readonly StoredEntry[],
   head: string | null,
 ): ChainFault | null {
-  let previous: string | null = null;
-  for (const [index, entry] of entries.entries()) {
-    const { chainNo } = entry;
-    if (chainNo !== index + 1) return { kind: 'gap', chainNo: index + 1 };
-    if (!same(entry.bodyMac, bodyMac(key, entry.messageId, entry.revNo, entry.body))) {
-      return { kind: 'body', chainNo };
-    }
-    if (!same(entry.chainMac, chainMac(key, previous, entry))) return { kind: 'chain', chainNo };
-    previous = entry.chainMac;
+  const walk = new ChainWalk(key);
+  for (const entry of entries) {
+    const fault = walk.next(entry);
+    if (fault !== null) return fault;
   }
-  return previous === head ? null : { kind: 'head' };
+  return walk.end(head);
 }

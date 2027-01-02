@@ -63,6 +63,12 @@ export const METRIC_REGISTRY = {
     description: 'Verifications of the audit chain, by what they found',
     attributes: ['pm.audit.outcome'],
   },
+  'pm.chat.chain.verify.failures': {
+    kind: 'counter',
+    unit: '{chain}',
+    description: 'Chat chains that failed their nightly verification, by what was found',
+    attributes: ['pm.chat.fault'],
+  },
   'pm.audit.anchor.ready': {
     kind: 'gauge',
     unit: '1',

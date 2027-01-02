@@ -28,6 +28,7 @@ import {
   definerWrite,
   membershipPolicies,
   tenantProjectScope,
+  auditorRead,
 } from './chat-policies.js';
 import { participants } from './participants.js';
 import { projects } from './projects.js';
@@ -107,6 +108,7 @@ export const chatConversations = pgTable(
     ),
     tenantProjectScope(table),
     definerRead('chat_conversation_pm_chat_read', table),
+    auditorRead(table),
     definerClose('chat_conversation_pm_chat_close', table),
     ...membershipPolicies(
       sql`chat_is_member(${table.id})`,

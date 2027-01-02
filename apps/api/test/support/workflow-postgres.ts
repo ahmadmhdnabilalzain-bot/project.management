@@ -93,6 +93,9 @@ async function startLocal(socket: string, port: number): Promise<WorkflowPostgre
   return {
     adminPool,
     timerPool,
+    createAuditorDatabase(): never {
+      throw new Error('this database has no audit login');
+    },
     createSweeperDatabase() {
       throw new Error('The local workflow database has no sweeper login.');
     },

@@ -1,5 +1,8 @@
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 
+const CHAIN_VERIFICATION =
+  'ADR-0020 D2: the nightly verification of the chat chains reads as the login pm_auditor, which has no membership, company or project; SELECT only, on granted columns, in the tenant of the transaction. Mutation-tested in chat-chain-verification.session.integration.test.ts.';
+
 /**
  * Policies that are deliberately not tenant-scoped, each bound to the exact roles and
  * command it was reviewed for (a different role or command is checked normally).
@@ -544,5 +547,50 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'L-055 j: the reach trigger checks that the person admitted sits under that party; SELECT on five columns, tenant and project of the transaction.',
+  },
+  'public.chat_conversation.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_message.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_message_revision.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_wsh.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_message_wsh.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_message_revision_wsh.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_prv.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_message_prv.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
+  },
+  'public.chat_thread_message_revision_prv.chat_chain_auditor_read': {
+    roles: ['pm_auditor'],
+    command: 'SELECT',
+    reason: CHAIN_VERIFICATION,
   },
 };
