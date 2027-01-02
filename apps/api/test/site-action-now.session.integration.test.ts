@@ -4,19 +4,24 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  type MeetingDetailResponse,
   type MeetingMinutesResponse,
   meetingActionDetailSchema,
   meetingActionListSchema,
   meetingDetailSchema,
 } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import { chainLockKey } from '../src/platform/audit/audit-writer.js';
 import {
   asCompany,
   BASE,
   client,
+  colleagueOf,
   consultant,
   contractor,
   deliverNotices,
+  fixtureRun,
+  holding,
   inDays,
   issue,
   meeting,
@@ -25,6 +30,7 @@ import {
   parsed,
   type Party,
   read,
+  TENANT,
   write,
 } from './support/minutes-world.js';
 
@@ -37,7 +43,23 @@ const line = (textEn: string, action: object = {}) => ({
 
 /** A meeting of the consultant that is open, with everybody recorded present. */
 async function running(code: string) {
-  let found = await meeting(code, { close: false });
+  return opened(await meeting(code, { close: false }));
+}
+
+/** The next meeting of the same series: both draw their actions from one counter. */
+async function theOneAfter(meetingId: string) {
+  const { rows } = await fixtureRun(
+    `select next.id from meetings held join meetings next on next.series_id = held.series_id
+      where held.id = $1 and next.scheduled_at > held.scheduled_at
+      order by next.scheduled_at limit 1`,
+    [meetingId],
+  );
+  const url = `${BASE}/meetings/${(rows[0] as { id: string }).id}`;
+  return opened(meetingDetailSchema.parse((await read(consultant, url)).json()));
+}
+
+async function opened(meetingRead: MeetingDetailResponse) {
+  let found = meetingRead;
   const url = `${BASE}/meetings/${found.id}`;
   const post = async (method: 'POST' | 'PUT', path: string, body: object) => {
     const answer = await write(consultant, method, `${url}${path}`, body, found.rowVersion);
@@ -78,6 +100,13 @@ const noticesOf = async (who: Party, actionId: string) => {
   expect(answer.statusCode, answer.body).toBe(200);
   const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
   return data.filter((notice) => notice.record.id === actionId).map((notice) => notice.title);
+};
+
+const accept = async (actionId: string) => {
+  const { rowVersion } = await detail(consultant, actionId);
+  const url = `${BASE}/meeting-actions/${actionId}/accept`;
+  const answer = await write(consultant, 'POST', url, { note: 'Seen on site' }, rowVersion);
+  expect(answer.statusCode, answer.body).toBe(200);
 };
 
 /** Saves the draft with these items and issues it, once the meeting is held. */
@@ -152,6 +181,72 @@ describe('issuing minutes that hold an action already live', () => {
     expect((await detail(contractor, before?.id ?? '')).history).toEqual([]);
     expect(await actionsOf(client, open.id)).toHaveLength(1);
   });
+
+  it('changes_nothing_when_a_colleague_of_the_chair_issues_them_unchanged', async () => {
+    const colleague = await colleagueOf(consultant, 'resident_engineer');
+    const open = await running('TWO');
+    await assign(open.id, line('Still open'));
+    const page = await assign(open.id, line('Already done'));
+    const live = await actionsOf(consultant, open.id);
+    const done = live.find((one) => one.textEn === 'Already done');
+    await accept(done?.id ?? '');
+    await open.close();
+
+    const answer = await issue(colleague, open.id, page.draft?.rowVersion ?? 0);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    for (const action of live) {
+      const after = await detail(contractor, action.id);
+      expect(after.checker?.userId).toBe(consultant.person.userId);
+      expect(after.history.filter((entry) => entry.kind === 'changed')).toEqual([]);
+    }
+  });
+
+  it('keeps_the_day_a_check_moved_to_when_the_line_names_none', async () => {
+    const open = await running('DAY');
+    const page = await assign(open.id, line('Send the log'));
+    const [before] = await actionsOf(consultant, open.id);
+    const checked = await write(
+      consultant,
+      'POST',
+      `${BASE}/meeting-actions/${before?.id}/checks`,
+      { result: 'partly', note: 'Half', nextCheckOn: inDays(8) },
+      before?.rowVersion,
+    );
+    expect(checked.statusCode, checked.body).toBe(200);
+    await open.close();
+
+    await issued(open.id, page);
+
+    const after = await detail(contractor, before?.id ?? '');
+    expect(after.checkOn).toBe(inDays(8));
+    expect(after.history.filter((entry) => entry.kind === 'changed')).toEqual([]);
+  });
+
+  // The order every writer keeps is draft, number, audit. Holding the audit chain lines the two
+  // requests up: one that audits before it numbers then deadlocks with the other.
+  it('numbers_two_actions_asked_at_the_same_moment', async () => {
+    const started = await running('RACE');
+    await assign(started.id, line('Starts the draft'));
+    // Closing makes the next meeting of the series.
+    await started.close();
+    const fresh = await theOneAfter(started.id);
+    const ask = (id: string) => write(consultant, 'POST', assignUrl(id), line('At once'));
+
+    const answers = await holding(
+      'select pg_advisory_xact_lock($1::bigint)',
+      [chainLockKey(TENANT).toString()],
+      async (waiters) => {
+        const first = ask(fresh.id);
+        await waiters(1);
+        const second = ask(started.id);
+        await waiters(2);
+        return [first, second] as const;
+      },
+    ).then((asked) => Promise.all(asked));
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
+  }, 60_000);
 
   it('takes_the_cost_mark_without_a_step_since_nothing_asked_of_anyone_changed', async () => {
     const open = await running('COST');

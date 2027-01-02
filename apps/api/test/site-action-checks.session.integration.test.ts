@@ -146,6 +146,29 @@ describe('a recorded check', () => {
     expect(stale.statusCode, stale.body).toBe(409);
   });
 
+  it('refuses_a_next_day_before_the_day_the_action_is_due', async () => {
+    const { action } = await asked('EARLY', { dueOn: inDays(5), checkOn: inDays(5) });
+
+    const answer = await check(consultant, action.id, {
+      result: 'partly',
+      note: 'x',
+      nextCheckOn: inDays(2),
+    });
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({ code: 'ACTION_STATE_INVALID' });
+  });
+
+  it('is_refused_on_a_cancelled_action', async () => {
+    const { action } = await asked('VOID');
+    await fixtureRun(`update meeting_actions set status = 'cancelled' where id = $1`, [action.id]);
+
+    const answer = await check(consultant, action.id, { result: 'done', note: 'x' });
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({ code: 'ACTION_STATE_INVALID' });
+  });
+
   it('is_recorded_by_the_checking_company_only_also_in_the_database', async () => {
     const { action } = await asked('CHKW');
     const version = action.rowVersion;
