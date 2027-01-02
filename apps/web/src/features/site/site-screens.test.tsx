@@ -231,6 +231,15 @@ describe('the settings screen', () => {
     expect(await screen.findByText(words)).toBeInTheDocument();
   });
 
+  it('gives_no_reason_to_a_company_that_may_change_them_beside_other_contractors', async () => {
+    await open(`${BASE}/settings`, {
+      settings: settings({ mayChange: true, severalMainContractors: true }),
+    });
+
+    expect(await screen.findByRole('button', { name: 'Change the settings' })).toBeInTheDocument();
+    expect(screen.queryByText(english.settings.severalContractors)).not.toBeInTheDocument();
+  });
+
   it('sends_only_what_was_changed_on_the_version_read', async () => {
     const user = userEvent.setup();
     const { sent } = await open(`${BASE}/settings`);

@@ -1,7 +1,7 @@
 // Who may change what holds for the whole project, asked through real sessions: the host company
 // and the client always, a contractor only while the project has one main contractor.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hasSeveralMainContractors } from '../src/modules/site/site-access.js';
 import {
   Browser,
@@ -258,6 +258,35 @@ describe('a project with two main contractors', () => {
     expect(await change('second', { geofenceBufferM: 80 })).toBe(404);
     expect(await mayChange('main')).toBe(true);
     expect(await change('main', { geofenceBufferM: 80 })).toBe(200);
+  });
+
+  it('makes the write wait for an appointment that is changing, and judges what it became', async () => {
+    const other = await fixture.adminPool.connect();
+    try {
+      await other.query('begin');
+      await other.query(`update participants set status = 'active' where id = $1`, [
+        second.participantId,
+      ]);
+      const answer = change('main', { geofenceBufferM: 85 });
+      // The write holds the appointments, so it waits here. A write that only counts them would
+      // answer at once, from what stood before.
+      const waiting = vi.waitFor(
+        async () => {
+          const { rowCount } = await run(
+            `select 1 from pg_stat_activity where usename = 'pm_app' and wait_event_type = 'Lock'`,
+          );
+          expect(rowCount).toBeGreaterThan(0);
+        },
+        { timeout: 10_000 },
+      );
+      await Promise.race([answer, waiting]);
+      await other.query('commit');
+      expect(await answer).toBe(403);
+    } finally {
+      await other.query('rollback');
+      other.release();
+      await secondIs('removed');
+    }
   });
 
   it('counts no contractor whose seat was deleted', async () => {
