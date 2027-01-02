@@ -75,6 +75,10 @@ Each transmittal a person issues asks, in its own transaction, for a PDF of itse
 transmittal (`transmittal.attachments.ts` says who reads it). A transmittal the system issues alone
 has no sheet. A job that failed says why in `grt_document_render_jobs.failure_code`.
 
+A hand-over on paper has a second file, the print pack: a render job `send-pack` of the same
+transmittal (`platform/documents/jobs/send-pack.ts`). It joins the sheet and the documents handed
+over, after checking each against the hash on record. `SHEET_NOT_READY` means it waits for the sheet.
+
 ## When a hand-off fails
 
 A `500` on a submit or a decision with `WORKFLOW_HOOK_FAILED` and `hook` `onStepOpened`,

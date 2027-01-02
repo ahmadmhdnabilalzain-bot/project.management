@@ -97,7 +97,7 @@ function run(
 }
 
 /** One run of qpdf in `folder`, with the limits; returns only when nothing was left out. */
-async function qpdf(
+export async function qpdf(
   folder: string,
   args: string[],
   options: QpdfOptions,
@@ -134,7 +134,7 @@ async function qpdf(
   }
 }
 
-async function assertPlainFile(path: string): Promise<void> {
+export async function assertPlainFile(path: string): Promise<void> {
   const found = await lstat(path).catch((cause: unknown) => {
     throw new OverlayError('FAILED', { cause });
   });

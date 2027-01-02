@@ -53,6 +53,8 @@ export const PEOPLE = {
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
   designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
   otherDesigner: { org: OTHER_DESIGNER, role: 'resident_engineer', disciplines: 'all' },
+  // Reads transmittals and holds no right to read a submittal.
+  closeOut: { org: IDS.contractor, role: 'close_out_coordinator', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -139,6 +141,7 @@ const JOIN_LATER: ReadonlySet<Person> = new Set([
   'successor',
   'supervisor',
   'designer',
+  'closeOut',
   'otherDesigner',
 ]);
 

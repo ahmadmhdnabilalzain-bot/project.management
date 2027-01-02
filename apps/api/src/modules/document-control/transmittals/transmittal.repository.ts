@@ -1,3 +1,5 @@
+import { transmittalV2 } from '@pm/doc-templates';
+import { packFailureOf, SEND_PACK } from '../../../platform/documents/jobs/send-pack.js';
 import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 /** Reads of transmittals and the two receipts a recipient writes. Row security decides the rows. */
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
@@ -123,10 +125,15 @@ export class TransmittalRepository {
       .where(inArray(transmittalItems.transmittalId, [...ids]));
   }
 
-  /** The made sheet of a transmittal, null until the worker has made it. */
-  async sheetOf(tx: TenantTransaction, id: string): Promise<string | null> {
-    const [job] = await tx
-      .select({ fileId: grtDocumentRenderJobs.resultAttachmentId })
+  /** The files the worker makes for a transmittal, each null until it is made. */
+  async madeFilesOf(tx: TenantTransaction, id: string) {
+    const jobs = await tx
+      .select({
+        template: grtDocumentRenderJobs.template,
+        fileId: grtDocumentRenderJobs.resultAttachmentId,
+        status: grtDocumentRenderJobs.status,
+        failureCode: grtDocumentRenderJobs.failureCode,
+      })
       .from(grtDocumentRenderJobs)
       .where(
         and(
@@ -134,7 +141,13 @@ export class TransmittalRepository {
           eq(grtDocumentRenderJobs.recordId, id),
         ),
       );
-    return job?.fileId ?? null;
+    const jobOf = (template: string) => jobs.find((job) => job.template === template);
+    const pack = jobOf(SEND_PACK.manifest.id);
+    return {
+      sheetAttachmentId: jobOf(transmittalV2.manifest.id)?.fileId ?? null,
+      packAttachmentId: pack?.fileId ?? null,
+      packFailure: pack?.status === 'failed' ? packFailureOf(pack.failureCode) : null,
+    };
   }
 
   items(tx: TenantTransaction, id: string) {

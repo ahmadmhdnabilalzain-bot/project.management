@@ -12,7 +12,8 @@ export interface DocumentRenderRequest {
   readonly projectId: string;
   readonly recordType: string;
   readonly recordId: string;
-  readonly template: DocumentTemplate;
+  /** A template of `@pm/doc-templates`, or a job that makes its file another way. */
+  readonly template: { readonly manifest: Pick<DocumentTemplate['manifest'], 'id' | 'version'> };
   /** What it follows from. Asking twice for one cause gives one job. */
   readonly causeId: string;
   readonly causeStepId: string;

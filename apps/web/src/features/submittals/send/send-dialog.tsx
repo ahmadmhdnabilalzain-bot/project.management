@@ -7,6 +7,7 @@ import { useSignedInUser } from '../../auth/session-context';
 import { SUBMITTAL_PERMISSIONS } from '../permissions';
 import { AddContact, ConfirmContact, RetireContact } from './contact-forms';
 import { ContactList, type ContactStep } from './contact-list';
+import { FileChoice } from './file-choice';
 import { sendableFiles } from './send-files';
 import { SendPreview } from './send-preview';
 import { useContacts } from './send-queries';
@@ -143,31 +144,13 @@ export function SendDialog({
             }}
           />
         )}
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">{t('submittals.send.files')}</legend>
-          {files.length === 0 && (
-            <p className="text-sm text-text-muted">{t('submittals.send.noFiles')}</p>
-          )}
-          {files.map((file) => (
-            <label key={file.id} className="flex items-start gap-2 py-1">
-              <input
-                type="checkbox"
-                className="mt-1 size-4"
-                checked={!draft.unticked.has(file.id)}
-                onChange={() => {
-                  const unticked = new Set(draft.unticked);
-                  if (!unticked.delete(file.id)) unticked.add(file.id);
-                  setDraft({ ...draft, unticked });
-                }}
-              />
-              <span className="min-w-0">
-                {t(`submittals.answer.document.${file.kind}`)}
-                <bdi className="block text-sm">{file.organisationName}</bdi>
-                <bdi className="block text-sm break-all text-text-muted">{file.filename}</bdi>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <FileChoice
+          files={files}
+          unticked={draft.unticked}
+          onChange={(unticked) => {
+            setDraft({ ...draft, unticked });
+          }}
+        />
         <TextArea
           label={t('submittals.send.note')}
           hint={t('submittals.send.noteHint')}

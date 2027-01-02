@@ -40,6 +40,7 @@ import type { SubmittalRepository } from '../submittals/submittal.repository.js'
 import { SUBMITTAL_RECORD_TYPE } from '../submittals/submittal.schema.js';
 import type { ContactAddresses } from './contact-address.js';
 import { assertHandOver, assertMaySend, assertSendable, readableSubmittal } from './send-rules.js';
+import { requestSendPack } from './send-pack-request.js';
 import { writeSubcontractorTransmittal } from './send-transmittal.js';
 import type { TransmittalIssuer } from '../transmittals/transmittal.issuer.js';
 import { hidden, sendErrors, tooManySends } from './send.errors.js';
@@ -375,7 +376,7 @@ export class SubcontractorSends {
     };
   }
 
-  /** The transmittal is the record of a hand-over on paper: there is nothing for a worker to do. */
+  /** The transmittal is the record of a hand-over on paper; the worker makes its one file. */
   private async printIn(
     tx: TenantTransaction,
     caller: SendCaller,
@@ -400,6 +401,17 @@ export class SubcontractorSends {
       revision,
       files,
       method: 'hand',
+    });
+    const transmittalRef = await this.deps.repository.transmittalRefOf(tx, transmittalId);
+    if (transmittalRef === null)
+      throw new Error(`Transmittal ${transmittalId} was issued without a number.`);
+    await requestSendPack(tx, this.deps.outbox, {
+      projectId,
+      transmittalId,
+      transmittalRef,
+      orgId: principal.orgId,
+      userId: principal.userId,
+      files,
     });
     await this.deps.audit.record(tx, {
       actorType: 'user',
