@@ -6,7 +6,10 @@ export interface FileGroup {
   readonly files: readonly File[];
 }
 
-export type Refusal = 'type' | 'dxf-off';
+export type Refusal = 'type' | 'dxf-off' | 'dwg';
+
+/** AutoCAD's own format, which is not read here. */
+export const isDwg = (file: File): boolean => /\.dwg$/i.test(file.name);
 
 export interface Grouped {
   readonly groups: readonly FileGroup[];
@@ -21,7 +24,8 @@ export function groupFiles(files: readonly File[], acceptsDxf: boolean): Grouped
   for (const file of files) {
     const ending = ENDING.exec(file.name)?.[1]?.toLowerCase();
     if (ending === undefined || (ending === 'dxf' && !acceptsDxf)) {
-      refused.push({ file, why: ending === 'dxf' ? 'dxf-off' : 'type' });
+      const other = isDwg(file) ? 'dwg' : 'type';
+      refused.push({ file, why: ending === 'dxf' ? 'dxf-off' : other });
       continue;
     }
     const stem = file.name.replace(ENDING, '');

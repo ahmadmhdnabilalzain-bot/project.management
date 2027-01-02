@@ -15,6 +15,7 @@ const registered = [
   // Blockers and contracts number their records with a series of their own.
   'BLK',
   'CTR',
+  'VAR',
   ...DOCUMENT_CONTROL_RECORD_TYPES.map((type) => type.series),
 ];
 
