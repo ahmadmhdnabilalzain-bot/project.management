@@ -26,6 +26,10 @@ import {
   deviationRegistration,
 } from './variations/deviation/deviation.registration.js';
 import {
+  buildVariationWorkflow,
+  variationRegistration,
+} from './variations/approval/variation.registration.js';
+import {
   type WorkflowRegistration,
   WorkflowRegistry,
 } from './platform/workflow/workflow-registry.js';

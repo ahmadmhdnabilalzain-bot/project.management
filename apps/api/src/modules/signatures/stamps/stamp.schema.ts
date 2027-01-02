@@ -24,7 +24,7 @@ import { currentPartyOrgId } from '../../../platform/database/schema/current-sco
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { bytea } from '../signature-evidence.schema.js';
+import { bytea } from '../signature-evidence.rules.js';
 
 /**
  * The register of company stamps (design `digital-signatures-basic.md` section 9). Class PRV with
