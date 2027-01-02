@@ -45,10 +45,11 @@ const RATE_IN_TEXT =
  * Read as the money guard reads it, so invisible marks, Arabic diacritics and styled letters hide
  * nothing. A mark between two letters may stand inside a word or for a space: both are tried.
  */
-const saysARate = (value: string): boolean => {
-  const { text } = normaliseForMoneyScan(value, new Set(letterFormsIn(value)));
-  return ['', ' '].some((as) => RATE_IN_TEXT.test(text.replaceAll(INVISIBLE_MARK, as)));
-};
+const saysARate = (value: string): boolean =>
+  readingsOf(value).some((forms) => {
+    const { text } = normaliseForMoneyScan(value, forms);
+    return ['', ' '].some((as) => RATE_IN_TEXT.test(text.replaceAll(INVISIBLE_MARK, as)));
+  });
 
 /**
  * Text every party reads: no amount in it and, unlike other free text, no rate either, because a
