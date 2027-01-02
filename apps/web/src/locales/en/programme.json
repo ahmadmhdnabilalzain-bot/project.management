@@ -144,6 +144,8 @@
     "applied": "Imported. Activities: {{activities}}. Links: {{links}}.",
     "invalid": "The programme was not changed. The file has faults.",
     "refusal": "Reason:",
+    "showing": "Showing {{shown}} of {{total}} warnings",
+    "showMore": "Show more warnings",
     "leftOut_one": "{{count}} more warning is not listed.",
     "leftOut_other": "{{count}} more warnings are not listed.",
     "warnings_one": "{{count}} warning",

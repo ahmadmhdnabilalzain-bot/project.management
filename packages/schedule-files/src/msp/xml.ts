@@ -92,7 +92,8 @@ export interface Change {
 
 /** Applies changes that do not overlap in one pass over the text. */
 export function splices(text: string, changes: readonly Change[]): string {
-  const ordered = [...changes].sort((a, b) => a.from - b.from);
+  // An insertion goes before a replacement at the same place, or the replaced text comes back.
+  const ordered = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
   const out: string[] = [];
   let at = 0;
   for (const change of ordered) {

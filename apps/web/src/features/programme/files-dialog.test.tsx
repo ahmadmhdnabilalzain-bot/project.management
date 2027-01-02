@@ -224,4 +224,43 @@ describe('the files of a programme', () => {
       'The activity is not in the file and would be removed: A10',
     );
   });
+
+  it('draws a long list of warnings a part at a time, and all of it on request', async () => {
+    const warnings = Array.from({ length: 1201 }, (_, i) => ({
+      code: 'ARABIC_NAME_LOST' as const,
+      ref: `A${i}`,
+    }));
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        report: {
+          activities: 0,
+          links: 0,
+          refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+          faults: [],
+          warningsLeftOut: 0,
+          warnings,
+        },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    const list = await dialog.findByRole('region', { name: 'Faults and warnings' });
+    // Queried by tag: finding a thousand by role is slow.
+    const drawn = () => list.querySelectorAll('li').length;
+    expect(drawn()).toBe(500);
+    expect(dialog.getByText('Showing 500 of 1201 warnings')).toBeVisible();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Show more warnings' }));
+    expect(drawn()).toBe(1000);
+    await userEvent.click(dialog.getByRole('button', { name: 'Show more warnings' }));
+
+    expect(drawn()).toBe(1201);
+    expect(dialog.queryByRole('button', { name: 'Show more warnings' })).not.toBeInTheDocument();
+    expect(dialog.queryByText(/^Showing /)).not.toBeInTheDocument();
+  });
 });
