@@ -80,6 +80,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
+  'participant.suspended.v1': 'WSH',
+  'participant.reinstated.v1': 'WSH',
   // Payment claims are reached by record grants. Neither carries an amount.
   'payment_claim.reminder_due.v1': 'GRT',
   'payment_claim.stepped.v1': 'GRT',

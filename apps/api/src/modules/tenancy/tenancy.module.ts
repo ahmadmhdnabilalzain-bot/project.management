@@ -6,6 +6,7 @@ import { CompanyController } from './company.controller.js';
 import { ProjectSetupController } from './project-setup.controller.js';
 import { ProjectSetupRepository } from './repositories/project-setup.repository.js';
 import { ProjectSetupService } from './services/project-setup.service.js';
+import { ParticipantStandingService } from './services/participant-standing.service.js';
 import { CompanyPeopleRepository } from './repositories/company-people.repository.js';
 import { CompanyInvitationService } from './services/company-invitation.service.js';
 import { OpenReviewSteps } from './services/open-review-steps.js';
@@ -41,6 +42,7 @@ import { UserService } from './services/user.service.js';
     CompanyPeopleRepository,
     ProjectSetupRepository,
     ProjectSetupService,
+    ParticipantStandingService,
     CompanyRegisterService,
     CompanyInvitationService,
     CompanyMemberService,

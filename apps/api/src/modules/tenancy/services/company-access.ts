@@ -181,3 +181,13 @@ export async function readPage<T>(
       : null;
   return { data, page: { limit: query.limit, nextCursor } };
 }
+
+export function requireHostAdmin(actor: PeopleActor): void {
+  if (!actor.isHostAdmin) {
+    throw new DomainError(
+      PROBLEM_CODES.forbidden,
+      403,
+      "Only the host's administrator sets a project up.",
+    );
+  }
+}
