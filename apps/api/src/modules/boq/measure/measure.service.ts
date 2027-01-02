@@ -71,6 +71,7 @@ export class BoqMeasureService {
     const items = await linkedItems(tx, this.deps.bills, caller, rows);
     return {
       page: pageNo,
+      size: drawing.sheets.get(pageNo) ?? null,
       scale: scale === undefined ? null : scaleView(scale),
       measurements: rows.map((row) => measurementView(row, items(row))),
       isSuperseded: drawing.isSuperseded,

@@ -91,7 +91,11 @@ describe('the quantity surveyor measures a room', () => {
     floor = await add(room({ link: { billId, itemId } }));
 
     expect(floor).toMatchObject({ value: '12.0000', unit: 'm2', item: { itemId, itemNo: 'A1' } });
-    expect((await sheetOf(qs)).measurements).toHaveLength(1);
+    expect(await sheetOf(qs)).toMatchObject({
+      size: { width: 2384, height: 1684 },
+      mayMeasure: true,
+      measurements: [{ id: floor.id }],
+    });
   });
 
   it('takes no result from the caller', async () => {

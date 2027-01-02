@@ -16,4 +16,11 @@ export const routeEntry: readonly RouteEntry[] = [
     path: 'boq/$billId',
     load: async () => (await import('./record-route.lazy')).lazyRoute,
   },
+  {
+    id: 'boq-measure',
+    moduleId: 'boq',
+    scope: 'project',
+    path: 'boq/measure/$drawingId/$revisionId',
+    load: async () => (await import('./measure/measure-route.lazy')).lazyRoute,
+  },
 ];

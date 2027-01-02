@@ -93,6 +93,8 @@ export type BoqScale = z.infer<typeof boqScaleSchema>;
 
 export const boqSheetMeasuresSchema = z.strictObject({
   page,
+  /** The page in points; `null` until the file was measured, and nothing is drawn on it then. */
+  size: z.strictObject({ width: z.number(), height: z.number() }).nullable(),
   scale: boqScaleSchema.nullable(),
   measurements: z.array(boqMeasurementSchema).max(BOQ_MEASUREMENTS_MAX),
   /** A newer revision of the drawing is published than the one measured on. */
