@@ -6,6 +6,7 @@ export { heldPermissions } from './held-permissions.js';
 export {
   COMPANY_ONLY_ROLE_IDS,
   COMPANY_APPOINTED_ROLE_IDS,
+  COMPANY_PAYROLL_ROLE_IDS,
   COMPANY_FINANCE_ROLE_IDS,
   COMPANY_ROLE_IDS,
   COMPANY_STAFF_ROLE_IDS,
@@ -18,6 +19,7 @@ export {
   HOST_ONLY_COMPANY_ROLES,
   type CompanyAppointedRoleId,
   type CompanyFinanceRoleId,
+  type CompanyPayrollRoleId,
   type CompanyRoleId,
   type CompanyStaffRoleId,
   type CompanySeat,

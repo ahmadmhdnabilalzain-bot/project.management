@@ -66,6 +66,12 @@ export const payRuns = pgTable(
     rulePacks: jsonb('rule_packs').$type<readonly RulePackPin[]>().notNull(),
     /** False while any of those figures is unchecked by a professional. */
     rulesVerified: boolean('rules_verified').notNull(),
+    /** Who worked the figures out, who handed them to finance and who approved them. */
+    calculatedBy: uuid('calculated_by'),
+    submittedBy: uuid('submitted_by'),
+    approvedBy: uuid('approved_by'),
+    /** Why finance sent the run back; private to the company like everything here. */
+    returnReason: text('return_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     ...actorColumns(),
@@ -87,6 +93,19 @@ export const payRuns = pgTable(
     check(
       'pay_run_rule_packs_valid',
       sql`jsonb_typeof(${table.rulePacks}) = 'array' and jsonb_array_length(${table.rulePacks}) > 0`,
+    ),
+    // The second person (design section 9), whatever the screen or the service says.
+    check(
+      'pay_run_submitter_named',
+      sql`${table.status} in ('draft', 'calculated') or ${table.submittedBy} is not null`,
+    ),
+    check(
+      'pay_run_second_person',
+      sql`${table.status} in ('draft', 'calculated', 'in_review') or (${table.approvedBy} is not null and ${table.approvedBy} is distinct from ${table.submittedBy} and ${table.approvedBy} is distinct from ${table.calculatedBy})`,
+    ),
+    check(
+      'pay_run_return_reason_length',
+      sql`${table.returnReason} is null or char_length(${table.returnReason}) between 1 and 500`,
     ),
     ...holderPolicies(table),
   ],

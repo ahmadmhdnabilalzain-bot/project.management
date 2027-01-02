@@ -17,6 +17,7 @@ import { PayRunError } from './pay-run.errors.js';
 import {
   findRun,
   insertDraftRun,
+  type LinePage,
   linesOf,
   lockRun,
   markCalculated,
@@ -52,6 +53,7 @@ export interface StoredPayLine {
   readonly id: string;
   readonly workerId: string;
   readonly personId: string;
+  readonly fullName: string;
   readonly status: PayLineStatus;
   /** `null` once the person's key was destroyed: the figures can never be read again. */
   readonly figures: LineFigures | null;
@@ -64,6 +66,9 @@ export interface StoredPayRun {
   readonly rowVersion: number;
   readonly rulePacks: readonly RulePackPin[];
   readonly rulesVerified: boolean;
+  readonly calculatedBy: string | null;
+  readonly submittedBy: string | null;
+  readonly returnReason: string | null;
   readonly lines: readonly StoredPayLine[];
 }
 
@@ -140,17 +145,21 @@ export class PayRunStore {
     return { runId: run.id, rowVersion };
   }
 
-  /** The month's run with its figures opened, or nothing when the company has none. */
+  /**
+   * The month's run with the figures of a page of lines opened (every line without a page), or
+   * nothing when the company has none.
+   */
   async read(
     tx: TenantTransaction,
     ownerOrgId: string,
     month: string,
+    page?: LinePage,
   ): Promise<StoredPayRun | undefined> {
     const run = await findRun(tx, { ownerOrgId, month: firstDay(month) });
     if (!run) return undefined;
     const lines: StoredPayLine[] = [];
     // One at a time: the transaction has one connection.
-    for (const row of await linesOf(tx, run.id)) lines.push(await this.openLine(tx, row));
+    for (const row of await linesOf(tx, run.id, page)) lines.push(await this.openLine(tx, row));
     return {
       id: run.id,
       month,
@@ -158,6 +167,9 @@ export class PayRunStore {
       rowVersion: run.rowVersion,
       rulePacks: run.rulePacks,
       rulesVerified: run.rulesVerified,
+      calculatedBy: run.calculatedBy,
+      submittedBy: run.submittedBy,
+      returnReason: run.returnReason,
       lines,
     };
   }
@@ -221,11 +233,15 @@ export class PayRunStore {
     return rows;
   }
 
-  private async openLine(tx: TenantTransaction, row: PayLineRow): Promise<StoredPayLine> {
+  private async openLine(
+    tx: TenantTransaction,
+    row: PayLineRow & { readonly fullName: string },
+  ): Promise<StoredPayLine> {
     const line = {
       id: row.id,
       workerId: row.workerId,
       personId: row.personId,
+      fullName: row.fullName,
       status: row.status as PayLineStatus,
     };
     try {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMPANY_APPOINTED_ROLE_IDS,
   COMPANY_FINANCE_ROLE_IDS,
+  COMPANY_PAYROLL_ROLE_IDS,
   COMPANY_ROLE_IDS,
   companyRoleFitsParty,
   decideCompany,
@@ -71,6 +72,7 @@ describe('finance roles held in a company', () => {
       'hr_officer',
       'timekeeper_hr',
       ...COMPANY_FINANCE_ROLE_IDS,
+      ...COMPANY_PAYROLL_ROLE_IDS,
     ]);
     expect(COMPANY_ROLE_IDS).toEqual(expect.arrayContaining([...COMPANY_FINANCE_ROLE_IDS]));
     expect(COMPANY_FINANCE_ROLE_IDS.filter(isCompanyOnlyRole)).toEqual([]);

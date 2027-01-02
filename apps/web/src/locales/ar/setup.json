@@ -51,6 +51,8 @@
     "developer_finance": "المالية (المطوّر)",
     "consultant_finance": "المالية (الاستشاري)",
     "tax_officer": "مسؤول الضرائب",
+    "contractor_hr": "الموارد البشرية (المقاول)",
+    "wps_submitter": "مقدّم ملف نظام حماية الأجور",
     "none": "عضو"
   },
   "actions": {

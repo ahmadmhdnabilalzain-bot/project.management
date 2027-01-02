@@ -36,10 +36,21 @@ export const COMPANY_FINANCE_ROLE_IDS = [
 ] as const satisfies readonly RoleId[];
 export type CompanyFinanceRoleId = (typeof COMPANY_FINANCE_ROLE_IDS)[number];
 
+/**
+ * The jobs with a company's own pay records, which belong to no project (payroll design §1). The
+ * finance manager, above, approves them. A project seat may hold one too; the seat never opens them.
+ */
+export const COMPANY_PAYROLL_ROLE_IDS = [
+  'contractor_hr',
+  'wps_submitter',
+] as const satisfies readonly RoleId[];
+export type CompanyPayrollRoleId = (typeof COMPANY_PAYROLL_ROLE_IDS)[number];
+
 /** What a company's administrator appoints and removes; they end with the membership. */
 export const COMPANY_APPOINTED_ROLE_IDS = [
   ...COMPANY_STAFF_ROLE_IDS,
   ...COMPANY_FINANCE_ROLE_IDS,
+  ...COMPANY_PAYROLL_ROLE_IDS,
 ] as const;
 export type CompanyAppointedRoleId = (typeof COMPANY_APPOINTED_ROLE_IDS)[number];
 

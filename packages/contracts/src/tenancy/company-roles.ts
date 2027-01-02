@@ -18,6 +18,8 @@ export const APPOINTED_ROLE_CLASSES = {
   developer_finance: ['developer'],
   consultant_finance: ['consultant'],
   tax_officer: ['developer', 'contractor'],
+  contractor_hr: ['contractor'],
+  wps_submitter: ['contractor'],
 } as const satisfies Record<string, readonly PartyClass[]>;
 
 export type AppointedRole = keyof typeof APPOINTED_ROLE_CLASSES;

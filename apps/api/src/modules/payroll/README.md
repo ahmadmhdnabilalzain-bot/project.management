@@ -11,11 +11,24 @@ Design: [`docs/design/payroll.md`](../../../../../docs/design/payroll.md). The a
 | `pay-run.store.ts`      | Keeps a month's calculation and reads it back              |
 | `pay-run.repository.ts` | The queries                                                |
 | `line-figures.ts`       | What of a line is sealed, and in which form                |
-| `pay-run.errors.ts`     | Every reason a run is refused                              |
-| `payroll.module.ts`     | The switchable part `payroll`, which needs staff documents |
+| `pay-run.errors.ts` | Every reason a run is refused |
+| `pay-run.controller.ts` | The company routes of a month's run |
+| `pay-run.service.ts` | Reading a run, and taking a step, both audited |
+| `pay-run.steps.ts` | Who may take which step, without a database |
+| `pay-run.actor.ts` | The person and company a request acts for |
+| `payroll.module.ts` | The switchable part `payroll`, which needs staff documents |
 
-There is no route yet: `PayrollModule` only names the part in the module registry. The slice that
-adds the routes provides `PayRunStore` there, decides who may calculate and read (`payroll:prepare`, `payroll:view`), and audits each read.
+## Routes and who takes each step
+
+All are company routes under `/v1/organisations/{organisationId}/pay-runs/{month}`.
+
+| Route | Permission | Held by, in the company |
+| --- | --- | --- |
+| `GET` | `payroll:view` | Contractor HR (payroll), finance manager, WPS submitter |
+| `POST submit` | `payroll:prepare` | Contractor HR (payroll) |
+| `POST approve`, `POST return` | `payroll:approve` | Finance manager |
+
+Nothing creates a run yet: that needs the pay profiles and day records of later slices.
 
 ## Rules to keep
 
@@ -24,6 +37,8 @@ adds the routes provides `PayRunStore` there, decides who may calculate and read
 - A company pays only workers it both holds and employs. The database refuses any other.
 - One run for each company and month. Its lines are replaced while it is `draft` or `calculated`,
   and frozen after that, in the database as well. The database also holds the order of the states.
+- Who worked out or submitted a run does not approve it. The service refuses it, and so does the
+  database (`pay_run_second_person`).
 - Erasing a person destroys their key: their line stays and its figures can no longer be read.
 
 ## When something fails
@@ -32,4 +47,5 @@ adds the routes provides `PayRunStore` there, decides who may calculate and read
 | -------------------------------------- | -------------------------------------------------- |
 | `PayRunError` with `reason`            | `pay-run.errors.ts`; `workerIds` names the workers |
 | Constraint `pay_run_closed`, `_frozen` | The run moved on; lines are no longer written      |
+| `PAY_RUN_*` problem code               | `pay-run.steps.ts`: the state or the person        |
 | `CryptoError` on reading               | The key service; the log names table, row and key  |

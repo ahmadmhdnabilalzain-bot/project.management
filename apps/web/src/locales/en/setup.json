@@ -51,6 +51,8 @@
     "developer_finance": "Finance (developer)",
     "consultant_finance": "Finance (consultant)",
     "tax_officer": "Tax officer",
+    "contractor_hr": "HR (contractor)",
+    "wps_submitter": "WPS submitter",
     "none": "Member"
   },
   "actions": {
