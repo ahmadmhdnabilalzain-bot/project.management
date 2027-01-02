@@ -12,7 +12,8 @@
   },
   "empty": {
     "title": "No activities yet",
-    "body": "Add an activity, or bring in a Primavera or Microsoft Project file."
+    "body": "Add an activity, or bring in a Primavera or Microsoft Project file.",
+    "bodyReader": "There is nothing to show yet."
   },
   "summary": {
     "finish": "Finishes {{date}}.",
@@ -46,7 +47,8 @@
     "constraintType": "Date limit",
     "constraintDate": "Date of the limit",
     "constraint2Type": "Second date limit",
-    "constraint2Date": "Date of the second limit"
+    "constraint2Date": "Date of the second limit",
+    "responsible": "Responsible company"
   },
   "kind": {
     "task": "Task",
@@ -74,7 +76,10 @@
     "removeLink": "Remove predecessor {{number}}",
     "addPredecessor": "Add predecessor",
     "find": "Find: {{label}}",
-    "found": "{{shown}} of {{count}} shown"
+    "found": "{{shown}} of {{count}} shown",
+    "noCompany": "Not named",
+    "otherCompany": "A company no longer on the list",
+    "companiesUnavailable": "The companies could not be listed. The one named stays as it is."
   },
   "invalid": {
     "required": "This is needed.",

@@ -26,13 +26,7 @@ describe('the activity form', () => {
   });
 
   it('sends a milestone without duration and an empty field as nothing', () => {
-    const change = changeOf(
-      programme,
-      undefined,
-      'new',
-      { ...filled, kind: 'finish_milestone' },
-      [],
-    );
+    const change = changeOf(programme, 'new', { ...filled, kind: 'finish_milestone' }, []);
     expect(change.upsertActivities?.[0]).toMatchObject({
       id: 'new',
       durationDays: 0,
@@ -48,7 +42,8 @@ describe('the activity form', () => {
     const existing = { id: 'a', responsibleOrgId: 'org' } as ProgrammeActivity;
     const [first] = predecessorsOf(programme, 'a');
     if (first === undefined) throw new Error('No predecessor.');
-    const change = changeOf(programme, existing, 'a', filled, [
+    const kept = { ...filled, responsibleOrgId: valuesOf(existing, defaults).responsibleOrgId };
+    const change = changeOf(programme, 'a', kept, [
       { ...first, lagDays: '-1' },
       { predecessorId: '', type: 'FS', lagDays: '0' },
     ]);
@@ -62,7 +57,7 @@ describe('the activity form', () => {
 
 describe('the two date limits', () => {
   const sent = (limits: Partial<typeof filled>) =>
-    changeOf(programme, undefined, 'new', { ...filled, ...limits }, []).upsertActivities?.[0];
+    changeOf(programme, 'new', { ...filled, ...limits }, []).upsertActivities?.[0];
   const first = { constraintType: 'startNoEarlierThan', constraintDate: '2027-01-05' };
   const second = { constraint2Type: 'finishNoLaterThan', constraint2Date: '2027-02-01' };
 

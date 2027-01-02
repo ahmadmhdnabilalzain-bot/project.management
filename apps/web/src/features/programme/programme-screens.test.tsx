@@ -9,7 +9,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
-import { fakeProgramme, programme, type FakeProgramme } from '../../test/fake-programme';
+import {
+  fakeProgramme,
+  programme,
+  WEEKLY_PLAN,
+  type FakeProgramme,
+} from '../../test/fake-programme';
 import { renderApp } from '../../test/render-app';
 
 const PATH = `/projects/${TEST_PROJECT.projectId}/programme`;
@@ -58,6 +63,53 @@ describe('the programme screen', () => {
     const dialog = screen.getByRole('dialog', { name: 'Files' });
     expect(within(dialog).getByRole('button', { name: 'Primavera (XER)' })).toBeInTheDocument();
     expect(within(dialog).queryByText('Import a file')).not.toBeInTheDocument();
+  });
+
+  it('names_the_company_that_does_an_activity', async () => {
+    const { sent } = await open({}, [...PLANNER, 'look_ahead:view']);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const company = dialog.getByLabelText('Responsible company');
+    await dialog.findByRole('option', { name: 'Builder LLC' });
+    await userEvent.selectOptions(company, 'Builder LLC');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(changeProgrammeRoute)[0]?.body).toMatchObject({
+        upsertActivities: [{ code: 'A20', responsibleOrgId: WEEKLY_PLAN.contractors[0]?.orgId }],
+      });
+    });
+  });
+
+  it('keeps_a_company_that_is_no_longer_in_the_list', async () => {
+    const built = programme();
+    const gone = '0a000000-0000-4000-8000-00000000dead';
+    const activities = built.activities.map((one) => ({ ...one, responsibleOrgId: gone }));
+    const { sent } = await open({ programme: { ...built, activities } }, [
+      ...PLANNER,
+      'look_ahead:view',
+    ]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await dialog.findByRole('option', { name: 'Builder LLC' });
+    expect(dialog.getByLabelText('Responsible company')).toHaveValue(gone);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(changeProgrammeRoute)[0]?.body).toMatchObject({
+        upsertActivities: [{ responsibleOrgId: gone }],
+      });
+    });
+  });
+
+  it('asks_nobody_who_may_not_add_activities_to_add_one', async () => {
+    await open({ programme: { ...programme(), activities: [], links: [] } }, READER);
+
+    expect(await screen.findByText('No activities yet')).toBeInTheDocument();
+    expect(screen.getByText('There is nothing to show yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/Add an activity/)).not.toBeInTheDocument();
   });
 
   it('starts_the_programme_from_a_date', async () => {

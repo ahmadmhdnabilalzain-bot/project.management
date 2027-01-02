@@ -16,6 +16,7 @@ import { ActivityPicker } from './activity-picker';
 import { ConstraintFields } from './constraint-fields';
 import { useName } from './names';
 import { useChangeProgramme, useProgrammeNodes } from './queries';
+import { useWeeklyPlan } from './weekly-plan-queries';
 
 /** A new activity, or a change to one. Mounted while open, so it starts from the record. */
 export function ActivityDialog({
@@ -34,7 +35,7 @@ export function ActivityDialog({
   const nodes = useProgrammeNodes(user, programme.projectId);
   const save = useChangeProgramme(user, programme.projectId);
   // The version and record this form started from: a change made meanwhile is refused.
-  const [base] = useState(() => ({ version: programme.rowVersion, programme, activity }));
+  const [base] = useState(() => ({ version: programme.rowVersion, programme }));
   const [id] = useState(() => activity?.id ?? crypto.randomUUID());
   const [values, setValues] = useState<Values>(() =>
     valuesOf(activity, { wbsNodeId: '', calendarId: programme.calendars[0]?.id ?? '' }),
@@ -62,7 +63,7 @@ export function ActivityDialog({
     event.preventDefault();
     setChecked(true);
     if (Object.keys(errors).length > 0 || badLags.size > 0) return;
-    send(changeOf(base.programme, base.activity, id, values, predecessors));
+    send(changeOf(base.programme, id, values, predecessors));
   };
 
   return (
@@ -126,6 +127,7 @@ export function ActivityDialog({
           }))}
           {...field('wbsNodeId')}
         />
+        <CompanyField projectId={programme.projectId} {...field('responsibleOrgId')} />
         <Select
           label={t('field.calendar')}
           options={programme.calendars.map((c) => ({ value: c.id, label: c.name }))}
@@ -162,6 +164,46 @@ export function ActivityDialog({
         </details>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * Who does the work, from the companies the weekly plan commits. Somebody who may not read that
+ * list sees no field, and the company the record names goes back unchanged.
+ */
+function CompanyField({
+  projectId,
+  value,
+  onChange,
+}: {
+  readonly projectId: string;
+  readonly value: string;
+  readonly onChange: (event: { target: { value: string } }) => void;
+}) {
+  const { t } = useTranslation('programme');
+  const user = useSignedInUser();
+  const name = useName();
+  const plan = useWeeklyPlan(user, projectId, undefined);
+  if (plan.error) {
+    return (
+      <p className="text-sm text-text-muted" role="status">
+        {t('activity.companiesUnavailable')}
+      </p>
+    );
+  }
+  const companies = plan.data?.contractors ?? [];
+  const isElsewhere = value !== '' && !companies.some((company) => company.orgId === value);
+  return (
+    <Select
+      label={t('field.responsible')}
+      options={[
+        { value: '', label: t('activity.noCompany') },
+        ...companies.map((company) => ({ value: company.orgId, label: name(company) })),
+        ...(isElsewhere ? [{ value, label: t('activity.otherCompany') }] : []),
+      ]}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
