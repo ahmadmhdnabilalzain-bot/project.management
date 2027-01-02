@@ -173,6 +173,7 @@ export class SnagReads {
         from: move.fromStatus as SnagDetail['status'] | null,
         to: move.toStatus as SnagDetail['status'],
         at: move.at.toISOString(),
+        comment: move.comment,
       })),
       openStep,
     };

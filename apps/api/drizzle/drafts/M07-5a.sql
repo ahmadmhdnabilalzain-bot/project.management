@@ -24,7 +24,8 @@ CREATE TABLE "snag_status_history" (
 	"from_status" text,
 	"to_status" text NOT NULL,
 	"at" timestamp with time zone NOT NULL,
-	"by_user" uuid NOT NULL
+	"by_user" uuid NOT NULL,
+	"comment" text
 );
 --> statement-breakpoint
 ALTER TABLE "snag_status_history" ENABLE ROW LEVEL SECURITY;

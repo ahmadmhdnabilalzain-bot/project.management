@@ -133,6 +133,8 @@ export const snagDetailSchema = snagSummarySchema.extend({
       from: z.enum(SNAG_STATUSES).nullable(),
       to: z.enum(SNAG_STATUSES),
       at: instant,
+      /** What the decider of a step wrote, above all why the repair came back; else `null`. */
+      comment: z.string().nullable(),
     }),
   ),
   ownerName: namedSchema,

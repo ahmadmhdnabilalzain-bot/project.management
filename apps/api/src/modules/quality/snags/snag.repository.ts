@@ -98,7 +98,13 @@ export class SnagRepository {
   async addHistory(
     tx: TenantTransaction,
     snag: Pick<SnagRow, 'tenantId' | 'projectId' | 'id'>,
-    move: { from: SnagStatus | null; to: SnagStatus; at: Date; byUser: string },
+    move: {
+      from: SnagStatus | null;
+      to: SnagStatus;
+      at: Date;
+      byUser: string;
+      comment?: string | null;
+    },
   ): Promise<void> {
     await tx.insert(snagStatusHistory).values({
       tenantId: snag.tenantId,
@@ -108,6 +114,7 @@ export class SnagRepository {
       toStatus: move.to,
       at: move.at,
       byUser: move.byUser,
+      comment: move.comment ?? null,
     });
   }
 
