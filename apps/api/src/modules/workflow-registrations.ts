@@ -10,6 +10,10 @@ import type { Database } from '../platform/database/database.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MoneyGuard } from '../platform/money-guard/index.js';
 import {
+  authorityWaiverRegistration,
+  buildAuthorityWaiverWorkflow,
+} from './authority-approvals/register/authority-waiver.registration.js';
+import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
@@ -59,6 +63,7 @@ const registrations = (
   inspectionRegistration(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
+  authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
   eotRegistration(buildEotWorkflow(new AuditWriter(), moneyGuardOf(logger))),
   subcontractVariationRegistration(buildSubcontractVariationWorkflow(new AuditWriter())),

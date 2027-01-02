@@ -64,11 +64,12 @@ export type WorkflowTimerKind = (typeof WORKFLOW_TIMER_KINDS)[number];
  * `WorkflowRegistry`; the API does not start when one of the two is missing.
  */
 export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
+  'submittal',
+  'variation',
   'deviation',
   'eot_claim',
   'subcontract_variation',
-  'submittal',
-  'variation',
   'wir',
   'ncr',
+  'authority_requirement',
 ];

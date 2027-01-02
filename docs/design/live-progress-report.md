@@ -383,7 +383,7 @@ Recipients are resolved with the party model: the party class of the participant
 | `milestone.at_risk`, `milestone.missed` | The main contractor's project manager, the lead and supervision consultant, the PMC, the developer representative | No change |
 | `project.behind` | The developer representative, the PMC, the consultant, the main contractor's project manager | No change |
 
-Delivery uses ADR-0015. This module emits `progress_alert.raised.v1` and `progress_alert.cleared.v1` (§10) and registers the notification types with `commercial: false`. Classes: `watch` maps to `activity`, `at_risk` and `missed` map to `deadline` (in-app locked on, email default on). A startup check fails the build if a notification parameter schema of these types contains an amount, a rate or a contract reference. Alerts also feed the dashboard widgets: "Delays by package or subcontractor" (W33) and the progress widget (W03). Those ids exist in `PARTIES.md` of the party-model PR (#62). Drop the unverified mark here once #62 is on `main`. The dashboards design (PR #76) consumes this module's public reads (§9) and keeps no alert or progress-curve logic of its own.
+Delivery uses ADR-0015. A person is told once per evaluation, however many alerts it opened or made worse: the planner reads `progress_alert_run.recorded.v1`, and the notification shows how many alerts the reader may see. A milestone change judges the milestones only. This module emits `progress_alert.raised.v1` and `progress_alert.cleared.v1` (§10) and registers the notification types with `commercial: false`. Classes: `watch` maps to `activity`, `at_risk` and `missed` map to `deadline` (in-app locked on, email default on). A startup check fails the build if a notification parameter schema of these types contains an amount, a rate or a contract reference. Alerts also feed the dashboard widgets: "Delays by package or subcontractor" (W33) and the progress widget (W03). Those ids exist in `PARTIES.md` of the party-model PR (#62). Drop the unverified mark here once #62 is on `main`. The dashboards design (PR #76) consumes this module's public reads (§9) and keeps no alert or progress-curve logic of its own.
 
 A subcontractor sees its own alerts and the project overall percentage, and never another subcontractor's rows (A2).
 
@@ -791,6 +791,7 @@ Payload keys are camelCase when serialised (ruling R1). The tables below list th
 | `progress_report.frozen.v1` | A period is frozen | `report_id`, `profile_key`, `period`, `snapshot_hash` | Notifications (consultant), approval engine |
 | `progress_report.revised.v1` | A revision is started | `report_id`, `supersedes_report_id` | Notifications (all recipients of the original) |
 | `progress_report.issued.v1` | A document is exported from a certified report | `report_id`, `document_version_id`, `format`, `sha256` | Audit, filing reminders |
+| `progress_alert_run.recorded.v1` | An evaluation opened alerts or made some worse | `run_at`, `late`, `watch` | ADR-0015 planner |
 | `progress_alert.raised.v1`, `progress_alert.cleared.v1` | The evaluator changes an alert | `alert_id`, `rule_key`, `subject_type`, `subject_id`, `severity`, `responsible_org_id` | ADR-0015 planner, dashboards (W03, W33) |
 
 ### 10.3 Consumed events
