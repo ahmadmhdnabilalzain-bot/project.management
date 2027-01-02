@@ -81,18 +81,20 @@ describe('searching the places of an open form', () => {
     expect([many.items.length, many.more]).toEqual([50, true]);
     // Signs of a pattern are letters like any other.
     expect(names(await search(filler, id, '?q=%25'))).toEqual([]);
-    expect(names(await search(filler, id, `?q=f0619&selected=${last}`))).toEqual([
-      floor(619),
-      floor(FLOORS),
-    ]);
+    const withChoice = await search(filler, id, `?q=f0619&selected=${last}`);
+    expect([names(withChoice), withChoice.selected?.nameEn]).toEqual([[floor(619)], floor(FLOORS)]);
+    const noMatch = await search(filler, id, `?q=nothing&selected=${last}`);
+    expect([names(noMatch), noMatch.selected?.id]).toEqual([[], last]);
   });
 
   it('gives_a_person_limited_to_places_only_those', async () => {
-    const { id } = await draft(answers());
+    const { id, places } = await draft(answers());
     await limit(filler, 'all', [place, last]);
     try {
       expect((await search(filler, id)).items.map((one) => one.id)).toEqual([place, last]);
       expect((await search(filler, id, '?q=f0001')).items).toEqual([]);
+      const barred = places.find((one) => one.code === 'F0001')?.id ?? '';
+      expect((await search(filler, id, `?selected=${barred}`)).selected).toBeNull();
       const other = (await read(filler, id)).places;
       expect(other.map((one) => one.id)).toEqual([place]);
     } finally {

@@ -45,9 +45,8 @@ export function PlaceField({ source, value, onChoose, ...shared }: PlaceFieldPro
   const found = isUnreachable ? [] : (search.data?.items ?? []);
   const offered =
     q.trim() === '' || isUnreachable ? byId([...source.places, ...found]) : byId(found);
-  const chosen = [...source.places, ...found, ...(picked ? [picked] : [])].find(
-    (place) => place.id === value,
-  );
+  const known = [search.data?.selected, picked].filter((place) => place != null);
+  const chosen = [...source.places, ...found, ...known].find((place) => place.id === value);
   const places = chosen ? byId([chosen, ...offered]) : offered;
   return (
     <div className="flex flex-col gap-2">

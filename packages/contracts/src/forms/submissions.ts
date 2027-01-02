@@ -129,7 +129,10 @@ export const searchFormPlacesQuerySchema = z.strictObject({
 export type SearchFormPlacesQuery = z.infer<typeof searchFormPlacesQuerySchema>;
 
 export const formPlaceListSchema = z.object({
+  /** The places that match, in tree order. */
   items: z.array(formPlaceSchema),
+  /** The one `selected` names, whether or not it matches; null if none may be chosen. */
+  selected: formPlaceSchema.nullable(),
   /** Others match too: a longer search narrows them. */
   more: z.boolean(),
 });

@@ -43,7 +43,10 @@ async function open(path: string, server: FakeForms = {}) {
 const answering: FakeForms['intercept'] = (route, options) => {
   if (route.operationId !== searchFormPlacesRoute.operationId) return undefined;
   const { q } = options?.query as { q?: string };
-  return Promise.resolve({ status: 200, data: { items: q === 'roof' ? [FAR] : [], more: false } });
+  return Promise.resolve({
+    status: 200,
+    data: { items: q === 'roof' ? [FAR] : [], selected: null, more: false },
+  });
 };
 
 describe('the places of a large site', () => {

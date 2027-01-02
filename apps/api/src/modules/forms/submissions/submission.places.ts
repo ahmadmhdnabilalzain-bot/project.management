@@ -58,7 +58,7 @@ export async function placesOf(
 
 /**
  * The places of the project this person may choose whose code or name holds `q`, in tree order.
- * `selected` is answered as well, so that a choice not saved yet keeps its name.
+ * `selected` is answered apart, so that a choice not saved yet keeps its name.
  */
 export async function searchPlaces(
   tx: TenantTransaction,
@@ -78,7 +78,8 @@ export async function searchPlaces(
   } while (after !== undefined && found.length <= SEARCH_RESULTS);
   const kept = selected === undefined ? [] : await repository.places(tx, row.projectId, [selected]);
   return {
-    items: inTreeOrder([...kept.filter(allowed), ...found.slice(0, SEARCH_RESULTS)]),
+    items: inTreeOrder(found.slice(0, SEARCH_RESULTS)),
+    selected: inTreeOrder(kept.filter(allowed))[0] ?? null,
     more: found.length > SEARCH_RESULTS,
   };
 }
