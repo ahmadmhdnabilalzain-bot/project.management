@@ -27,26 +27,28 @@ export function ReceiveDialog({
   const [quantities, setQuantities] = useState<Readonly<Record<string, string>>>({});
   const [batches, setBatches] = useState<Readonly<Record<string, string>>>({});
   const [noteNo, setNoteNo] = useState(delivery.deliveryNoteNo ?? '');
-  const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
+  const [isTried, setTried] = useState(false);
+
+  const parsed = receiveDeliveryRequestSchema.safeParse({
+    lines: delivery.lines.map((line) => {
+      const batchNo = batches[line.id]?.trim();
+      const quantity = quantities[line.id]?.trim() ?? '';
+      return {
+        lineId: line.id,
+        // An empty field is not a count of zero.
+        receivedQty: quantity === '' ? Number.NaN : Number(quantity),
+        ...(batchNo ? { batchNo } : {}),
+      };
+    }),
+    ...(noteNo.trim() === '' ? {} : { deliveryNoteNo: noteNo.trim() }),
+  });
+  const wrong = new Set(
+    !isTried || parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.')),
+  );
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
-    const parsed = receiveDeliveryRequestSchema.safeParse({
-      lines: delivery.lines.map((line) => {
-        const batchNo = batches[line.id]?.trim();
-        const quantity = quantities[line.id]?.trim() ?? '';
-        return {
-          lineId: line.id,
-          // An empty field is not a count of zero.
-          receivedQty: quantity === '' ? Number.NaN : Number(quantity),
-          ...(batchNo ? { batchNo } : {}),
-        };
-      }),
-      ...(noteNo.trim() === '' ? {} : { deliveryNoteNo: noteNo.trim() }),
-    });
-    setWrong(
-      new Set(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'))),
-    );
+    setTried(true);
     if (parsed.success) onReceive(parsed.data);
   };
 

@@ -35,7 +35,10 @@ export function DeliveryForm({
   const { name, path } = useNames();
   const form = useId();
   const [values, setValues] = useState(() => formValues(initial));
-  const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
+  const [isTried, setTried] = useState(false);
+  const made = requestOf(values);
+  // Marked only after a try to save, and unmarked as soon as the field is right.
+  const wrong = isTried && 'wrong' in made ? made.wrong : new Set<string>();
   const set =
     (field: Exclude<keyof FormValues, 'lines'>) => (event: { target: { value: string } }) => {
       setValues((now) => ({ ...now, [field]: event.target.value }));
@@ -50,8 +53,7 @@ export function DeliveryForm({
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
-    const made = requestOf(values);
-    setWrong('wrong' in made ? made.wrong : new Set());
+    setTried(true);
     if ('body' in made) onSave(made.body);
   };
 
@@ -123,7 +125,6 @@ export function DeliveryForm({
             {...(values.lines.length > 1
               ? {
                   onRemove: () => {
-                    setWrong(new Set());
                     setValues((now) => ({
                       ...now,
                       lines: now.lines.filter((one) => one.key !== line.key),

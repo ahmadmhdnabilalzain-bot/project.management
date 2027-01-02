@@ -53,6 +53,8 @@ describe('the delivery log', () => {
     expect(sent(call, 'createDelivery')).toHaveLength(0);
 
     await user.type(dialog.getByLabelText('Supplier'), 'Gulf Steel');
+    // A mark goes once its field is right, without another try to save.
+    expect(dialog.getByLabelText('Supplier')).not.toHaveAttribute('aria-invalid', 'true');
     await user.selectOptions(dialog.getByLabelText('Work package'), PACKAGE_ID);
     await user.type(dialog.getByLabelText('Expected on'), '2027-03-01');
     await user.type(dialog.getByLabelText('Description'), 'Rebar');
