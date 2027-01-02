@@ -22,6 +22,7 @@ with its fonts out. Pure functions, no network, no database.
 | Id             | What it prints                                                         |
 | -------------- | ---------------------------------------------------------------------- |
 | `transmittal`  | A document transmittal with its list of documents                      |
+| `meeting-minutes` | The issued minutes of a meeting, both languages, as one company reads them |
 | `review-sheet` | The result of one review of a submittal revision, with its comments    |
 
 On the review sheet the sentence under the code comes from the code's fixed meaning, never
