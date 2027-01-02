@@ -20,3 +20,4 @@ export { submittals } from './submittals/submittal.schema.js';
 export { submittalAccess } from './submittals/submittal.access.js';
 export { submittalRouteResource } from './submittals/submittal.resource.js';
 export type { Submittal, SubmittalAccess, SubmittalCaller } from './submittals/submittal.model.js';
+export { findTenderDocuments, type TenderDocument } from './register/tender-documents.js';

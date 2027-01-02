@@ -2,6 +2,7 @@ import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import { SIGNATURE_VERDICTS } from '../signatures/verdict.js';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { typedLine } from '../typed-line.js';
 import { typedTitle } from '../typed-text.js';
@@ -251,6 +252,25 @@ export const submittalFileSchema = z.object({
   copyState: z.enum(SUBMITTAL_COPY_STATES),
   /** Why no copy can be made. Only the company that uploaded the file reads it. */
   copyFailureCode: z.string().nullable(),
+  /** Only for the drawing under review when it was uploaded as a drawing file (DXF). */
+  drawing: z
+    .object({
+      status: z.enum(['preparing', 'ready', 'failed']),
+      /** Why no PDF could be made. Only the company that uploaded the file reads it. */
+      failureCode: z.string().nullable(),
+      /** What could not be drawn as it was. */
+      problems: z.array(z.object({ kind: z.string(), name: z.string(), count: z.int() })),
+      /** A page was fitted to its paper, so it is not to scale. */
+      fitted: z.boolean(),
+      /** When the company compared the PDF with its drawing; needed before it is sent. */
+      confirmedAt: z.string().nullable(),
+      /** The PDF, to read and to draw on. */
+      pdfAttachmentId: z.uuid().nullable(),
+      mayConfirm: z.boolean(),
+      /** Whether the reader may download the CAD file itself. */
+      mayDownloadSource: z.boolean(),
+    })
+    .optional(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -340,16 +360,6 @@ export const submittalListSchema = z.object({
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
-
-/** What a check of the stored evidence says, worst first (signatures design 5.4). */
-export const SIGNATURE_VERDICTS = [
-  'invalid',
-  'revoked',
-  'superseded',
-  'indeterminate',
-  'valid',
-] as const;
-export type SignatureVerdict = (typeof SIGNATURE_VERDICTS)[number];
 
 /**
  * One signature on a submittal as another company may read it: who, in which role, for which
@@ -474,6 +484,19 @@ export const setSubmittalFileRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The draft with the file named', schema: submittalDetailSchema },
+    ...fileFailures,
+  },
+});
+
+export const confirmSubmittalDrawingRoute = defineRoute({
+  operationId: 'confirmSubmittalDrawing',
+  method: 'put',
+  path: `${FILE}/comparison`,
+  summary:
+    'Say that the PDF made of a drawing file was compared with it. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft with the comparison noted', schema: submittalDetailSchema },
     ...fileFailures,
   },
 });

@@ -51,7 +51,7 @@ const WORKER: Environment = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:not-read-here',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   ...TEST_SCAN_STORAGE,
-  MODULES_DISABLED: 'quality,document-control,samples',
+  MODULES_DISABLED: 'quality,document-control,samples,tendering',
 };
 
 const SWEEPER: Environment = {
