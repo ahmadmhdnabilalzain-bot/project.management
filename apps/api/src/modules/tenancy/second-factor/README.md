@@ -10,6 +10,7 @@ needs the second factor, they set it up again.
 | Ask, and read how it ended | `second-factor-reset.controller.ts` |
 | Who may ask for whom | `second-factor-reset.service.ts` |
 | Do it at the provider | `second-factor-reset.consumer.ts`, `keycloak-factor-admin.ts` |
+| Tell the person | `second-factor-reset.notifications.ts` |
 | The request's row and its state | table `second_factor_reset` |
 
 Rules: the administrator proves their own second factor within the last five minutes; nobody resets

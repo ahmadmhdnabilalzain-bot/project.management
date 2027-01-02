@@ -1,13 +1,17 @@
-import { secondFactorResetRequestedV1 } from '@pm/contracts';
+import { secondFactorRemovedV1, secondFactorResetRequestedV1 } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { EffectFailure } from '../../../platform/events/consumers/effect-failure.js';
 import type { ConsumedEvent } from '../../../platform/events/consumers/handler.js';
-import { createTableJobStore } from '../../../platform/events/consumers/leased-job-store.js';
+import {
+  createTableJobStore,
+  type LeasedJobStore,
+} from '../../../platform/events/consumers/leased-job-store.js';
 import {
   defineOutsideEffectConsumer,
   type OutsideEffectConsumerDefinition,
 } from '../../../platform/events/consumers/outside-effect.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import { MAX_DELIVERY_ATTEMPTS } from '../../../platform/events/consumers/retry-policy.js';
 import type { DeferredFactorAdmin, FactorAdmin } from './factor-admin.js';
 import { SecondFactorResetRepository } from './second-factor-reset.repository.js';
@@ -22,6 +26,7 @@ const PROVIDER_DEADLINE_MS = TIMEOUT_MS - 5_000;
 export interface SecondFactorResetDependencies {
   readonly admin: Pick<DeferredFactorAdmin, 'current'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   /** How long the provider is waited for; only a test sets it. */
   readonly providerDeadlineMs?: number;
 }
@@ -33,15 +38,20 @@ interface Input {
   readonly subject: string | null;
 }
 
-const permanent = (code: string) => new EffectFailure(code, { retryable: false });
+const permanent = (failure: EffectFailure) =>
+  new EffectFailure(failure.code, {
+    retryable: false,
+    ...(failure.detail === undefined ? {} : { detail: failure.detail }),
+  });
+const refusedBeforeStarting = (code: string) => new EffectFailure(code, { retryable: false });
 
 async function reset(
   { admin, subject, attempt }: Input,
   signal: AbortSignal,
   deadlineMs: number,
 ): Promise<null> {
-  if (admin === null) throw permanent('RESET_NOT_CONFIGURED');
-  if (subject === null) throw permanent('RESET_PERSON_UNKNOWN');
+  if (admin === null) throw refusedBeforeStarting('RESET_NOT_CONFIGURED');
+  if (subject === null) throw refusedBeforeStarting('RESET_PERSON_UNKNOWN');
   try {
     await admin.resetSecondFactor(
       subject,
@@ -51,12 +61,68 @@ async function reset(
   } catch (error) {
     // No delivery follows the last one: the row must not be left waiting for ever.
     if (attempt < MAX_DELIVERY_ATTEMPTS || !(error instanceof EffectFailure)) throw error;
-    throw permanent(error.code);
+    throw permanent(error);
   }
 }
 
 const resetIdOf = (event: ConsumedEvent) =>
   secondFactorResetRequestedV1.payload.parse(event.payload).reset_id;
+
+/** The person is told, whoever asked: a factor that went away unnoticed is a way in. */
+async function announceRemoval(
+  { outbox }: SecondFactorResetDependencies,
+  tx: TenantTransaction,
+  resetId: string,
+): Promise<void> {
+  await outbox.emit(tx, secondFactorRemovedV1, {
+    aggregateId: resetId,
+    aggregateVersion: 2,
+    actor: { type: 'system' },
+    payload: { reset_id: resetId },
+  });
+}
+
+/**
+ * The job table, which also keeps what a failed reset had already done. A reset that ends as
+ * failed is audited here: `record` runs only for one that succeeded.
+ */
+function resetJobs(
+  deps: SecondFactorResetDependencies,
+  repository: SecondFactorResetRepository,
+): LeasedJobStore {
+  const table = createTableJobStore(secondFactorResets);
+  return {
+    claim: (tx, lease) => table.claim(tx, lease),
+    async finish(tx, lease, end) {
+      const isHeld = await table.finish(tx, lease, end);
+      if (!isHeld || end.status === 'succeeded') return isHeld;
+      if (end.detail?.some(({ kind }) => kind === 'factor_removed') === true) {
+        await repository.markFactorRemoved(tx, lease.jobId);
+      }
+      if (end.status !== 'failed') return isHeld;
+      const row = await repository.find(tx, lease.jobId);
+      if (row === undefined) return isHeld;
+      await deps.audit.record(tx, {
+        actorType: 'system',
+        actorId: null,
+        // The log keeps a hash of the details, so what matters most is in the action.
+        action: row.factorRemoved
+          ? 'auth.second_factor_reset.failed_after_removal'
+          : 'auth.second_factor_reset.failed',
+        recordType: 'membership',
+        recordId: row.membershipId,
+        after: {
+          resetId: lease.jobId,
+          requestedBy: row.requestedBy,
+          userId: row.userId,
+          failureCode: end.code,
+        },
+      });
+      if (row.factorRemoved) await announceRemoval(deps, tx, lease.jobId);
+      return isHeld;
+    },
+  };
+}
 
 /** Does at the identity provider what an administrator asked for. */
 export function secondFactorResetConsumer(
@@ -83,7 +149,7 @@ export function secondFactorResetConsumer(
     maxAttempts: MAX_DELIVERY_ATTEMPTS,
     runAs: { systemCapability: SECOND_FACTOR_RESET_CONSUMER },
     concurrency: 1,
-    jobs: createTableJobStore(secondFactorResets),
+    jobs: resetJobs(deps, repository),
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
@@ -93,6 +159,7 @@ export function secondFactorResetConsumer(
     record: async ({ tx, jobId }) => {
       const row = await repository.find(tx, jobId);
       if (row === undefined) return;
+      await repository.markFactorRemoved(tx, jobId);
       await repository.complete(tx, jobId);
       await deps.audit.record(tx, {
         actorType: 'system',
@@ -102,6 +169,7 @@ export function secondFactorResetConsumer(
         recordId: row.membershipId,
         after: { resetId: jobId, requestedBy: row.requestedBy, userId: row.userId },
       });
+      await announceRemoval(deps, tx, jobId);
     },
   });
 }

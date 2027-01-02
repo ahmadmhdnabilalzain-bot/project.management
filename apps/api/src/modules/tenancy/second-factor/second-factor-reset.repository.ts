@@ -1,4 +1,5 @@
 import { desc, eq, sql } from 'drizzle-orm';
+import { memberships } from '../../../platform/database/schema/memberships.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { secondFactorResets } from './second-factor-reset.schema.js';
 
@@ -54,6 +55,26 @@ export class SecondFactorResetRepository {
       .where(eq(secondFactorResets.id, id))
       .returning({ attempts: secondFactorResets.attempts });
     return row?.attempts ?? 1;
+  }
+
+  async markFactorRemoved(tx: TenantTransaction, id: string): Promise<void> {
+    await tx
+      .update(secondFactorResets)
+      .set({ factorRemoved: true })
+      .where(eq(secondFactorResets.id, id));
+  }
+
+  /** The person, and the company through which their reset was asked for. */
+  async subjectOf(
+    tx: TenantTransaction,
+    id: string,
+  ): Promise<{ userId: string; organisationId: string } | undefined> {
+    const [row] = await tx
+      .select({ userId: secondFactorResets.userId, organisationId: memberships.organisationId })
+      .from(secondFactorResets)
+      .innerJoin(memberships, eq(memberships.id, secondFactorResets.membershipId))
+      .where(eq(secondFactorResets.id, id));
+    return row;
   }
 
   async complete(tx: TenantTransaction, id: string): Promise<void> {

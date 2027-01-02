@@ -91,6 +91,7 @@ export class SecondFactorResetService {
       return {
         resetId: row.id,
         status: row.status,
+        factorRemoved: row.factorRemoved,
         requestedAt: row.requestedAt.toISOString(),
         completedAt: row.completedAt?.toISOString() ?? null,
         failureCode: row.status === 'failed' ? row.failureCode : null,

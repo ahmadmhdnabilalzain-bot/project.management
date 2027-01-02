@@ -256,6 +256,7 @@
     "waiting": "The reset is being made.",
     "done": "Last reset on {{date}}. They set it up again the next time the second factor is asked for.",
     "statusUnread": "How the reset went could not be read",
+    "partlyDone": "The reset of {{date}} removed the factor but did not finish: their sessions may still be open. Reset again, or tell whoever runs the installation ({{code}}).",
     "notDone": "The reset of {{date}} did not happen. Try again, or tell whoever runs the installation ({{code}})."
   }
 }

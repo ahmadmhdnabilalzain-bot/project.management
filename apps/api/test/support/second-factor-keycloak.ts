@@ -269,6 +269,9 @@ export async function startClientRealm() {
       if (id === undefined) throw new Error('The provider named no new user');
       return { id, username, password };
     },
+    async person(userId: string): Promise<{ email?: string; firstName?: string }> {
+      return (await (await admin('GET', `/users/${userId}`)).json()) as { email?: string };
+    },
     async credentialTypes(userId: string): Promise<string[]> {
       const response = await admin('GET', `/users/${userId}/credentials`);
       return ((await response.json()) as { type: string }[]).map(({ type }) => type).sort();

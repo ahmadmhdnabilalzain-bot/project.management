@@ -15,6 +15,7 @@ CREATE TABLE "second_factor_reset" (
 	"user_id" uuid NOT NULL,
 	"requested_by" uuid NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
+	"factor_removed" boolean DEFAULT false NOT NULL,
 	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"completed_at" timestamp with time zone,
 	CONSTRAINT "second_factor_reset_status_valid" CHECK ("second_factor_reset"."status" in ('queued', 'running', 'succeeded', 'failed')),
@@ -29,7 +30,7 @@ ALTER TABLE "second_factor_reset" ADD CONSTRAINT "second_factor_reset_requested_
 CREATE UNIQUE INDEX "second_factor_reset_open_uq" ON "second_factor_reset" USING btree ("tenant_id","user_id") WHERE "second_factor_reset"."status" in ('queued', 'running');--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "second_factor_reset" AS PERMISSIVE FOR ALL TO public USING ("second_factor_reset"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("second_factor_reset"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 GRANT SELECT, INSERT ON "second_factor_reset" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("status", "lease_token", "lease_until", "expired_leases", "failure_code", "attempts", "completed_at") ON "second_factor_reset" TO "pm_app";--> statement-breakpoint
+GRANT UPDATE ("status", "lease_token", "lease_until", "expired_leases", "failure_code", "attempts", "factor_removed", "completed_at") ON "second_factor_reset" TO "pm_app";--> statement-breakpoint
 GRANT SELECT ("id", "tenant_id", "identity_id", "deleted_at") ON "users" TO "pm_identity";--> statement-breakpoint
 CREATE FUNCTION "second_factor_reset_subject"(p_user_id uuid, p_issuer text)
 RETURNS text

@@ -66,6 +66,8 @@ const SECOND_FACTOR_SETTINGS = [
   'supportedLocales',
   'loginTheme',
   'clientScopeMappings',
+  // Who may change a person's address, which notices about their sign-in go to.
+  'components',
 ] as const;
 
 /** What a realm allows the client that resets factors, apart from its key. */

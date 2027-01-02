@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   integer,
@@ -27,6 +28,8 @@ export const secondFactorResets = pgTable(
     requestedBy: uuid('requested_by').notNull(),
     /** Deliveries so far: after the last one the row ends as failed, never left waiting. */
     attempts: integer('attempts').notNull().default(0),
+    /** The provider no longer holds the factor, whether or not the reset then succeeded. */
+    factorRemoved: boolean('factor_removed').notNull().default(false),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp('completed_at', { withTimezone: true }),
   },

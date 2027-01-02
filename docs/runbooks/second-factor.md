@@ -16,6 +16,10 @@ for a few minutes) and they set it up again the next time it is asked for. The r
 
 - Check who is asking, by a way you trust, before you reset: whoever signs in next with that
   person's password sets up the new factor.
+- The person is told in the app that their factor was reset. A reset that failed part way is marked
+  so: reset again.
+- A person cannot change their own e-mail address at the sign-in: ask whoever runs the
+  installation.
 - You cannot reset your own. Another administrator does it.
 - A person who belongs to two companies, or holds a host role, is reset by the host's
   administrator.
@@ -52,8 +56,9 @@ A realm that already exists does not change by importing again. Copy from the fi
    (`authenticatorConfig`: `pm level 1`, `pm level 2`, `pm no factor yet`).
 2. Under *Authentication*, **bind `pm browser` as the browser flow**. Without this the flow is there
    and nobody is ever asked.
-3. The required actions, the one-time password policy and the brute force settings.
-4. The client `pm-identity-admin`, and the role `manage-users` of `realm-management` in **both**
+3. The user profile (`components`), so that only an administrator changes a person's address.
+4. The required actions, the one-time password policy and the brute force settings.
+5. The client `pm-identity-admin`, and the role `manage-users` of `realm-management` in **both**
    places: on its service account, and in its scope mappings (the client has "full scope" off).
    With either missing, every reset ends as `RESET_PROVIDER_REFUSED`.
 

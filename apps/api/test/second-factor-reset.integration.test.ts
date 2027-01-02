@@ -1,12 +1,22 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { HttpStatus } from '@nestjs/common';
-import { secondFactorResetRequestedV1 } from '@pm/contracts';
+import { secondFactorRemovedV1, secondFactorResetRequestedV1 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
+import { createRecordDescribers } from '../src/modules/platform/notifications/domain/record-describers.js';
+import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
+import { FACTOR_REMOVED_DETAIL } from '../src/modules/tenancy/second-factor/keycloak-factor-admin.js';
+import {
+  describeSecondFactorResets,
+  SECOND_FACTOR_RESET_RECORD,
+  secondFactorRemovedNotification,
+} from '../src/modules/tenancy/second-factor/second-factor-reset.notifications.js';
 import { deferredFactorAdmin } from '../src/modules/tenancy/second-factor/factor-admin.js';
 import { secondFactorResetConsumer } from '../src/modules/tenancy/second-factor/second-factor-reset.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import type { Database } from '../src/platform/database/database.js';
+import { Outbox } from '../src/platform/events/outbox.js';
 import { EffectFailure } from '../src/platform/events/consumers/effect-failure.js';
 import { MAX_DELIVERY_ATTEMPTS } from '../src/platform/events/consumers/retry-policy.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -21,6 +31,7 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { switchesWithOff } from './support/module-switches.js';
 import { type Person, seatsOn } from './support/seats.js';
 
 /**
@@ -41,6 +52,7 @@ const OTHER_PROJECT = randomUUID();
 const POOL_SIZE = 6;
 const ROOT_KEY_BYTES = 32;
 const SHORT_DEADLINE_MS = 50;
+const OLDER_THAN_STEP_UP_MS = 301_000;
 const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
 
@@ -128,6 +140,7 @@ async function deliver(
   const consumer = secondFactorResetConsumer({
     admin: holder,
     audit: new AuditWriter(),
+    outbox: new Outbox(),
     ...(providerDeadlineMs === undefined ? {} : { providerDeadlineMs }),
   });
   const [event] = await rows(
@@ -153,6 +166,57 @@ async function deliver(
     consumer,
     envelope,
   );
+}
+
+/** Plans the notice of a removal as the worker does, and says who it was written for. */
+async function toldAbout(resetId: string): Promise<Record<string, unknown>[]> {
+  const [event] = await rows(
+    `select id, payload from outbox_event where event_type = $1 and aggregate_id = $2`,
+    [secondFactorRemovedV1.type, resetId],
+  );
+  if (event === undefined) throw new Error('The reset announced no removal.');
+  const consumer = notificationPlanner({
+    types: createNotificationTypeRegistry([secondFactorRemovedNotification]),
+    describers: createRecordDescribers(
+      [SECOND_FACTOR_RESET_RECORD],
+      [[SECOND_FACTOR_RESET_RECORD, describeSecondFactorResets(database)]],
+    ),
+    switches: switchesWithOff(),
+    logger: recordingLogger(),
+  });
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventId: String(event['id']),
+    eventType: secondFactorRemovedV1.type,
+    tenantId: TENANT,
+    aggregateType: 'second_factor_reset',
+    aggregateId: resetId,
+    payload: event['payload'] as Record<string, unknown>,
+  });
+  await runConsumerDelivery(
+    {
+      database,
+      keys: keys.verifyOnly(),
+      clock: { now: () => new Date() },
+      logger: recordingLogger(),
+    },
+    consumer,
+    envelope,
+  );
+  return rows(
+    `select recipient_user_id as user_id from notification where record_id = $1 and record_type = $2`,
+    [resetId, SECOND_FACTOR_RESET_RECORD],
+  );
+}
+
+/** The audit entries of a reset that failed, found by the membership the reset was asked for. */
+async function failureActions(resetId: string): Promise<string[]> {
+  const found = await rows(
+    `select a.action from audit_event a
+       join second_factor_reset r on r.membership_id = a.record_id
+      where r.id = $1 and a.action like 'auth.second_factor_reset.failed%'`,
+    [resetId],
+  );
+  return found.map((row) => String(row['action']));
 }
 
 async function requested(target: Person): Promise<{ url: string; resetId: string }> {
@@ -256,6 +320,19 @@ describe('asking for a reset', () => {
     expect((await look(admin, first.url)).json()).toMatchObject({
       reset: { resetId: first.resetId, status: 'queued', completedAt: null, failureCode: null },
     });
+  });
+
+  it('is refused once their own second factor is older than five minutes', async () => {
+    const url = await path((await colleague()).organisationId, (await colleague()).userId);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + OLDER_THAN_STEP_UP_MS });
+    try {
+      const response = await ask(admin, url);
+
+      expect(response.statusCode, response.body).toBe(HttpStatus.UNAUTHORIZED);
+      expect(response.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is never for oneself', async () => {
@@ -420,6 +497,83 @@ describe('the worker', () => {
     expect((await look(admin, url)).json()).toMatchObject({
       reset: { status: 'failed', failureCode: 'RESET_PROVIDER_UNAVAILABLE' },
     });
+    expect(await failureActions(resetId)).toEqual(['auth.second_factor_reset.failed']);
+  });
+
+  it('audits a reset that failed after the factor was gone, and tells the person', async () => {
+    const target = await colleague();
+    const { url, resetId } = await requested(target);
+    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
+      resetId,
+      MAX_DELIVERY_ATTEMPTS - 1,
+    ]);
+    const signOutFails = () =>
+      Promise.reject(
+        new EffectFailure('RESET_PROVIDER_UNAVAILABLE', {
+          retryable: true,
+          detail: FACTOR_REMOVED_DETAIL,
+        }),
+      );
+
+    await expect(deliver(resetId, signOutFails)).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', factorRemoved: true },
+    });
+    expect(await failureActions(resetId)).toEqual([
+      'auth.second_factor_reset.failed_after_removal',
+    ]);
+    expect(await toldAbout(resetId)).toEqual([{ user_id: target.userId }]);
+  });
+
+  it('remembers a removal from an earlier try when the last one fails before reaching it', async () => {
+    const { url, resetId } = await requested(await colleague());
+    const failing = (detail?: typeof FACTOR_REMOVED_DETAIL) => () =>
+      Promise.reject(
+        new EffectFailure('RESET_PROVIDER_UNAVAILABLE', {
+          retryable: true,
+          ...(detail === undefined ? {} : { detail }),
+        }),
+      );
+    await expect(deliver(resetId, failing(FACTOR_REMOVED_DETAIL))).rejects.toThrow();
+    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
+      resetId,
+      MAX_DELIVERY_ATTEMPTS - 1,
+    ]);
+    await expect(deliver(resetId, failing())).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', factorRemoved: true },
+    });
+  });
+
+  it('tells the person in the app when their factor was reset, and nobody else', async () => {
+    const target = await colleague();
+    const { resetId } = await requested(target);
+
+    await deliver(resetId, () => Promise.resolve());
+
+    expect(await toldAbout(resetId)).toEqual([{ user_id: target.userId }]);
+  });
+
+  it('shows a reset only to the person it was about', async () => {
+    const target = await colleague();
+    const { resetId } = await requested(target);
+    const seenBy = async (userId: string) => {
+      const viewer = {
+        tenantId: TENANT,
+        userId,
+        organisationId: target.organisationId,
+        locale: 'en' as const,
+      };
+      const seen = await describeSecondFactorResets(database)(viewer, [
+        { type: SECOND_FACTOR_RESET_RECORD, id: resetId },
+      ]);
+      return [...seen.keys()];
+    };
+
+    expect(await seenBy(target.userId)).toEqual([resetId]);
+    expect(await seenBy(admin.person.userId)).toEqual([]);
   });
 
   it('fails, and says why, when it was given no client for the provider', async () => {

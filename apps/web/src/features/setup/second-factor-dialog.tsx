@@ -11,11 +11,9 @@ function LastReset({ reset }: { readonly reset: SecondFactorReset }) {
   const format = useFormatters();
   if (isWaiting(reset)) return <p>{t('secondFactor.waiting')}</p>;
   const date = format.date(new Date(reset.completedAt ?? reset.requestedAt));
-  return reset.status === 'succeeded' ? (
-    <p>{t('secondFactor.done', { date })}</p>
-  ) : (
-    <p>{t('secondFactor.notDone', { date, code: reset.failureCode })}</p>
-  );
+  if (reset.status === 'succeeded') return <p>{t('secondFactor.done', { date })}</p>;
+  const key = reset.factorRemoved ? 'secondFactor.partlyDone' : 'secondFactor.notDone';
+  return <p>{t(key, { date, code: reset.failureCode })}</p>;
 }
 
 /** For somebody who lost their phone and recovery codes: says what it does, then how it went. */

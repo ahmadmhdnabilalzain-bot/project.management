@@ -66,7 +66,7 @@ interface Visit {
 /** Sends the browser to the provider as the app does: plainly, or asking for a level. */
 async function visit(
   browser: ProviderBrowser,
-  options: { level?: 'pm-mfa' | 'pm-password'; locale?: string } = {},
+  options: { level?: 'pm-mfa' | 'pm-password'; locale?: string; action?: string } = {},
 ) {
   const verifier = randomBytes(VERIFIER_BYTES).toString('base64url');
   const url = new URL(
@@ -79,6 +79,7 @@ async function visit(
     }),
   );
   if (options.locale !== undefined) url.searchParams.set('ui_locales', options.locale);
+  if (options.action !== undefined) url.searchParams.set('kc_action', options.action);
 
   const ending = (page: ProviderPage): Visit => ({
     page,
@@ -196,6 +197,23 @@ describe('the second factor at the sign-in', () => {
     const reused = await again.login.submit(again.asked.page, { otp: next });
     expect(reused.page.code).toBeNull();
     expect(reused.page.formId).toBe('kc-otp-login-form');
+  });
+
+  it('does not let a person change the address that notices go to', async () => {
+    const user = await provider().addUser('address');
+    const browser = provider().browser();
+    const login = await visit(browser, { action: 'UPDATE_PROFILE' });
+    const profile = await login.submit(login.page, password(user));
+    expect(profile.page.has('firstName')).toBe(true);
+
+    const answer = await login.submit(profile.page, {
+      email: 'attacker@example.test',
+      firstName: 'Changed',
+      lastName: 'Person',
+    });
+
+    expect(answer.page.code).toBeNull();
+    expect(await provider().person(user.id)).toMatchObject({ email: 'address@example.test' });
   });
 
   it('takes a recovery code in place of the authenticator, once', async () => {
