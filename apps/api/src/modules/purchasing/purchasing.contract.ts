@@ -341,6 +341,13 @@ export const supplierRoutes = {
     'Suspend a supplier',
     supplierSchema,
   ),
+  end: commandRoute(
+    SUPPLIERS_PATH,
+    'end',
+    'Supplier',
+    'End a supplier for good: it is approved and ordered from no more',
+    supplierSchema,
+  ),
 };
 
 /** Every route of purchasing, for the published API description. */

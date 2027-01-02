@@ -393,6 +393,71 @@ describe('from a requisition to an issued order', () => {
     );
   });
 
+  it('lets a suspension be lifted by neither the proposer nor the one who suspended', async () => {
+    const both = await seatsOn(run, TENANT).colleague(PROJECT, who.officer, 'procurement_officer');
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'project_manager', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [both.userId],
+    );
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+    );
+    let party = await supplier();
+    const url = `${SUPPLIERS}/${party.id}`;
+    party = await move<Supplier>(both, url, 'suspend', party);
+    // A later write by somebody else does not hand the suspension over.
+    party = await move<Supplier>(who.officer, url, 'suspend', party);
+    const lift = (person: Person) =>
+      call(person, 'POST', `${url}/approve`, {
+        body: { status: 'approved' },
+        version: party.rowVersion,
+      });
+    await refused(lift(both), 422, 'PURCHASE_SECOND_PERSON_REQUIRED');
+    expect(await ok<Supplier>(lift(who.manager))).toMatchObject({ status: 'approved' });
+  });
+
+  it('keeps an ended supplier ended, and issues nothing to it', async () => {
+    const requisition = await approvedRequisition();
+    let party = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    const order = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, order, 'submit', draft);
+    const approved = await move<OrderDetail>(who.manager, order, 'approve', pending);
+    const url = `${SUPPLIERS}/${party.id}`;
+    party = await move<Supplier>(who.officer, url, 'end', party);
+    expect(party.status).toBe('ended');
+    const version = party.rowVersion;
+
+    await refused(
+      call(who.officer, 'POST', `${order}/issue`, { version: approved.rowVersion }),
+      422,
+      'PURCHASE_SUPPLIER_NOT_ALLOWED',
+    );
+    await refused(
+      call(who.manager, 'POST', `${url}/approve`, { body: { status: 'approved' }, version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    await refused(
+      call(who.officer, 'PATCH', url, { body: { taxNumber: '1' }, version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    await refused(
+      call(who.officer, 'POST', `${url}/suspend`, { version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    // Another company does not even learn that it exists.
+    const theirs = await call(who.rival, 'POST', `${url}/end`, { version });
+    expect(theirs.statusCode, theirs.body).toBe(404);
+  });
+
   it('keeps who a supplier is once an order has left draft', async () => {
     const requisition = await approvedRequisition();
     const party = await supplier();

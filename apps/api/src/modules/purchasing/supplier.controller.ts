@@ -117,4 +117,22 @@ export class SupplierController {
       this.service.setStanding(tx, buyer, at, 'suspended'),
     );
   }
+
+  @Route(routes.end)
+  @RequirePermission('vendor:suspend', purchasingResource)
+  end(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(noBodySchema)) _body: unknown,
+  ): Promise<Supplier> {
+    const buyer = buyerOf(request, projectId);
+    const at = { id, expected: parseIfMatch(ifMatch) };
+    const command = { route: routes.end, pathParams: { recordId: id }, status: 200 as const };
+    return this.gateway.once(buyer, request, reply, command, (tx) =>
+      this.service.setStanding(tx, buyer, at, 'ended'),
+    );
+  }
 }

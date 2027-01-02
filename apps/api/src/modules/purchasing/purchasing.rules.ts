@@ -58,7 +58,7 @@ export function supplierRefusal(
   condition: string | null,
   today: string,
 ): SupplierRefusal | null {
-  if (supplier.status === 'proposed') return 'not_approved';
+  if (supplier.status === 'proposed' || supplier.status === 'ended') return 'not_approved';
   if (supplier.status === 'suspended') return 'suspended';
   if (supplier.licenceExpiresOn !== null && supplier.licenceExpiresOn < today) {
     return 'licence_expired';

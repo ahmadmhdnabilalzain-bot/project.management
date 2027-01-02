@@ -6,7 +6,13 @@ export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
 export const ORDER_STATUSES = ['draft', 'pending', 'approved', 'issued', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const SUPPLIER_STATUSES = ['proposed', 'approved', 'conditional', 'suspended'] as const;
+export const SUPPLIER_STATUSES = [
+  'proposed',
+  'approved',
+  'conditional',
+  'suspended',
+  'ended',
+] as const;
 export type SupplierStatus = (typeof SUPPLIER_STATUSES)[number];
 
 /** What stands between an order line and issue (PU-9). */

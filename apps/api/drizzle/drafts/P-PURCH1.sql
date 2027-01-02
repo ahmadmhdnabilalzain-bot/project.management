@@ -112,9 +112,10 @@ CREATE TABLE "purchase_supplier" (
 	"licence_expires_on" date,
 	"tax_number" text,
 	"status" text DEFAULT 'proposed' NOT NULL,
+	"suspended_by" uuid,
 	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	CONSTRAINT "purchase_supplier_owner_uq" UNIQUE("tenant_id","project_id","owner_org_id","id"),
-	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('proposed', 'approved', 'conditional', 'suspended')),
+	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('proposed', 'approved', 'conditional', 'suspended', 'ended')),
 	CONSTRAINT "purchase_supplier_name_valid" CHECK (length(btrim("purchase_supplier"."name")) between 1 and 200)
 );
 --> statement-breakpoint
@@ -216,7 +217,8 @@ CREATE TRIGGER "purchase_order_guard" BEFORE INSERT OR UPDATE ON "purchase_order
     'draft>cancelled', 'pending>cancelled', 'approved>cancelled', 'issued>cancelled');
 --> statement-breakpoint
 -- A supplier is approved by a second person, so what was approved cannot be changed quietly: new
--- details ask for a new approval, and who the supplier is stays once an order has left draft.
+-- details ask for a new approval, and who the supplier is stays once an order has left draft. A
+-- suspension is lifted by neither its proposer nor the person who suspended, and `ended` is final.
 CREATE FUNCTION pm_purchase_supplier_guard() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -228,9 +230,19 @@ BEGIN
         USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_step_allowed';
     END IF;
     NEW.authored_by := ARRAY[NEW.updated_by];
+    NEW.suspended_by := NULL;
     RETURN NEW;
   END IF;
+  IF OLD.status = 'ended' THEN
+    RAISE EXCEPTION 'an ended supplier stays ended'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_step_allowed';
+  END IF;
   NEW.authored_by := OLD.authored_by;
+  -- Who suspended is kept from the step into the suspension, whoever writes afterwards.
+  NEW.suspended_by := CASE
+    WHEN NEW.status = 'suspended' AND OLD.status <> 'suspended' THEN NEW.updated_by
+    ELSE OLD.suspended_by
+  END;
   identity_changed := (NEW.name, NEW.trade_licence_number, NEW.tax_number)
     IS DISTINCT FROM (OLD.name, OLD.trade_licence_number, OLD.tax_number);
   IF identity_changed AND EXISTS (
@@ -251,6 +263,11 @@ BEGIN
   IF NEW.status IN ('approved', 'conditional') AND NEW.status <> OLD.status
      AND NEW.updated_by = ANY (NEW.authored_by) THEN
     RAISE EXCEPTION 'a supplier is approved by a second person'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_supplier_second_person';
+  END IF;
+  IF OLD.status = 'suspended' AND NEW.status IN ('approved', 'conditional')
+     AND NEW.updated_by = OLD.suspended_by THEN
+    RAISE EXCEPTION 'a suspension is lifted by another person than the one who suspended'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_supplier_second_person';
   END IF;
   RETURN NEW;
