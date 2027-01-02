@@ -519,7 +519,7 @@ export const dsrHindrances = pgTable(
     // `is not distinct from`: an unnamed neutral cause must fail, and a null comparison would pass.
     check(
       'dsr_hindrances_weather',
-      sql`${table.category} <> 'weather' or (${table.weatherEvent} is not null and ${table.hoursLost} is not null and ${table.neutralCause} is not distinct from 'weather')`,
+      sql`${table.category} <> 'weather' or (${table.weatherEvent} is not null and ${table.hoursLost} is not null and ${table.neutralCause} is not null and ${table.neutralCause} = 'weather')`,
     ),
     tenantProjectScope(table.tenantId, table.projectId),
     pgPolicy('dsr_hindrances_own_insert', {
