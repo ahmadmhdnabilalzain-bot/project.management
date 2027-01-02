@@ -177,6 +177,17 @@ export const PRODUCT_MODULES = {
     resources: ['ipc'],
     recordTypes: ['payment_claim'],
   },
+  programme: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'progress',
+        because: 'it uses the schedule rights and feeds the baseline kept there (design programme)',
+      },
+    ],
+    resources: [],
+    recordTypes: ['programme'],
+  },
   progress: {
     kind: 'switchable',
     requires: [],
