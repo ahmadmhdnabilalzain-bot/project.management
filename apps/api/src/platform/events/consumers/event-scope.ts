@@ -43,10 +43,14 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
+  'ncr.issued.v1': 'WSH',
+  'ncr.closed.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
   // A conversation's rows are read by its members only: ids only.
   'chat.message_posted.v1': 'MBR',
+  // A variation of the register moved: an id and a status, never an amount.
+  'variation.changed.v1': 'WSH',
   // Meetings are reached by record grants.
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
@@ -64,6 +68,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',
+  // Private to the company of the person who asked: the job acts as it.
+  'document.export_requested.v1': 'PRV',
   // Private to the company that sends: the job acts as it.
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
