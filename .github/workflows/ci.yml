@@ -414,7 +414,8 @@ jobs:
         run: ${{ matrix.command }}
       # A client's copy runs these tests with its own name and switched-off modules (L-059).
       - name: The configuration and module tests pass in a client's copy too
-        if: matrix.part == 'api 1 of 3'
+        # The first API shard, however many there are: a condition on the count is skipped silently.
+        if: startsWith(matrix.part, 'api 1 of ')
         run: scripts/ci/test_as_client_copy.sh
 
   test:
