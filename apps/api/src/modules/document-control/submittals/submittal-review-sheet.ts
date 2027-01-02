@@ -35,6 +35,7 @@ import {
   REVIEW_STEPS,
 } from './domain/review-chain.js';
 import { hasHseReview } from './domain/review-chain.js';
+import { sendsBack } from './domain/resubmission-due.js';
 import { asSigned, type Paper, papersOf } from './domain/review-papers.js';
 import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
@@ -176,6 +177,10 @@ function documentsOf(
   ];
 }
 
+/** Only a paper that sends the submittal back names the date to send it again by. */
+const datedAgain = (prints: SubmittalOutcome, date: string | undefined) =>
+  date === undefined || !sendsBack(prints) ? {} : { resubmitBy: date };
+
 export class SubmittalReviewSheets implements ReviewSheetRequests {
   constructor(
     private readonly outbox: Outbox,
@@ -243,7 +248,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       reviewerName: (await personName(tx, decision.actorId)) ?? position,
       reviewerPosition: position,
     };
-    const again = resubmitBy === undefined ? {} : { resubmitBy };
+    // The first date named stands, also on the paper of the review that answers after it.
+    const again = datedAgain(prints, revision.resubmissionDueOn ?? resubmitBy);
     const signature = signed === undefined ? {} : { signature: signed };
     const { note, stampSignature } = asSigned(paper, who.reviewerName, signed);
     const data: ReviewSheetData = {

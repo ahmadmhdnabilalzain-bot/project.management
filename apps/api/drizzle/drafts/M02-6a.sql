@@ -1,5 +1,5 @@
 -- M02-6a (design 02 §2.5.1, §2.5.1b): more kinds of submittal, and the index of specification sections.
--- Restore: before the first row of a new kind or of `spec_sections`, in one transaction: drop the two
+-- Restore: before the first row of a new kind or of `spec_sections`, in one transaction: drop the three
 -- new columns of `submittal_revisions`, restore `submittal_revision_is_evidence()` of 0058, drop
 -- `spec_sections`, put back the two former CHECK lists and the `sealed_released` policies of 0082 and
 -- 0093.
