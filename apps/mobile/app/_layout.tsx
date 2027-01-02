@@ -7,6 +7,7 @@ import { AppProvider, useApp } from '../src/state/app';
 import { LanguageProvider } from '../src/state/language';
 import { useSync } from '../src/state/use-sync';
 import { finishSignInWindow } from '../src/platform/sign-in';
+import { LockGate } from '../src/ui/lock-gate';
 import { usePalette } from '../src/ui/theme';
 import { useWords } from '../src/state/language';
 
@@ -58,6 +59,7 @@ export default function Layout() {
       <LanguageProvider>
         <AppProvider>
           <Screens />
+          <LockGate />
         </AppProvider>
       </LanguageProvider>
     </SafeAreaProvider>

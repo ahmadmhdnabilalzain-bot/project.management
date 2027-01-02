@@ -14,6 +14,7 @@
       "expo-font",
       ["expo-sqlite", { "useSQLCipher": true }],
       "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "Unlock your site data." }],
       ["expo-image-picker", { "locationPermission": false }]
     ]
   }

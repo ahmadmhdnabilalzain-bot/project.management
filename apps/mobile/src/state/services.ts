@@ -5,10 +5,12 @@ import { Drawings } from '../core/drawings';
 import type { Installation } from '../core/installation';
 import { namespaced } from '../core/namespaced';
 import { Outbox } from '../core/outbox';
+import { ScreenLock } from '../core/screen-lock';
 import { sealable } from '../core/sealable';
 import type { Fetch, Store } from '../core/ports';
 import { Session } from '../core/session';
 import { codec, toBase64 } from '../platform/codec';
+import { deviceLock } from '../platform/device-lock';
 import { warn } from '../platform/log';
 import { openStore, secrets } from '../platform/store';
 
@@ -23,6 +25,7 @@ export interface Services {
   readonly api: Api;
   readonly outbox: Outbox;
   readonly drawings: Drawings;
+  readonly lock: ScreenLock;
   /** Empties the store for good, whatever is still on its way (sign-out). */
   readonly destroy: () => Promise<void>;
 }
@@ -39,9 +42,10 @@ export async function createServices(
   const site = `site-${digest.slice(0, 16)}`;
   const { store, destroy } = sealable(await openStore(site));
   const now = Date.now;
+  const keystore = namespaced(secrets, site);
   const session = new Session({
     installation,
-    secrets: namespaced(secrets, site),
+    secrets: keystore,
     fetch: appFetch,
     now,
     ended,
@@ -54,6 +58,7 @@ export async function createServices(
     api: new Api({ installation, session, fetch: appFetch }),
     outbox: new Outbox({ store, now, fetch: appFetch, codec }),
     drawings: new Drawings({ store, now, fetch: appFetch, base64: toBase64 }),
+    lock: new ScreenLock({ store: keystore, device: deviceLock, now, report: warn }),
     destroy,
   };
 }

@@ -57,7 +57,11 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   person on to a true one gets nothing. The provider must send `iss` (Keycloak does by default).
 - The sign-in needs the `offline_access` role. People made in the realm have it by default; an
   installation must not take it from the default roles.
-- The phone must have a screen lock. Reopening after 15 minutes asks for it (biometric or code).
+- The phone must have a screen lock. Without one, nothing signed in is shown. The app asks for it
+  (biometric or code) when it starts and when it returns after 15 minutes away, and not right after a
+  sign-in. The screen underneath stays as it was, so nothing half-written is lost. Where the app
+  cannot tell how long it was away (a crash, a clock turned back, a keystore that refuses), it asks.
+  The lock covers the screen only: unsent work goes on being sent.
 - Every API request carries `Authorization: Bearer`. A person with more than one company also names
   one (`X-PM-Company`); the server checks it every time.
 - Signing steps that ask for a second proof (step-up) are not done on the phone: it says to use the web.
@@ -171,7 +175,7 @@ a start without the server after the first sign-in, Arabic, dark and sign-out.
 **Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
 another person on the same phone is shown nothing; sign-out removes everything.
 
-**Not built yet:** the screen lock and its 15 minutes; scanning a QR code; the client's name and
+**Not built yet:** scanning a QR code; the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
 sign-out or another person signs in); restarting the app by itself when the language changes (on a
 phone the new direction shows after a restart); audit entries that name the bearer path.

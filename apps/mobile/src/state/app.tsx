@@ -135,6 +135,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         await services.store.remove(ACCOUNT_KEY);
         setMe(null);
         await services.session.redeem(code);
+        await services.lock.signedIn();
         return load(services);
       },
       async chooseCompany(organisationId) {
