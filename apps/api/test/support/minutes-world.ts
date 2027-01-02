@@ -122,6 +122,8 @@ export const holding = async <T>(
 /** For a test that has to move a stored date into the past. */
 export const fixtureRun = (text: string, values: unknown[]) =>
   fixture.adminPool.query(text, values);
+/** The application's own connection, for a job the worker would run. */
+export const workerDatabase = () => database;
 export let consultant: Party;
 export let contractor: Party;
 export let client: Party;

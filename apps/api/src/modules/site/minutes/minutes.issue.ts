@@ -66,7 +66,7 @@ export class MinutesIssue {
     meeting: MeetingRow & { readonly heldAt: Date | null },
     series: SeriesRow,
     draft: readonly MinuteItemInput[],
-  ): Promise<void> {
+  ): Promise<string> {
     if (meeting.heldAt === null) throw new Error('A held meeting has a time.');
     const { projectId } = meeting;
     const issuer = principal.orgId;
@@ -210,6 +210,7 @@ export class MinutesIssue {
       recordId: minutesId,
       after: { meetingId: meeting.id, heldOn, items },
     });
+    return minutesId;
   }
 
   /**

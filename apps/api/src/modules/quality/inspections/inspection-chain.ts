@@ -1,5 +1,5 @@
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { ensureChain } from '../ensure-chain.js';
+import { ensureChain } from '../../platform/workflow/ensure-chain.js';
 
 export const WIR_TEMPLATE_KEY = '04.wir_inspection';
 

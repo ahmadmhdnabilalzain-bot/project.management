@@ -121,6 +121,10 @@ export const issuedMinutesSchema = z.object({
   versionNo: z.int().min(1),
   status: z.enum(MINUTES_STATUSES),
   issuedAt: z.iso.datetime(),
+  /** Who of the chair company approved, and when; null while the minutes wait. */
+  approval: z.object({ approvedAt: z.iso.datetime(), approvedByName: z.string() }).nullable(),
+  /** The approval step the caller may decide now (`decideWorkflowStepRoute`), or null. */
+  openStep: z.object({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
   attendees: z.array(
     z.object({
       organisationId: z.uuid(),

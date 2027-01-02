@@ -87,6 +87,8 @@ function issuedOf(meeting: Meeting, side: Side): IssuedMinutesResponse | null {
     versionNo: 1,
     status: 'issued_for_comment',
     issuedAt: '2027-01-05T10:00:00.000Z',
+    approval: null,
+    openStep: null,
     attendees: [
       {
         organisationId: COMPANY.organisationId,

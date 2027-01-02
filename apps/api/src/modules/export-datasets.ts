@@ -9,6 +9,7 @@ import { type Clock, systemClock } from '../platform/events/clock.js';
 import { rfiExport } from './document-control/rfis/rfi.export.js';
 import { EXPORT_DATASET_WIRING, type ExportDatasets } from './exports/index.js';
 import { paymentClaimExport } from './payment-claims/payment-claim.export.js';
+import { meetingMinutesExport } from './site/minutes/minutes.export.js';
 import { ClaimDecisions } from './payment-claims/payment-claim.decisions.js';
 
 interface Logger {
@@ -36,6 +37,7 @@ export function exportDatasets(deps: {
   return {
     rfis: rfiExport({ database, clock }),
     'payment-claims': paymentClaimExport({ database, clock, decisions }),
+    'meeting-minutes': meetingMinutesExport({ database, clock }),
   };
 }
 

@@ -10,3 +10,14 @@ const allows =
 
 export const mayWriteMinutes = allows('minutes:create');
 export const mayIssueMinutes = allows('minutes:issue');
+/** Whether this person could approve, asked as the engine asks: as the assignee of an open step. */
+export const mayApproveMinutes = (principal: Principal, projectId: string): boolean =>
+  decide({
+    principal,
+    permission: 'minutes:approve',
+    resource: {
+      ...meetingContext(principal, projectId),
+      workflow: { openStep: { assigneeUserIds: [principal.userId], assigneeRoleIds: [] } },
+    },
+  }).effect === 'allow';
+export const mayViewMinutes = allows('minutes:view');

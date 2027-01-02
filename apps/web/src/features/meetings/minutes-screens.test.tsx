@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Language } from '../../i18n/resources';
 import { seriousViolations } from '../../test/axe';
 import { ApiError } from '../../api/errors';
@@ -187,6 +187,82 @@ describe('issued minutes', () => {
     expect((await screen.findAllByText('خليج للبناء', { exact: false })).length).toBeGreaterThan(0);
     expect(document.documentElement.dir).toBe('rtl');
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('the approval of issued minutes', () => {
+  const STEP = { stepId: '0e4d1c6a-6f0b-4b8e-9a39-6f3b1c2d9a10', rowVersion: 2 };
+
+  it('says that they are not approved yet, and offers nothing to whoever may not decide', async () => {
+    await open(ONE_ISSUED);
+
+    expect(await screen.findByText('Not approved yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve the minutes' })).toBeNull();
+  });
+
+  it('is decided on the open step, at the version that was read', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(ONE_ISSUED, { byId: issuedMinutes({ openStep: STEP }) });
+
+    await user.click(await screen.findByRole('button', { name: 'Approve the minutes' }));
+
+    await waitFor(() => {
+      expect(sent('decideWorkflowStep')).toHaveLength(1);
+    });
+    expect(sent('decideWorkflowStep')[0]).toMatchObject({
+      params: { stepId: STEP.stepId },
+      ifMatch: 2,
+      body: { outcome: 'approved' },
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('shows who approved and when', async () => {
+    await open(ONE_ISSUED, {
+      byId: issuedMinutes({
+        status: 'approved',
+        approval: { approvedAt: '2027-01-06T08:00:00.000Z', approvedByName: 'Rami Haddad' },
+      }),
+    });
+
+    expect(await screen.findByText('Rami Haddad')).toBeVisible();
+    expect(screen.getByText(/6 Jan 2027/)).toBeVisible();
+    expect(screen.queryByText('Not approved yet.')).toBeNull();
+  });
+});
+
+describe('the file of issued minutes', () => {
+  it('is_asked_for_in_the_language_of_the_screen_and_saved_when_ready', async () => {
+    const user = userEvent.setup();
+    const saved = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const { sent } = await open(ONE_ISSUED);
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+
+    await waitFor(() => {
+      expect(saved).toHaveBeenCalledOnce();
+    });
+    expect(sent('createExport')[0]).toMatchObject({
+      body: {
+        dataset: 'meeting-minutes',
+        format: 'pdf',
+        locale: 'en',
+        filters: { minutesId: issuedMinutes().id },
+      },
+    });
+    saved.mockRestore();
+  });
+
+  it('says_so_when_the_file_could_not_be_made', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(ONE_ISSUED, { fileJob: 'failed' });
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }));
+
+    expect(await screen.findByText('The file could not be made. Try again.')).toBeVisible();
+    expect(sent('downloadExport')).toHaveLength(0);
   });
 });
 

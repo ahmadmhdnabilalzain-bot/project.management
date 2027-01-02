@@ -95,6 +95,11 @@ export const meetingMinutes = pgTable(
     titleAr: text('title_ar'),
     issuedBy: uuid('issued_by').notNull(),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    approvedBy: uuid('approved_by'),
+    /** The name as printed: other companies may not read the chair company's users. */
+    approvedByName: text('approved_by_name'),
+    workflowInstanceId: uuid('workflow_instance_id'),
   },
   (table) => [
     foreignKey({
@@ -111,6 +116,10 @@ export const meetingMinutes = pgTable(
       table.ownerOrgId,
     ),
     check('meeting_minutes_status_valid', inList(table.status, MINUTES_STATUSES)),
+    check(
+      'meeting_minutes_approval_whole',
+      sql`(${table.status} = 'approved') = (${table.approvedAt} is not null and ${table.approvedBy} is not null and ${table.approvedByName} is not null)`,
+    ),
     ...grtPolicies(table, 'meeting_minutes'),
     ...chairWrites('meeting_minutes', table.ownerOrgId),
   ],

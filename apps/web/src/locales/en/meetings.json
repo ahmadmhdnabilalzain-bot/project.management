@@ -207,6 +207,16 @@
     "refusals": {
       "actionOwner": "Choose another company or person for this action.",
       "invalid": "This item cannot be kept as it is."
+    },
+    "approval": {
+      "title": "Approval",
+      "waiting": "Not approved yet.",
+      "by": "Approved by",
+      "approve": "Approve the minutes"
+    },
+    "file": {
+      "download": "Download PDF",
+      "failed": "The file could not be made. Try again."
     }
   },
   "actions": {

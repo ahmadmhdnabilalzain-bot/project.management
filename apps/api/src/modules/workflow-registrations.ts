@@ -20,6 +20,10 @@ import {
   buildInspectionWorkflow,
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
+import {
+  buildMinutesWorkflow,
+  minutesRegistration,
+} from './site/minutes/approval/minutes.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
 import {
   buildDeviationWorkflow,
@@ -51,6 +55,7 @@ const registrations = (
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
+  minutesRegistration(buildMinutesWorkflow()),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

@@ -31,6 +31,16 @@ import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { meetingActionFiles } from './actions/action-attachments.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
+import { MinutesApproval } from './minutes/approval/minutes-approval.js';
+import {
+  buildMinutesWorkflow,
+  minutesRegistration,
+} from './minutes/approval/minutes.registration.js';
 import { MinutesController } from './minutes/minutes.controller.js';
 import { MinutesRepository } from './minutes/minutes.repository.js';
 import { MinutesService } from './minutes/minutes.service.js';
@@ -45,7 +55,7 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule],
+  imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
   controllers: [
     SiteController,
     MeetingController,
@@ -130,6 +140,7 @@ import { WeatherService } from './weather/weather.service.js';
         PartyShortCodes,
         AuditWriter,
         ActionsRepository,
+        WorkflowEngineService,
       ],
       useFactory: (
         database: Database,
@@ -141,8 +152,10 @@ import { WeatherService } from './weather/weather.service.js';
         shortCodes: PartyShortCodes,
         audit: AuditWriter,
         actions: ActionsRepository,
+        engine: WorkflowEngineService,
       ): MinutesService =>
         new MinutesService({
+          approval: new MinutesApproval(engine, minutes),
           database,
           minutes,
           meetings,
@@ -282,9 +295,11 @@ export class SiteModule implements OnModuleInit {
   constructor(
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(meetingActionFiles(this.database));
+    this.workflows.register(minutesRegistration(buildMinutesWorkflow()));
   }
 }

@@ -60,6 +60,7 @@ describe('the list of record types without dimensions', () => {
       'meeting:edit',
       'minutes:create',
       'minutes:issue',
+      'minutes:approve',
       'meeting_action:edit',
       'meeting_action:close',
       'meeting_action:assign',

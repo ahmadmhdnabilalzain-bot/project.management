@@ -17,7 +17,7 @@ import {
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { RequirePermission } from '../../../platform/authz/index.js';
+import { RequirePermission, type PrincipalRequest } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/index.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
@@ -154,7 +154,12 @@ export class MinutesController {
     @Param('meetingId', idPipe) meetingId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<MeetingMinutesResponse> {
-    const target = { principal: principalOf(request), projectId, meetingId };
+    const target = {
+      principal: principalOf(request),
+      projectId,
+      meetingId,
+      participantId: (request as PrincipalRequest).scope?.participantId ?? '',
+    };
     const response = await this.commands.runOnMinutes(
       {
         principal: target.principal,

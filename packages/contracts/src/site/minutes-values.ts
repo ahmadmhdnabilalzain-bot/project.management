@@ -12,7 +12,7 @@ export const DECIDING_PARTY_CLASSES = [
   'authority',
 ] as const;
 
-export const MINUTES_STATUSES = ['issued_for_comment'] as const;
+export const MINUTES_STATUSES = ['issued_for_comment', 'approved'] as const;
 
 export const MEETING_ACTION_STATUSES = ['open', 'reported_done', 'accepted', 'sent_back'] as const;
 export type MeetingActionStatus = (typeof MEETING_ACTION_STATUSES)[number];

@@ -33,6 +33,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'a meeting action is not of a discipline or a place: the grant on the row says who sees it',
   'modules/regulations/regulations.resource.ts':
     'the reference of rules is published text: it belongs to no trade and no area',
+  'modules/site/minutes/approval/minutes.workflow.ts':
+    'Minutes belong to a meeting, which has no discipline or location; only the assignee of the open step reaches them.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
   'modules/tendering/tendering.access.ts':
