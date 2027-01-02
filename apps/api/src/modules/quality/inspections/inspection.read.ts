@@ -312,7 +312,8 @@ export class InspectionReads {
         : [],
       noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
-      // The requester's own words, like the reason for the request.
+      // Said about the request, not the attempt: whoever received it learns why it ended, also
+      // when the draft it was cancelled on was never sent. The client reads the status only.
       cancelReason: readsDetail ? request.cancelReason : null,
       attemptId: attempt.id,
       lang: (sent ?? attempt).lang as InspectionDetail['lang'],

@@ -170,7 +170,7 @@ erDiagram
 | `drawing_id`, `drawing_revision_id` | uuid NULL | Revision the work was checked against (R-5). Both or neither |
 | `itp_point_id` | uuid NULL | Composite FK to `itp_points` (design `04-itp`) |
 | `no_itp_reason` | text NULL | R-52: `CHECK (itp_point_id IS NOT NULL OR length(btrim(no_itp_reason)) > 0)` |
-| `cancel_reason` | text NULL | Why the requester called it off. `CHECK`: only while `status` is `cancelled` |
+| `cancel_reason` | text NULL | Why the requester called it off. `CHECK`: only while `status` is `cancelled`. Read by the companies involved, also after an unsent redraft; not by the client side |
 | `ncr_id` | uuid NULL | Set on a `reinspection` request |
 | `owner_org_id` | uuid NOT NULL | The requester's organisation (drives A2) |
 | `counterpart_org_id` | uuid NULL | The inspecting organisation (input of the visibility predicate, section 2.2), set at submit from the ITP point or the project's consultant participant |
