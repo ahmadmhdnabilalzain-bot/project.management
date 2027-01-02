@@ -1,12 +1,12 @@
 # The project assistant
 
-Design: `docs/design/project-assistant.md` and ADR-0008. This is slice M19-1a: the switches, the
-budget, the model port with a fake, the tool executor and the answer. There is no route that asks a
-question yet; conversations and the tools that read records come with M19-2a.
+Design: `docs/design/project-assistant.md` and ADR-0008. Slices M19-1a and M19-2a: the switches,
+the budget, the model port with a fake, the tool executor, the answer, and each person's
+conversations. No real model is wired in; without one the assistant says it cannot be asked.
 
 ## How one turn runs
 
-`turn/turn-runner.ts`: gate → budget reservation → model and tools in turns → composed answer →
+`chat/ask.service.ts` opens and closes the turn; `turn/turn-runner.ts` runs it: gate → budget reservation → model and tools in turns → composed answer →
 the reservation is settled or released.
 
 | Step   | File                     | What it guarantees                                                  |
@@ -28,6 +28,19 @@ the reservation is settled or released.
 
 ## Adding a tool
 
-Implement `AssistantTool` (`tools/tool.ts`) over the owning module's own read port. List in
+Implement `AssistantTool` (`platform/assistant-tools/tool.ts`) over the owning module's own read port. List in
 `requires` every permission the screen's route needs, take tenant, project and company from the
 context only, give each record its data class, and open a short read-only transaction of your own.
+
+A tool is registered at start-up by the module that owns the records, on `AssistantTools`
+(`platform/assistant-tools/`), which is how this module reads without importing them.
+
+## Conversations and who reads them
+
+Rows are narrowed by tenant, project, company, seat and person (`owner_user_id`): colleagues
+share a seat, so the seat alone would not keep them apart. `chat/conversation.service.ts` relies
+on that and adds no filter of its own.
+
+The job `assistant.retention-purge` calls `assistant_purge_expired`, a definer function owned by
+`pm_assistant_purge`, which removes conversations older than the tenant's retention. With a
+retention of 0 the rows exist only while the turn runs.
