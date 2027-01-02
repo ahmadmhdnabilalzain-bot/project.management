@@ -66,7 +66,8 @@ export function describeHintChecks(database: ScopedDatabase): DescribeRecords {
       if (!held.some((seat) => seat.organisationId === organisationId)) return shown;
       shown.set(tenantId, {
         typeLabel: TITLES[locale].type,
-        reference: '',
+        // A check has no number: the title stands for it, as a company's name does.
+        reference: TITLES[locale].title,
         projectName: '',
         title: TITLES[locale].title,
         status: 'suppressed',

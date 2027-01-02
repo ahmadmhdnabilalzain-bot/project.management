@@ -154,6 +154,15 @@ describe('the updates of My Work', () => {
     expect(row).toHaveTextContent('No power on level 6');
   });
 
+  it('leaves_no_empty_place_for_the_project_of_a_record_that_has_none', async () => {
+    const update = blockerUpdate();
+    const record = { ...update.record, projectName: '' };
+    await renderApp({ path: '/my-work', updates: fakeUpdates([{ ...update, record }]) });
+
+    const row = await screen.findByText('A blocker is waiting for your company');
+    expect(row.closest('li')?.textContent).not.toMatch(/·\s*·|No power on level 6\s*·/);
+  });
+
   it('opens_a_blocker_from_its_notice', async () => {
     await renderApp({ path: '/my-work', updates: fakeUpdates([blockerUpdate()]) });
 

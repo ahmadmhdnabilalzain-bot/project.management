@@ -80,8 +80,13 @@ export function UpdateRow({ update, canOpen, now, onRead }: UpdateRowProps) {
             </p>
           )}
           <p>
-            <bdi>{record.projectName}</bdi>
-            {' · '}
+            {/* A record of the installation belongs to no project. */}
+            {record.projectName !== '' && (
+              <>
+                <bdi>{record.projectName}</bdi>
+                {' · '}
+              </>
+            )}
             <time dateTime={update.createdAt}>
               {updateTime(new Date(update.createdAt), now, format.locale)}
             </time>
