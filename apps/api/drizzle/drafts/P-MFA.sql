@@ -1,8 +1,8 @@
 -- P-MFA: the request to reset a lost second factor, and the one question the worker asks about
 -- the person: who the identity provider knows them as.
--- Rollback: DROP FUNCTION "second_factor_reset_subject"(uuid, text); DROP POLICY
--- "identity_reset_read" ON "users"; REVOKE SELECT ("id","tenant_id","identity_id","deleted_at")
--- ON "users" FROM "pm_identity"; DROP TABLE "second_factor_reset".
+-- Rollback: DROP FUNCTION "second_factor_reset_subject"(uuid, text); REVOKE SELECT
+-- ("id","tenant_id","identity_id","deleted_at") ON "users" FROM "pm_identity" (unless another
+-- migration has come to rely on it); DROP TABLE "second_factor_reset".
 CREATE TABLE "second_factor_reset" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"status" text DEFAULT 'queued' NOT NULL,
