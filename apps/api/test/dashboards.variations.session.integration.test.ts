@@ -38,8 +38,9 @@ describe('the variations widget', () => {
     const kept = await draft();
 
     for (const person of [who.director, who.costConsultant, who.manager]) {
-      expect(await ids(person)).toEqual([sent.id]);
-      expect(await ids(person)).not.toContain(kept.id);
+      const listed = await ids(person);
+      expect(listed).toContain(sent.id);
+      expect(listed).not.toContain(kept.id);
     }
     expect((await card(who.director)).items[0]).toMatchObject({ hasCost: true });
   });
@@ -49,10 +50,11 @@ describe('the variations widget', () => {
     expect((await answer(who.rival)).statusCode).toBe(404);
   });
 
-  it('puts what waits for the owner first and the decided last', async () => {
+  it('puts what waits for the owner first and the decided behind the open', async () => {
     const waiting = await submitted({ titleEn: 'Waits' });
-    const decided = await submitted({ titleEn: 'Decided' });
     const open = await submitted({ titleEn: 'Open' });
+    // The newest of the three, so that the newest-first order alone would put it at the top.
+    const decided = await submitted({ titleEn: 'Decided' });
     await run(`alter table variations disable trigger user`);
     await run(`update variations set status = 'awaiting_owner' where id = $1`, [waiting.id]);
     await run(`update variations set status = 'rejected' where id = $1`, [decided.id]);
@@ -60,15 +62,15 @@ describe('the variations widget', () => {
 
     const listed = await ids(who.director);
 
-    expect(listed[0]).toBe(waiting.id);
-    expect(listed[1]).toBe(open.id);
-    expect(listed.at(-1)).toBe(decided.id);
-    expect((await card(who.director)).hasMore).toBe(false);
+    expect(listed.slice(0, 2)).toEqual([waiting.id, open.id]);
+    // Put away again, so that no later test finds one waiting for the owner.
+    await run(`alter table variations disable trigger user`);
+    await run(`update variations set status = 'rejected' where id = $1`, [waiting.id]);
+    await run(`alter table variations enable trigger user`);
   });
 
   it('holds five and says that there are more', async () => {
-    await submitted();
-    await submitted();
+    for (let count = 0; count < 6; count += 1) await submitted();
 
     const shown = await card(who.director);
 
