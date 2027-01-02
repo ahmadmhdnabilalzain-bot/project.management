@@ -26,6 +26,7 @@ export interface AlertReadDependencies {
 interface Named {
   readonly code: string | null;
   readonly name: string | null;
+  readonly nameAr: string | null;
 }
 
 /** `GET .../progress/alerts`: the open alerts, filtered leaf by leaf (design §4.3, A2). */
@@ -72,9 +73,14 @@ export class AlertReadService {
     const milestones = await this.deps.milestones.list(tx, projectId);
     return {
       leafIds: leafIdsOf(nodes),
-      leaves: new Map(nodes.map((node) => [node.id, { code: node.code, name: node.name }])),
+      leaves: new Map(
+        nodes.map((node) => [node.id, { code: node.code, name: node.name, nameAr: node.nameAr }]),
+      ),
       milestones: new Map(
-        milestones.map((item) => [item.id, { code: item.code, name: item.nameEn }]),
+        milestones.map((item) => [
+          item.id,
+          { code: item.code, name: item.nameEn, nameAr: item.nameAr },
+        ]),
       ),
     };
   }
@@ -93,6 +99,7 @@ function toAlert(
     subjectId: alert.subjectId,
     subjectCode: subject?.code ?? null,
     subjectName: subject?.name ?? null,
+    subjectNameAr: subject?.nameAr ?? null,
     responsibleOrgId: alert.responsibleOrgId,
     responsibleOrgName:
       alert.responsibleOrgId === null ? null : (organisations.get(alert.responsibleOrgId) ?? null),
