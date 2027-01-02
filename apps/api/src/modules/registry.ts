@@ -10,6 +10,7 @@ import { BlockersModule } from './blockers/blockers.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
 import { FormsModule } from './forms/forms.module.js';
+import { BoqModule } from './boq/boq.module.js';
 import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ModuleSwitchesModule } from './module-switches/module-switches.module.js';
@@ -61,6 +62,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'contracts', module: ContractsModule },
   { id: 'document-control', module: DocumentControlModule },
   { id: 'forms', module: FormsModule },
+  { id: 'boq', module: BoqModule },
   { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
   { id: 'module-switches', module: ModuleSwitchesModule },

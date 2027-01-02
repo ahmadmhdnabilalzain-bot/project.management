@@ -215,6 +215,7 @@ export const boqItemPrice = pgTable(
     currency: text('currency').notNull(),
     rateMinor: bigint('rate_minor', { mode: 'bigint' }),
     lumpSumMinor: bigint('lump_sum_minor', { mode: 'bigint' }),
+    rowVersion: integer('row_version').notNull().default(1),
     updatedBy: uuid('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

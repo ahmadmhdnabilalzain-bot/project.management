@@ -50,6 +50,7 @@ CREATE TABLE "boq_item_price" (
 	"currency" text NOT NULL,
 	"rate_minor" bigint,
 	"lump_sum_minor" bigint,
+	"row_version" integer DEFAULT 1 NOT NULL,
 	"updated_by" uuid NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "boq_item_price_one_column" CHECK (num_nonnulls("boq_item_price"."rate_minor", "boq_item_price"."lump_sum_minor") = 1),
@@ -201,6 +202,8 @@ FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 CREATE TRIGGER "boq_revision_bump_row_version" BEFORE UPDATE ON "boq_revision"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 CREATE TRIGGER "boq_item_bump_row_version" BEFORE UPDATE ON "boq_item"
+FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
+CREATE TRIGGER "boq_item_price_bump_row_version" BEFORE UPDATE ON "boq_item_price"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 ALTER TABLE "boq_bill" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('boq_bill'::regclass, 'boq_bill');--> statement-breakpoint

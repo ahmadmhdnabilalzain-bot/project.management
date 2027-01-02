@@ -8,6 +8,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
+  BOQ_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -33,6 +34,11 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [BOQ_PROBLEM_CODES.boqImportRefused]: 'File Refused',
+  [BOQ_PROBLEM_CODES.boqItemNoTaken]: 'Item Number Taken',
+  [BOQ_PROBLEM_CODES.boqFull]: 'Bill Full',
+  [BOQ_PROBLEM_CODES.boqKindMismatch]: 'Price Does Not Fit The Item',
+  [BOQ_PROBLEM_CODES.boqContractInvalid]: 'Contract Not Valid For A Bill',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

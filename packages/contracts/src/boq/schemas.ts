@@ -135,6 +135,8 @@ export const boqItemPriceSchema = z.strictObject({
   lumpSumMinor: minor.nullable(),
   /** Quantity times rate, or the sum. Computed, never stored. */
   amountMinor: minor,
+  /** For `If-Match` on the next change of this price. */
+  rowVersion: z.int().min(1),
 });
 export type BoqItemPrice = z.infer<typeof boqItemPriceSchema>;
 

@@ -124,7 +124,7 @@ export const putBoqItemPriceRoute = defineRoute({
   operationId: 'putBoqItemPrice',
   method: 'put',
   path: `${ITEM}/price`,
-  summary: 'Price one item (`boq:edit_price`)',
+  summary: 'Price one item (`boq:edit_price`; `If-Match` once it has a price)',
   tags,
   responses: { 200: { description: 'The price.', schema: boqItemPriceSchema }, ...writeProblems },
 });

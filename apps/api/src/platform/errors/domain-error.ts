@@ -1,4 +1,5 @@
 import type {
+  BoqProblemCode,
   ContractProblemCode,
   PaymentClaimProblemCode,
   DocumentControlProblemCode,
@@ -16,7 +17,8 @@ export type DomainProblemCode =
   | DocumentControlProblemCode
   | QualityProblemCode
   | PaymentClaimProblemCode
-  | HandoverProblemCode;
+  | HandoverProblemCode
+  | BoqProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is
