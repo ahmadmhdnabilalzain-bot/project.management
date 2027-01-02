@@ -292,6 +292,10 @@ const WITH_SCOPE_CALLERS = [
   // The claim list for an export, in the seat's scope as it is given.
   'modules/payment-claims/payment-claim.export.ts',
   'modules/payment-claims/payment-claim.controller.ts',
+  // The demo terms and back-charges: binds the demo project and the main contractor's seat.
+  'modules/subcontracts/demo-seed.ts',
+  // Subcontracts: each route binds the scope the seat factory built for the caller.
+  'modules/subcontracts/subcontracts.http.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
   // Who is told of a claim: the scope of the contractor the signed event names; only reads.
@@ -472,6 +476,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // The demo terms and back-charges: the main contractor's participant row.
+  'modules/subcontracts/demo-seed.ts',
 ];
 
 /**

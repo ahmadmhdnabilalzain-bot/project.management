@@ -35,6 +35,7 @@ import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
+import { SubcontractsModule } from './subcontracts/index.js';
 import { VariationsModule } from './variations/variations.module.js';
 
 export interface RegisteredModule {
@@ -89,6 +90,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'signatures', module: SigningModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
+  { id: 'subcontracts', module: SubcontractsModule },
   { id: 'tenancy', module: TenancyModule },
   { id: 'tendering', module: TenderingModule },
   { id: 'variations', module: VariationsModule },

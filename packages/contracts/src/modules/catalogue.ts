@@ -212,6 +212,14 @@ export const PRODUCT_MODULES = {
     ...core('A raise is routed to a company through it.'),
     resources: ['responsibility'],
   },
+  subcontracts: {
+    kind: 'switchable',
+    requires: [
+      { module: 'contracts', because: 'its terms and back-charges hang on a subcontract' },
+    ],
+    resources: ['subcontract', 'back_charge'],
+    recordTypes: ['subcontract_term', 'back_charge'],
+  },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],

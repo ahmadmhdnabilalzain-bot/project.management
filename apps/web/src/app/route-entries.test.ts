@@ -87,6 +87,7 @@ describe('route entries', () => {
 
   it('are_found_for_every_feature_that_has_one', () => {
     expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
+      'back-charge',
       'blocker',
       'blocker-edit',
       'blocker-new',
@@ -124,6 +125,8 @@ describe('route entries', () => {
       'site-settings',
       'site-weather',
       'status',
+      'subcontract',
+      'subcontracts',
       'submittal',
       'submittals',
     ]);

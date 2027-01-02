@@ -38,6 +38,7 @@ export * from './search/index.js';
 export * from './signatures/index.js';
 export * from './site/index.js';
 export * from './staff-documents/index.js';
+export * from './subcontracts/index.js';
 export * from './tenancy/index.js';
 export * from './tenancy/company-register.js';
 export * from './tenancy/project-register.js';
