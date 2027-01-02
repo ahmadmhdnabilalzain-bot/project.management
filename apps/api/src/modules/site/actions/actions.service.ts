@@ -361,6 +361,9 @@ export class ActionsService {
     );
     const people = await this.checkerNames(tx, [action]);
     const today = await this.today(tx, projectId);
+    const isParty = [action.ownerOrgId, action.assigneeOrgId, action.checkOrgId].includes(
+      principal.orgId,
+    );
     return {
       ...toAction(action, names, people, today),
       checks: checks.map((entry) => ({
@@ -378,7 +381,8 @@ export class ActionsService {
         organisationName: companyOf(names, event.byOrgId),
         at: event.at.toISOString(),
         selfChecked: event.selfChecked,
-        changes: event.changes ?? null,
+        // What the minutes replaced was never given to their readers.
+        changes: isParty ? (event.changes ?? null) : null,
       })),
       actions: taking.active
         ? this.commandsOf(principal, projectId, action, {

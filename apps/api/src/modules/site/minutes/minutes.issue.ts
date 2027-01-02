@@ -63,7 +63,13 @@ export class MinutesIssue {
     const unnumbered = items.filter((item) => item.action !== null && !kept.has(item.itemKey));
     const numbers = await this.actions.numbers(tx, writing, unnumbered.length);
     // A dropped line first leaves its place to the action that replaces it.
-    for (const action of dropped) await this.actions.cancel(tx, writing, action);
+    for (const action of dropped) {
+      const isStillAsked = items.some(
+        (item) =>
+          item.action !== null && item.itemKey.toLowerCase() === action.itemKey.toLowerCase(),
+      );
+      await this.actions.cancel(tx, writing, action, { isStillAsked });
+    }
 
     const keys = { tenantId: meeting.tenantId, projectId, ownerOrgId: issuer };
     const minutesId = randomUUID();

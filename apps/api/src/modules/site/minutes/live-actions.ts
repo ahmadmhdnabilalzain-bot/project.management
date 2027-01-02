@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { meetingActionCancelledV1, meetingActionChangedV1 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { MinutesIncompleteError } from '../site.errors.js';
 import type { MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import type { CheckedAction, CheckedItem } from './domain/issue-rules.js';
 import { changesOf, type FieldValue } from './domain/live-actions.js';
@@ -27,6 +28,11 @@ export interface Writing {
   readonly meeting: Pick<MeetingRow, 'id' | 'tenantId' | 'projectId'>;
   readonly series: SeriesRow;
 }
+
+const accepted = (live: ActionRow) =>
+  new MinutesIncompleteError(
+    `${live.ref} is already accepted. Keep its line as it is, and add a new line for what is asked now.`,
+  );
 
 const plain = (value: string | null): FieldValue => ({ value, shown: value });
 
@@ -110,7 +116,13 @@ export class LiveActions {
       },
     );
     if (changes.length === 0 && live.hasCost === item.hasCost) return;
+    if (live.status === 'accepted') throw accepted(live);
+    // What was reported done answered the old words.
+    const isReopened =
+      live.status === 'reported_done' &&
+      changes.some(({ field }) => field === 'textEn' || field === 'textAr');
     await this.deps.actions.update(tx, live.id, {
+      ...(isReopened ? { status: 'open' } : {}),
       textEn: item.textEn,
       textAr: item.textAr,
       dueOn,
@@ -124,9 +136,20 @@ export class LiveActions {
     await this.step(tx, writing.principal, live, 'changed', changes);
   }
 
-  /** What was accepted stays done: its line leaving the minutes does not undo the work. */
-  async cancel(tx: TenantTransaction, { principal }: Writing, live: ActionRow) {
-    if (live.status === 'accepted') return;
+  /**
+   * Accepted work stays done: a line that leaves the minutes does not undo it. A line that stays
+   * and asks it of another company would make the accepted action say what it never said.
+   */
+  async cancel(
+    tx: TenantTransaction,
+    { principal }: Writing,
+    live: ActionRow,
+    { isStillAsked }: { readonly isStillAsked: boolean },
+  ) {
+    if (live.status === 'accepted') {
+      if (isStillAsked) throw accepted(live);
+      return;
+    }
     await this.deps.actions.update(tx, live.id, { status: 'cancelled', flaggedAt: null });
     await this.step(tx, principal, live, 'cancelled', null);
   }

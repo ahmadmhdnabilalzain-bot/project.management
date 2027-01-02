@@ -271,6 +271,80 @@ describe('issuing minutes that hold an action already live', () => {
     expect((await detail(contractor, done?.id ?? '')).status).toBe('accepted');
   });
 
+  it('reopens_reported_work_when_the_minutes_ask_for_something_else', async () => {
+    const open = await running('AGAIN');
+    const page = await assign(open.id, line('Send page 1'));
+    const [before] = await actionsOf(contractor, open.id);
+    const report = await write(
+      contractor,
+      'POST',
+      `${BASE}/meeting-actions/${before?.id}/report-done`,
+      { note: 'Sent' },
+      before?.rowVersion,
+    );
+    expect(report.statusCode, report.body).toBe(200);
+    await open.close();
+
+    await issued(open.id, page, [{ ...page.draft?.items[0], textEn: 'Send every page' }]);
+
+    expect((await detail(contractor, before?.id ?? '')).status).toBe('open');
+  });
+
+  it.each([
+    ['WRD', 'its words', { textEn: 'Something more' }],
+    ['MOV', 'the company asked', { action: { organisationId: 'consultant', dueOn: inDays(3) } }],
+  ])('is_not_issued_when_accepted_work_has_other_%s_in_the_minutes', async (code, _, change) => {
+    const open = await running(code);
+    const page = await assign(open.id, line('Already done'));
+    const [done] = await actionsOf(consultant, open.id);
+    const accepted = await write(
+      consultant,
+      'POST',
+      `${BASE}/meeting-actions/${done?.id}/accept`,
+      { note: 'Seen on site' },
+      done?.rowVersion,
+    );
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    await open.close();
+    const action =
+      'action' in change
+        ? { ...change.action, organisationId: consultant.person.organisationId }
+        : page.draft?.items[0]?.action;
+    const saved = parsed(
+      await write(
+        consultant,
+        'PUT',
+        `${minutesUrl(open.id)}/draft`,
+        { items: [{ ...page.draft?.items[0], ...change, action }] },
+        page.draft?.rowVersion,
+      ),
+    );
+
+    const answer = await issue(consultant, open.id, saved.draft?.rowVersion ?? 0);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({ code: 'MINUTES_INVALID' });
+    expect(answer.body).toContain(done?.ref);
+    expect(await detail(consultant, done?.id ?? '')).toMatchObject({
+      status: 'accepted',
+      textEn: 'Already done',
+    });
+  });
+
+  it('shows_what_was_replaced_to_the_parties_of_the_action_alone', async () => {
+    const open = await running('PRIV');
+    const page = await assign(open.id, line('A first wording'));
+    const [before] = await actionsOf(consultant, open.id);
+    await open.close();
+    await issued(open.id, page, [{ ...page.draft?.items[0], textEn: 'The agreed wording' }]);
+
+    const theirs = await detail(client, before?.id ?? '');
+
+    expect(theirs.history).toMatchObject([{ kind: 'changed', changes: null }]);
+    expect(JSON.stringify(theirs)).not.toContain('A first wording');
+    expect((await detail(consultant, before?.id ?? '')).history[0]?.changes).toHaveLength(1);
+  });
+
   it('lets_only_the_company_that_raised_it_change_what_it_asks_in_the_database', async () => {
     const open = await running('DBW');
     await assign(open.id, line('As asked'));
@@ -281,5 +355,16 @@ describe('issuing minutes that hold an action already live', () => {
       cause: { constraint: 'meeting_actions_wording_by_raiser' },
     });
     await expect(asCompany(consultant, reword)).resolves.toBeDefined();
+    const accepted = await write(
+      consultant,
+      'POST',
+      `${BASE}/meeting-actions/${action?.id}/accept`,
+      { note: 'Seen' },
+      (await detail(consultant, action?.id ?? '')).rowVersion,
+    );
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    await expect(
+      asCompany(consultant, reword.replace('Something', 'Anything')),
+    ).rejects.toMatchObject({ cause: { constraint: 'meeting_actions_accepted_wording' } });
   });
 });
