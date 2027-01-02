@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
@@ -25,12 +26,19 @@ import {
   MINUTE_VISIBILITIES,
   MINUTES_STATUSES,
   NO_COPY_REASONS,
+  type MeetingActionChangeField,
 } from '@pm/contracts';
 import { grtChildPolicies, grtPolicies } from '../../grants/grt-table.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
 import { chairWrites, meetings } from './site-meetings.js';
+
+export interface ActionChange {
+  readonly field: MeetingActionChangeField;
+  readonly from: string | null;
+  readonly to: string | null;
+}
 
 const textLimit = sql.raw(String(MAX_MEETING_TEXT_LENGTH));
 
@@ -259,6 +267,10 @@ export const meetingActions = pgTable(
     dueOn: date('due_on').notNull(),
     checkOrgId: uuid('check_org_id').notNull(),
     checkOn: date('check_on').notNull(),
+    /** The day the minutes' line said, kept from the first check that moved it; null until then. */
+    lineCheckOn: date('line_check_on'),
+    /** The person of the checking company who checks; null is anyone there who may. */
+    checkerUserId: uuid('checker_user_id'),
     hasCost: boolean('has_cost').notNull(),
     status: text('status').notNull().default('open'),
     /** Set by the first flag of the checking company, so its notice leaves once. */
@@ -283,6 +295,10 @@ export const meetingActions = pgTable(
       table.ownerOrgId,
     ),
     index('meeting_actions_series_idx').on(table.tenantId, table.projectId, table.seriesId),
+    // One live action for a line of the minutes: "assign now" twice, or at issue, makes no second.
+    uniqueIndex('meeting_actions_live_line_uq')
+      .on(table.tenantId, table.meetingId, table.itemKey)
+      .where(sql`${table.status} <> 'cancelled'`),
     check('meeting_actions_status_valid', inList(table.status, MEETING_ACTION_STATUSES)),
     check('meeting_actions_check_day', sql`${table.checkOn} >= ${table.dueOn}`),
     check('meeting_actions_has_text', sql`num_nonnulls(${table.textEn}, ${table.textAr}) > 0`),
@@ -320,6 +336,8 @@ export const meetingActionEvents = pgTable(
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
     /** Accepted by a company of its own work, with nobody else of it to report or to accept. */
     selfChecked: boolean('self_checked').notNull().default(false),
+    /** What a `changed` step replaced, field by field. */
+    changes: jsonb('changes').$type<ActionChange[]>(),
   },
   (table) => [
     foreignKey({

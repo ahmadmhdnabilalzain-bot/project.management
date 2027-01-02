@@ -34,7 +34,7 @@ export function MinuteItemForm({ number, item, draft, isChecked, onChange, onRem
   const people = draft.people.filter((person) => person.organisationId === item.company);
 
   return (
-    <fieldset className="flex flex-col gap-3 border-t border-divider py-4">
+    <fieldset data-minute-item className="flex flex-col gap-3 border-t border-divider py-4">
       <legend className="sr-only">{t('minutes.itemNumber', { number })}</legend>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Select

@@ -18,6 +18,7 @@ interface Named {
   readonly assigneeOrgId: string;
   readonly assigneeUserId: string | null;
   readonly checkOrgId: string;
+  readonly checkerUserId: string | null;
 }
 
 /** The action is the person's to report: their company acts, and it names them or nobody. */
@@ -28,5 +29,10 @@ export const reportsFor = (principal: Principal, projectId: string, action: Name
     action.assigneeUserId === principal.userId ||
     mayAssignActions(principal, projectId));
 
+/** The same for the checking company: the person named, or who answers for its actions. */
 export const checksFor = (principal: Principal, projectId: string, action: Named): boolean =>
-  action.checkOrgId === principal.orgId && mayDecideActions(principal, projectId);
+  action.checkOrgId === principal.orgId &&
+  mayDecideActions(principal, projectId) &&
+  (action.checkerUserId === null ||
+    action.checkerUserId === principal.userId ||
+    mayAssignActions(principal, projectId));

@@ -92,6 +92,7 @@ import { WeatherService } from './weather/weather.service.js';
     {
       provide: ActionsService,
       inject: [
+        MeetingRepository,
         Database,
         ActionsRepository,
         MinutesRepository,
@@ -100,6 +101,7 @@ import { WeatherService } from './weather/weather.service.js';
         CursorSigner,
       ],
       useFactory: (
+        meetings: MeetingRepository,
         database: Database,
         actions: ActionsRepository,
         minutes: MinutesRepository,
@@ -108,8 +110,10 @@ import { WeatherService } from './weather/weather.service.js';
         cursors: CursorSigner,
       ): ActionsService =>
         new ActionsService({
+          meetings,
           database,
           actions,
+          names: minutes,
           minutes,
           settings,
           audit,
@@ -152,6 +156,7 @@ import { WeatherService } from './weather/weather.service.js';
           shortCodes,
           audit,
           actions,
+          outbox: new Outbox(),
           now: () => new Date(),
         }),
     },

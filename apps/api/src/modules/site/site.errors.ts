@@ -140,3 +140,10 @@ export class NotActionPartyError extends DomainError {
     super(PROBLEM_CODES.forbidden, 403, 'Your company or your role does not take this step.');
   }
 }
+
+export const unknownMeeting = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'The value of "meetingId" does not name a record you can use.',
+  );

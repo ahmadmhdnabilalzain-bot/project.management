@@ -2,6 +2,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 
 /** The tables the site area owns: all are shared by everyone on the project (RULINGS section 2). */
 export const tableClasses: AreaTableClasses = {
+  action_checks: 'GRT',
   agenda_items: 'GRT',
   meeting_agenda_drafts: 'PRV',
   meeting_action_events: 'GRT',

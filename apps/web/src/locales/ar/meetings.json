@@ -211,7 +211,8 @@
     "refusals": {
       "actionOwner": "اختر شركة أخرى أو شخصًا آخر لهذا الإجراء.",
       "invalid": "لا يمكن حفظ هذا البند بصيغته الحالية."
-    }
+    },
+    "draftOf": "محضر: {{meeting}}، {{date}}"
   },
   "actions": {
     "title": "إجراءات الاجتماعات",
@@ -246,15 +247,19 @@
       "reported_done": "أُبلغ بإنجازه",
       "accepted": "قُبل",
       "sent_back": "أُعيد",
-      "flagged": "أُشير إلى أنه لم يُنجز"
+      "flagged": "أُشير إلى أنه لم يُنجز",
+      "cancelled": "أُلغي",
+      "changed": "عدّله المحضر"
     },
-    "details": "التفاصيل"
+    "details": "التفاصيل",
+    "one": "إجراء من اجتماع"
   },
   "actionStatus": {
     "open": "مفتوح",
     "reported_done": "أُبلغ بإنجازه",
     "accepted": "مقبول",
-    "sent_back": "معاد"
+    "sent_back": "معاد",
+    "cancelled": "ملغى"
   },
   "files": {
     "title": "الملفات",
@@ -270,6 +275,7 @@
       "scan_failed": "فشل الفحص",
       "rejected": "مرفوض",
       "deleted": "محذوف"
-    }
+    },
+    "failed": "تعذّر تحميل الملفات"
   }
 }

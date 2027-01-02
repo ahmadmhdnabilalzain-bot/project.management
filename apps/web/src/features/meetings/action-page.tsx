@@ -20,15 +20,17 @@ import { useSignedInUser } from '../auth/session-context';
 import { ActionFiles } from './action-files';
 import { ActionDetails } from './action-details';
 import { ActionState } from './action-row';
-import { useAction, useActionCommand } from './actions-queries';
+import { type StepCommand, useAction, useActionCommand } from './actions-queries';
 import { CommandError, isOvertaken } from './command-error';
 import { textOf } from './item-text';
 import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
 import { ACTIONS_PATH } from './paths';
 
+const isStep = (command: MeetingActionCommand): command is StepCommand => command !== 'check';
+
 /** Steps that do not go without words: what was done, or why it is not accepted. */
-const NEEDS_NOTE: readonly MeetingActionCommand[] = ['reportDone', 'sendBack'];
+const NEEDS_NOTE: readonly StepCommand[] = ['reportDone', 'sendBack'];
 
 export function ActionPage() {
   const { t } = useTranslation('meetings');
@@ -61,20 +63,20 @@ function Action({
   const companyName = useCompanyName();
   // The action as it was when the person was asked: trying again is replayed, not repeated.
   const [asking, setAsking] = useState<{
-    readonly command: MeetingActionCommand;
+    readonly command: StepCommand;
     readonly action: MeetingActionDetailResponse;
   }>();
 
   return (
     <>
       <PageHeader
-        title={textOf(action, language)}
+        title={t('actions.one')}
         breadcrumbs={[
           { label: t('actions.title'), to: ACTIONS_PATH.replace('$projectId', projectId) },
           { label: action.ref },
         ]}
         subtitle={<ActionState action={action} />}
-        actions={action.actions.map((command) => (
+        actions={action.actions.filter(isStep).map((command) => (
           <Button
             key={command}
             variant={command === 'reportDone' || command === 'accept' ? 'primary' : 'secondary'}
@@ -86,6 +88,9 @@ function Action({
           </Button>
         ))}
       />
+      <p dir="auto" className="mb-4 max-w-3xl wrap-anywhere">
+        {textOf(action, language)}
+      </p>
       <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="xl:order-2">
           <ActionDetails projectId={projectId} action={action} />
@@ -145,7 +150,7 @@ function StepDialog({
   onClose,
 }: {
   readonly projectId: string;
-  readonly command: MeetingActionCommand;
+  readonly command: StepCommand;
   readonly action: MeetingActionDetailResponse;
   readonly onClose: () => void;
 }) {

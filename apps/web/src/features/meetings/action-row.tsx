@@ -13,6 +13,7 @@ const TONES: Readonly<Record<MeetingActionResponse['status'], BadgeTone>> = {
   reported_done: 'info',
   accepted: 'success',
   sent_back: 'warning',
+  cancelled: 'neutral',
 };
 
 /** The state of an action as a word, with late and flagged said beside it. */

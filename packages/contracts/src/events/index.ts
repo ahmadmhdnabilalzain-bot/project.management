@@ -30,6 +30,8 @@ import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.j
 import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+import { meetingActionChangedV1 } from './site/meeting-action-changed.v1.js';
+import { meetingActionCancelledV1 } from './site/meeting-action-cancelled.v1.js';
 import { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 import {
   progressAlertClearedV1,
@@ -98,6 +100,8 @@ export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-r
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
+export { meetingActionChangedV1 } from './site/meeting-action-changed.v1.js';
+export { meetingActionCancelledV1 } from './site/meeting-action-cancelled.v1.js';
 export { meetingActionSentBackV1 } from './site/meeting-action-sent-back.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
 export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
@@ -149,6 +153,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentOcrRequestedV1,
   participantActivatedV1,
   meetingActionFlaggedV1,
+  meetingActionChangedV1,
+  meetingActionCancelledV1,
   meetingActionSentBackV1,
   paymentClaimReminderDueV1,
   paymentClaimSteppedV1,

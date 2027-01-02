@@ -29,4 +29,11 @@ describe('the draft of an item', () => {
   it('sends nothing of an action on a note', () => {
     expect(inputOf({ ...action, kind: 'note' }).action).toBeNull();
   });
+
+  it('keeps the named checker while the checking company stays, and drops them otherwise', () => {
+    const named = { ...action, checker: 'c2', namedChecker: { company: 'c2', userId: 'u9' } };
+
+    expect(inputOf(formOf(inputOf(named))).action?.checkerUserId).toBe('u9');
+    expect(inputOf({ ...named, checker: 'c3' }).action?.checkerUserId).toBeNull();
+  });
 });

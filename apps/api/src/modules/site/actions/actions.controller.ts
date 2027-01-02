@@ -1,6 +1,8 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   acceptActionRoute,
+  type ActionCheckRequest,
+  actionCheckRequestSchema,
   type ActionNoteRequest,
   actionNoteRequestSchema,
   type ActionRemarkRequest,
@@ -13,6 +15,7 @@ import {
   type MeetingActionCommand,
   type MeetingActionDetailResponse,
   type MeetingActionListResponse,
+  recordActionCheckRoute,
   reportActionDoneRoute,
   sendActionBackRoute,
 } from '@pm/contracts';
@@ -25,7 +28,8 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { MeetingCommands } from '../meetings/meeting.commands.js';
 import { principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
-import { ActionsService } from './actions.service.js';
+import { ActionsService, type ActionTarget } from './actions.service.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -124,10 +128,43 @@ export class ActionsController {
     return this.take({ ...incoming, path: flagActionRoute.path }, 'flag', body);
   }
 
-  private async take(
+  @Route(recordActionCheckRoute)
+  @RequirePermission('meeting_action:close', meetingResource)
+  async check(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('actionId', idPipe) actionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(actionCheckRequestSchema)) body: ActionCheckRequest,
+  ): Promise<MeetingActionDetailResponse> {
+    const incoming = { request, reply, projectId, actionId, ifMatch };
+    const path = recordActionCheckRoute.path;
+    return this.run({ ...incoming, path }, 'check', body, (tx, target, expectedVersion) =>
+      this.actions.recordCheck(tx, target, { check: body, expectedVersion }),
+    );
+  }
+
+  private take(
+    incoming: Incoming,
+    command: Exclude<MeetingActionCommand, 'check'>,
+    body: { readonly note: string | null },
+  ): Promise<MeetingActionDetailResponse> {
+    return this.run(incoming, command, body, (tx, target, expectedVersion) =>
+      this.actions.take(tx, target, { command, expectedVersion, note: body.note }),
+    );
+  }
+
+  /** Every step of an action: idempotent, versioned, and refused before it is replayed. */
+  private async run(
     { request, reply, path, projectId, actionId, ifMatch }: Incoming,
     command: MeetingActionCommand,
-    body: { readonly note: string | null },
+    body: object,
+    apply: (
+      tx: TenantTransaction,
+      target: ActionTarget,
+      expectedVersion: number,
+    ) => Promise<MeetingActionDetailResponse>,
   ): Promise<MeetingActionDetailResponse> {
     const target = { principal: principalOf(request), projectId, actionId };
     const response = await this.commands.runOnAction(
@@ -142,12 +179,7 @@ export class ActionsController {
         committed: 'Meeting action changed',
       },
       // `If-Match` is read inside, so a repeat gets the stored answer.
-      (tx) =>
-        this.actions.take(tx, target, {
-          command,
-          expectedVersion: parseIfMatch(ifMatch),
-          note: body.note,
-        }),
+      (tx) => apply(tx, target, parseIfMatch(ifMatch)),
       (tx) => this.actions.assertMayTake(tx, target, command),
     );
     void reply.status(response.status).headers(response.headers);

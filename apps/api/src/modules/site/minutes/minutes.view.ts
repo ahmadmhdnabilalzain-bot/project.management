@@ -33,6 +33,10 @@ export async function presentMinutes(
   // Who else was to get a copy, and how it stands, is the chair's business alone.
   const noCopies = runsSeries ? await minutes.noCopies(tx, row.id) : [];
   const standings = companiesOf(await minutes.places(tx, row.projectId));
+  const people = await minutes.personNames(
+    tx,
+    [...actions.values()].flatMap((a) => (a.checkerUserId === null ? [] : [a.checkerUserId])),
+  );
   const names = await minutes.companyNames(tx, [
     ...noCopies.map((entry) => entry.organisationId),
     ...attendees.map((attendee) => attendee.organisationId),
@@ -76,7 +80,7 @@ export async function presentMinutes(
         contractualFlag: item.contractualFlag,
         visibility: item.visibility as MinuteItemInput['visibility'],
         hasCost: item.hasCost,
-        action: found === undefined ? null : toAction(found, names, today),
+        action: found === undefined ? null : toAction(found, names, people, today),
       };
     }),
   };

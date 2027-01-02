@@ -33,6 +33,7 @@ export function action(changes: Partial<MeetingActionResponse> = {}): MeetingAct
     checkOrganisationId: TEST_ORGANISATION_ID,
     checkOrganisationName: CONSULTANT,
     checkOn: '2027-01-12',
+    checker: null,
     hasCost: false,
     status: 'open',
     seriesId: id('0e001'),
@@ -46,7 +47,7 @@ export function action(changes: Partial<MeetingActionResponse> = {}): MeetingAct
 export function actionDetail(
   changes: Partial<MeetingActionDetailResponse> = {},
 ): MeetingActionDetailResponse {
-  return { ...action(), minutesId: id('0c001'), history: [], actions: [], ...changes };
+  return { ...action(), minutesId: id('0c001'), history: [], checks: [], actions: [], ...changes };
 }
 
 export function issuedMinutes(changes: Partial<IssuedMinutesResponse> = {}): IssuedMinutesResponse {
@@ -123,7 +124,7 @@ export function minutesPageData(
 export interface FakeMinutes {
   readonly page?: MeetingMinutesResponse;
   readonly latest?: IssuedMinutesResponse | Error | null;
-  readonly files?: readonly AttachmentResponse[];
+  readonly files?: readonly AttachmentResponse[] | Error;
   readonly byId?: IssuedMinutesResponse | Error;
   readonly detail?: MeetingActionDetailResponse;
   readonly list?: readonly MeetingActionResponse[];
@@ -160,7 +161,16 @@ export function fakeMinutes({
       case 'getMeetingAction':
         return ok(detail);
       case 'listAttachments':
-        return ok({ items: files, nextCursor: null });
+        return files instanceof Error
+          ? Promise.reject(files)
+          : ok({ items: files, nextCursor: null });
+      case 'getMeeting':
+        return ok({
+          titleEn: 'Weekly progress meeting',
+          titleAr: 'اجتماع المتابعة الأسبوعي',
+          scheduledAt: '2027-01-05T06:00:00.000Z',
+          actions: [],
+        });
       case 'listMeetings':
         return ok({ items: [], nextCursor: null, canCreate: false });
       case 'putMinutesDraft': {

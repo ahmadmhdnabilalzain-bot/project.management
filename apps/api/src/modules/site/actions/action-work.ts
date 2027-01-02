@@ -4,7 +4,19 @@
  */
 import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { and, eq, getTableColumns, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { meetingActions, recordPartyGrant } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
 import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
@@ -16,8 +28,8 @@ import type {
 } from '../../platform/notifications/ports.js';
 import { siteDate } from '../weather/weather-days.js';
 import { checksFor, mayDecideActions, mayReportActions, reportsFor } from './actions.access.js';
-import { ActionsRepository } from './actions.repository.js';
-import { selfCheckOf } from './self-check.js';
+import { ActionsRepository, isSeated } from './actions.repository.js';
+import { colleagueLookup, selfCheckOf } from './self-check.js';
 
 /** A suspension takes the right to act, not to read: what waits stays in sight (RULINGS §31). */
 const asActive = ({ suspended: _suspended, ...principal }: Principal): Principal => principal;
@@ -28,7 +40,7 @@ const WITH_RESPONSIBLE = ['open', 'sent_back'];
 type Side = 'do' | 'check';
 
 /** The rows that wait for one side of the company, and the day each is due for it. */
-function waitingFor(side: Side, orgId: string, today: string): SQL | undefined {
+function waitingFor(side: Side, { orgId, userId }: Principal, today: string): SQL | undefined {
   if (side === 'do') {
     return and(
       eq(meetingActions.assigneeOrgId, orgId),
@@ -37,6 +49,12 @@ function waitingFor(side: Side, orgId: string, today: string): SQL | undefined {
   }
   return and(
     eq(meetingActions.checkOrgId, orgId),
+    // A named checker is waited for alone, as long as they are on the project.
+    or(
+      isNull(meetingActions.checkerUserId),
+      eq(meetingActions.checkerUserId, userId),
+      not(isSeated(orgId, meetingActions.checkerUserId)),
+    ),
     or(
       eq(meetingActions.status, 'reported_done'),
       and(
@@ -108,15 +126,16 @@ export const meetingActionWork: WorkSource = {
     ];
     const today = siteDate(new Date(), 'Asia/Dubai');
     const found: WorkCandidate[] = [];
+    const mayAColleague = colleagueLookup(tx, actions, principal);
     for (const side of sides) {
       const day = side === 'do' ? meetingActions.dueOn : meetingActions.checkOn;
-      const where = waitingFor(side, principal.orgId, today);
+      const where = waitingFor(side, principal, today);
       const rows = await givenTo(tx, { projectId, orgId: principal.orgId }, where, day, query);
       // In turn: the reader holds one connection.
       for (const row of rows) {
         const own =
           side === 'check'
-            ? await selfCheckOf(tx, actions, principal, row)
+            ? await selfCheckOf(tx, actions, principal, row, mayAColleague)
             : { leftToAColleague: false };
         found.push({
           ...itemOf(row, side),

@@ -94,7 +94,7 @@ describe('an action of a meeting', () => {
   it('goes_to_the_company_asked_and_comes_back_to_the_company_that_checks', async () => {
     const { action } = await asked('CYC');
     expect((await seen(contractor, action.id)).actions).toEqual(['reportDone']);
-    expect((await seen(consultant, action.id)).actions).toEqual(['accept']);
+    expect((await seen(consultant, action.id)).actions).toEqual(['accept', 'check']);
     expect((await seen(client, action.id)).actions).toEqual([]);
     expect(await kindsFor(contractor, action.id)).toEqual(['actionDo']);
     expect(await kindsFor(consultant, action.id)).toEqual([]);
@@ -179,7 +179,7 @@ describe('an action of a meeting', () => {
     }
     expect(await kindsFor(consultant, action.id)).toEqual(['actionCheck']);
     const flagged = await taken(consultant, action.id, 'flag', { note: 'Not on site' });
-    expect(flagged).toMatchObject({ flagged: true, status: 'open', actions: ['accept'] });
+    expect(flagged).toMatchObject({ flagged: true, status: 'open', actions: ['accept', 'check'] });
     const again = await step(consultant, action.id, 'flag', {});
     expect(again.statusCode, again.body).toBe(422);
   });
@@ -484,6 +484,75 @@ describe('a company that asks itself', () => {
     const closed = await taken(consultant, id, 'accept');
 
     expect(closed.history.map((entry) => entry.selfChecked)).toEqual([false, true]);
+  });
+
+  it.each([
+    ['whose role cannot accept', 'consultant_document_controller', null],
+    [
+      'whose seat was removed',
+      'resident_engineer',
+      `update project_members set deleted_at = now() where participant_id = $1 and user_id <> $2`,
+    ],
+  ])('does_not_wait_for_a_colleague_%s', async (_, role, removal) => {
+    const id = await own(role === 'resident_engineer' ? 'NOSEAT' : 'CLERK');
+    await fixtureRun(
+      `update project_members set deleted_at = now() where participant_id = $1 and user_id <> $2`,
+      [consultant.person.participantId, consultant.person.userId],
+    );
+    await colleagueOf(consultant, role);
+    if (removal !== null) {
+      await fixtureRun(removal, [consultant.person.participantId, consultant.person.userId]);
+    }
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+
+    expect((await seen(consultant, id)).actions).toContain('accept');
+    const closed = await taken(consultant, id, 'accept');
+    expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: true });
+  });
+});
+
+describe('a colleague who cannot sign in', () => {
+  it('is_not_waited_for_when_a_company_checks_its_own_work', async () => {
+    const held = await meeting('NEVER');
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    await colleagueOf(consultant, 'resident_engineer');
+    await fixtureRun(
+      `update users set identity_id = null where id in
+         (select user_id from project_members where participant_id = $1 and user_id <> $2)`,
+      [consultant.person.participantId, consultant.person.userId],
+    );
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+    const closed = await taken(consultant, id, 'accept');
+
+    expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: true });
+  });
+});
+
+describe('the notice of a step', () => {
+  it('is_not_given_to_the_person_who_took_it', async () => {
+    const held = await meeting('ACTOR');
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    await backdate(id);
+    await taken(consultant, id, 'flag');
+    await deliverNotices();
+
+    const notices = async (who: Party) => {
+      const answer = await read(who, '/api/v1/me/notifications?limit=100');
+      expect(answer.statusCode, answer.body).toBe(200);
+      const { data } = answer.json<{ data: { record: { id: string } }[] }>();
+      return data.filter((notice) => notice.record.id === id).length;
+    };
+    expect(await notices(second)).toBe(1);
+    expect(await notices(consultant)).toBe(0);
   });
 });
 

@@ -26,6 +26,8 @@ export const minuteActionInputSchema = z.strictObject({
   userId: z.uuid().nullable().default(null),
   dueOn: z.iso.date(),
   checkOrganisationId: z.uuid().nullable().default(null),
+  /** Who of that company checks; left out, whoever issues, when their own company checks. */
+  checkerUserId: z.uuid().nullable().default(null),
   /** The day of the check; the due date unless a later day is named. */
   checkOn: z.iso.date().nullable().default(null),
 });
@@ -71,6 +73,19 @@ export const putMinutesDraftRequestSchema = z.strictObject({
 });
 export type PutMinutesDraftRequest = z.infer<typeof putMinutesDraftRequestSchema>;
 
+/** "Assign now": one action line, live while the meeting still runs (design decision D-4). */
+export const assignActionNowRequestSchema = z
+  .strictObject({
+    textEn: text,
+    textAr: text,
+    action: minuteActionInputSchema,
+  })
+  .refine((line) => line.textEn !== null || line.textAr !== null, {
+    error: 'text in English or Arabic is required',
+    path: ['textEn'],
+  });
+export type AssignActionNowRequest = z.infer<typeof assignActionNowRequestSchema>;
+
 export const meetingActionSchema = z.object({
   id: z.uuid(),
   ref: z.string(),
@@ -86,6 +101,8 @@ export const meetingActionSchema = z.object({
   checkOrganisationId: z.uuid(),
   checkOrganisationName: meetingCompanyNameSchema,
   checkOn: z.iso.date(),
+  /** Null: anyone of the checking company who decides on actions. */
+  checker: z.object({ userId: z.uuid(), name: z.string() }).nullable(),
   hasCost: z.boolean(),
   status: z.enum(MEETING_ACTION_STATUSES),
   seriesId: z.uuid(),
@@ -250,6 +267,14 @@ export const getMinutesRoute = defineRoute({
     200: { description: 'The minutes.', schema: issuedMinutesSchema },
     404: NOT_FOUND,
   },
+});
+export const assignActionNowRoute = defineRoute({
+  operationId: 'assignActionNow',
+  method: 'post',
+  path: `${BASE}/meetings/{meetingId}/minutes/draft/actions`,
+  summary: 'Add an action line to the draft and make it live now (Idempotency-Key required)',
+  tags: ['site'],
+  responses: { 201: minutes, ...COMMAND_ERRORS },
 });
 export const giveMinutesCopyRequestSchema = z.strictObject({ organisationId: z.uuid() });
 export type GiveMinutesCopyRequest = z.infer<typeof giveMinutesCopyRequestSchema>;
