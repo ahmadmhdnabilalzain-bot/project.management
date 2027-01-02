@@ -19,6 +19,9 @@ import type { Settings } from './programme.state.js';
 
 export const REPORT_LIMITS = { faults: 100, warnings: 200 } as const;
 
+/** What of the file the programme will not hold. Never cut: a planner decides on these. */
+const SKIPPED_CODES: ReadonlySet<string> = new Set(['LINK_SKIPPED', 'ACTIVITY_SKIPPED']);
+
 /** A file's own id, kept to write the file back: plain, short, never free text. */
 const FILE_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -34,7 +37,11 @@ export interface Imported {
   readonly links: ProgrammeLink[];
   readonly mapping: Omit<ImportMapping, 'dates'>;
   readonly faults: ProgrammeImportReport['faults'];
+  /** Every link and activity of the file that is not taken, each named once. */
+  readonly skipped: ProgrammeImportReport['warnings'];
+  /** The other notes, as many as a report lists. */
   readonly warnings: ProgrammeImportReport['warnings'];
+  readonly warningsLeftOut: number;
 }
 
 /** An id or code that may be shown again; anything else of the file is not repeated. */
@@ -140,7 +147,23 @@ export function fromFileProgramme(
       calendars: Object.fromEntries([...calendarIds].map(([key, id]) => [id, key])),
     },
     faults: faults.slice(0, REPORT_LIMITS.faults),
-    warnings: warnings.slice(0, REPORT_LIMITS.warnings),
+    ...sorted(warnings),
+  };
+}
+
+function sorted(
+  notes: ProgrammeImportReport['warnings'],
+): Pick<Imported, 'skipped' | 'warnings' | 'warningsLeftOut'> {
+  const skipped = new Map<string, ProgrammeImportReport['warnings'][number]>();
+  const others: ProgrammeImportReport['warnings'] = [];
+  for (const note of notes) {
+    if (SKIPPED_CODES.has(note.code)) skipped.set(`${note.code} ${note.ref}`, note);
+    else others.push(note);
+  }
+  return {
+    skipped: [...skipped.values()],
+    warnings: others.slice(0, REPORT_LIMITS.warnings),
+    warningsLeftOut: Math.max(0, others.length - REPORT_LIMITS.warnings),
   };
 }
 

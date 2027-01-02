@@ -162,7 +162,8 @@ describe('a programme file through a real session', () => {
       { ifMatch: (await read(main)).rowVersion },
     );
     expect(codeOf(foreign)).toBe('REFERENCE_INVALID');
-    expect((await apply(main, opened.id, clean)).statusCode).toBe(200);
+    const taken = await apply(main, opened.id, clean, undefined, true);
+    expect(taken.json()).toMatchObject({ status: 'applied' });
     expect(codeOf(await apply(main, opened.id, clean))).toBe('PROGRAMME_FILE_UNUSABLE');
   });
 

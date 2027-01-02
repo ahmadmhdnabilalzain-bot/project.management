@@ -264,3 +264,33 @@ describe('the programme in the ids of its file', () => {
     expect(back.programme.wbs.map((n) => n.key)).toEqual(['10', '20', ROOT, SUB]);
   });
 });
+
+describe('the notes of a report', () => {
+  const rounded = Array.from({ length: REPORT_LIMITS.warnings + 100 }, (_, i) => ({
+    code: 'DURATION_ROUNDED' as const,
+    ref: `A${String(i)}`,
+  }));
+  const skipped = [
+    { code: 'LINK_SKIPPED' as const, ref: '7' },
+    { code: 'ACTIVITY_SKIPPED' as const, ref: '8' },
+  ];
+  const read = () =>
+    fromFileProgramme(
+      file({ activities: [activity('1', '20')], warnings: [...rounded, ...skipped, ...skipped] }),
+      [{ id: ROOT, code: 'ROOT' }],
+      ROOT,
+      ids(),
+    );
+
+  it('never cuts what was skipped, however many other notes come before it', () => {
+    expect(read().skipped).toEqual(skipped);
+  });
+
+  it('counts the other notes it leaves out', () => {
+    const { warnings, warningsLeftOut } = read();
+
+    expect(warnings).toHaveLength(REPORT_LIMITS.warnings);
+    // The rounded ones, and the one node of the file that no node of the project matches.
+    expect(warnings.length + warningsLeftOut).toBe(rounded.length + 1);
+  });
+});

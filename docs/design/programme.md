@@ -315,8 +315,11 @@ modelled value with the programme's.
 
 An import replaces the programme. An activity whose code is in the file keeps
 its id, its Arabic name and its responsible company, which no file carries; what
-points at the activity stays attached. Where such a value has no match, the
-report lists every one and nothing changes until the planner accepts the loss.
+points at the activity stays attached. Where the import would remove an activity
+of the programme, with such a value or without, or leave out a link of the file,
+the report lists every one and nothing changes until the planner accepts it.
+Skipped links and activities and the losses are never cut from the report; of
+the other notes it lists 200 and counts the rest.
 Project XML has no activity code, so its UID is the match, and the name has to be
 the same too; an export keeps a numeric code as the UID where it is free.
 

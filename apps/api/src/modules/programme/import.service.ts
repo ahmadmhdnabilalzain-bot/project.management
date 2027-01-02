@@ -75,6 +75,7 @@ const refused = (more: Partial<ProgrammeImportReport>): ProgrammeImportReport =>
   refusal: null,
   faults: [],
   warnings: [],
+  warningsLeftOut: 0,
   ...more,
 });
 
@@ -196,11 +197,16 @@ export class ProgrammeImportService {
     );
     const { faults } = imported;
     const lost = lossesOf(current, imported.activities);
-    // Every loss, first and whole: nobody accepts what the report did not show.
-    const warnings = [...lost, ...imported.warnings];
-    if (faults.length > 0) return unchanged(refused({ faults, warnings }));
-    if (lost.length > 0 && input.discardUnmatched !== true) {
-      return unchanged(refused({ refusal: 'PROGRAMME_IMPORT_WOULD_LOSE', warnings }));
+    // What was skipped or is lost, first and whole: nobody accepts what the report did not show.
+    const notes = {
+      warnings: [...imported.skipped, ...lost, ...imported.warnings],
+      warningsLeftOut: imported.warningsLeftOut,
+    };
+    if (faults.length > 0) return unchanged(refused({ faults, ...notes }));
+    const takesAway =
+      lost.length > 0 || imported.skipped.some((note) => note.code === 'LINK_SKIPPED');
+    if (takesAway && input.discardUnmatched !== true) {
+      return unchanged(refused({ refusal: 'PROGRAMME_IMPORT_WOULD_LOSE', ...notes }));
     }
     try {
       const saved = await this.deps.programmes.replace(
@@ -217,7 +223,7 @@ export class ProgrammeImportService {
         report: refused({
           activities: imported.activities.length,
           links: imported.links.length,
-          warnings,
+          ...notes,
         }),
         mapping: { ...imported.mapping, dates, codePage: input.codePage },
         rowVersion: saved.rowVersion,
@@ -225,7 +231,7 @@ export class ProgrammeImportService {
     } catch (error) {
       // Thrown by the calculation, before anything was written.
       if (!(error instanceof ProgrammeError) || !OF_THE_FILE.has(error.code)) throw error;
-      return unchanged(refused({ refusal: error.code, warnings }));
+      return unchanged(refused({ refusal: error.code, ...notes }));
     }
   }
 
