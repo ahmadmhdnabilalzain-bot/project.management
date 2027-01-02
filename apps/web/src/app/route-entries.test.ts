@@ -111,6 +111,7 @@ describe('route entries', () => {
       'payment-claims',
       'progress',
       'progress-import',
+      'project-dashboard',
       'quality',
       'responsibility',
       'rfi',
