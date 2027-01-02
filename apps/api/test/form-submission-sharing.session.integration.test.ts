@@ -34,6 +34,7 @@ import {
   secondPlace,
   seedForm,
   setStatus,
+  whileHeld,
 } from './support/form-sharing-world.js';
 import { migrationUnit } from './support/migration-stepping.js';
 import type { Person } from './support/seats.js';
@@ -131,6 +132,30 @@ describe('a company that becomes active later', () => {
     await setStatus(filler, 'active');
     await announceActivation(filler);
     expect(await copyHolders(first)).toContain(late.organisationId);
+  });
+});
+
+describe('a company activated while a form is being submitted', () => {
+  it('is_given_that_form_too', async () => {
+    const late = await join('lead_consultant', 'resident_engineer');
+    await setStatus(late, 'suspended');
+    // One submitted before, so that the consumer has something to grant either way.
+    await submit((await draft(answers())).id);
+    const inFlight = (await draft(answers())).id;
+
+    // The submission reads who is active, then waits to write its grants; the company is
+    // activated and the consumer runs before the submission commits.
+    await whileHeld('lock table record_party_grant in exclusive mode', [
+      async () => {
+        await submit(inFlight);
+      },
+      async () => {
+        await setStatus(late, 'active');
+        await announceActivation(late);
+      },
+    ]);
+
+    expect(await status(late, inFlight)).toBe(200);
   });
 });
 

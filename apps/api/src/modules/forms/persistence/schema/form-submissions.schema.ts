@@ -14,6 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { actorForeignKeys } from '../../../../platform/database/schema/actor-keys.js';
+import { grtAttachments } from '../../../../platform/database/schema/attachments.js';
 import {
   actorColumns,
   inList,
@@ -203,3 +204,25 @@ export const formSubmissionRevisions = pgTable(
     }),
   ],
 ).enableRLS();
+
+/**
+ * A file of a filled-in form is a row another company reads only once a submitted revision names
+ * it, so that a draft, an opened correction included, stays with its company. Submitting writes the
+ * revision, which shares the file in the same transaction.
+ */
+export const formSubmissionDraftFiles = pgPolicy('grt_form_submission_drafts', {
+  as: 'restrictive',
+  for: 'select',
+  to: 'pm_app',
+  using: sql`case when ${grtAttachments.recordType} = 'form_submission'
+      and ${grtAttachments.uploadedOrgId} is distinct from ${currentPartyOrgId}
+    then exists (
+      select 1 from form_submission_revisions r
+      where r.tenant_id = ${grtAttachments.tenantId}
+        and r.project_id = ${grtAttachments.projectId}
+        and r.submission_id = ${grtAttachments.recordId}
+        and jsonb_path_exists(r."values", '$.** ? (@ == $file)',
+          jsonb_build_object('file', ${grtAttachments.id}))
+    )
+    else true end`,
+}).link(grtAttachments);

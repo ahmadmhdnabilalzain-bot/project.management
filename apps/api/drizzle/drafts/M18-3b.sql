@@ -1,3 +1,9 @@
+-- M18-3b: filled-in forms. Two new tables, one read policy on grt_attachments, and the kind of the
+-- three shipped safety forms. To take it back before a form is filled in:
+-- DROP POLICY "grt_form_submission_drafts" ON "grt_attachments";
+-- DROP TABLE "form_submission_revisions", "form_submissions";
+-- DROP FUNCTION "form_submission_revision_is_final"(), "form_submissions_guard"();
+-- The corrected kind of the shipped forms stays: they are safety forms.
 CREATE TABLE "form_submission_revisions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -233,3 +239,19 @@ UPDATE "form_definition" SET "kind" = 'safety'
    AND "key" IN ('hse.housekeeping_weekly', 'hse.scaffold_weekly', 'hse.plant_prestart');
 --> statement-breakpoint
 ALTER TABLE "form_definition" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- A file of a filled-in form reaches another company only once a submitted revision names it. The
+-- statement before the policy tells the schema snapshot test that this draft changes the table.
+ALTER TABLE "grt_attachments" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "grt_form_submission_drafts" ON "grt_attachments" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "grt_attachments"."record_type" = 'form_submission'
+      and "grt_attachments"."uploaded_org_id" is distinct from nullif(current_setting('app.party_org_id', true), '')::uuid
+    then exists (
+      select 1 from form_submission_revisions r
+      where r.tenant_id = "grt_attachments"."tenant_id"
+        and r.project_id = "grt_attachments"."project_id"
+        and r.submission_id = "grt_attachments"."record_id"
+        and jsonb_path_exists(r."values", '$.** ? (@ == $file)',
+          jsonb_build_object('file', "grt_attachments"."id"))
+    )
+    else true end);
