@@ -139,13 +139,37 @@ describe('a record of correspondence', () => {
     ]);
   });
 
+  const toState = { checker: 'correspondenceEffect', manager: 'correspondenceEffect' };
+
   it('that is confirmed tells the writer, and waits for nobody when no answer was asked', async () => {
-    const id = await sent();
+    const id = await sent('resident', { ...LETTER, toOrganisationId: IDS.contractor });
 
     await move('manager', id, 'acknowledge');
 
     expect(await told(id, 'correspondence.acknowledged')).toEqual(['resident']);
     await waitsOnlyFor(id, {});
+  });
+
+  it('that is an instruction with no answer asked waits for its effect to be stated', async () => {
+    const id = await sent();
+
+    await move('manager', id, 'acknowledge');
+    await waitsOnlyFor(id, toState);
+
+    await move('manager', id, 'state-effect');
+    await waitsOnlyFor(id, {});
+  });
+
+  it('that is an instruction answered without its effect waits for it, not for closing', async () => {
+    const id = await sent();
+    await move('manager', id, 'acknowledge');
+    const answer = await draft('manager', { ...LETTER, repliesToId: id });
+    await move('manager', answer, 'send');
+
+    await waitsOnlyFor(id, toState);
+
+    await move('manager', id, 'state-effect');
+    await waitsOnlyFor(id, { resident: 'correspondenceClose' });
   });
 
   it('asking for an answer waits for who may give it, then for the writer to close', async () => {
@@ -181,6 +205,24 @@ describe('a record of correspondence', () => {
 });
 
 describe('news and work for the company written to', () => {
+  it('shows no title in the bell once the reader’s trade limit hides the record', async () => {
+    const id = await sent();
+    const feed = async () =>
+      (await call('checker', 'GET', '/api/v1/me/notifications?limit=50')).body;
+    const limit = (disciplines: string) =>
+      run(
+        `update project_member_roles set abac_conditions = $1 where project_member_id in
+           (select id from project_members where user_id = $2)`,
+        [`{"disciplines": ${disciplines}, "locations": "all"}`, userOf('checker')],
+      );
+    expect(await feed()).toContain(id);
+
+    await limit('["ARC"]');
+    const limited = await feed().finally(() => limit('"all"'));
+
+    expect(limited).not.toContain(INSTRUCTION.subject);
+  });
+
   it('skips a person whose trade limit hides the record', async () => {
     // A letter has no trade, and this engineer reads MEP records only.
     const id = await sent('manager', LETTER);

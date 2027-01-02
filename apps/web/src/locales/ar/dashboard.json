@@ -40,7 +40,8 @@
       "rfiResend": "غادرت الشركة المسؤولة المشروع، أعيدوا الإرسال: {{title}}",
       "correspondenceAcknowledge": "أكدوا الاستلام: {{title}}",
       "correspondenceReply": "ردوا على: {{title}}",
-      "correspondenceClose": "أغلقوا أو تابعوا: {{title}}"
+      "correspondenceClose": "أغلقوا أو تابعوا: {{title}}",
+      "correspondenceEffect": "حددوا أثر التكلفة والوقت: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",

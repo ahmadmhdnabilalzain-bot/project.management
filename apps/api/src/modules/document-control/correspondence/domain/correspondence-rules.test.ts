@@ -48,6 +48,15 @@ describe('what a company may do with a record', () => {
     expect(actionsFor(at('acknowledged'), recipient)).not.toContain('stateEffect');
   });
 
+  it('closes an instruction only once its effect is stated', () => {
+    const kind = 'architect_instruction';
+
+    for (const state of ['acknowledged', 'replied'] as const) {
+      expect(actionsFor(at(state, { kind }), writer)).not.toContain('close');
+      expect(actionsFor(at(state, { kind, effectStated: true }), writer)).toContain('close');
+    }
+  });
+
   it('offers nothing to a company that only reads', () => {
     const reader = { mayEdit: false, maySend: false, mayAcknowledge: false, mayReply: false };
 

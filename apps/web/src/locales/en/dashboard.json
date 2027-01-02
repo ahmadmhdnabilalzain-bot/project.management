@@ -40,7 +40,8 @@
       "rfiResend": "The company asked has left: send it again: {{title}}",
       "correspondenceAcknowledge": "Confirm receipt: {{title}}",
       "correspondenceReply": "Answer: {{title}}",
-      "correspondenceClose": "Close or follow up: {{title}}"
+      "correspondenceClose": "Close or follow up: {{title}}",
+      "correspondenceEffect": "State the cost and time effect: {{title}}"
     },
     "overdue": "Overdue · {{date}}",
     "dueToday": "Due today",

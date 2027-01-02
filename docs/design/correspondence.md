@@ -67,6 +67,10 @@ time: two yes-or-no facts, never an amount. Both flags are read by
 everyone who reads the record, as the cost and time effect of a request for information already
 are (RULINGS §32): a flag says that money is involved, not how much.
 
+An instruction cannot be closed before its effect is stated: closed is final, so the effect could
+never be recorded after it. While no answer is asked for, or once one is given, stating the effect
+waits in the recipient's My Work.
+
 ## 4. Dates and receipts
 
 All are set by the server and never edited (AC-38):

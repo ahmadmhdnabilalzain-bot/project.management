@@ -163,6 +163,10 @@ BEGIN
 			OR (v_is_writer AND OLD.state = 'sent' AND NEW.state = 'voided'), false) THEN
 		RAISE EXCEPTION 'a record cannot go from % to % for this company', OLD.state, NEW.state USING ERRCODE = 'check_violation';
 	END IF;
+	IF NEW.state = 'closed' AND NEW.kind IN ('engineer_instruction', 'architect_instruction')
+		AND NEW.cost_effect IS NULL THEN
+		RAISE EXCEPTION 'an instruction closes only once its effect on cost and time is stated' USING ERRCODE = 'check_violation';
+	END IF;
 	IF NEW.first_viewed_at IS DISTINCT FROM OLD.first_viewed_at
 		AND NOT (v_is_recipient AND OLD.first_viewed_at IS NULL) THEN
 		RAISE EXCEPTION 'the first view is recorded once, by the company written to' USING ERRCODE = 'check_violation';

@@ -41,6 +41,7 @@ export const WORK_KINDS = [
   'correspondenceAcknowledge',
   'correspondenceReply',
   'correspondenceClose',
+  'correspondenceEffect',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 

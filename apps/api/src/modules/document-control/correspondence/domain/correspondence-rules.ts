@@ -46,6 +46,8 @@ export const CORRESPONDENCE_RULES: Readonly<Record<CorrespondenceAction, Rule>> 
 
 export function stateAllows(action: CorrespondenceAction, at: CorrespondencePosition): boolean {
   if (action === 'stateEffect' && (!isInstruction(at.kind) || at.effectStated)) return false;
+  // Closed is final, so an instruction closes only once its effect on cost and time is on record.
+  if (action === 'close' && isInstruction(at.kind) && !at.effectStated) return false;
   return CORRESPONDENCE_RULES[action].from.includes(at.state);
 }
 

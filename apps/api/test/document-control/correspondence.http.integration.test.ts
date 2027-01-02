@@ -273,6 +273,17 @@ describe('an instruction', () => {
     expect((await done('resident', id, 'close')).state).toBe('closed');
   });
 
+  it('is not closed before its cost and time effect is stated', async () => {
+    const id = await sent('resident', INSTRUCTION);
+    await done('manager', id, 'acknowledge');
+
+    expect((await read('resident', id)).actions).not.toContain('close');
+    expect((await command('resident', id, 'close')).statusCode).toBe(422);
+
+    await done('manager', id, 'state-effect', { costEffect: false, timeEffect: false });
+    expect((await done('resident', id, 'close')).state).toBe('closed');
+  });
+
   it('can be withdrawn only before its receipt is confirmed, and keeps its number', async () => {
     const reason = { reason: 'Issued in error.' };
     const id = await sent('resident', INSTRUCTION);
@@ -538,6 +549,28 @@ describe('the database', () => {
     await expect(
       asOrg(IDS.consultant, `update correspondence set state = 'replied' where id = '${id}'`),
     ).rejects.toMatchObject(REFUSED);
+  });
+
+  const close = (id: string) =>
+    asOrg(
+      IDS.consultant,
+      `update correspondence set state = 'closed', closed_at = now() where id = '${id}'`,
+    );
+
+  it('closes no instruction without its effect, and a letter without one', async () => {
+    const instruction = await sent('resident', INSTRUCTION);
+    await done('manager', instruction, 'acknowledge');
+    const letter = await sent('resident', { ...LETTER, toOrganisationId: IDS.contractor });
+    await done('manager', letter, 'acknowledge');
+
+    await expect(close(instruction)).rejects.toMatchObject(REFUSED);
+    await expect(close(letter)).resolves.toBeDefined();
+  });
+
+  it('lets its writer close a record only after its receipt', async () => {
+    const id = await sent('resident', { ...LETTER, toOrganisationId: IDS.contractor });
+
+    await expect(close(id)).rejects.toMatchObject(REFUSED);
   });
 
   it('lets no reader move a record', async () => {
