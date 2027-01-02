@@ -2,7 +2,7 @@
  * Cost codes and budget through real sessions (`docs/design/commercial.md`, slice C-5): each
  * company reads and writes its own, and no other company reads any of it.
  */
-import type { Budget } from '@pm/contracts';
+import { type Budget, BUDGET_LIST_MAX } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -402,5 +402,79 @@ describe('the amounts', () => {
     const everywhere = `${logLines.join('')}${(rows[0] as { written: string }).written}`;
     expect(logLines.length).toBeGreaterThan(0);
     expect(everywhere).not.toContain(String(AMOUNT));
+  });
+});
+
+// Last in the file: these fill the accountant's and the foreman's budgets and move roles.
+describe('writes that meet each other or fail', () => {
+  const change = (person: Person, id: string, name: string, version: number) =>
+    call(person, 'PUT', `${CODES}/${id}`, {
+      body: { code: 'R-1', name, budgetMinor: AMOUNT },
+      version,
+    });
+
+  it('lets one of two changes of the same version through', async () => {
+    const id = await addCode(who.rival, 'R-1');
+    const answers = await Promise.all([
+      change(who.rival, id, 'First', 1),
+      change(who.rival, id, 'Second', 1),
+    ]);
+    expect(answers.map((answer) => answer.statusCode).sort()).toEqual([204, 409]);
+  });
+
+  it('logs no amount when the database refuses a write', async () => {
+    // A refusal of the row itself: the driver's error then names the row's values.
+    const refusedLog = async (table: string, rule: string, send: () => ReturnType<typeof call>) => {
+      const before = logLines.length;
+      await run(`alter table ${table} add constraint refuse_write check (${rule}) not valid`);
+      try {
+        expect((await send()).statusCode).toBe(500);
+      } finally {
+        await run(`alter table ${table} drop constraint refuse_write`);
+      }
+      const logged = logLines.slice(before).join('');
+      expect(logged).toContain('The budget could not be stored (23514)');
+      expect(logged).not.toContain(String(AMOUNT));
+    };
+
+    const id = (await read(who.rival)).items[0]?.id ?? '';
+    await refusedLog('cost_code', `name <> 'Third'`, () => change(who.rival, id, 'Third', 2));
+    await refusedLog('cost_code', `code <> 'R-9'`, () =>
+      call(who.rival, 'POST', CODES, { body: codeBody('R-9') }),
+    );
+    const developerCode = await addCode(who.developer, 'R-3');
+    await refusedLog('commitment_allocation', 'amount_minor < 0', () =>
+      call(who.developer, 'PUT', `${CODES}/${developerCode}/commitments`, {
+        body: { allocations: [{ contractId: mainContractId, amountMinor: AMOUNT }] },
+        version: 1,
+      }),
+    );
+  });
+
+  it('holds the limit of codes against two at once', async () => {
+    await addCode(who.developer, 'L-0');
+    await run(
+      `insert into cost_code
+         (id, tenant_id, project_id, owner_org_id, code, name, budget_minor, updated_by)
+       select gen_random_uuid(), tenant_id, project_id, owner_org_id, 'F-' || n, name, 0, updated_by
+         from cost_code, generate_series(1, $2::int) as n
+        where owner_org_id = $1 and code = 'L-0'`,
+      [
+        who.developer.organisationId,
+        BUDGET_LIST_MAX - 1 - (await read(who.developer)).items.length,
+      ],
+    );
+    const answers = await Promise.all(
+      ['L-1', 'L-2'].map((code) => call(who.developer, 'POST', CODES, { body: codeBody(code) })),
+    );
+    expect(answers.map((answer) => answer.statusCode).sort()).toEqual([201, 422]);
+    expect((await read(who.developer)).items).toHaveLength(BUDGET_LIST_MAX);
+  });
+
+  it('gives no stored answer to whoever lost the permission since', async () => {
+    const sent = { body: codeBody('R-2'), key: randomUUID() };
+    expect((await call(who.rival, 'POST', CODES, sent)).statusCode).toBe(201);
+    await setRole(who.rival, 'accountant');
+    expect((await call(who.rival, 'POST', CODES, sent)).statusCode).toBe(403);
   });
 });

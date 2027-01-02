@@ -4,6 +4,7 @@ import {
   PROBLEM_CODES,
   type ProblemCode,
 } from '@pm/contracts';
+import { sqlStateOf } from '../../platform/database/pg-errors.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 
 const refuse = (code: ProblemCode | BudgetProblemCode, status: number, message: string) =>
@@ -32,9 +33,5 @@ export const budgetFull = () =>
  * A failure of a statement that carries an amount, without the statement: the driver's error holds
  * its parameters, and an error is logged.
  */
-export const redactedBudgetError = (error: unknown): Error => {
-  const code = (error as { code?: unknown }).code;
-  return new Error(
-    `The budget could not be stored (${typeof code === 'string' ? code : 'unknown'}).`,
-  );
-};
+export const redactedBudgetError = (error: unknown): Error =>
+  new Error(`The budget could not be stored (${sqlStateOf(error) ?? 'unknown'}).`);
