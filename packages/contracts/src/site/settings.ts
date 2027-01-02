@@ -4,7 +4,7 @@ import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../routes.js';
 import { SITE_TIME_ZONES } from './limits.js';
 
-/** Site reporting settings of one project (design 03 section 2.3). Read with `dsr:view`, changed with `project:edit`. */
+/** Site reporting settings of one project (design 03 section 2.3). Read with `dsr:view`, changed with `project:edit_site_settings`. */
 export const DSR_GRANULARITIES = ['site', 'location'] as const;
 /** The weather providers an installation can select. R1 ships only the one that fetches nothing. */
 export const WEATHER_PROVIDER_KEYS = ['manual'] as const;
@@ -45,6 +45,13 @@ export const siteSettingsSchema = z.object({
   timeZone: z.enum(SITE_TIME_ZONES),
   ...fields,
   weatherStationId: z.string().nullable(),
+  /**
+   * Whether the caller's company may change them: the host company and the client always, a
+   * contractor only with one main contractor. The person needs `project:edit_site_settings` as well.
+   */
+  mayChange: z.boolean(),
+  /** Why a contractor may not: the project has more than one main contractor. */
+  severalMainContractors: z.boolean(),
   /** Also in the `ETag`; send it back in `If-Match`. */
   rowVersion: z.int().min(1),
 });
