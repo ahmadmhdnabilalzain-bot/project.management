@@ -12,7 +12,7 @@ import type {
   AttachableRecordType,
   RecordScope,
 } from '../attachments/attachable-record-registry.js';
-import { DECISION_RECORD_TYPE } from './decision.schema.js';
+import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -47,7 +47,7 @@ async function hasGoneTo(tx: TenantTransaction, orgId: string, fileId: string) {
     .where(
       and(
         eq(clientDecisionUpdates.decisionId, clientDecisions.id),
-        inArray(clientDecisionUpdates.kind, ['submitted', 'resubmitted']),
+        inArray(clientDecisionUpdates.kind, [...SENDING_UPDATE_KINDS]),
         gte(clientDecisionUpdates.at, clientDecisionFiles.createdAt),
       ),
     );

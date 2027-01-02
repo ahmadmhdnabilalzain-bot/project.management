@@ -27,6 +27,11 @@ import {
 import type { Decision } from './decision.model.js';
 import { assertReadable } from './decision.references.js';
 import type { DecisionRepository } from './decision.repository.js';
+import {
+  type DecisionOversight,
+  decisionReaders,
+  OVERSIGHT_PARTY_TYPES,
+} from './decision.readers.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 import type { DecisionService, DecisionTarget, DecisionWithParts } from './decision.service.js';
 import { assertSubmittable } from './decision.submit-rules.js';
@@ -210,24 +215,38 @@ export class DecisionLifecycle {
     if (files.some((file) => file.status !== 'clean' || !roled.has(file.id))) throw fileNotReady();
   }
 
-  /** The company asked reads it, and so does the company it affects. */
+  /** Those of design §2.9 read it from now on. Only the company asked may answer. */
   private async share(
     tx: TenantTransaction,
-    { caller }: DecisionTarget,
+    { caller, projectId }: DecisionTarget,
     decision: Decision,
   ): Promise<void> {
-    const readers = [
-      [decision.addressedOrgId, 'addressee'],
-      [decision.affectedOrgId, 'copy'],
-    ] as const;
+    const readers = decisionReaders(decision, await this.oversight(tx, projectId, decision));
     for (const [orgId, grantRole] of readers) {
-      if (orgId === decision.ownerOrgId) continue;
       await this.dependencies.grants.grant(
         tx,
         { userId: caller.userId },
         { recordType: DECISION_RECORD_TYPE, recordId: decision.id, orgId, grantRole },
       );
     }
+  }
+
+  private async oversight(
+    tx: TenantTransaction,
+    projectId: string,
+    { affectedOrgId }: Decision,
+  ): Promise<DecisionOversight> {
+    const { repository } = this.dependencies;
+    const overseers = await repository.companiesOfType(tx, projectId, OVERSIGHT_PARTY_TYPES);
+    const employers: string[] = [];
+    const mains = await repository.companiesOfType(tx, projectId, ['main_contractor']);
+    // In turn: a transaction has one connection.
+    for (const main of mains) {
+      const appointed = await repository.appointedSubcontractors(tx, projectId, main);
+      if (appointed.has(affectedOrgId)) employers.push(main);
+    }
+    const withoutLogin = await repository.companiesWithoutLogin(tx, projectId);
+    return { overseers, employers, withoutLogin };
   }
 
   /** The decision this one replaces says so from the moment this one is sent. */

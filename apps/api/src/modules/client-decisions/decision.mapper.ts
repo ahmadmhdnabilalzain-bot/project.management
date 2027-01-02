@@ -94,7 +94,7 @@ export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): 
 }
 
 export function toDecisionDetail(
-  { decision, options, links, files }: DecisionWithParts,
+  { decision, options, links, files, sentAt }: DecisionWithParts,
   viewer: DecisionViewer,
 ): DecisionDetail {
   return {
@@ -114,7 +114,11 @@ export function toDecisionDetail(
       linkedId: link.linkedId,
       relation: link.relation as DecisionDetail['links'][number]['relation'],
     })),
-    files: files.map((file) => ({
+    // Another company sees the entry of a file once the file has gone out, as with the file itself.
+    files: (decision.ownerOrgId === viewer.access.organisationId
+      ? files
+      : files.filter((file) => sentAt !== null && file.createdAt <= sentAt)
+    ).map((file) => ({
       id: file.id,
       attachmentId: file.attachmentId,
       role: file.role as DecisionDetail['files'][number]['role'],
