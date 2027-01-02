@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/ci/test_as_client_copy.sh"
@@ -71,9 +77,17 @@ class ClientCopyCheckTests(unittest.TestCase):
         self.assertFalse((self.root / "called").exists())
         self.assertEqual((self.root / "client/settings.json").read_text(), "the client's own\n")
 
-    def test_ci_runs_it_in_an_api_part(self) -> None:
-        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertIn(f"run: {SCRIPT}", workflow)
+    @unittest.skipIf(yaml is None, "PyYAML is not installed")
+    def test_exactly_one_ci_part_runs_it_however_many_api_shards_there_are(self) -> None:
+        job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["test-parts"]
+        (step,) = [step for step in job["steps"] if step.get("run") == SCRIPT]
+        # Only this form is understood here; any other condition has to teach this test first.
+        condition = re.fullmatch(r"startsWith\(matrix\.part, '([^']+)'\)", step["if"])
+        self.assertIsNotNone(condition, step["if"])
+        parts = [entry["part"] for entry in job["strategy"]["matrix"]["include"]]
+        chosen = [part for part in parts if part.startswith(condition[1])]
+        self.assertEqual(len(chosen), 1, f"{step['if']} picks {chosen} of {parts}")
+        self.assertTrue(chosen[0].startswith("api "), chosen[0])
 
 
 if __name__ == "__main__":
