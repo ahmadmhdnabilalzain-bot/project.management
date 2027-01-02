@@ -188,7 +188,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/quality/ncr/ncr.controller.ts',
   'modules/quality/ncr/ncr-cost.controller.ts',
   // Work inspections: the scope of the request, as the guard built it from the seat.
+  'modules/quality/external-records/external-record.attachments.ts',
+  'modules/quality/external-records/external-record.controller.ts',
   'modules/quality/inspections/inspection.controller.ts',
+  'modules/quality/inspections/inspection.http.ts',
+  'modules/quality/inspections/material-inspection.controller.ts',
   // Checking signatures: the scope of the request, as the guard built it from the caller's seat.
   'modules/signatures/services/signature-checks.ts',
   'modules/signatures/services/step-challenge.commands.ts',
@@ -369,6 +373,7 @@ const PARTY_BINDING_FILES = [
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
+  'modules/quality/external-records/external-record.attachments.ts',
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.
   'modules/staff-documents/company-actor.ts',

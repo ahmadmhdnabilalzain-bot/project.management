@@ -95,6 +95,7 @@ export function notificationSources(
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
+        ['mir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
         ['variation', describeVariations(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
