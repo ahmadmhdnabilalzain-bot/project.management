@@ -109,6 +109,14 @@ const accept = async (actionId: string) => {
   expect(answer.statusCode, answer.body).toBe(200);
 };
 
+const movedByACheck = async (actionId: string, nextCheckOn: string) => {
+  const { rowVersion } = await detail(consultant, actionId);
+  const url = `${BASE}/meeting-actions/${actionId}/checks`;
+  const body = { result: 'partly', note: 'Half', nextCheckOn };
+  const answer = await write(consultant, 'POST', url, body, rowVersion);
+  expect(answer.statusCode, answer.body).toBe(200);
+};
+
 /** Saves the draft with these items and issues it, once the meeting is held. */
 async function issued(meetingId: string, page: MeetingMinutesResponse, items?: object[]) {
   let draft = page.draft;
@@ -202,25 +210,50 @@ describe('issuing minutes that hold an action already live', () => {
     }
   });
 
-  it('keeps_the_day_a_check_moved_to_when_the_line_names_none', async () => {
-    const open = await running('DAY');
-    const page = await assign(open.id, line('Send the log'));
+  it.each([
+    ['DAY', 'names none', {}],
+    ['SAID', 'still names its day', { checkOn: inDays(4) }],
+  ])('keeps_the_day_a_check_moved_to_%s_when_the_line_%s', async (code, _, named) => {
+    const open = await running(code);
+    const page = await assign(open.id, line('Send the log', named));
     const [before] = await actionsOf(consultant, open.id);
-    const checked = await write(
-      consultant,
-      'POST',
-      `${BASE}/meeting-actions/${before?.id}/checks`,
-      { result: 'partly', note: 'Half', nextCheckOn: inDays(8) },
-      before?.rowVersion,
-    );
-    expect(checked.statusCode, checked.body).toBe(200);
+    // Twice: what the line said is remembered from before the first move.
+    await movedByACheck(before?.id ?? '', inDays(8));
+    await movedByACheck(before?.id ?? '', inDays(9));
     await open.close();
 
     await issued(open.id, page);
 
     const after = await detail(contractor, before?.id ?? '');
-    expect(after.checkOn).toBe(inDays(8));
+    expect(after.checkOn).toBe(inDays(9));
     expect(after.history.filter((entry) => entry.kind === 'changed')).toEqual([]);
+  });
+
+  it('takes_a_check_day_that_the_minutes_change_over_one_that_a_check_moved', async () => {
+    const open = await running('NEWDAY');
+    const page = await assign(open.id, line('Send the log', { checkOn: inDays(4) }));
+    const [before] = await actionsOf(consultant, open.id);
+    await movedByACheck(before?.id ?? '', inDays(8));
+    await open.close();
+
+    const item = page.draft?.items[0];
+    await issued(open.id, page, [{ ...item, action: { ...item?.action, checkOn: inDays(6) } }]);
+
+    expect((await detail(contractor, before?.id ?? '')).checkOn).toBe(inDays(6));
+  });
+
+  it('drops_a_moved_check_day_that_the_new_due_date_has_passed', async () => {
+    const open = await running('PAST');
+    const page = await assign(open.id, line('Send the log', { checkOn: inDays(20) }));
+    const [before] = await actionsOf(consultant, open.id);
+    await movedByACheck(before?.id ?? '', inDays(5));
+    await open.close();
+
+    const item = page.draft?.items[0];
+    await issued(open.id, page, [{ ...item, action: { ...item?.action, dueOn: inDays(10) } }]);
+
+    const after = await detail(contractor, before?.id ?? '');
+    expect(after).toMatchObject({ dueOn: inDays(10), checkOn: inDays(20) });
   });
 
   // The order every writer keeps is draft, number, audit. Holding the audit chain lines the two

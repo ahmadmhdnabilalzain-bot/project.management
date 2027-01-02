@@ -267,6 +267,8 @@ export const meetingActions = pgTable(
     dueOn: date('due_on').notNull(),
     checkOrgId: uuid('check_org_id').notNull(),
     checkOn: date('check_on').notNull(),
+    /** The day the minutes' line said, kept from the first check that moved it; null until then. */
+    lineCheckOn: date('line_check_on'),
     /** The person of the checking company who checks; null is anyone there who may. */
     checkerUserId: uuid('checker_user_id'),
     hasCost: boolean('has_cost').notNull(),

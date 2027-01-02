@@ -57,7 +57,8 @@ SELECT public.grt_declare_child_table('action_checks'::regclass, 'meeting_action
 -- A check is added and never changed or removed.
 GRANT SELECT, INSERT ON "action_checks" TO "pm_app";--> statement-breakpoint
 -- A check may name the next day to look.
-GRANT UPDATE ("check_on") ON "meeting_actions" TO "pm_app";
+ALTER TABLE "meeting_actions" ADD COLUMN "line_check_on" date;--> statement-breakpoint
+GRANT UPDATE ("check_on", "line_check_on") ON "meeting_actions" TO "pm_app";
 --> statement-breakpoint
 -- "Assign now": an action may be live before its minutes are issued. Issuing confirms it, changes
 -- it, or cancels it, so the raiser writes the wording and a cancelled state and two steps exist.

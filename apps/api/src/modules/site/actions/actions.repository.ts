@@ -168,6 +168,7 @@ export class ActionsRepository {
         | 'status'
         | 'flaggedAt'
         | 'checkOn'
+        | 'lineCheckOn'
         | 'textEn'
         | 'textAr'
         | 'dueOn'

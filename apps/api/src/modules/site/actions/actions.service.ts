@@ -244,6 +244,9 @@ export class ActionsService {
       status: outcome.status,
       flaggedAt: outcome.flagged ? (action.flaggedAt ?? this.deps.now()) : null,
       checkOn: check.nextCheckOn ?? action.checkOn,
+      // Issuing the minutes tells a day that a check moved from a day somebody changed in them.
+      lineCheckOn:
+        check.nextCheckOn === null ? action.lineCheckOn : (action.lineCheckOn ?? action.checkOn),
     };
     await this.deps.actions.update(tx, action.id, values);
     const written = {
