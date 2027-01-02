@@ -100,7 +100,7 @@ The catalogue already has the strings and roles. Roles not named get nothing. Su
 | Record a supplier invoice | `vendorinvoice:capture` | project accountant, developer finance |
 | Approve a supplier invoice | `vendorinvoice:approve` | finance manager, developer finance |
 
-The leader decided that the project director approves suppliers (`vendor:approve`). That role exists for developers only, so under that permission no contractor could approve a supplier, and no contractor order could be issued. `po:approve` includes the project director and gives a contractor its approver. To confirm.
+Decided by the leader: whoever may approve the company's orders approves its suppliers, and never a person who proposed or edited that supplier. The database holds the rule. `vendor:approve` is not used: only a developer role holds it.
 
 `po:create` and `po:approve` become money permissions in `money-roles.ts`, so giving a role that shows prices follows the money rule (RULINGS section 32). Approval tiers by value (R-20) come after the first slice: it has one approver who is a second person.
 
@@ -142,7 +142,7 @@ Every slice proves, with a test that fails when the guard is removed: another co
 | --- | --- | --- |
 | P-PURCH1 | Requisition, suppliers with their approval, and order, server side: PU-1, PU-4, PU-5, PU-6, section 4 without `closed`. | nothing |
 | P-PURCH2 | Quotations and comparison; attachments of both. | P-PURCH1, private attachments |
-| P-PURCH2a | The material hold (PU-9): the flag and the submittal of a line, the waiver by the approver, the check at issue; closing a requisition or an order. Until it is built, an order is issued without any material check. | P-PURCH1 |
+| P-PURCH2a | The material hold (PU-9): the flag and the submittal of a line, the waiver by the approver, the check at issue; closing a requisition or an order. It is the next slice after P-PURCH1. Until it is built, every order says `materialApproval: not_checked`, and the screens show "material approval not checked". | P-PURCH1 |
 | P-PURCH3 | Screens of requisition, order, suppliers, comparison. | P-PURCH1 |
 | P-PURCH4 | Receipt against the order and returns. | P-PURCH1, L61-DELIV |
 | P-PURCH5 | Supplier invoice and three-way match. | P-PURCH4 |
