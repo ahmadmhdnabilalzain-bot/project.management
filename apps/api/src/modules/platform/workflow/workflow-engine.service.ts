@@ -226,12 +226,14 @@ export class WorkflowEngineService {
    * Whose step this person takes as their delegate today, or null when they are a candidate
    * themselves or nobody's delegate. The person acted for is judged as of now, by the rule that
    * hands steps out: whoever may no longer decide lends nobody their step (ADR-0014 Q-3, R-7).
-   * With an outcome, they must be able to record that one.
+   * With an outcome, they must be able to record that one. A step of an earlier cycle carries the
+   * template version it ran on, and is judged by it.
    */
   async actingFor(
     tx: TenantTransaction,
     state: WorkflowState,
-    step: Pick<StepState, 'key' | 'candidates'> | undefined,
+    step:
+      (Pick<StepState, 'key' | 'candidates'> & { readonly templateVersion?: number }) | undefined,
     actor: Pick<ActorContext, 'userId' | 'organisationId'>,
     outcome?: WorkflowDecisionOutcome,
   ): Promise<string | null> {
@@ -250,7 +252,7 @@ export class WorkflowEngineService {
     const { definition } = await options.templates.load(
       tx,
       state.templateKey,
-      state.templateVersion,
+      step?.templateVersion ?? state.templateVersion,
     );
     const entry = flattenSteps(definition).find((found) => found.step.key === step?.key);
     if (entry === undefined) {
