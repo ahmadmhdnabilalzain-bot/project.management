@@ -108,6 +108,15 @@ export function DeviationIcon({ className = small }: IconProps) {
   );
 }
 
+/** More time: a clock with a plus. */
+export function ExtensionIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M11 20a8 8 0 1 1 8-8M11 8v4l2.5 1.5M18 16v5m-2.5-2.5h5" />
+    </Svg>
+  );
+}
+
 export function RfiIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

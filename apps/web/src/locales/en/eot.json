@@ -1,0 +1,103 @@
+{
+  "title": "Time claims",
+  "new": "New claim",
+  "noRef": "Not numbered",
+  "loadMore": "Show more",
+  "errorTitle": "Claims could not be loaded",
+  "emptyTitle": "No claims for time yet",
+  "emptyBody": "A claim for an extension of time appears here once it is drafted.",
+  "noMoney": "Every company on the project reads this. Write no amount.",
+  "details": "Basis",
+  "days": "Days",
+  "notice": "Notice",
+  "noNotice": "No notice is recorded yet.",
+  "hasCost": "This claim also has a cost effect.",
+  "variations": "Variations it rests on",
+  "relation": {
+    "results_from": "Variation it results from",
+    "supports": "Variation that supports it"
+  },
+  "column": {
+    "ref": "Number",
+    "title": "Title",
+    "status": "Status",
+    "cause": "Cause",
+    "days": "Days claimed"
+  },
+  "status": {
+    "draft": "Draft",
+    "notice_served": "Notice served",
+    "submitted": "Submitted",
+    "under_assessment": "With the consultant",
+    "determined": "Determined",
+    "awaiting_owner": "With the owner",
+    "accepted": "Accepted",
+    "rejected": "Rejected",
+    "returned": "Sent back",
+    "withdrawn": "Withdrawn"
+  },
+  "cause": {
+    "owner": "Owner",
+    "consultant": "Consultant",
+    "main_contractor": "Main contractor",
+    "mep_contractor": "MEP contractor",
+    "subcontractor": "Subcontractor",
+    "supplier": "Supplier",
+    "authority": "Authority",
+    "neutral": "Neither side",
+    "unknown": "Not yet known"
+  },
+  "neutral": {
+    "weather": "Weather",
+    "force_majeure": "Force majeure",
+    "other": "Other event"
+  },
+  "recipient": {
+    "employer": "The employer",
+    "engineer": "The engineer",
+    "both": "The employer and the engineer"
+  },
+  "field": {
+    "contract": "Contract",
+    "titleEn": "Title in English",
+    "titleAr": "Title in Arabic",
+    "neutralCause": "Which event",
+    "daysClaimed": "Days claimed",
+    "daysDetermined": "Days determined",
+    "daysAccepted": "Days accepted",
+    "entitlement": "Entitlement clause",
+    "climatic": "Weather record reference",
+    "hasCost": "There is also a cost effect",
+    "noticeOn": "Notice served on",
+    "noticeTo": "Served to",
+    "noticeClause": "Notice clause",
+    "choose": "Choose"
+  },
+  "formError": {
+    "title": "Give a title in English or in Arabic.",
+    "required": "Fill in this field.",
+    "days": "Enter a whole number of days.",
+    "notice": "Say on whom the notice was served and under which clause."
+  },
+  "action": {
+    "edit": "Change",
+    "submit": "Submit",
+    "withdraw": "Withdraw"
+  },
+  "confirm": {
+    "submit": "It gets a number and goes to the consultant. The other parties can read it.",
+    "withdraw": "A withdrawn claim cannot be used again."
+  },
+  "decide": {
+    "title": "Your decision",
+    "record": "Record days",
+    "recordFirst": "Record the days you determine before you approve.",
+    "comment": "Comment",
+    "approve": "Approve",
+    "sendBack": "Send back",
+    "reject": "Reject",
+    "ownerWaits": "The owner accepts with a signature. Claims cannot be signed yet, so this one waits."
+  },
+  "save": "Save",
+  "cancel": "Cancel"
+}

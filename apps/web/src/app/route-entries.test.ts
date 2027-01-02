@@ -99,6 +99,8 @@ describe('route entries', () => {
       'document-control',
       'document-control-add',
       'document-control-drawing',
+      'eot-claim',
+      'eot-claims',
       'home',
       'inspection',
       'meeting',

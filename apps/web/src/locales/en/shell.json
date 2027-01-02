@@ -32,7 +32,8 @@
     "variations": "Variations",
     "orgChart": "Organisation",
     "setUp": "Set-up",
-    "deviations": "Deviations"
+    "deviations": "Deviations",
+    "eotClaims": "Time claims"
   },
   "projects": {
     "none": "No project selected",
@@ -69,7 +70,8 @@
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "variations": "Changes to the contract, and where each one stands.",
     "orgChart": "Companies, seats and who holds them.",
-    "deviations": "Departures from the specification, and who accepted them."
+    "deviations": "Departures from the specification, and who accepted them.",
+    "eotClaims": "Claims for an extension of time, in days."
   },
   "partyType": {
     "developer": "Developer",
