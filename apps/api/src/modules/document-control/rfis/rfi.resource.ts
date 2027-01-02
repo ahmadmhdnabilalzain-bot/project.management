@@ -24,12 +24,19 @@ function candidates(principal: Principal, projectId: string): ResourceContext[] 
   });
 }
 
+/** The guard's question: whether the roles give `permission` on any request of the project. */
+export const holdsOnSomeRequest = (
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): boolean =>
+  candidates(principal, projectId).some(
+    (resource) => decide({ principal, permission, resource }).effect === 'allow',
+  );
+
 /** Whether the person may answer any request of the project at all. */
 export const mayAnswerSomething = (principal: Principal, projectId: string): boolean =>
-  principal.suspended !== true &&
-  candidates(principal, projectId).some(
-    (resource) => decide({ principal, permission: 'rfi:respond', resource }).effect === 'allow',
-  );
+  principal.suspended !== true && holdsOnSomeRequest(principal, projectId, 'rfi:respond');
 
 /**
  * The guard's question on every RFI route: does the caller hold this permission on some request of
