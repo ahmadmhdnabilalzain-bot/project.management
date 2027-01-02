@@ -66,17 +66,17 @@ describe("resetting a person's second factor", () => {
     expect(confirmIn(dialog)).toBeEnabled();
   });
 
-  it('says so when a reset that failed had already removed the factor', async () => {
+  it('says so when a reset that failed may already have removed the factor', async () => {
     const reset = secondFactorReset({
       status: 'failed',
       failureCode: 'RESET_PROVIDER_UNAVAILABLE',
-      factorRemoved: true,
+      removalStarted: true,
     });
     await open(withPerson({ reset }));
 
     const dialog = await openDialog();
 
-    expect(await within(dialog).findByText(/removed the factor/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/factor may already be gone/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/did not happen/)).not.toBeInTheDocument();
   });
 

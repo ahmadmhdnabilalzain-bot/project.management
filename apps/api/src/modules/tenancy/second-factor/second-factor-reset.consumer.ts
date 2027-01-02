@@ -1,5 +1,6 @@
 import { secondFactorRemovedV1, secondFactorResetRequestedV1 } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { EffectFailure } from '../../../platform/events/consumers/effect-failure.js';
 import type { ConsumedEvent } from '../../../platform/events/consumers/handler.js';
@@ -27,6 +28,8 @@ export interface SecondFactorResetDependencies {
   readonly admin: Pick<DeferredFactorAdmin, 'current'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
+  /** For the one note that must outlive the try: written before the provider removes anything. */
+  readonly database: ScopedDatabase;
   /** How long the provider is waited for; only a test sets it. */
   readonly providerDeadlineMs?: number;
 }
@@ -36,32 +39,28 @@ interface Input {
   readonly attempt: number;
   readonly admin: FactorAdmin | null;
   readonly subject: string | null;
+  readonly noteRemovalStarted: () => Promise<void>;
 }
 
-const permanent = (failure: EffectFailure) =>
-  new EffectFailure(failure.code, {
-    retryable: false,
-    ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-  });
-const refusedBeforeStarting = (code: string) => new EffectFailure(code, { retryable: false });
-
+const permanent = (code: string) => new EffectFailure(code, { retryable: false });
 async function reset(
-  { admin, subject, attempt }: Input,
+  { admin, subject, attempt, noteRemovalStarted }: Input,
   signal: AbortSignal,
   deadlineMs: number,
 ): Promise<null> {
-  if (admin === null) throw refusedBeforeStarting('RESET_NOT_CONFIGURED');
-  if (subject === null) throw refusedBeforeStarting('RESET_PERSON_UNKNOWN');
+  if (admin === null) throw permanent('RESET_NOT_CONFIGURED');
+  if (subject === null) throw permanent('RESET_PERSON_UNKNOWN');
   try {
     await admin.resetSecondFactor(
       subject,
       AbortSignal.any([signal, AbortSignal.timeout(deadlineMs)]),
+      noteRemovalStarted,
     );
     return null;
   } catch (error) {
     // No delivery follows the last one: the row must not be left waiting for ever.
     if (attempt < MAX_DELIVERY_ATTEMPTS || !(error instanceof EffectFailure)) throw error;
-    throw permanent(error);
+    throw permanent(error.code);
   }
 }
 
@@ -95,19 +94,15 @@ function resetJobs(
     claim: (tx, lease) => table.claim(tx, lease),
     async finish(tx, lease, end) {
       const isHeld = await table.finish(tx, lease, end);
-      if (!isHeld || end.status === 'succeeded') return isHeld;
-      if (end.detail?.some(({ kind }) => kind === 'factor_removed') === true) {
-        await repository.markFactorRemoved(tx, lease.jobId);
-      }
-      if (end.status !== 'failed') return isHeld;
+      if (!isHeld || end.status !== 'failed') return isHeld;
       const row = await repository.find(tx, lease.jobId);
       if (row === undefined) return isHeld;
       await deps.audit.record(tx, {
         actorType: 'system',
         actorId: null,
         // The log keeps a hash of the details, so what matters most is in the action.
-        action: row.factorRemoved
-          ? 'auth.second_factor_reset.failed_after_removal'
+        action: row.removalStarted
+          ? 'auth.second_factor_reset.failed_after_removal_started'
           : 'auth.second_factor_reset.failed',
         recordType: 'membership',
         recordId: row.membershipId,
@@ -118,7 +113,7 @@ function resetJobs(
           failureCode: end.code,
         },
       });
-      if (row.factorRemoved) await announceRemoval(deps, tx, lease.jobId);
+      if (row.removalStarted) await announceRemoval(deps, tx, lease.jobId);
       return isHeld;
     },
   };
@@ -130,7 +125,11 @@ export function secondFactorResetConsumer(
 ): OutsideEffectConsumerDefinition {
   const repository = new SecondFactorResetRepository();
 
-  const prepare = async (tx: TenantTransaction, resetId: string): Promise<Input> => {
+  const prepare = async (
+    tx: TenantTransaction,
+    tenantId: string,
+    resetId: string,
+  ): Promise<Input> => {
     const row = await repository.find(tx, resetId);
     const admin = deps.admin.current();
     const subject =
@@ -138,7 +137,9 @@ export function secondFactorResetConsumer(
         ? null
         : await repository.signInSubject(tx, row.userId, admin.issuer);
     const attempt = await repository.countAttempt(tx, resetId);
-    return { attempt, admin, subject };
+    const noteRemovalStarted = () =>
+      deps.database.withTenant(tenantId, (own) => repository.markRemovalStarted(own, resetId));
+    return { attempt, admin, subject, noteRemovalStarted };
   };
 
   return defineOutsideEffectConsumer<Input, null>({
@@ -153,13 +154,12 @@ export function secondFactorResetConsumer(
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
-    prepare: ({ tx, jobId }) => prepare(tx, jobId),
+    prepare: ({ tx, event, jobId }) => prepare(tx, event.envelope.tenantId, jobId),
     effect: ({ input, signal }) =>
       reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS),
     record: async ({ tx, jobId }) => {
       const row = await repository.find(tx, jobId);
       if (row === undefined) return;
-      await repository.markFactorRemoved(tx, jobId);
       await repository.complete(tx, jobId);
       await deps.audit.record(tx, {
         actorType: 'system',

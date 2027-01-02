@@ -12,7 +12,7 @@ function LastReset({ reset }: { readonly reset: SecondFactorReset }) {
   if (isWaiting(reset)) return <p>{t('secondFactor.waiting')}</p>;
   const date = format.date(new Date(reset.completedAt ?? reset.requestedAt));
   if (reset.status === 'succeeded') return <p>{t('secondFactor.done', { date })}</p>;
-  const key = reset.factorRemoved ? 'secondFactor.partlyDone' : 'secondFactor.notDone';
+  const key = reset.removalStarted ? 'secondFactor.partlyDone' : 'secondFactor.notDone';
   return <p>{t(key, { date, code: reset.failureCode })}</p>;
 }
 

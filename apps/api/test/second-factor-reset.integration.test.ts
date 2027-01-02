@@ -6,13 +6,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from '../src/modules/platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
-import { FACTOR_REMOVED_DETAIL } from '../src/modules/tenancy/second-factor/keycloak-factor-admin.js';
 import {
   describeSecondFactorResets,
   SECOND_FACTOR_RESET_RECORD,
   secondFactorRemovedNotification,
 } from '../src/modules/tenancy/second-factor/second-factor-reset.notifications.js';
-import { deferredFactorAdmin } from '../src/modules/tenancy/second-factor/factor-admin.js';
+import {
+  deferredFactorAdmin,
+  type FactorAdmin,
+} from '../src/modules/tenancy/second-factor/factor-admin.js';
 import { secondFactorResetConsumer } from '../src/modules/tenancy/second-factor/second-factor-reset.consumer.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import type { Database } from '../src/platform/database/database.js';
@@ -130,7 +132,7 @@ async function colleague(): Promise<Person> {
 /** Runs the worker's consumer over the event of one reset, as the relay would deliver it. */
 async function deliver(
   resetId: string,
-  answer?: (subject: string, signal: AbortSignal) => Promise<void>,
+  answer?: FactorAdmin['resetSecondFactor'],
   providerDeadlineMs?: number,
 ): Promise<void> {
   const holder = deferredFactorAdmin();
@@ -141,6 +143,7 @@ async function deliver(
     admin: holder,
     audit: new AuditWriter(),
     outbox: new Outbox(),
+    database,
     ...(providerDeadlineMs === undefined ? {} : { providerDeadlineMs }),
   });
   const [event] = await rows(
@@ -217,6 +220,14 @@ async function failureActions(resetId: string): Promise<string[]> {
     [resetId],
   );
   return found.map((row) => String(row['action']));
+}
+
+/** A provider that stops answering, before a removal was started or after it. */
+function unansweredAfter(step: 'nothing' | 'removal'): FactorAdmin['resetSecondFactor'] {
+  return async (_subject, _signal, beforeRemoving) => {
+    if (step === 'removal') await beforeRemoving();
+    throw new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true });
+  };
 }
 
 async function requested(target: Person): Promise<{ url: string; resetId: string }> {
@@ -500,51 +511,56 @@ describe('the worker', () => {
     expect(await failureActions(resetId)).toEqual(['auth.second_factor_reset.failed']);
   });
 
-  it('audits a reset that failed after the factor was gone, and tells the person', async () => {
+  it('audits a reset that failed after a removal was started, and tells the person', async () => {
     const target = await colleague();
     const { url, resetId } = await requested(target);
     await run(`update second_factor_reset set attempts = $2 where id = $1`, [
       resetId,
       MAX_DELIVERY_ATTEMPTS - 1,
     ]);
-    const signOutFails = () =>
-      Promise.reject(
-        new EffectFailure('RESET_PROVIDER_UNAVAILABLE', {
-          retryable: true,
-          detail: FACTOR_REMOVED_DETAIL,
-        }),
-      );
 
-    await expect(deliver(resetId, signOutFails)).rejects.toThrow();
+    await expect(deliver(resetId, unansweredAfter('removal'))).rejects.toThrow();
 
     expect((await look(admin, url)).json()).toMatchObject({
-      reset: { status: 'failed', factorRemoved: true },
+      reset: { status: 'failed', removalStarted: true },
     });
     expect(await failureActions(resetId)).toEqual([
-      'auth.second_factor_reset.failed_after_removal',
+      'auth.second_factor_reset.failed_after_removal_started',
     ]);
     expect(await toldAbout(resetId)).toEqual([{ user_id: target.userId }]);
   });
 
   it('remembers a removal from an earlier try when the last one fails before reaching it', async () => {
     const { url, resetId } = await requested(await colleague());
-    const failing = (detail?: typeof FACTOR_REMOVED_DETAIL) => () =>
-      Promise.reject(
-        new EffectFailure('RESET_PROVIDER_UNAVAILABLE', {
-          retryable: true,
-          ...(detail === undefined ? {} : { detail }),
-        }),
-      );
-    await expect(deliver(resetId, failing(FACTOR_REMOVED_DETAIL))).rejects.toThrow();
+    await expect(deliver(resetId, unansweredAfter('removal'))).rejects.toThrow();
     await run(`update second_factor_reset set attempts = $2 where id = $1`, [
       resetId,
       MAX_DELIVERY_ATTEMPTS - 1,
     ]);
-    await expect(deliver(resetId, failing())).rejects.toThrow();
+    await expect(deliver(resetId, unansweredAfter('nothing'))).rejects.toThrow();
 
     expect((await look(admin, url)).json()).toMatchObject({
-      reset: { status: 'failed', factorRemoved: true },
+      reset: { status: 'failed', removalStarted: true },
     });
+  });
+
+  it('keeps the note of a removal when the worker dies before the try ends', async () => {
+    const target = await colleague();
+    const { resetId } = await requested(target);
+    await expect(deliver(resetId, unansweredAfter('removal'))).rejects.toThrow();
+    // What a dead worker leaves: a running job whose lease ran out, as often as a job may.
+    await run(
+      `update second_factor_reset set status = 'running', lease_token = gen_random_uuid(),
+          lease_until = now() - interval '1 second', expired_leases = 10 where id = $1`,
+      [resetId],
+    );
+
+    await expect(deliver(resetId, unansweredAfter('nothing'))).rejects.toThrow();
+
+    expect(await failureActions(resetId)).toEqual([
+      'auth.second_factor_reset.failed_after_removal_started',
+    ]);
+    expect(await toldAbout(resetId)).toEqual([{ user_id: target.userId }]);
   });
 
   it('tells the person in the app when their factor was reset, and nobody else', async () => {

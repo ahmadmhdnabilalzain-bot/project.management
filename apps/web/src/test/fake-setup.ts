@@ -77,7 +77,7 @@ export const secondFactorReset = (changes: Partial<SecondFactorReset> = {}): Sec
   requestedAt: '2026-12-20T08:00:00.000Z',
   completedAt: null,
   failureCode: null,
-  factorRemoved: false,
+  removalStarted: false,
   ...changes,
 });
 

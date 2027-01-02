@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FACTOR_REMOVED_DETAIL, keycloakFactorAdmin } from './keycloak-factor-admin.js';
+import { keycloakFactorAdmin } from './keycloak-factor-admin.js';
 
 const FACTORS = [
   { id: 'otp-1', type: 'otp' },
@@ -27,25 +27,52 @@ function admin(fails: (method: string, url: string) => boolean) {
   );
 }
 
-const reset = (fails: (method: string, url: string) => boolean) =>
-  admin(fails).resetSecondFactor('subject', new AbortController().signal);
+/** Runs a reset and says what had happened when the caller was told a removal was starting. */
+function reset(fails: (method: string, url: string) => boolean) {
+  const calls: string[] = [];
+  const run = admin((method, url) => {
+    calls.push(method);
+    return fails(method, url);
+  }).resetSecondFactor('subject', new AbortController().signal, () => {
+    calls.push('noted');
+    return Promise.resolve();
+  });
+  return { run, calls };
+}
 
-describe('a reset that fails', () => {
-  it('says nothing was removed when the first removal fails', async () => {
-    await expect(reset((method) => method === 'DELETE')).rejects.toMatchObject({
-      code: 'RESET_PROVIDER_UNAVAILABLE',
-      detail: undefined,
-    });
+describe('a reset at the provider', () => {
+  it('has the removal noted before the first one is asked for', async () => {
+    const { run, calls } = reset(() => false);
+    await run;
+
+    expect(calls.indexOf('noted')).toBeGreaterThan(-1);
+    expect(calls.indexOf('noted')).toBeLessThan(calls.indexOf('DELETE'));
   });
 
-  it.each([
-    ['the second removal', (_method: string, url: string) => url.endsWith('/codes-1')],
-    ['the sign-out', (_method: string, url: string) => url.endsWith('/logout')],
-  ])('says a factor is gone when %s fails', async (_step, fails) => {
-    await expect(reset(fails)).rejects.toMatchObject({
-      code: 'RESET_PROVIDER_UNAVAILABLE',
-      retryable: true,
-      detail: FACTOR_REMOVED_DETAIL,
-    });
+  it('notes it even when the first removal is never answered well', async () => {
+    const { run, calls } = reset((method) => method === 'DELETE');
+
+    await expect(run).rejects.toMatchObject({ code: 'RESET_PROVIDER_UNAVAILABLE' });
+    expect(calls).toContain('noted');
+  });
+
+  it('notes nothing when the factors cannot even be listed', async () => {
+    const { run, calls } = reset((_method, url) => url.endsWith('/credentials'));
+
+    await expect(run).rejects.toMatchObject({ code: 'RESET_PROVIDER_UNAVAILABLE' });
+    expect(calls).not.toContain('noted');
+  });
+
+  it('removes nothing when the removal cannot be noted', async () => {
+    const calls: string[] = [];
+    const run = admin((method) => {
+      calls.push(method);
+      return false;
+    }).resetSecondFactor('subject', new AbortController().signal, () =>
+      Promise.reject(new Error('no database')),
+    );
+
+    await expect(run).rejects.toThrow('no database');
+    expect(calls).not.toContain('DELETE');
   });
 });

@@ -22,23 +22,6 @@ const credentialsSchema = z.array(z.object({ id: z.string().min(1), type: z.stri
 const unavailable = (cause: unknown) =>
   new EffectFailure('RESET_PROVIDER_UNAVAILABLE', { retryable: true, cause });
 
-/** Kept with a failure that came after a factor was already taken away. */
-export const FACTOR_REMOVED_DETAIL = [{ kind: 'factor_removed' }] as const;
-
-/** Runs a step that follows a removal: its failure says that factors are already gone. */
-async function afterRemoval<T>(step: () => Promise<T>): Promise<T> {
-  try {
-    return await step();
-  } catch (error) {
-    if (!(error instanceof EffectFailure)) throw error;
-    throw new EffectFailure(error.code, {
-      retryable: error.retryable,
-      cause: error.cause,
-      detail: FACTOR_REMOVED_DETAIL,
-    });
-  }
-}
-
 /** Tried again too: an operator can mend the client while the reset waits. */
 const refused = (status: number) =>
   new EffectFailure('RESET_PROVIDER_REFUSED', { retryable: true, cause: status });
@@ -85,7 +68,7 @@ export function keycloakFactorAdmin(
 
   return {
     issuer: config.issuer,
-    async resetSecondFactor(subject, signal) {
+    async resetSecondFactor(subject, signal, beforeRemoving) {
       const headers = { authorization: `Bearer ${await token(signal)}` };
       const user = `${config.url}/admin/realms/${realm}/users/${encodeURIComponent(subject)}`;
       const listed = await request(`${user}/credentials`, { signal, headers });
@@ -95,7 +78,8 @@ export function keycloakFactorAdmin(
       const factors = (await read(check(listed), credentialsSchema)).filter((credential) =>
         SECOND_FACTOR_TYPES.includes(credential.type),
       );
-      const remove = async (id: string): Promise<void> => {
+      if (factors.length > 0) await beforeRemoving();
+      for (const { id } of factors) {
         const removed = await request(`${user}/credentials/${encodeURIComponent(id)}`, {
           method: 'DELETE',
           signal,
@@ -103,15 +87,9 @@ export function keycloakFactorAdmin(
         });
         // Gone already: an earlier run got this far.
         if (removed.status !== 404) check(removed);
-      };
-      for (const [index, { id }] of factors.entries()) {
-        // Any after the first fails with a factor already gone.
-        await (index === 0 ? remove(id) : afterRemoval(() => remove(id)));
       }
-      // Whoever was signed in with the old factor signs in again. No factor is left by now.
-      await afterRemoval(async () => {
-        check(await request(`${user}/logout`, { method: 'POST', signal, headers }));
-      });
+      // Whoever was signed in with the old factor signs in again.
+      check(await request(`${user}/logout`, { method: 'POST', signal, headers }));
     },
   };
 }

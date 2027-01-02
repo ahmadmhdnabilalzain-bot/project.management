@@ -56,6 +56,6 @@ export function registeredConsumers(
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),
     ...progressConsumers(switches),
-    ...secondFactorResetConsumers(switches, factors),
+    ...secondFactorResetConsumers(switches, factors, database),
   ];
 }

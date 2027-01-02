@@ -29,9 +29,11 @@ export const secondFactorRemovedNotification = defineNotificationType({
   messages: {
     en: {
       title:
-        'Your second factor was reset. If you did not ask for this, tell your administrator now',
+        'An administrator started a reset of your second factor. If you did not ask for this, tell your administrator now',
     },
-    ar: { title: 'أُعيد ضبط العامل الثاني لحسابك. إن لم تطلب ذلك فأبلغ مدير جهتك الآن' },
+    ar: {
+      title: 'بدأ أحد المديرين إعادة ضبط العامل الثاني لحسابك. إن لم تطلب ذلك فأبلغ مدير جهتك الآن',
+    },
   },
   reason: 'subject',
   recipients: async ({ tx, event }) => {

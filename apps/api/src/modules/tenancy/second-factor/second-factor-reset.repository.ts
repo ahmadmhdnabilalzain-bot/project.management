@@ -57,10 +57,10 @@ export class SecondFactorResetRepository {
     return row?.attempts ?? 1;
   }
 
-  async markFactorRemoved(tx: TenantTransaction, id: string): Promise<void> {
+  async markRemovalStarted(tx: TenantTransaction, id: string): Promise<void> {
     await tx
       .update(secondFactorResets)
-      .set({ factorRemoved: true })
+      .set({ removalStarted: true })
       .where(eq(secondFactorResets.id, id));
   }
 

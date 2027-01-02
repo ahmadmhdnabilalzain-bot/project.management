@@ -240,8 +240,8 @@ export const secondFactorResetSchema = z.object({
   completedAt: z.iso.datetime().nullable(),
   /** Why it failed, for whoever runs the installation; `null` unless it failed. */
   failureCode: z.string().max(64).nullable(),
-  /** The factor is gone at the provider, which a failed reset may have done before it failed. */
-  factorRemoved: z.boolean(),
+  /** The removal was started, so the factor may be gone even though the reset failed. */
+  removalStarted: z.boolean(),
 });
 export type SecondFactorReset = z.infer<typeof secondFactorResetSchema>;
 
