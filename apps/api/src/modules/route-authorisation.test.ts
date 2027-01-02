@@ -201,6 +201,23 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'TermsController.list': 'TermsService.list: contract:view; 404 unless a party of the contract.',
+  'TermsController.create': 'TermsService.create: contract:edit, and the money side.',
+  'TermsController.listMoney':
+    'TermsService.listMoney: the money side and the amounts right; each reading is audited.',
+  'TermsController.createMoney': 'TermsService.createMoney: contract:edit, and the money side.',
+  'NoticesController.list':
+    'NoticesService.list: contract_notice:view; row security gives the caller’s contracts.',
+  'NoticesController.create':
+    'NoticesService.create: contract_notice:create, a party, served on other parties only.',
+  'NoticesController.get':
+    'NoticesService.get: contract_notice:view; 404 unless a party of its contract.',
+  'NoticesController.close':
+    'NoticesService.close: contract_notice:edit; a recipient records the reply, the sender withdraws.',
+  'ContractEventsController.list':
+    'ContractEventsService.list: contract_event:view; 404 unless a party of the contract.',
+  'ContractEventsController.create':
+    'ContractEventsService.create: contract_event:create, and a party of the contract.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':

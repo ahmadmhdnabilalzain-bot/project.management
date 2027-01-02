@@ -230,7 +230,11 @@
     "NOT_ACCEPTED": "لم يسجّل مدير الشركة دخوله بعد.",
     "COMPANY_DECIDES_ITSELF": "يقوم بذلك مديرو هذه الشركة أنفسهم.",
     "SEATS_HELD": "لهذا الشخص مقاعد في مشاريع. أنهوا المقاعد أولًا ثم أعيدوا الإرسال.",
-    "PROJECT_CODE_TAKEN": "يستخدم مشروع آخر هذا الرمز."
+    "PROJECT_CODE_TAKEN": "يستخدم مشروع آخر هذا الرمز.",
+    "CONTRACT_NOTICE_CLOSED": "هذا الإشعار مغلق بالفعل.",
+    "CONTRACT_NOTICE_CLOSED_BEFORE_SERVED": "التاريخ يسبق يوم إرسال الإشعار.",
+    "CONTRACT_NOTICE_RECIPIENT": "يُرسل الإشعار إلى الشركات الأخرى في العقد فقط.",
+    "CONTRACT_NOTICE_TERM_MISSING": "ليس في العقد هذه المدة يوم الإرسال. أضفها إلى الشروط أولًا."
   },
   "copy": {
     "SOURCE_UNREADABLE": "الملف ليس ملف PDF يمكن قراءته. صدّروه من جديد وارفعوه.",

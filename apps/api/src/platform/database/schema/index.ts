@@ -295,3 +295,9 @@ export {
   boqRevision,
   boqSection,
 } from '../../../modules/boq/persistence/schema.js';
+export {
+  contractEvent,
+  contractMoneyTerm,
+  contractNotice,
+  contractTerm,
+} from '../../../modules/commercial-terms/persistence/schema.js';

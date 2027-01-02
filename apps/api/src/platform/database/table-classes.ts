@@ -8,6 +8,7 @@ import { tableClasses as blockers } from '../../modules/blockers/blockers.table-
 import { tableClasses as boq } from '../../modules/boq/boq.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as chat } from '../../modules/chat/chat.table-classes.js';
+import { tableClasses as commercialTerms } from '../../modules/commercial-terms/commercial-terms.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
 import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
@@ -84,6 +85,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'boq', tableClasses: boq },
   { area: 'calendar', tableClasses: calendar },
   { area: 'chat', tableClasses: chat },
+  { area: 'commercial-terms', tableClasses: commercialTerms },
   { area: 'contracts', tableClasses: contracts },
   { area: 'crypto', tableClasses: crypto },
   { area: 'document-control', tableClasses: documentControl },

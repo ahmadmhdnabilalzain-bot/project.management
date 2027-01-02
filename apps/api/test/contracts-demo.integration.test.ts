@@ -19,6 +19,14 @@ import {
 } from '../src/modules/contracts/index.js';
 import { BASE, type Seat, startContractApp, USER } from './support/contract-app.js';
 import { PARTY, type PartyKey, PROJECT, TENANT } from './support/contract-fixtures.js';
+import {
+  DEMO_EVENTS,
+  DEMO_MONEY_TERMS,
+  DEMO_NOTICES,
+  DEMO_TERMS,
+} from '../src/modules/commercial-terms/demo-terms.js';
+import { seedDemoCommercialTerms } from '../src/modules/commercial-terms/index.js';
+import { systemClock } from '../src/platform/events/clock.js';
 
 /** Demo companies that have a participant in the fixtures already. */
 const FIXTURE: Readonly<Record<string, PartyKey>> = {
@@ -403,5 +411,42 @@ describe('the demo bill of quantities', () => {
               (select count(*) from boq_item_price)::int as prices`,
     );
     expect(count).toEqual({ bills: 1, sections: 2, items: 6, prices: 6 });
+  });
+});
+
+describe('the demo contract terms', () => {
+  it('are seeded once, with their rates, events and notices', async () => {
+    const seedTerms = () =>
+      seedDemoCommercialTerms(
+        {
+          database: world.database,
+          audit: new AuditWriter(),
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          calendars: new CalendarService(new DrizzleCalendarSettings()),
+          clock: systemClock,
+        },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationIds: organisations,
+        },
+      );
+
+    await seedTerms();
+    await seedTerms();
+
+    const [counts] = await world.rows<Record<string, number>>(
+      `select (select count(*) from contract_term)::int as terms,
+              (select count(*) from contract_money_term)::int as money,
+              (select count(*) from contract_event)::int as events,
+              (select count(*) from contract_notice where reply_due_on is not null)::int as notices`,
+    );
+    expect(counts).toEqual({
+      terms: DEMO_TERMS.length,
+      money: DEMO_MONEY_TERMS.length,
+      events: DEMO_EVENTS.length,
+      notices: DEMO_NOTICES.length,
+    });
   });
 });

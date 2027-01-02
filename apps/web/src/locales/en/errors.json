@@ -230,7 +230,11 @@
     "NOT_ACCEPTED": "The company's administrator has not signed in yet.",
     "COMPANY_DECIDES_ITSELF": "This company's own administrators do this.",
     "SEATS_HELD": "This person has seats on projects. End the seats first, then send again.",
-    "PROJECT_CODE_TAKEN": "Another project already has this code."
+    "PROJECT_CODE_TAKEN": "Another project already has this code.",
+    "CONTRACT_NOTICE_CLOSED": "This notice is already closed.",
+    "CONTRACT_NOTICE_CLOSED_BEFORE_SERVED": "The date is before the day the notice was served.",
+    "CONTRACT_NOTICE_RECIPIENT": "A notice is served on other companies of the contract only.",
+    "CONTRACT_NOTICE_TERM_MISSING": "The contract has no such period on the day served. Add it to the terms first."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

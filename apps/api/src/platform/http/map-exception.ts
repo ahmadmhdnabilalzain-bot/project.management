@@ -10,6 +10,7 @@ import {
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
   BOQ_PROBLEM_CODES,
+  COMMERCIAL_TERMS_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
@@ -52,6 +53,10 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [BOQ_PROBLEM_CODES.boqKindMismatch]: 'Price Does Not Fit The Item',
   [BOQ_PROBLEM_CODES.boqAmountTooLarge]: 'Amount Too Large',
   [BOQ_PROBLEM_CODES.boqContractInvalid]: 'Contract Not Valid For A Bill',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeClosed]: 'Notice Closed',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeClosedBeforeServed]: 'Before It Was Served',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeRecipient]: 'Not Another Party',
+  [COMMERCIAL_TERMS_PROBLEM_CODES.noticeTermMissing]: 'No Such Period',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

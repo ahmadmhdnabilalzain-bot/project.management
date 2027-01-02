@@ -60,7 +60,8 @@
     "parent": "Under",
     "errorTitle": "The contract could not be loaded",
     "edit": "Edit details",
-    "children": "Contracts under this one"
+    "children": "Contracts under this one",
+    "terms": "Terms and events"
   },
   "parties": {
     "title": "Parties",
@@ -83,7 +84,7 @@
     "currencyHint": "Three letters, such as AED or USD.",
     "amount": "Contract sum",
     "amountAed": "The same amount in dirhams",
-    "preview": "Will be saved as \u2068{{amount}}\u2069.",
+    "preview": "Will be saved as ⁨{{amount}}⁩.",
     "badAmount": "Enter an amount such as 1250000.00, with a point before any decimals.",
     "badCurrency": "Enter a three-letter currency code."
   },

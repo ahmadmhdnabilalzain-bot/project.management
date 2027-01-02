@@ -9,6 +9,7 @@ import { AuthorityApprovalsModule } from './authority-approvals/authority-approv
 import { BlockersModule } from './blockers/blockers.module.js';
 import { BoqModule } from './boq/boq.module.js';
 import { ChatModule } from './chat/chat.module.js';
+import { CommercialTermsModule } from './commercial-terms/commercial-terms.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { DashboardsModule } from './dashboards/dashboards.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
@@ -67,6 +68,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'blockers', module: BlockersModule },
   { id: 'boq', module: BoqModule },
   { id: 'chat', module: ChatModule },
+  { id: 'commercial-terms', module: CommercialTermsModule },
   { id: 'contracts', module: ContractsModule },
   { id: 'dashboards', module: DashboardsModule },
   { id: 'document-control', module: DocumentControlModule },
