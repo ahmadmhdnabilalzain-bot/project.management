@@ -7,7 +7,7 @@
  * the camera that rendered it. A new picture keeps that framing, or brings its outlines with it.
  */
 import { cx } from '../../../components/ui/class-names';
-import picture from '../pictures/tower.webp';
+import picture from '../../../pictures/tower.webp';
 import outlines from './building-floors.json';
 import type { FloorState, Level } from './model/building';
 

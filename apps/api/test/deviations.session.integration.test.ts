@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DeviationDetail, DeviationList } from '@pm/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { describeDeviations } from '../src/modules/variations/deviation/deviation.describe.js';
 import { seatsOn, type Person } from './support/seats.js';
 import {
   AMOUNT,
@@ -12,6 +13,7 @@ import {
   call,
   company,
   contractId,
+  database,
   logLines,
   nameOf,
   PROJECT,
@@ -201,6 +203,18 @@ describe('the cost effect', () => {
     expect(logLines.join('\n')).not.toContain(String(AMOUNT));
   });
 
+  it('is not taken once the deviation has ended', async () => {
+    const { id, rowVersion } = await raise();
+    const ended = await call(who.manager, 'POST', `${DEVIATIONS}/${id}/withdraw`, {
+      body: { reason: 'Raised in error.' },
+      version: rowVersion,
+    });
+    expect(ended.statusCode, ended.body).toBe(200);
+    const late = await call(who.manager, 'PUT', costUrl(id), { body: costBody });
+    expect(late.statusCode, late.body).toBe(422);
+    expect(late.json()).toMatchObject({ code: 'DEVIATION_ALREADY_DECIDED' });
+  });
+
   it('answers 404 under another contract and for a record that does not exist', async () => {
     const { id } = await raise();
     const elsewhere = costUrl(id).replace(contractId, randomUUID());
@@ -297,6 +311,20 @@ describe('another main contractor of the project, which is not on the contract',
     expect(await listedAs(otherManager, 'status=under_assessment')).toEqual([
       expect.objectContaining({ id, ...masked }),
     ]);
+    // A notice names the record with the same status as the record itself.
+    const noticeTo = async (person: Person) => {
+      const describe = describeDeviations(database, { warn: () => undefined });
+      const viewer = {
+        tenantId: TENANT,
+        userId: person.userId,
+        organisationId: person.organisationId,
+        locale: 'en' as const,
+      };
+      return (await describe(viewer, [{ type: 'deviation', id, projectId: PROJECT }])).get(id)
+        ?.status;
+    };
+    expect(await noticeTo(otherManager)).toBe('under_assessment');
+    expect(await noticeTo(who.certifier)).toBe('accepted');
     // A filter tells no more than the record does.
     for (const query of ['status=accepted', 'hasCost=true']) {
       expect(await listedAs(otherManager, query), query).toEqual([]);

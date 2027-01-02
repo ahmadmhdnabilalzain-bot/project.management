@@ -74,11 +74,25 @@ export const raiserOrPartyUpdates = (table: RegisterColumns) => {
   });
 };
 
+interface MirrorColumns {
+  readonly tenantId: AnyPgColumn;
+  readonly contractId: AnyPgColumn;
+}
+
 interface CostColumns {
   readonly tenantId: AnyPgColumn;
   readonly contractId: AnyPgColumn;
   readonly deviationId: AnyPgColumn;
 }
+
+/** The mirror of a contract's approval flags is read by the parties of that contract (L-086). */
+export const mirrorReadByParties = (table: MirrorColumns) =>
+  pgPolicy('deviation_owner_rules_parties', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    using: onContract(table),
+  });
 
 export const onVisibleDeviation = (table: CostColumns) =>
   pgPolicy('deviation_visible', {
@@ -89,9 +103,9 @@ export const onVisibleDeviation = (table: CostColumns) =>
     withCheck: sql`exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId})`,
   });
 
-/** The contractor states the cost, until the assessment starts. */
+/** The contractor states the cost, until the deviation is decided or goes to the owner. */
 const openToContractor = (table: CostColumns): SQL =>
-  sql`${activeContractorOf(table)} and exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId} and d.status = 'raised')`;
+  sql`${activeContractorOf(table)} and exists (select 1 from deviations d where d.tenant_id = ${table.tenantId} and d.id = ${table.deviationId} and d.status in ('raised', 'under_assessment'))`;
 
 export const contractorCostInsert = (table: CostColumns) =>
   pgPolicy('deviation_cost_insert', {

@@ -31,6 +31,7 @@ export function toDeviation(row: StoredDeviation, whole: boolean): Deviation {
 export function toDeviationDetail(
   row: StoredDeviation,
   actions: readonly DeviationRegisterAction[],
+  openStep: DeviationDetail['openStep'],
   whole: boolean,
 ): DeviationDetail {
   return {
@@ -38,5 +39,7 @@ export function toDeviationDetail(
     description: row.description,
     lang: row.lang as DeviationDetail['lang'],
     actions: [...actions],
+    // The open step says how far the decision has come.
+    openStep: whole ? openStep : null,
   };
 }

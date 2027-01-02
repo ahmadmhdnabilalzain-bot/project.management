@@ -18,3 +18,15 @@ export const deviationLocationRequired = () =>
     422,
     'A mismatch with an approved sample names the place it was found.',
   );
+export const deviationBaselineRequired = () =>
+  new DomainError(
+    VARIATION_PROBLEM_CODES.deviationBaselineRequired,
+    422,
+    'Name the clause of the specification it departs from.',
+  );
+export const noDeviationReviewer = () =>
+  new DomainError(
+    VARIATION_PROBLEM_CODES.deviationReviewerMissing,
+    422,
+    'Nobody on the contract can take the next step.',
+  );
