@@ -26,7 +26,7 @@ CHEAP = REQUIRED[:4]
 DRAFT_JOB = "draft-checks"
 NOT_DRAFT = "!github.event.pull_request.draft"
 # Every workflow that skips drafts, and so has runs of both kinds for one pull request.
-SKIPS_DRAFTS = ("ci.yml", "codeql.yml", "story.yml", "web-e2e.yml")
+SKIPS_DRAFTS = ("ci.yml", "codeql.yml", "proof.yml", "story.yml", "web-e2e.yml")
 # The required checks that a change without code may pass by.
 CODE = REQUIRED[4:]
 SKIP = "${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}"

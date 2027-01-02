@@ -31,6 +31,9 @@ apps/web/playwright-report
 **/*.key
 **/*.p12
 **/*.pfx
+# The state of the story and proof stacks on this machine: generated passwords and keys.
+.proof
+.story
 
 # Not needed to build or run any image
 docs

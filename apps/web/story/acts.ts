@@ -2,8 +2,17 @@ import { expect, type Browser, type Page } from '@playwright/test';
 
 // What the people of the stories do on the screens of the product, shared by the stories.
 
-export const REGISTER =
-  '/projects/20000000-0000-4000-8000-000000000001/document-control/submittals';
+/**
+ * The project and the sign-in names of the story stack's seed. Another installation names its own
+ * (the tester of `main`, docs/testing/proof-of-main.md).
+ */
+export const PROJECT = process.env['STORY_PROJECT_ID'] ?? '20000000-0000-4000-8000-000000000001';
+export const PEOPLE = {
+  controller: process.env['STORY_CONTROLLER'] ?? 'story.controller',
+  manager: process.env['STORY_MANAGER'] ?? 'story.manager',
+  engineer: process.env['STORY_ENGINEER'] ?? 'story.engineer',
+};
+export const REGISTER = `/projects/${PROJECT}/document-control/submittals`;
 export const TITLE = 'Porcelain floor tile, main lobby';
 export const REASON = 'Add the slip resistance test report and resubmit.';
 const SHOTS = process.env['SCREENSHOT_DIR'];
