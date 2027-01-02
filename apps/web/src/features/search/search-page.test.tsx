@@ -83,6 +83,10 @@ describe('search', () => {
       `/projects/${TEST_PROJECT.projectId}/document-control/rfis/${ID}`,
     );
     expect(rfis.querySelector('mark')).toHaveTextContent('membrane');
+    // The words keep their own direction without moving their line to the other side of the page.
+    const isolated = rfis.querySelector('mark')?.closest('bdi');
+    expect(isolated).not.toBeNull();
+    expect(isolated?.parentElement).not.toHaveAttribute('dir');
     const drawings = screen.getByRole('region', { name: /Drawings/ });
     expect(within(drawings).getByRole('link', { name: /A-101/ })).toHaveAttribute(
       'href',

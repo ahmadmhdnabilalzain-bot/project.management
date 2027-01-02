@@ -61,6 +61,24 @@ INSERT INTO project_member_roles (tenant_id, project_member_id, role_key, abac_c
 SELECT '10000000-0000-4000-8000-000000000001', subject::uuid, role_key,
        '{"disciplines": "all", "locations": "all"}'
   FROM story_person;
+-- A place and an activity, which the walk of search (apps/web/story/search-records.spec.ts) needs
+-- for its site blocker and inspection request.
+INSERT INTO location_nodes
+  (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+VALUES ('a0000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-000000000001',
+        '20000000-0000-4000-8000-000000000002', 'building', 'B1', 'Podium block', '/B1', 0,
+        '70000000-0000-4000-8000-000000000013', '70000000-0000-4000-8000-000000000013');
+INSERT INTO wbs_nodes
+  (id, tenant_id, project_id, parent_id, node_type, code, name_en, path, depth, created_by, updated_by)
+VALUES
+  ('a0000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000002', NULL, 'project', 'P', 'Works', '/P', 0,
+   '70000000-0000-4000-8000-000000000013', '70000000-0000-4000-8000-000000000013'),
+  ('a0000000-0000-4000-8000-0000000000b2', '10000000-0000-4000-8000-000000000001',
+   '20000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-0000000000b1', 'activity',
+   'A1', 'Screeding', '/P/A1', 1,
+   '70000000-0000-4000-8000-000000000013', '70000000-0000-4000-8000-000000000013');
+
 -- A payment claim takes a second role: the contractor's own amounts, and the engineer's
 -- certificate. The client's finance role above approves.
 INSERT INTO project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)

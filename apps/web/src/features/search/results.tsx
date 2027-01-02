@@ -109,17 +109,20 @@ function Result({
         </span>
         <bdi>{title}</bdi>
       </Link>
+      {/* Isolated, so the words run their own way and the line stays under its record. */}
       {hit.snippet && (
-        <p className="text-sm text-text-muted" dir="auto">
-          {hit.snippet.map((part, index) =>
-            part.match ? (
-              <mark key={index} className="rounded-sm bg-attention-tint px-0.5 text-text">
-                {part.text}
-              </mark>
-            ) : (
-              <span key={index}>{part.text}</span>
-            ),
-          )}
+        <p className="text-sm text-text-muted">
+          <bdi>
+            {hit.snippet.map((part, index) =>
+              part.match ? (
+                <mark key={index} className="rounded-sm bg-attention-tint px-0.5 text-text">
+                  {part.text}
+                </mark>
+              ) : (
+                <span key={index}>{part.text}</span>
+              ),
+            )}
+          </bdi>
         </p>
       )}
       <p className="text-sm text-text-muted">
