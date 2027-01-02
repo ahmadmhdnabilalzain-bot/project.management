@@ -242,6 +242,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'ncrs.void_reason': { guardedBy: 'NcrDraftService.withdraw: MoneyGuard.checkAll' },
   'snag_lists.name_ar': { guardedBy: 'SnagService.createList: MoneyGuard.checkAll' },
   'snag_lists.name_en': { guardedBy: 'SnagService.createList: MoneyGuard.checkAll' },
+  'snag_status_history.comment': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
   'snag_status_history.from_status': { notFreeText: 'Written by the server from a closed list.' },
   'snag_status_history.to_status': { notFreeText: 'Written by the server from a closed list.' },
   'snags.criticality': { notFreeText: 'A closed list (CHECK constraint).' },

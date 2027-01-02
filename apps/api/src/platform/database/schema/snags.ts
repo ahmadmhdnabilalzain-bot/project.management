@@ -165,6 +165,7 @@ export const snagStatusHistory = pgTable(
     toStatus: text('to_status').notNull(),
     at: instant('at').notNull(),
     byUser: uuid('by_user').notNull(),
+    comment: text('comment'),
   },
   (table) => [
     index('snag_status_history_snag_idx').on(table.tenantId, table.snagId, table.at),

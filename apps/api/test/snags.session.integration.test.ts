@@ -274,7 +274,17 @@ describe('a snag, from the floor to its acceptance', () => {
 
     // The one who repaired does not check it.
     expect((await read(siteEngineer, id)).openStep).toBeNull();
-    await ok(decide(contractorQa, id));
+    // A remark made while passing the check is kept too.
+    const { openStep } = await read(contractorQa, id);
+    await ok(
+      send(
+        contractorQa,
+        'POST',
+        `/workflow/steps/${openStep?.stepId}/decisions`,
+        { outcome: 'approved', comment: 'Seen on site.' },
+        openStep?.rowVersion,
+      ),
+    );
     await ok(decide(resident, id));
 
     const accepted = await read(developer, id);
@@ -294,6 +304,13 @@ describe('a snag, from the floor to its acceptance', () => {
       'rectified',
       'verified',
       'accepted',
+    ]);
+    expect(accepted.history.map((move) => move.comment)).toEqual([
+      null,
+      null,
+      null,
+      'Seen on site.',
+      null,
     ]);
     const days = (await ok(get(resident, `/snag-lists/${list}/burndown`))).json() as SnagBurndown;
     expect(days.days.at(-1)).toMatchObject({ open: 0, logged: 1 });
@@ -318,7 +335,15 @@ describe('a snag, from the floor to its acceptance', () => {
     await photo(siteEngineer, id);
     await ok(decide(siteEngineer, id));
     await ok(decide(contractorQa, id, 'revise_and_resubmit'));
-    expect(await read(manager, id)).toMatchObject({ status: 'open', rectifiedAt: null });
+    const returned = await read(manager, id);
+    expect(returned).toMatchObject({ status: 'open', rectifiedAt: null });
+    // The one who has to put it right reads why it came back; no other move carries words.
+    expect(returned.history.map((move) => move.comment)).toEqual([
+      null,
+      null,
+      null,
+      'The joint is still open.',
+    ]);
 
     await ok(assign(manager, id, manager.organisationId));
     await refused(decide(siteEngineer, id), 422, 'SNAG_RECTIFICATION_PHOTO_REQUIRED');

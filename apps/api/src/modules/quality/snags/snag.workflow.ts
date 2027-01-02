@@ -118,7 +118,14 @@ export class SnagWorkflow implements WorkflowModulePort, AssigneeResolver {
       updatedBy: userId,
       updatedAt: at,
     });
-    await this.repository.addHistory(tx, snag, { from: rule.from, to, at, byUser: userId });
+    await this.repository.addHistory(tx, snag, {
+      from: rule.from,
+      to,
+      at,
+      byUser: userId,
+      // What the decider wrote: above all, why the repair came back.
+      comment: context.decisions.at(-1)?.comment ?? null,
+    });
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: userId,
