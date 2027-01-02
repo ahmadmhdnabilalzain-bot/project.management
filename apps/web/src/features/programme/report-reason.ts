@@ -15,3 +15,26 @@ export const reasonKey = (refusal: string) => {
   const known = KNOWN.find((code) => code === refusal);
   return known === undefined ? undefined : (`report.reason.${known}` as const);
 };
+
+/** Every warning a file or an import can carry; each has words of its own. */
+export const WARNING_CODES = [
+  'NOT_UTF8',
+  'ACTIVITY_SKIPPED',
+  'LINK_SKIPPED',
+  'DURATION_ROUNDED',
+  'DURATION_ELAPSED',
+  'LAG_ROUNDED',
+  'CONSTRAINT_UNSUPPORTED',
+  'CONSTRAINT_SOFTENED',
+  'CALENDAR_DEFAULTED',
+  'CODE_NOT_KEPT',
+  'MUST_FINISH_NOT_KEPT',
+  'WBS_NOT_MATCHED',
+  'ARABIC_NAME_LOST',
+  'RESPONSIBLE_COMPANY_LOST',
+] as const;
+
+export const warningKey = (code: string) => {
+  const known = WARNING_CODES.find((one) => one === code);
+  return known === undefined ? undefined : (`report.warning.${known}` as const);
+};

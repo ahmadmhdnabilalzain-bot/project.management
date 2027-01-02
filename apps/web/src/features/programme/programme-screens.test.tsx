@@ -159,6 +159,35 @@ describe('the programme screen', () => {
     });
   });
 
+  it('builds_the_change_from_the_record_the_form_started_from', async () => {
+    const { sent, change, queryClient } = await open();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'A20' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
+    const base = programme();
+    const [first, second] = base.activities;
+    if (first === undefined || second === undefined) throw new Error('Two activities.');
+    // Somebody else adds a link into A20 while the form is open.
+    change({
+      ...base,
+      rowVersion: 9,
+      activities: base.activities.map((one) => ({ ...one, nameEn: `${one.nameEn} again` })),
+      links: [
+        ...base.links,
+        { predecessorId: first.id, successorId: second.id, type: 'SS', lagDays: 0 },
+      ],
+    });
+    await queryClient.invalidateQueries();
+    await screen.findByText('Work A10 again');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(changeProgrammeRoute)).toHaveLength(1);
+    });
+    // Built from the live programme, the form would remove the link it never showed.
+    expect(sent(changeProgrammeRoute)[0]?.body).not.toHaveProperty('removeLinks');
+  });
+
   it('says_why_a_calendar_without_a_name_or_a_working_day_is_not_saved', async () => {
     const { sent } = await open();
 
