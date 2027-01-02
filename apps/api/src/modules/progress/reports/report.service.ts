@@ -22,6 +22,8 @@ import { ProgressCommandError } from '../progress.errors.js';
 import type { ProgressCaller } from '../progress.service.js';
 import type { SeriesReadService } from '../series/series-read.service.js';
 import { milestonesAt, snapshotNodes, snapshotPoints } from './claim-layer.js';
+import { readIdentity } from './report.identity.js';
+import { missingFields, profileOf } from './report.profiles.js';
 import type { ProgressReportRepository } from './report.repository.js';
 import { sealedSnapshot, snapshotHash } from './snapshot.js';
 
@@ -90,6 +92,7 @@ export class ProgressReportService {
         sections: {
           milestones: milestonesAt(milestones.data, dataDate),
           certifiedAfterDataDate,
+          identity: await readIdentity(tx, projectId),
         },
       });
     });
@@ -120,6 +123,7 @@ export class ProgressReportService {
       const report = {
         number,
         profileKey,
+        profileVersion: profileOf(profileKey).version,
         periodStart: body.periodStart,
         periodEnd: body.dataDate,
       };
@@ -160,7 +164,14 @@ export class ProgressReportService {
     if (found === null) {
       throw new ProgressCommandError('notFound', 'The report was not found.');
     }
-    return { ...found.report, snapshot: found.snapshot };
+    const { report, snapshot } = found;
+    const profile = profileOf(report.profileKey, report.profileVersion);
+    return {
+      ...report,
+      snapshot,
+      verificationStatus: profile.verificationStatus,
+      missingFields: missingFields(profile, snapshot),
+    };
   }
 }
 

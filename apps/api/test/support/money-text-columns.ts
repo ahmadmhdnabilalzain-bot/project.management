@@ -174,7 +174,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'A copy of the WBS node as it was at the freeze; no request of a report sets it.',
   },
   'progress_snapshot_section.payload': {
-    notFreeText: 'Built by the server from stored figures, ids and guarded milestone names.',
+    notFreeText: 'Built by the server from stored figures, ids, milestone names and the names on the register.',
   },
   'progress_snapshot_section.section_key': { notFreeText: 'A key the server picks.' },
   'progress_weight_set.basis': { notFreeText: 'A closed list (CHECK constraint).' },

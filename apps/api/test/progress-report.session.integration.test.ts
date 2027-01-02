@@ -421,3 +421,42 @@ describe('a sealed snapshot', () => {
     ).resolves.toEqual(Array.from({ length: 5 }, () => ({ may: false })));
   });
 });
+
+describe('who and what a report is about (M04-8a)', () => {
+  it('seals the project and the appointed companies into the hash, without subcontractors', async () => {
+    const people = seatsOn((text, values) => world.run(text, values), TENANT);
+    const subcontractor = await people.organisation('Sub');
+    await world.run(
+      `insert into participants
+         (tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, 'domestic_subcontractor', 'record_only', 'active')`,
+      [TENANT, PROJECT, subcontractor],
+    );
+    const response = await freeze('planner', { periodStart: addDays(today, -29) });
+    expect(response.statusCode, response.body).toBe(201);
+    const [frozen] = frozenReportsSchema.parse(response.json()).data;
+
+    const report = await read(frozen?.id ?? '');
+    const { identity } = report.snapshot.sections;
+
+    expect(identity?.project.name).not.toBe('');
+    const types = identity?.parties.map((party) => party.partyType);
+    expect(types).toEqual(expect.arrayContaining(['developer', 'main_contractor']));
+    expect(identity?.parties.map((p) => p.organisationId)).not.toContain(subcontractor);
+    expect(snapshotHash(report.snapshot)).toBe(report.snapshotHash);
+    expect(report.profileVersion).toBe(1);
+    expect(report.verificationStatus).toBe('template_pending');
+    expect(report.missingFields).toContainEqual({ field: 'daily_report', required: false });
+  });
+
+  it('keeps the names as they were when the report was sealed', async () => {
+    const { data } = progressReportListSchema.parse(
+      (await get('developer', 'progress-reports')).json(),
+    );
+    const id = data[0]?.id ?? '';
+    const before = (await read(id)).snapshot.sections.identity;
+    await world.run(`update projects set name = 'Renamed since' where id = $1`, [PROJECT]);
+
+    expect((await read(id)).snapshot.sections.identity).toEqual(before);
+  });
+});
