@@ -50,7 +50,11 @@ const PUBLIC_PAGES = [
 ] as const;
 
 function RootLayout() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The page that is drawn, not the address: on the way to another page the address is ahead, and
+  // a project page would be drawn once without the providers it needs.
+  const pathname = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
   // `/invitation/` is the same page: treated as private, it would end up in `return_to`.
   const page = pathname.replace(/(?<=.)\/+$/, '');
   if (PUBLIC_PAGES.some((candidate) => candidate.path === page)) return <Outlet />;
