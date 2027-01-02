@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   type FreezeProgress,
   type FrozenReports,
@@ -34,7 +35,7 @@ export interface ProgressReportDependencies {
   readonly reads: ProgressReadRepository;
   readonly progress: Pick<ProgressReadService, 'load'>;
   readonly series: Pick<SeriesReadService, 'sealedCurves'>;
-  readonly milestones: Pick<MilestoneService, 'list'>;
+  readonly milestones: Pick<MilestoneService, 'sealedAt'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
@@ -58,8 +59,12 @@ export class ProgressReportService {
       throw new RequestValidationError([{ path: 'dataDate', message: 'TOO_BIG' }]);
     }
     return this.deps.database.withScopeSnapshot({ tenantId, projectId }, async (tx) => {
-      // Claims dated up to the data date, decided by today: what was recorded by the cut-off.
-      const loaded = await this.deps.progress.load(tx, projectId, dataDate, true, today);
+      // The first statement fixes the state that is read. The decisions it counts are those up to
+      // that day, which may be later than the request's if the wait for a connection was long.
+      await tx.execute(sql`select 1`);
+      const decidedBy = dubaiDateOf(this.deps.clock.now());
+      // Claims dated up to the data date, decided by then: what was recorded by the cut-off.
+      const loaded = await this.deps.progress.load(tx, projectId, dataDate, true, decidedBy);
       // Taken after the first read, so nothing this state holds is later than the cut-off.
       const cutoffAt = this.deps.clock.now().toISOString();
       const { view, weightSetVersion, baselineVersion } = loaded;
@@ -79,7 +84,7 @@ export class ProgressReportService {
         scopes,
         dataDate,
       );
-      const milestones = await this.deps.milestones.list(tx, projectId);
+      const milestones = await this.deps.milestones.sealedAt(tx, projectId, dataDate);
       return sealedSnapshot({
         projectId,
         dataDate,
@@ -89,7 +94,7 @@ export class ProgressReportService {
         nodes: snapshotNodes(loaded, attributes),
         points: snapshotPoints(curves),
         sections: {
-          milestones: milestonesAt(milestones.data, dataDate),
+          milestones: milestonesAt(milestones, dataDate),
           certifiedAfterDataDate,
         },
       });
