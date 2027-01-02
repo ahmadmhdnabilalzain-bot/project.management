@@ -26,6 +26,7 @@ export type VariationAuditAction =
   | 'deviation.withdrawn'
   | 'deviation.superseded'
   | 'deviation.assessment_started'
+  | 'deviation.chain_restarted'
   | 'deviation.cost_set'
   | 'deviation.cost_read'
   | 'deviation.cost_refused';

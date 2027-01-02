@@ -27,7 +27,7 @@ export interface DeviationAssessmentDependencies {
   readonly records: VariationRecords;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
-  readonly engine: Pick<WorkflowEngineService, 'submit'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit' | 'systemWithdraw'>;
 }
 
 const gravityOf = ({ severity, affectsAuthorityApproval }: StoredDeviation) => ({
@@ -71,10 +71,26 @@ export class DeviationAssessmentService {
     return this.deps.register.detail(tx, caller, stored);
   }
 
+  /** The facts of a running chain cannot change, so a new one takes the place of the old. */
+  async restartChain(tx: TenantTransaction, caller: ContractCaller, id: string): Promise<void> {
+    const row = await repository.findDeviation(tx, id);
+    const previousInstanceId = row?.workflowInstanceId;
+    if (row === undefined || previousInstanceId == null) {
+      throw new Error(`Deviation ${id} is under assessment and has no chain.`);
+    }
+    await this.deps.engine.systemWithdraw(tx, {
+      instanceId: previousInstanceId,
+      reasonCode: 'cancelled',
+    });
+    await this.deps.records.note(tx, caller, 'deviation.chain_restarted', id);
+    await this.openChain(tx, caller, row, previousInstanceId);
+  }
+
   private async openChain(
     tx: TenantTransaction,
     { principal, participantId }: ContractCaller,
     row: StoredDeviation,
+    previousInstanceId?: string,
   ): Promise<StoredDeviation> {
     await ensureDeviationChain(tx, row.tenantId);
     const snapshot = await this.deps.engine.submit(tx, {
@@ -83,6 +99,7 @@ export class DeviationAssessmentService {
       templateKey: DEVIATION_TEMPLATE_KEY,
       // Identifiers and yes-or-no facts only: the instance is read by people who see no amount.
       factsPublic: { deviationId: row.id, ownerRequired: row.ownerApprovalRequired === true },
+      ...(previousInstanceId === undefined ? {} : { previousInstanceId }),
     });
     return repository.updateDeviation(tx, row.id, { workflowInstanceId: snapshot.state.id });
   }

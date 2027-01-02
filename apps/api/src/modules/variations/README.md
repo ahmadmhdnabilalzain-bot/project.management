@@ -60,7 +60,10 @@ is recorded or it is submitted; a draft is the raising company's alone. It holds
 
 Departures from the specification. The register row (`deviations`, WSH) is read
 by every party; its cost effect (`deviation_commercial`, CON) by the employer and
-the contractor alone, and stated by the contractor while the row is `raised`.
+the contractor alone, and stated by the contractor while the row is `raised` or
+under assessment. A first cost during the assessment takes the decision to the
+owner: the database sets the flag, and the chain starts again with the owner's
+step (`deviation.chain_restarted`).
 
 - The consultant and the contractor raise any kind; the owner's side and the
   subcontractors only a mismatch with an approved sample
@@ -76,7 +79,7 @@ the contractor alone, and stated by the contractor while the row is `raised`.
 - The database sets `owner_approval_required` (trigger `deviations_keep_history`):
   any cost, `critical`, an authority approval, value engineering, or the contract's
   policy. The consultant cannot read the policy, so its two flags without money are
-  mirrored into `deviation_owner_rules`.
+  mirrored into `deviation_owner_rules`, which only the parties of the contract read.
 - A deviation follows the same policy switch as a variation. Delegation cannot be set through
   the API today, so the consultant's acceptance alone is reachable only on a stored row.
 - The owner's step needs a signature that cannot be made yet, so such a deviation

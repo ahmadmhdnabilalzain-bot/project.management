@@ -273,21 +273,28 @@ describe('the chain of a deviation', () => {
     expect(await ownerFlag(id)).toBe(true);
   });
 
-  it('goes to the owner when it has a cost, which is then frozen', async () => {
+  it('goes to the owner when it has a cost, which is frozen once it waits there', async () => {
     const id = await raised();
     await rows('mainContractor', insertCost(id, 'mainContractor'));
     await rows('supervision', start(id));
     expect(await ownerFlag(id)).toBe(true);
-    const late = await raised();
-    await rows('supervision', start(late));
-    expect(await refused('mainContractor', insertCost(late, 'mainContractor'))).toBe(DENIED);
+    await rows('supervision', set(id, sql`status = 'awaiting_owner'`));
+    const change = sql`update deviation_commercial set cost_impact_minor = -200
+                        where deviation_id = ${id} returning deviation_id`;
+    expect(await rows('mainContractor', change)).toEqual([]);
   });
 
-  it('takes no cost that arrives after the start, even past the row policy', async () => {
+  it('lets no contractor bind a chain to a finding without a cost', async () => {
     const id = await raised();
     await rows('supervision', start(id));
-    // A cost saved while the assessment starts passes the policy on the older row. The owner rule
-    // has been applied by then, so the flag's own guard has to refuse it.
+    const bind = set(id, sql`workflow_instance_id = ${randomUUID()}`);
+    expect(await refused('mainContractor', bind)).toBe(CHECK);
+  });
+
+  it('takes no cost for a finding that waits for the owner, even past the row policy', async () => {
+    const id = await raised();
+    await rows('supervision', start(id, sql`, severity = 'major'`));
+    await rows('supervision', set(id, sql`status = 'awaiting_owner'`));
     const late = world.postgres.adminPool.query(
       `insert into deviation_commercial (tenant_id, project_id, contract_id, deviation_id, currency,
                                          cost_impact_minor, updated_by_participant_id)
@@ -332,6 +339,32 @@ describe('the chain of a deviation', () => {
         expect(await refused(who, set(id, change)), who).toBe(CHECK);
       }
     }
+  });
+
+  it('shows the mirror to the parties of the contract alone', async () => {
+    const mirror = sql`select contract_id from deviation_owner_rules where contract_id = ${ids.main}`;
+    for (const who of ['developer', 'mainContractor', 'supervision'] as const) {
+      expect(await rows(who, mirror), who).toHaveLength(1);
+    }
+    for (const who of ['mepContractor', 'leadConsultant'] as const) {
+      expect(await rows(who, mirror), who).toEqual([]);
+    }
+  });
+
+  it('sends a finding to the owner when its first cost arrives during the assessment', async () => {
+    const id = await raised();
+    await rows('supervision', start(id));
+    expect(await ownerFlag(id)).toBe(false);
+    await rows('mainContractor', insertCost(id, 'mainContractor'));
+    expect(await ownerFlag(id)).toBe(true);
+    expect(await refused('supervision', set(id, accept))).toBe(CHECK);
+  });
+
+  it('takes no cost once the finding waits for the owner', async () => {
+    const id = await raised();
+    await rows('supervision', start(id, sql`, severity = 'major'`));
+    await rows('supervision', set(id, sql`status = 'awaiting_owner'`));
+    expect(await refused('mainContractor', insertCost(id, 'mainContractor'))).toBe(DENIED);
   });
 
   it('follows the policy through a mirror that only the employer writes', async () => {
