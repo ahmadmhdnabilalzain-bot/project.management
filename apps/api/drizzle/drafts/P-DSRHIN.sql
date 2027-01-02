@@ -35,7 +35,7 @@ CREATE TABLE "dsr_hindrances" (
 	CONSTRAINT "dsr_hindrances_idle" CHECK ("dsr_hindrances"."crew_idle_count" >= 0),
 	CONSTRAINT "dsr_hindrances_neutral" CHECK (("dsr_hindrances"."cause_class" = 'neutral') = ("dsr_hindrances"."neutral_cause" is not null)),
 	CONSTRAINT "dsr_hindrances_authority" CHECK (("dsr_hindrances"."cause_class" = 'authority') = ("dsr_hindrances"."cause_authority_kind" is not null) and ("dsr_hindrances"."category" <> 'authority' or "dsr_hindrances"."cause_class" = 'authority')),
-	CONSTRAINT "dsr_hindrances_weather" CHECK ("dsr_hindrances"."category" <> 'weather' or ("dsr_hindrances"."weather_event" is not null and "dsr_hindrances"."hours_lost" is not null and "dsr_hindrances"."neutral_cause" is not distinct from 'weather'))
+	CONSTRAINT "dsr_hindrances_weather" CHECK ("dsr_hindrances"."category" <> 'weather' or ("dsr_hindrances"."weather_event" is not null and "dsr_hindrances"."hours_lost" is not null and "dsr_hindrances"."neutral_cause" is not null and "dsr_hindrances"."neutral_cause" = 'weather'))
 );
 --> statement-breakpoint
 ALTER TABLE "dsr_hindrances" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
