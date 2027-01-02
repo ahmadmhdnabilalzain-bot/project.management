@@ -4,8 +4,8 @@
  * sessions.
  */
 import type {
+  AcceptedEquals,
   ProblemDetails,
-  RequirementBody,
   SaveOffer,
   SubmittalComparison,
   SubmittalDetail,
@@ -28,55 +28,13 @@ import {
   startStory,
   stopStory,
 } from './submittal-story.fixture.js';
+import { issue, requirements, SECTION, seedSection } from './requirements.fixture.js';
 
-const SECTION = '5ec5ec00-0000-4000-8000-000000000001';
 let systemId = '';
-
-const clause = (number: string, mandatory = true) => ({
-  clause: number,
-  text: { en: `Clause ${number}`, ar: `البند ${number}` },
-  mandatory,
-});
-
-const requirements = (loudness: number, orEqual = true): RequirementBody => ({
-  orEqual,
-  clauses: [
-    { ...clause('2.1'), kind: 'at_least', value: loudness, unit: 'dB' },
-    { ...clause('2.2'), kind: 'yes_no', expected: true },
-    { ...clause('2.3', false), kind: 'at_most', value: 30, unit: 's' },
-  ],
-  makers: [{ name: 'Northwind Detection', origin: null, note: null }],
-  certificates: [{ kind: 'civil_defence', label: { en: 'Civil Defence', ar: 'الدفاع المدني' } }],
-});
-
-async function issue(loudness: number, reason?: string): Promise<void> {
-  const draft = await call('designLead', 'GET', '/requirement-drafts/FA-1');
-  const saved = await call('designLead', 'PUT', '/requirement-drafts/FA-1', {
-    ...(draft.statusCode === 200
-      ? { version: draft.json<{ rowVersion: number }>().rowVersion }
-      : {}),
-    body: {
-      nameEn: 'Fire alarm',
-      nameAr: 'إنذار الحريق',
-      disciplineCode: 'ELE',
-      specSectionId: SECTION,
-      body: requirements(loudness),
-    },
-  });
-  expect(saved.statusCode, saved.body).toBe(200);
-  const issued = await call('designLead', 'POST', '/requirement-drafts/FA-1/issue', {
-    body: reason === undefined ? {} : { reason },
-  });
-  expect(issued.statusCode, issued.body).toBe(201);
-}
 
 beforeAll(async () => {
   await startStory();
-  await run(
-    `insert into spec_sections (id, tenant_id, project_id, owner_org_id, section_no, title_en, source)
-     values ($1, $2, $3, $4, '28 31 00', 'Fire detection', 'manual')`,
-    [SECTION, IDS.tenantA, IDS.projectA1, IDS.consultant],
-  );
+  await seedSection();
   await join('designLead');
   await issue(85);
   const { rows } = await run(`select id from requirement_systems where system_code = 'FA-1'`, []);
@@ -94,6 +52,7 @@ const offer = (values: SaveOffer['values'], maker = 'Northwind Detection LLC'): 
   certificates: [{ kind: 'civil_defence', number: 'CD-1182', expiresOn: '2099-01-31' }],
 });
 
+/** 2.1 deviates (80 against 85), 2.2 is met, 2.3 is not answered and not mandatory. */
 /** 2.1 deviates (80 against 85), 2.2 is met, 2.3 is not answered and not mandatory. */
 const QUIET = [
   { clause: '2.1', number: 80, unit: 'dB', page: 3 },
@@ -223,7 +182,7 @@ describe('a sent revision', () => {
   it('keeps the requirements pinned at its submit, and its offer can no longer change', async () => {
     const id = await withOffer();
     await commanded('engineer', id, 'submit');
-    await issue(75, 'The consultant lowered the level.');
+    await issue(75, { reason: 'The consultant lowered the level.' });
 
     const found = await comparison('engineer', id);
     const late = await put('engineer', id, offer(QUIET));
@@ -339,5 +298,56 @@ describe('a resubmission', () => {
 
     expect(copied.offer).toMatchObject({ maker: 'Northwind Detection LLC', model: 'ND-200' });
     expect(answered.changes).toContainEqual({ clause: '2.1', change: 'resolved' });
+  });
+});
+
+describe('an accepted equal as the reason to change the requirements', () => {
+  const equals = async (who: Person = 'designLead') =>
+    call(who, 'GET', `/requirement-systems/${systemId}/accepted-equals`);
+
+  async function accepted(): Promise<string> {
+    const id = await atReview(offer(QUIET, 'Southgate Devices'));
+    await decided('resident', id, {
+      outcome: 'approved',
+      clauseReasons: REASONS,
+      acceptEqual: true,
+      comment: COMMENT,
+    });
+    const listed = await equals();
+    expect(listed.statusCode, listed.body).toBe(200);
+    const found = listed.json<AcceptedEquals>().data[0];
+    if (found === undefined) throw new Error('Nothing was accepted.');
+    expect(found).toMatchObject({ maker: 'Southgate Devices', model: 'ND-200' });
+    return found.id;
+  }
+
+  it('issues a revision that names the record', async () => {
+    const acceptedEqualId = await accepted();
+
+    const revision = await issue(85, { reason: 'Southgate is accepted.', acceptedEqualId });
+
+    expect(revision).toMatchObject({ basis: 'accepted_equal', basisRecordId: acceptedEqualId });
+  });
+
+  it('refuses a record that is not an accepted equal of this system', async () => {
+    const draft = await call('designLead', 'GET', '/requirement-drafts/FA-1');
+    const saved = await call('designLead', 'PUT', '/requirement-drafts/FA-1', {
+      ...(draft.statusCode === 200 ? { version: draft.json<{ rowVersion: number }>().rowVersion } : {}),
+      body: {
+        nameEn: 'Fire alarm',
+        nameAr: 'إنذار الحريق',
+        disciplineCode: 'ELE',
+        specSectionId: SECTION,
+        body: requirements(85),
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    const unknown = await call('designLead', 'POST', '/requirement-drafts/FA-1/issue', {
+      body: { reason: 'No such record.', acceptedEqualId: SECTION },
+    });
+
+    expect(unknown.statusCode, unknown.body).toBe(422);
+    expect(codeOf(unknown)).toBe('REFERENCE_INVALID');
   });
 });
