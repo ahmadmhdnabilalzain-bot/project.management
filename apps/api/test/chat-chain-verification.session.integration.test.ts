@@ -47,10 +47,7 @@ const record = (fields: object, message = '') => {
 const logger = { info: record, warn: record, error: record };
 
 const verify = (signal = new AbortController().signal, now = () => new Date()) =>
-  verifyChatChains(
-    { database, auditor, keys: keyPort, logger, now, batch: { chains: 2, entries: 2 } },
-    signal,
-  );
+  verifyChatChains({ database, auditor, keys: keyPort, logger, now, batch: 2 }, signal);
 
 interface Check {
   readonly fault: string | null;
@@ -377,6 +374,95 @@ describe('a chain somebody has changed', () => {
     await verify();
 
     expect(await checkOf(thread)).toMatchObject({ fault: 'body', fault_chain_no: '2' });
+  });
+});
+
+/** Sends one message, changes it through the API, and returns the state as it stood before. */
+async function changed(method: 'PATCH' | 'DELETE'): Promise<[string, unknown[]]> {
+  seats += 1;
+  const writer = await signedIn(`Changer ${seats}`, 'lead_consultant');
+  const conversation = await conversationOf(writer, client);
+  const id = (await post(writer, conversation, 'first wording')).json<{ id: string }>().id;
+  const { rows } = await run('select current_rev, state_mac from chat_message where id = $1', [id]);
+  const answer = await call(
+    writer,
+    method,
+    `/messages/${id}`,
+    method === 'PATCH' ? { body: 'second wording' } : undefined,
+    { 'if-match': '"1"' },
+  );
+  expect(answer.statusCode, answer.body).toBe(200);
+  return [conversation, [id, rows[0]?.['current_rev'], rows[0]?.['state_mac']]];
+}
+
+describe('a change that puts an older state back', () => {
+  it.each(['PATCH', 'DELETE'] as const)('is found after a %s', async (method) => {
+    const [conversation, before] = await changed(method);
+    await tamper([
+      `update chat_message set current_rev = $2, state_mac = $3, edited_at = null,
+         deleted_at = null, deleted_by = null where id = $1`,
+      before,
+    ]);
+
+    await verify();
+
+    expect(await checkOf(conversation)).toMatchObject({ fault: 'state' });
+  });
+
+  it('is found by the revision alone, with the edit mark left as it was', async () => {
+    const [conversation, before] = await changed('PATCH');
+    await tamper([
+      'update chat_message set current_rev = $2, state_mac = $3 where id = $1',
+      before,
+    ]);
+
+    await verify();
+
+    expect(await checkOf(conversation)).toMatchObject({ fault: 'state' });
+  });
+
+  it.each([
+    ['the edit mark taken off', 'PATCH', 'edited_at = null'],
+    ['the edit mark moved', 'PATCH', 'edited_at = now()'],
+    ['another named as the remover', 'DELETE', 'deleted_by = gen_random_uuid()'],
+  ] as const)('is found with %s', async (_name, method, change) => {
+    const [conversation, [id]] = await changed(method);
+    await tamper([`update chat_message set ${change} where id = $1`, [id]]);
+
+    await verify();
+
+    expect(await checkOf(conversation)).toMatchObject({ fault: 'state' });
+  });
+});
+
+describe('a message moved to another conversation', () => {
+  it('is found in the chain its entries stayed in', async () => {
+    const from = await written();
+    const to = await written();
+    await tamper([
+      `update chat_message set conversation_id = $2, seq = 100
+        where id = (select message_id from ${REVISION} where ${OF} 2)`,
+      [from, to],
+    ]);
+
+    await verify();
+
+    expect(await checkOf(from)).toMatchObject({ fault: 'message' });
+  });
+});
+
+describe('a check row that claims a later time', () => {
+  it('does not keep its chain from being verified', async () => {
+    const id = await written();
+    await verify();
+    await tamper(
+      [`update ${REVISION} set body = 'other' where ${OF} 2`, [id]],
+      [`update chat_chain_check set checked_at = '2100-01-01' where chain_id = $1`, [id]],
+    );
+
+    await verify();
+
+    expect(await checkOf(id)).toMatchObject({ fault: 'body' });
   });
 });
 

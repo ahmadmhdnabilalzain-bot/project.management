@@ -17,12 +17,13 @@ import {
 } from '../../../platform/telemetry/metrics/instruments.js';
 import { ChatKeys } from '../chat.keys.js';
 import { checkChain, type ChainCheckDependencies, type ChainOutcome } from './chain-check.js';
-import { CHAIN_SOURCES, type ChainSource, dueChains } from './chain-sources.js';
+import { CHAIN_SOURCES, type ChainSource, chainsToVerify } from './chain-sources.js';
 
 export const CHAT_CHAIN_JOB = 'chat.chain-verification';
 
 const HOUR_MS = 3_600_000;
-const BATCH = { chains: 50, entries: 500 } as const;
+/** Entries read in one transaction. */
+const BATCH = 500;
 
 export class ChatChainFailedError extends Error {
   readonly code = 'CHAT_CHAIN_FAILED';
@@ -43,7 +44,7 @@ export interface ChatChainDependencies {
   readonly keys: KeyPort;
   readonly logger: EventLogger;
   readonly failures?: TypedCounter<'pm.chat.chain.verify.failures'>;
-  readonly batch?: { readonly chains: number; readonly entries: number };
+  readonly batch?: number;
   readonly now?: () => Date;
 }
 
@@ -119,28 +120,21 @@ async function verifySource(
   run: { readonly startedAt: Date; readonly signal: AbortSignal },
   summary: ChatChainSummary,
 ): Promise<void> {
-  const { auditor, logger, batch = BATCH } = dependencies;
-  /** A chain that cannot be read is not recorded, so it must not be offered again in this run. */
-  const unreadable: string[] = [];
-  /** Asked anew each time: the signal changes between two chains. */
-  const stopped = (): boolean => run.signal.aborted;
-  while (!stopped()) {
-    const due = await auditor.withTenant(check.tenantId, (tx) =>
-      dueChains(tx, source, run.startedAt, unreadable, batch.chains),
-    );
-    if (due.length === 0) return;
-    for (const chainId of due) {
-      if (stopped()) return;
-      try {
-        await verifyOne(dependencies, check, source, chainId, summary);
-      } catch (error) {
-        unreadable.push(chainId);
-        summary.errors += 1;
-        logger.error(
-          { err: error, code: 'CHAT_CHAIN_UNREADABLE', chainKind: source.kind, chainId },
-          'a chat chain could not be verified',
-        );
-      }
+  const { auditor, logger } = dependencies;
+  /** Listed once, so that a chain is offered once and nothing stored about it can hide it. */
+  const chains = await auditor.withTenant(check.tenantId, (tx) =>
+    chainsToVerify(tx, source, run.startedAt),
+  );
+  for (const chainId of chains) {
+    if (run.signal.aborted) return;
+    try {
+      await verifyOne(dependencies, check, source, chainId, summary);
+    } catch (error) {
+      summary.errors += 1;
+      logger.error(
+        { err: error, code: 'CHAT_CHAIN_UNREADABLE', chainKind: source.kind, chainId },
+        'a chat chain could not be verified',
+      );
     }
   }
 }
@@ -163,7 +157,7 @@ export async function verifyChatChains(
   const key = await database.withTenant(tenantId, (tx) =>
     new ChatKeys(keys).existing(tx, tenantId),
   );
-  const check = { auditor, tenantId, key, batch: batch.entries };
+  const check = { auditor, tenantId, key, batch };
   for (const source of CHAIN_SOURCES) {
     await verifySource(dependencies, check, source, { startedAt, signal }, summary);
   }

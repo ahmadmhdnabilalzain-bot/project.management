@@ -2,7 +2,7 @@
  * Where the chains lie and how they are read for verification. Conversations and the two classes of
  * record thread keep their entries in tables of one shape, so one reader serves them all.
  */
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { StoredEntry } from '../chat.seals.js';
 
@@ -49,6 +49,8 @@ export interface ChainHead {
 export interface SealedRow extends StoredEntry {
   readonly seq: number;
   readonly macKeyId: string;
+  /** The message row names another chain than this entry of it does. */
+  readonly astray: boolean;
   /** The message row's own copy of its first seal. */
   readonly message: {
     readonly chainNo: number;
@@ -64,30 +66,24 @@ export interface SealedRow extends StoredEntry {
   } | null;
 }
 
-/** The chains not yet verified since `before`, the longest unverified first. */
-export async function dueChains(
+/**
+ * Every chain of the kind, the longest unverified first. What `chat_chain_check` says only orders
+ * the list and never leaves a chain out: somebody who can write to the database can write any time
+ * there. A time later than the run itself counts as never.
+ */
+export async function chainsToVerify(
   tx: TenantTransaction,
   source: ChainSource,
-  before: Date,
-  skip: readonly string[],
-  limit: number,
+  startedAt: Date,
 ): Promise<string[]> {
-  const skipped: SQL =
-    skip.length === 0
-      ? sql`true`
-      : sql`chain.id not in ${sql`(${sql.join(
-          skip.map((id) => sql`${id}::uuid`),
-          sql`, `,
-        )})`}`;
   const { rows } = await tx.execute<{ id: string }>(sql`
     select chain.id
       from ${sql.identifier(source.chains)} chain
       left join chat_chain_check last
         on last.tenant_id = chain.tenant_id and last.chain_id = chain.id
-     where (last.checked_at is null or last.checked_at < ${before.toISOString()}::timestamptz)
-       and ${skipped}
-     order by last.checked_at asc nulls first, chain.id
-     limit ${limit}`);
+     order by case when last.checked_at <= ${startedAt.toISOString()}::timestamptz
+                   then last.checked_at end asc nulls first,
+              chain.id`);
   return rows.map((row) => row.id);
 }
 
@@ -123,6 +119,7 @@ interface StoredRow extends Record<string, unknown> {
   sender_user_id: string;
   seq: string;
   mac_key_id: string;
+  astray: boolean;
   message_chain_no: string;
   message_chain_mac: string;
   message_body_mac: string;
@@ -143,6 +140,7 @@ const toSealedRow = (row: StoredRow): SealedRow => ({
   senderUserId: row.sender_user_id,
   seq: Number(row.seq),
   macKeyId: row.mac_key_id,
+  astray: row.astray,
   message: {
     chainNo: Number(row.message_chain_no),
     chainMac: row.message_chain_mac,
@@ -169,17 +167,19 @@ export async function chainEntries(
   const state = source.editable
     ? sql`message.current_rev, message.deleted_at, message.state_mac`
     : sql`null::integer as current_rev, null::timestamptz as deleted_at, null::text as state_mac`;
+  const parent = sql.identifier(source.parent);
   const { rows } = await tx.execute<StoredRow>(sql`
     select revision.chain_no, revision.message_id, revision.rev_no, revision.body,
            revision.body_mac, revision.chain_mac, revision.created_at,
            message.sender_user_id, message.seq, message.mac_key_id,
            message.chain_no as message_chain_no, message.chain_mac as message_chain_mac,
            message.body_mac as message_body_mac, message.created_at as message_created_at,
+           message.${parent} is distinct from revision.${parent} as astray,
            ${state}
       from ${sql.identifier(source.revisions)} revision
       join ${sql.identifier(source.messages)} message
         on message.tenant_id = revision.tenant_id and message.id = revision.message_id
-     where revision.${sql.identifier(source.parent)} = ${chainId}
+     where revision.${parent} = ${chainId}
        and revision.chain_no >= ${range.from} and revision.chain_no < ${range.below}
      order by revision.chain_no
      limit ${range.limit}`);
@@ -204,6 +204,7 @@ export async function strayMessage(
        and not exists (
          select 1 from ${sql.identifier(source.revisions)} revision
           where revision.tenant_id = message.tenant_id
+            and revision.${parent} = message.${parent}
             and revision.message_id = message.id and revision.rev_no = 0)
     union all
     select revision.message_id
@@ -211,6 +212,40 @@ export async function strayMessage(
       join ${sql.identifier(source.chains)} chain
         on chain.tenant_id = revision.tenant_id and chain.id = revision.${parent}
      where revision.${parent} = ${chainId} and revision.chain_no >= chain.next_chain_no
+     limit 1`);
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * A message whose row does not say what its newest entry says: which text is current, whether and
+ * by whom it was removed, and when it was last edited. The seal on the row cannot tell, because an
+ * older seal is as good as the newest; with the current revision right, the seal does cover the
+ * time of removal. One statement, so a change that commits meanwhile is seen
+ * whole or not at all. The database takes no text after a removal, so the newest entry is one.
+ */
+export async function outdatedState(
+  tx: TenantTransaction,
+  source: ChainSource,
+  chainId: string,
+): Promise<string | null> {
+  if (!source.editable) return null;
+  const parent = sql.identifier(source.parent);
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    select message.id
+      from ${sql.identifier(source.messages)} message
+      join lateral (
+        select max(revision.rev_no) as rev_no,
+               max(revision.created_at) filter (where revision.body is null) as removed_at,
+               max(revision.created_at)
+                 filter (where revision.rev_no > 0 and revision.body is not null) as edited_at
+          from ${sql.identifier(source.revisions)} revision
+         where revision.tenant_id = message.tenant_id and revision.message_id = message.id
+      ) sealed on true
+     where message.${parent} = ${chainId}
+       and (message.current_rev is distinct from sealed.rev_no
+         or message.edited_at is distinct from sealed.edited_at
+         or message.deleted_by is distinct from
+            case when sealed.removed_at is not null then message.sender_user_id end)
      limit 1`);
   return rows[0]?.id ?? null;
 }

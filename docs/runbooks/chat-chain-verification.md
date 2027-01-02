@@ -10,6 +10,7 @@ every chain once a day and changes nothing in them.
 2. Reads the chains as the login `pm_auditor`, which can read the sealed columns and write nothing,
    the longest unverified first, in batches.
 3. Writes one row for each chain to `chat_chain_check`: when, how many entries, and what was wrong.
+   Every chain is read in every run. The row only sets the order, so editing it hides nothing.
 4. Fails when any chain is broken or could not be read.
 
 ## What it needs on the worker
@@ -44,8 +45,8 @@ broken entry (`chainNo`, `messageId`). It holds no word of any message.
 | `gap` | An entry is missing |
 | `head` | Entries are missing from the end, or the chain's counters were changed |
 | `order` | Messages are shown in another order than they were sealed |
-| `state` | A removal or an edit mark that was not made by the application |
-| `message` | A message row disagrees with its chain, or stands beside it |
+| `state` | The message row shows another text, removal or edit mark than its newest entry |
+| `message` | A message row disagrees with its chain, was moved to another, or stands beside it |
 | `key` | An entry names a key the tenant does not hold |
 
 1. Do not repair, delete or rewrite anything.

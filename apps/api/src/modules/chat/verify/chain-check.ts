@@ -12,6 +12,7 @@ import {
   chainEntries,
   chainHead,
   type ChainSource,
+  outdatedState,
   type SealedRow,
   strayMessage,
 } from './chain-sources.js';
@@ -79,6 +80,7 @@ class RowCheck {
     if (row.macKeyId !== this.key.id) return at('key');
     const sealed = this.walk.next(row);
     if (sealed !== null) return at(sealed.kind, 'chainNo' in sealed ? sealed.chainNo : row.chainNo);
+    if (row.astray) return at('message');
     if (row.revNo !== 0) return null;
     const fault = rowFault(this.key, row, this.lastSeq);
     this.lastSeq = row.seq;
@@ -120,9 +122,19 @@ export async function checkChain(
     check.end(head.chainHead) &&
     check.nextChainNo === head.nextChainNo &&
     check.lastSeq === head.nextSeq - 1;
+  const beside = await besideTheChain(auditor, tenantId, source, chainId);
+  return { entries, fault: beside ?? (complete ? null : headFault) };
+}
+
+/** What the walk cannot reach: rows beside the chain, and message rows behind their newest entry. */
+async function besideTheChain(
+  auditor: Database,
+  tenantId: string,
+  source: ChainSource,
+  chainId: string,
+): Promise<FoundFault | null> {
   const stray = await auditor.withTenant(tenantId, (tx) => strayMessage(tx, source, chainId));
-  if (stray !== null) {
-    return { entries, fault: { kind: 'message', chainNo: null, messageId: stray } };
-  }
-  return { entries, fault: complete ? null : headFault };
+  if (stray !== null) return { kind: 'message', chainNo: null, messageId: stray };
+  const outdated = await auditor.withTenant(tenantId, (tx) => outdatedState(tx, source, chainId));
+  return outdated === null ? null : { kind: 'state', chainNo: null, messageId: outdated };
 }

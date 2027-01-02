@@ -28,7 +28,7 @@ GRANT SELECT ("tenant_id", "chain_id", "checked_at") ON "chat_chain_check" TO "p
 --> statement-breakpoint
 GRANT SELECT ("tenant_id", "id", "next_seq", "next_chain_no", "chain_head") ON "chat_conversation", "chat_thread_wsh", "chat_thread_prv" TO "pm_auditor";
 --> statement-breakpoint
-GRANT SELECT ("tenant_id", "conversation_id", "id", "seq", "chain_no", "chain_mac", "body_mac", "sender_user_id", "created_at", "current_rev", "deleted_at", "state_mac", "mac_key_id") ON "chat_message" TO "pm_auditor";
+GRANT SELECT ("tenant_id", "conversation_id", "id", "seq", "chain_no", "chain_mac", "body_mac", "sender_user_id", "created_at", "current_rev", "deleted_at", "state_mac", "mac_key_id", "edited_at", "deleted_by") ON "chat_message" TO "pm_auditor";
 --> statement-breakpoint
 GRANT SELECT ("tenant_id", "conversation_id", "message_id", "rev_no", "body", "chain_no", "chain_mac", "body_mac", "created_at") ON "chat_message_revision" TO "pm_auditor";
 --> statement-breakpoint
