@@ -171,7 +171,7 @@ A flag notifies the assignee and the chair. The carried-forward agenda item show
 | `subcontractor_contact:manage` | contractor | project manager, contractor document controller |
 | `submittal:send_subcontractor` | contractor | project manager, contractor document controller |
 
-Dates use `submittal:review` (set and grant) and `submittal:create` (ask). A review extension uses `submittal:review` with the consultant lead's role. A check uses `meeting_action:close`, held by the named checker.
+Dates use `submittal:review` (set and grant) and `submittal:create` (ask). A review extension uses `submittal:review` with the role of the consultant's design lead or supervising engineer, on their own company's step. A check uses `meeting_action:close`, held by the named checker.
 
 ### 6.2 API (all under `/v1/projects/{projectId}`)
 

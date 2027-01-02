@@ -20,6 +20,8 @@ export const tableClasses: AreaTableClasses = {
   rfi_entries: 'GRT',
   rfis: 'GRT',
   submittal_files: 'GRT',
+  submittal_date_events: 'GRT',
+  submittal_date_notices: 'GRT',
   submittal_point_answers: 'GRT',
   submittal_point_verdict_drafts: 'PRV',
   submittal_point_verdicts: 'GRT',

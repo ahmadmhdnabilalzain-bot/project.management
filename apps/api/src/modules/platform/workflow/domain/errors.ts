@@ -28,6 +28,7 @@ export const WORKFLOW_RULES = {
   factMissing: 'FACT_MISSING',
   notFound: 'NOT_FOUND',
   referenceInvalid: 'REFERENCE_INVALID',
+  dueDateNotLater: 'DUE_DATE_NOT_LATER',
 } as const;
 export type WorkflowRule = (typeof WORKFLOW_RULES)[keyof typeof WORKFLOW_RULES];
 
@@ -122,6 +123,10 @@ const RULE_PROBLEMS = {
   [WORKFLOW_RULES.notFound]: { code: PROBLEM_CODES.notFound, status: HTTP_NOT_FOUND },
   [WORKFLOW_RULES.referenceInvalid]: {
     code: PROBLEM_CODES.referenceInvalid,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.dueDateNotLater]: {
+    code: PROBLEM_CODES.recordStateInvalid,
     status: HTTP_UNPROCESSABLE,
   },
 } as const satisfies Record<WorkflowRule, { code: ProblemCode; status: number }>;

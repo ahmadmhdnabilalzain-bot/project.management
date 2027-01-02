@@ -560,6 +560,8 @@ describe('what a company may do to the rows themselves', () => {
       'markup_annotations',
       'markup_layers',
       'review_comments',
+      'submittal_date_events',
+      'submittal_date_notices',
       'submittal_files',
       'submittal_point_answers',
       'submittal_point_verdicts',

@@ -74,6 +74,29 @@ draft opened after an approval can be neither withdrawn nor, without a discard, 
 While any step of the chain is open the state stays `in_review` and nothing says work may proceed.
 C and D need a comment.
 
+## Dates (M23-4a, `dates/`)
+
+`GET` and `POST /submittals/{id}/dates`. The dates on a revision stay as first given; the date in
+force is the latest row of `submittal_date_events` that moves it (`dates/current-date.ts`), and
+every reader of a due date uses that. The history is added to and never changed.
+
+| Change              | Who                                   | Rule                                  |
+| ------------------- | ------------------------------------- | ------------------------------------- |
+| `requestExtension`  | The submitter, `submittal:create`     | Sent back, one request at a time      |
+| `grantExtension`    | The consultant step's company         | The date that was asked for           |
+| `refuseExtension`   | Same                                  | A reason                              |
+| `setResubmitBy`     | Same                                  | A later date and a reason             |
+
+A new date is a working day after today, within 180 days, and later than the one in force. A
+closed project stage refuses every change. The route asks for `submittal:view`, so the service
+checks the side and the stage. The date of an open review moves through the engine
+(`POST /workflow/steps/{stepId}/redate`), for the lead consultant design manager alone.
+
+The job `document-control.resubmissions-overdue` tells both companies on the first day a
+resubmission is late and then once a week. It changes no state: a date that passes is never an
+answer (`dates/no-deemed-answer.test.ts`). To see why a notice did not come: the job run's counts,
+the log line `A late resubmission could not be told of`, and `submittal_date_notices`.
+
 ## Submit guards, in order
 
 The submittal row and its revision are locked before the draft is read, so nothing an edit or a

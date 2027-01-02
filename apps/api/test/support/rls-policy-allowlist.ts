@@ -360,6 +360,30 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'The reminder job leaves out what it has sent. SELECT on tenant, claim, kind and date only, and no write. Tested in payment-claims.session.integration.test.ts.',
   },
+  'public.submittals.submittal_for_overdue_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The job for late resubmissions leaves out what is withdrawn. SELECT on the id, deleted and withdrawn columns only, never a title or a reference, and no write. Tested in submittal-dates.http.integration.test.ts.',
+  },
+  'public.submittal_revisions.revision_for_overdue_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The same job lists revisions whose date to send again has passed, across companies. SELECT on ids, the scope, the number, state and dates only, never a draft row, and no write.',
+  },
+  'public.submittal_date_events.date_event_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The date in force is the latest move. SELECT on the revision, kind, order and new date only, never the reason or the person, and no write.',
+  },
+  'public.submittal_date_notices.date_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The job leaves out the weeks it has told. SELECT on the revision, date and week only, and no write.',
+  },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],
     command: 'SELECT',

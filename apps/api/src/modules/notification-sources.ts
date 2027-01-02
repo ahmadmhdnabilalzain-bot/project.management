@@ -22,6 +22,7 @@ import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
+import { submittalDateNotifications } from './document-control/submittals/dates/date.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
@@ -70,6 +71,7 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
+      ...submittalDateNotifications(database, logger),
       ...paymentClaimNotifications(database, logger),
     ]),
     describers: createRecordDescribers(

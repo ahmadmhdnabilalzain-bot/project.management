@@ -51,6 +51,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'meeting_series.invited.v1': 'GRT',
   // Requests for information are reached by record grants.
   'rfi.changed.v1': 'GRT',
+  'submittal.date_changed.v1': 'GRT',
+  'submittal.resubmit_overdue.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.

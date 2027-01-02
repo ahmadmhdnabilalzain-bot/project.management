@@ -508,7 +508,8 @@ describe('what the runtime role cannot do directly', () => {
     await expect(
       run(sql`update workflow_step set instance_id = instance_id`),
     ).rejects.toHaveProperty('cause.message', expect.stringMatching(DENIED));
-    await expect(run(sql`update workflow_timer set fire_at = fire_at`)).rejects.toHaveProperty(
+    // A due date that moves later sets a step's timers again; what they are for never changes.
+    await expect(run(sql`update workflow_timer set step_id = step_id`)).rejects.toHaveProperty(
       'cause.message',
       expect.stringMatching(DENIED),
     );

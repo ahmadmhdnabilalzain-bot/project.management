@@ -76,6 +76,18 @@ export interface ReassignCommand {
   readonly neutral?: boolean | undefined;
 }
 
+export interface RedateCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly stepId: string;
+  /** The step `row_version` the caller last saw (If-Match). */
+  readonly expectedStepRowVersion: number;
+  /** The day, in the UAE, by whose end the step is now due. */
+  readonly dueOn: string;
+  /** Why the date moves. The audit chain carries its hash; the record keeps the words. */
+  readonly reason: string;
+}
+
 export interface InstanceCommand {
   readonly actor: ActorContext;
   readonly instanceId: string;

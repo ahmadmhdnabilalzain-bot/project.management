@@ -78,6 +78,11 @@ export class EffectApplier {
         });
         return;
       }
+      case 'step_redated':
+        // The items carry the date they were opened with, so they are made again.
+        await this.workItems.close(tx, effect.stepId, 'cancelled');
+        await this.handOut(tx, context, effect.stepId);
+        return;
       case 'assignees_changed':
         // Only this person's item: the others keep theirs, whatever became of them since.
         await this.workItems.close(tx, effect.stepId, 'cancelled', effect.userId);

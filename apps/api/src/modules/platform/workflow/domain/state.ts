@@ -130,6 +130,11 @@ export type WorkflowEffect =
   | { readonly type: 'step_opened'; readonly stepId: string }
   /** An open step whose role was resolved again: its people changed, its clocks did not. */
   | {
+      /** An open step got a later due date: what waits for its people shows the new one. */
+      readonly type: 'step_redated';
+      readonly stepId: string;
+    }
+  | {
       readonly type: 'step_reassigned';
       readonly stepId: string;
       /** Those who may act now and could not before: they alone are told. */

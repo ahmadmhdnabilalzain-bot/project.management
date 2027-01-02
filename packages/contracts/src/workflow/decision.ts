@@ -132,7 +132,34 @@ export const reassignWorkflowStepRoute = {
   },
 } as const satisfies RouteContract;
 
+/** A later due date for the open step, and why. Only for a record whose module allows it. */
+export const stepRedateRequestSchema = z.strictObject({
+  dueOn: z.iso.date(),
+  reason: decisionCommentSchema,
+});
+export type StepRedateBody = z.infer<typeof stepRedateRequestSchema>;
+
+export const redateWorkflowStepRoute = {
+  operationId: 'redateWorkflowStep',
+  method: 'post',
+  path: '/v1/projects/{projectId}/workflow/steps/{stepId}/redate',
+  summary: 'Move the due date of an open step later (If-Match and Idempotency-Key required)',
+  tags: ['workflow'],
+  responses: {
+    200: { description: 'The step as re-dated.', schema: stepDecisionResponseSchema },
+    400: problemResponse('The path, a header or the body is not valid.'),
+    401: problemResponse('No authenticated caller.'),
+    403: problemResponse('The caller may see the step but not move its date.'),
+    404: problemResponse('No such step, or not one the caller may see.'),
+    409: problemResponse('The step changed, is not open, or the same key is in progress.'),
+    422: problemResponse('A rule refuses the date, or the key was reused.'),
+    428: problemResponse('If-Match is missing.'),
+    503: problemResponse('The workflow engine is not fully connected on this installation.'),
+  },
+} as const satisfies RouteContract;
+
 export const WORKFLOW_ROUTES: readonly RouteContract[] = [
+  redateWorkflowStepRoute,
   decideWorkflowStepRoute,
   reassignWorkflowStepRoute,
 ];
