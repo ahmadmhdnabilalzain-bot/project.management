@@ -141,7 +141,7 @@ export const PRODUCT_MODULES = {
         because: 'its switches and budget are the AI base the assistant brought (design M20-1a)',
       },
     ],
-    resources: ['code_basis'],
+    resources: ['code_basis', 'hint_settings'],
     recordTypes: ['project_code_basis', 'ai_hint_project_settings'],
   },
   'module-switches': core('Tells the web which modules are off.'),

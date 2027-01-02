@@ -160,6 +160,7 @@ export const STAGE_FAMILY_RESOURCES = {
     'ai_hint',
     'ai_document',
     'ai_settings',
+    'hint_settings',
     'code_basis',
     'ai_platform',
     'ai_assistant',

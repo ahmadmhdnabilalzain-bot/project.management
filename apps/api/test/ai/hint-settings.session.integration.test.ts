@@ -4,6 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { HINTS_STATEMENT_VERSION } from '@pm/contracts';
+import { MODULE_SWITCHES } from '../../src/platform/modules/module-switches.token.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../src/platform/database/database.js';
 import {
@@ -13,6 +14,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
+import { switchesWithOff } from '../support/module-switches.js';
 import { type MigratedPostgres, startMigratedPostgres } from '../support/migrated-postgres.js';
 import { type Person, seatsOn } from '../support/seats.js';
 
@@ -138,6 +140,34 @@ describe('the hint switches, through a real session', () => {
       const write = await put(name, url, 1, url === PROJECT_URL ? ON : { enabled: false });
       expect([403, 404], `${name} GET ${url}: ${read.body}`).toContain(read.statusCode);
       expect([403, 404], `${name} PUT ${url}: ${write.body}`).toContain(write.statusCode);
+    }
+  });
+
+  it('are gone with the module `hints`, as the code basis is', async () => {
+    const without = await startAuthApp(
+      { AI_CLIENT_SECTOR: 'commercial' },
+      undefined,
+      database,
+      [],
+      (builder) => {
+        builder.overrideProvider(MODULE_SWITCHES).useValue(switchesWithOff('hints'));
+      },
+    );
+    const basis = await get(
+      'administrator',
+      `/api/v1/projects/${PROJECT}/project-code-basis`,
+      without,
+    );
+    const refusal = { status: basis.statusCode, code: basis.json<{ code: string }>().code };
+
+    for (const url of [TENANT_URL, PROJECT_URL]) {
+      const read = await get('administrator', url, without);
+      const body = url === PROJECT_URL ? ON : { enabled: false };
+      const write = await put('administrator', url, 1, body, without);
+      for (const response of [read, write]) {
+        const said = { status: response.statusCode, code: response.json<{ code: string }>().code };
+        expect(said, `${url}: ${response.body}`).toEqual(refusal);
+      }
     }
   });
 

@@ -56,6 +56,17 @@ describe('the checks of a run', () => {
     expect(found[1]?.clauses.map((clause) => clause.clauseId)).toEqual(['fx-fire-2021-4.2']);
   });
 
+  it('leaves out a check of a later release', async () => {
+    const later = check({ checkId: 'R1-11', releaseStage: 'R2_plus' });
+    const found = await applicableChecks(
+      loadCatalogue({ schema: 1, checks: [check({}), later] }),
+      corpus,
+      { discipline: 'AR', basis, classes: new Set(['a']) },
+    );
+
+    expect(ids(found)).toEqual(['R1-01']);
+  });
+
   it('switches a citing check off where the project has no code basis', async () => {
     expect(ids(await run({ basis: [] }))).toEqual(['R1-01']);
   });
