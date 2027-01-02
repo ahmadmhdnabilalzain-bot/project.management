@@ -6,7 +6,7 @@ import { HINT_LIMIT, validateHints } from './hint-validator.js';
 const check = {
   id: 'R1-01',
   title: 'Clear width',
-  clauses: [{ clauseId: 'c1' }],
+  clauses: [{ clauseId: 'c1', codeId: 'FX-FIRE' }],
 } as unknown as HintCheck;
 
 const guard = {
@@ -39,6 +39,9 @@ describe('what is kept of a model’s answer', () => {
     ['markup in the message', { message: '<b>Check</b>' }],
     ['markup in the sheet reference', { sheetRef: '<b>A-101</b>' }],
     ['a link in the sheet reference', { sheetRef: 'www.example.com' }],
+    ['a clause named in the message', { message: 'Clause 9.9 asks for this.' }],
+    ['a clause named in the sheet reference', { sheetRef: 'Clause 9.9' }],
+    ['the code of a supplied clause', { message: 'FX-FIRE asks for this.' }],
   ])('drops %s', (_label, change) => {
     expect(judge(change)).toEqual({ hints: [], dropped: 1 });
   });
