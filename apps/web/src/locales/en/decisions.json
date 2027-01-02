@@ -37,7 +37,7 @@
     "draft": "Draft",
     "open": "Waiting for a decision",
     "returned": "Returned",
-    "decided": "Decided",
+    "decided": "Answered, waiting for the signature",
     "withdrawn": "Withdrawn"
   },
   "field": {
@@ -116,7 +116,7 @@
   },
   "confirm": {
     "submit": "{{company}} is asked to decide. You cannot change it while it is with them.",
-    "answer": "The decision is recorded in your company's name.",
+    "answer": "An answer counts once it is signed. Signing is not ready yet, so it cannot be recorded. You can ask for other options instead.",
     "return": "It goes back to the company that asked, with your reason.",
     "supersede": "A new draft starts from this one. This one stays until the new one is sent.",
     "withdraw": "The request is closed. It cannot be opened again."
@@ -162,7 +162,7 @@
     "clarification_requested": "Clarification asked for",
     "replied": "Reply sent",
     "returned": "Returned",
-    "decided": "Decided",
+    "decided": "Answered, waiting for the signature",
     "withdrawn": "Withdrawn",
     "superseded": "Replaced",
     "overdue": "Became late",
@@ -192,5 +192,8 @@
   "uploading": "Uploading",
   "uploadFailed": "The file was not added",
   "uploadRefused": "The file is protected by a password. Choose one without.",
-  "uploadKept": "Your choice is kept. Try again."
+  "uploadKept": "Your choice is kept. Try again.",
+  "takeLatest": "Use the latest version",
+  "removeOption": "Remove option",
+  "confirmRemoveOption": "Remove the option {{name}}? This cannot be undone."
 }

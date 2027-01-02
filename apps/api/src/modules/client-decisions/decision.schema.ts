@@ -37,6 +37,8 @@ import { grtCopyReadsOnlyPolicies, grtPolicies } from '../../platform/grants/grt
  * grant on a decision see it. No money column, ever: `has_cost_if_late` is the whole cost fact.
  */
 export const DECISION_RECORD_TYPE = 'client_decision';
+/** The history entries that say a decision went out, with what it held at that moment. */
+export const SENDING_UPDATE_KINDS = ['submitted', 'resubmitted'] as const;
 
 export const clientDecisions = pgTable(
   'client_decisions',

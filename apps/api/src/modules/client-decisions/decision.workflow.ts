@@ -30,6 +30,7 @@ import { answerRequired, noAnswerer, notAllowed, notFound } from './decision.err
 import type { Decision } from './decision.model.js';
 import type { DecisionRepository } from './decision.repository.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
+import type { ApprovalSignatures } from './decision.signing.js';
 
 export interface DecisionWorkflowDependencies {
   readonly repository: DecisionRepository;
@@ -37,6 +38,7 @@ export interface DecisionWorkflowDependencies {
   readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>;
   readonly calendar: (tx: TenantTransaction) => Promise<WorkingCalendar>;
   readonly clock: Clock;
+  readonly signatures: ApprovalSignatures;
 }
 
 export class DecisionWorkflow implements WorkflowModulePort, AssigneeResolver {
@@ -144,6 +146,7 @@ export class DecisionWorkflow implements WorkflowModulePort, AssigneeResolver {
         ? decision.selectedOptionId !== null
         : decision.decisionNote !== null;
     if (!answered) throw answerRequired();
+    await this.dependencies.signatures.assertSigned(tx, decision);
     const [seat] = await tx
       .select({ id: participants.id })
       .from(participants)

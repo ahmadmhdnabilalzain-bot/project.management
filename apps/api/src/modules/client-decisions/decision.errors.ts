@@ -57,6 +57,12 @@ export const answerRequired = rule(
   CODES.decisionAnswerRequired,
   'Choose an option of this decision, or write the answer.',
 );
+export const signingNotBuilt = () =>
+  new DomainError(
+    PROBLEM_CODES.signatureRequired,
+    422,
+    'An approval has to be signed, and signing a decision is not ready yet. Nothing was recorded.',
+  );
 export const alreadySuperseded = rule(
   CODES.decisionAlreadySuperseded,
   'Another decision already replaces this one.',

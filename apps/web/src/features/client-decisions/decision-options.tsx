@@ -3,10 +3,13 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Dialog, Heading, TextArea, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { CommandError } from '../submittals/command-error';
+import { isOvertaken } from '../submittals/command-error';
 import { CheckBox } from './check-box';
 import { languageOf, useBilingual } from './decision-text';
 import { useDecisionPart } from './queries';
+import { RemoveOptionDialog } from './remove-option-dialog';
+import { SaveError } from './save-error';
+import { useFormBase } from './use-form-base';
 
 type Option = DecisionDetail['options'][number];
 
@@ -19,9 +22,8 @@ export function DecisionOptions({
   readonly decision: DecisionDetail;
 }) {
   const { t } = useTranslation('decisions');
-  const user = useSignedInUser();
   const pick = useBilingual();
-  const remove = useDecisionPart(user, projectId, decision);
+  const [removing, setRemoving] = useState<Option>();
   const [editing, setEditing] = useState<Option | 'new'>();
   const canEdit = decision.actions.includes('edit');
   return (
@@ -29,7 +31,6 @@ export function DecisionOptions({
       <Heading level={2} className="text-lg">
         {t('options')}
       </Heading>
-      {remove.error && <CommandError error={remove.error} />}
       {decision.options.length === 0 ? (
         <p className="text-text-muted">{t('noOptions')}</p>
       ) : (
@@ -42,7 +43,7 @@ export function DecisionOptions({
                   <bdi>{name}</bdi>
                   {option.recommended && <Badge tone="info">{t('recommended')}</Badge>}
                   {decision.selectedOptionId === option.id && (
-                    <Badge tone="success">{t('chosen')}</Badge>
+                    <Badge tone="info">{t('chosen')}</Badge>
                   )}
                 </p>
                 {option.description !== null && (
@@ -66,9 +67,8 @@ export function DecisionOptions({
                       variant="secondary"
                       size="sm"
                       aria-label={t('removeOptionNamed', { name })}
-                      isLoading={remove.isPending}
                       onClick={() => {
-                        remove.mutate({ change: 'removeOption', optionId: option.id });
+                        setRemoving(option);
                       }}
                     >
                       {t('remove')}
@@ -89,6 +89,16 @@ export function DecisionOptions({
         >
           {t('addOption')}
         </Button>
+      )}
+      {removing && (
+        <RemoveOptionDialog
+          projectId={projectId}
+          decision={decision}
+          option={removing}
+          onClose={() => {
+            setRemoving(undefined);
+          }}
+        />
       )}
       {editing !== undefined && (
         <OptionDialog
@@ -118,13 +128,22 @@ function OptionDialog({
   const { t } = useTranslation('decisions');
   const user = useSignedInUser();
   const form = useId();
-  // The version this form started from: a change made meanwhile is refused, not overwritten.
-  const [base] = useState(decision);
+  // An option that somebody else removed meanwhile is added again.
+  const fieldsOf = (from: DecisionDetail) => {
+    const current = from.options.find((candidate) => candidate.id === option?.id) ?? option;
+    return {
+      labelEn: current?.labelEn ?? '',
+      labelAr: current?.labelAr ?? '',
+      description: current?.description ?? '',
+      recommended: current?.recommended ?? false,
+    };
+  };
+  const { base, values, setValues, takeLatest } = useFormBase(decision, fieldsOf);
   const save = useDecisionPart(user, projectId, base);
-  const [labelEn, setLabelEn] = useState(option?.labelEn ?? '');
-  const [labelAr, setLabelAr] = useState(option?.labelAr ?? '');
-  const [description, setDescription] = useState(option?.description ?? '');
-  const [recommended, setRecommended] = useState(option?.recommended ?? false);
+  const { labelEn, labelAr, description, recommended } = values;
+  const set = (changes: Partial<typeof values>) => {
+    setValues({ ...values, ...changes });
+  };
   const [isTried, setTried] = useState(false);
   const isUnnamed = labelEn.trim() === '' && labelAr.trim() === '';
 
@@ -140,8 +159,9 @@ function OptionDialog({
       lang: languageOf(`${description}${labelEn}${labelAr}`),
       recommended,
     };
+    const isStillThere = base.options.some((candidate) => candidate.id === option?.id);
     save.mutate(
-      option
+      option && isStillThere
         ? { change: 'updateOption', optionId: option.id, body }
         : { change: 'addOption', body },
       { onSuccess: onClose },
@@ -158,14 +178,27 @@ function OptionDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('cancel')}
           </Button>
-          <Button type="submit" form={form} isLoading={save.isPending}>
+          <Button
+            type="submit"
+            form={form}
+            isLoading={save.isPending}
+            disabled={save.error !== null && isOvertaken(save.error)}
+          >
             {t('save')}
           </Button>
         </>
       }
     >
       <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-3">
-        {save.error && <CommandError error={save.error} />}
+        {save.error && (
+          <SaveError
+            error={save.error}
+            onTakeLatest={() => {
+              takeLatest();
+              save.reset();
+            }}
+          />
+        )}
         <TextField
           label={t('field.optionEn')}
           dir="auto"
@@ -174,7 +207,7 @@ function OptionDialog({
           value={labelEn}
           error={isTried && isUnnamed ? t('formError.required') : undefined}
           onChange={(event) => {
-            setLabelEn(event.target.value);
+            set({ labelEn: event.target.value });
           }}
         />
         <TextField
@@ -184,7 +217,7 @@ function OptionDialog({
           maxLength={120}
           value={labelAr}
           onChange={(event) => {
-            setLabelAr(event.target.value);
+            set({ labelAr: event.target.value });
           }}
         />
         <TextArea
@@ -194,10 +227,16 @@ function OptionDialog({
           maxLength={4000}
           value={description}
           onChange={(event) => {
-            setDescription(event.target.value);
+            set({ description: event.target.value });
           }}
         />
-        <CheckBox label={t('recommended')} checked={recommended} onChange={setRecommended} />
+        <CheckBox
+          label={t('recommended')}
+          checked={recommended}
+          onChange={(checked) => {
+            set({ recommended: checked });
+          }}
+        />
       </form>
     </Dialog>
   );

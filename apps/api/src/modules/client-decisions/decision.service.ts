@@ -62,6 +62,8 @@ export interface DecisionWithParts {
   readonly options: Awaited<ReturnType<DecisionRepository['options']>>;
   readonly links: Awaited<ReturnType<DecisionRepository['links']>>;
   readonly files: Awaited<ReturnType<DecisionRepository['files']>>;
+  /** When it last went out, if it ever did. */
+  readonly sentAt: Date | null;
   /** What lateness is counted with. */
   readonly calendar: WorkingCalendar;
 }
@@ -170,7 +172,7 @@ export class DecisionService {
     await this.record(tx, caller, 'client_decision.created', null, created);
     logger.info({ projectId, decisionId: id }, 'Decision draft created');
     const calendar = await this.dependencies.calendar(tx);
-    return { decision: created, options: [], links: [], files: [], calendar };
+    return { decision: created, options: [], links: [], files: [], sentAt: null, calendar };
   }
 
   async get(target: DecisionTarget): Promise<DecisionWithParts> {
@@ -361,8 +363,9 @@ export class DecisionService {
     const options = await repository.options(tx, decision.id);
     const links = await repository.links(tx, decision.id);
     const files = await repository.files(tx, decision.id);
+    const sentAt = await repository.lastSentAt(tx, decision.id);
     const calendar = await this.dependencies.calendar(tx);
-    return { decision, options, links, files, calendar };
+    return { decision, options, links, files, sentAt, calendar };
   }
 
   async visible(

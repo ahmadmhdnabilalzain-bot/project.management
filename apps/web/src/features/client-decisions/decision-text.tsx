@@ -7,7 +7,8 @@ const TONES: Record<DecisionState, BadgeTone> = {
   draft: 'neutral',
   open: 'info',
   returned: 'warning',
-  decided: 'success',
+  // Not green: an answer is not decided until it is signed.
+  decided: 'warning',
   withdrawn: 'neutral',
 };
 

@@ -157,7 +157,8 @@ function CommandDialog({
             form={form}
             variant={command === 'withdraw' ? 'danger' : 'primary'}
             isLoading={send.isPending}
-            disabled={send.error !== null && isOvertaken(send.error)}
+            // An approval needs a signature, and signing is not ready: the API refuses every one.
+            disabled={command === 'answer' || (send.error !== null && isOvertaken(send.error))}
           >
             {t(`send.${command}`)}
           </Button>

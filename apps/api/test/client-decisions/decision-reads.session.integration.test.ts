@@ -14,10 +14,11 @@ import {
   type Person,
   provided,
   run,
-  startStory,
+  startStoryWith,
   stopStory,
   userOf,
 } from '../document-control/submittal-story.fixture.js';
+import { withSignedApprovals } from './decision-story.fixture.js';
 
 const BASE = '/client-decisions';
 const SOON = addDays(dubaiDateOf(new Date()), 3);
@@ -79,7 +80,7 @@ const summaryOf = async (who: Person) => {
 };
 
 beforeAll(async () => {
-  await startStory();
+  await startStoryWith(withSignedApprovals);
   const asked = await call('engineer', 'POST', '/rfis', {
     body: {
       subject: 'Floor finish',
@@ -117,8 +118,8 @@ beforeAll(async () => {
 afterAll(stopStory);
 
 describe('the summary of the log', () => {
-  it('counts what waits, what is late and what is due this week, for both sides', async () => {
-    for (const who of ['manager', 'developer'] as const) {
+  it('counts what waits, what is late and what is due this week, for all who hold a copy', async () => {
+    for (const who of ['manager', 'developer', 'resident'] as const) {
       const summary = await summaryOf(who);
       expect(summary, who).toMatchObject({
         open: 3,
@@ -136,9 +137,7 @@ describe('the summary of the log', () => {
   });
 
   it('is empty for a company that holds none of them', async () => {
-    for (const who of ['resident', 'stranger'] as const) {
-      expect(await summaryOf(who), who).toEqual(NOTHING);
-    }
+    expect(await summaryOf('stranger')).toEqual(NOTHING);
   });
 
   it('leaves out another trade for a person limited to one', async () => {
