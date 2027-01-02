@@ -15,6 +15,7 @@ export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>
   'public.attendance_event': 'grant-guarded',
   'public.attendance_ingest': 'unreadable',
   'public.attendance_ingest_rejected': 'unreadable',
+  'public.pay_line': 'owner-only',
   'public.person_data_key': 'owner-only',
   'public.person_document': 'owner-only',
   'public.person_record': 'owner-only',

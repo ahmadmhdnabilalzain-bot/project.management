@@ -16,6 +16,7 @@ with.
 | `person_data_key`                              | yes    | TEN   | opaque subject id, wrapped key    | Holder only. See §6                 |
 | `person_record`, `person_document`             | yes    | PRV   | identity and documents            | Holder only                         |
 | `worker`, `project_person`                     | yes    | PRV   | name, roster                      | Holder only                         |
+| `pay_line`                                     | yes    | PRV   | a person's pay, sealed            | Holder only                         |
 | `attendance_event`                             | yes    | GRT   | presence                          | Grant guard, §3                     |
 | `attendance_day`, `_review`                    | no     | GRT   | presence                          | Grant guard, §3                     |
 | `person_site_status`, `person_induction_state` | no     | GRT   | status                            | Grant guard, §3                     |
