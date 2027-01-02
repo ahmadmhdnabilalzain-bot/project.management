@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts, completion date and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date, responsibility matrix and bill of quantities of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -13,6 +13,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Principal } from '@pm/policy';
 import { and, eq, max } from 'drizzle-orm';
 import { AppModule } from '../app.module.js';
+import { seedDemoBoq } from '../modules/boq/demo-seed.js';
 import { loadConfig } from '../config/index.js';
 import {
   ContractDates,
@@ -23,6 +24,7 @@ import {
   seedDemoContracts,
 } from '../modules/contracts/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
+import { AuditWriter } from '../platform/audit/audit-writer.js';
 import { DEMO_CALENDAR_SETTINGS, seedTenantCalendar } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
 import {
@@ -31,6 +33,7 @@ import {
   plannedCurveOverride,
   tenants,
 } from '../platform/database/schema/index.js';
+import { RecordGrantService } from '../platform/grants/record-grant.service.js';
 import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import { DEMO_HOST, demoCompanies, demoPackages } from './demo-ids.js';
 
@@ -78,7 +81,17 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts, dates and responsibilities are there.\n');
+    await seedDemoBoq(
+      {
+        database,
+        grants: app.get(RecordGrantService, { strict: false }),
+        audit: app.get(AuditWriter, { strict: false }),
+      },
+      { tenantId, projectId, actorId, organisationId: mainContractorOrgId },
+    );
+    process.stdout.write(
+      'Demo calendar, contracts, dates, responsibilities and bill of quantities are there.\n',
+    );
   } finally {
     await app.close();
   }

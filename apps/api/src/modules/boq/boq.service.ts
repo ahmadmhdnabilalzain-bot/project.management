@@ -36,7 +36,7 @@ import {
 } from './persistence/schema.js';
 
 export interface BoqDependencies {
-  readonly access: BoqAccess;
+  readonly access: Pick<BoqAccess, 'require' | 'may'>;
   readonly grants: RecordGrantService;
   readonly audit: BoqAudit;
 }

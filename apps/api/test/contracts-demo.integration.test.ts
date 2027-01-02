@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
+import { seedDemoBoq } from '../src/modules/boq/demo-seed.js';
 import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { CalendarService } from '../src/platform/calendar/calendar.service.js';
@@ -362,5 +363,32 @@ describe('the demo payment claims', () => {
       'select count(*)::int as n from payment_claim_amount',
     );
     expect(amounts?.n).toBe(DEMO_CLAIMS.length);
+  });
+});
+
+describe('the demo bill of quantities', () => {
+  it('is seeded once for the main contractor, every item priced', async () => {
+    const audit = new AuditWriter();
+    const seedBill = () =>
+      seedDemoBoq(
+        { database: world.database, grants: new RecordGrantService(audit), audit },
+        {
+          tenantId: TENANT,
+          projectId: PROJECT,
+          actorId: USER.developer,
+          organisationId: PARTY.mainContractor,
+        },
+      );
+
+    await seedBill();
+    await seedBill();
+
+    const [count] = await world.rows(
+      `select (select count(*) from boq_bill)::int as bills,
+              (select count(*) from boq_section)::int as sections,
+              (select count(*) from boq_item)::int as items,
+              (select count(*) from boq_item_price)::int as prices`,
+    );
+    expect(count).toEqual({ bills: 1, sections: 2, items: 6, prices: 6 });
   });
 });

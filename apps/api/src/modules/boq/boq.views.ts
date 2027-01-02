@@ -36,7 +36,7 @@ const ACTION_PERMISSIONS = {
   edit_price: 'boq:edit_price',
 } as const satisfies Record<BoqAction, string>;
 
-export const actionsOf = (access: BoqAccess, caller: BoqCaller): BoqAction[] =>
+export const actionsOf = (access: Pick<BoqAccess, 'may'>, caller: BoqCaller): BoqAction[] =>
   (Object.keys(ACTION_PERMISSIONS) as BoqAction[]).filter((action) =>
     access.may(caller, ACTION_PERMISSIONS[action]),
   );
