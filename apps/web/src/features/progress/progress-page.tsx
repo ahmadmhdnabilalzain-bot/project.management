@@ -80,12 +80,15 @@ function Progress() {
     );
   }
 
-  // Without weights there is no share to add up: an empty curve would read as nothing done.
+  // Without weights there is no share to add up: an empty curve would read as nothing done. The
+  // dates, the alerts and the work itself are on record and do not wait for them.
   if (overview.data.weightSetVersion === null) {
     return (
       <>
         {header}
         <EmptyState title={t('noWeights.title')} description={t('noWeights.body')} />
+        <Oversight user={user} projectId={projectId} />
+        <Nodes user={user} projectId={projectId} />
       </>
     );
   }

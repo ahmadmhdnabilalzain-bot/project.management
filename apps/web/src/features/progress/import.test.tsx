@@ -39,7 +39,8 @@ const imported = (over: Partial<BaselineImport> = {}): BaselineImport => ({
   ...over,
 });
 
-function server({ checked = imported(), scan = 'clean' } = {}) {
+function server({ checked = imported(), scan = 'clean', lostSaves = 0 } = {}) {
+  let lost = lostSaves;
   const call = vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
     switch (route.operationId) {
       case createBaselineImportRoute.operationId:
@@ -65,6 +66,10 @@ function server({ checked = imported(), scan = 'clean' } = {}) {
       case validateBaselineImportRoute.operationId:
         return Promise.resolve({ status: 200, data: checked });
       case commitBaselineImportRoute.operationId:
+        if (lost > 0) {
+          lost -= 1;
+          return Promise.reject(new Error('The answer never arrived.'));
+        }
         return Promise.resolve({ status: 200, data: imported({ status: 'committed' }) });
       default:
         return Promise.reject(new Error(`Unexpected ${route.operationId}`));
@@ -107,6 +112,23 @@ describe('the baseline import page', () => {
 
     expect(await screen.findByText(/Saved as a draft/)).toBeInTheDocument();
     expect(called(api, commitBaselineImportRoute)).toBe(1);
+  });
+
+  it('sends the same key when a save is repeated, so that it is done once', async () => {
+    const api = await open({ lostSaves: 1 });
+    await check();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Save as a draft' }));
+    expect(await screen.findByText('The file could not be saved.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save as a draft' }));
+    expect(await screen.findByText(/Saved as a draft/)).toBeInTheDocument();
+
+    const keys = api.call.mock.calls
+      .filter(([route]) => route.operationId === commitBaselineImportRoute.operationId)
+      .map(([, options]) => options?.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it('names each fault by line and column, and offers no save', async () => {

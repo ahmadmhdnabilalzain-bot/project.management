@@ -197,7 +197,10 @@ describe('the progress page', () => {
     });
 
     expect(await screen.findByText('No work weights yet')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).toBeNull();
+    // The work itself is on record; only what is added up from shares waits.
+    expect(await within(await packages()).findByText('Superstructure')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Whole project' })).toBeNull();
+    expect(screen.queryByLabelText('Curve of')).toBeNull();
   });
 
   it('says that there is no plan before a baseline is locked', async () => {

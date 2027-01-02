@@ -60,6 +60,7 @@ function server(tiles: {
   W36: HandoverWidget | ApiError;
   W37: AlertsWidget | ApiError;
   overview?: ApiError;
+  isUnweighted?: boolean;
 }) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     if (route.operationId === getWidgetDataRoute.operationId) {
@@ -91,7 +92,7 @@ function server(tiles: {
           svPoints: -5085,
           adherenceBp: 1643,
           band: 'late',
-          weightSetVersion: 1,
+          weightSetVersion: tiles.isUnweighted ? null : 1,
           baselineVersion: 1,
           packages: [],
         },
@@ -156,6 +157,16 @@ describe('the oversight tiles', () => {
     expect(list).toHaveTextContent('Ironbark Contracting');
     expect(list).toHaveTextContent('More alerts are open than are listed here.');
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('show the countdown and the alerts before any weight is set', async () => {
+    await open({ W36: countdown(), W37: late, isUnweighted: true });
+
+    await screen.findByText('No work weights yet');
+    expect(await tileWith('Handover', /days left/)).toHaveTextContent('290days left');
+    expect(await tileWith('Delay alerts', /Enclosure complete/)).toHaveTextContent(
+      'Milestone missed',
+    );
   });
 
   it('call a delay that is still ahead a forecast', async () => {
