@@ -94,36 +94,47 @@ interface Shared {
     owner: string,
     after: string | undefined,
   ) => Promise<readonly { readonly id: string }[]>;
-  /** The request's discipline, read under lock. */
-  readonly discipline: (tx: TenantTransaction, id: string) => Promise<string | undefined>;
+  /** The request the record belongs to, read under lock where the record is the request. */
+  readonly request: (
+    tx: TenantTransaction,
+    id: string,
+  ) => Promise<{ readonly id: string; readonly code: string | null } | undefined>;
 }
 
 const SHARED: readonly Shared[] = [
   {
     recordType: RFI_RECORD_TYPE,
     page: sentBy,
-    discipline: async (tx, id) => {
+    request: async (tx, id) => {
       const [row] = await tx
-        .select({ code: rfis.disciplineCode })
+        .select({ id: rfis.id, code: rfis.disciplineCode })
         .from(rfis)
         .where(eq(rfis.id, id))
         .for('update');
-      return row?.code;
+      return row;
     },
   },
   {
     recordType: RFI_ANSWER_RECORD_TYPE,
     page: answersOf,
-    discipline: async (tx, id) => {
+    request: async (tx, id) => {
       const [row] = await tx
-        .select({ code: rfis.disciplineCode })
+        .select({ id: rfis.id, code: rfis.disciplineCode })
         .from(rfiAnswers)
         .innerJoin(rfis, eq(rfis.id, rfiAnswers.rfiId))
         .where(eq(rfiAnswers.id, id));
-      return row?.code;
+      return row;
     },
   },
 ];
+
+const grantsOn = (tx: TenantTransaction, recordType: string, recordId: string) =>
+  tx
+    .select({ orgId: recordPartyGrant.orgId, role: recordPartyGrant.grantRole })
+    .from(recordPartyGrant)
+    .where(
+      and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
+    );
 
 async function shareOne(
   deps: ShareRfisDependencies,
@@ -134,26 +145,27 @@ async function shareOne(
   recordId: string,
 ): Promise<void> {
   const { recordType } = shared;
-  const disciplineCode = await shared.discipline(tx, recordId);
+  const request = await shared.request(tx, recordId);
   // Read now, not from the event: either company may have been suspended or removed since.
   const active = await activeCompanies(tx, run.projectId);
-  if (disciplineCode === undefined || !active.includes(owner)) return;
-  const readers = await readerCompanies(tx, run.projectId, disciplineCode);
+  if (request === undefined || !active.includes(owner)) return;
+  // Whoever runs the request reads what answers it; it may have missed that while suspended.
+  const authors = (await grantsOn(tx, RFI_RECORD_TYPE, request.id))
+    .filter((grant) => grant.role === 'originator')
+    .map((grant) => grant.orgId);
+  const readers = [
+    ...(await readerCompanies(tx, run.projectId, request.code)),
+    ...authors.filter((orgId) => active.includes(orgId)),
+  ];
   const wanted =
     owner === run.activatedOrgId ? readers : readers.filter((id) => id === run.activatedOrgId);
-  const held = await tx
-    .select({ orgId: recordPartyGrant.orgId })
-    .from(recordPartyGrant)
-    .where(
-      and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
-    );
-  const holders = new Set(held.map((row) => row.orgId));
-  for (const orgId of wanted.filter((id) => !holders.has(id))) {
+  const holders = new Set((await grantsOn(tx, recordType, recordId)).map((grant) => grant.orgId));
+  for (const orgId of new Set(wanted.filter((id) => !holders.has(id)))) {
     await deps.grants.grant(tx, 'system', {
       recordType,
       recordId,
       orgId,
-      grantRole: 'copy',
+      grantRole: authors.includes(orgId) ? 'addressee' : 'copy',
     });
   }
 }

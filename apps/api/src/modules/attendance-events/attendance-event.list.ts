@@ -11,6 +11,8 @@ import { type EventRow, listEventRows, waitingEntryRows } from './attendance-eve
 export interface EventReader {
   readonly tenantId: string;
   readonly orgId: string;
+  /** A cursor is of the person it was given to, not of the whole company. */
+  readonly userId: string;
 }
 
 export interface EventPage {
@@ -81,7 +83,7 @@ export async function listAttendanceEvents(
 ): Promise<EventPage> {
   const scope = {
     tenantId: reader.tenantId,
-    filters: { projectId, orgId: reader.orgId, day },
+    filters: { projectId, orgId: reader.orgId, userId: reader.userId, day },
   };
   const after = cursor === undefined ? undefined : cursors.decode(EVENT_CURSOR, scope, cursor).id;
   const rows = await database.withScope(
@@ -106,7 +108,10 @@ export async function listWaitingEntries(
   projectId: string,
   { cursor, limit }: ReviewQueueQuery,
 ): Promise<EventPage> {
-  const scope = { tenantId: reader.tenantId, filters: { projectId, orgId: reader.orgId } };
+  const scope = {
+    tenantId: reader.tenantId,
+    filters: { projectId, orgId: reader.orgId, userId: reader.userId },
+  };
   const after = cursor === undefined ? undefined : cursors.decode(QUEUE_CURSOR, scope, cursor);
   const rows = await database.withScope(
     { tenantId: reader.tenantId, projectId, partyOrgId: reader.orgId },

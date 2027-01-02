@@ -14,6 +14,7 @@ import { MEETINGS_PATH, MEETING_PATH } from './paths';
 import { Schedule } from './schedule';
 import { SeriesDialog } from './series-dialog';
 import { siteToday } from './site-time';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 /** The schedule. It opens on what is coming. */
 export function MeetingsPage() {
@@ -85,6 +86,8 @@ function MeetingList({
       </>
     );
   }
+  // No seat on the project at all, or no such series.
+  if (list.error instanceof ApiError && list.error.status === 404) return <NotFoundPage />;
 
   return (
     <>
