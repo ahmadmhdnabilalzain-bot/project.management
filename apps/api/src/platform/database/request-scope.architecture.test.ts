@@ -65,6 +65,12 @@ const WITH_SCOPE_CALLERS = [
   // companies for that company's own waiting files. It reads ids only.
   'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
+  // The register: the scope of the request's own project, as the controller resolved it.
+  'modules/authority-approvals/register/authority-profile.service.ts',
+  'modules/authority-approvals/register/authority.attachments.ts',
+  'modules/authority-approvals/register/authority.controller.ts',
+  // A reader's own seat, as every notification describer binds it.
+  'modules/authority-approvals/register/authority.describe.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
@@ -95,6 +101,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
+  // Reads across one company's papers, in that company's scope from the company guard.
+  'modules/staff-documents/company-watch.service.ts',
+  // One document's number, after the document service has found it in the same company scope.
+  'modules/staff-documents/person-document-reveal.ts',
   'modules/staff-documents/person-document.service.ts',
   'modules/staff-documents/person-record.service.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant
@@ -180,7 +190,15 @@ const WITH_SCOPE_CALLERS = [
   // the check that the caller's company sees the project. No party, so nothing owned is read.
   'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
+  'modules/progress/progress-widgets.ts',
   'modules/progress/progress.scope-loader.ts',
+  // Milestones and delay alerts: routes bind after their guard, the job and the recipients are a
+  // system context without a party; all their tables are project scoped.
+  'modules/progress/alerts/alert-evaluation.ts',
+  'modules/progress/alerts/alert-read.service.ts',
+  'modules/progress/alerts/alert-readers.ts',
+  'modules/progress/alerts/alert.describe-record.ts',
+  'modules/progress/milestones/milestone.controller.ts',
   // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
   // system job without a party, and its one table is project scoped.
   'modules/progress/series/series-read.service.ts',
@@ -266,6 +284,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/variations/deviation/deviation.controller.ts',
   'modules/variations/deviation/deviation-cost.controller.ts',
   'modules/variations/variation.describe.ts',
+  'modules/variations/deviation/deviation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that
   // `principalFor` builds from the requester's seat, read again when the job runs.
@@ -326,6 +345,8 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-presence/presence.read.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Files of an authority requirement: the company the attachment layer took from the principal.
+  'modules/authority-approvals/register/authority.attachments.ts',
   // Files of a blocker: the company the attachment layer took from the principal, never a
   // request value.
   'modules/blockers/blocker.attachments.ts',
@@ -424,6 +445,10 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, to read the text of a file that company added.
+  'platform/documents/jobs/document-text.consumer.ts',
+  // The same, to read the scanned pages of a file that company added.
+  'platform/documents/jobs/document-ocr.consumer.ts',
   // Acts as the company of its signed event, to make the PDF of a drawing that company added.
   'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.

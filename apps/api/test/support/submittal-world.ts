@@ -211,7 +211,7 @@ export async function stopWorld(): Promise<void> {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   options: { body?: object; version?: number } = {},
 ) {
