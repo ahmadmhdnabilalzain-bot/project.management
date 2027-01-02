@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   type BoqBillDetail,
   type BoqBillList,
@@ -197,6 +197,7 @@ export class BoqController {
   }
 
   @Route(importBoqItemsRoute)
+  @HttpCode(200)
   @AuthorisedInService()
   importItems(
     @Req() request: FastifyRequest,
@@ -244,6 +245,7 @@ export class BoqController {
   }
 
   @Route(importBoqPricesRoute)
+  @HttpCode(200)
   @AuthorisedInService()
   importPrices(
     @Req() request: FastifyRequest,
