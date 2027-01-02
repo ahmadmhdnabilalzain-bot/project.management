@@ -13,6 +13,7 @@ CREATE TABLE "boq_rate_build_up" (
 	"row_version" integer DEFAULT 1 NOT NULL,
 	"updated_by" uuid NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "boq_rate_build_up_scope" UNIQUE("tenant_id","project_id","item_id"),
 	CONSTRAINT "boq_rate_build_up_currency" CHECK ("boq_rate_build_up"."currency" = 'AED')
 );
 --> statement-breakpoint
@@ -50,7 +51,7 @@ ALTER TABLE "boq_rate_build_up" ADD CONSTRAINT "boq_rate_build_up_owner_fk" FORE
 --> statement-breakpoint
 ALTER TABLE "boq_rate_component" ADD CONSTRAINT "boq_rate_component_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "boq_rate_component" ADD CONSTRAINT "boq_rate_component_build_up_fk" FOREIGN KEY ("item_id") REFERENCES "public"."boq_rate_build_up"("item_id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "boq_rate_component" ADD CONSTRAINT "boq_rate_component_build_up_fk" FOREIGN KEY ("tenant_id","project_id","item_id") REFERENCES "public"."boq_rate_build_up"("tenant_id","project_id","item_id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "boq_rate_component" ADD CONSTRAINT "boq_rate_component_owner_fk" FOREIGN KEY ("tenant_id","project_id","bill_id","owner_org_id") REFERENCES "public"."boq_bill"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint

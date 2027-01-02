@@ -29,6 +29,9 @@ const MONEY_PRIVATE_TO_ONE_COMPANY = new Set([
   // The working prices of a bill of quantities are the owner company's alone
   // (docs/design/bill-of-quantities.md section 2).
   'public.boq_item_price',
+  // So are the build-ups that a rate is made of.
+  'public.boq_rate_build_up',
+  'public.boq_rate_component',
 ]);
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];

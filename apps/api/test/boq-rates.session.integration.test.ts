@@ -233,6 +233,21 @@ describe('a bill that was sent', () => {
   });
 });
 
+describe('a component', () => {
+  it('is tied to its build-up by tenant, project and item, not by the item alone', async () => {
+    const found = await boq.run(
+      `select pg_get_constraintdef(oid) as definition from pg_constraint
+        where conname = 'boq_rate_component_build_up_fk'`,
+    );
+    expect(found.rows).toEqual([
+      {
+        definition:
+          'FOREIGN KEY (tenant_id, project_id, item_id) REFERENCES boq_rate_build_up(tenant_id, project_id, item_id) ON DELETE CASCADE',
+      },
+    ]);
+  });
+});
+
 describe('every other person', () => {
   const OTHERS: readonly BoqSeat[] = [
     'manager',

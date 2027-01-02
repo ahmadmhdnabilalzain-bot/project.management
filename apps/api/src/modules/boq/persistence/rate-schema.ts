@@ -11,6 +11,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { tenantIdColumn } from '../../../platform/database/schema/common.js';
@@ -53,6 +54,8 @@ export const boqRateBuildUp = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    // What a component refers to, so that it cannot sit in another project than its build-up.
+    unique('boq_rate_build_up_scope').on(table.tenantId, table.projectId, table.itemId),
     index('boq_rate_build_up_bill_idx').on(table.tenantId, table.projectId, table.billId),
     foreignKey({
       name: 'boq_rate_build_up_item_fk',
@@ -88,8 +91,8 @@ export const boqRateComponent = pgTable(
     index('boq_rate_component_item_idx').on(table.tenantId, table.projectId, table.itemId),
     foreignKey({
       name: 'boq_rate_component_build_up_fk',
-      columns: [table.itemId],
-      foreignColumns: [boqRateBuildUp.itemId],
+      columns: [table.tenantId, table.projectId, table.itemId],
+      foreignColumns: [boqRateBuildUp.tenantId, boqRateBuildUp.projectId, boqRateBuildUp.itemId],
     }).onDelete('cascade'),
     foreignKey({
       name: 'boq_rate_component_owner_fk',
