@@ -6,6 +6,7 @@ import { callerA1 } from '../../../test/support/attachments-fixtures.js';
 import { ObjectStorageError } from '../../platform/storage/index.js';
 import { AttachmentStorageUnavailableError } from './attachment.errors.js';
 import { fixture, PLACE } from './media/iso-media.fixture.js';
+import { voiceNote } from './media/ogg-opus.fixture.js';
 
 const hashOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
@@ -83,6 +84,39 @@ describe('a video or voice note on upload', () => {
   );
 });
 
+describe('a voice note in Ogg Opus on upload', () => {
+  it('is stored without what its comments say, under the hash of what is stored', async () => {
+    const { context, complete } = await sent(voiceNote(), 'audio/ogg');
+    const transition = vi.spyOn(context.repository, 'transition');
+
+    expect((await complete()).status).toBe('clean');
+
+    const [key] = context.memory.keys();
+    const stored = context.memory.read(key ?? '') ?? new Uint8Array();
+    expect(Buffer.from(stored).toString('latin1')).not.toContain(PLACE);
+    expect(transition).toHaveBeenCalledWith(expect.objectContaining({ sha256: hashOf(stored) }));
+  });
+
+  it('is refused when it is declared as another type', async () => {
+    const { context, complete, row } = await sent(voiceNote(), 'text/plain');
+
+    await expect(complete()).rejects.toMatchObject({ code: PROBLEM_CODES.uploadContentMismatch });
+
+    expect(row()?.status).toBe('rejected');
+    expect(context.memory.keys()).toEqual([]);
+  });
+
+  it('is refused when an MP4 is sent as Ogg', async () => {
+    const { complete, row } = await sent(fixture({ placeIn: 'movieUserData' }), 'audio/ogg');
+
+    await expect(complete()).rejects.toMatchObject({
+      code: PROBLEM_CODES.attachmentMediaUnreadable,
+    });
+
+    expect(row()?.status).toBe('rejected');
+  });
+});
+
 describe('a recording sent under another type', () => {
   it.each(['application/pdf', 'image/heic', 'text/plain'])(
     'is refused when it is declared as %s, and nothing of it is kept',
@@ -142,6 +176,7 @@ describe('the size limit of a recording', () => {
   it.each([
     ['video', 'video/mp4'],
     ['audio', 'audio/mp4'],
+    ['audio', 'audio/ogg'],
   ] as const)('is enforced when the slot is asked for, for %s', async (kind, contentType) => {
     const context = setup();
     const limit = MEDIA_LIMITS[kind].maxBytes;

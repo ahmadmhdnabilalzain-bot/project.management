@@ -17,6 +17,7 @@ const FIRST_BOXES: ReadonlySet<string> = new Set(['moov', 'mdat', 'wide', 'free'
 export function looksLikeRecording(start: Uint8Array, sizeBytes: number): boolean {
   if (start.length < SNIFF_BYTES) return false;
   const head = Buffer.from(start.buffer, start.byteOffset, SNIFF_BYTES);
+  if (head.toString('latin1', 0, 4) === 'OggS') return true;
   const size = head.readUInt32BE(0);
   // Text that happens to spell a box name states a size far beyond the file.
   if (size !== 0 && size !== 1 && (size < 8 || size > sizeBytes)) return false;
