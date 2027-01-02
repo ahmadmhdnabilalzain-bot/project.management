@@ -204,6 +204,9 @@ describe('submittal tables', () => {
       sql`drawing_ref = 'D-1'`,
       sql`discipline_code = 'ARC'`,
       sql`subcontractor_org_id = ${IDS.contractor}`,
+      sql`activity_node_id = ${newId()}`,
+      sql`spec_section_id = ${newId()}`,
+      sql`sample_description = 'Two tiles'`,
     ]) {
       expect(await change(IDS.contractor, set, revision)).toContain('content of a submitted');
     }
