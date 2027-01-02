@@ -1,22 +1,40 @@
 /**
  * What only the app holds of an activity and no programme file carries. A later import keeps it for
- * the activity with the same code, and says what it cannot keep (design programme.md §7).
+ * the same activity of the file, and lists what it cannot keep (design programme.md §7).
  */
 import type { ProgrammeActivity, ProgrammeImportReport } from '@pm/contracts';
 
-export type KeptActivity = Pick<ProgrammeActivity, 'id' | 'code' | 'nameAr' | 'responsibleOrgId'>;
+export type KeptActivity = Pick<
+  ProgrammeActivity,
+  'id' | 'code' | 'nameEn' | 'nameAr' | 'responsibleOrgId'
+>;
 
-export const byCode = (activities: readonly KeptActivity[]): ReadonlyMap<string, KeptActivity> =>
-  new Map(activities.map((activity) => [activity.code, activity]));
+/** The activity of the programme that one of the file is, if it can be told. */
+export type Keeping = (incoming: {
+  readonly code: string;
+  readonly name: string;
+}) => KeptActivity | undefined;
 
-/** One warning for each value whose activity has no match among the codes of the file. */
+/**
+ * By code. The code of a Project XML activity is its UID, which another tool may give to another
+ * task: there the name has to be the same too. What does not match is listed, never guessed.
+ */
+export function keeping(current: readonly KeptActivity[], format: 'xer' | 'xml'): Keeping {
+  const byCode = new Map(current.map((activity) => [activity.code, activity]));
+  return ({ code, name }) => {
+    const found = byCode.get(code);
+    return format === 'xml' && found?.nameEn !== name.trim() ? undefined : found;
+  };
+}
+
+/** One warning for each value whose activity is not among those the import keeps. */
 export function lossesOf(
   current: readonly KeptActivity[],
-  incoming: readonly { readonly code: string }[],
+  incoming: readonly { readonly id: string }[],
 ): ProgrammeImportReport['warnings'] {
-  const codes = new Set(incoming.map((activity) => activity.code));
+  const kept = new Set(incoming.map((activity) => activity.id));
   return current
-    .filter((activity) => !codes.has(activity.code))
+    .filter((activity) => !kept.has(activity.id))
     .flatMap(({ code, nameAr, responsibleOrgId }) => [
       ...(nameAr === null ? [] : [{ code: 'ARABIC_NAME_LOST', ref: code }]),
       ...(responsibleOrgId === null ? [] : [{ code: 'RESPONSIBLE_COMPANY_LOST', ref: code }]),

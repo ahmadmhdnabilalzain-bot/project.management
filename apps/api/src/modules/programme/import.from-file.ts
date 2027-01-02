@@ -13,7 +13,7 @@ import {
   slotsOf,
 } from '@pm/contracts';
 import type { FileActivity, FileProgramme } from '@pm/schedule-files';
-import type { KeptActivity } from './import.kept.js';
+import type { Keeping } from './import.kept.js';
 import type { ImportMapping } from './import.mapping.js';
 import type { Settings } from './programme.state.js';
 
@@ -50,7 +50,7 @@ export function fromFileProgramme(
   nodes: readonly ProjectNode[],
   defaultNodeId: string,
   newId: () => string,
-  kept: ReadonlyMap<string, KeptActivity> = new Map(),
+  kept: Keeping = () => undefined,
 ): Imported {
   const faults: ProgrammeImportReport['faults'] = [];
   const warnings: ProgrammeImportReport['warnings'] = file.warnings.map(({ code, ref }) => ({
@@ -90,8 +90,8 @@ export function fromFileProgramme(
       faults.push({ table: 'activity', ref: shownRef(activity.code), field: 'code' });
     }
     codesSeen.add(activity.code);
-    // The same id for the same code: what points at the activity stays attached.
-    const before = kept.get(activity.code);
+    // The same id for the same activity: what points at it stays attached.
+    const before = kept(activity);
     const id = before?.id ?? newId();
     activityIds.set(activity.key, id);
     const matched = nodeOf(activity);

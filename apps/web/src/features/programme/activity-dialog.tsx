@@ -12,6 +12,7 @@ import {
   type Predecessor,
   type Values,
 } from './activity-form';
+import { ActivityPicker } from './activity-picker';
 import { ConstraintFields } from './constraint-fields';
 import { useName } from './names';
 import { useChangeProgramme, useProgrammeNodes } from './queries';
@@ -178,10 +179,7 @@ function PredecessorFields({
   readonly onChange: (entries: Predecessor[]) => void;
 }) {
   const { t } = useTranslation('programme');
-  const name = useName();
-  const options = programme.activities
-    .filter((a) => a.id !== activityId)
-    .map((a) => ({ value: a.id, label: `${a.code} ${name(a)}` }));
+  const others = programme.activities.filter((a) => a.id !== activityId);
   const change = (index: number, part: Partial<Predecessor>) => {
     onChange(entries.map((entry, at) => (at === index ? { ...entry, ...part } : entry)));
   };
@@ -191,14 +189,12 @@ function PredecessorFields({
       {entries.map((entry, index) => (
         // The rows have no identity of their own; they are only added at the end and removed.
         <div key={index} className="mb-3 flex flex-wrap items-end gap-3">
-          <Select
+          <ActivityPicker
             label={t('activity.predecessor', { number: index + 1 })}
-            className="min-w-48 flex-1"
-            placeholder={t('activity.choose')}
-            options={options}
+            activities={others}
             value={entry.predecessorId}
-            onChange={(event) => {
-              change(index, { predecessorId: event.target.value });
+            onChange={(predecessorId) => {
+              change(index, { predecessorId });
             }}
           />
           <Select

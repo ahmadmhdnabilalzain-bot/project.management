@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useName } from './names';
+import { predecessorTexts } from './predecessor-texts';
 import { barOf, linkLines, monthTicks, spanOf, type Span } from './timeline';
 
 const ROW = 44;
@@ -31,15 +32,7 @@ export function ActivityGrid({
   const format = useFormatters();
   const name = useName();
   const day = (date: string) => format.date(new Date(date));
-  const codes = new Map(programme.activities.map((a) => [a.id, a.code]));
-  const predecessors = (id: string) =>
-    programme.links
-      .filter((link) => link.successorId === id)
-      .map((link) => {
-        const lag = link.lagDays === 0 ? '' : link.lagDays > 0 ? `+${link.lagDays}` : link.lagDays;
-        return `${codes.get(link.predecessorId) ?? ''} ${link.type}${lag}`;
-      })
-      .join(', ');
+  const predecessors = predecessorTexts(programme);
 
   return (
     <div
@@ -112,7 +105,7 @@ export function ActivityGrid({
                   )}
                 </td>
                 <td className={CELL}>
-                  <bdi dir="ltr">{predecessors(activity.id)}</bdi>
+                  <bdi dir="ltr">{predecessors.get(activity.id)}</bdi>
                 </td>
               </tr>
             ))}

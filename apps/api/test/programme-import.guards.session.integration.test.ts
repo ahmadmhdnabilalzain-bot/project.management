@@ -1,6 +1,7 @@
 /** What an import must not lose or let through, through real sessions (design programme.md §7). */
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { ProgrammeImport } from '@pm/contracts';
+import type { ProgrammeActivity, ProgrammeImport } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from './support/auth-session-harness.js';
 import {
@@ -52,11 +53,9 @@ const suspended = async (work: () => Promise<void>): Promise<void> => {
   }
 };
 
-/** Gives the activity with this code what only the app holds: an Arabic name and a company. */
-async function annotate(browser: Browser, code: string): Promise<string> {
-  const programme = await read(browser);
-  const found = programme.activities.find((activity) => activity.code === code);
-  if (found === undefined) throw new Error(`No activity ${code}.`);
+/** What a change sends: an activity without what the calculation adds. */
+function inputOf(found: ProgrammeActivity | undefined) {
+  if (found === undefined) throw new Error('No activity.');
   const {
     status: _status,
     earlyStart: _earlyStart,
@@ -68,12 +67,20 @@ async function annotate(browser: Browser, code: string): Promise<string> {
     critical: _critical,
     ...input
   } = found;
+  return input;
+}
+
+/** Gives the activity with this code what only the app holds: an Arabic name and a company. */
+async function annotate(browser: Browser, code: string): Promise<string> {
+  const programme = await read(browser);
+  const found = programme.activities.find((activity) => activity.code === code);
+  if (found === undefined) throw new Error(`No activity ${code}.`);
   const changed = await send(
     browser,
     `${BASE}/changes`,
     {
       upsertActivities: [
-        { ...input, nameAr: 'الأساسات', responsibleOrgId: people.main.organisationId },
+        { ...inputOf(found), nameAr: 'الأساسات', responsibleOrgId: people.main.organisationId },
       ],
     },
     { ifMatch: programme.rowVersion },
@@ -266,5 +273,102 @@ describe('the guards of an import', () => {
 
     const answer = await (pending ?? Promise.reject(new Error('never sent')));
     expect(codeOf(answer), answer.body).toBe('PROGRAMME_FILE_UNUSABLE');
+  });
+});
+
+const renumbered = async (browser: Browser, codes: Readonly<Record<string, string>>) => {
+  const programme = await read(browser);
+  const changed = await send(
+    browser,
+    `${BASE}/changes`,
+    {
+      upsertActivities: programme.activities.map((found) => ({
+        ...inputOf(found),
+        code: codes[found.code] ?? found.code,
+      })),
+    },
+    { ifMatch: programme.rowVersion },
+  );
+  expect(changed.statusCode, changed.body).toBe(200);
+};
+
+describe('a Project XML round trip', () => {
+  it('keeps_each_Arabic_name_and_company_with_its_own_activity', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xer');
+    await renumbered(main, { A100: '3', A101: '4' });
+    const id = await annotate(main, '3');
+    const out = await main.request('GET', `${BASE}/export.xml`);
+    expect(out.statusCode, out.body).toBe(200);
+
+    const done = await applied(main, 'xml', out.rawPayload);
+
+    expect(done.status, JSON.stringify(done.report)).toBe('applied');
+    const after = await byCode(main);
+    expect(after.get('3')).toMatchObject({ id, nameEn: 'Piling', nameAr: 'الأساسات' });
+    expect(after.get('4')).toMatchObject({ nameEn: 'Raft', nameAr: null, responsibleOrgId: null });
+  });
+
+  it('lists_instead_of_moving_them_when_the_number_now_names_another_task', async () => {
+    const main = await signedIn('main');
+    await applied(main, 'xml');
+    await annotate(main, '3');
+    const swapped = source([task('100', 'Raft', 2), task('101', 'Piling', 3)]);
+    const opened = await open(main, 'xml');
+
+    const asked = (
+      await apply(main, opened.id, await attach(opened.id, fileOf('xml', swapped)))
+    ).json<ProgrammeImport>();
+
+    expect(asked.report).toMatchObject({ refusal: 'PROGRAMME_IMPORT_WOULD_LOSE' });
+    expect(asked.report?.warnings).toContainEqual({ code: 'ARABIC_NAME_LOST', ref: '3' });
+  });
+});
+
+describe('a long list of losses', () => {
+  it('is_shown_whole_and_before_the_other_warnings', async () => {
+    const main = await signedIn('main');
+    const programme = await read(main);
+    const [first] = programme.activities;
+    const MANY = 1000;
+    const changed = await send(
+      main,
+      `${BASE}/changes`,
+      {
+        upsertActivities: Array.from({ length: MANY }, (_, i) => ({
+          ...inputOf(first),
+          id: randomUUID(),
+          code: `KEEP-THIS-ACTIVITY-${String(i).padStart(6, '0')}`,
+          nameAr: 'الأساسات',
+          responsibleOrgId: people.main.organisationId,
+        })),
+      },
+      { ifMatch: programme.rowVersion },
+    );
+    expect(changed.statusCode, changed.body).toBe(200);
+    const file = source();
+    const opened = await open(main, 'xer');
+
+    const response = await apply(
+      main,
+      opened.id,
+      await attach(
+        opened.id,
+        fileOf('xer', {
+          ...file,
+          wbs: [
+            { key: '10', parentKey: null, code: 'NOPE', name: 'Elsewhere' },
+            { key: '20', parentKey: '10', code: 'SUB', name: 'Substructure' },
+          ],
+        }),
+      ),
+    );
+
+    expect(response.statusCode, response.body).toBe(200);
+    const warnings = response.json<ProgrammeImport>().report?.warnings ?? [];
+    const losses = warnings.filter((warning) => warning.code.endsWith('_LOST'));
+    expect(losses.filter((loss) => loss.ref.startsWith('KEEP-'))).toHaveLength(MANY * 2);
+    expect(warnings.slice(0, losses.length)).toEqual(losses);
+    expect(warnings.length).toBeGreaterThan(losses.length);
   });
 });
