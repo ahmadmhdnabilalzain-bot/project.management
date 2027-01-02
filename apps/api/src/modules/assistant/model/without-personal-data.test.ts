@@ -238,6 +238,12 @@ describe('withoutPersonalData', () => {
     ['rupees first', 'rupees 500000', '500000'],
     ['KD', 'KD 45000', '45000'],
     ['S.R.', 'S.R. 45000', '45000'],
+    ['English dinars', 'pay 45000 dinars', '45000'],
+    ['روبيه', 'روبيه 500000', '500000'],
+    ['روبيات', '500000 روبيات', '500000'],
+    ['crores', 'pay 12 crores', '12'],
+    ['lacs', 'pay 12 lacs', '12'],
+    ['one lac of rupees', 'pay 1 lac rupees', '1 lac'],
   ])('takes out an amount written with %s', async (_, text, hidden) => {
     const { sent, port } = spy();
 
@@ -248,6 +254,8 @@ describe('withoutPersonalData', () => {
 
   it.each([
     ['a line separator', '050\u2028123\u20284567'],
+    ['a paragraph separator', '050\u2029123\u20294567'],
+    ['middle dots', '050·123·4567'],
     ['many line breaks', `050${'\n'.repeat(12)}123${'\r\n'.repeat(12)}4567`],
     ['bars', '050 | 123 | 4567'],
     ['commas', '050, 123, 4567'],

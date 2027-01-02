@@ -16,9 +16,9 @@ const LINE_BREAK = '(?:[\\r\\n\\p{Zl}\\p{Zp}]|\\\\[rn])';
 const LINE_BREAKS = `${LINE_BREAK}{1,50}(?!${LINE_BREAK})`;
 /**
  * Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes,
- * bars, commas and line breaks.
+ * bars, commas, middle dots and line breaks.
  */
-const GAP = `(?:[\\p{Zs}\\p{Pd}\\p{Pc}\\p{Cf}\\t.()/|,\\u060c]|\\\\t|${LINE_BREAKS}){0,7}`;
+const GAP = `(?:[\\p{Zs}\\p{Pd}\\p{Pc}\\p{Cf}\\t.()/|,\\u00b7\\u060c]|\\\\t|${LINE_BREAKS}){0,7}`;
 const NEXT = `(?:${GAP}(?!${UUID})${DIGIT})`;
 const digits = (count: number): string => `${NEXT}{${String(count)}}`;
 /**
@@ -50,7 +50,7 @@ const oneOf = (latin: readonly string[], words: readonly string[]): string =>
 /** A whole figure, with the separators people write in it. */
 const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT})*`;
 const BIG = oneOf(
-  ['millions?', 'billions?', 'mn', 'bn', 'lakhs?', 'crores?'],
+  ['millions?', 'billions?', 'mn', 'bn', 'lakhs?', 'lacs?', 'crores?'],
   ['مليون', 'ملايين', 'مليار'],
 );
 const SIZE = oneOf(['thousand', 'k', 'm'], ['الف', 'الاف']);
