@@ -22,6 +22,7 @@ describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
+      'authority_requirement',
       'closeout_item',
       'code_basis_reference',
       'dashboard',
@@ -30,6 +31,7 @@ describe('the list of record types without dimensions', () => {
       'form_submission',
       'form_template',
       'meeting',
+      'milestone',
       'progress_plan',
       'project_position',
       'responsibility_row',
@@ -43,6 +45,14 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    // One register for the whole project: filing, answering, waiving and accepting.
+    authority_requirement: [
+      'noc:create',
+      'noc:edit',
+      'noc:approve',
+      'noc:accept',
+      'attachment:add',
+    ],
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
     // A company's own form; the place is judged wherever one is chosen.
@@ -53,6 +63,7 @@ describe('the list of record types without dimensions', () => {
       'attachment:add',
     ],
     meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
+    milestone: ['milestone:edit', 'milestone:certify'],
     progress_plan: [
       'wbs:edit',
       'schedule:import',
@@ -62,7 +73,7 @@ describe('the list of record types without dimensions', () => {
     ],
     project_position: ['position:create', 'position:edit', 'position:remove'],
     weather_entry: ['dsr:edit'],
-    site_settings: ['project:edit'],
+    site_settings: ['project:edit_site_settings'],
     responsibility_row: ['responsibility:edit'],
     tender: ['tender_package:create', 'tender_package:edit'],
   };
