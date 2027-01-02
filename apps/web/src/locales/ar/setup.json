@@ -92,7 +92,8 @@
   "tabs": {
     "label": "الإعداد",
     "companies": "الشركات",
-    "projects": "المشاريع"
+    "projects": "المشاريع",
+    "stamps": "الأختام"
   },
   "projects": {
     "title": "المشاريع",

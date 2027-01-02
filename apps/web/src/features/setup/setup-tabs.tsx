@@ -5,9 +5,10 @@ import { useCompanyCan } from '../../shell/company-permissions';
 const TABS = [
   { to: '/set-up/companies', label: 'tabs.companies', permission: 'organisation:view' },
   { to: '/set-up/projects', label: 'tabs.projects', permission: 'participant:view' },
+  { to: '/set-up/stamps', label: 'tabs.stamps', permission: 'stamp:view' },
 ] as const;
 
-/** Between the two registers of set-up. */
+/** Between the registers of set-up. */
 export function SetupTabs() {
   const { t } = useTranslation('setup');
   const can = useCompanyCan();
