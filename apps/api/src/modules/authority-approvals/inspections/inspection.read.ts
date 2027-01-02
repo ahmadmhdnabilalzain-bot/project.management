@@ -10,6 +10,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { Caller } from '../register/authority.access.js';
 import { requirementNotFound } from '../register/authority.errors.js';
+import { reinspectionSources } from './report-state.js';
 import { mayConfirm, mayMarkDone, visitMay } from './inspection.access.js';
 import type {
   ActionRow,
@@ -24,24 +25,35 @@ export class AuthorityVisitReads {
     private readonly clock: Clock,
   ) {}
 
+  /** One page, newest first, and the number to read on from when there is more. */
   async list(
     tx: TenantTransaction,
     caller: Caller,
     filter: ListAuthorityVisitsQuery,
-  ): Promise<AuthorityVisit[]> {
+    after?: number,
+  ): Promise<{ items: AuthorityVisit[]; next: number | null }> {
     const { projectId } = caller;
-    const rows = await this.visits.list(tx, projectId, filter);
+    const found = await this.visits.list(tx, projectId, filter, after);
+    const rows = found.slice(0, filter.limit);
     const actions = await this.visits.actionsOf(
       tx,
       projectId,
       rows.map((row) => row.id),
     );
-    // The whole project's, so that "the latest attempt" is right whatever the filter shows.
-    const latest = latestAttempts(await this.visits.list(tx, projectId));
-    const views = rows.map((row) => toVisit(caller, row, actions, latest));
-    return filter.hasOpenActions === undefined
-      ? views
-      : views.filter((view) => view.openActionCount > 0 === filter.hasOpenActions);
+    // Whole chains, so that "the latest attempt" is right whatever the filter and the page show.
+    const sources = await reinspectionSources(
+      tx,
+      await this.visits.chains(
+        tx,
+        projectId,
+        rows.map((row) => row.chainRootId),
+      ),
+    );
+    const last = rows.at(-1);
+    return {
+      items: rows.map((row) => toVisit(caller, row, actions, sources)),
+      next: found.length > rows.length && last !== undefined ? last.seq : null,
+    };
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<AuthorityVisitDetail> {
@@ -49,10 +61,13 @@ export class AuthorityVisitReads {
     const row = await this.visits.find(tx, projectId, id);
     if (row === null) throw requirementNotFound();
     const actions = await this.visits.actionsOf(tx, projectId, [id]);
-    const latest = latestAttempts(await this.visits.chain(tx, projectId, row.chainRootId));
+    const sources = await reinspectionSources(
+      tx,
+      await this.visits.chain(tx, projectId, row.chainRootId),
+    );
     const today = dubaiDateOf(this.clock.now());
     return {
-      ...toVisit(caller, row, actions, latest),
+      ...toVisit(caller, row, actions, sources),
       attendees: (await this.visits.attendeesOf(tx, projectId, id)).map(toAttendee),
       actions: actions.map((action) => toAction(caller, action, row, today)),
     };
@@ -67,23 +82,13 @@ export class AuthorityVisitReads {
   }
 }
 
-/** The id of the last attempt of each chain. */
-function latestAttempts(rows: readonly VisitRow[]): ReadonlySet<string> {
-  const last = new Map<string, VisitRow>();
-  for (const row of rows) {
-    const held = last.get(row.chainRootId);
-    if (held === undefined || held.attemptNo < row.attemptNo) last.set(row.chainRootId, row);
-  }
-  return new Set([...last.values()].map((row) => row.id));
-}
-
 const isoOrNull = (value: Date | null): string | null => value?.toISOString() ?? null;
 
 function toVisit(
   caller: Caller,
   row: VisitRow,
   actions: readonly ActionRow[],
-  latest: ReadonlySet<string>,
+  sources: ReadonlySet<string>,
 ): AuthorityVisit {
   return {
     id: row.id,
@@ -115,7 +120,7 @@ function toVisit(
     openActionCount: actions.filter((a) => a.inspectionId === row.id && a.status !== 'closed')
       .length,
     rowVersion: row.rowVersion,
-    may: visitMay(caller, row, latest.has(row.id)),
+    may: visitMay(caller, row, sources.has(row.id)),
   };
 }
 

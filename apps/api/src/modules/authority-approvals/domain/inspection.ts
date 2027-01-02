@@ -70,33 +70,70 @@ const REINSPECTABLE: ReadonlySet<VisitResult> = new Set([
 export const allowsReinspection = (result: VisitResult | null): boolean =>
   result !== null && REINSPECTABLE.has(result);
 
+/** The scan of a result's report: still `checking`, `clean`, or `refused` (infected or rejected). */
+export type ReportState = 'checking' | 'clean' | 'refused';
+
 export interface VisitFacts {
   readonly attemptNo: number;
   readonly status: VisitStatus;
   readonly result: VisitResult | null;
+  /** `null` when the visit holds no report. */
+  readonly report: ReportState | null;
+  /** A second person of the responsible side accepted the report. */
+  readonly accepted: boolean;
 }
 
-export type ChainOutcome = 'pending' | 'passed' | 'open_actions' | 'failed';
+const isJudged = (visit: VisitFacts): boolean =>
+  visit.result !== null && visit.result !== 'not_held';
+
+const latestFirst = <T extends VisitFacts>(visits: readonly T[]): T[] =>
+  visits.toSorted((a, b) => b.attemptNo - a.attemptNo);
+
+/**
+ * The visit a further attempt follows, or `null`. It is the latest one that was judged, so that an
+ * attempt that was cancelled or never held does not end the chain. A pass whose report the scan
+ * refused proves nothing and may be visited again too.
+ */
+export function reinspectionSource<T extends VisitFacts>(chain: readonly T[]): T | null {
+  const newest = latestFirst(chain);
+  const at = newest.findIndex(isJudged);
+  const judged = newest[at];
+  if (judged === undefined) return null;
+  const stillToCome = newest
+    .slice(0, at)
+    .some((visit) => visit.status !== 'cancelled' && visit.result !== 'not_held');
+  if (stillToCome) return null;
+  return allowsReinspection(judged.result) || judged.report === 'refused' ? judged : null;
+}
+
+/** `unaccepted`: passed with a clean report that nobody has accepted yet. */
+export type ChainOutcome = 'pending' | 'unaccepted' | 'passed' | 'open_actions' | 'failed';
 
 /**
  * What one chain of visits proves. The latest visit that was judged decides; a failure outranks
- * open comments; a booking alone proves nothing yet.
+ * open comments; a pass counts only once its report is clean; a booking alone proves nothing yet.
  */
 export function chainOutcome(
   visits: readonly VisitFacts[],
   openActionCount: number,
 ): ChainOutcome | null {
-  const judged = visits
-    .filter((visit) => visit.result !== null && visit.result !== 'not_held')
-    .sort((a, b) => b.attemptNo - a.attemptNo)[0];
+  const judged = latestFirst(visits).find(isJudged);
   if (judged === undefined) {
     return visits.some((visit) => visit.status !== 'cancelled') ? 'pending' : null;
   }
   if (judged.result === 'failed' || judged.result === 'violation_recorded') return 'failed';
-  return openActionCount > 0 ? 'open_actions' : 'passed';
+  if (openActionCount > 0) return 'open_actions';
+  if (judged.report !== 'clean') return 'pending';
+  return judged.accepted ? 'passed' : 'unaccepted';
 }
 
-const WORST_FIRST: readonly ChainOutcome[] = ['failed', 'open_actions', 'pending', 'passed'];
+const WORST_FIRST: readonly ChainOutcome[] = [
+  'failed',
+  'open_actions',
+  'pending',
+  'unaccepted',
+  'passed',
+];
 
 /** Several chains may answer one item (one per place): the worst of them is its answer. */
 export const worstOutcome = (outcomes: readonly ChainOutcome[]): ChainOutcome | null =>
