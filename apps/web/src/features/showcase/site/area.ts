@@ -18,7 +18,7 @@ export const area = defineArea({
     {
       slug: 'progress',
       icon: 'chart',
-      title: { en: 'Progress', ar: 'التقدم' },
+      title: { en: 'Progress by floor', ar: 'التقدم حسب الطابق' },
       load: () => import('./progress-page').then((m) => m.ProgressPage),
     },
     {

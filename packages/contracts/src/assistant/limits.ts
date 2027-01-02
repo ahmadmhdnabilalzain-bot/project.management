@@ -14,7 +14,8 @@ export const ASSISTANT_PROCESSING_LOCATION = 'outside the UAE';
 export const ASSISTANT_LIMITS = {
   defaultRetentionDays: 30,
   maxRetentionDays: 365,
-  defaultMonthlyBudgetMicroUsd: 150_000_000,
+  /** Nothing is spent until an administrator sets an amount. */
+  defaultMonthlyBudgetMicroUsd: 0,
   maxMonthlyBudgetMicroUsd: 100_000_000_000,
   questionLength: 2_000,
   toolCallsPerTurn: 8,
@@ -28,5 +29,10 @@ export const ASSISTANT_LIMITS = {
   reservationTtlSeconds: 180,
   toolResultCharacters: 12_000,
   titleCharacters: 200,
+  /** A conversation is named after its first question. */
+  conversationTitleCharacters: 80,
+  /** Earlier questions of the conversation the model is given. */
+  historyTurns: 10,
+  turnsPerHour: 60,
   longTextCharacters: 1_500,
 } as const;
