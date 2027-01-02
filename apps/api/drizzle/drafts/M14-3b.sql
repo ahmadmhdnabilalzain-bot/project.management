@@ -17,6 +17,7 @@ CREATE TABLE "bids" (
 	"created_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "bids_bidder_uq" UNIQUE("tenant_id","tender_id","bidder_org_id"),
 	CONSTRAINT "bids_serial_uq" UNIQUE("tenant_id","tender_id","serial_no"),
+	CONSTRAINT "bids_ref_uq" UNIQUE("tenant_id","tender_id","ref"),
 	CONSTRAINT "bids_owner_uq" UNIQUE("tenant_id","tender_id","id","bidder_org_id"),
 	CONSTRAINT "bids_status_valid" CHECK ("bids"."status" in ('draft', 'submitted', 'withdrawn', 'opened'))
 );
@@ -105,7 +106,11 @@ CREATE POLICY "seal_read" ON "tender_issues" AS PERMISSIVE FOR SELECT TO "pm_sea
 --> statement-breakpoint
 -- The application holds no grant at all on the two tables: until the opening nobody on the host side
 -- reads a bid, counts bids or learns who bid. The opening grants what it needs.
-GRANT SELECT ON "bids", "bid_envelopes" TO "pm_bidder";
+GRANT SELECT ON "bid_envelopes" TO "pm_bidder";
+--> statement-breakpoint
+-- Every column but "serial_no", which would tell a bidder that others submitted before it.
+GRANT SELECT ("id", "tenant_id", "project_id", "tender_id", "bidder_org_id", "status", "ref",
+  "submitted_at", "withdrawn_at", "envelope_receipt_sha256", "created_at") ON "bids" TO "pm_bidder";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "bids", "bid_envelopes" TO "pm_seal";
 --> statement-breakpoint
@@ -133,7 +138,7 @@ CREATE FUNCTION public.seal_bid(
   p_action text, p_bid_id uuid, p_version_no integer, p_issue_no integer,
   p_technical bytea, p_technical_dek bytea, p_commercial bytea, p_commercial_dek bytea,
   p_wrapping_key_id text)
-  RETURNS TABLE (outcome text, bid_id uuid, bid_status text, serial_no integer, ref text,
+  RETURNS TABLE (outcome text, bid_id uuid, bid_status text, ref text,
                  receipt text, submitted_at timestamptz)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
@@ -163,15 +168,15 @@ BEGIN
    WHERE i.tenant_id = v_tenant AND i.tender_id = v_tender AND i.bidder_org_id = v_org;
   IF NOT FOUND OR v_invitation NOT IN ('invited', 'acknowledged') THEN RETURN; END IF;
   IF clock_timestamp() >= t.bid_deadline THEN
-    RETURN QUERY SELECT 'late', NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::text, NULL::timestamptz;
+    RETURN QUERY SELECT 'late', NULL::uuid, NULL::text, NULL::text, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
   IF p_action = 'submit' AND v_invitation <> 'acknowledged' THEN
-    RETURN QUERY SELECT 'not_eligible', NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::text, NULL::timestamptz;
+    RETURN QUERY SELECT 'not_eligible', NULL::uuid, NULL::text, NULL::text, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
 
-  SELECT b.id, b.status, b.serial_no, b.ref INTO mine FROM public.bids b
+  SELECT b.id, b.status INTO mine FROM public.bids b
    WHERE b.tenant_id = v_tenant AND b.tender_id = v_tender AND b.bidder_org_id = v_org;
   SELECT coalesce(max(i.issue_no), 0) INTO v_issue FROM public.tender_issues i
    WHERE i.tenant_id = v_tenant AND i.tender_id = v_tender;
@@ -179,7 +184,7 @@ BEGIN
    WHERE e.tenant_id = v_tenant AND e.bid_id = mine.id;
   IF (mine.id IS NOT NULL AND mine.id <> p_bid_id)
      OR p_version_no <> v_version + 1 OR p_issue_no <> v_issue THEN
-    RETURN QUERY SELECT 'stale', NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::text, NULL::timestamptz;
+    RETURN QUERY SELECT 'stale', NULL::uuid, NULL::text, NULL::text, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
 
@@ -196,11 +201,12 @@ BEGIN
      p_commercial, p_commercial_dek, p_wrapping_key_id, v_commercial_sha, octet_length(p_commercial), v_state);
 
   IF p_action = 'submit' THEN
-    -- The serial is the order of receipt, given once; the lock makes it free of gaps.
+    -- The serial is the order of receipt, given once; the lock makes it free of gaps. The bidder
+    -- never reads it: it would say how many companies submitted before. Its reference is random.
     UPDATE public.bids b
        SET status = 'submitted',
            serial_no = coalesce(b.serial_no, next.n),
-           ref = coalesce(b.ref, 'BID-' || t.ref || '-' || lpad(next.n::text, greatest(2, length(next.n::text)), '0')),
+           ref = coalesce(b.ref, 'BID-' || t.ref || '-' || upper(left(gen_random_uuid()::text, 8))),
            submitted_at = clock_timestamp(),
            withdrawn_at = NULL,
            -- In kind order: commercial, technical.
@@ -212,14 +218,14 @@ BEGIN
   END IF;
 
   RETURN QUERY
-    SELECT 'sealed', b.id, b.status, b.serial_no, b.ref, b.envelope_receipt_sha256, b.submitted_at
+    SELECT 'sealed', b.id, b.status, b.ref, b.envelope_receipt_sha256, b.submitted_at
       FROM public.bids b WHERE b.tenant_id = v_tenant AND b.id = p_bid_id;
 END
 $$;
 --> statement-breakpoint
 -- Withdraws the company's submitted bid before the deadline, under the same lock and clock.
 CREATE FUNCTION public.withdraw_bid()
-  RETURNS TABLE (outcome text, bid_id uuid, serial_no integer, ref text, withdrawn_at timestamptz)
+  RETURNS TABLE (outcome text, bid_id uuid, ref text, withdrawn_at timestamptz)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 #variable_conflict use_column
@@ -239,13 +245,13 @@ BEGIN
                   WHERE i.tenant_id = v_tenant AND i.tender_id = v_tender AND i.bidder_org_id = v_org
                     AND i.status IN ('invited', 'acknowledged')) THEN RETURN; END IF;
   IF clock_timestamp() >= t.bid_deadline THEN
-    RETURN QUERY SELECT 'late', NULL::uuid, NULL::integer, NULL::text, NULL::timestamptz;
+    RETURN QUERY SELECT 'late', NULL::uuid, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
   SELECT b.id, b.status INTO mine FROM public.bids b
    WHERE b.tenant_id = v_tenant AND b.tender_id = v_tender AND b.bidder_org_id = v_org;
   IF mine.id IS NULL OR mine.status <> 'submitted' THEN
-    RETURN QUERY SELECT 'not_submitted', NULL::uuid, NULL::integer, NULL::text, NULL::timestamptz;
+    RETURN QUERY SELECT 'not_submitted', NULL::uuid, NULL::text, NULL::timestamptz;
     RETURN;
   END IF;
   UPDATE public.bid_envelopes e SET state = 'withdrawn'
@@ -254,7 +260,7 @@ BEGIN
      SET status = 'withdrawn', withdrawn_at = clock_timestamp(), envelope_receipt_sha256 = NULL
    WHERE b.tenant_id = v_tenant AND b.id = mine.id;
   RETURN QUERY
-    SELECT 'withdrawn', b.id, b.serial_no, b.ref, b.withdrawn_at
+    SELECT 'withdrawn', b.id, b.ref, b.withdrawn_at
       FROM public.bids b WHERE b.tenant_id = v_tenant AND b.id = mine.id;
 END
 $$;

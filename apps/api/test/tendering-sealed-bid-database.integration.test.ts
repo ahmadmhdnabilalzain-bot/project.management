@@ -74,10 +74,19 @@ describe('a bidder', () => {
     expect(await as('pm_bidder', orgId, 'select id from bid_envelopes')).toHaveLength(4);
   });
 
+  it.each(['select serial_no from bids', 'select * from bids'])(
+    'never reads the order its bid came in: %s',
+    async (statement) => {
+      await expect(as('pm_bidder', world.gulf.orgId, statement)).rejects.toThrow(
+        /permission denied/,
+      );
+    },
+  );
+
   it('reads nothing of another company’s', async () => {
     const { orgId } = world.desert;
 
-    expect(await as('pm_bidder', orgId, 'select * from bids')).toEqual([]);
+    expect(await as('pm_bidder', orgId, 'select id, status from bids')).toEqual([]);
     expect(await as('pm_bidder', orgId, 'select * from bid_envelopes')).toEqual([]);
   });
 

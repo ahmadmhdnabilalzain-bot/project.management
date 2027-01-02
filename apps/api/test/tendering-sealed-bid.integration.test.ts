@@ -154,15 +154,20 @@ describe('a company prepares its bid', () => {
 describe('a company submits its bid', () => {
   let receipt: string;
 
+  /** Random, so that it says nothing of how many submitted before. */
+  const REFERENCE = /^BID-TND-TWR-0001-[0-9A-F]{8}$/;
+  let reference: string;
+
   it('gets a reference and a receipt of exactly what is stored', async () => {
     await gulf.save(world.tenderId, 4, { rate: RATE, method: METHOD });
 
     const submitted = await gulf.submit(world.tenderId, 5);
 
     expect(submitted.statusCode, submitted.body).toBe(200);
-    const bid = submitted.json<{ receipt: string; version: number }>();
-    expect(bid).toMatchObject({ version: 6, status: 'submitted', ref: 'BID-TND-TWR-0001-01' });
-    receipt = bid.receipt;
+    const bid = submitted.json<{ receipt: string; ref: string }>();
+    expect(bid).toMatchObject({ version: 6, status: 'submitted' });
+    expect(bid.ref).toMatch(REFERENCE);
+    ({ receipt, ref: reference } = bid);
     const stored = await world.run<{ ciphertext: Buffer }>(
       `select ciphertext from bid_envelopes
         where bidder_org_id = $1 and state = 'submitted' order by kind`,
@@ -188,14 +193,24 @@ describe('a company submits its bid', () => {
     });
   });
 
-  it('is numbered after the company that submitted first, and sees nothing of it', async () => {
+  it('is told nothing of the company that submitted before it', async () => {
     await desert.acknowledge(world.tenderId);
     expect((await desert.read(world.tenderId)).statusCode).toBe(404);
     await desert.save(world.tenderId, 0, { rate: '99999' });
 
     const submitted = await desert.submit(world.tenderId, 1);
 
-    expect(submitted.json()).toMatchObject({ ref: 'BID-TND-TWR-0001-02' });
+    const theirRef = submitted.json<{ ref: string }>().ref;
+    expect(theirRef).toMatch(REFERENCE);
+    expect(theirRef).not.toBe(reference);
+    // The order of receipt is kept for the opening record, where no bidder reads it.
+    expect(submitted.body).not.toContain('serial');
+    expect(await world.run(`select bidder_org_id, serial_no from bids order by serial_no`)).toEqual(
+      [
+        { bidder_org_id: gulf.orgId, serial_no: 1 },
+        { bidder_org_id: desert.orgId, serial_no: 2 },
+      ],
+    );
     const seen = (await desert.read(world.tenderId)).body;
     for (const theirs of [gulf.orgId, RATE, '14000', METHOD, receipt]) {
       expect(seen).not.toContain(theirs);
@@ -265,11 +280,14 @@ describe('who works on a company’s bid', () => {
 });
 
 describe('a company withdraws its bid', () => {
+  let withdrawnRef: string;
+
   it('and then has nothing submitted to withdraw', async () => {
     const withdrawn = await gulf.withdraw(world.tenderId);
 
     expect(withdrawn.statusCode, withdrawn.body).toBe(200);
-    expect(withdrawn.json()).toMatchObject({ ref: 'BID-TND-TWR-0001-01', status: 'withdrawn' });
+    expect(withdrawn.json()).toMatchObject({ status: 'withdrawn' });
+    withdrawnRef = withdrawn.json<{ ref: string }>().ref;
     await refused(gulf.withdraw(world.tenderId), 409, 'CONFLICT');
     expect((await gulf.read(world.tenderId)).json()).toMatchObject({
       bid: { status: 'withdrawn', receipt: null, submittedVersion: null },
@@ -283,7 +301,7 @@ describe('a company withdraws its bid', () => {
     expect(submitted.json()).toMatchObject({
       version: 8,
       status: 'submitted',
-      ref: 'BID-TND-TWR-0001-01',
+      ref: withdrawnRef,
     });
   });
 });

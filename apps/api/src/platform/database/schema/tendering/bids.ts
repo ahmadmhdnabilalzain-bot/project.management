@@ -72,8 +72,12 @@ export const bids = pgTable(
   {
     ...ownColumns(),
     status: text('status', { enum: BID_STATUSES }).notNull().default('draft'),
-    /** Given at the first submission, in order of receipt. It stays through a withdrawal. */
+    /**
+     * The order of receipt, given at the first submission and kept through a withdrawal. The bidder
+     * is granted no read of it: it would say how many companies submitted before.
+     */
     serialNo: integer('serial_no'),
+    /** The reference the bidder is given: random, so that it counts nothing. */
     ref: text('ref'),
     submittedAt: stamped('submitted_at'),
     withdrawnAt: stamped('withdrawn_at'),
@@ -84,6 +88,7 @@ export const bids = pgTable(
   (table) => [
     unique('bids_bidder_uq').on(table.tenantId, table.tenderId, table.bidderOrgId),
     unique('bids_serial_uq').on(table.tenantId, table.tenderId, table.serialNo),
+    unique('bids_ref_uq').on(table.tenantId, table.tenderId, table.ref),
     unique('bids_owner_uq').on(table.tenantId, table.tenderId, table.id, table.bidderOrgId),
     foreignKey({
       name: 'bids_tender_fk',
