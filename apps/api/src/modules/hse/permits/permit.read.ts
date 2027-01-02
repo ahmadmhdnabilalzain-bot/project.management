@@ -9,7 +9,8 @@ import {
 import type { Clock } from '../../../platform/events/clock.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { effectiveStatus, isOver, usableNow } from './domain/lifecycle.js';
+import { isOver, usableNow } from './domain/lifecycle.js';
+import { statusOf, timed } from './permit.status.js';
 import { seesWhole, type Viewer } from './domain/parties.js';
 import { may } from '../hse.access.js';
 import type { Caller } from '../hse.commands.js';
@@ -33,9 +34,6 @@ export type OpenStepOf = (
   readonly rowVersion: number;
 } | null>;
 
-export const statusOf = (permit: StoredPermit, now: Date): PtwStatus =>
-  effectiveStatus(permit.status as PtwStatus, permit.validTo, now);
-
 /** Stands for "a company that is not the caller's": the policy narrows others by place alone. */
 const ANOTHER_COMPANY = '00000000-0000-0000-0000-000000000000';
 
@@ -52,7 +50,7 @@ function summaryOf(
     ref: permit.ref,
     type: permit.typeKey as PtwTypeKey,
     status: statusOf(permit, now),
-    usableNow: usableNow(permit.status as PtwStatus, permit, now),
+    usableNow: usableNow(timed(permit), now),
     locationNodeId: permit.locationNodeId,
     wbsNodeId: seesWhole(viewer, permit.ownerOrgId) ? permit.wbsNodeId : null,
     ownerOrgId: permit.ownerOrgId,

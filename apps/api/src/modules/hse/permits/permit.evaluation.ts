@@ -80,7 +80,7 @@ export class PermitEvaluation {
   ): Promise<void> {
     await this.repository.lockPlaces(tx, permit.projectId);
     // A renewal puts nothing new to work: the running permit can be stopped itself.
-    if (phase !== 'renew' && (await this.stopHolds(tx, permit, phase, now))) throw stopStands();
+    if (phase !== 'renew' && (await this.stopHolds(tx, permit, phase))) throw stopStands();
     const results = await this.run(tx, permit, phase, now);
     await this.repository.addChecks(
       tx,
@@ -119,17 +119,9 @@ export class PermitEvaluation {
     tx: TenantTransaction,
     permit: StoredPermit,
     phase: CheckPhase,
-    now: Date,
   ): Promise<boolean> {
-    const { repository } = this;
-    if (
-      phase === 'lift' &&
-      permit.suspendedOrgId !== null &&
-      (await repository.isOverseersStop(tx, permit.projectId, permit.suspendedOrgId))
-    ) {
-      return false;
-    }
-    const stopped = await repository.stoppedByOverseers(tx, permit, now);
+    if (phase === 'lift' && permit.stopStands) return false;
+    const stopped = await this.repository.standingStops(tx, permit);
     return stopped.some((other) => sharesPlace(permit.locationPath, other.locationPath));
   }
 

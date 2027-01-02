@@ -16,20 +16,24 @@ const HOUR = 3_600_000;
 
 export const isOver = (status: PtwStatus): boolean => status === 'expired' || status === 'closed';
 
-export function effectiveStatus(status: PtwStatus, validTo: Date, now: Date): PtwStatus {
-  if (isOver(status)) return status;
+/** What the clock judges a permit by. */
+export interface Timed {
+  readonly status: PtwStatus;
+  readonly validTo: Date;
+  /** A stop of the client side or a consultant, which the end of the permit does not lift. */
+  readonly stopStands: boolean;
+}
+
+export function effectiveStatus({ status, validTo, stopStands }: Timed, now: Date): PtwStatus {
+  if (isOver(status) || stopStands) return status;
   if (now >= validTo) return 'expired';
   const renewable = now.getTime() >= validTo.getTime() - PTW_RENEWAL_WINDOW_HOURS * HOUR;
   return status === 'active' && renewable ? 'renewal_due' : status;
 }
 
-export function usableNow(
-  status: PtwStatus,
-  window: { readonly validFrom: Date; readonly validTo: Date },
-  now: Date,
-): boolean {
-  const effective = effectiveStatus(status, window.validTo, now);
-  return (effective === 'active' || effective === 'renewal_due') && now >= window.validFrom;
+export function usableNow(permit: Timed & { readonly validFrom: Date }, now: Date): boolean {
+  const effective = effectiveStatus(permit, now);
+  return (effective === 'active' || effective === 'renewal_due') && now >= permit.validFrom;
 }
 
 export const validityAllowed = (from: Date, to: Date): boolean =>

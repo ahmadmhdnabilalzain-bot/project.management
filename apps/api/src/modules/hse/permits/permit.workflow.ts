@@ -24,7 +24,7 @@ import {
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { PermitReviewers } from './permit.reviewers.js';
 import type { PermitTransitions } from './permit.transitions.js';
-import { statusOf } from './permit.read.js';
+import { statusOf } from './permit.status.js';
 
 interface Step {
   /** The status the permit waits in for this decision, and the one it moves to. */

@@ -287,8 +287,13 @@ Where this differs from the tables above, this section holds.
 
 - **Stops.** A stopped permit is not closed. The consultant or the client side may put their own stop
   on one a contractor stopped, and then only that side lifts it. Another contractor may stop a
-  contractor's permit, and the stopping company or a consultant lifts it. A consultant's stop lapses
-  when the permit ends, as every stopped permit expires.
+  contractor's permit, and the stopping company or a consultant lifts it.
+- **A consultant's or the client side's stop stands until it is lifted** (`stop_stands`, written by
+  the database alone). The end of the permit's time does not lift it: the permit stays suspended,
+  the sweep leaves it, it keeps holding back the kind of work at the place, and a lift after the end
+  writes it as expired. A contractor's own stop ends with its permit.
+- **An issued or authorised permit can be stopped** before it is taken over. Lifting gives it back
+  as it was.
 - **A stop holds back the kind of work.** While a stop of the consultant or the client side stands,
   no other permit of that type is sent or goes to work in an overlapping place, whoever holds it,
   and no accepted overlap gets round it (`PTW_STOP_STANDS`, and `ptw_permit_stop_holds` in the

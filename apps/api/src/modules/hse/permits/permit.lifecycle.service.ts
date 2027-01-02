@@ -18,6 +18,7 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import { leadTimeMet } from './domain/lifecycle.js';
+import { endApproval } from './permit.approval.js';
 import { ensurePermitChain, PTW_TEMPLATE_KEY } from './permit.chain.js';
 import type { PermitEvaluation } from './permit.evaluation.js';
 import {
@@ -31,7 +32,7 @@ import {
   referenceInvalid,
 } from './permit.errors.js';
 import { mayLift, mayTakeOverStop } from './domain/parties.js';
-import { heldPermit, NO_RENEWAL_REQUEST, ownPermit, WORKING } from './permit.command.js';
+import { heldPermit, NO_RENEWAL_REQUEST, ownPermit, STOPPABLE, WORKING } from './permit.command.js';
 import { type Caller, type PermitReads } from './permit.read.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import type { Change } from './permit.service.js';
@@ -147,7 +148,7 @@ export class PermitLifecycle {
     const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend', {
       underPlaceLock: true,
     });
-    if (!WORKING.has(status) && !(await this.takesOver(tx, change.caller, permit, status))) {
+    if (!STOPPABLE.has(status) && !(await this.takesOver(tx, change.caller, permit, status))) {
       throw notActive();
     }
     this.deps.moneyGuard.checkAll({ reason });
@@ -181,7 +182,8 @@ export class PermitLifecycle {
 
   /**
    * By the company that stopped the work, or a consultant (`mayLift`); never by the person who
-   * stopped it, and only if the checks still pass.
+   * stopped it. The permit goes back to what it was, if the checks still pass; one whose time has
+   * ended while the stop stood is written as expired.
    */
   async lift(tx: TenantTransaction, change: Change): Promise<void> {
     const { permit, now, status } = await heldPermit(this.deps, tx, change, 'ptw:suspend', {
@@ -193,9 +195,10 @@ export class PermitLifecycle {
     const stopper = permit.suspendedOrgId ?? permit.ownerOrgId;
     const appointments = await this.deps.repository.appointments(tx, permit.projectId, stopper);
     if (!mayLift(change.caller.principal, stopper, appointments)) throw permitForbidden();
-    await this.deps.evaluation.require(tx, permit, 'lift', now);
+    const ended = now >= permit.validTo;
+    if (!ended) await this.deps.evaluation.require(tx, permit, 'lift', now);
     await this.deps.transitions.move(tx, permit, {
-      to: 'active',
+      to: ended ? 'expired' : await this.deps.repository.statusBeforeStop(tx, permit.id),
       cause: { kind: 'user', userId },
       at: now,
       action: 'ptw.suspension_lifted',
@@ -206,6 +209,7 @@ export class PermitLifecycle {
         suspendedAt: null,
       },
     });
+    if (ended) await endApproval(this.deps.engine, tx, permit);
   }
 
   /** The work is done and the place is handed back safe. */
