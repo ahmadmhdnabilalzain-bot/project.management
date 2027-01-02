@@ -21,6 +21,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'One call tree for the whole site: no trade and no area.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
+  'modules/forms/submissions/submission.access.ts':
+    'a filled-in form belongs to no trade, and has no place until one is chosen',
   'modules/handover/closeout.attachments.ts':
     'Reading the files of an item: every party reads the whole package.',
   'modules/handover/handover.access.ts':

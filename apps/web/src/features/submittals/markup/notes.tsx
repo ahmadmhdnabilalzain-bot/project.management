@@ -239,7 +239,7 @@ function Mark({
         aria-current={isSelected ? 'true' : undefined}
         className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-2 text-start hover:bg-surface-2"
         onClick={() => {
-          actions.reveal(mark);
+          markup.reveal(fileId, mark.page, centreOf(mark));
           if (isMine) {
             markup.setTool('select');
             markup.select({ fileId, index });

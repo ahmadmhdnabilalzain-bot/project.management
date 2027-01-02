@@ -24,6 +24,7 @@ export * from './documents/index.js';
 export * from './emergency/index.js';
 export * from './events/index.js';
 export { FORM_PROBLEM_MESSAGES } from './forms/problem-messages.js';
+export * from './forms/submissions.js';
 export * from './handover/index.js';
 export * from './modules/index.js';
 export * from './money-guard/index.js';
