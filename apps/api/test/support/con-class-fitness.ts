@@ -32,6 +32,7 @@ const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
  */
 export const MONEY_OF_A_TENDER = new Set([
   'public.bid_boq_lines',
+  'public.bid_normalisations',
   'public.bid_securities',
   'public.tender_opening_entries_commercial',
 ]);

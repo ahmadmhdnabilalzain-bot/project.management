@@ -247,3 +247,208 @@ describe('the price comparison', () => {
     expect(answer.statusCode).toBe(422);
   });
 });
+
+describe('adjusting an opened bid', () => {
+  const asRole = (role: string) =>
+    world.run(
+      `update project_member_roles r set role_key = $2
+         from project_members m
+        where m.id = r.project_member_id and m.participant_id = $1`,
+      [world.members.consultant.participantId, role],
+    );
+  const comparison = async () => {
+    const answer = await world.members.developer.browser.request(
+      'GET',
+      `${tendersUrl()}/${world.tenderId}/comparison`,
+    );
+    expect(answer.statusCode, answer.body).toBe(200);
+    return answer.json<ComparisonResponse>();
+  };
+  const adjust = async (body: object, bidId?: string, who: CastKey = 'consultant') =>
+    post(
+      who,
+      `${tendersUrl()}/${world.tenderId}/bids/${bidId ?? (await comparison()).bids[0]?.bidId ?? ''}/normalisations`,
+      body,
+    );
+  const omitted = { kind: 'omission_added', amountMinor: '1000000', note: 'Hoarding left out' };
+
+  // A surveyor limited to some trades is refused: a tender is judged as having none.
+  const trades = (disciplines: string) =>
+    world.run(
+      `update project_member_roles r set abac_conditions = $2
+         from project_members m
+        where m.id = r.project_member_id and m.participant_id = $1`,
+      [
+        world.members.consultant.participantId,
+        `{"disciplines": ${disciplines}, "locations": "all"}`,
+      ],
+    );
+  let conditions: unknown;
+  beforeAll(async () => {
+    const [row] = await world.run(
+      `select r.abac_conditions as kept from project_member_roles r
+         join project_members m on m.id = r.project_member_id
+        where m.participant_id = $1`,
+      [world.members.consultant.participantId],
+    );
+    conditions = row?.['kept'];
+    await asRole('consultant_quantity_surveyor');
+    await trades('"all"');
+  });
+  afterAll(async () => {
+    await asRole('tender_runner');
+    await world.run(
+      `update project_member_roles r set abac_conditions = $2
+         from project_members m
+        where m.id = r.project_member_id and m.participant_id = $1`,
+      [world.members.consultant.participantId, JSON.stringify(conditions)],
+    );
+  });
+
+  it('changes the ranking and never what the bidder submitted', async () => {
+    const before = await comparison();
+
+    const done = await adjust(omitted);
+
+    expect(done.statusCode, done.body).toBe(201);
+    expect(Object.keys(done.json<object>())).toEqual(['id']);
+    const after = await comparison();
+    const [gulf, desert] = after.bids;
+    expect(gulf?.totalMinor).toBe(before.bids[0]?.totalMinor);
+    expect(BigInt(gulf?.normalisedTotalMinor ?? 0)).toBe(BigInt(gulf?.totalMinor ?? 0) + 1000000n);
+    expect(gulf?.adjustments).toMatchObject([{ ...omitted, itemId: null }]);
+    expect([gulf?.rank, desert?.rank]).toEqual([2, 1]);
+    // The whole audit row, whatever its columns: a hash of the details, no amount and no words.
+    const audits = await world.run<{ row: string }>(
+      `select to_jsonb(a)::text as row from audit_event a
+        where a.action = 'tender.bid_normalised'`,
+    );
+    expect(audits).toHaveLength(1);
+    expect(audits[0]?.row).not.toContain('Hoarding');
+    expect(audits[0]?.row).not.toContain('1000000');
+  });
+
+  it.each([
+    ['a total below zero', { ...omitted, amountMinor: '-999999999999' }],
+    ['a line of no tender', { ...omitted, itemId: randomUUID() }],
+    ['no amount', { ...omitted, amountMinor: '0' }],
+    ['no reason', { ...omitted, note: '   ' }],
+    ['the correction only the system makes', { ...omitted, kind: 'arithmetic_correction' }],
+  ])('refuses %s', async (_case, body) => {
+    const answer = await adjust(body);
+
+    expect(answer.statusCode, answer.body).toBe(400);
+  });
+
+  it('refuses a surveyor who is limited to some trades', async () => {
+    const bidId = (await comparison()).bids[0]?.bidId;
+    await trades('["civil"]');
+
+    const answer = await adjust(omitted, bidId);
+    await trades('"all"');
+
+    expect(answer.statusCode, answer.body).toBe(403);
+  });
+
+  it('knows no bid that was not opened', async () => {
+    expect((await adjust(omitted, randomUUID())).statusCode).toBe(404);
+  });
+
+  it('refuses a role that reads prices but may not adjust them', async () => {
+    const bidId = (await comparison()).bids[0]?.bidId;
+
+    const answer = await adjust(omitted, bidId, 'developer');
+
+    expect(answer.statusCode, answer.body).toBe(403);
+  });
+
+  it('refuses a company that is an evaluator only, and one that is not on the tender', async () => {
+    const bidId = (await comparison()).bids[0]?.bidId;
+    const party = (role: string) =>
+      world.alter(
+        `update tender_party set role = '${role}'
+          where tender_id = $1 and participant_id = '${world.members.consultant.participantId}'`,
+      );
+    await party('evaluator');
+    const evaluator = await adjust(omitted, bidId);
+    await party('runner');
+
+    expect(evaluator.statusCode, evaluator.body).toBe(403);
+    expect((await adjust(omitted, bidId, 'otherContractor')).statusCode).toBe(404);
+  });
+
+  it('waits for the prices to be open', async () => {
+    const bidId = (await comparison()).bids[0]?.bidId;
+    const status = (value: string) =>
+      world.alter(`update tenders set status = '${value}' where id = $1`);
+    await status('technical_opened');
+
+    const answer = await adjust(omitted, bidId);
+    await status('opened');
+
+    expect(answer.json(), answer.body).toMatchObject({ code: 'BID_SEALED' });
+  });
+
+  it('keeps the rows from an evaluator, and from change, in the database', async () => {
+    const as = (participantId: string, statement: string) =>
+      world.database.withScope(
+        { tenantId: TENANT, projectId: PROJECT, participantId },
+        async (tx) => (await tx.execute(statement)).rows,
+      );
+    const { developer, otherContractor } = world.members;
+    const count = 'select count(*)::int as n from bid_normalisations';
+
+    await expect(as(developer.participantId, count)).resolves.toEqual([{ n: 1 }]);
+    await expect(as(otherContractor.participantId, count)).resolves.toEqual([{ n: 0 }]);
+    for (const statement of [
+      'update bid_normalisations set amount_minor = 1',
+      'delete from bid_normalisations',
+    ]) {
+      await expect(as(developer.participantId, statement)).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('permission denied') as string },
+      });
+    }
+    const { consultant } = world.members;
+    const party = (role: string) =>
+      world.alter(
+        `update tender_party set role = '${role}'
+          where tender_id = $1 and participant_id = '${consultant.participantId}'`,
+      );
+    await party('evaluator');
+    await expect(as(consultant.participantId, count)).resolves.toEqual([{ n: 0 }]);
+    await party('runner');
+    await expect(as(consultant.participantId, count)).resolves.toEqual([{ n: 1 }]);
+
+    // No adjustment before the opening, whatever the application asks.
+    const opening = (change: string) =>
+      world.alter(`update tender_openings set ${change} where tender_id = $1`);
+    await opening(`status = 'awaiting', opened_at = null`);
+    await expect(
+      as(
+        developer.participantId,
+        `insert into bid_normalisations
+         select (jsonb_populate_record(n, jsonb_build_object(
+                   'id', gen_random_uuid(),
+                   'entered_by_participant_id', '${developer.participantId}'))).*
+           from bid_normalisations n`,
+      ),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('this envelope is not open') as string },
+    });
+    await opening(`status = 'opened', opened_at = now()`);
+
+    // Nobody writes in another company's name.
+    await expect(
+      as(
+        developer.participantId,
+        `insert into bid_normalisations
+         select (jsonb_populate_record(n, jsonb_build_object(
+                   'id', gen_random_uuid(),
+                   'entered_by_participant_id', '${otherContractor.participantId}'))).*
+           from bid_normalisations n`,
+      ),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('row-level security') as string },
+    });
+  });
+});

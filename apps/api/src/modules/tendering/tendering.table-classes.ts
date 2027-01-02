@@ -16,6 +16,7 @@ export const tableClasses: AreaTableClasses = {
   tender_opening_confirmations: 'TND',
   bid_technical_answers: 'TND',
   bid_qualifications: 'TND',
+  bid_normalisations: 'TND',
   bid_boq_lines: 'TND',
   bid_securities: 'TND',
   tender_opening_entries: 'TND',
