@@ -33,6 +33,7 @@ import {
   tocScopeOverlap,
 } from '../handover.errors.js';
 import { ProjectCompanies } from '../handover.parties.js';
+import type { CloseoutDeciders } from '../review/closeout-deciders.js';
 import { TOC_RECORD_TYPE, toc } from '../persistence/toc-schema.js';
 import { completionDateProblem } from './domain/completion-date.js';
 import { firstRefusal } from './domain/gate.js';
@@ -58,6 +59,7 @@ const TOC_SERIES = 'TOC';
 
 export interface TocDependencies extends PopulationSources {
   readonly access: Pick<HandoverAccess, 'require' | 'may'>;
+  readonly deciders: Pick<CloseoutDeciders, 'of'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
@@ -196,7 +198,7 @@ export class TocService {
     const companies = await ProjectCompanies.of(tx, caller.projectId);
     const takesOver = await takingOverContractors(tx, companies);
     if (!mayWithdrawFor(row, caller.principal.orgId, takesOver)) throw handoverForbidden();
-    if (!isWithdrawableToc(row)) throw tocNotWithdrawable();
+    if (!isWithdrawableToc(row, companies)) throw tocNotWithdrawable();
     if (row.reviewInstanceId !== null) {
       await this.deps.engine.systemWithdraw(tx, {
         instanceId: row.reviewInstanceId,
@@ -310,7 +312,8 @@ export class TocService {
   private async context(tx: TenantTransaction, caller: HandoverCaller): Promise<TocViewContext> {
     const companies = await ProjectCompanies.of(tx, caller.projectId);
     const takesOver = await takingOverContractors(tx, companies);
-    return { caller, companies, takesOver, access: this.deps.access };
+    const { access, deciders } = this.deps;
+    return { caller, companies, takesOver, access, deciders };
   }
 
   private async reread(

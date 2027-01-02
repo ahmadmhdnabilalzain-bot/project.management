@@ -110,7 +110,6 @@ describe('a certificate', () => {
     // Another company's engineer does not date a certificate it is not the consultant of.
     const seen = await get(outsider, id);
     expect((await dated(outsider, seen, TODAY)).statusCode).toBe(403);
-    await refused(422, 'TOC_NOT_WITHDRAWABLE', who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
     const inspected = await get(resident, id);
     expect(inspected).toMatchObject({
       issuerKind: 'employer',
@@ -119,6 +118,8 @@ describe('a certificate', () => {
     expect((await dated(resident, inspected, TODAY)).statusCode).toBe(200);
     await decided(resident, id, { signed: true });
 
+    // Recommended, and both companies still act: it waits for the employer.
+    await refused(422, 'TOC_NOT_WITHDRAWABLE', who.contractor, 'POST', `${TOCS}/${id}/withdrawals`);
     expect((await get(resident, id)).step).toBeNull();
     expect((await get(who.director, id)).step?.stepKey).toBe('issueEmployer');
     const certified = await decide(who.director, id, { signed: true });

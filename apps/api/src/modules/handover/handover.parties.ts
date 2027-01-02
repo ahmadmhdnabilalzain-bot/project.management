@@ -14,6 +14,7 @@ interface Appointment {
   readonly removed: boolean;
 }
 
+const OVERSIGHT = ['developer', 'consultant'];
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
 /** Who may take over a review nobody chose them for: design or supervision of any discipline. */
 const STAND_IN_ANY = ['lead_consultant', 'supervision_consultant'];
@@ -72,6 +73,17 @@ export class ProjectCompanies {
     return this.any(organisationId, (a) => CONTRACTOR_SIDE.includes(a.partyClass));
   }
 
+  /**
+   * The client's side or a consultant, and nothing of the contractor's side: who reads what a
+   * decider wrote, beside the provider (design §4.4).
+   */
+  isClientOrConsultant(organisationId: string): boolean {
+    return (
+      !this.isContractorSide(organisationId) &&
+      this.any(organisationId, (a) => OVERSIGHT.includes(a.partyClass))
+    );
+  }
+
   /** No appointment on the project stands any more. A suspended company has not left. */
   hasLeft(organisationId: string): boolean {
     return !this.any(organisationId, (a) => !a.removed);
@@ -126,11 +138,18 @@ export class ProjectCompanies {
   inspectingConsultant(): string | null {
     for (const partyType of [...REVIEWER_ORDER].reverse()) {
       const found = this.appointments.find(
-        (a) => a.partyType === partyType && this.mayReview(a.organisationId),
+        (a) => a.partyType === partyType && a.active && this.mayReview(a.organisationId),
       );
       if (found !== undefined) return found.organisationId;
     }
     return null;
+  }
+
+  /** Whether a supervision consultant is appointed who can inspect. */
+  supervisionAppointed(): boolean {
+    return this.appointments.some(
+      (a) => a.partyType === 'supervision_consultant' && this.mayReview(a.organisationId),
+    );
   }
 
   /** The developer's companies with a seat, who may read what was signed. */

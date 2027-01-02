@@ -4,7 +4,9 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
 import type { HandoverAccess, HandoverCaller } from '../handover.access.js';
 import type { ProjectCompanies } from '../handover.parties.js';
+import type { CloseoutDeciders } from '../review/closeout-deciders.js';
 import { TOC_STEPS } from './toc-chain.js';
+import { certifierRemains } from './toc-deciders.js';
 import { outstandingItems } from './toc-populations.js';
 import * as repository from './toc.repository.js';
 import type { StoredToc } from './toc.repository.js';
@@ -14,15 +16,27 @@ export interface TocViewContext {
   readonly companies: ProjectCompanies;
   readonly takesOver: (organisationId: string) => boolean;
   readonly access: Pick<HandoverAccess, 'may'>;
+  readonly deciders: Pick<CloseoutDeciders, 'of'>;
 }
 
 const EDITABLE: readonly string[] = ['draft', 'refused'];
 // A refused certificate is back with its requester, wherever in the approval it was returned.
-const WITHDRAWABLE: readonly string[] = ['draft', 'requested', 'refused'];
+const WITHDRAWABLE: readonly string[] = ['draft', 'requested', 'under_inspection', 'refused'];
 const COMPLETION_OPEN: readonly string[] = ['under_inspection', 'recommended'];
 
 export const isEditableToc = (row: StoredToc): boolean => EDITABLE.includes(row.status);
-export const isWithdrawableToc = (row: StoredToc): boolean => WITHDRAWABLE.includes(row.status);
+/** A recommended certificate waits for its issuer, unless a company it names can act no more. */
+export function isWithdrawableToc(row: StoredToc, companies: ProjectCompanies): boolean {
+  if (WITHDRAWABLE.includes(row.status)) return true;
+  if (row.status !== 'recommended') return false;
+  const { consultantOrgId, issuerOrgId } = row;
+  return !(
+    consultantOrgId !== null &&
+    issuerOrgId !== null &&
+    companies.mayReview(consultantOrgId) &&
+    companies.mayApproveWaivers(issuerOrgId)
+  );
+}
 /**
  * The requester withdraws its certificate. So does a contractor the main contract names since,
  * when the requester no longer takes over: otherwise nobody could go on.
@@ -37,7 +51,8 @@ export const mayWithdrawFor = (
 export const takesCompletionDate = (row: StoredToc): boolean =>
   COMPLETION_OPEN.includes(row.status);
 
-function actions(row: StoredToc, { caller, access, takesOver }: TocViewContext): TocAction[] {
+function actions(row: StoredToc, context: TocViewContext): TocAction[] {
+  const { caller, access, takesOver, companies } = context;
   const org = caller.principal.orgId;
   const requester = org === row.requesterOrgId;
   const offered: readonly (readonly [TocAction, boolean])[] = [
@@ -49,7 +64,7 @@ function actions(row: StoredToc, { caller, access, takesOver }: TocViewContext):
     [
       'withdraw',
       mayWithdrawFor(row, org, takesOver) &&
-        isWithdrawableToc(row) &&
+        isWithdrawableToc(row, companies) &&
         access.may(caller, 'toc:submit'),
     ],
     [
@@ -113,15 +128,18 @@ async function openStep(
   tx: TenantTransaction,
   engine: Pick<WorkflowEngineService, 'get'>,
   row: StoredToc,
-  { caller }: TocViewContext,
+  { caller, deciders }: TocViewContext,
 ): Promise<TocDetail['step']> {
   if (row.reviewInstanceId === null) return null;
   const { state } = await engine.get(tx, row.reviewInstanceId);
   // The engine keeps every candidate and refuses at the decision; offer nothing it would refuse:
   // who recommended, in this round or an earlier one, does not certify.
-  const recommended = state.decisions.some(
-    (one) => one.stepKey === TOC_STEPS.recommend && one.actorId === caller.principal.userId,
+  const recommenders = new Set(
+    state.decisions
+      .filter((one) => one.stepKey === TOC_STEPS.recommend)
+      .flatMap((one) => one.actorId ?? []),
   );
+  const recommended = recommenders.has(caller.principal.userId);
   const issues: readonly string[] = [TOC_STEPS.issueEngineer, TOC_STEPS.issueEmployer];
   const step = state.steps.find(
     (one) =>
@@ -132,7 +150,12 @@ async function openStep(
           who.userId === caller.principal.userId && who.organisationId === caller.principal.orgId,
       ),
   );
-  return step ? { stepId: step.id, stepKey: step.key, rowVersion: step.rowVersion } : null;
+  if (step === undefined) return null;
+  if (step.key === TOC_STEPS.recommend) {
+    const barred = new Set([...recommenders, caller.principal.userId]);
+    if (!(await certifierRemains(tx, deciders, row, barred))) return null;
+  }
+  return { stepId: step.id, stepKey: step.key, rowVersion: step.rowVersion };
 }
 
 export async function tocDetail(

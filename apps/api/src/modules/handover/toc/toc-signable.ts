@@ -2,6 +2,7 @@
 import { canonicalBytes, type IntentCode } from '@pm/signature-core';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
+import { lockProjectGate } from '../../../platform/database/project-gate-lock.js';
 import { TOC_RECORD_TYPE } from '../persistence/toc-schema.js';
 import { outstandingItems } from './toc-populations.js';
 import * as repository from './toc.repository.js';
@@ -17,6 +18,8 @@ export const signableToc: SignableRecordPort = {
     if (stepId === null) return undefined;
     const row = await repository.findToc(tx, recordId, { lock: forUpdate });
     if (row?.reviewInstanceId == null || row.reviewCycle === null) return undefined;
+    // A signature binds the list as it is certified: a change under way is waited for first.
+    if (forUpdate) await lockProjectGate(tx, { ...row, mode: 'exclusive' });
     const open = await outstandingItems(tx);
     const signed = {
       ref: row.ref,

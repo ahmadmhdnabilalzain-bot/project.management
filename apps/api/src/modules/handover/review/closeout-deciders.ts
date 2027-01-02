@@ -1,4 +1,4 @@
-import { decide, type Permission, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal, type RoleId } from '@pm/policy';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { participants, projectMembers, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -10,6 +10,8 @@ export interface DeciderSearch {
   readonly organisationId: string;
   readonly permission: Permission;
   readonly record: { readonly ownerOrgId: string; readonly disciplineCode: string | null };
+  /** Only people who hold one of these roles, where the permission alone is too wide. */
+  readonly roles?: readonly RoleId[];
 }
 
 /** Who of a company could take a step, by the session's own rule (RULINGS §26). */
@@ -19,8 +21,9 @@ export class CloseoutDeciders {
   ) {}
 
   async of(tx: TenantTransaction, search: DeciderSearch): Promise<string[]> {
-    const { tenantId, projectId, organisationId, permission, record } = search;
+    const { tenantId, projectId, organisationId, permission, record, roles } = search;
     const allowed = (principal: Principal) =>
+      (roles === undefined || principal.assignments.some((a) => roles.includes(a.roleId))) &&
       decide({
         principal,
         permission,
