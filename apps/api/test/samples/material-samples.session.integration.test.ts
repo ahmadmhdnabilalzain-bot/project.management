@@ -159,6 +159,10 @@ describe('sending a sample', () => {
       'sample',
     ]);
     expect((await get('engineer', id)).statusCode).toBe(404);
+    const unsaved = await log('engineer', id);
+    expect(unsaved.statusCode, unsaved.body).toBe(422);
+    expect(codeOf(unsaved)).toBe('RECORD_STATE_INVALID');
+    expect(unsaved.json<{ detail: string }>().detail).toMatch(/Save the sample details/);
     expect((await save('engineer', id, fields())).statusCode).toBe(200);
   });
 
@@ -181,6 +185,35 @@ describe('sending a sample', () => {
     expect(refused.statusCode, refused.body).toBe(422);
     expect(codeOf(refused)).toBe('SAMPLE_SUBMITTER_NOT_RESPONSIBLE');
     expect((await read('engineer', wrong.submittalId)).state).toBe('draft');
+  });
+});
+
+describe('a company with a working and a record-only seat', () => {
+  it('answers for itself: nobody enters its samples for it', async () => {
+    const working = await run(
+      `select organisation_id from participants
+        where project_id = $1 and party_type = 'enabling_contractor'`,
+      [IDS.projectA1],
+    );
+    const [{ organisation_id: company }] = working.rows as [{ organisation_id: string }];
+    const seat = await run(
+      `insert into participants
+         (tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, 'supplier', 'active', 'record_only') returning id`,
+      [IDS.tenantA, IDS.projectA1, company],
+    );
+    const [{ id: seatId }] = seat.rows as [{ id: string }];
+    try {
+      const theirs = await started({ responsibleOrganisationId: company });
+      await complete(theirs.submittalId);
+
+      const refused = await command('engineer', theirs.submittalId, 'submit');
+
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(codeOf(refused)).toBe('SAMPLE_SUBMITTER_NOT_RESPONSIBLE');
+    } finally {
+      await run(`update participants set status = 'removed' where id = $1`, [seatId]);
+    }
   });
 });
 
