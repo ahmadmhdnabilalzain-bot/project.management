@@ -1,9 +1,8 @@
-import { addMonths, dayNumber, type IsoDate } from './dates.js';
-import { assertWhole } from './errors.js';
+import { addDays, addMonths, dayNumber, type IsoDate } from './dates.js';
+import { assertWhole, PayrollError } from './errors.js';
 import { fraction, toFils } from './money.js';
 import type { LeaveTier, PayRules } from './rules.js';
 
-const FULL_YEAR_MONTHS = 12;
 const HUNDREDTHS = 100;
 
 // `toFils` is the package's half-up rounding; here it rounds hundredths of a day.
@@ -11,6 +10,7 @@ const HUNDREDTHS = 100;
 /** The paid share of the `dayNumberInYear`-th day of a tiered leave, counted from 1. */
 export function tieredPaidBp(dayNumberInYear: number, tiers: readonly LeaveTier[]): number {
   assertWhole(dayNumberInYear, 'dayNumberInYear');
+  if (dayNumberInYear === 0) throw new PayrollError('dayNumberInYear', 'counts from 1');
   let upTo = 0;
   for (const tier of tiers) {
     upTo += tier.days;
@@ -31,8 +31,9 @@ function completedMonths(start: IsoDate, asOf: IsoDate): number {
 }
 
 /**
- * Annual leave earned from `start` to `asOf`, in hundredths of a day (design §6): nothing for the first
- * months, then days a month until one year, then the yearly days pro rata. Unpaid days do not count.
+ * Annual leave earned from `start` to `asOf`, in hundredths of a day (design §6): nothing for the
+ * first months, then days a month, then the yearly days pro rata. Unpaid days are taken off the
+ * service before the band is chosen (spec 06 R-32).
  */
 export function earnedLeaveHundredths(
   start: IsoDate,
@@ -41,10 +42,13 @@ export function earnedLeaveHundredths(
   rules: PayRules,
 ): number {
   assertWhole(unpaidDays, 'unpaidDays');
-  if (asOf <= addMonths(start, rules.leaveAccrualAfterMonths)) return 0;
-  const months = completedMonths(start, asOf);
-  if (months < FULL_YEAR_MONTHS) return months * rules.monthlyLeaveAccrualDays * HUNDREDTHS;
-  const serviceDays = Math.max(0, dayNumber(asOf) - dayNumber(start) - unpaidDays);
+  const servedUpTo = addDays(asOf, -unpaidDays);
+  if (servedUpTo <= addMonths(start, rules.leaveAccrualAfterMonths)) return 0;
+  const months = completedMonths(start, servedUpTo);
+  if (months < rules.annualLeaveAfterMonths) {
+    return months * rules.monthlyLeaveAccrualDays * HUNDREDTHS;
+  }
+  const serviceDays = dayNumber(servedUpTo) - dayNumber(start);
   const yearDays = rules.gratuity.yearDays;
   return toFils(fraction([serviceDays, rules.annualLeaveDays, HUNDREDTHS], [yearDays]));
 }

@@ -141,25 +141,39 @@ describe('computePayLine', () => {
     expect(part(line, 'unpaid_time')).toEqual({
       code: 'unpaid_time',
       effect: 'reduction',
-      fils: 19_500,
+      fils: 18_871,
       days: 1.5,
     });
     expect(line.status).toBe('ready');
   });
 
-  it('never reduces a salary below nothing', () => {
-    const allUnpaid = datesOfMonth(MONTH).map((date): DayInput => ({
-      date,
-      kind: 'working',
-      leavePaidBp: 0,
-    }));
-    expect(computePayLine(input({ days: allUnpaid }), RULES).grossFils).toBe(0);
+  it('pays the days of a joiner over the days of that month, and the parts add up', () => {
+    const line = computePayLine(input({ startDate: '2026-03-22' }), RULES);
+    // 10 of 31 days of 3,900.00.
+    expect(line.grossFils).toBe(125_806);
+    expect(part(line, 'basic')?.fils).toBe(96_774);
+    expect(part(line, 'allowance_housing')?.fils).toBe(29_032);
   });
 
-  it('pays calendar days out of 30 to a person who joins inside the month', () => {
-    const line = computePayLine(input({ startDate: '2026-03-22' }), RULES);
-    expect(part(line, 'basic')?.fils).toBe(100_000);
-    expect(part(line, 'allowance_housing')?.fils).toBe(30_000);
+  it('refuses a paid share above a whole day', () => {
+    const over = days({ '2026-03-02': { work: OFF, leavePaidBp: 10_001 } });
+    expect(() => computePayLine(input({ days: over }), RULES)).toThrow('PAYROLL_INPUT_INVALID');
+  });
+
+  it('takes the daily wage of the damage limit from the whole month, the rest from the period', () => {
+    const deductions = [
+      { id: 'damage', basis: 'damage', fils: 65_000, hasEvidence: true },
+      { id: 'fine', basis: 'violation_fine', fils: 6291, hasEvidence: true },
+    ] as const;
+    const line = computePayLine(input({ startDate: '2026-03-22', deductions }), RULES);
+    // Five days of 3,900.00 ÷ 30 are 650.00; 5% of the period's 1,258.06 are 62.90.
+    expect(line.blockers).toEqual([
+      {
+        reason: 'deduction',
+        violation: { rule: 'over_basis_limit', basis: 'violation_fine', limitFils: 6290 },
+      },
+      { reason: 'deduction', violation: { rule: 'over_total_limit', limitFils: 62_903 } },
+    ]);
   });
 
   it.each([
@@ -221,5 +235,62 @@ describe('computePayLine', () => {
     ],
   ])('refuses %s', (_name, change) => {
     expect(() => computePayLine(input(change), RULES)).toThrow('PAYROLL_INPUT_INVALID');
+  });
+});
+
+describe.each([
+  ['2027-02', 28],
+  ['2028-02', 29],
+  ['2027-04', 30],
+  ['2027-01', 31],
+])('paid days of %s, a month of %i days', (month, length) => {
+  /** Paid leave on the first `paid` days, unpaid leave on the rest. */
+  const gross = (paid: number): number => {
+    const leave = datesOfMonth(month).map((date, index): DayInput => ({
+      date,
+      kind: 'working',
+      leavePaidBp: index < paid ? 10_000 : 0,
+    }));
+    return computePayLine(input({ month, days: leave }), RULES).grossFils;
+  };
+  const all = Array.from({ length: length + 1 }, (_, paid) => gross(paid));
+
+  it('gives nothing for no paid day and the full wage for every day', () => {
+    expect([all[0], all[length]]).toEqual([0, BASIC + HOUSING]);
+  });
+
+  it('gives more for each further paid day', () => {
+    expect(all.every((fils, paid) => paid === 0 || fils > (all[paid - 1] ?? 0))).toBe(true);
+  });
+
+  it('pays a joiner the same as unpaid days for the same days', () => {
+    const joiner = input({
+      month,
+      startDate: `${month}-02`,
+      days: datesOfMonth(month).map((date): DayInput => ({
+        date,
+        kind: 'working',
+        leavePaidBp: 10_000,
+      })),
+    });
+    expect(computePayLine(joiner, RULES).grossFils).toBe(all[length - 1]);
+  });
+});
+
+describe('a rest day of ten hours', () => {
+  it.each([
+    ['07:00 to 17:00', 7, 17, { rest_day: 15_000, overtime_day: 3125 }],
+    ['14:00 to midnight', 14, 24, { rest_day: 15_000, overtime_night: 3750 }],
+  ])('%s gives one day wage and premium, and overtime (design §4)', (_name, from, to, extras) => {
+    const line = computePayLine(
+      input({
+        days: days({
+          '2026-03-01': { work: worked('2026-03-01', from, to), restDayChoice: 'pay' },
+        }),
+      }),
+      RULES,
+    );
+    const paid = line.parts.filter(({ code }) => /^(rest_day|overtime_)/u.test(code));
+    expect(Object.fromEntries(paid.map(({ code, fils }) => [code, fils]))).toEqual(extras);
   });
 });

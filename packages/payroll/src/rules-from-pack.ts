@@ -88,6 +88,7 @@ function leaveRules(read: Reader) {
     annualLeaveDays: read.number('labour.leave.annual.days_per_year'),
     monthlyLeaveAccrualDays: read.number('labour.leave.annual.days_per_month_partial'),
     leaveAccrualAfterMonths: read.number('labour.leave.annual.partial_after_months'),
+    annualLeaveAfterMonths: read.number('labour.leave.annual.full_after_months'),
     sickTiers: payTiers(read, 'labour.leave.sick.pay_tiers'),
     maternityTiers: payTiers(read, 'labour.leave.maternity.pay_tiers'),
   };

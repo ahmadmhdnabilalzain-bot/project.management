@@ -12,7 +12,7 @@ describe('the federal labour pack', () => {
     expect([FEDERAL_LABOUR_PACK.version, FEDERAL_LABOUR_PACK.content_hash]).toMatchInlineSnapshot(`
       [
         "0.1.0",
-        "sha256:b5600247594b44dcc2a155d53895cd719d118ddf6ca68259c68fad851f3b7ac1",
+        "sha256:f623ec0bf7d723195ee51353d11ff51bd704dc158d5f7ea964b63252abaf212b",
       ]
     `);
   });

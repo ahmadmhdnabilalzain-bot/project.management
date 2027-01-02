@@ -27,6 +27,10 @@ export function dateOfDayNumber(day: number): IsoDate {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+export function addDays(date: IsoDate, days: number): IsoDate {
+  return dateOfDayNumber(dayNumber(date) + days);
+}
+
 /** Minutes of UAE wall-clock time since 1970-01-01, seconds dropped. */
 export function uaeMinute(instant: string): number {
   const ms = Date.parse(instant);

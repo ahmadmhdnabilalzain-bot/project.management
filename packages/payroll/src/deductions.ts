@@ -31,26 +31,38 @@ export type DeductionViolation =
     }
   | { readonly rule: 'over_total_limit'; readonly limitFils: number };
 
-function basisLimit(basis: DeductionBasis, wageFils: number, rules: PayRules): number | undefined {
+export interface DeductionWage {
+  /** Basic plus allowances of the paid days: the percentage limits are of this. */
+  readonly periodFils: number;
+  /** The whole monthly wage: a day's wage comes from this, in a part month too. */
+  readonly monthlyFils: number;
+}
+
+function basisLimit(
+  basis: DeductionBasis,
+  { periodFils, monthlyFils }: DeductionWage,
+  rules: PayRules,
+): number | undefined {
   const { overpaymentBp, violationBp, judgmentBp, damageDays } = rules.deductionLimits;
-  const share = (bp: number): number => toFils(fraction([wageFils, bp], [WHOLE_BP]));
+  const share = (bp: number): number => toFils(fraction([periodFils, bp], [WHOLE_BP]));
   if (basis === 'overpayment') return share(overpaymentBp);
   if (basis === 'violation_fine') return share(violationBp);
   if (basis === 'judgment') return share(judgmentBp);
-  if (basis === 'damage') return toFils(fraction([wageFils, damageDays], [rules.monthDays]));
+  if (basis === 'damage') return toFils(fraction([monthlyFils, damageDays], [rules.monthDays]));
   return undefined;
 }
 
 /**
- * Checks a period's deductions against the wage (basic plus allowances). Nothing is ever cut to
+ * Checks a period's deductions against the wage. Nothing is ever cut to
  * fit: a line with any violation is blocked until a person removes or defers something.
  */
 export function checkDeductions(
   deductions: readonly Deduction[],
-  wageFils: number,
+  wage: DeductionWage,
   rules: PayRules,
 ): DeductionViolation[] {
-  assertWhole(wageFils, 'wageFils');
+  assertWhole(wage.periodFils, 'wage.periodFils');
+  assertWhole(wage.monthlyFils, 'wage.monthlyFils');
   const violations: DeductionViolation[] = [];
   const byBasis = new Map<DeductionBasis, number>();
   let total = 0;
@@ -61,12 +73,12 @@ export function checkDeductions(
     total += fils;
   }
   for (const [basis, fils] of byBasis) {
-    const limitFils = basisLimit(basis, wageFils, rules);
+    const limitFils = basisLimit(basis, wage, rules);
     if (limitFils !== undefined && fils > limitFils) {
       violations.push({ rule: 'over_basis_limit', basis, limitFils });
     }
   }
-  const totalLimit = toFils(fraction([wageFils, rules.deductionLimits.totalBp], [WHOLE_BP]));
+  const totalLimit = toFils(fraction([wage.periodFils, rules.deductionLimits.totalBp], [WHOLE_BP]));
   if (total > totalLimit) violations.push({ rule: 'over_total_limit', limitFils: totalLimit });
   return violations;
 }

@@ -76,6 +76,7 @@ const LEAVE = [
   statutory('labour.leave.annual.days_per_year', count(30, 'days'), 'UR-6, Art. 29'),
   statutory('labour.leave.annual.days_per_month_partial', count(2, 'days'), 'UR-6, Art. 29'),
   statutory('labour.leave.annual.partial_after_months', count(6, 'months'), 'UR-6, Art. 29'),
+  statutory('labour.leave.annual.full_after_months', count(12, 'months'), 'UR-6, Art. 29'),
   statutory(
     'labour.leave.sick.pay_tiers',
     { type: 'parameters', value: { full_pay_days: 15, half_pay_days: 30, rest: 'unpaid' } },

@@ -88,6 +88,16 @@ not these records.
   day earns either a substitute day off or the day's wage plus the premium. HR chooses per day;
   until chosen the line is blocked. Where night and rest-day uplifts meet, the higher single one
   is used and the line is marked for review (spec 06 Q-L2).
+- **Which minutes each uplift covers.** No minute carries two. The day wage and rest-day (or
+  holiday) premium are for the day's normal hours: one of each, however few are worked. Time above
+  the normal hours is overtime at the overtime rate, with no rest-day premium on it, and is paid
+  even when the day is swapped for a day off. With a basic of AED 3,000 and an 8-hour day:
+
+  | Rest day worked | Day wage + premium | Overtime | Total |
+  | --- | --- | --- | --- |
+  | 10 hours, 07:00 to 17:00 | 100 + 50 | 2 h × 12.50 × 1.25 = 31.25 | 181.25 |
+  | 10 hours, 14:00 to midnight | 100 + 50 | 2 h × 12.50 × 1.50 = 37.50 (inside 22:00 to 04:00) | 187.50 |
+
 - The midday break (UR-13) is a safety rule and changes no pay.
 
 ## 5. Money
@@ -100,7 +110,11 @@ not these records.
   R-29 sets the day wage to `basic ÷ 30`. The law's "wage of that day" may mean the wage with
   allowances: **a professional should decide**, and the pack key `labour.restday.day_wage_base`
   (`basic` or `wage`) records the answer.
-- A person who starts or leaves inside a month is paid calendar days out of the month's 30.
+- **Part month and unpaid days:** the monthly wage × paid days ÷ the calendar days of that month
+  (28 to 31). Paid days are the employed days less the unpaid ones; a half-paid day counts half.
+  No paid day gives 0, one more paid day always gives more, and every day paid gives the full wage.
+  This divisor differs from the 30 of the hourly and day rates: **needs professional
+  confirmation**.
 - Multipliers are minimums. A company may pay more per person, never less.
 
 ## 6. Leave and sickness
@@ -108,10 +122,12 @@ not these records.
 | Figure (pack key) | Value | Source | State |
 | --- | --- | --- | --- |
 | `labour.leave.annual.days_per_year` | 30 per year | UR-6, Art. 29 | needs professional review |
-| `labour.leave.annual.days_per_month_partial`, `partial_after_months` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
+| `labour.leave.annual.days_per_month_partial`, `partial_after_months`, `full_after_months` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
 | `labour.leave.sick.pay_tiers` | 15 days full, then 30 half, then 45 unpaid | UR-7, Art. 31 | needs professional review |
 | `labour.leave.maternity.pay_tiers` | 45 days full, then 15 half | UR-8, Art. 30 | needs professional review |
 
+- Unpaid days are taken off the service **before** the band is chosen (R-32): seven months of
+  service with 60 unpaid days is under six months and earns nothing yet.
 - `leave_record`: type, from, to, approval by a second person, medical report for sickness
   (an attachment, S4). Accrual is computed, never stored as a balance that can drift.
 - No paid sick leave in probation. The year in which the 90 days count is the service year;
@@ -146,8 +162,10 @@ period's wage, and all **need professional review**:
 | `labour.deduction.overpayment_recovery_max_bp` | 20% |
 | `labour.deduction.penalty_max_bp` | 5% |
 | `labour.deduction.judgment_debt_max_bp` | 25% (alimony may exceed) |
-| `labour.deduction.damage_max_days_per_month` | 5 days' wage a month |
+| `labour.deduction.damage_max_days_per_month` | 5 days of the full daily wage (monthly ÷ 30), in a part month too |
 | `labour.deduction.total_max_bp` | 50% |
+
+The percentage limits are of the wage of the period, so a part month lowers them.
 
 A line over a limit is **blocked and named**, never cut without a word.
 
@@ -169,6 +187,8 @@ stateDiagram-v2
 - **Second person:** the approver is never the preparer, and never the one who submits the file.
   A company may require three different people. The database refuses the same person, not only
   the screen.
+- **Whoever changed a pay profile or bank account** of a person on the run during its month does
+  not approve it. Slice 6 enforces this in the database, which needs who and when on both records.
 - One open run per company and month. A run freezes its inputs: pay profiles, days, leave,
   deductions and the **rule pack id, version and content hash**.
 - A line is `ready`, `blocked` (with every reason by name and a link) or `left out` (by a person,

@@ -20,6 +20,9 @@ Pure functions: no database, no clock, no rule registry. Money is whole **fils**
 ## Choices to confirm in review
 
 - Each pay part is summed exactly and rounded once, half up.
+- A part month or unpaid days: the wage × paid days ÷ the days of that month. **Needs professional
+  confirmation**; the hourly and day rates divide by 30.
+- The damage limit counts days of the full monthly wage; the percentage limits are of the period's.
 - Overtime uses the day's normal minutes in the hourly rate, so a Ramadan hour is worth more.
 - Gratuity divides service days by 365, so leap days add a little to long service.
 - A blocked line still shows its parts; `netFils` is `null` when a deduction breaks a limit or
