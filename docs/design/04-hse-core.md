@@ -289,6 +289,11 @@ Where this differs from the tables above, this section holds.
   on one a contractor stopped, and then only that side lifts it. Another contractor may stop a
   contractor's permit, and the stopping company or a consultant lifts it. A consultant's stop lapses
   when the permit ends, as every stopped permit expires.
+- **A stop holds back the kind of work.** While a stop of the consultant or the client side stands,
+  no other permit of that type is sent or goes to work in an overlapping place, whoever holds it,
+  and no accepted overlap gets round it (`PTW_STOP_STANDS`, and `ptw_permit_stop_holds` in the
+  database). A renewal of a permit already running is not held back: that permit can be stopped
+  itself. Lifting such a stop is not held back by another one.
 - **Renewal** takes two people and needs no engine step in this slice: the holder's side asks for the
   period (`POST …/renewal-request`, `ptw:edit`), and a person who neither asked nor holds the permit
   approves the same period (`POST …/renew`, `ptw:renew`).

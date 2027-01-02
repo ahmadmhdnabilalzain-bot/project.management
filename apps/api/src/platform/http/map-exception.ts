@@ -161,6 +161,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HSE_PROBLEM_CODES.ptwPrerequisiteUnmet]: 'Permit Prerequisite Unmet',
   [HSE_PROBLEM_CODES.ptwTeamInductionInvalid]: 'Permit Team Not Inducted',
   [HSE_PROBLEM_CODES.ptwConflictAckRequired]: 'Permit Conflict Not Accepted',
+  [HSE_PROBLEM_CODES.ptwStopStands]: 'Work Is Stopped Here',
   [HSE_PROBLEM_CODES.ptwNotPendingChecks]: 'Permit Not Waiting For Issue',
   [HSE_PROBLEM_CODES.ptwValidityExceeded]: 'Permit Validity Too Long',
   [HSE_PROBLEM_CODES.ptwNotRenewalDue]: 'Permit Not Due For Renewal',

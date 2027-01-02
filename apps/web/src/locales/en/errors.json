@@ -234,6 +234,7 @@
     "PTW_PREREQUISITE_UNMET": "Something the permit needs is missing or not in order. See the checks of the permit.",
     "PTW_TEAM_INDUCTION_INVALID": "The induction of the team has not been declared.",
     "PTW_CONFLICT_ACK_REQUIRED": "Other work overlaps in place and time. The issuer has to accept the overlap first.",
+    "PTW_STOP_STANDS": "Work of this kind is stopped at this place. It starts again when the stop is lifted.",
     "PTW_NOT_PENDING_CHECKS": "This permit is not waiting for a check.",
     "PTW_VALIDITY_EXCEEDED": "A permit, and each renewal, lasts at most 24 hours.",
     "PTW_NOT_RENEWAL_DUE": "This permit cannot be renewed now. It is renewed once a day, in its last hours.",

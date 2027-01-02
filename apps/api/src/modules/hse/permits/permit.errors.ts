@@ -52,6 +52,10 @@ export const conflictAckRequired = rule(
   HSE_PROBLEM_CODES.ptwConflictAckRequired,
   'Another permit overlaps this one. Its issuer has to accept that first.',
 );
+export const stopStands = rule(
+  HSE_PROBLEM_CODES.ptwStopStands,
+  'Work of this kind is stopped at this place. It starts again when the stop is lifted.',
+);
 export const notPendingChecks = rule(
   HSE_PROBLEM_CODES.ptwNotPendingChecks,
   'The permit is not waiting for this decision.',

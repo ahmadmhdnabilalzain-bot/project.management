@@ -12,7 +12,12 @@ import { effectiveLimits } from '../limits/domain.js';
 import type { HseLimitRepository } from '../limits/hse-limit.repository.js';
 import { evaluatePermitChecks, type CheckResult } from './domain/checks.js';
 import { isIncompatible, sharesPlace } from './domain/lifecycle.js';
-import { conflictAckRequired, prerequisiteUnmet, teamInductionInvalid } from './permit.errors.js';
+import {
+  conflictAckRequired,
+  prerequisiteUnmet,
+  stopStands,
+  teamInductionInvalid,
+} from './permit.errors.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 
 export type CheckPhase = 'request' | 'issue' | 'authorise' | 'accept' | 'renew' | 'lift';
@@ -73,7 +78,9 @@ export class PermitEvaluation {
     phase: CheckPhase,
     now: Date,
   ): Promise<void> {
-    if (phase !== 'request') await this.repository.lockPlaces(tx, permit.projectId);
+    await this.repository.lockPlaces(tx, permit.projectId);
+    // A renewal puts nothing new to work: the running permit can be stopped itself.
+    if (phase !== 'renew' && (await this.stopHolds(tx, permit, phase, now))) throw stopStands();
     const results = await this.run(tx, permit, phase, now);
     await this.repository.addChecks(
       tx,
@@ -101,6 +108,29 @@ export class PermitEvaluation {
     throw prerequisiteUnmet({
       missing: failed.map((result) => `${result.key}:${result.detail}`).join(','),
     });
+  }
+
+  /**
+   * While a stop of the client side or a consultant stands, no other permit of its type goes to
+   * work in an overlapping place, whoever holds it; no accepted overlap gets round it. Lifting such
+   * a stop is not held back by another one, or two stops could never be lifted.
+   */
+  private async stopHolds(
+    tx: TenantTransaction,
+    permit: StoredPermit,
+    phase: CheckPhase,
+    now: Date,
+  ): Promise<boolean> {
+    const { repository } = this;
+    if (
+      phase === 'lift' &&
+      permit.suspendedOrgId !== null &&
+      (await repository.isOverseersStop(tx, permit.projectId, permit.suspendedOrgId))
+    ) {
+      return false;
+    }
+    const stopped = await repository.stoppedByOverseers(tx, permit, now);
+    return stopped.some((other) => sharesPlace(permit.locationPath, other.locationPath));
   }
 
   private async run(
