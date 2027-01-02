@@ -510,15 +510,27 @@ describe('machines and a section without activity', () => {
     expect([refused.statusCode, added.statusCode], added.body).toEqual([400, 400]);
   });
 
-  it('keeps the machines of a section the report goes without from others', async () => {
+  it('keeps machines and hindrances of a section the report goes without from others', async () => {
     const other = await withWords(await draft(12));
     const ownPath = `dsr-sections/${sectionOf(other).id}/equipment-lines`;
     dsr(await w.call('sectionWriter', 'POST', ownPath, CRANE));
+    const held = {
+      category: 'access',
+      description: 'Hoist closed.',
+      startAt: new Date().toISOString(),
+      causeClass: 'main_contractor',
+    };
+    const heldPath = `dsr-sections/${sectionOf(other).id}/hindrances`;
+    dsr(await w.call('sectionWriter', 'POST', heldPath, held));
 
     const marked = dsr(await mark(other.id));
 
-    expect(sectionOf(marked).equipmentLines).toEqual([]);
-    expect(sectionOf(await read('sectionWriter', other.id)).equipmentLines).toHaveLength(1);
+    const own = sectionOf(await read('sectionWriter', other.id));
+    const others = [sectionOf(marked), sectionOf(await read('engineer', other.id))];
+    for (const seen of others) {
+      expect([seen.equipmentLines, seen.hindrances]).toEqual([[], []]);
+    }
+    expect([own.equipmentLines.length, own.hindrances.length]).toEqual([1, 1]);
   });
 });
 

@@ -7,6 +7,7 @@ import { defineRoute } from '../routes.js';
 import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import { dsrAmendmentSchema } from './report-amendments.js';
+import { dsrHindranceSchema } from './report-hindrances.js';
 import {
   DSR_EQUIPMENT_STATUSES,
   DSR_MANPOWER_SOURCES,
@@ -93,6 +94,7 @@ export const dsrSectionSchema = z.object({
   rowVersion: z.number().int(),
   workLines: z.array(dsrWorkLineSchema),
   equipmentLines: z.array(dsrEquipmentLineSchema),
+  hindrances: z.array(dsrHindranceSchema),
   evidence: z.array(dsrEvidenceSchema),
 });
 
@@ -477,6 +479,33 @@ export const removeDsrEquipmentLineRoute = defineRoute({
   responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
+export const addDsrHindranceRoute = defineRoute({
+  operationId: 'addDailyReportHindrance',
+  method: 'post',
+  path: `${SECTIONS}/hindrances`,
+  summary: "Add a hindrance to one's own open section; the same clientId adds it once",
+  tags,
+  responses: { 200: report('It was there.'), 201: report('It is added.') },
+});
+
+export const updateDsrHindranceRoute = defineRoute({
+  operationId: 'updateDailyReportHindrance',
+  method: 'put',
+  path: `${SECTIONS}/hindrances/{hindranceId}`,
+  summary: 'Rewrite a hindrance (If-Match of the hindrance)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const removeDsrHindranceRoute = defineRoute({
+  operationId: 'removeDailyReportHindrance',
+  method: 'delete',
+  path: `${SECTIONS}/hindrances/{hindranceId}`,
+  summary: 'Remove a hindrance from an open section (If-Match of the hindrance)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
 export const addDsrEvidenceRoute = defineRoute({
   operationId: 'addDailyReportEvidence',
   method: 'post',
@@ -513,6 +542,9 @@ export const DSR_ROUTES = [
   addDsrEquipmentLineRoute,
   updateDsrEquipmentLineRoute,
   removeDsrEquipmentLineRoute,
+  addDsrHindranceRoute,
+  updateDsrHindranceRoute,
+  removeDsrHindranceRoute,
   addDsrEvidenceRoute,
   submitDsrRoute,
 ] as const;

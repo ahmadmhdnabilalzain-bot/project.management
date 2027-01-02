@@ -93,19 +93,40 @@ export class ReportCommandBase {
     });
   }
 
-  /** A line with no trade and no place of its own: judged by its report's place and its author. */
+  /** An entry with no trade: judged by its place, else its report's, and by its author. */
   protected mayOnEntry(
     principal: Principal,
     projectId: string,
-    { locationPath }: ListedReport,
-    { ownerOrgId, createdBy }: { ownerOrgId: string; createdBy: string | null },
+    report: ListedReport,
+    entry: { ownerOrgId: string; createdBy: string | null; locationPath?: string | undefined },
   ): boolean {
+    const { ownerOrgId, createdBy } = entry;
+    const locationPath = entry.locationPath ?? report.locationPath;
     return mayOnReport(principal, 'dsr:edit', projectId, {
       ownerOrgId,
       // A line whose author is gone is nobody's own.
       createdBy: createdBy ?? '',
       ...(locationPath === null ? {} : { locationPath }),
     });
+  }
+
+  /**
+   * An entry that may name a place of its own. One whose place cannot be found is refused: the
+   * report's place is wider, and stands only for an entry that names none.
+   */
+  protected mayOnPlacedEntry(
+    principal: Principal,
+    projectId: string,
+    report: ListedReport,
+    entry: { ownerOrgId: string; createdBy: string | null; locationId: string | null },
+    paths: ReadonlyMap<string, string>,
+  ): boolean {
+    if (entry.locationId === null) return this.mayOnEntry(principal, projectId, report, entry);
+    const locationPath = paths.get(entry.locationId);
+    return (
+      locationPath !== undefined &&
+      this.mayOnEntry(principal, projectId, report, { ...entry, locationPath })
+    );
   }
 
   /** Locks the report and refuses unless the caller may write to it and it is still open. */

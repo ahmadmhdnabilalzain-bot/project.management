@@ -181,3 +181,65 @@ describe('the counter-signature of a report of one place', () => {
     expect(dsr(await manager('GET', path())).status).toBe('countersigned');
   });
 });
+
+describe('a hindrance whose place was removed from the project', () => {
+  it('is rewritten by nobody, and not judged by the wider place of its report', async () => {
+    const report = dsr(await open(L1));
+    const path = `dsr-sections/${report.sections[0]?.id ?? ''}/hindrances`;
+    const gone = dsr(
+      await manager('POST', path, {
+        category: 'access',
+        description: 'Stair closed.',
+        startAt: new Date().toISOString(),
+        causeClass: 'unknown',
+        locationId: OTHER_L1,
+      }),
+    ).sections[0]?.hindrances.find((one) => one.locationId === OTHER_L1);
+    await w.fixture.adminPool.query(`update location_nodes set deleted_at = now() where id = $1`, [
+      OTHER_L1,
+    ]);
+
+    const removed = await manager('DELETE', `${path}/${gone?.id ?? ''}`, undefined, 1);
+
+    expect(removed.statusCode, removed.body).toBe(403);
+  });
+});
+
+describe('a hindrance of a report of one place, and an engineer limited to its zone', () => {
+  const heldUp = (locationId: string | null) => ({
+    category: 'access',
+    description: 'Gate closed.',
+    startAt: new Date().toISOString(),
+    causeClass: 'unknown',
+    locationId,
+  });
+
+  it('records one there, and neither records nor removes one in another zone', async () => {
+    const limited = await w.join('manager', 'site_engineer', [LOCATION]);
+    const report = dsr(await open(L1));
+    const path = `dsr-sections/${report.sections[0]?.id ?? ''}/hindrances`;
+    const elsewhere = dsr(await manager('POST', path, heldUp(OTHER)));
+    const there = elsewhere.sections[0]?.hindrances.find((one) => one.locationId === OTHER);
+    const theirs = dsr(await limited('POST', path, heldUp(L1))).sections[0]?.hindrances.find(
+      (one) => one.locationId === L1,
+    );
+
+    const status = async (...request: Parameters<Caller>) => (await limited(...request)).statusCode;
+
+    expect({
+      ofThePlace: await status('POST', path, heldUp(null)),
+      inThePlace: await status('POST', path, heldUp(L1)),
+      outside: await status('POST', path, heldUp(OTHER)),
+      removed: await status('DELETE', `${path}/${there?.id ?? ''}`, undefined, 1),
+      movedIn: await status('PUT', `${path}/${there?.id ?? ''}`, heldUp(L1), 1),
+      movedOut: await status('PUT', `${path}/${theirs?.id ?? ''}`, heldUp(OTHER), 1),
+    }).toEqual({
+      ofThePlace: 201,
+      inThePlace: 201,
+      outside: 403,
+      removed: 403,
+      movedIn: 403,
+      movedOut: 403,
+    });
+  });
+});

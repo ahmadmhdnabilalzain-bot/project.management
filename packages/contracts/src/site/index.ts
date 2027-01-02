@@ -6,6 +6,7 @@ export * from './minutes-values.js';
 export * from './minutes.js';
 export * from './my-meetings.js';
 export * from './report-amendments.js';
+export * from './report-hindrances.js';
 export * from './report-values.js';
 export * from './reports.js';
 export * from './settings.js';

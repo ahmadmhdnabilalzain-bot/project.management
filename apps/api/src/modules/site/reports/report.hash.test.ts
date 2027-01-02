@@ -12,6 +12,7 @@ const machineFamily = (status: string, equipment: object): ReportFamily =>
     sections: [],
     workLines: [],
     equipmentLines: [equipment],
+    hindrances: [],
     evidence: [],
     manpower: [],
   }) as unknown as ReportFamily;
@@ -22,6 +23,12 @@ const machineHash = (status: string, equipment: object = machine) =>
 describe('the hash of a locked report', () => {
   it('does not move with the workflow state of the report', () => {
     expect(machineHash('locked')).toBe(machineHash('countersigned'));
+  });
+
+  it('holds what held the work up', () => {
+    const held = { ...machineFamily('locked', machine), hindrances: [{ id: 'h', hoursLost: 2 }] };
+
+    expect(reportHash(held as unknown as ReportFamily, new Map())).not.toBe(machineHash('locked'));
   });
 
   it('holds the state of a machine, which is what was seen on site', () => {
@@ -49,6 +56,7 @@ const hash = (held: object, workLines: readonly object[] = [], summary?: string)
       sections: [summary === undefined ? held : { ...held, summaryText: summary }],
       workLines,
       equipmentLines: [],
+      hindrances: [],
       evidence: [],
       manpower: [],
     } as unknown as ReportFamily,
@@ -62,6 +70,26 @@ describe('the hash of a report that went without a company', () => {
 
   it('does not cover what that company wrote', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
+  });
+
+  it.each(['evidence', 'equipmentLines', 'hindrances'])('does not cover its %s', (family) => {
+    const holding = (rows: readonly object[]) =>
+      reportHash(
+        {
+          report: { id: 'r' },
+          weather: null,
+          sections: [without],
+          workLines: [],
+          equipmentLines: [],
+          hindrances: [],
+          evidence: [],
+          manpower: [],
+          [family]: rows,
+        } as unknown as ReportFamily,
+        new Map(),
+      );
+
+    expect(holding([{ id: 'x', sectionId: 's' }])).toBe(holding([]));
   });
 
   it('covers that the company is missing and why', () => {

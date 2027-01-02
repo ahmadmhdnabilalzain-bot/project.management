@@ -24,6 +24,7 @@ import {
   dsrWeatherSummaries,
   dsrWorkLines,
   dsrEquipmentLines,
+  dsrHindrances,
   locationNodes,
   participants,
   projects,
@@ -36,6 +37,7 @@ export type ReportRow = typeof dailySiteReports.$inferSelect;
 export type SectionRow = typeof dsrSections.$inferSelect;
 export type WorkLineRow = typeof dsrWorkLines.$inferSelect;
 export type EquipmentLineRow = typeof dsrEquipmentLines.$inferSelect;
+export type HindranceRow = typeof dsrHindrances.$inferSelect;
 export type EvidenceRow = typeof dsrEvidence.$inferSelect;
 export type WeatherSummaryRow = typeof dsrWeatherSummaries.$inferSelect;
 export type ManpowerRow = typeof dsrManpowerLines.$inferSelect;
@@ -55,6 +57,7 @@ export interface ReportFamily extends ListedReport {
   readonly sections: readonly SectionRow[];
   readonly workLines: readonly WorkLineRow[];
   readonly equipmentLines: readonly EquipmentLineRow[];
+  readonly hindrances: readonly HindranceRow[];
   readonly evidence: readonly EvidenceRow[];
   readonly manpower: readonly ManpowerRow[];
   readonly amendments: readonly AmendmentRow[];
@@ -255,6 +258,11 @@ export class ReportRepository {
         and(sql`${dsrEquipmentLines.sectionId} ${ofReport}`, isNull(dsrEquipmentLines.deletedAt)),
       )
       .orderBy(asc(dsrEquipmentLines.createdAt), asc(dsrEquipmentLines.id));
+    const hindrances = await tx
+      .select()
+      .from(dsrHindrances)
+      .where(and(sql`${dsrHindrances.sectionId} ${ofReport}`, isNull(dsrHindrances.deletedAt)))
+      .orderBy(asc(dsrHindrances.startAt), asc(dsrHindrances.id));
     const evidence = await tx
       .select()
       .from(dsrEvidence)
@@ -272,7 +280,15 @@ export class ReportRepository {
       .from(dsrAmendments)
       .where(eq(dsrAmendments.reportId, id))
       .orderBy(asc(dsrAmendments.number));
-    const parts = { sections, workLines, equipmentLines, evidence, manpower, amendments };
+    const parts = {
+      sections,
+      workLines,
+      equipmentLines,
+      hindrances,
+      evidence,
+      manpower,
+      amendments,
+    };
     return { ...found, weather: weather ?? null, ...parts };
   }
 
@@ -486,6 +502,36 @@ export class ReportRepository {
       .update(dsrEquipmentLines)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(dsrEquipmentLines.id, lineId));
+  }
+
+  async insertHindrance(
+    tx: TenantTransaction,
+    values: typeof dsrHindrances.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(dsrHindrances).values(values);
+  }
+
+  async hindranceByClientId(
+    tx: TenantTransaction,
+    sectionId: string,
+    clientId: string,
+  ): Promise<HindranceRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(dsrHindrances)
+      .where(and(eq(dsrHindrances.sectionId, sectionId), eq(dsrHindrances.clientId, clientId)));
+    return row;
+  }
+
+  async updateHindrance(
+    tx: TenantTransaction,
+    hindranceId: string,
+    values: Partial<typeof dsrHindrances.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(dsrHindrances)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dsrHindrances.id, hindranceId));
   }
 
   /** `false`: the file was named already. */

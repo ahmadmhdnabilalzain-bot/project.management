@@ -37,6 +37,7 @@ interface Ids {
   readonly theirs: string;
   readonly line: string;
   readonly machine: string;
+  readonly hindrance: string;
 }
 
 const LINE = {
@@ -47,6 +48,13 @@ const LINE = {
 };
 
 const MACHINE = { plantCategory: 'excavator', quantity: 1, status: 'working', hoursWorking: 8 };
+
+const HINDRANCE = {
+  category: 'access',
+  description: 'Hoist closed.',
+  startAt: new Date().toISOString(),
+  causeClass: 'main_contractor',
+};
 
 /** Every route but `ensure`, on the compiler's report and section. */
 const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, object?]>> = {
@@ -85,6 +93,16 @@ const ROUTES: Readonly<Record<string, (ids: Ids) => readonly [Method, string, ob
     'DELETE',
     `dsr-sections/${own}/equipment-lines/${machine}`,
   ],
+  addHindrance: ({ own }) => ['POST', `dsr-sections/${own}/hindrances`, HINDRANCE],
+  updateHindrance: ({ own, hindrance }) => [
+    'PUT',
+    `dsr-sections/${own}/hindrances/${hindrance}`,
+    HINDRANCE,
+  ],
+  removeHindrance: ({ own, hindrance }) => [
+    'DELETE',
+    `dsr-sections/${own}/hindrances/${hindrance}`,
+  ],
   addEvidence: ({ own }) => [
     'POST',
     `dsr-sections/${own}/evidence`,
@@ -121,6 +139,9 @@ const DRAFT: Readonly<Record<string, Expected>> = {
   addEquipment: row(403, 404, 403, 403, 404),
   updateEquipment: row(403, 404, 403, 403, 404),
   removeEquipment: row(403, 404, 403, 403, 404),
+  addHindrance: row(403, 404, 403, 403, 404),
+  updateHindrance: row(403, 404, 403, 403, 404),
+  removeHindrance: row(403, 404, 403, 403, 404),
   addEvidence: row(403, 404, 403, 403, 404),
 };
 
@@ -143,6 +164,9 @@ const SENT: Readonly<Record<string, Expected>> = {
   addEquipment: row(403, 403, 403, 403, 404),
   updateEquipment: row(403, 403, 403, 403, 404),
   removeEquipment: row(403, 403, 403, 403, 404),
+  addHindrance: row(403, 403, 403, 403, 404),
+  updateHindrance: row(403, 403, 403, 403, 404),
+  removeHindrance: row(403, 403, 403, 403, 404),
   addEvidence: row(403, 403, 403, 403, 404),
 };
 
@@ -156,13 +180,16 @@ const ids = (): Ids => {
   const theirs = report.sections.find((section) => !section.isCompilerSection);
   const line = own?.workLines[0];
   const machine = own?.equipmentLines[0];
-  if (!own || !theirs || !line || !machine) throw new Error('The report is not seeded.');
+  const hindrance = own?.hindrances[0];
+  if (!own || !theirs || !line || !machine || !hindrance)
+    throw new Error('The report is not seeded.');
   return {
     report: report.id,
     own: own.id,
     theirs: theirs.id,
     line: line.id,
     machine: machine.id,
+    hindrance: hindrance.id,
   };
 };
 
@@ -172,6 +199,7 @@ const nowhere = (): Ids => ({
   theirs: randomUUID(),
   line: randomUUID(),
   machine: randomUUID(),
+  hindrance: randomUUID(),
 });
 
 const ask = async (who: Party, route: string, on: Ids) => {
@@ -241,6 +269,7 @@ beforeAll(async () => {
   const own = opened.sections[0]?.id ?? '';
   dsr(await w.call('engineer', 'POST', `dsr-sections/${own}/work-lines`, LINE));
   dsr(await w.call('engineer', 'POST', `dsr-sections/${own}/equipment-lines`, MACHINE));
+  dsr(await w.call('engineer', 'POST', `dsr-sections/${own}/hindrances`, HINDRANCE));
   const withSection = dsr(
     await w.call('engineer', 'POST', `daily-reports/${opened.id}/sections`, {
       organisationId: w.members.sectionWriter.organisationId,
@@ -249,6 +278,7 @@ beforeAll(async () => {
   const theirs = withSection.sections.find((section) => !section.isCompilerSection)?.id ?? '';
   dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${theirs}/work-lines`, LINE));
   dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${theirs}/equipment-lines`, MACHINE));
+  dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${theirs}/hindrances`, HINDRANCE));
   report = dsr(await w.call('engineer', 'GET', `daily-reports/${opened.id}`));
 });
 
@@ -270,6 +300,17 @@ describe('a draft report, through real sessions', () => {
     const path = `dsr-sections/${own}/equipment-lines/${other?.id ?? ''}`;
 
     const rewritten = await w.call('engineer', 'PUT', path, MACHINE, 1);
+    const removed = await w.call('engineer', 'DELETE', path, undefined, 1);
+
+    expect([rewritten.statusCode, removed.statusCode]).toEqual([404, 404]);
+  });
+
+  it("finds no hindrance of another company's section under one's own", async () => {
+    const { own, theirs } = ids();
+    const other = report.sections.find((one) => one.id === theirs)?.hindrances[0];
+    const path = `dsr-sections/${own}/hindrances/${other?.id ?? ''}`;
+
+    const rewritten = await w.call('engineer', 'PUT', path, HINDRANCE, 1);
     const removed = await w.call('engineer', 'DELETE', path, undefined, 1);
 
     expect([rewritten.statusCode, removed.statusCode]).toEqual([404, 404]);

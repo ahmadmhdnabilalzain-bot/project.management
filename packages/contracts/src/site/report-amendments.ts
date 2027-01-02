@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
+import { hindranceValues } from './report-hindrances.js';
 import {
   DSR_EQUIPMENT_STATUSES,
   DSR_SITE_STATUSES,
@@ -65,13 +66,30 @@ export const amendDsrRequestSchema = z
         error: 'Name each line once.',
       })
       .optional(),
+    hindrances: z
+      .array(
+        z
+          .strictObject({
+            hindranceId: z.uuid(),
+            ...z.strictObject(hindranceValues).partial().shape,
+          })
+          .refine(({ hindranceId: _one, ...fields }) => some(fields), {
+            error: 'Correct something.',
+          }),
+      )
+      .max(200)
+      .refine((given) => new Set(given.map((one) => one.hindranceId)).size === given.length, {
+        error: 'Name each hindrance once.',
+      })
+      .optional(),
   })
   .refine(
-    ({ header, section, workLines, equipmentLines }) =>
+    ({ header, section, workLines, equipmentLines, hindrances }) =>
       some(header ?? {}) ||
       section !== undefined ||
       (workLines?.length ?? 0) > 0 ||
-      (equipmentLines?.length ?? 0) > 0,
+      (equipmentLines?.length ?? 0) > 0 ||
+      (hindrances?.length ?? 0) > 0,
     { error: 'Correct something.' },
   );
 export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
@@ -79,7 +97,7 @@ export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
 const amendedValue = z.union([z.string(), z.number(), z.null()]);
 
 export const dsrAmendmentChangeSchema = z.object({
-  target: z.enum(['report', 'section', 'work_line', 'equipment_line']),
+  target: z.enum(['report', 'section', 'work_line', 'equipment_line', 'hindrance']),
   id: z.uuid(),
   field: z.string(),
   before: amendedValue,

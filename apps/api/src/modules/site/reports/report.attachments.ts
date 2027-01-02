@@ -9,7 +9,8 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import { reportDimensions } from './report.access.js';
-import { DSR_SECTION_RECORD_TYPE, isOpen, isOpenSection } from './report-section.service.js';
+import { isOpen, isOpenSection } from './report-section.base.js';
+import { DSR_SECTION_RECORD_TYPE } from './report-section.service.js';
 import type { ReportRepository } from './report.repository.js';
 
 export function reportSectionAttachments(

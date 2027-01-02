@@ -1,8 +1,9 @@
 import type { AmendDsrRequest, DsrAmendmentChange } from '@pm/contracts';
-import { HOURS_OVER_DAY, isWithinDay, scanForMoney } from '@pm/contracts';
+import { HOURS_OVER_DAY, hindranceFault, isWithinDay, scanForMoney } from '@pm/contracts';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type {
   EquipmentLineRow,
+  HindranceRow,
   ReportFamily,
   SectionRow,
   WorkLineRow,
@@ -104,6 +105,42 @@ function equipmentChanges(
   return changes;
 }
 
+/** A time as the record writes it, so that the same instant written another way is no change. */
+const asRead = (time: string | undefined) =>
+  time === undefined ? undefined : new Date(time).toISOString();
+
+function hindranceChanges(
+  family: ReportFamily,
+  row: HindranceRow,
+  { hindranceId: _one, ...given }: NonNullable<AmendDsrRequest['hindrances']>[number],
+) {
+  // Compared and recorded as the text a reader sees.
+  const record = {
+    ...row,
+    startAt: row.startAt.toISOString(),
+    endAt: row.endAt?.toISOString() ?? null,
+  };
+  const changes = differing(family, 'hindrance', record, {
+    ...given,
+    startAt: asRead(given.startAt),
+    // `null` takes the end away.
+    endAt: given.endAt === null ? null : asRead(given.endAt),
+  });
+  const now = standing(family, 'hindrance', record, changes);
+  const fault = hindranceFault({
+    category: String(now('category')),
+    causeClass: String(now('causeClass')),
+    neutralCause: now('neutralCause') as string | null,
+    causeAuthorityKind: now('causeAuthorityKind') as string | null,
+    weatherEvent: now('weatherEvent') as string | null,
+    hoursLost: now('hoursLost') as number | null,
+    startAt: String(now('startAt')),
+    endAt: now('endAt') as string | null,
+  });
+  if (fault !== null) refuse(`body.hindrances.${fault.field}`, fault.message);
+  return changes;
+}
+
 /** The line of this section the amendment names. */
 function lineOf<L extends { id: string; sectionId: string }>(
   lines: readonly L[],
@@ -122,7 +159,7 @@ function lineOf<L extends { id: string; sectionId: string }>(
 export function amendmentChanges(
   family: ReportFamily,
   section: SectionRow,
-  { header, section: ofSection, workLines = [], equipmentLines = [] }: AmendDsrRequest,
+  { header, section: ofSection, workLines = [], equipmentLines = [], ...rest }: AmendDsrRequest,
 ): DsrAmendmentChange[] {
   const changes = [
     ...(header === undefined ? [] : headerChanges(family, header)),
@@ -132,6 +169,9 @@ export function amendmentChanges(
     ),
     ...equipmentLines.flatMap((given) =>
       equipmentChanges(family, lineOf(family.equipmentLines, section, given.lineId), given),
+    ),
+    ...(rest.hindrances ?? []).flatMap((given) =>
+      hindranceChanges(family, lineOf(family.hindrances, section, given.hindranceId), given),
     ),
   ];
   if (changes.length === 0) refuse('body', 'nothing differs from what stands');

@@ -27,6 +27,28 @@ const machine = (quantity: number) => ({
   status: 'working',
 });
 
+const hindrance = (description: string, locationId: string | null = null) => ({
+  category: 'access',
+  description,
+  startAt: new Date().toISOString(),
+  causeClass: 'unknown',
+  locationId,
+});
+
+const heldUp = async (description: string) => {
+  const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+  const found = sent.sections[0]?.hindrances.find((one) => one.description === description);
+  if (found === undefined) throw new Error(`No hindrance ${description}.`);
+  return found;
+};
+
+const onHindrance = async (who: Caller, method: 'PUT' | 'DELETE', description: string) => {
+  const target = await heldUp(description);
+  const body = method === 'PUT' ? hindrance(description, target.locationId) : undefined;
+  const path = `dsr-sections/${own}/hindrances/${target.id}`;
+  return (await who(method, path, body, target.rowVersion)).statusCode;
+};
+
 let w: SessionWorld;
 /** Limited to their own records; opens the report of the day. */
 let foreman: Caller;
@@ -78,6 +100,8 @@ beforeAll(async () => {
   dsr(await manager('POST', `dsr-sections/${own}/work-lines`, line('Written by another.')));
   dsr(await foreman('POST', `dsr-sections/${own}/equipment-lines`, machine(1)));
   dsr(await manager('POST', `dsr-sections/${own}/equipment-lines`, machine(2)));
+  dsr(await foreman('POST', `dsr-sections/${own}/hindrances`, hindrance('Foreman held up.')));
+  dsr(await manager('POST', `dsr-sections/${own}/hindrances`, hindrance('Manager held up.')));
 }, 300_000);
 
 afterAll(async () => {
@@ -107,6 +131,12 @@ describe('a person limited to their own records', () => {
     expect(await onEquipment('PUT', 2)).toBe(403);
     expect(await onEquipment('DELETE', 2)).toBe(403);
     expect(await onEquipment('PUT', 1)).toBe(200);
+  });
+
+  it('changes and removes no hindrance another person wrote, and their own', async () => {
+    expect(await onHindrance(foreman, 'PUT', 'Manager held up.')).toBe(403);
+    expect(await onHindrance(foreman, 'DELETE', 'Manager held up.')).toBe(403);
+    expect(await onHindrance(foreman, 'PUT', 'Foreman held up.')).toBe(200);
   });
 
   it('changes their own line', async () => {
@@ -198,5 +228,20 @@ describe('a person limited to their own records, once the report is locked', () 
 
     expect(await correct(2)).toBe(403);
     expect(await correct(1)).toBe(201);
+  });
+
+  it('corrects their own hindrance and none another person wrote', async () => {
+    const correct = async (description: string) => {
+      const hindranceId = (await heldUp(description)).id;
+      const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+        sectionId: own,
+        reason: 'Wrong',
+        hindrances: [{ hindranceId, crewIdleCount: 3 }],
+      });
+      return response.statusCode;
+    };
+
+    expect(await correct('Manager held up.')).toBe(403);
+    expect(await correct('Foreman held up.')).toBe(201);
   });
 });
