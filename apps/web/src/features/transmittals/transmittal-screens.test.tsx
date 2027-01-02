@@ -56,10 +56,10 @@ describe('the register of transmittals', () => {
     expect(screen.queryByRole('link', { name: 'Distribution lists' })).not.toBeInTheDocument();
   });
 
-  it('sends_files_to_named_companies_and_to_a_list', async () => {
+  it('sends_files_to_named_companies', async () => {
     const { sent } = await open(REGISTER);
     await userEvent.click(await screen.findByRole('button', { name: 'Send files' }));
-    let dialog = screen.getByRole('dialog', { name: 'Send files' });
+    const dialog = screen.getByRole('dialog', { name: 'Send files' });
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
     expect(sent(sendTransmittalRoute)).toEqual([]);
@@ -77,11 +77,13 @@ describe('the register of transmittals', () => {
       recipients: [{ kind: 'to' }],
       items: [{}],
     });
+  });
 
-    // The record opens; back on the register, a list stands for the companies.
-    await userEvent.click(await screen.findByRole('link', { name: 'Transmittals' }));
+  // Apart from the test above: both journeys in one came too close to the time limit.
+  it('sends_files_to_a_distribution_list', async () => {
+    const { sent } = await open(REGISTER);
     await userEvent.click(await screen.findByRole('button', { name: 'Send files' }));
-    dialog = screen.getByRole('dialog', { name: 'Send files' });
+    const dialog = screen.getByRole('dialog', { name: 'Send files' });
     await within(dialog).findByRole('option', { name: LIST.name });
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Distribution list/), LIST.name);
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: /SUB-MT1-0004/ }));
