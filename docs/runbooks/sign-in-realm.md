@@ -1,11 +1,12 @@
 # The sign-in realm: no offline token for Keycloak's own clients
 
-Keycloak gives every realm the clients `admin-cli`, `account` and `account-console`. Each may ask
+Keycloak gives every realm the clients `admin-cli`, `account`, `account-console` and
+`security-admin-console` (the admin console). Each may ask
 for `offline_access`: a sign-in that lasts for weeks and that signing out does not end.
 `admin-cli` gives one for an email address and a password alone. Only the product's own apps may
 have such a sign-in.
 
-The realm files of this repository are imported with those three closed. A realm that was made
+The realm files of this repository are imported with those four closed. A realm that was made
 any other way, or before this change, must be checked, and so must the `master` realm.
 
 ## Check, then close
@@ -19,11 +20,11 @@ python3 scripts/keycloak_offline_access.py --url https://id.client.example --rea
 
 | Exit status | Meaning |
 | --- | --- |
-| 0 | All three are closed in every realm named |
+| 0 | All four are closed in every realm named |
 | 1 | At least one may ask for an offline token; each is listed |
 | 2 | The check could not be made: conclude nothing |
 
-To close them, run the same command with `--apply`. It removes the scope from the three clients
+To close them, run the same command with `--apply`. It removes the scope from the four clients
 and nothing else, and checks again. Running it twice does no harm. A token that `admin-cli` was
 given before can no longer be renewed.
 

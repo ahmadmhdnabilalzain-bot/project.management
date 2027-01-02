@@ -16,7 +16,15 @@ export const REALM_FILES = [
   return { path, realm: (JSON.parse(text) as { realm: string }).realm, text };
 });
 
-export const BUILT_IN_CLIENTS = ['admin-cli', 'account', 'account-console'] as const;
+export const BUILT_IN_CLIENTS = [
+  'admin-cli',
+  'account',
+  'account-console',
+  'security-admin-console',
+] as const;
+
+/** Those a browser signs in to: they give no token for a password alone. */
+export const BROWSER_CLIENTS = ['account', 'account-console', 'security-admin-console'] as const;
 
 const SCRIPT = fileURLToPath(new URL('scripts/keycloak_offline_access.py', root));
 const PORT = 8080;
@@ -182,7 +190,10 @@ export async function startRealmKeycloak(): Promise<RealmKeycloak> {
       const query = new URLSearchParams({
         client_id: clientId,
         response_type: 'code',
-        redirect_uri: `${base}/realms/${realm}/account/`,
+        redirect_uri:
+          clientId === 'security-admin-console'
+            ? `${base}/admin/${realm}/console/`
+            : `${base}/realms/${realm}/account/`,
         scope,
         state: 'probe',
         code_challenge: randomBytes(PKCE_BYTES).toString('base64url'),

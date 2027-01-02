@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  BROWSER_CLIENTS,
   BUILT_IN_CLIENTS,
   REALM_FILES,
   type RealmKeycloak,
@@ -10,7 +11,7 @@ import {
 const START_MS = 240_000;
 
 /**
- * `admin-cli`, `account` and `account-console` are Keycloak's own: a realm gets them unasked, and
+ * `admin-cli`, `account`, `account-console` and `security-admin-console` are Keycloak's own: a realm gets them unasked, and
  * each may ask for an offline token. The realm files close that, and
  * `scripts/keycloak_offline_access.py` closes it in a realm that exists already.
  */
@@ -43,7 +44,7 @@ describe('offline tokens of the built-in clients, against a real Keycloak', () =
       expect(answer).toMatchObject({ scope: expect.stringContaining('openid') as string });
     });
 
-    it.each(['account', 'account-console'])(
+    it.each(BROWSER_CLIENTS)(
       'refuses %s the scope at the authorization address, and only the scope',
       async (client) => {
         const asked = await provider().authorizationAnswer(realm, client, 'openid offline_access');
@@ -87,11 +88,11 @@ describe('offline tokens of the built-in clients, against a real Keycloak', () =
       const after = await provider().passwordGrant('existing', 'openid offline_access');
       expect(after).toEqual({ error: 'invalid_scope' });
       const answers = await Promise.all(
-        ['account', 'account-console'].map((client) =>
+        BROWSER_CLIENTS.map((client) =>
           provider().authorizationAnswer('existing', client, 'openid offline_access'),
         ),
       );
-      expect(answers).toEqual(['invalid_scope', 'invalid_scope']);
+      expect(answers).toEqual(BROWSER_CLIENTS.map(() => 'invalid_scope'));
     });
 
     it('ends an offline token that admin-cli was given before', async () => {

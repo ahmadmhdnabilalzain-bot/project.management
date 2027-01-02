@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """No offline token for Keycloak's own clients of a realm.
 
-Keycloak gives every realm the clients `admin-cli`, `account` and `account-console`, each of which
-may ask for `offline_access`: a sign-in that lasts for weeks and outlives a sign-out. Only the
+Keycloak gives every realm the clients `admin-cli`, `account`, `account-console` and
+`security-admin-console`, each of which may ask for `offline_access`: a sign-in that lasts for weeks and outlives a sign-out. Only the
 product's own apps may have one. The realm files of the repository are imported without it; this
 script checks a realm that exists already, and closes it with `--apply`.
 
@@ -26,7 +26,7 @@ import urllib.request
 from collections.abc import Sequence
 from typing import Any
 
-CLIENTS = ("admin-cli", "account", "account-console")
+CLIENTS = ("admin-cli", "account", "account-console", "security-admin-console")
 SCOPE = "offline_access"
 LISTS = ("default-client-scopes", "optional-client-scopes")
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -46,11 +46,27 @@ def require_safe_url(url: str) -> str:
     return url.rstrip("/")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the administrator's token to an address nobody checked."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, *rest: Any) -> None:
+        raise CheckFailed(f"{req.full_url} redirects; give --url the address itself")
+
+
+def opener_for(url: str) -> urllib.request.OpenerDirector:
+    """Plain http is only for this machine, so it must not leave it through a proxy."""
+    handlers: list[urllib.request.BaseHandler] = [NoRedirect()]
+    if urllib.parse.urlsplit(url).scheme == "http":
+        handlers.append(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener(*handlers)
+
+
 class Admin:
     """The few calls of Keycloak's admin API that this script needs."""
 
     def __init__(self, url: str, user: str, password: str) -> None:
         self.url = url
+        self.opener = opener_for(url)
         form = {"grant_type": "password", "client_id": "admin-cli"}
         form |= {"username": user, "password": password}
         answer = self._send(
@@ -65,7 +81,7 @@ class Admin:
         if hasattr(self, "token"):
             request.add_header("Authorization", f"Bearer {self.token}")
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            with self.opener.open(request, timeout=TIMEOUT_SECONDS) as response:
                 raw = response.read()
         except urllib.error.HTTPError as error:
             raise CheckFailed(f"{method} {path} answered {error.code}") from error
