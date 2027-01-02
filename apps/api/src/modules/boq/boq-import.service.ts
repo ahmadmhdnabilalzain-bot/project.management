@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { BoqImportResult } from '@pm/contracts';
-import type { BoqQuantities, BoqQuantityItem } from '@pm/boq-sheet';
+import { normaliseUnit, type BoqQuantities, type BoqQuantityItem } from '@pm/boq-sheet';
 import { inArray } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { BoqCaller } from './boq.access.js';
@@ -17,7 +17,9 @@ import { boqItemPrice } from './persistence/schema.js';
 import { buildUpsOf, insertBuildUps } from './rates/rates.repository.js';
 
 type Identity = Pick<repository.StoredItem, 'itemNo' | 'unit' | 'kind'>;
-const identityOf = ({ itemNo, unit, kind }: Identity) => JSON.stringify([itemNo, unit, kind]);
+// A unit typed by hand and the same one read from a file are spelled differently: m3 and m³.
+const identityOf = ({ itemNo, unit, kind }: Identity) =>
+  JSON.stringify([itemNo, normaliseUnit(unit), kind]);
 
 export class BoqImportService {
   constructor(
