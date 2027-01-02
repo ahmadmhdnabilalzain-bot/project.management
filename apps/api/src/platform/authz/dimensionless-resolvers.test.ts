@@ -21,6 +21,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'a form template is a company library document: it belongs to no trade and no area',
   'modules/forms/submissions/submission.access.ts':
     'a filled-in form belongs to no trade, and has no place until one is chosen',
+  'modules/handover/closeout-item.notify-describe.ts':
+    'Telling of an item: every party reads the whole package, as in the handover access.',
   'modules/handover/closeout.attachments.ts':
     'Reading the files of an item: every party reads the whole package.',
   'modules/handover/handover.access.ts':

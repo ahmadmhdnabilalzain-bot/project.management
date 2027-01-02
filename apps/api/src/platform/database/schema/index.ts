@@ -286,8 +286,11 @@ export {
 export {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
   closeoutItemRoundFile,
   handoverAttestation,
   handoverSettings,
+  closeoutDueRequest,
+  closeoutWaiver,
 } from '../../../modules/handover/persistence/schema.js';
