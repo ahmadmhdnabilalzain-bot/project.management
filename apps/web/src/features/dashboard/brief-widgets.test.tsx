@@ -91,7 +91,19 @@ const latest = {
     // A copy the reader holds of a meeting it was not invited to.
     link: null,
   },
-  actions: [{ ...meetings.actions[0], textEn: 'Issue the drawings', link: null }],
+  actions: [
+    {
+      actionId: id(7),
+      reference: 'MT1-ACT-0015',
+      textEn: 'Issue the drawings',
+      textAr: null,
+      companyName: 'Keystone',
+      companyNameAr: null,
+      dueOn: '2099-01-09',
+      overdue: false,
+      link: null,
+    },
+  ],
   hasMoreActions: false,
 };
 
