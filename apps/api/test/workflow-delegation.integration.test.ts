@@ -92,6 +92,35 @@ const approve = (ids: { instanceId: string; stepId: string }) =>
   );
 
 describe('a step that opens while a delegation runs', () => {
+  it('is judged for a delegate by the template version it ran on, even once a newer one drops it', async () => {
+    const key = 'wf.delegation.history';
+    await publishTemplate(harness, key, chain);
+    await delegate();
+    const { state } = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: randomUUID() },
+        templateKey: key,
+        factsPublic: {},
+      }),
+    );
+    await publishTemplate(harness, key, definition(serial(step('approve'))));
+    const old = state.steps[0];
+    const actedFor = (templateVersion: number) =>
+      inScope(harness, actor.reviewer2, (tx) =>
+        harness.engine.actingFor(
+          tx,
+          // The instance as a resubmission leaves it: on the newer version.
+          { ...state, templateVersion: state.templateVersion + 1 },
+          { key: 'review', candidates: old?.candidates ?? [], templateVersion },
+          actor.reviewer2,
+        ),
+      );
+
+    await expect(actedFor(state.templateVersion)).resolves.toBe(IDS.userReviewer);
+    await expect(actedFor(state.templateVersion + 1)).resolves.toBeNull();
+  });
+
   it('is held by the delegator alone, and the delegate decides it for them', async () => {
     await delegate();
     const ids = await submitted();

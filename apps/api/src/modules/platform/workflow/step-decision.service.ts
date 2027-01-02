@@ -285,7 +285,7 @@ export class StepDecisionService {
     const actingFor = await this.dependencies.engine.actingFor(
       tx,
       state,
-      step,
+      { key: step.key, candidates: step.candidates, templateVersion },
       request.actor,
       // A question has no outcome; the step's own permission guards it.
       request.outcome,
