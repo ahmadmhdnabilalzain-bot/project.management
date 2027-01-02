@@ -74,7 +74,7 @@ export const deliveryLineChangeSchema = deliveryLineInputSchema
   .extend({ keepMaterialOf: z.uuid().optional() })
   .refine((line) => line.keepMaterialOf === undefined || line.materialSubmittalId === undefined, {
     path: ['keepMaterialOf'],
-    message: 'Keep the link or name another material, not both.',
+    error: 'Keep the link or name another material, not both.',
   });
 export type DeliveryLineChange = z.infer<typeof deliveryLineChangeSchema>;
 
