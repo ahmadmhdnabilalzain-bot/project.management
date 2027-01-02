@@ -110,6 +110,7 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
           {t('comments.revision', { number: bill.revisionNo })}
         </span>
       </p>
+      {bill.returned && <Returned returned={bill.returned} />}
       <p role="status" className="mb-2 text-sm">
         {done}
       </p>
@@ -141,13 +142,24 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
               }
               items={group.items}
               prices={byItem}
+              priced={prices.data}
               onEdit={may('edit') ? openAs('edit') : undefined}
               onPrice={may('edit_price') ? openAs('price') : undefined}
             />
           ))}
         </div>
       )}
-      {prices.data && <Total totalMinor={prices.data.totalMinor} />}
+      {prices.data && (
+        <>
+          <Total
+            label={t(prices.data.basis === 'agreed' ? 'price.sentTotal' : 'price.total')}
+            totalMinor={prices.data.totalMinor}
+          />
+          {prices.data.agreedTotalMinor !== null && (
+            <Total label={t('price.sentTotal')} totalMinor={prices.data.agreedTotalMinor} />
+          )}
+        </>
+      )}
       {bill.revisionNo > 1 && <ChangesSection projectId={projectId} bill={bill} />}
       <CommentsSection projectId={projectId} bill={bill} items={items} />
       {(open?.kind === 'add' || open?.kind === 'edit') && (
@@ -181,9 +193,24 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
   );
 }
 
-/** The total comes as digits, as it may pass the numbers a browser holds exactly. */
-function Total({ totalMinor }: { readonly totalMinor: string }) {
+function Returned({ returned }: { readonly returned: NonNullable<BoqBillDetail['returned']> }) {
   const { t } = useTranslation('boq');
+  return (
+    <section aria-labelledby="boq-returned" className="mb-4 rounded-md border border-border p-3">
+      <h2 id="boq-returned" className="font-medium">
+        {t(`returned.by.${returned.by}`)}: {t(`review.outcomes.${returned.outcome}`)}
+      </h2>
+      {returned.reason !== null && (
+        <p dir="auto" className="mt-1 text-sm whitespace-pre-line">
+          {returned.reason}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The total comes as digits, as it may pass the numbers a browser holds exactly. */
+function Total({ label, totalMinor }: { readonly label: string; readonly totalMinor: string }) {
   const { locale } = useFormatters();
   const digits = totalMinor.padStart(3, '0');
   const total = new Intl.NumberFormat(locale, { style: 'currency', currency: BOQ_CURRENCY }).format(
@@ -191,7 +218,7 @@ function Total({ totalMinor }: { readonly totalMinor: string }) {
   );
   return (
     <p className="mt-4 text-end font-medium">
-      {t('price.total')} <span className="numbers">{total}</span>
+      {label} <span className="numbers">{total}</span>
     </p>
   );
 }

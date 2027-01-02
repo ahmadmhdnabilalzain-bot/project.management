@@ -17,7 +17,7 @@ import {
 import * as bills from '../boq.repository.js';
 import type { BoqService } from '../boq.service.js';
 import { BOQ_RECORD_TYPE } from '../persistence/schema.js';
-import { BOQ_TEMPLATE_KEY, CONSULTANT_STEP, ensureBoqChain } from './boq-chain.js';
+import { BOQ_TEMPLATE_KEY, CONSULTANT_STEP, EMPLOYER_STEP, ensureBoqChain } from './boq-chain.js';
 import * as review from './boq-review.repository.js';
 
 export interface BoqSubmitDependencies {
@@ -60,7 +60,14 @@ export class BoqSubmitService {
     const instanceId = await this.startRound(tx, tenantId, billId, {
       actor: { userId, organisationId, participantId: caller.participantId },
       factsPublic: { billId, revisionId: revision.id, consultantOrg, employerOrg },
-      extraConstraints: [{ stepKey: CONSULTANT_STEP, actorNot: ['instance.submitter'] }],
+      // Added here so that no chain a tenant publishes lets one person take both steps.
+      extraConstraints: [
+        { stepKey: CONSULTANT_STEP, actorNot: ['instance.submitter'] },
+        {
+          stepKey: EMPLOYER_STEP,
+          actorNot: ['instance.submitter', `step:${CONSULTANT_STEP}.actor`],
+        },
+      ],
     });
     await review.markSubmitted(tx, revision.id, instanceId);
     await noteBill(this.deps.audit, tx, caller, 'boq.submitted', billId, {

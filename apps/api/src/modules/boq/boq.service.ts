@@ -31,8 +31,8 @@ import {
 } from './boq.errors.js';
 import { amountFits, sameQuantity } from './boq.import.js';
 import * as repository from './boq.repository.js';
-import { actionsOf, itemView, summaryOf } from './boq.views.js';
-import type { OpenBoqStep } from './review/boq-open-step.js';
+import { actionsOf, itemView, PRICEABLE, summaryOf } from './boq.views.js';
+import type { LastBoqReturn, OpenBoqStep } from './review/boq-open-step.js';
 import { compareItems } from './review/boq-compare.js';
 import {
   boqBill,
@@ -47,6 +47,7 @@ export interface BoqDependencies {
   readonly grants: RecordGrantService;
   readonly audit: BoqAudit;
   readonly openStep: OpenBoqStep;
+  readonly lastReturn: LastBoqReturn;
 }
 
 export class BoqService {
@@ -87,7 +88,30 @@ export class BoqService {
       sections: sections.map(({ id, parentId, code, title }) => ({ id, parentId, code, title })),
       actions: actionsOf(this.deps.access, caller, found),
       openStep: await this.openStepOf(tx, caller, found),
+      returned: await this.returnOf(tx, caller, found),
     };
+  }
+
+  /**
+   * The company of the bill and the author read the reason. Anybody else reads it only if they may
+   * read prices, so that the consultant never reads what an employer wrote.
+   */
+  private async returnOf(
+    tx: TenantTransaction,
+    caller: BoqCaller,
+    { bill, revision }: repository.BillWithRevision,
+  ): Promise<BoqBillDetail['returned']> {
+    // Once it is sent again the reason is history.
+    if (revision.status !== 'returned' && revision.status !== 'draft') return null;
+    const instanceId = await repository.lastInstanceOf(tx, bill.id);
+    const back = instanceId === null ? null : await this.deps.lastReturn(tx, instanceId);
+    if (back === null) return null;
+    const { orgId } = caller.principal;
+    const reads =
+      orgId === bill.ownerOrgId ||
+      orgId === back.organisationId ||
+      this.deps.access.may(caller, 'boq:view_price');
+    return { outcome: back.outcome, by: back.by, reason: reads ? back.reason : null };
   }
 
   private async openStepOf(
@@ -251,6 +275,10 @@ export class BoqService {
     const writes = permission === 'boq:edit' || permission === 'boq:submit';
     if (writes && found.bill.ownerOrgId !== caller.principal.orgId) throw boqForbidden();
     if (permission === 'boq:edit' && found.revision.status !== 'draft') throw boqRevisionNotDraft();
+    // A working price may change while its revision is reviewed, and not after (design section 3).
+    if (permission === 'boq:edit_price' && !PRICEABLE.includes(found.revision.status)) {
+      throw boqRevisionNotDraft();
+    }
     return found;
   }
 

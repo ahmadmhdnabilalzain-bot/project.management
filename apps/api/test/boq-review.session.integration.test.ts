@@ -11,6 +11,7 @@ import type {
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BILLS, type BoqApp, errorsOf, ITEM_INPUT, startBoqApp } from './support/boq-app.js';
+import { reviewFlow } from './support/boq-review-flow.js';
 import type { Person } from './support/seats.js';
 
 const RATE = 987_654_321;
@@ -24,43 +25,8 @@ beforeAll(async () => {
 
 afterAll(() => boq.stop());
 
-async function draftBill() {
-  const { id } = (
-    await boq.ok(boq.who.commercial, 'POST', BILLS, {
-      body: { title: 'Substructure', contractId },
-    })
-  ).json<BoqBillDetail>();
-  const bill = `${BILLS}/${id}`;
-  const item = await boq.addItem(boq.who.commercial, id);
-  await boq.ok(boq.who.commercial, 'PUT', `${bill}/items/${item.id}/price`, {
-    body: { currency: 'AED', rateMinor: RATE },
-  });
-  return { id, bill, item };
-}
-
-const detail = async (person: Person, bill: string) =>
-  (await boq.ok(person, 'GET', bill)).json<BoqBillDetail>();
-
-/** The open step of the bill's approval, as the database holds it. */
-async function openStep(billId: string) {
-  const { rows } = await boq.run(
-    `select s.id, s.step_key as key, s.row_version as version
-       from grt_workflow_step s
-       join grt_workflow_instance i on i.id = s.instance_id
-      where i.record_id = $1 and s.status = 'open'`,
-    [billId],
-  );
-  return rows[0] as { id: string; key: string; version: number } | undefined;
-}
-
-async function decide(person: Person, billId: string, outcome: string) {
-  const step = await openStep(billId);
-  if (step === undefined) throw new Error('No open step.');
-  return boq.call(person, 'POST', boq.decisionsUrl(step.id), {
-    version: step.version,
-    body: { outcome, ...(outcome === 'approved' ? {} : { comment: 'Check the quantities.' }) },
-  });
-}
+const flow = reviewFlow(() => ({ boq, contractId }), RATE);
+const { draftBill, detail, openStep, decide } = flow;
 
 describe('who sends a draft', () => {
   it('is the company that owns it, by a role that submits', async () => {

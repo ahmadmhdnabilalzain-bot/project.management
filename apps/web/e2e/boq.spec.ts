@@ -61,10 +61,13 @@ const PRICES = {
       lumpSumMinor: null,
       amountMinor: 4_831_750,
       rowVersion: 1,
+      agreed: null,
     },
   ],
   totalMinor: '4831750',
   currency: 'AED',
+  basis: 'working',
+  agreedTotalMinor: null,
 };
 
 async function serve(page: Page) {
@@ -105,6 +108,11 @@ async function serve(page: Page) {
           sections: [{ id: SECTION, parentId: null, code: 'A', title: 'Concrete works' }],
           actions: ['edit', 'import', 'view_price', 'edit_price'],
           openStep: null,
+          returned: {
+            outcome: 'revise_and_resubmit',
+            by: 'consultant',
+            reason: 'Check the quantities of the footings.',
+          },
         },
       });
     },

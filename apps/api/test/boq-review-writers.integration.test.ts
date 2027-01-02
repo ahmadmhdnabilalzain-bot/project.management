@@ -63,6 +63,17 @@ describe('a suspended company', () => {
   });
 });
 
+describe('the review of a revision', () => {
+  it('is not swapped while the status stays as it is, even by the database owner', async () => {
+    await expect(
+      world.admin(`update boq_revision set workflow_instance_id = $1 where id = $2`, [
+        randomUUID(),
+        REVISION,
+      ]),
+    ).rejects.toThrow('the review of a revision does not change');
+  });
+});
+
 describe('an item of a revision that was sent', () => {
   it('is not moved into a draft, even by the database owner', async () => {
     const draft = randomUUID();

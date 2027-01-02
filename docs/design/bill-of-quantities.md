@@ -102,7 +102,7 @@ A package with no database and no framework, shared with tendering.
 
 ## 5. Chain of review
 
-A revision uses the ADR-0014 engine with record type `boq_revision`.
+A revision uses the ADR-0014 engine with record type `boq_bill`, the record that holds the grants.
 
 1. The owner company submits. The working prices are copied to `boq_agreed_price` in the same
    transaction, when the bill has a contract. For a bill under the main contract, the client and
@@ -116,7 +116,12 @@ A revision uses the ADR-0014 engine with record type `boq_revision`.
    revision can be submitted, and the reviewer accepts or sends back each answer. Otherwise 422
    `BOQ_COMMENTS_OPEN`.
 
-A working price changed after the submit does not move the submitted one. Nothing is approved
+- **Reason of a return.** The owner company and the author read it; anybody else only with
+  `boq:view_price`, so an employer's reason never reaches the consultant.
+- **One person never takes both steps,** whatever chain a tenant publishes.
+
+A working price changed after the submit does not move the submitted one: the owner reads both,
+and changes a working price only while the revision is a draft or under review. Nothing is approved
 because time has passed.
 
 ## 6. Measuring on a drawing (U-115)

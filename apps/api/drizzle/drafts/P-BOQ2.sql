@@ -161,7 +161,12 @@ CREATE TRIGGER "boq_section_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "bo
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
 ALTER TABLE "boq_revision" ADD COLUMN "private_to_org_id" uuid;--> statement-breakpoint
 ALTER TABLE "boq_revision" ADD COLUMN "workflow_instance_id" uuid;--> statement-breakpoint
+-- The migrator is held by FORCE row security and would change no row without a word (as in p_due).
+ALTER TABLE "boq_revision" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "boq_bill" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 UPDATE "boq_revision" r SET "private_to_org_id" = b."owner_org_id" FROM "boq_bill" b WHERE b."tenant_id" = r."tenant_id" AND b."id" = r."bill_id" AND r."status" = 'draft';--> statement-breakpoint
+ALTER TABLE "boq_bill" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "boq_revision" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "boq_draft_private" ON "boq_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (coalesce(private_to_org_id, nullif(current_setting('app.party_org_id', true), '')::uuid) = nullif(current_setting('app.party_org_id', true), '')::uuid);
 CREATE POLICY "boq_with_revision" ON "boq_section" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from boq_revision r where r.tenant_id = boq_section.tenant_id and r.id = boq_section.revision_id));--> statement-breakpoint
 CREATE POLICY "boq_with_revision" ON "boq_item" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from boq_revision r where r.tenant_id = boq_item.tenant_id and r.id = boq_item.revision_id));--> statement-breakpoint
@@ -184,6 +189,12 @@ BEGIN
     RETURN NEW;
   END IF;
   NEW.private_to_org_id := CASE WHEN NEW.status = 'draft' THEN bill.owner_org_id END;
+  -- The review of a revision is set once, by sending it.
+  IF NEW.workflow_instance_id IS DISTINCT FROM OLD.workflow_instance_id
+    AND NOT (OLD.status = 'draft' AND NEW.status = 'submitted')
+  THEN
+    RAISE EXCEPTION 'the review of a revision does not change' USING ERRCODE = 'check_violation';
+  END IF;
   IF NEW.status = OLD.status THEN RETURN NEW; END IF;
   SELECT coalesce(array_agg(role), '{}') INTO roles FROM contract_party
    WHERE tenant_id = NEW.tenant_id AND contract_id = bill.contract_id AND participant_id = seat;

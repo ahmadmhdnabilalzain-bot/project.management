@@ -55,13 +55,22 @@ function amountOf(item: repository.StoredItem, price: Amounts): bigint {
 
 const wireNumber = (value: bigint | null) => (value === null ? null : Number(value));
 
-const priceView = (item: repository.StoredItem, stored: PriceRow): BoqItemPrice => ({
+const columnsOf = (item: repository.StoredItem, price: Amounts) => ({
+  rateMinor: wireNumber(price.rateMinor),
+  lumpSumMinor: wireNumber(price.lumpSumMinor),
+  amountMinor: Number(amountOf(item, price)),
+});
+
+const priceView = (
+  item: repository.StoredItem,
+  stored: PriceRow,
+  agreed?: Amounts,
+): BoqItemPrice => ({
   itemId: item.id,
   currency: BOQ_CURRENCY,
-  rateMinor: wireNumber(stored.rateMinor),
-  lumpSumMinor: wireNumber(stored.lumpSumMinor),
-  amountMinor: Number(amountOf(item, stored)),
+  ...columnsOf(item, stored),
   rowVersion: stored.rowVersion,
+  agreed: agreed === undefined ? null : columnsOf(item, agreed),
 });
 
 export class BoqPriceService {
@@ -73,18 +82,28 @@ export class BoqPriceService {
       (await repository.allItems(tx, revision.id)).map((item) => [item.id, item]),
     );
     // The working prices are the owner's alone; the employer reads what was agreed with each send.
-    const stored =
-      bill.ownerOrgId === caller.principal.orgId
-        ? await this.pricesOfBill(tx, billId)
-        : await this.agreedPrices(tx, revision.id);
+    const isOwner = bill.ownerOrgId === caller.principal.orgId;
+    const frozen = await this.agreedPrices(tx, revision.id);
+    const stored = isOwner ? await this.pricesOfBill(tx, billId) : frozen;
+    // The owner reads what it sent beside what it works on now.
+    const agreed = new Map(isOwner ? frozen.map((price) => [price.itemId, price]) : []);
     let total = 0n;
+    let agreedTotal = 0n;
     const prices = stored.flatMap((price) => {
       const item = items.get(price.itemId);
       if (item === undefined) return [];
       total += amountOf(item, price);
-      return [priceView(item, price)];
+      const sent = agreed.get(item.id);
+      if (sent !== undefined) agreedTotal += amountOf(item, sent);
+      return [priceView(item, price, sent)];
     });
-    return { prices, totalMinor: total.toString(), currency: BOQ_CURRENCY };
+    return {
+      prices,
+      totalMinor: total.toString(),
+      currency: BOQ_CURRENCY,
+      basis: isOwner ? 'working' : 'agreed',
+      agreedTotalMinor: agreed.size === 0 ? null : agreedTotal.toString(),
+    };
   }
 
   async put(
@@ -111,7 +130,8 @@ export class BoqPriceService {
     const price = written[0];
     if (price === undefined) throw new Error(`Price of item ${itemId} cannot be read back.`);
     await noteBill(this.deps.audit, tx, caller, 'boq.price_set', billId, { itemId });
-    return priceView(item, price);
+    const sent = (await this.agreedPrices(tx, revision.id)).find((row) => row.itemId === itemId);
+    return priceView(item, price, sent);
   }
 
   /** All or nothing: a rate on a sum, or a sum on a measured item, refuses the file. */

@@ -17,7 +17,7 @@ import { BoqService } from './boq.service.js';
 import { boqRegistration, buildBoqWorkflow } from './review/boq.registration.js';
 import { BoqCommentController } from './review/boq-comment.controller.js';
 import { BoqCommentService } from './review/boq-comment.service.js';
-import { openBoqStep } from './review/boq-open-step.js';
+import { lastBoqReturn, openBoqStep } from './review/boq-open-step.js';
 import { BoqRevisionService } from './review/boq-revision.service.js';
 import { BoqSubmitService } from './review/boq-submit.service.js';
 import {
@@ -47,7 +47,14 @@ import {
         grants: RecordGrantService,
         audit: AuditWriter,
         engine: WorkflowEngineService,
-      ) => new BoqService({ access, grants, audit, openStep: openBoqStep(engine) }),
+      ) =>
+        new BoqService({
+          access,
+          grants,
+          audit,
+          openStep: openBoqStep(engine),
+          lastReturn: lastBoqReturn(engine),
+        }),
     },
     {
       provide: BoqCommands,

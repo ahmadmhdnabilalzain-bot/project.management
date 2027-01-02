@@ -48,7 +48,10 @@
     "title": "Price of item {{item}}",
     "rate": "Rate in AED for each {{unit}}",
     "sum": "Sum in AED",
-    "bad": "Enter an amount with at most two decimals."
+    "bad": "Enter an amount with at most two decimals.",
+    "sentColumn": "Rate or sum as sent",
+    "sentAmount": "Amount as sent",
+    "sentTotal": "Total as sent"
   },
   "form": {
     "billTitle": "Title of the bill",
@@ -192,6 +195,12 @@
       "added": "Added",
       "changed": "Changed",
       "removed": "Removed"
+    }
+  },
+  "returned": {
+    "by": {
+      "consultant": "Returned by the consultant",
+      "employer": "Returned by the employer"
     }
   }
 }

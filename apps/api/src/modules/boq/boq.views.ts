@@ -39,13 +39,17 @@ const ACTION_PERMISSIONS = {
   comment: 'boq:view',
 } as const satisfies Record<BoqAction, string>;
 
-/** Which actions the bill's state leaves open to the company that owns it. */
-const OPEN_IN: Partial<Record<BoqAction, string>> = {
-  edit: 'draft',
-  import: 'draft',
-  submit: 'draft',
-  revise: 'returned',
-  comment: 'submitted',
+/** The states in which the working prices of a revision still change. */
+export const PRICEABLE: readonly string[] = ['draft', 'submitted'];
+
+/** Which actions the bill's state leaves open. */
+const OPEN_IN: Partial<Record<BoqAction, readonly string[]>> = {
+  edit: ['draft'],
+  import: ['draft'],
+  edit_price: PRICEABLE,
+  submit: ['draft'],
+  revise: ['returned'],
+  comment: ['submitted'],
 };
 
 export const actionsOf = (
@@ -61,6 +65,6 @@ export const actionsOf = (
     if (!isOwner && !isOthers) return false;
     const reviews = access.may(caller, 'boq:review') || access.may(caller, 'boq:approve');
     if (action === 'comment' && (isOwner || !reviews)) return false;
-    if (state !== undefined && state !== revision.status) return false;
+    if (state !== undefined && !state.includes(revision.status)) return false;
     return access.may(caller, ACTION_PERMISSIONS[action]);
   });

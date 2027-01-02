@@ -83,6 +83,7 @@ export async function seedDemoBoq(
     grants,
     audit,
     // The seeder sends no bill, so nobody has a step to decide on one.
+    lastReturn: () => Promise.resolve(null),
     openStep: () => Promise.resolve(null),
   });
   const content = Buffer.from(DEMO_BILL_ROWS.join('\n'), 'utf8').toString('base64');
