@@ -1,35 +1,9 @@
 /** What the owner's signature on a variation stands for, and who reads it. */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { participants } from '../../platform/database/schema/index.js';
-import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { contractParties } from '../contracts/index.js';
 import type { EngineRecordSource } from '../signatures/services/engine-record-signing.js';
+import { readsApproval } from './approval/reads-approval.js';
 import { VARIATION_RECORD_TYPE } from './approval/variation.rounds.js';
 import type { VariationPriceStore } from './variation-price.store.js';
 import * as repository from './variation.repository.js';
-import type { StoredVariation } from './variation.repository.js';
-
-/** The raising company, and every company on the contract (as `assertCanRead` of the approval). */
-async function readsApproval(
-  tx: TenantTransaction,
-  row: StoredVariation,
-  organisationId: string,
-): Promise<boolean> {
-  if (row.raisedByOrgId === organisationId) return true;
-  const ids = (await contractParties(tx, row.contractId)).map((party) => party.participantId);
-  if (ids.length === 0) return false;
-  const own = await tx
-    .select({ id: participants.id })
-    .from(participants)
-    .where(
-      and(
-        inArray(participants.id, ids),
-        eq(participants.organisationId, organisationId),
-        isNull(participants.deletedAt),
-      ),
-    );
-  return own.length > 0;
-}
 
 export function variationSigningSource(
   prices: Pick<VariationPriceStore, 'find'>,
