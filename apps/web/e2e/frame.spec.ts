@@ -202,6 +202,11 @@ for (const c of cases) {
 // A dropped connection, or a release that replaced the file the open tab asks for.
 test('"Try again" fetches a screen whose code did not arrive the first time', async ({ page }) => {
   await signIn(page);
+  // Without an answer the page says "not found" instead of its own name.
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${PROJECT.projectId}/inspection-requests`,
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
   await page.goto(`/projects/${PROJECT.projectId}`);
   const chunk = (url: URL) => url.pathname.endsWith('/features/quality/route.lazy.tsx');
   await page.route(chunk, (route) => route.abort());
