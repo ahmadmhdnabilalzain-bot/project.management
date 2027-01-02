@@ -13,6 +13,7 @@ import { tableClasses as documentControl } from '../../modules/document-control/
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
 import { tableClasses as handover } from '../../modules/handover/handover.table-classes.js';
+import { tableClasses as training } from '../../modules/hse-training/training.table-classes.js';
 import { tableClasses as notifications } from '../../modules/platform/notifications/notifications.table-classes.js';
 import { tableClasses as signatures } from '../../modules/signatures/signatures.table-classes.js';
 import { tableClasses as site } from '../../modules/site/site.table-classes.js';
@@ -89,6 +90,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'handover', tableClasses: handover },
+  { area: 'hse-training', tableClasses: training },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },

@@ -1,3 +1,4 @@
+import { inductionStatusChangedV1 } from './hse-training/induction-status-changed.v1.js';
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
@@ -63,6 +64,7 @@ export {
   REQUIREMENT_CHANGE_KINDS,
   type RequirementChangeKind,
 } from './compliance/requirement-changed.v1.js';
+export { inductionStatusChangedV1 } from './hse-training/induction-status-changed.v1.js';
 export { baselineProgrammeLockedV1 } from './progress/baseline-programme-locked.v1.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
@@ -121,6 +123,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   contractDateAdjustedV1,
   contractPartyChangedV1,
   complianceRequirementChangedV1,
+  inductionStatusChangedV1,
   baselineProgrammeLockedV1,
   progressEntryRecordedV1,
   progressWeightSetActivatedV1,

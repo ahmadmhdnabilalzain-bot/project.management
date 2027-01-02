@@ -191,6 +191,12 @@ export const PRODUCT_MODULES = {
       'progress_weight_set',
     ],
   },
+  'hse-training': {
+    kind: 'switchable',
+    requires: [],
+    resources: ['tbt'],
+    recordTypes: ['tbt_attendance', 'induction_result', 'person_induction_state'],
+  },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),
     recordTypes: ['project'],

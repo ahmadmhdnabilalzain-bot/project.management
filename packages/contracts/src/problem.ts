@@ -13,6 +13,8 @@ export const PROBLEM_CODES = {
   idempotencyKeyInvalid: 'IDEMPOTENCY_KEY_INVALID',
   /** 422: the project's stage does not allow this kind of write yet, or any more. */
   stageGateClosed: 'STAGE_GATE_CLOSED',
+  /** 409: the induction session is closed; a wrong entry is corrected by a new one with a reason. */
+  inductionSessionClosed: 'INDUCTION_SESSION_CLOSED',
   /** 422: the project cannot make this stage move (tender design section 7). */
   stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
   /** 422: the tender is past draft, so its package no longer changes. */
