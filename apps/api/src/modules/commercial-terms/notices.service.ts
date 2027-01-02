@@ -25,7 +25,7 @@ import {
   termsForbidden,
   termsNotFound,
 } from './commercial-terms.errors.js';
-import { type NoticeRow, presentNotice } from './notices.present.js';
+import { noticeCompany, type NoticeRow, presentNotice } from './notices.present.js';
 import { contractNotice } from './persistence/schema.js';
 import { replyDueOn } from './reply-due.js';
 import type { TermsDependencies } from './terms.service.js';
@@ -46,14 +46,38 @@ export class NoticesService {
       .orderBy(desc(contractNotice.servedOn), desc(contractNotice.createdAt))
       .limit(NOTICE_LIST_MAX + 1);
     const mine = await listContracts(tx, { participantId: caller.participantId });
-    const references = new Map(mine.map((contract) => [contract.id, contract.reference]));
+    const companies = await companiesOn(
+      tx,
+      mine.map((contract) => contract.id),
+    );
+    const contracts = new Map(
+      mine.map((contract) => [
+        contract.id,
+        { reference: contract.reference, parties: companies.get(contract.id) ?? [] },
+      ]),
+    );
     const today = dubaiDateOf(this.deps.clock.now());
     return {
       items: rows
         .slice(0, NOTICE_LIST_MAX)
-        .map((row) => presentNotice(row, references.get(row.contractId) ?? '', today)),
+        .map((row) =>
+          presentNotice(
+            row,
+            contracts.get(row.contractId) ?? { reference: '', parties: [] },
+            today,
+          ),
+        ),
       truncated: rows.length > NOTICE_LIST_MAX,
-      contractChoices: await this.contractChoices(tx, caller, mine),
+      contractChoices: this.deps.decisions.may(caller, 'contract_notice:create')
+        ? mine.map((contract) => ({
+            id: contract.id,
+            reference: contract.reference,
+            title: contract.title,
+            parties: (companies.get(contract.id) ?? [])
+              .filter((party) => party.participantId !== caller.participantId)
+              .map(noticeCompany),
+          }))
+        : [],
     };
   }
 
@@ -167,32 +191,14 @@ export class NoticesService {
   ): Promise<NoticeDetail> {
     const contract = await getContract(tx, row.contractId);
     if (contract === null) throw termsNotFound();
+    const parties = (await companiesOn(tx, [row.contractId])).get(row.contractId) ?? [];
     const today = dubaiDateOf(this.deps.clock.now());
     const open = row.status === 'open' && this.deps.decisions.may(caller, 'contract_notice:edit');
     return {
-      ...presentNotice(row, contract.reference, today),
+      ...presentNotice(row, { reference: contract.reference, parties }, today),
       canMarkReplied: open && this.closes(caller, row, 'replied'),
       canWithdraw: open && this.closes(caller, row, 'withdrawn'),
     };
-  }
-
-  private async contractChoices(
-    tx: TenantTransaction,
-    caller: TermsCaller,
-    mine: Awaited<ReturnType<typeof listContracts>>,
-  ): Promise<NoticeList['contractChoices']> {
-    const companies = await companiesOn(
-      tx,
-      mine.map((contract) => contract.id),
-    );
-    return mine.map((contract) => ({
-      id: contract.id,
-      reference: contract.reference,
-      title: contract.title,
-      parties: (companies.get(contract.id) ?? [])
-        .filter((party) => party.participantId !== caller.participantId)
-        .map((party) => ({ participantId: party.participantId, name: party.organisationName })),
-    }));
   }
 
   private async note(

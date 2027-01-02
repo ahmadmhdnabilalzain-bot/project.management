@@ -333,6 +333,11 @@ describe('notices', () => {
     expect(due >= addDays(civilDate(servedOn), 14)).toBe(true);
     expect(due <= addDays(civilDate(servedOn), 16)).toBe(true);
     expect([first.number, first.status, first.overdue]).toEqual([1, 'open', false]);
+    expect(first.servedBy.name).toBe('Ironbark');
+    expect(first.servedTo.map((company) => company.name).sort()).toEqual([
+      'Cedar Developments',
+      'Keystone',
+    ]);
     const second = await record<NoticeDetail>(who.director, NOTICES, {
       ...noticeBody({ kind: 'payment' }),
       servedTo: [who.commercial.participantId],

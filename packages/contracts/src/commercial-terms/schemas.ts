@@ -174,6 +174,14 @@ export const closeNoticeSchema = z.strictObject({
 });
 export type CloseNotice = z.infer<typeof closeNoticeSchema>;
 
+/** A company on the contract, by both its names. */
+export const noticeCompanySchema = z.object({
+  participantId: z.uuid(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+});
+export type NoticeCompany = z.infer<typeof noticeCompanySchema>;
+
 export const noticeSchema = z.object({
   id: z.uuid(),
   contractId: z.uuid(),
@@ -184,8 +192,8 @@ export const noticeSchema = z.object({
   subject: z.string(),
   clause: z.string(),
   servedOn: z.iso.date(),
-  servedByParticipantId: z.uuid(),
-  servedToParticipantIds: z.array(z.uuid()),
+  servedBy: noticeCompanySchema,
+  servedTo: z.array(noticeCompanySchema),
   replyDueOn: z.iso.date().nullable(),
   status: z.enum(NOTICE_STATUSES),
   closedOn: z.iso.date().nullable(),
@@ -206,7 +214,8 @@ export const noticeContractSchema = z.object({
   id: z.uuid(),
   reference: z.string(),
   title: z.string().nullable(),
-  parties: z.array(z.object({ participantId: z.uuid(), name: z.string() })),
+  /** The others on the contract: whom a notice may be served on. */
+  parties: z.array(noticeCompanySchema),
 });
 
 export const noticeListSchema = z.object({
