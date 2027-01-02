@@ -30,9 +30,12 @@ cat > "${folder}/modules.json" <<'JSON'
 { "schemaVersion": 1, "disabled": ["tendering"] }
 JSON
 
-# The words are filters on the paths of the test files.
+# The words are filters on the paths of the test files. The later ones start processes of their
+# own, which read client/ when a test forgets to hand them CLIENT_DIR.
 cd "${root}"
 pnpm --filter @pm/api exec vitest run \
   src/config src/modules test/app.test test/entry-points test/installation \
   test/module-switch test/workflow-module-switch test/tendering test/production-boot \
-  test/render-blueprint
+  test/render-blueprint test/background-processes test/first-admin-command \
+  test/seal-key-command test/key-rotation test/key-escrow test/audit-verification \
+  test/attachment-sweeper
