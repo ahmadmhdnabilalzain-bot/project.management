@@ -61,7 +61,7 @@ export const programmeImportSchema = z.object({
   report: programmeImportReportSchema.nullable(),
 });
 
-export const programmeImportListSchema = z.object({ imports: z.array(programmeImportSchema) });
+export const programmeImportListSchema = z.object({ imports: z.array(programmeImportSchema).max(1) });
 export type ProgrammeImportList = z.infer<typeof programmeImportListSchema>;
 
 export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
@@ -96,10 +96,10 @@ export const listProgrammeImportsRoute = defineRoute({
   operationId: 'listProgrammeImports',
   method: 'get',
   path: BASE,
-  summary: 'The latest applied imports, newest first; their files can be written back',
+  summary: 'The import the programme came from; only its file can be written back',
   tags: ['programme'],
   responses: {
-    200: { description: 'At most 5 imports.', schema: programmeImportListSchema },
+    200: { description: 'That import, or none.', schema: programmeImportListSchema },
     ...problems,
   },
 });

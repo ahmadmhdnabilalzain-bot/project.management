@@ -108,7 +108,7 @@
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
     "import": "Import a file",
-    "importHint": "The file replaces all activities, links and calendars of this programme. Arabic names and responsible companies are not in these files, so they are cleared.",
+    "importHint": "The file replaces all activities, links and calendars of this programme. An activity the file also holds keeps its Arabic name and responsible company.",
     "file": "Primavera XER or Project XML file",
     "defaultNode": "Node for unmatched activities",
     "defaultNodeHint": "Used when a node code in the file matches no node of the project.",
@@ -137,13 +137,15 @@
       "windows-1256": "Arabic (Windows-1256)"
     },
     "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}",
-    "discard": "Import and drop these values",
+    "discard": "Import and accept these losses",
     "alsoNotKept": "The file does not hold everything:"
   },
   "report": {
     "applied": "Imported. Activities: {{activities}}. Links: {{links}}.",
     "invalid": "The programme was not changed. The file has faults.",
     "refusal": "Reason:",
+    "leftOut_one": "{{count}} more warning is not listed.",
+    "leftOut_other": "{{count}} more warnings are not listed.",
     "warnings_one": "{{count}} warning",
     "warnings_other": "{{count}} warnings",
     "reason": {
@@ -155,7 +157,7 @@
       "FILE_NO_PROJECT": "The file holds no project.",
       "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time.",
       "FILE_ENCODING_UNKNOWN": "The text encoding of the file could not be told. Choose it and try again.",
-      "PROGRAMME_IMPORT_WOULD_LOSE": "This import would lose Arabic names or responsible companies of activities that are not in the file."
+      "PROGRAMME_IMPORT_WOULD_LOSE": "This import would remove activities or leave out links. They are listed below."
     },
     "warning": {
       "NOT_UTF8": "The file was not in UTF-8.",
@@ -170,6 +172,7 @@
       "CODE_NOT_KEPT": "Activity codes are not kept in this format.",
       "MUST_FINISH_NOT_KEPT": "The must-finish date is not kept in this format.",
       "WBS_NOT_MATCHED": "No node of the project matches:",
+      "ACTIVITY_REMOVED": "The activity is not in the file and would be removed:",
       "ARABIC_NAME_LOST": "The Arabic name would be lost:",
       "RESPONSIBLE_COMPANY_LOST": "The responsible company would be lost:"
     },

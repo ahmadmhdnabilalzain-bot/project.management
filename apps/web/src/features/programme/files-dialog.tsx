@@ -253,6 +253,9 @@ function Lines({ report }: { readonly report: NonNullable<ProgrammeImport['repor
           })}
         </ul>
       </div>
+      {report.warningsLeftOut > 0 && (
+        <p className="mt-2">{t('report.leftOut', { count: report.warningsLeftOut })}</p>
+      )}
     </>
   );
 }
