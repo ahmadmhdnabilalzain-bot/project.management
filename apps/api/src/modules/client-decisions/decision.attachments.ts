@@ -13,6 +13,7 @@ import type {
   RecordScope,
 } from '../attachments/attachable-record-registry.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+import { onSentPlace, sentPlace } from './decision.sent-place.js';
 import { asSentTo, UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */
@@ -28,11 +29,13 @@ async function fileParent(
       status: clientDecisions.status,
       disciplineCode: clientDecisions.disciplineCode,
       locationPath: locationNodes.path,
+      sentLocationPath: sentPlace.path,
       createdBy: clientDecisions.createdBy,
       sentContent: clientDecisions.sentContent,
     })
     .from(clientDecisions)
     .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+    .leftJoin(sentPlace, onSentPlace)
     .where(and(eq(clientDecisions.projectId, projectId), eq(clientDecisions.id, id)));
   const [row] = lock ? await query.for('update', { of: clientDecisions }) : await query;
   return row;

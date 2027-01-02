@@ -12,8 +12,9 @@ import type { DecisionRepository } from './decision.repository.js';
 export const UNSENT_CHANGE_STATES = ['returned', 'withdrawn'] as const;
 
 /**
- * What a company may change on a returned decision, as it stood when it was sent. The path of the
- * location goes with its node: the reading rule looks at the path.
+ * What a company may change on a returned decision, as it stood when it was sent. Of the location
+ * the node is kept, not its path: the path is looked up when somebody reads, so that a tree
+ * arranged anew never changes who may read.
  */
 const SENT_FIELDS = [
   'titleEn',
@@ -26,7 +27,6 @@ const SENT_FIELDS = [
   'sourceRefId',
   'wbsNodeId',
   'locationNodeId',
-  'locationPath',
   'disciplineCode',
   'leadTimeWorkingDays',
   'dueOn',
@@ -110,7 +110,9 @@ export async function sentNow(
  * The record as this company reads it. Call it before the right to read is decided, so that the
  * decision is made on what the company is shown.
  */
-export function asSentTo<T extends Pick<Decision, 'ownerOrgId' | 'status' | 'sentContent'>>(
+export function asSentTo<
+  T extends Pick<Decision, 'ownerOrgId' | 'status' | 'sentContent' | 'sentLocationPath'>,
+>(
   record: T,
   organisationId: string,
 ): T & { readonly readsSentVersion?: boolean } {
@@ -118,5 +120,10 @@ export function asSentTo<T extends Pick<Decision, 'ownerOrgId' | 'status' | 'sen
   const isBehind =
     ownerOrgId !== organisationId && (UNSENT_CHANGE_STATES as readonly string[]).includes(status);
   if (!isBehind || sentContent === null) return record;
-  return { ...record, ...sentContent.fields, readsSentVersion: true };
+  return {
+    ...record,
+    ...sentContent.fields,
+    locationPath: record.sentLocationPath,
+    readsSentVersion: true,
+  };
 }

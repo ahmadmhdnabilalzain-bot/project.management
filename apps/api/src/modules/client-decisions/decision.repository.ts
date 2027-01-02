@@ -30,6 +30,7 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Decision, DecisionAttributes } from './decision.model.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+import { onSentPlace, sentPlace } from './decision.sent-place.js';
 import { UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** One parameter whatever the number of combinations, matched by a hashed sub-query. */
@@ -74,7 +75,7 @@ function shownTo(orgId: string) {
     >`case when ${behind} then ${read('disciplineCode')} else ${clientDecisions.disciplineCode} end`,
     locationPath: sql<
       string | null
-    >`case when ${behind} then ${read('locationPath')} else ${locationNodes.path}::text end`,
+    >`case when ${behind} then ${sentPlace.path}::text else ${locationNodes.path}::text end`,
   };
 }
 
@@ -111,12 +112,14 @@ export class DecisionRepository {
         affectedOrgName: affected.legalNameEn,
         addressedOrgName: addressed.legalNameEn,
         locationPath: locationNodes.path,
+        sentLocationPath: sentPlace.path,
       })
       .from(clientDecisions)
       .innerJoin(raiser, eq(raiser.id, clientDecisions.ownerOrgId))
       .innerJoin(affected, eq(affected.id, clientDecisions.affectedOrgId))
       .innerJoin(addressed, eq(addressed.id, clientDecisions.addressedOrgId))
-      .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId));
+      .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+      .leftJoin(sentPlace, onSentPlace);
   }
 
   async find(tx: TenantTransaction, projectId: string, id: string): Promise<Decision | null> {
@@ -157,6 +160,7 @@ export class DecisionRepository {
       })
       .from(clientDecisions)
       .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+      .leftJoin(sentPlace, onSentPlace)
       .where(eq(clientDecisions.projectId, projectId));
   }
 
