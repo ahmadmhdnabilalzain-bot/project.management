@@ -1,0 +1,451 @@
+/**
+ * Contract terms, notices and events as signed-in people use them: every party of a contract reads
+ * what was agreed and served, only the money side reads a rate or an amount, and nobody reads
+ * another contract. Real application, sessions, tables and row-level security; only the identity
+ * provider is a stand-in.
+ */
+import { randomUUID } from 'node:crypto';
+import type {
+  ContractEventList,
+  MoneyTermList,
+  NoticeDetail,
+  NoticeList,
+  TermList,
+} from '@pm/contracts';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addDays, civilDate, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
+import type { Database } from '../src/platform/database/database.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type Person, seatsOn } from './support/seats.js';
+import { startWorkflowPostgres } from './support/workflow-postgres.js';
+
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const BASE = `/api/v1/projects/${PROJECT}`;
+/** Digits that occur nowhere else, so that a search of logs and tables can find them. */
+const AMOUNT = 987_654_321_377;
+const RATE = 7_391;
+
+type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
+let fixture: Fixture;
+let app: StartedAuthApp;
+let database: Database;
+
+type Who =
+  | 'finance'
+  | 'contractorFinance'
+  | 'commercial'
+  | 'manager'
+  | 'consultant'
+  | 'director'
+  | 'certifier'
+  | 'rival'
+  | 'outsideCertifier'
+  | 'rivalFinance';
+const who = {} as Record<Who, Person>;
+const browsers = new Map<Person, Browser>();
+const logLines: string[] = [];
+let contractId: string;
+let rivalContractId: string;
+
+const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+
+async function browserOf(person: Person): Promise<Browser> {
+  const known = browsers.get(person);
+  if (known !== undefined) return known;
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  browsers.set(person, browser);
+  return browser;
+}
+
+async function call(
+  person: Person,
+  method: 'GET' | 'POST',
+  url: string,
+  options: { readonly body?: object; readonly version?: number } = {},
+) {
+  const browser = await browserOf(person);
+  const headers = {
+    'x-pm-csrf': '1',
+    origin: ORIGIN,
+    ...(method === 'POST' ? { 'idempotency-key': `"${randomUUID()}"` } : {}),
+    ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
+  };
+  return browser.request(method, url, method === 'GET' ? {} : headers, undefined, options.body);
+}
+
+const status = async (...args: Parameters<typeof call>) => (await call(...args)).statusCode;
+
+async function json<T>(person: Person, url: string): Promise<T> {
+  const response = await call(person, 'GET', url);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<T>();
+}
+
+/** A date this many days from today in the UAE, whose day starts four hours before the UTC one. */
+const daysOn = (days: number): string => addDays(dubaiDateOf(new Date()), days);
+
+async function record<T>(person: Person, url: string, body: object): Promise<T> {
+  const response = await call(person, 'POST', url, { body });
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json<T>();
+}
+
+async function company(person: Person, partyType: string, role: string, name: string) {
+  await run(`update organisations set party_types = array[$2], legal_name_en = $3 where id = $1`, [
+    person.organisationId,
+    partyType,
+    name,
+  ]);
+  await run(`update participants set party_type = $2 where id = $1`, [
+    person.participantId,
+    partyType,
+  ]);
+  await setRole(person, role);
+}
+
+const setRole = (person: Person, role: string) =>
+  run(
+    `update project_member_roles set role_key = $2,
+       abac_conditions = '{"disciplines": "all", "locations": "all"}'
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [person.userId, role],
+  );
+
+async function mainContract(contractor: Person, reference: string) {
+  const response = await call(who.finance, 'POST', `${BASE}/contracts`, {
+    body: {
+      kind: 'main',
+      reference,
+      parties: [
+        { participantId: who.finance.participantId, role: 'employer' },
+        { participantId: contractor.participantId, role: 'contractor' },
+        { participantId: who.consultant.participantId, role: 'engineer' },
+      ],
+    },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json<{ id: string }>().id;
+}
+
+beforeAll(async () => {
+  fixture = await startWorkflowPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
+    PROJECT,
+    TENANT,
+  ]);
+  await run(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'construction', 'opening', 'Work', 'contract', $3)`,
+    [TENANT, PROJECT, randomUUID()],
+  );
+  const people = seatsOn(run, TENANT);
+  who.finance = await people.seat(PROJECT);
+  who.contractorFinance = await people.seat(PROJECT);
+  who.consultant = await people.seat(PROJECT);
+  who.rivalFinance = await people.seat(PROJECT);
+  await company(who.finance, 'developer', 'developer_finance', 'Cedar Developments');
+  await company(who.contractorFinance, 'main_contractor', 'finance_manager', 'Ironbark');
+  await company(who.consultant, 'lead_consultant', 'consultant_quantity_surveyor', 'Keystone');
+  await company(who.rivalFinance, 'enabling_contractor', 'commercial_manager', 'Rival');
+  who.director = await people.colleague(PROJECT, who.finance, 'project_director');
+  await setRole(who.director, 'project_director');
+  who.certifier = await people.colleague(PROJECT, who.consultant, 'certifier');
+  await setRole(who.certifier, 'certifier');
+  // A consultant on the project who is on no contract.
+  who.outsideCertifier = await people.seat(PROJECT);
+  await company(who.outsideCertifier, 'lead_consultant', 'certifier', 'Outside');
+  who.commercial = await people.colleague(PROJECT, who.contractorFinance, 'commercial_manager');
+  await setRole(who.commercial, 'commercial_manager');
+  who.manager = await people.colleague(PROJECT, who.contractorFinance, 'project_manager');
+  await setRole(who.manager, 'project_manager');
+  who.rival = await people.colleague(PROJECT, who.rivalFinance, 'project_manager');
+  await setRole(who.rival, 'project_manager');
+
+  database = fixture.createAppDatabase(6);
+  app = await startAuthApp(
+    { LOG_LEVEL: 'trace' },
+    { write: (line) => logLines.push(line) },
+    database,
+  );
+  contractId = await mainContract(who.contractorFinance, 'ORD-1');
+  rivalContractId = await mainContract(who.rivalFinance, 'ORD-2');
+}, 240_000);
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+const terms = (contract: string) => `${BASE}/contracts/${contract}/terms`;
+const moneyTerms = (contract: string) => `${BASE}/contracts/${contract}/money-terms`;
+const events = (contract: string) => `${BASE}/contracts/${contract}/events`;
+const NOTICES = `${BASE}/contract-notices`;
+
+const period = (days: number, effectiveFrom: string, key = 'notice_reply_period_days') => ({
+  key,
+  days,
+  effectiveFrom,
+  clause: '20.1',
+});
+
+const noticeBody = (overrides: object = {}) => ({
+  contractId,
+  kind: 'claim',
+  subject: 'Late access to the basement',
+  clause: '20.1',
+  servedOn: daysOn(-2),
+  servedTo: [who.finance.participantId, who.consultant.participantId],
+  ...overrides,
+});
+
+const close = (person: Person, notice: NoticeDetail, status_: string, on = daysOn(0)) =>
+  call(person, 'POST', `${NOTICES}/${notice.id}/close`, {
+    body: { status: status_, on },
+    version: notice.rowVersion,
+  });
+
+const noticeOf = (person: Person, id: string) => json<NoticeDetail>(person, `${NOTICES}/${id}`);
+
+describe('the terms of a contract', () => {
+  it('are stated by the contracting parties, and read by every party of the contract', async () => {
+    const body = period(28, daysOn(-100));
+    await record(who.finance, terms(contractId), body);
+    await record(who.commercial, terms(contractId), period(14, daysOn(-10)));
+
+    for (const reader of [who.finance, who.commercial, who.consultant]) {
+      const list = await json<TermList>(reader, terms(contractId));
+      expect(list.items.map((term) => [term.days, term.inForce])).toEqual([
+        [14, true],
+        [28, false],
+      ]);
+    }
+    const consultant = await json<TermList>(who.consultant, terms(contractId));
+    expect([consultant.canAdd, consultant.showsMoney]).toEqual([false, false]);
+    expect(await status(who.consultant, 'POST', terms(contractId), { body })).toBe(403);
+    // Another contract of the same project does not exist for a company outside it.
+    for (const outsider of [who.rival, who.rivalFinance]) {
+      expect(await status(outsider, 'GET', terms(contractId))).toBe(404);
+      expect(await status(outsider, 'POST', terms(contractId), { body })).toBe(404);
+    }
+  });
+
+  it('answer a rate or an amount to the money side only, and audit each reading', async () => {
+    const rate = {
+      key: 'retention_rate',
+      basisPoints: RATE,
+      effectiveFrom: daysOn(-100),
+      clause: '14.3',
+    };
+    const damages = {
+      key: 'delay_damages_per_day',
+      amountMinor: AMOUNT,
+      currency: 'AED',
+      effectiveFrom: daysOn(-100),
+      clause: '8.8',
+    };
+    const first = await call(who.finance, 'POST', moneyTerms(contractId), { body: rate });
+    expect([first.statusCode, first.body]).toEqual([204, '']);
+    expect(await status(who.commercial, 'POST', moneyTerms(contractId), { body: damages })).toBe(
+      204,
+    );
+
+    for (const reader of [who.finance, who.commercial, who.manager]) {
+      const answer = await call(reader, 'GET', moneyTerms(contractId));
+      expect(answer.headers['cache-control']).toBe('no-store');
+      const values = answer.json<MoneyTermList>().items.map((t) => t.basisPoints ?? t.amountMinor);
+      expect(values.sort()).toEqual([AMOUNT, RATE].sort());
+    }
+    for (const [reader, expected] of [
+      [who.consultant, 403],
+      [who.contractorFinance, 403],
+      [who.certifier, 403],
+      [who.rival, 404],
+      [who.rivalFinance, 404],
+    ] as const) {
+      const answer = await call(reader, 'GET', moneyTerms(contractId));
+      expect([reader.userId, answer.statusCode]).toEqual([reader.userId, expected]);
+      expect(answer.body).not.toContain(String(AMOUNT));
+      expect(await status(reader, 'POST', moneyTerms(contractId), { body: rate })).toBe(expected);
+    }
+
+    const audit = await run(`select * from audit_event where action like 'contract_money_term.%'`);
+    const actions = audit.rows.map((row: { action: string }) => row.action).sort();
+    expect(actions.filter((action) => action.endsWith('.read'))).toHaveLength(3);
+    expect(actions.filter((action) => action.endsWith('.created'))).toHaveLength(2);
+    // Neither the audit nor the log holds the numbers, at the most detailed level there is.
+    for (const secretNumber of [String(AMOUNT), String(RATE)]) {
+      expect(JSON.stringify(audit.rows)).not.toContain(secretNumber);
+      expect(logLines.join('')).not.toContain(secretNumber);
+      const stored = await run(`select * from idempotency_key`);
+      expect(JSON.stringify(stored.rows)).not.toContain(secretNumber);
+    }
+  });
+
+  it('cannot be read or written past the service by a party off the money side', async () => {
+    const asConsultant = {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: who.consultant.participantId,
+    };
+    const counts = await database.withScope(asConsultant, async (tx) => ({
+      terms: (await tx.execute(sql`select 1 from contract_term`)).rows.length,
+      money: (await tx.execute(sql`select 1 from contract_money_term`)).rows.length,
+    }));
+    expect(counts.terms).toBeGreaterThan(0);
+    expect(counts.money).toBe(0);
+    await expect(
+      database.withScope(asConsultant, (tx) =>
+        tx.execute(
+          sql`insert into contract_term
+                (id, tenant_id, project_id, contract_id, key, days, effective_from, clause,
+                 entered_by_participant_id, created_by)
+              values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId},
+                 'payment_period_days', 5, '2027-01-01', '1',
+                 ${who.consultant.participantId}, ${who.consultant.userId})`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
+
+describe('notices', () => {
+  it('are served on other parties, counted with the period in force, and read by the contract', async () => {
+    const servedOn = daysOn(-2);
+    const first = await record<NoticeDetail>(
+      who.commercial,
+      NOTICES,
+      noticeBody({ replyPeriod: 'notice_reply_period_days' }),
+    );
+    // 14 days were in force on the day served; the date is moved off a weekend, never earlier.
+    expect(first.replyDueOn).not.toBeNull();
+    expect(first.replyDueOn! >= addDays(civilDate(servedOn), 14)).toBe(true);
+    expect(first.replyDueOn! <= addDays(civilDate(servedOn), 16)).toBe(true);
+    expect([first.number, first.status, first.overdue]).toEqual([1, 'open', false]);
+    const second = await record<NoticeDetail>(who.director, NOTICES, {
+      ...noticeBody({ kind: 'payment' }),
+      servedTo: [who.commercial.participantId],
+    });
+    expect([second.number, second.replyDueOn]).toEqual([2, null]);
+
+    for (const reader of [who.director, who.commercial, who.certifier, who.consultant]) {
+      const list = await json<NoticeList>(reader, NOTICES);
+      expect(list.items.map((notice) => notice.number).sort()).toEqual([1, 2]);
+    }
+    for (const outsider of [who.outsideCertifier, who.rivalFinance]) {
+      expect((await json<NoticeList>(outsider, NOTICES)).items).toEqual([]);
+      expect(await status(outsider, 'GET', `${NOTICES}/${first.id}`)).toBe(404);
+      expect(await status(outsider, 'POST', NOTICES, { body: noticeBody() })).toBe(404);
+      expect((await close(outsider, first, 'replied')).statusCode).toBe(404);
+    }
+  });
+
+  it('are refused to people whose role does not carry them', async () => {
+    const body = noticeBody();
+    // Developer finance and a contractor finance manager hold no permission for notices.
+    for (const person of [who.finance, who.contractorFinance]) {
+      expect(await status(person, 'GET', NOTICES)).toBe(403);
+      expect(await status(person, 'POST', NOTICES, { body })).toBe(403);
+      expect(await status(person, 'GET', events(contractId))).toBe(403);
+    }
+    // They read the notices, and serve none.
+    for (const person of [who.consultant, who.manager]) {
+      expect(await status(person, 'GET', NOTICES)).toBe(200);
+      expect(await status(person, 'POST', NOTICES, { body })).toBe(403);
+    }
+  });
+
+  it('name only other companies of the contract', async () => {
+    for (const servedTo of [
+      [who.commercial.participantId],
+      [who.rivalFinance.participantId],
+      [who.finance.participantId, randomUUID()],
+    ]) {
+      const answer = await call(who.commercial, 'POST', NOTICES, {
+        body: noticeBody({ servedTo }),
+      });
+      expect([answer.statusCode, answer.json<{ code: string }>().code]).toEqual([
+        422,
+        'CONTRACT_NOTICE_RECIPIENT',
+      ]);
+    }
+  });
+
+  it('refuse a period the contract did not state by the day served', async () => {
+    const answer = await call(who.commercial, 'POST', NOTICES, {
+      body: noticeBody({ replyPeriod: 'payment_period_days' }),
+    });
+    expect([answer.statusCode, answer.json<{ code: string }>().code]).toEqual([
+      422,
+      'CONTRACT_NOTICE_TERM_MISSING',
+    ]);
+  });
+
+  it('take the reply from a company served, and the withdrawal from the sender alone', async () => {
+    const served = await record<NoticeDetail>(who.commercial, NOTICES, noticeBody());
+    expect((await noticeOf(who.commercial, served.id)).canWithdraw).toBe(true);
+    expect((await noticeOf(who.commercial, served.id)).canMarkReplied).toBe(false);
+    expect((await close(who.commercial, served, 'replied')).statusCode).toBe(403);
+    expect((await close(who.director, served, 'withdrawn')).statusCode).toBe(403);
+
+    const early = await close(who.director, served, 'replied', daysOn(-3));
+    expect(early.json<{ code: string }>().code).toBe('CONTRACT_NOTICE_CLOSED_BEFORE_SERVED');
+    const stale = await close(who.director, { ...served, rowVersion: 9 }, 'replied');
+    expect(stale.statusCode).toBe(409);
+
+    const replied = await close(who.certifier, served, 'replied');
+    expect(replied.statusCode, replied.body).toBe(200);
+    expect(replied.json<NoticeDetail>().status).toBe('replied');
+    const again = await close(who.commercial, replied.json<NoticeDetail>(), 'withdrawn');
+    expect(again.json<{ code: string }>().code).toBe('CONTRACT_NOTICE_CLOSED');
+  });
+
+  it('are shown as overdue once the due date has passed, and say nothing about the claim', async () => {
+    await record(
+      who.finance,
+      terms(contractId),
+      period(1, daysOn(-400), 'claim_notice_period_days'),
+    );
+    const old = await record<NoticeDetail>(
+      who.commercial,
+      NOTICES,
+      noticeBody({ servedOn: daysOn(-60), replyPeriod: 'claim_notice_period_days' }),
+    );
+    expect(old.overdue).toBe(true);
+    expect(Object.keys(old).join()).not.toMatch(/barred/i);
+  });
+});
+
+describe('events of a contract', () => {
+  it('are recorded by a party, corrected by a new record, and unknown outside the contract', async () => {
+    const event = (on: string) => ({ kind: 'commencement', on });
+    await record(who.certifier, events(contractId), event(daysOn(-20)));
+    await record(who.director, events(contractId), event(daysOn(-19)));
+
+    const list = await json<ContractEventList>(who.commercial, events(contractId));
+    expect(list.items.map((item) => [item.on, item.current])).toEqual([
+      [daysOn(-19), true],
+      [daysOn(-20), false],
+    ]);
+    for (const outsider of [who.outsideCertifier]) {
+      expect(await status(outsider, 'GET', events(contractId))).toBe(404);
+      expect(await status(outsider, 'POST', events(contractId), { body: event(daysOn(0)) })).toBe(
+        404,
+      );
+    }
+    // Their own contract is theirs to record, and shows nothing of the first.
+    const own = await json<ContractEventList>(who.rivalFinance, events(rivalContractId));
+    expect(own.items).toEqual([]);
+  });
+});
