@@ -4,9 +4,17 @@
  * copy job are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { createOverlayCompositor } from '../../src/platform/documents/overlay/sandbox.js';
+import { SHEET_READER } from '../../src/modules/document-control/submittals/precheck/sheet-text.js';
+import { buildCompositor } from '../support/overlay-build.js';
+import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
-import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import {
+  SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+  SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE,
+} from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -29,7 +37,15 @@ const PEOPLE = {
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   developer: { org: IDS.client, role: 'developer_representative' },
   stranger: { org: OTHER_CONTRACTOR, role: 'project_manager' },
+  // Not seated by `startStory`: a session that needs them calls `join`.
+  librarian: { org: IDS.consultant, role: 'consultant_document_controller' },
+  structural: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['STR'] },
+  outsider: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
+  hse: { org: IDS.consultant, role: 'consultant_hse_adviser' },
+  // A second consultant: the test that joins them adds the company to the project first.
+  mepResident: { org: 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7', role: 'resident_engineer' },
 } as const;
+const CAST = ['engineer', 'checker', 'manager', 'resident', 'developer', 'stranger'] as const;
 export type Person = keyof typeof PEOPLE;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
@@ -37,6 +53,13 @@ export const COMMENT = 'Add the slip resistance test report and resubmit.';
 export const DAY_MS = 86_400_000;
 
 export let fixture: GrantsFixture;
+/** The file store of the app: a submit reads the sheets of a drawing. */
+export const storage = new InMemoryObjectStorage();
+/** A sheet without text: what the checks cannot read never stops a submit. */
+const BLANK_SHEET = await PDFDocument.create().then((document) => {
+  document.addPage();
+  return document.save();
+});
 let app: StartedAuthApp;
 const users = new Map<string, string>();
 const browsers = new Map<string, Browser>();
@@ -45,7 +68,15 @@ export const run = (text: string, values: unknown[]) =>
   fixture.postgres.adminPool.query(text, values);
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
-async function seat(name: string, org: string, role: string): Promise<void> {
+interface Seat {
+  readonly org: string;
+  readonly role: string;
+  readonly disciplines?: readonly string[];
+}
+
+async function seat(name: string, person: Seat): Promise<void> {
+  const { org, role } = person;
+  const conditions = { disciplines: person.disciplines ?? 'all', locations: 'all' };
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -74,26 +105,32 @@ async function seat(name: string, org: string, role: string): Promise<void> {
   );
   await run(
     `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
-     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
-    [IDS.tenantA, memberId, role],
+     values ($1, $2, $3, $4)`,
+    [IDS.tenantA, memberId, role, JSON.stringify(conditions)],
   );
 }
 
-async function signedIn(name: string, org: string, role: string): Promise<void> {
-  await seat(name, org, role);
+/** Seats a person on the project and signs them in. */
+export const join = (name: Person): Promise<void> => signedIn(name, PEOPLE[name]);
+
+/** One more person with a session, for a story that needs a company the cast does not have. */
+export const joinAs = (name: string, org: string, role: string): Promise<void> =>
+  signedIn(name, { org, role });
+
+async function signedIn(name: string, person: Seat): Promise<void> {
+  await seat(name, person);
   const browser = new Browser(app);
   await browser.signIn(name);
   browsers.set(name, browser);
 }
 
-/** One more person with a session, for a story that needs a company the others do not have. */
-export const join = (name: string, org: string, role: string) => signedIn(name, org, role);
+/** Takes no argument: `beforeAll(startStory)` would pass it the suite's context. */
+export const startStory = (): Promise<void> => startStoryWith();
 
-// No parameter: a hook reads one as a request for a test fixture.
-export const startStory = () => startStoryWith();
-
-/** `override` stands a provider in, as `startAuthApp` takes it. */
-export async function startStoryWith(override?: Parameters<typeof startAuthApp>[4]): Promise<void> {
+export async function startStoryWith(
+  /** Providers a test stands in for. */
+  override?: Parameters<typeof startAuthApp>[4],
+): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
@@ -114,20 +151,29 @@ export async function startStoryWith(override?: Parameters<typeof startAuthApp>[
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
   );
-  await fixture.asParty(IDS.contractor, (tx) =>
-    new TemplateRepository().publish(tx, {
-      tenantId: IDS.tenantA,
-      templateKey: '02.submittal_review',
-      // The tenant's own chain without a signature: these sessions are about the record's life,
-      // and signing has its own story (`signature-decision-session`).
-      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
-      publishedBy: randomUUID(),
-    }),
-  );
-  app = await startAuthApp({}, undefined, fixture.database, [], override);
-  for (const [name, { org, role }] of Object.entries(PEOPLE)) {
-    await signedIn(name, org, role);
+  // The tenant's own chains without a signature: these sessions are about the record's life,
+  // and signing has its own story (`signature-decision-session`).
+  for (const [templateKey, definition] of [
+    ['02.submittal_review', SUBMITTAL_CHAIN_WITHOUT_SIGNATURE],
+    ['02.submittal_review_hse', SUBMITTAL_HSE_CHAIN_WITHOUT_SIGNATURE],
+  ] as const) {
+    await fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey,
+        definition,
+        publishedBy: randomUUID(),
+      }),
+    );
   }
+  const reader = await buildCompositor('submittal-story');
+  app = await startAuthApp({}, undefined, fixture.database, [], (builder) => {
+    builder.overrideProvider(ObjectStorage).useValue(storage);
+    // The same process production starts, from a build of its sources.
+    builder.overrideProvider(SHEET_READER).useValue(createOverlayCompositor({ entry: reader }));
+    override?.(builder);
+  });
+  for (const name of CAST) await join(name);
 }
 
 export async function stopStory(): Promise<void> {
@@ -191,14 +237,29 @@ export async function commanded(who: Person, id: string, verb: Command): Promise
   return response.json<SubmittalDetail>();
 }
 
+/** Where the copy of an upload is kept. */
+export async function copyKeyOf(attachmentId: string): Promise<string> {
+  const { rows } = await run(
+    `select a.storage_key from grt_document_jobs j
+       join grt_attachments a on a.id = j.result_attachment_id
+      where j.attachment_id = $1`,
+    [attachmentId],
+  );
+  return (rows[0] as { storage_key: string }).storage_key;
+}
+
 /** An upload and its clean scan; the copy only when `copied`. */
-export async function uploaded(revisionId: string, copied = true): Promise<string> {
+export async function uploaded(
+  revisionId: string,
+  copied = true,
+  contentType = 'application/pdf',
+): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
        uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
        storage_key)
-     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', 'application/pdf', 2048, $7)`,
+     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', $8, 2048, $7)`,
     [
       id,
       IDS.tenantA,
@@ -207,6 +268,7 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
       IDS.contractor,
       userOf('engineer'),
       `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
+      contentType,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
@@ -216,13 +278,23 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
   if (copied) {
     await makeCopy(fixture, { attachmentId: id, revisionId, userId: userOf('engineer') });
+    await storage.put({
+      key: await copyKeyOf(id),
+      body: BLANK_SHEET,
+      contentType: 'application/pdf',
+    });
   }
   return id;
 }
 
-export async function addFile(id: string, role: string, copied = true): Promise<string> {
+export async function addFile(
+  id: string,
+  role: string,
+  copied = true,
+  contentType?: string,
+): Promise<string> {
   const { revisionId, rowVersion } = await read('engineer', id);
-  const file = await uploaded(revisionId, copied);
+  const file = await uploaded(revisionId, copied, contentType);
   const named = await call('engineer', 'PUT', `/submittals/${id}/files/${file}`, {
     body: { role },
     version: rowVersion,

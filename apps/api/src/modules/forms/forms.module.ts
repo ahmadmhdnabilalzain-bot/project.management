@@ -1,5 +1,16 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { systemClock } from '../../platform/events/clock.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
+import { formSubmissionFiles } from './submissions/submission.attachments.js';
+import { SubmissionContent } from './submissions/submission.content.js';
+import { SubmissionController } from './submissions/submission.controller.js';
+import { submissionProviders } from './submissions/submission.providers.js';
+import { SubmissionRepository } from './submissions/submission.repository.js';
+import { projectOfSubmission, submissionSigningPort } from './submissions/submission.signable.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -18,14 +29,20 @@ import { SystemFormSeeder } from './seed/system-form-seeder.js';
 
 /**
  * The forms builder (design `docs/design/forms-builder.md`): form definitions, their drafts and
- * immutable published versions. Submissions join once attachments can hold their files.
+ * immutable published versions, and the filled-in forms of each project (`submissions/`).
  * Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule],
-  controllers: [FormDefinitionController, FormVersionController, ProjectFormController],
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule],
+  controllers: [
+    FormDefinitionController,
+    FormVersionController,
+    ProjectFormController,
+    SubmissionController,
+  ],
   providers: [
     { provide: FormTemplateRepository, useFactory: () => new FormTemplateRepository() },
+    ...submissionProviders,
     {
       provide: FormDefinitionService,
       inject: [Database, FormTemplateRepository, MoneyGuard, AuditWriter, PinoLogger],
@@ -91,9 +108,17 @@ export class FormsModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(FormTemplateRepository) private readonly repository: FormTemplateRepository,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(SubmissionRepository) private readonly submissions: SubmissionRepository,
+    @Inject(SubmissionContent) private readonly content: SubmissionContent,
   ) {}
 
   onModuleInit(): void {
+    this.attachable.register(formSubmissionFiles(this.database));
+    this.signable.register(
+      submissionSigningPort(this.submissions, this.content, projectOfSubmission, systemClock),
+    );
     setTemplateOwnerLoader((tenantId, ref) =>
       this.database.withTenant(tenantId, (tx) => this.repository.findOwner(tx, ref)),
     );
