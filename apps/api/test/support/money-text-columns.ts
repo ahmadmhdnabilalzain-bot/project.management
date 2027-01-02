@@ -638,6 +638,23 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'weather_observations.time_zone': {
     notFreeText: 'A closed list the table check enforces.',
   },
+  'baseline_set_items.file_sha256': { notFreeText: 'A hash copied from the revision.' },
+  'baseline_set_items.revision_code': { notFreeText: 'Copied from the numbered revision.' },
+  'baseline_set_items.sheet_ref': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
+  'review_routing_rules.discipline_code': {
+    guardedBy: 'routingRuleChangeSchema.disciplineCode',
+  },
+  'baseline_sets.approval_reference': {
+    guardedBy: 'createBaselineSetSchema.authority.approvalReference',
+  },
+  'baseline_sets.authority_key': { guardedBy: 'createBaselineSetSchema.authority.authorityKey' },
+  'baseline_sets.discipline_code': { guardedBy: 'createBaselineSetSchema.disciplineCode' },
+  'baseline_sets.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'baseline_sets.name': { guardedBy: 'createBaselineSetSchema.name' },
+  'baseline_sets.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'review_comments.deviation_ref': { notFreeText: 'An id the register of deviations answers.' },
+  'review_comments.deviation_severity': { notFreeText: 'A closed list (CHECK constraint).' },
+  'review_comments.spec_section_ref': { guardedBy: 'deviationFlagSchema.specSectionRef' },
   'drawings.discipline_code': { guardedBy: 'createDrawingRequestSchema.disciplineCode' },
   'drawings.drawing_type': { notFreeText: 'A closed list (CHECK constraint).' },
   'drawings.phase': { guardedBy: 'createDrawingRequestSchema.phase' },

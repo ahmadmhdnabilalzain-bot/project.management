@@ -15,6 +15,7 @@ export const SUBMITTAL_ERROR_REASONS = {
   referenceInvalid: 'SUBMITTAL_REFERENCE_INVALID',
   filesNotReady: 'SUBMITTAL_FILES_NOT_READY',
   noReviewer: 'SUBMITTAL_NO_REVIEWER',
+  routeUnresolved: 'SUBMITTAL_ROUTE_UNRESOLVED',
 } as const;
 export type SubmittalErrorReason =
   (typeof SUBMITTAL_ERROR_REASONS)[keyof typeof SUBMITTAL_ERROR_REASONS];
@@ -34,6 +35,10 @@ const PROBLEMS: Readonly<
   },
   [SUBMITTAL_ERROR_REASONS.noReviewer]: {
     code: DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer,
+    status: 422,
+  },
+  [SUBMITTAL_ERROR_REASONS.routeUnresolved]: {
+    code: DOCUMENT_CONTROL_PROBLEM_CODES.routeUnresolved,
     status: 422,
   },
   [SUBMITTAL_ERROR_REASONS.referenceInvalid]: {
@@ -78,6 +83,12 @@ export const noReviewer = (who: string, rights: readonly string[]) =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.noReviewer,
     `${who} has nobody who may do ${rights.map((right) => `"${right}"`).join(' or ')} on this project except whoever prepared, edited or sends this.`,
+  );
+
+export const routeUnresolved = (disciplineCode: string) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.routeUnresolved,
+    `The consultant set for discipline ${disciplineCode} can no longer review on this project. Ask the consultant's side or the client to set it again.`,
   );
 
 export const badReference = (what: string) =>

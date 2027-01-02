@@ -204,15 +204,24 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     if (current === undefined) return;
     const found = await revisionUnderReview(tx, context);
     const sideBySide = hasHseReview(found.kind as SubmittalKind);
+    // The transaction is scoped to the company that decides now, and only it may ask for a
+    // document: also for the paper of the review that answered before, which may be another's.
+    const asking = { orgId: current.actorOrganisationId, userId: current.actorId };
     for (const paper of papersOf(sideBySide, current, decided)) {
-      await this.print(tx, context, found, paper, resubmitBy);
+      await this.print(tx, context, { found, asking }, paper, resubmitBy);
     }
   }
 
   private async print(
     tx: TenantTransaction,
     context: StepHookContext,
-    found: Awaited<ReturnType<typeof revisionUnderReview>>,
+    {
+      found,
+      asking,
+    }: {
+      readonly found: Awaited<ReturnType<typeof revisionUnderReview>>;
+      readonly asking: { readonly orgId: string; readonly userId: string };
+    },
     paper: Paper<Reported>,
     resubmitBy: string | undefined,
   ): Promise<void> {
@@ -290,8 +299,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       recordId: revision.id,
       causeId: decision.id,
       causeStepId: decision.stepId,
-      orgId: decision.actorOrganisationId,
-      userId: decision.actorId,
+      ...asking,
       locale: LOCALE,
       theme: { organisation: host ?? deciding },
     } as const;
@@ -302,6 +310,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
       { outbox: this.outbox, stamps: this.stamps },
       {
         ...act,
+        // The seal on the file is that of the company whose answer is stamped.
+        sealOrgId: decision.actorOrganisationId,
         stamp: {
           outcome: prints,
           organisation: deciding,

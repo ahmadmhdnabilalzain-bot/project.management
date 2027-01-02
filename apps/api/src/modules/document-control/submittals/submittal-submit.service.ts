@@ -34,6 +34,7 @@ import {
   badReference,
   notAllowed,
   noReviewer,
+  routeUnresolved,
   notFound,
   oneDrawingFile,
   SUBMITTAL_ERROR_REASONS,
@@ -43,7 +44,10 @@ import {
 import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
-import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
+import type {
+  ReviewingParty,
+  SubmittalReviewersRepository,
+} from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalWorkflow } from './submittal.workflow.js';
@@ -67,7 +71,7 @@ export interface SubmitTarget {
 
 export interface SubmitDependencies {
   readonly repository: Pick<SubmittalRepository, 'find' | 'activityExists'>;
-  readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
+  readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'routed' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
   readonly instances: Pick<InstanceRepository, 'listByRecord'>;
@@ -295,6 +299,20 @@ export class SubmittalSubmitService {
     await assertPointsAnswered(tx, draft);
   }
 
+  /** The consultant of the discipline by the project's rules, else the usual party. */
+  private async consultantOf(
+    tx: TenantTransaction,
+    { projectId, disciplineCode }: Submittal,
+    usual: string,
+  ): Promise<ReviewingParty | null> {
+    const { reviewers } = this.dependencies;
+    const rule =
+      disciplineCode === null ? null : await reviewers.routed(tx, projectId, disciplineCode);
+    if (rule === null) return reviewers.party(tx, projectId, usual);
+    if (rule.party === null) throw routeUnresolved(disciplineCode ?? '');
+    return rule.party;
+  }
+
   /** The company of each step, kept with the instance. No step is ever left without a person. */
   private async chooseReviewers(
     tx: TenantTransaction,
@@ -311,7 +329,10 @@ export class SubmittalSubmitService {
       const party =
         step.party === 'submitter'
           ? { organisationId: draft.ownerOrgId, name: draft.ownerOrgName }
-          : await reviewers.party(tx, projectId, step.party);
+          : // A routing rule moves the consultant's review only; the safety review stays.
+            stepKey === 'consultantReview'
+            ? await this.consultantOf(tx, draft, step.party)
+            : await reviewers.party(tx, projectId, step.party);
       const holders =
         party === null
           ? []

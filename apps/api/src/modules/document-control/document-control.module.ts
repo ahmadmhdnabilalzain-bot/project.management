@@ -99,7 +99,17 @@ import { SendRepository } from './sends/send.repository.js';
 import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { PrecheckController } from './submittals/precheck/precheck.controller.js';
+import { MarkupSealing } from './markup/markup.sealing.js';
+import {
+  DEVIATION_REGISTER,
+  type DeviationRegister,
+  noDeviationRegister,
+} from './submittals/deviation-register.port.js';
 import { PrecheckService } from './submittals/precheck/precheck.service.js';
+import { BaselineController } from './baselines/baseline.controller.js';
+import { BaselineService } from './baselines/baseline.service.js';
+import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
+import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
 import { checkSlots } from './submittals/precheck/check-slots.js';
 import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
@@ -146,6 +156,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     RfiController,
     SpecSectionController,
     PrecheckController,
+    BaselineController,
+    RoutingRuleController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -380,16 +392,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
+    { provide: DEVIATION_REGISTER, useValue: noDeviationRegister },
     // The register of approved samples is M16; until then nothing is published.
     { provide: MATERIAL_SAMPLES, useValue: noMaterialSamples },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, MATERIAL_SAMPLES],
+      inject: [
+        RecordGrantService,
+        SubmittalReviewersRepository,
+        Outbox,
+        CLOCK,
+        DEVIATION_REGISTER,
+        MATERIAL_SAMPLES,
+      ],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        deviations: DeviationRegister,
         samples: MaterialSamples,
       ) => {
         const reviews = new SubmittalReviewRepository();
@@ -398,7 +419,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
-          undefined,
+          new MarkupSealing(deviations),
           submittalDays(clock),
           samples,
         );
@@ -607,6 +628,17 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         createOverlayCompositor({
           limits: { timeoutMs: 20_000, maxMemoryBytes: 384 * 1024 * 1024 },
         }),
+    },
+    {
+      provide: RoutingRuleService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) =>
+        new RoutingRuleService(database, audit),
+    },
+    {
+      provide: BaselineService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter) => new BaselineService(database, audit),
     },
     {
       provide: PrecheckService,
