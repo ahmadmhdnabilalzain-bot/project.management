@@ -76,6 +76,9 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   through `platform/record-issue`, in the same transaction. Document control decides who may
   receive each file: a close-out file is read by the whole project, an as-built drawing only by a
   company that was given it (`TRANSMITTAL_RECIPIENT_NOT_ENTITLED` refuses the whole issue).
+  A close-out file is listed and printed with its item's reference, title and round; a drawing
+  with the register's own number, title and revision.
+- A person limited to some disciplines does not issue: the package is the whole project's.
 - An issue is never changed (database trigger); the next one supersedes it. It keeps each file's
   round, version and SHA-256, and the SHA-256 over the sorted lines `item ref:round:file hash`.
 - A file confirmed before hashes were kept for shared files cannot be sent (`REFERENCE_INVALID`):

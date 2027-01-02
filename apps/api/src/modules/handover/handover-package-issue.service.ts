@@ -10,7 +10,7 @@ import {
   MAX_PACKAGE_ISSUE_FILES,
   MAX_PACKAGE_ISSUES_LISTED,
 } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
@@ -102,7 +102,7 @@ export class HandoverPackageIssueService {
       projectId: caller.projectId,
       series: PACKAGE_ISSUE_SERIES,
     });
-    const files = await this.packageFiles(tx, caller);
+    const files = await this.packageFiles(tx);
     const sent = await this.deps.transmittals.issueForRecord(tx, {
       tenantId: caller.principal.tenantId,
       projectId: caller.projectId,
@@ -118,28 +118,28 @@ export class HandoverPackageIssueService {
     return this.keep(tx, caller, { ref, transmittalId, files, sent: sent.files });
   }
 
-  /** The main contractor, with a person who may submit close-out and send a transmittal. */
+  /**
+   * The main contractor, with a person who may submit close-out and send a transmittal. The
+   * package is the whole project's, so no discipline is named and a person limited to some is
+   * refused.
+   */
   private async requireIssuer(
     tx: TenantTransaction,
     caller: HandoverCaller,
     companies: ProjectCompanies,
-    disciplineCode: string | null = null,
   ): Promise<void> {
     for (const permission of [
       'closeout:submit',
       'transmittal:create',
       'transmittal:send',
     ] as const) {
-      await this.deps.access.require(tx, caller, permission, { disciplineCode });
+      await this.deps.access.require(tx, caller, permission);
     }
     if (!companies.mayIssue(caller.principal.orgId)) throw handoverForbidden();
   }
 
   /** The files of the accepted round of every accepted item of a complete package. */
-  private async packageFiles(
-    tx: TenantTransaction,
-    caller: HandoverCaller,
-  ): Promise<PackageFile[]> {
+  private async packageFiles(tx: TenantTransaction): Promise<PackageFile[]> {
     // Locked, so that no item is reopened while it is being sent.
     const items = await tx
       .select()
@@ -151,23 +151,14 @@ export class HandoverPackageIssueService {
     const accepted = items.filter((i) => i.status === 'accepted');
     if (open.length > 0 || accepted.length === 0) throw packageNotComplete(open.length);
 
-    // A person limited to a discipline sends only what is of it.
-    const companies = await ProjectCompanies.of(tx, caller.projectId);
-    for (const code of new Set(accepted.map((item) => item.disciplineCode))) {
-      await this.requireIssuer(tx, caller, companies, code);
-    }
-
     const rows = await tx
       .select({ round: closeoutItemRound, file: closeoutItemRoundFile })
       .from(closeoutItemRound)
       .innerJoin(closeoutItemRoundFile, eq(closeoutItemRoundFile.roundId, closeoutItemRound.id))
       .where(
-        and(
-          eq(closeoutItemRound.outcome, 'accepted'),
-          inArray(
-            closeoutItemRound.itemId,
-            accepted.map((item) => item.id),
-          ),
+        inArray(
+          closeoutItemRound.itemId,
+          accepted.map((item) => item.id),
         ),
       )
       .orderBy(asc(closeoutItemRoundFile.name), asc(closeoutItemRoundFile.id));
@@ -179,8 +170,6 @@ export class HandoverPackageIssueService {
             recordType: CLOSEOUT_ITEM_RECORD_TYPE,
             recordId: item.id,
             ref: item.ref,
-            title: item.titleEn ?? item.titleAr ?? item.ref,
-            revisionRef: String(round.roundNo),
             disciplineCode: item.disciplineCode,
           };
           return {
@@ -189,7 +178,13 @@ export class HandoverPackageIssueService {
             send:
               file.attachmentId === null
                 ? { ...record, source: 'drawing', drawingRevisionId: file.drawingRevisionId ?? '' }
-                : { ...record, source: 'shared', attachmentId: file.attachmentId },
+                : {
+                    ...record,
+                    source: 'shared',
+                    attachmentId: file.attachmentId,
+                    title: item.titleEn ?? item.titleAr ?? item.ref,
+                    revisionRef: String(round.roundNo),
+                  },
           };
         }),
     );

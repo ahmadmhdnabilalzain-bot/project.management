@@ -2,95 +2,41 @@
  * Issuing the handover package by transmittal (design 4.5, AC-HO-22), through real sessions: who
  * may issue, to whom, when, what each recipient then reads and what is kept.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import type {
-  CloseoutItemDetail,
-  HandoverPackageIssue,
-  HandoverPackageIssueList,
-  TransmittalDetail,
+import { randomUUID } from 'node:crypto';
+import {
+  type HandoverPackageIssue,
+  type HandoverPackageIssueList,
+  type TransmittalDetail,
 } from '@pm/contracts';
+import type { CloseoutItemDetail } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,
   call,
-  cleanFile,
-  ITEMS,
   ok,
-  PROJECT,
-  read,
   refused,
   run,
-  subcontractor,
   useHandoverProject,
   who,
 } from './support/handover-session.js';
+import {
+  accept,
+  countIssues,
+  create,
+  CREATED,
+  digest,
+  issue,
+  ISSUES,
+  OK,
+  participantOfSubcontractor,
+} from './support/package-issue.js';
 
 useHandoverProject();
 
-const ISSUES = `${BASE}/handover-package-issues`;
-const OK = 200;
-const CREATED = 201;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
 const REFUSED = 422;
 const BOTH_ITEMS = 2;
-const digest = (id: string) => createHash('sha256').update(id).digest('hex');
-
-const participantOfSubcontractor = async (): Promise<string> => {
-  const { rows } = await run<{ id: string }>(
-    `select id from participants where project_id = $1 and organisation_id = $2`,
-    [PROJECT, subcontractor],
-  );
-  return rows[0]?.id ?? '';
-};
-
-const create = (titleEn: string, body: object = {}) =>
-  ok<CloseoutItemDetail>(CREATED, who.contractor, 'POST', ITEMS, {
-    body: {
-      category: 'om_manual',
-      titleEn,
-      titleAr: null,
-      systemLabel: null,
-      disciplineCode: null,
-      providerOrgId: who.contractor.organisationId,
-      namedOrgId: null,
-      reviewerOrgId: null,
-      dueOn: null,
-      ...body,
-    },
-  });
-
-/** Submits the item with one stored file, which the consultant then accepts. */
-async function accept(itemId: string): Promise<string> {
-  const fileId = await cleanFile(itemId, who.contractor);
-  await run(`update attachments set sha256 = $2 where id = $1`, [fileId, digest(fileId)]);
-  await ok(CREATED, who.contractor, 'POST', `${ITEMS}/${itemId}/rounds`, {
-    body: { priceFreeDeclared: true, drawingRevisionIds: [], attachmentIds: [fileId] },
-  });
-  const { review } = await read(who.lead, itemId);
-  if (review === null) throw new Error('No open review step for the consultant.');
-  const decided = await call(
-    who.lead,
-    'POST',
-    `${BASE}/workflow/steps/${review.stepId}/decisions`,
-    { version: review.rowVersion, body: { outcome: 'approved' } },
-  );
-  expect(decided.statusCode, decided.body).toBe(OK);
-  return fileId;
-}
-
-const issue = (to: readonly string[], person = who.contractor, key?: string) =>
-  call(person, 'POST', ISSUES, {
-    body: { recipientParticipantIds: to },
-    ...(key === undefined ? {} : { key }),
-  });
-
-const countIssues = async (): Promise<number> => {
-  const { rows } = await run<{ n: number }>(
-    `select count(*)::int as n from handover_package_issues`,
-  );
-  return rows[0]?.n ?? 0;
-};
 
 let pump: CloseoutItemDetail;
 let fan: CloseoutItemDetail;

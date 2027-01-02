@@ -79,10 +79,24 @@ describe('a drawing in an issue of the package', () => {
     expect(detail.items).toHaveLength(1);
     expect(detail.items[0]?.fileName).not.toBeNull();
     const { rows } = await run(
-      `select record_type, record_id from transmittal_items where transmittal_id = $1`,
+      `select i.record_type, i.record_id, i.revision_ref, r.code
+         from transmittal_items i join drawing_revisions r on r.id = i.record_id
+        where i.transmittal_id = $1`,
       [issue.transmittalId],
     );
-    expect(rows).toEqual([{ record_type: 'drawing_revision', record_id: drawing }]);
+    const { code } = rows[0] as { code: string };
+    // The revision of the register, not the round of the item.
+    expect(code).not.toBe('1');
+    expect(rows).toEqual([
+      { record_type: 'drawing_revision', record_id: drawing, revision_ref: code, code },
+    ]);
+    // Printed with the drawing's own number and title: the item's would make its sheets read alike.
+    const sheet = await run<{ items: { title: string; revision: string }[] }>(
+      `select content->'data'->'items' as items from grt_document_render_snapshots
+        where record_id = $1`,
+      [issue.transmittalId],
+    );
+    expect(sheet.rows[0]?.items).toMatchObject([{ title: 'As-built plan', revision: code }]);
   });
 
   it('refuses the whole issue when one recipient was never given it', async () => {

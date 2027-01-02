@@ -138,6 +138,20 @@ describe('attachments pipeline against PostgreSQL and MinIO', () => {
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...content]);
   });
 
+  // A transmittal and its manifest name a file by this hash, whichever record holds it.
+  it('stores the hash of a file every company reads, as the upload is confirmed', async () => {
+    const content = bytes('Operation manual');
+    const attachment = await slotAndUpload(content, 'manual.pdf');
+
+    await confirm(attachment);
+
+    const { rows } = await db.postgres.adminPool.query<{ sha256: string | null }>(
+      'select sha256 from attachments where id = $1',
+      [attachment.id],
+    );
+    expect(rows).toEqual([{ sha256: createHash('sha256').update(content).digest('hex') }]);
+  });
+
   it('marks a file carrying the EICAR test string infected, deletes its object and never serves it', async () => {
     const attachment = await slotAndUpload(bytes(`header ${EICAR_TEST_STRING} trailer`));
 

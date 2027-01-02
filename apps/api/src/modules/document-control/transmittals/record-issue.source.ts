@@ -20,10 +20,15 @@ import { drawingFiles } from './transmittal-items.js';
 import type { TransmittalIssuer, TransmittalItem } from './transmittal.issuer.js';
 import { assertEntitled } from './transmittal.entitlement.js';
 
-const notReady = () =>
-  new DomainError(PROBLEM_CODES.referenceInvalid, 422, 'A file of the records cannot be sent.');
+/** Names the record: a file stored before hashes were kept is sent once it is submitted again. */
+const notReady = (ref: string) =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    `A file of ${ref} cannot be sent. Reopen it and submit the file again.`,
+  );
 
-type Found = Pick<SentFile, 'documentVersionId' | 'fileSha256'>;
+type Found = Pick<SentFile, 'documentVersionId' | 'fileSha256' | 'revisionRef'>;
 
 /** Each file with the version and hash it goes out as; a file without either refuses the issue. */
 async function resolve(
@@ -48,7 +53,11 @@ async function resolve(
       const sheet = ofDrawings.find((row) => row.recordId === file.drawingRevisionId);
       return sheet?.sha256 == null
         ? undefined
-        : { documentVersionId: sheet.documentVersionId, fileSha256: sheet.sha256 };
+        : {
+            documentVersionId: sheet.documentVersionId,
+            fileSha256: sheet.sha256,
+            revisionRef: sheet.revisionRef,
+          };
     }
     const own = stored.find(
       (row) =>
@@ -57,11 +66,13 @@ async function resolve(
         row.recordId === file.recordId &&
         row.status === 'clean',
     );
-    return own?.sha256 == null ? undefined : { documentVersionId: own.id, fileSha256: own.sha256 };
+    return own?.sha256 == null
+      ? undefined
+      : { documentVersionId: own.id, fileSha256: own.sha256, revisionRef: file.revisionRef };
   };
   return files.map((file) => {
     const found = find(file);
-    if (found === undefined) throw notReady();
+    if (found === undefined) throw notReady(file.ref);
     return { file, ...found };
   });
 }
@@ -72,11 +83,11 @@ const listedAs = (file: RecordIssueFile) =>
     ? { recordType: DRAWING_REVISION_RECORD_TYPE, recordId: file.drawingRevisionId }
     : { recordType: file.recordType, recordId: file.recordId };
 
-const itemOf = ({ file, documentVersionId, fileSha256 }: SentFile): TransmittalItem => ({
-  ...listedAs(file),
-  documentVersionId,
-  fileSha256,
-  revisionRef: file.revisionRef,
+const itemOf = (sent: SentFile): TransmittalItem => ({
+  ...listedAs(sent.file),
+  documentVersionId: sent.documentVersionId,
+  fileSha256: sent.fileSha256,
+  revisionRef: sent.revisionRef,
 });
 
 export function recordIssueSource(
@@ -98,8 +109,13 @@ export function recordIssueSource(
       );
       // One version is listed once, however many records name it.
       const items = new Map(sent.map((s) => [s.documentVersionId, itemOf(s)]));
+      // A drawing keeps the register's own number and title, so that its sheets stay apart.
       const names = new Map(
-        sent.map(({ file }) => [listedAs(file).recordId, { number: file.ref, title: file.title }]),
+        sent.flatMap(({ file }) =>
+          file.source === 'shared'
+            ? [[file.recordId, { number: file.ref, title: file.title }]]
+            : [],
+        ),
       );
       const transmittalId = await issuer.issueByHand(
         tx,

@@ -6,23 +6,28 @@ import { Module } from '@nestjs/common';
 import type { TransmittalAddressee } from '@pm/contracts';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 
-/** The record a file belongs to, as the transmittal lists and prints it. */
+/** The record a file belongs to. */
 interface IssuedRecord {
   readonly recordType: string;
   readonly recordId: string;
   readonly ref: string;
-  readonly title: string;
-  readonly revisionRef: string;
   readonly disciplineCode: string | null;
 }
 
 /**
- * One file to send. `shared`: a file of a record every company of the project reads. `drawing`: a
- * revision of the drawing register, which a company reads only once it was given it.
+ * One file to send. `shared`: a file of a record every company of the project reads, listed and
+ * printed with the record's title and revision given here. `drawing`: a revision of the drawing
+ * register, which a company reads only once it was given it; it is listed and printed with the
+ * register's own number, title and revision.
  */
 export type RecordIssueFile = IssuedRecord &
   (
-    | { readonly source: 'shared'; readonly attachmentId: string }
+    | {
+        readonly source: 'shared';
+        readonly attachmentId: string;
+        readonly title: string;
+        readonly revisionRef: string;
+      }
     | { readonly source: 'drawing'; readonly drawingRevisionId: string }
   );
 
@@ -39,6 +44,7 @@ export interface SentFile {
   readonly file: RecordIssueFile;
   readonly documentVersionId: string;
   readonly fileSha256: string;
+  readonly revisionRef: string;
 }
 
 export interface SentRecords {
