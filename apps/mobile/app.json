@@ -15,7 +15,15 @@
       ["expo-sqlite", { "useSQLCipher": true }],
       "expo-secure-store",
       ["expo-local-authentication", { "faceIDPermission": "Unlock your site data." }],
-      ["expo-image-picker", { "locationPermission": false }]
+      ["expo-image-picker", { "locationPermission": false }],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan your installation's code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

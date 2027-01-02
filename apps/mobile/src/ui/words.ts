@@ -19,6 +19,11 @@ export const en = {
   signOutWaiting:
     'The sign-in server has not yet confirmed the last sign-out. The app asks again at the next signal; keep it installed.',
   startFailed: 'The app could not open what it keeps. Nothing was removed.',
+  scan: 'Scan the code',
+  scanHint: 'Point the camera at the code your company shows on its web app.',
+  scanNoCamera:
+    'The app may not use the camera. Type the address, or allow it in the phone settings.',
+  scanStop: 'Type the address instead',
   connectNotSaved: 'This could not be saved on the phone. Try again.',
   signInWrongAddress:
     'This sign-in page does not know this address. Check the address with your company.',
@@ -135,6 +140,10 @@ export const ar: Record<Word, string> = {
   signOutWaiting:
     'لم يؤكد خادم الدخول بعد تسجيل الخروج الأخير. سيعيد التطبيق المحاولة عند توفر الاتصال؛ أبقه مثبتًا.',
   startFailed: 'تعذر على التطبيق فتح ما يحفظه. لم يُحذف شيء.',
+  scan: 'امسح الرمز',
+  scanHint: 'وجّه الكاميرا إلى الرمز الذي تعرضه شركتك في تطبيق الويب.',
+  scanNoCamera: 'لا يُسمح للتطبيق باستخدام الكاميرا. اكتب العنوان، أو اسمح بها من إعدادات الهاتف.',
+  scanStop: 'اكتب العنوان بدلاً من ذلك',
   connectNotSaved: 'تعذر الحفظ على الهاتف. حاول مرة أخرى.',
   signInWrongAddress: 'صفحة الدخول هذه لا تعرف هذا العنوان. تحقق من العنوان مع شركتك.',
   signInAt: 'تُطلب كلمة مرورك في',

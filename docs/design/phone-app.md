@@ -207,7 +207,11 @@ a start without the server after the first sign-in, Arabic, dark and sign-out.
 **Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
 another person on the same phone is shown nothing; sign-out removes everything.
 
-**Not built yet:** scanning a QR code; the client's name and
+**Scanning the code** is built: the camera reads a whole `https` address and nothing more, and the
+person confirms the host as when typing. It is not in the web build and **not proven** until it has run
+on a device. The web app does not show the code yet.
+
+**Not built yet:** the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
 sign-out or another person signs in); restarting the app by itself when the language changes (on a
 phone the new direction shows after a restart); audit entries that name the bearer path.
