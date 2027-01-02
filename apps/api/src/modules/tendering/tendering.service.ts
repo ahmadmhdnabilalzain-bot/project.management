@@ -153,6 +153,22 @@ export class TenderService {
     return tender;
   }
 
+  /**
+   * For a write to a tender past its draft: the tender's row held until the transaction ends, the
+   * caller allowed, and the project's stage open to the write.
+   */
+  async holdForWrite(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    id: string,
+    permission: Permission,
+  ): Promise<Tender> {
+    await this.deps.repository.lock(tx, id);
+    const tender = await this.requireReadable(tx, caller, id, permission);
+    await this.deps.access.requireStage(tx, caller, permission, tender.kind);
+    return tender;
+  }
+
   /** The tender the caller is on and may `permission`: `404` or `403` otherwise. */
   async requireReadable(
     tx: TenantTransaction,

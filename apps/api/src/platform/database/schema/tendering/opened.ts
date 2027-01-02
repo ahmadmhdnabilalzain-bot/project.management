@@ -50,6 +50,10 @@ const sealInserts = (table: TenderRow) =>
 /** Class TND: read by the companies on the tender. */
 const readByTender = (table: TenderRow) => [...tenderChildPolicies(table), sealInserts(table)];
 
+/** Whether the acting company holds a role on the tender that sees prices. */
+export const onPriceSide = (table: TenderRow) =>
+  sql`exists (select 1 from tender_party tp where tp.tender_id = ${table.tenderId} and tp.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and tp.role <> 'evaluator')`;
+
 /**
  * Class CON(tender): read by the companies on the tender's price side. An evaluator reads no row,
  * whatever its users' permissions say.
@@ -60,11 +64,11 @@ const readByPriceSide = (table: TenderRow) => [
     as: 'restrictive',
     for: 'select',
     to: 'pm_app',
-    using: sql`exists (select 1 from tender_party tp where tp.tender_id = ${table.tenderId} and tp.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid and tp.role <> 'evaluator')`,
+    using: onPriceSide(table),
   }),
 ];
 
-const ownColumns = () => ({
+export const ownColumns = () => ({
   tenantId: tenantIdColumn(),
   projectId: uuid('project_id').notNull(),
   tenderId: uuid('tender_id').notNull(),
@@ -82,15 +86,15 @@ interface Columns {
   readonly tenderId: AnyPgColumn;
 }
 
-const ofBid = (name: string, table: OwnRow & Columns) =>
+export const ofBid = (name: string, table: OwnRow & Columns) =>
   foreignKey({
     name,
     columns: [table.tenantId, table.tenderId, table.bidId, table.bidderOrgId],
     foreignColumns: [bids.tenantId, bids.tenderId, bids.id, bids.bidderOrgId],
   });
 
-const money = (name: string) => bigint(name, { mode: 'bigint' });
-const currency = () => char('currency', { length: 3 }).notNull().default('AED');
+export const money = (name: string) => bigint(name, { mode: 'bigint' });
+export const currency = () => char('currency', { length: 3 }).notNull().default('AED');
 
 /**
  * The technical side of an opened bid. Until the runner's release of each bid exists (design 4.5),

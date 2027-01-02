@@ -15,7 +15,21 @@ export const comparisonSchema = z.object({
       serialNo: z.number().int(),
       bidder: z.object({ orgId: z.uuid(), nameEn: z.string(), nameAr: z.string().nullable() }),
       receivedAt: z.iso.datetime(),
+      /** As the bid stated it. */
       totalMinor: minor,
+      adjustments: z.array(
+        z.object({
+          id: z.uuid(),
+          kind: z.string(),
+          /** Signed. */
+          amountMinor: z.string().regex(/^-?\d+$/),
+          note: z.string(),
+          itemId: z.uuid().nullable(),
+          createdAt: z.iso.datetime(),
+        }),
+      ),
+      /** The total with the adjustments: what ranks the bids. */
+      normalisedTotalMinor: minor,
       aboveLowestMinor: minor,
       /** Null under a weighted method until the technical scores exist. */
       rank: z.number().int().nullable(),

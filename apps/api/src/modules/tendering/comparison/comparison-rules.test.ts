@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareLine, rankBids } from './comparison-rules.js';
+import { compareLine, normalisedTotal, rankBids } from './comparison-rules.js';
 
 const bids = [
   { bidId: 'a', serialNo: 1, totalMinor: 900n },
@@ -65,5 +65,12 @@ describe('rankBids', () => {
 
   it('gives no rank where the tender announced a weighted method', () => {
     expect(rankBids('weighted', bids).map((bid) => bid.rank)).toEqual([null, null, null]);
+  });
+});
+
+describe('normalisedTotal', () => {
+  it('adds every adjustment, taking away the negative ones', () => {
+    expect(normalisedTotal(1000n, [{ amountMinor: 250n }, { amountMinor: -50n }])).toBe(1200n);
+    expect(normalisedTotal(1000n, [])).toBe(1000n);
   });
 });

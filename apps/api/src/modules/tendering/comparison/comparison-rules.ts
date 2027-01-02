@@ -63,6 +63,12 @@ export function compareLine(
   };
 }
 
+/** The total as the bid stated it, with every adjustment added. The stated total stays as it is. */
+export const normalisedTotal = (
+  totalMinor: bigint,
+  adjustments: readonly { readonly amountMinor: bigint }[],
+): bigint => adjustments.reduce((total, { amountMinor }) => total + amountMinor, totalMinor);
+
 /**
  * Rank by total, lowest first; equal totals share a rank. A tender that announced a weighted
  * method is not ranked here: it needs the technical scores, and no method it did not announce
