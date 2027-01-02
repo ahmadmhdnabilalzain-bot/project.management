@@ -29,6 +29,9 @@ const MONEY_PRIVATE_TO_ONE_COMPANY = new Set([
   // The working prices of a bill of quantities are the owner company's alone
   // (docs/design/bill-of-quantities.md section 2).
   'public.boq_item_price',
+  // A payment certificate is the contractor's working of its claim (L-062, RULINGS §14).
+  'public.payment_certificate',
+  'public.payment_certificate_line',
 ]);
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];

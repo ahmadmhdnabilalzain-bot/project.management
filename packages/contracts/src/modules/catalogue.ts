@@ -224,6 +224,17 @@ export const PRODUCT_MODULES = {
     resources: ['contract_notice', 'contract_event'],
     recordTypes: ['contract_notice', 'contract_event'],
   },
+  certificates: {
+    kind: 'switchable',
+    requires: [
+      { module: 'contracts', because: 'a certificate is raised under a main contract' },
+      { module: 'boq', because: 'it values the items of a bill of quantities' },
+      { module: 'commercial-terms', because: 'retention comes from the terms of the contract' },
+      { module: 'payment-claims', because: 'it is asked for by the permissions of claims' },
+    ],
+    resources: [],
+    recordTypes: ['payment_certificate'],
+  },
   subcontracts: {
     kind: 'switchable',
     requires: [

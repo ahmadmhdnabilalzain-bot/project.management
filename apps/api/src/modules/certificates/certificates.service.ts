@@ -8,7 +8,6 @@ import {
   BOQ_CURRENCY,
   CERTIFICATE_LIST_MAX,
   type CertificateDetail,
-  type CertificateFigures,
   type CertificateList,
   type CreateCertificate,
   type SaveCertificate,
@@ -42,7 +41,8 @@ import {
   listCertificates,
   pricedItems,
 } from './certificates.repository.js';
-import { type CertificateBasis, lineValue, valuationOf } from './certificates.valuation.js';
+import { computed, draftLines, NO_FIGURES } from './certificates.drafting.js';
+import { lineValue } from './certificates.valuation.js';
 import { type CertificateRow, detailOf, figuresOf, summaryOf } from './certificates.views.js';
 import { paymentCertificate, paymentCertificateLine } from './persistence/schema.js';
 
@@ -52,66 +52,23 @@ export interface CertificateDependencies {
   readonly clock: Clock;
 }
 
-const NO_FIGURES: CertificateFigures = {
-  approvedVariationsMinor: 0,
-  variationsValuedMinor: 0,
-  materialsInvoicesMinor: 0,
-  materialsRateBp: 0,
-  otherAdditionsMinor: 0,
-  advancePaidMinor: 0,
-  backChargesMinor: 0,
-  otherDeductionsMinor: 0,
-};
-
-const stored = (figures: CertificateFigures) => ({
-  approvedVariationsMinor: BigInt(figures.approvedVariationsMinor),
-  variationsValuedMinor: BigInt(figures.variationsValuedMinor),
-  materialsInvoicesMinor: BigInt(figures.materialsInvoicesMinor),
-  materialsRateBp: figures.materialsRateBp,
-  otherAdditionsMinor: BigInt(figures.otherAdditionsMinor),
-  advancePaidMinor: BigInt(figures.advancePaidMinor),
-  backChargesMinor: BigInt(figures.backChargesMinor),
-  otherDeductionsMinor: BigInt(figures.otherDeductionsMinor),
-});
-
-const computed = (
-  basis: CertificateBasis,
-  figures: CertificateFigures,
-  lines: Parameters<typeof valuationOf>[2],
-) => {
-  const valuation = valuationOf(basis, figures, lines);
-  return {
-    ...stored(figures),
-    contractSumMinor: basis.contractSumMinor,
-    retentionBp: basis.retentionBp,
-    retentionCapBp: basis.retentionCapBp,
-    previouslyCertifiedMinor: basis.previouslyCertifiedMinor,
-    adjustedSumMinor: valuation.adjustedSumMinor,
-    measuredMinor: valuation.measuredMinor,
-    materialsMinor: valuation.materialsMinor,
-    grossMinor: valuation.grossMinor,
-    retentionMinor: valuation.retentionMinor,
-    advanceRecoveredMinor: valuation.advanceRecoveredMinor,
-    netValuationMinor: valuation.netValuationMinor,
-    netThisPeriodMinor: valuation.netThisPeriodMinor,
-  };
-};
-
 export class CertificateService {
   constructor(private readonly deps: CertificateDependencies) {}
 
   async list(tx: TenantTransaction, caller: CertificateCaller): Promise<CertificateList> {
-    await this.deps.decisions.require(tx, caller, 'ipc:view');
+    await this.deps.decisions.require(tx, caller, 'ipc:view_amount');
     const rows = await listCertificates(tx, caller.projectId, CERTIFICATE_LIST_MAX);
     return { items: rows.map(summaryOf) };
   }
 
+  /** It shows the prices of the bill beside the amounts, so it asks for both rights. */
   async get(
     tx: TenantTransaction,
     caller: CertificateCaller,
     id: string,
   ): Promise<CertificateDetail> {
-    await this.deps.decisions.require(tx, caller, 'ipc:view');
+    await this.deps.decisions.require(tx, caller, 'ipc:view_amount');
+    await this.deps.decisions.require(tx, caller, 'boq:view_price');
     const row = await this.visible(tx, caller, id);
     return detailOf(row, await linesOf(tx, row.id));
   }
@@ -124,7 +81,7 @@ export class CertificateService {
     await this.deps.decisions.require(tx, caller, 'ipc:create');
     await this.assertOwnMainContract(tx, caller, input.contractId);
     const bill = await findOwnBill(tx, input.billId, caller.principal.orgId);
-    if (bill === undefined || bill.contractId !== input.contractId) throw billInvalid();
+    if (bill?.contractId !== input.contractId) throw billInvalid();
     const previous = await lastCertificate(tx, input.contractId);
     if (previous?.status === 'draft') throw draftExists();
     const carried = new Map(
@@ -139,31 +96,11 @@ export class CertificateService {
       projectId: caller.projectId,
       ownerOrgId: caller.principal.orgId,
     };
-    const lines = (await pricedItems(tx, bill.id)).map(({ item, priceMinor }, index) => {
-      const measured = item.kind === 'measured';
-      const before = carried.get(item.lineageId);
-      const progress = {
-        measured,
-        priceMinor: priceMinor === null ? null : BigInt(priceMinor),
-        doneQuantity: measured ? (before?.doneQuantity ?? '0') : null,
-        completeBp: measured ? null : (before?.completeBp ?? 0),
-      };
-      return {
-        ...owner,
-        ...progress,
-        id: randomUUID(),
-        certificateId: id,
-        itemId: item.id,
-        lineageId: item.lineageId,
-        sortNo: index + 1,
-        itemNo: item.itemNo,
-        descriptionEn: item.descriptionEn,
-        descriptionAr: item.descriptionAr,
-        unit: item.unit,
-        quantity: item.quantity,
-        valueMinor: lineValue(progress),
-      };
-    });
+    const lines = draftLines(
+      { ...owner, certificateId: id },
+      await pricedItems(tx, bill.id),
+      carried,
+    );
     const basis = {
       ...(await this.basisOf(tx, input.contractId, input.periodEnd)),
       previouslyCertifiedMinor: previous?.netValuationMinor ?? 0n,
@@ -200,7 +137,7 @@ export class CertificateService {
     const lines = new Map((await linesOf(tx, id)).map((line) => [line.itemId, line]));
     const changed = input.lines.map((sent) => {
       const line = lines.get(sent.itemId);
-      if (line === undefined || line.measured !== (sent.doneQuantity !== undefined)) {
+      if (line?.measured !== (sent.doneQuantity !== undefined)) {
         throw lineInvalid();
       }
       const progress = {

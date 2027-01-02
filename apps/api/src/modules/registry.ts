@@ -69,7 +69,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
   { id: 'boq', module: BoqModule },
-  { id: 'payment-claims', module: CertificatesModule },
+  { id: 'certificates', module: CertificatesModule },
   { id: 'chat', module: ChatModule },
   { id: 'commercial-terms', module: CommercialTermsModule },
   { id: 'contracts', module: ContractsModule },

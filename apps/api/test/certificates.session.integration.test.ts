@@ -207,9 +207,10 @@ describe('the certificates of a main contract', () => {
 
   it('refuses a bill of no contract', async () => {
     const other = await boq.newBill(boq.who.commercial, 'Estimate');
-    const { rows } = await boq.run(`select id from payment_certificate where status = 'draft'`);
-    await boq.ok(boq.who.commercial, 'POST', `${one(String(rows[0]?.['id']))}/issue`, {
-      version: (await read(String(rows[0]?.['id']))).rowVersion,
+    const list = (await boq.ok(boq.who.commercial, 'GET', CERTIFICATES)).json<CertificateList>();
+    const draft = list.items.find((item) => item.status === 'draft')?.id ?? '';
+    await boq.ok(boq.who.commercial, 'POST', `${one(draft)}/issue`, {
+      version: (await read(draft)).rowVersion,
     });
     expect(
       await refusal(
@@ -311,11 +312,21 @@ describe('what cannot be certified', () => {
 });
 
 describe('who a certificate exists for', () => {
-  it('is its company’s: a colleague with the right to view reads it', async () => {
-    const list = (await boq.ok(boq.who.manager, 'GET', CERTIFICATES)).json<CertificateList>();
+  it('is its company’s: a colleague who may read amounts reads it', async () => {
+    const list = (await boq.ok(boq.who.surveyor, 'GET', CERTIFICATES)).json<CertificateList>();
     const mine = list.items.filter((item) => item.contractId === contractId);
     expect(mine.map((item) => item.certificateNo).sort()).toEqual([1, 2]);
-    expect(await refusal(boq.who.manager, 'POST', CERTIFICATES, start('2026-05-31'))).toEqual([
+  });
+
+  // A project manager holds `ipc:view`, which opens the status of a claim and no amount (L-062).
+  it('tells a colleague without the amounts right nothing', async () => {
+    const { manager } = boq.who;
+    for (const url of [CERTIFICATES, one(first.id)]) {
+      const response = await boq.call(manager, 'GET', url);
+      expect(response.statusCode, url).toBe(403);
+      expect(response.body).not.toContain('Minor');
+    }
+    expect(await refusal(manager, 'POST', CERTIFICATES, start('2026-05-31'))).toEqual([
       403,
       'FORBIDDEN',
     ]);

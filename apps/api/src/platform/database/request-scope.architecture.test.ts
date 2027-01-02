@@ -83,6 +83,7 @@ const WITH_SCOPE_CALLERS = [
   // The bill of quantities, in the scope of the caller.
   'modules/boq/boq.commands.ts',
   'modules/boq/boq.controller.ts',
+  'modules/certificates/certificates.controller.ts',
   // Chat binds the scope the seat factory built for the signed-in person, whole (class MBR).
   'modules/chat/chat.controller.ts',
   // A conversation is shown to a member only: bound to the reader's own seat, from the seat factory.
