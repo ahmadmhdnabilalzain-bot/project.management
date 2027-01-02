@@ -45,6 +45,10 @@ import {
   registerProjectIdSchema,
   type ProjectList,
   projectMemberIdParamSchema,
+  participantStandingSchema,
+  type ParticipantStanding,
+  reinstateParticipantRoute,
+  suspendParticipantRoute,
   removeProjectRoleRoute,
   removeSeatRoute,
   roleKeyParamSchema,
@@ -55,6 +59,7 @@ import {
   seatPersonSchema,
 } from '@pm/contracts';
 import { projectRegisterResource } from './project-setup.resource.js';
+import { ParticipantStandingService } from './services/participant-standing.service.js';
 import { ProjectSetupService } from './services/project-setup.service.js';
 
 const projectPipe = new ZodValidationPipe(registerProjectIdSchema);
@@ -70,6 +75,7 @@ export class ProjectSetupController {
     @Inject(ProjectSetupService) private readonly service: ProjectSetupService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(LocationList) private readonly locationList: LocationList,
+    @Inject(ParticipantStandingService) private readonly standing: ParticipantStandingService,
   ) {}
 
   @Route(listRegisteredProjectsRoute)
@@ -169,6 +175,57 @@ export class ProjectSetupController {
         scope: { tenantId: actor.tenantId, projectId },
       },
       (tx) => this.service.activateIn(tx, actor, projectId, participantId),
+    );
+  }
+
+  @Route(suspendParticipantRoute)
+  @CompanyRoute()
+  @RequirePermission('participant:edit', projectRegisterResource)
+  async suspend(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('participantId', participantPipe) participantId: string,
+    @Body(new ZodValidationPipe(participantStandingSchema)) body: ParticipantStanding,
+  ): Promise<Participation> {
+    const actor = actorOf(request);
+    return createdOnce(
+      this.idempotency,
+      {
+        request,
+        reply,
+        route: suspendParticipantRoute,
+        pathParams: { projectId, participantId },
+        body,
+        scope: { tenantId: actor.tenantId, projectId },
+      },
+      (tx) => this.standing.suspendIn(tx, actor, { projectId, participantId, reason: body.reason }),
+    );
+  }
+
+  @Route(reinstateParticipantRoute)
+  @CompanyRoute()
+  @RequirePermission('participant:edit', projectRegisterResource)
+  async reinstate(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('participantId', participantPipe) participantId: string,
+    @Body(new ZodValidationPipe(participantStandingSchema)) body: ParticipantStanding,
+  ): Promise<Participation> {
+    const actor = actorOf(request);
+    return createdOnce(
+      this.idempotency,
+      {
+        request,
+        reply,
+        route: reinstateParticipantRoute,
+        pathParams: { projectId, participantId },
+        body,
+        scope: { tenantId: actor.tenantId, projectId },
+      },
+      (tx) =>
+        this.standing.reinstateIn(tx, actor, { projectId, participantId, reason: body.reason }),
     );
   }
 

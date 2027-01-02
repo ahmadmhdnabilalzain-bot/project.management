@@ -34,7 +34,10 @@ function setup(
   const { logger } = createFakeLogger();
   return new ParticipantService(
     database,
-    createStub<ParticipantRepository>(participants),
+    createStub<ParticipantRepository>({
+      lockProject: () => Promise.resolve([]),
+      ...participants,
+    }),
     createStub<OrganisationRepository>(organisations),
     createStub<ProjectStages>(stages),
     createStub<Outbox>({ emit: () => Promise.resolve('event') }),
@@ -238,6 +241,7 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
           status,
           target,
           context.actorUserId,
+          undefined,
         );
       } else {
         await expect(result).rejects.toMatchObject({
