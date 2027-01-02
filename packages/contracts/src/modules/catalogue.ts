@@ -42,7 +42,12 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['ai_assistant', 'ai_settings'],
-    recordTypes: ['ai_budget_reservation', 'ai_feature_settings', 'ai_project_feature_settings'],
+    recordTypes: [
+      'ai_budget_reservation',
+      'ai_feature_settings',
+      'ai_project_feature_settings',
+      'assistant_conversation',
+    ],
   },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
@@ -175,10 +180,12 @@ export const PRODUCT_MODULES = {
   progress: {
     kind: 'switchable',
     requires: [],
-    resources: ['baseline', 'progress', 'schedule'],
+    resources: ['baseline', 'milestone', 'progress', 'schedule'],
     recordTypes: [
       'baseline_import',
       'baseline_programme',
+      'milestone',
+      'progress_alert',
       'progress_entry',
       'progress_verification',
       'progress_weight_set',
