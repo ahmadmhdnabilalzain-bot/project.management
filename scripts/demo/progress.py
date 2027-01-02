@@ -73,6 +73,9 @@ REASONS = {
     "blk-003": ("approval_pending", 12),
     "blk-004": ("material", 13),
 }
+# Where on the sheet each blocker is pinned, as parts of its width and height. The demo's sheets are
+# not drawn per blocker, so all of them stand on one, which the presenter opens.
+PIN_PLACES = {"blk-001": (0.28, 0.42), "blk-002": (0.55, 0.35), "blk-003": (0.68, 0.58), "blk-004": (0.40, 0.66)}
 AGENDA = ("Progress against the programme", "سير العمل مقارنة بالبرنامج الزمني")
 
 
@@ -285,6 +288,40 @@ def hold(chair, meeting: dict) -> None:
 NOT_HELD = ("scheduled", "agenda_issued", "in_progress")
 
 
+def sheet_to_pin(person) -> dict:
+    """The first published architectural drawing of the register, or else the first published one."""
+    published = sorted(
+        (d for d in person.pages("/drawings") if d.get("currentRevision")),
+        key=lambda d: (d["disciplineCode"] != "ARC", d["ref"]),
+    )
+    if not published:
+        raise data.DataError("No published drawing to pin a blocker on. Load the drawings first.")
+    return published[0]
+
+
+def pin_blockers(people: dict) -> int:
+    """Each blocker of the story on a sheet, once. Returns how many pins were added."""
+    manager = people["manager"]
+    raised = {there.get("titleEn"): there["id"] for there in manager.pages("/blockers")}
+    sheet = None
+    added = 0
+    for row in blockers():
+        blocker = raised.get(row["title"])
+        if blocker is None:
+            continue
+        there = manager.get(manager.api(f"/pins?recordType=blocker&recordId={blocker}"))["data"]
+        if there:
+            continue
+        sheet = sheet or sheet_to_pin(manager)
+        x, y = PIN_PLACES[row["id"]]
+        manager.call("POST", manager.api(f"/drawings/{sheet['id']}/pins"), {
+            "revisionId": sheet["currentRevision"]["id"], "page": 1, "x": x, "y": y,
+            "recordType": "blocker", "recordId": blocker,
+        })  # fmt: skip
+        added += 1
+    return added
+
+
 def hold_due_meetings(people: dict, today: datetime.date) -> int:
     """Every meeting of an earlier day is held. Today's may be ahead."""
     chair = people["consultant"]
@@ -405,6 +442,11 @@ def run(people: dict, day: int | None) -> list[str]:
         print(f"        {hold_due_meetings(people, today)} meetings held")
 
     step("meetings", meetings)
+
+    def pins() -> None:
+        print(f"        {pin_blockers(people)} pins added")
+
+    step("pins", pins)
     # A run that moves the clock has its held meetings in the past already.
     if day is None:
         step("minutes", lambda: print(f"        {minute_todays_meeting(people, today)}"))
