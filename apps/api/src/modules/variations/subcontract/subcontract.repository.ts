@@ -69,7 +69,7 @@ export async function insertSubcontractVariation(
 
 /** Its words and days while it may be edited, or where its rounds have taken it. */
 export type SubcontractVariationChange =
-  | EditSubcontractVariation
+  | (EditSubcontractVariation & { readonly editedBy?: string[] })
   | {
       readonly status?: SubcontractVariationStatus;
       readonly ref?: string;

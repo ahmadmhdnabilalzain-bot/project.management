@@ -82,6 +82,8 @@ export const subcontractVariationSchema = z.strictObject({
 export const subcontractVariationDetailSchema = z.strictObject({
   ...subcontractVariationSchema.shape,
   openStep: z.strictObject({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
+  /** It waits and nobody may assess it: everyone entitled wrote or sent it. It can be recalled. */
+  assessorMissing: z.boolean(),
 });
 
 export const subcontractVariationListQuerySchema = z.strictObject({

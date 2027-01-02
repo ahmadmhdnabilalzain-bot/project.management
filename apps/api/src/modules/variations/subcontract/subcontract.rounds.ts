@@ -1,4 +1,5 @@
 /** The rounds of a subcontract variation through the engine. */
+import type { SubcontractVariationDetail } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ContractCaller } from '../../contracts/index.js';
 import {
@@ -35,7 +36,11 @@ export class SubcontractRounds {
         instanceId: row.workflowInstanceId,
         ensureChain: () => ensureSubcontractVariationChain(tx, row.tenantId),
       },
-      { actor: actorOf(caller), factsPublic: { subcontractVariationId: row.id } },
+      {
+        actor: actorOf(caller),
+        factsPublic: { subcontractVariationId: row.id },
+        makerIds: [row.createdBy, ...row.editedBy],
+      },
     );
     const stored = await repository.updateSubcontractVariation(tx, row, {
       workflowInstanceId: instanceId,
@@ -57,11 +62,22 @@ export class SubcontractRounds {
     return endRound(this.engine, tx, row.workflowInstanceId);
   }
 
-  openStep(
+  /**
+   * The step the caller may decide, and whether the record waits with nobody who may: everyone
+   * entitled wrote or sent it.
+   */
+  async assessment(
     tx: TenantTransaction,
     caller: ContractCaller,
     row: StoredSubcontractVariation,
-  ): Promise<{ stepId: string; rowVersion: number } | null> {
-    return openStepOf(this.engine, tx, caller, row.workflowInstanceId);
+  ): Promise<Pick<SubcontractVariationDetail, 'openStep' | 'assessorMissing'>> {
+    const openStep = await openStepOf(this.engine, tx, caller, row.workflowInstanceId, {
+      barsMakers: true,
+    });
+    if (row.status !== 'under_assessment' || row.workflowInstanceId === null) {
+      return { openStep, assessorMissing: false };
+    }
+    const { state } = await this.engine.get(tx, row.workflowInstanceId);
+    return { openStep, assessorMissing: state.steps.some((one) => one.status === 'unassignable') };
   }
 }

@@ -47,7 +47,7 @@ export interface SubcontractDependencies {
   readonly decisions: Pick<VariationDecisions, 'require'>;
   readonly records: Pick<VariationRecords, 'note'>;
   readonly numbering: Pick<NumberingService, 'allocateContractNumber'>;
-  readonly rounds: Pick<SubcontractRounds, 'start' | 'recall' | 'end' | 'openStep'>;
+  readonly rounds: Pick<SubcontractRounds, 'start' | 'recall' | 'end' | 'assessment'>;
 }
 
 /** What the caller may do on the subcontract, and the header its number is shown beside. */
@@ -133,7 +133,9 @@ export class SubcontractVariationService {
     if (!isEditable(statusOf(row))) throw variationNotEditable();
     const next = { ...row, ...patch };
     if (!next.titleEn?.trim() && !next.titleAr?.trim()) throw titleNeeded();
-    const stored = await this.save(tx, row, patch);
+    // Whoever changed it is one of its authors, and never assesses it.
+    const editedBy = [...new Set([...row.editedBy, caller.principal.userId])];
+    const stored = await this.save(tx, row, { ...patch, editedBy });
     await this.record(tx, caller, 'subcontract_variation.updated', stored);
     return toWire(stored, contract);
   }
@@ -230,8 +232,7 @@ export class SubcontractVariationService {
     row: StoredSubcontractVariation,
     contract: ContractHeader,
   ): Promise<SubcontractVariationDetail> {
-    const openStep = await this.deps.rounds.openStep(tx, caller, row);
-    return { ...toWire(row, contract), openStep };
+    return { ...toWire(row, contract), ...(await this.deps.rounds.assessment(tx, caller, row)) };
   }
 
   /**

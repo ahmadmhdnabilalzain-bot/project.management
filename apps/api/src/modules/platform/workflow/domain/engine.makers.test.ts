@@ -321,3 +321,12 @@ describe('a rule about the preparing step, and people it does not name', () => {
     expect(stepOf(prepared.state, 'review').status).toBe('unassignable');
   });
 });
+
+describe('the people who wrote a record and did not submit it', () => {
+  it('join its makers at a resubmission and may not check it', async () => {
+    const state = await secondCycle({ makerIds: ['reviewer'] });
+
+    expect(await refusalOf(state, 'reviewer')).toBe('SEGREGATION_OF_DUTIES');
+    expect(await refusalOf(state, 'delegator')).toBe('accepted');
+  });
+});

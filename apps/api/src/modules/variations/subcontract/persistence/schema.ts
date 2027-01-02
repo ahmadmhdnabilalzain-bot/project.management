@@ -73,6 +73,11 @@ export const subcontractVariation = pgTable(
     raisedByOrgId: uuid('raised_by_org_id').notNull(),
     raisedByParticipantId: uuid('raised_by_participant_id').notNull(),
     createdBy: uuid('created_by').notNull(),
+    /** Everyone who changed it. With the creator and the senders they never assess it. */
+    editedBy: uuid('edited_by')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     createdAt: createdAt(),
     updatedAt: createdAt('updated_at'),
     rowVersion: integer('row_version').notNull().default(1),

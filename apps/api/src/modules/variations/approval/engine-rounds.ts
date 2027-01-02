@@ -14,15 +14,20 @@ export const actorOf = ({ principal, participantId }: ContractCaller) => ({
   participantId,
 });
 
-/** The open step the caller may decide, by the people it opened for. */
+/**
+ * The open step the caller may decide, by the people it opened for. A chain whose every step bars
+ * the makers of the record says so with `barsMakers`, and no maker is then offered a step.
+ */
 export async function openStepOf(
   engine: Pick<RoundEngine, 'get'>,
   tx: TenantTransaction,
   { principal }: ContractCaller,
   instanceId: string | null,
+  { barsMakers = false } = {},
 ): Promise<{ stepId: string; rowVersion: number } | null> {
   if (instanceId === null) return null;
   const { state } = await engine.get(tx, instanceId);
+  if (barsMakers && state.submitterIds.includes(principal.userId)) return null;
   const step = state.steps.find(
     (one) =>
       one.status === 'open' &&
@@ -51,7 +56,7 @@ export async function openRound(
   engine: RoundEngine,
   tx: TenantTransaction,
   { record, templateKey, instanceId, ensureChain }: RoundRecord,
-  round: Pick<Parameters<RoundEngine['submit']>[1], 'actor' | 'factsPublic'>,
+  round: Pick<Parameters<RoundEngine['submit']>[1], 'actor' | 'factsPublic' | 'makerIds'>,
 ): Promise<string> {
   if (instanceId !== null) {
     const { state } = await engine.get(tx, instanceId);

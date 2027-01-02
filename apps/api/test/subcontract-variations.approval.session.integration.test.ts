@@ -211,17 +211,58 @@ describe('a submitted subcontract variation', () => {
     expect((await read(who.surveyor, sent.id)).status).toBe('withdrawn');
   });
 
-  it('is_not_assessed_by_whoever_sent_it', async () => {
+  it('says_so_and_can_be_recalled_when_nobody_may_assess_it', async () => {
     const made = await draft();
 
-    // The only person who could assess it sends it, so there is nobody left to ask.
+    // The only person who could assess it sends it.
     const response = await call(assessor, 'POST', `${url(made.id)}/submit`, {
       version: made.rowVersion,
     });
 
-    expect(response.statusCode, response.body).toBe(422);
-    expect(response.json()).toMatchObject({ code: 'VARIATION_REVIEWER_MISSING' });
-    expect((await read(who.surveyor, made.id)).status).toBe('draft');
+    expect(response.statusCode, response.body).toBe(200);
+    const sent = response.json<SubcontractVariationDetail>();
+    expect(sent).toMatchObject({
+      status: 'under_assessment',
+      assessorMissing: true,
+      openStep: null,
+    });
+    const recalled = await call(assessor, 'POST', `${url(made.id)}/recall`, {
+      version: sent.rowVersion,
+    });
+    expect(recalled.statusCode, recalled.body).toBe(200);
+    expect(recalled.json()).toMatchObject({ status: 'draft', assessorMissing: false });
+  });
+
+  it('is_not_offered_to_the_person_who_recorded_it', async () => {
+    const made = await call(assessor, 'POST', url(), {
+      body: {
+        titleEn: SENTINEL,
+        lang: 'en',
+        origin: 'contractor_instruction',
+        cause: 'scope_change',
+      },
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const { id, rowVersion } = made.json<SubcontractVariation>();
+
+    const sent = await act(id, 'submit', rowVersion);
+
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await read(assessor, id)).toMatchObject({ openStep: null, assessorMissing: true });
+  });
+
+  it('is_not_offered_to_a_person_who_changed_it', async () => {
+    const made = await draft();
+    const edited = await call(assessor, 'PATCH', url(made.id), {
+      body: { description: 'Measured on site.' },
+      version: made.rowVersion,
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+
+    const sent = await act(made.id, 'submit', edited.json<SubcontractVariation>().rowVersion);
+
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect(await read(assessor, made.id)).toMatchObject({ openStep: null, assessorMissing: true });
   });
 
   it('has_nothing_to_recall_as_a_draft', async () => {
@@ -279,5 +320,56 @@ describe('a submitted subcontract variation', () => {
       }
     }
     expect((await read(who.surveyor, sent.id)).status).toBe('under_assessment');
+  });
+});
+
+describe('with a second person who may assess', () => {
+  let second: Person;
+
+  beforeAll(async () => {
+    second = await seatsOn(run, TENANT).colleague(PROJECT, who.surveyor, 'commercial_manager');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
+        where project_member_id = (select id from project_members where user_id = $1)`,
+      [second.userId],
+    );
+  });
+
+  it('offers_the_step_to_the_one_who_did_not_write_it_and_refuses_the_writer', async () => {
+    const made = await draft();
+    const edited = await call(assessor, 'PATCH', url(made.id), {
+      body: { description: 'Measured on site.' },
+      version: made.rowVersion,
+    });
+    await act(made.id, 'submit', edited.json<SubcontractVariation>().rowVersion);
+
+    expect((await read(assessor, made.id)).openStep).toBeNull();
+    const step = await openStepFor(second, made.id);
+    const refused = await decideStep(assessor, step, 'approved');
+    expect([403, 404, 422], refused.body).toContain(refused.statusCode);
+    expect((await read(who.surveyor, made.id)).status).toBe('under_assessment');
+    const answer = await decideStep(second, step, 'approved');
+    expect(answer.statusCode, answer.body).toBe(200);
+  });
+
+  it('does_not_offer_a_resent_record_to_its_first_sender', async () => {
+    const made = await draft();
+    const first = await call(assessor, 'POST', `${url(made.id)}/submit`, {
+      version: made.rowVersion,
+    });
+    expect(first.statusCode, first.body).toBe(200);
+    const returned = await decideStep(
+      second,
+      await openStepFor(second, made.id),
+      'revise_and_resubmit',
+      'Measure again.',
+    );
+    expect(returned.statusCode, returned.body).toBe(200);
+
+    const again = await act(made.id, 'submit', (await read(who.surveyor, made.id)).rowVersion);
+
+    expect(again.statusCode, again.body).toBe(200);
+    expect((await read(assessor, made.id)).openStep).toBeNull();
+    expect((await read(second, made.id)).openStep).not.toBeNull();
   });
 });

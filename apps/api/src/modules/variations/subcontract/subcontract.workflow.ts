@@ -17,7 +17,7 @@ import type {
   WorkflowModulePort,
 } from '../../platform/workflow/ports.js';
 import type { VariationReviewers } from '../approval/variation.reviewers.js';
-import { noVariationReviewer, variationForbidden, variationNotFound } from '../variation.errors.js';
+import { variationForbidden, variationNotFound } from '../variation.errors.js';
 import type { VariationRecords } from '../variation.records.js';
 import { SUBCONTRACT_ASSESSMENT_STEP } from './subcontract.chain.js';
 import * as repository from './subcontract.repository.js';
@@ -73,9 +73,12 @@ export class SubcontractVariationWorkflow implements WorkflowModulePort, Assigne
     );
   }
 
-  /** A step nobody can take would never open: the submit is refused instead. */
+  /**
+   * Nobody may assess what they wrote or sent. The record waits, says so on itself, and can be
+   * recalled; the host may also reassign the step once another person is seated.
+   */
   onUnassignable(): Promise<void> {
-    return Promise.reject(noVariationReviewer());
+    return Promise.resolve();
   }
 
   async onStepOpened(tx: TenantTransaction, context: StepHookContext): Promise<void> {
