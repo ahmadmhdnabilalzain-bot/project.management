@@ -8,6 +8,8 @@ export interface CsvRecord {
   readonly fields: readonly string[];
   /** Columns that held a number, a date or true/false in a workbook: not the text as typed. */
   readonly numeric?: ReadonlySet<number>;
+  /** Of those, the whole numbers the sheet shows digit for digit as it keeps them. */
+  readonly wholeNumbers?: ReadonlySet<number>;
 }
 
 /** Why a file cannot be read at all; the screens word each. */

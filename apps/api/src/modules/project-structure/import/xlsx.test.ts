@@ -160,7 +160,7 @@ describe('readXlsx with codes Excel has turned into numbers', () => {
   });
 
   it.each([
-    ['a number', numberCell('12')],
+    ['a number with decimals', numberCell('12.5')],
     ['a date', '<c s="3"><v>46388</v></c>'],
   ])('refuses %s as a name, naming the row and the column', (_, cell) => {
     const file = sheetWith(text('P1'), '', cell, text('plot'));
@@ -244,5 +244,57 @@ describe('codes kept as typed', () => {
     );
     expect(part('xl/worksheets/sheet1.xml')).toMatch(/<col min="1" max="1"[^>]*style="1"\/>/);
     expect(part('xl/worksheets/sheet1.xml')).toMatch(/<col min="2" max="2"[^>]*style="1"\/>/);
+  });
+});
+
+describe('a number in the cell of a name', () => {
+  // Formats: 0 General, 1 "0", 49 "@", 14 a date, 10 a percentage, 164 one of the file's own.
+  const FORMATS = [0, 1, 49, 14, 10, 164];
+  const styles = `<styleSheet><cellStyleXfs count="1"><xf numFmtId="14"/></cellStyleXfs><cellXfs count="${String(FORMATS.length)}">${FORMATS.map((id) => `<xf numFmtId="${String(id)}"/>`).join('')}</cellXfs></styleSheet>`;
+
+  const read = (name: string, code = text('F12')) =>
+    readStructureRecords(() =>
+      readXlsx(
+        book({
+          'xl/styles.xml': styles,
+          'xl/worksheets/sheet1.xml': sheetOf(
+            row(HEADER.map(text)) + row([code, text(''), name, text('floor')]),
+          ),
+        }),
+      ),
+    );
+
+  it.each([
+    ['a plain number', '<c><v>12</v></c>'],
+    ['a number marked as one', '<c t="n" s="0"><v>12</v></c>'],
+    ['a number without decimals shown', '<c s="1"><v>12</v></c>'],
+    ['a number in a column formatted as text afterwards', '<c s="2"><v>12</v></c>'],
+  ])('is taken as it is shown: %s', (_, cell) => {
+    const { rows, faults } = read(cell);
+
+    expect(faults).toEqual([]);
+    expect(rows).toMatchObject([{ nameEn: '12' }]);
+  });
+
+  it.each([
+    ['a date', '<c s="3"><v>46388</v></c>'],
+    ['a percentage', '<c s="4"><v>12</v></c>'],
+    ['a format of the file', '<c s="5"><v>12</v></c>'],
+    ['a style the file does not have', '<c s="9"><v>12</v></c>'],
+    ['decimals', '<c><v>1.5</v></c>'],
+    ['a number too long to be shown whole', '<c><v>123456789012</v></c>'],
+    ['true or false', '<c t="b"><v>1</v></c>'],
+    ['a date written as one', '<c t="d"><v>2027-01-02</v></c>'],
+  ])('is refused, naming the cell: %s', (_, cell) => {
+    const { rows, faults } = read(cell);
+
+    expect(rows).toEqual([]);
+    expect(faults).toMatchObject([{ line: 2, column: 'name_en', code: 'NOT_TEXT' }]);
+  });
+
+  it('stays refused for a code', () => {
+    const { faults } = read(text('Twelve'), '<c><v>12</v></c>');
+
+    expect(faults).toMatchObject([{ column: 'code', code: 'NOT_TEXT' }]);
   });
 });

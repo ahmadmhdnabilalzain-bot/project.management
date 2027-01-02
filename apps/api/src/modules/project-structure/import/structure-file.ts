@@ -29,7 +29,9 @@ const NAME_SHOWN_LENGTH = 40;
 /** A row of the template that shows the shape: its English name starts with this. */
 export const EXAMPLE_MARK = '(example)';
 /** Where a number or a date cell is not what was typed: Excel keeps 001 as 1, a date as its day. */
-const AS_TYPED_COLUMNS = ['code', 'parent_code', 'name_en', 'name_ar'] as const;
+const CODE_COLUMNS = ['code', 'parent_code'] as const;
+/** A floor may be called 12: a whole number is a name as it is shown; a date or 1.5 is not. */
+const NAME_COLUMNS = ['name_en', 'name_ar'] as const;
 
 export interface Fault {
   readonly line: number;
@@ -209,7 +211,7 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
   const faults: Fault[] = [];
   const seen = new Map<string, number>();
   let exampleRows = 0;
-  for (const { line, fields, numeric } of data) {
+  for (const { line, fields, numeric, wholeNumbers } of data) {
     if (fields.length !== header.length) {
       const message = `${String(header.length)} values are expected.`;
       faults.push({ line, ...fault('VALUE_COUNT', null, message) });
@@ -221,7 +223,13 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
       continue;
     }
     // Before the other rules: a number that looks right is not what was typed.
-    const converted = AS_TYPED_COLUMNS.filter((column) => numeric?.has(header.indexOf(column)));
+    const isNumber = (column: Column) => numeric?.has(header.indexOf(column)) === true;
+    const converted = [
+      ...CODE_COLUMNS.filter(isNumber),
+      ...NAME_COLUMNS.filter(
+        (column) => isNumber(column) && !wholeNumbers?.has(header.indexOf(column)),
+      ),
+    ];
     if (converted.length > 0) {
       const message = 'A number or a date, not text: format the column as text and type it again.';
       faults.push(...converted.map((column) => ({ line, ...fault('NOT_TEXT', column, message) })));
