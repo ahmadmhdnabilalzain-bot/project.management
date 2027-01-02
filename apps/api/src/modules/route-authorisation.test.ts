@@ -497,6 +497,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Requirements are written against the specification of the project's design and build.
   'RequirementController.import',
   'RequirementController.issue',
+  'RequirementController.listDrafts',
   'RequirementController.readDraft',
   'RequirementController.saveDraft',
   // Requests for information are submissions too.

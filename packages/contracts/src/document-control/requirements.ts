@@ -134,6 +134,23 @@ export const requirementDraftSchema = z.object({
 });
 export type RequirementDraft = z.infer<typeof requirementDraftSchema>;
 
+/** The open drafts of the caller's company, each without its lines. */
+export const requirementDraftsSchema = z.object({
+  data: z.array(
+    z.object({
+      systemCode: z.string(),
+      nameEn: z.string(),
+      nameAr: z.string(),
+      disciplineCode: z.string(),
+      clauses: z.number().int(),
+      makers: z.number().int(),
+      rowVersion: z.number().int(),
+      updatedAt: z.iso.datetime({ offset: true }),
+    }),
+  ),
+});
+export type RequirementDrafts = z.infer<typeof requirementDraftsSchema>;
+
 /**
  * Two CSV files keyed by `system_code`. A system of the files must have a draft: the files replace
  * its clauses and, when the makers file is there, its makers.
@@ -217,6 +234,15 @@ export const readRequirementDraftRoute = defineRoute({
   summary: 'The open draft of one system of the caller’s company.',
   tags,
   responses: { 200: { description: 'The draft', schema: requirementDraftSchema }, ...refused },
+});
+
+export const listRequirementDraftsRoute = defineRoute({
+  operationId: 'listRequirementDrafts',
+  method: 'get',
+  path: `${base}/requirement-drafts`,
+  summary: 'The open drafts of the caller’s company.',
+  tags,
+  responses: { 200: { description: 'The drafts', schema: requirementDraftsSchema }, ...refused },
 });
 
 export const saveRequirementDraftRoute = defineRoute({

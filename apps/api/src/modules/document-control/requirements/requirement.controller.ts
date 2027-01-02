@@ -6,10 +6,12 @@ import {
   issueRequirementRoute,
   issueRequirementSchema,
   type IssueRequirement,
+  listRequirementDraftsRoute,
   listRequirementSystemsRoute,
   readRequirementDraftRoute,
   readRequirementRevisionRoute,
   type RequirementDraft,
+  type RequirementDrafts,
   type RequirementImport,
   type RequirementRevision,
   type RequirementSystems,
@@ -63,6 +65,15 @@ export class RequirementController {
     const draft = await this.requirements.readDraft(targetOf(request, projectId), systemCode);
     void reply.header('etag', formatRowVersionEtag(draft.rowVersion));
     return draft;
+  }
+
+  @Route(listRequirementDraftsRoute)
+  @RequirePermission(manage, submittalRouteResource(manage))
+  listDrafts(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<RequirementDrafts> {
+    return this.requirements.listDrafts(targetOf(request, projectId));
   }
 
   @Route(saveRequirementDraftRoute)
