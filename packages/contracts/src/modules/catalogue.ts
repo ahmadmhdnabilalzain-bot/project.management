@@ -42,7 +42,12 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['ai_assistant', 'ai_settings'],
-    recordTypes: ['ai_budget_reservation', 'ai_feature_settings', 'ai_project_feature_settings'],
+    recordTypes: [
+      'ai_budget_reservation',
+      'ai_feature_settings',
+      'ai_project_feature_settings',
+      'assistant_conversation',
+    ],
   },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
@@ -175,10 +180,12 @@ export const PRODUCT_MODULES = {
   progress: {
     kind: 'switchable',
     requires: [],
-    resources: ['baseline', 'progress', 'schedule'],
+    resources: ['baseline', 'milestone', 'progress', 'schedule'],
     recordTypes: [
       'baseline_import',
       'baseline_programme',
+      'milestone',
+      'progress_alert',
       'progress_entry',
       'progress_verification',
       'progress_weight_set',
@@ -208,6 +215,17 @@ export const PRODUCT_MODULES = {
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),
     resources: ['worker'],
+  },
+  samples: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'document-control',
+        because: 'a material sample is a submittal (design material samples 2.1)',
+      },
+    ],
+    resources: ['approved_sample', 'material_check'],
+    recordTypes: [],
   },
   site: {
     kind: 'switchable',
@@ -286,8 +304,8 @@ export const PRODUCT_MODULES = {
         because: 'a variation changes a contract of the register (design variations 3.2)',
       },
     ],
-    resources: ['variation'],
-    recordTypes: ['variation'],
+    resources: ['deviation', 'variation'],
+    recordTypes: ['deviation', 'variation'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

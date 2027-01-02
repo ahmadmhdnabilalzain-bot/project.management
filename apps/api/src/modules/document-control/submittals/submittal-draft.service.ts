@@ -120,6 +120,16 @@ export class SubmittalDraftService {
     return created;
   }
 
+  /** The submittal as this caller may read it, in a transaction another module opened. */
+  viewIn(
+    tx: TenantTransaction,
+    projectId: string,
+    access: SubmittalAccess,
+    id: string,
+  ): Promise<Submittal> {
+    return this.visible(tx, projectId, access, id);
+  }
+
   async get(
     caller: SubmittalCaller,
     projectId: string,

@@ -83,11 +83,17 @@ describe('module switches', () => {
   });
 
   it('refuses document control alone because quality and tendering need it', () => {
-    expect(findSwitchProblems(['document-control'])).toEqual([
+    expect(findSwitchProblems(['document-control', 'samples'])).toEqual([
       expect.stringContaining('"quality" requires "document-control"'),
       expect.stringContaining('"tendering" requires "document-control"'),
     ]);
-    expect(findSwitchProblems(['document-control', 'quality', 'tendering'])).toEqual([]);
+    expect(findSwitchProblems(['document-control', 'quality', 'samples', 'tendering'])).toEqual([]);
+  });
+
+  it('refuses document control alone because a material sample is a submittal', () => {
+    expect(findSwitchProblems(['document-control', 'quality', 'tendering'])).toEqual([
+      expect.stringContaining('"samples" requires "document-control"'),
+    ]);
   });
 
   it('keeps forms on while quality is on, for its checklists', () => {

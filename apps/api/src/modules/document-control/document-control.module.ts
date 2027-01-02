@@ -1,3 +1,6 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { rfiListTool } from './rfis/rfi.assistant-tool.js';
+import { submittalListTool } from './submittals/submittal.assistant-tool.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -100,7 +103,7 @@ import { submittalRegistration } from './submittals/submittal.registration.js';
 import {
   MATERIAL_SAMPLES,
   type MaterialSamples,
-  noMaterialSamples,
+  MaterialSamplesRegistry,
 } from './submittals/material-samples.port.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 import { LocationController } from './submittals/location.controller.js';
@@ -142,6 +145,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkPackageController,
   ],
   providers: [
+    { provide: MaterialSamplesRegistry, useFactory: () => new MaterialSamplesRegistry() },
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     { provide: SHEET_SIZES, useValue: recordedSheets },
     {
@@ -371,8 +375,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       provide: SubmittalReviewersRepository,
       useFactory: () => new SubmittalReviewersRepository(new ParticipationRepository()),
     },
-    // The register of approved samples is M16; until then nothing is published.
-    { provide: MATERIAL_SAMPLES, useValue: noMaterialSamples },
+    // The samples module registers itself; with it switched off nothing is published.
+    { provide: MATERIAL_SAMPLES, useExisting: MaterialSamplesRegistry },
     {
       provide: SubmittalWorkflow,
       inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, MATERIAL_SAMPLES],
@@ -407,6 +411,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         PinoLogger,
         NumberingService,
         InstanceRepository,
+        MaterialSamplesRegistry,
       ],
       useFactory: (
         repository: SubmittalRepository,
@@ -418,9 +423,11 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         logger: PinoLogger,
         numbering: NumberingService,
         instances: InstanceRepository,
+        samples: MaterialSamplesRegistry,
       ) =>
         new SubmittalSubmitService({
           instances,
+          samples,
           repository,
           reviewers,
           workflow,
@@ -434,39 +441,6 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
     Outbox,
-    {
-      provide: SubmittalLifecycleService,
-      inject: [
-        SubmittalRepository,
-        SubmittalWorkflow,
-        WorkflowEngineService,
-        InstanceRepository,
-        RecordGrantService,
-        AuditWriter,
-        CLOCK,
-        PinoLogger,
-      ],
-      useFactory: (
-        repository: SubmittalRepository,
-        workflow: SubmittalWorkflow,
-        engine: WorkflowEngineService,
-        instances: InstanceRepository,
-        grants: RecordGrantService,
-        audit: AuditWriter,
-        clock: Clock,
-        logger: PinoLogger,
-      ) =>
-        new SubmittalLifecycleService({
-          repository,
-          workflow,
-          engine,
-          instances,
-          grants,
-          audit,
-          clock,
-          logger,
-        }),
-    },
     {
       provide: SubmittalSignatureService,
       inject: [Database, SubmittalRepository, SignatureHistory],
@@ -495,6 +469,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         AuditWriter,
         CLOCK,
         PinoLogger,
+        MaterialSamplesRegistry,
       ],
       useFactory: (
         repository: SubmittalRepository,
@@ -505,8 +480,10 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         audit: AuditWriter,
         clock: Clock,
         logger: PinoLogger,
+        samples: MaterialSamplesRegistry,
       ) =>
         new SubmittalLifecycleService({
+          samples,
           repository,
           workflow,
           engine,
@@ -589,6 +566,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         ),
     },
   ],
+  // What the samples module builds on: a sample is a submittal.
+  exports: [MaterialSamplesRegistry, SubmittalDraftService, SubmittalRepository],
 })
 export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
   constructor(
@@ -601,11 +580,16 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(RfiService) private readonly rfis: RfiService,
+    @Inject(SubmittalDraftService) private readonly register: SubmittalDraftService,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
+    this.tools.register(rfiListTool(this.rfis));
+    this.tools.register(submittalListTool(this.register));
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));

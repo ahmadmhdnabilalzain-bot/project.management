@@ -44,6 +44,7 @@ import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
+import { type MaterialSamples, SAMPLE_KIND } from './material-samples.port.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -82,6 +83,7 @@ export interface SubmitDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly samples: Pick<MaterialSamples, 'missingForSubmit'>;
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
 }
@@ -288,6 +290,7 @@ export class SubmittalSubmitService {
     const missing = [
       ...missingFields(draft.kind, { ...draft, fileRoles: named.map((file) => file.role) }),
       ...[...ready].filter((id) => !namedIds.has(id)).map((id) => `files.${id}`),
+      ...(await this.missingOfItsKind(tx, draft, named)),
     ];
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
@@ -300,6 +303,22 @@ export class SubmittalSubmitService {
     );
     if (named.some((file) => file.drawing?.confirmedAt === null)) throw conversionNotConfirmed();
     await assertPointsAnswered(tx, draft);
+  }
+
+  /** What a kind keeps in its own module: today the details of a material sample. */
+  private async missingOfItsKind(
+    tx: TenantTransaction,
+    draft: Submittal,
+    files: Submittal['files'],
+  ): Promise<readonly string[]> {
+    if (draft.kind !== SAMPLE_KIND) return [];
+    return this.dependencies.samples.missingForSubmit(tx, {
+      projectId: draft.projectId,
+      submittalId: draft.id,
+      revisionId: draft.revisionId,
+      ownerOrgId: draft.ownerOrgId,
+      fileRoles: files.map((file) => file.role),
+    });
   }
 
   /** The company of each step, kept with the instance. No step is ever left without a person. */

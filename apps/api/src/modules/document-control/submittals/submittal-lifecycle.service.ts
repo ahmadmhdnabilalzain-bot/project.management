@@ -13,6 +13,7 @@ import {
 } from '../../platform/workflow/index.js';
 import { mayBeRevised } from './domain/submittal-actions.js';
 import { checkCommand, type SubmittalCommand } from './domain/submittal-state.js';
+import { type MaterialSamples, SAMPLE_KIND } from './material-samples.port.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import { insertRevision, withdrawRevisions } from './submittal-revision.repository.js';
@@ -46,6 +47,7 @@ export interface LifecycleDependencies {
   readonly instances: Pick<InstanceRepository, 'listByRecord'>;
   readonly grants: Pick<RecordGrantService, 'grant'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly samples: Pick<MaterialSamples, 'revisionStarted'>;
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
 }
@@ -145,6 +147,16 @@ export class SubmittalLifecycleService {
           grantRole: 'originator',
         },
       );
+      if (before.kind === SAMPLE_KIND) {
+        await this.dependencies.samples.revisionStarted(tx, {
+          tenantId: caller.tenantId,
+          projectId: before.projectId,
+          submittalId: before.id,
+          previousRevisionId: before.revisionId,
+          revisionId: id,
+          userId: caller.userId,
+        });
+      }
     });
   }
 

@@ -10,7 +10,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ai_platform
   api_key
   approval_step
-  approved_sample
   audit_log
   back_charge
   bank_profile
@@ -32,7 +31,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ct
   delay_event
   delivery
-  deviation
   dispute_matter
   dlc
   dlp
@@ -67,9 +65,7 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   look_ahead
   man_hours
   margin
-  material_check
   midday_schedule
-  milestone
   mobilisation
   mr
   my_work

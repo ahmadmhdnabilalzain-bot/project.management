@@ -7,6 +7,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import {
   MATERIAL_SAMPLES,
   type MaterialSamples,
+  MaterialSamplesRegistry,
+  noMaterialSamples,
 } from '../../src/modules/document-control/submittals/material-samples.port.js';
 import {
   addRequiredFiles,
@@ -25,6 +27,10 @@ const publishApproved = vi.fn<MaterialSamples['publishApproved']>();
 beforeAll(() =>
   startStoryWith((builder) => {
     builder.overrideProvider(MATERIAL_SAMPLES).useValue({ publishApproved });
+    // What the samples module asks of a draft is tested in `test/samples`; here it stands aside.
+    builder
+      .overrideProvider(MaterialSamplesRegistry)
+      .useValue({ ...noMaterialSamples, register: () => undefined });
   }),
 );
 afterAll(stopStory);

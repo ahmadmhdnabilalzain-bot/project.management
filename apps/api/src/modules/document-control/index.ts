@@ -5,4 +5,19 @@ export {
   type RecordTypeRegistration,
   seriesOf,
 } from './document-control.numbering.js';
+export { SubmittalDraftService } from './submittals/submittal-draft.service.js';
+export {
+  type MaterialSamples,
+  MaterialSamplesRegistry,
+  noMaterialSamples,
+  SAMPLE_KIND,
+  type SampleRevisionStarted,
+  type SampleUnderSubmit,
+} from './submittals/material-samples.port.js';
+export { SubmittalRepository } from './submittals/submittal.repository.js';
+export { contextOf } from './submittals/submittal.controller.js';
+export { submittals } from './submittals/submittal.schema.js';
+export { submittalAccess } from './submittals/submittal.access.js';
+export { submittalRouteResource } from './submittals/submittal.resource.js';
+export type { Submittal, SubmittalAccess, SubmittalCaller } from './submittals/submittal.model.js';
 export { findTenderDocuments, type TenderDocument } from './register/tender-documents.js';

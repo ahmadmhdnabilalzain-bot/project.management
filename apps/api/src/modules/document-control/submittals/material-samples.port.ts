@@ -1,11 +1,37 @@
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
+
+/** A draft about to be sent: what a module that adds to its kind needs to judge it. */
+export interface SampleUnderSubmit {
+  readonly projectId: string;
+  readonly submittalId: string;
+  readonly revisionId: string;
+  readonly ownerOrgId: string;
+  /** The roles of the uploaded, named files of the revision. */
+  readonly fileRoles: readonly string[];
+}
+
+export interface SampleRevisionStarted {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly submittalId: string;
+  readonly previousRevisionId: string;
+  readonly revisionId: string;
+  readonly userId: string;
+}
 
 /**
- * Where an approved material sample is published for the client's side to see. The material-samples
- * module owns the register and what of the record goes into it (`docs/design/material-samples.md`
- * §3.2, M16); it reads those facts itself, under this transaction's scope.
+ * What the material-samples module adds to a `material_sample` submittal
+ * (`docs/design/material-samples.md`, M16). It reads and writes its own tables under the
+ * transaction's scope; document control knows nothing of what they hold.
  */
 export interface MaterialSamples {
+  /** What the sample details still lack, as field names. A throw refuses the submit. */
+  missingForSubmit(tx: TenantTransaction, sample: SampleUnderSubmit): Promise<readonly string[]>;
+
+  /** Called when a new revision is opened, so the details are carried over to it. */
+  revisionStarted(tx: TenantTransaction, started: SampleRevisionStarted): Promise<void>;
+
   /**
    * Called in the decision's transaction when a `material_sample` closes with code A or B. A throw
    * rolls the decision back.
@@ -16,9 +42,42 @@ export interface MaterialSamples {
   ): Promise<void>;
 }
 
-/** Until the register exists nothing is published: the sample stays behind the submittal. */
+/** With the module off, or nothing registered, a sample is an ordinary submittal. */
 export const noMaterialSamples: MaterialSamples = {
+  missingForSubmit: () => Promise.resolve([]),
+  revisionStarted: () => Promise.resolve(),
   publishApproved: () => Promise.resolve(),
 };
 
+/** Where the samples module plugs itself in; document control never imports it. */
+export class MaterialSamplesRegistry implements MaterialSamples {
+  private registered: MaterialSamples = noMaterialSamples;
+
+  register(samples: MaterialSamples): void {
+    if (this.registered !== noMaterialSamples) {
+      throw new Error('Material samples are already registered.');
+    }
+    this.registered = samples;
+  }
+
+  missingForSubmit(tx: TenantTransaction, sample: SampleUnderSubmit): Promise<readonly string[]> {
+    return this.registered.missingForSubmit(tx, sample);
+  }
+
+  revisionStarted(tx: TenantTransaction, started: SampleRevisionStarted): Promise<void> {
+    return this.registered.revisionStarted(tx, started);
+  }
+
+  publishApproved(
+    tx: TenantTransaction,
+    sample: { readonly submittalId: string; readonly instanceId: string; readonly cycle: number },
+  ): Promise<void> {
+    return this.registered.publishApproved(tx, sample);
+  }
+}
+
+/** The kind the port speaks for. */
+export const SAMPLE_KIND = 'material_sample' satisfies SubmittalKind;
+
+/** What the decision asks of the samples; a test stands in for it under this name. */
 export const MATERIAL_SAMPLES = Symbol('MATERIAL_SAMPLES');

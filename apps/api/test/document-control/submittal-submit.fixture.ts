@@ -1,3 +1,4 @@
+import { noMaterialSamples } from '../../src/modules/document-control/submittals/material-samples.port.js';
 import { randomUUID } from 'node:crypto';
 import { seedWorkPackage } from '../support/work-package.js';
 import { sql } from 'drizzle-orm';
@@ -189,6 +190,7 @@ async function start(publishChain: boolean): Promise<void> {
     moneyGuard: new MoneyGuard({ warn: () => undefined }),
   });
   service = new SubmittalSubmitService({
+    samples: noMaterialSamples,
     repository: new SubmittalRepository(),
     reviewers,
     workflow,
