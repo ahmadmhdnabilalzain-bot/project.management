@@ -18,7 +18,7 @@ numbering and audit come with it, and an installation can publish its own versio
 
 ## Who does what
 
-- **Fills in:** the consultant's resident engineer and inspector. Their roles gain
+- **Fills in:** the consultant's resident engineer, inspector and HSE adviser. Their roles gain
   `form_submission:create`, `edit`, `submit`, `export` and `withdraw`.
 - **Reads, once submitted:** the client side, the other consultants, and the main contractor when
   the project has exactly one with a sign-in.

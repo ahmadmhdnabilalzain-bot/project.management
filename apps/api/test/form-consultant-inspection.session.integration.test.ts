@@ -147,5 +147,20 @@ describe('the inspection a consultant records', () => {
     expect(await statusFor(filler, id)).toBe(404);
     expect(await statusFor(second, id)).toBe(404);
     expect(await statusFor(client, id)).toBe(200);
+
+    // The second one leaves; the first revision may describe its work, so the survivor is not sent it.
+    await run(`update participants set status = 'suspended' where id = $1`, [second.participantId]);
+    const current = await read(consultant, id);
+    const opened = await send(
+      consultant,
+      'POST',
+      `/form-submissions/${id}/correct`,
+      { reason: 'A typo.' },
+      current.rowVersion,
+    );
+    expect(opened.statusCode, opened.body).toBeLessThan(300);
+    await submit(id, consultant);
+    expect(await statusFor(filler, id)).toBe(404);
+    expect(await statusFor(client, id)).toBe(200);
   });
 });

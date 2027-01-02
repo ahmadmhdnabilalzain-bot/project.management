@@ -4,8 +4,9 @@
  * given a copy of the submitted revisions; a draft, an opened correction included, stays with its
  * company. Whoever joins later is given the same by `share-on-activation.consumer.ts`.
  *
- * A consultant's form also goes to the main contractor, when there is exactly one to send it to, at
- * the time of the submission only: one that takes over later did not do the work inspected.
+ * A consultant's form also goes to the main contractor, when there is exactly one to send it to.
+ * That is decided once, at the first submission: one that takes over later, or that is the only one
+ * left when a correction is submitted, may not have done the work inspected.
  */
 import { PARTY_TYPE_CLASSES, type Principal } from '@pm/policy';
 import type { FormDefinition } from '@pm/forms';
@@ -86,10 +87,11 @@ export async function grantCopies(
 async function inspected(
   tx: TenantTransaction,
   principal: Principal,
-  projectId: string,
+  form: Pick<SubmissionListRow, 'projectId' | 'revisionNo'>,
 ): Promise<string[]> {
-  if (principal.partyType !== 'consultant') return [];
-  const mains = await signingMainContractors(tx, projectId);
+  // A copy already given stays, and reads every later revision.
+  if (principal.partyType !== 'consultant' || form.revisionNo !== 1) return [];
+  const mains = await signingMainContractors(tx, form.projectId);
   return mains.length === 1 ? mains : [];
 }
 
@@ -104,7 +106,7 @@ export async function shareSubmitted(
   await tx.execute(sql`select pg_advisory_xact_lock_shared(${sharingLock(row.projectId)})`);
   const readers = [
     ...(await viewerCompanies(tx, row.projectId)),
-    ...(await inspected(tx, principal, row.projectId)),
+    ...(await inspected(tx, principal, row)),
   ];
   await grantCopies(tx, grants, { userId: principal.userId }, row, [...new Set(readers)]);
 }
