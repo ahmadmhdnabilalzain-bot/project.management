@@ -26,7 +26,22 @@ export const scanSchema = z.object({
 });
 export type ScanResponse = z.infer<typeof scanSchema>;
 
-export const scanListSchema = z.object({ items: z.array(scanSchema) });
+export const CHECKED_FIELDS = ['number', 'issue_date', 'expiry_date'] as const;
+
+/**
+ * The automatic comparison of the paper with its files (L-057): notes, never a verdict. `done`
+ * with nothing in `differs` means every field looked for was found. `null` without a clean file.
+ */
+export const documentCheckSchema = z.object({
+  state: z.enum(['pending', 'done', 'not_run']),
+  differs: z.array(z.enum(CHECKED_FIELDS)),
+});
+export type DocumentCheck = z.infer<typeof documentCheckSchema>;
+
+export const scanListSchema = z.object({
+  items: z.array(scanSchema),
+  check: documentCheckSchema.nullable(),
+});
 export type ScanListResponse = z.infer<typeof scanListSchema>;
 
 export const createScanSchema = z.strictObject({

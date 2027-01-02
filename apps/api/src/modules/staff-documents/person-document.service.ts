@@ -1,3 +1,5 @@
+import { requestPrivateCheck } from '../../platform/documents/jobs/request-private-check.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
@@ -49,6 +51,7 @@ export class PersonDocumentService {
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(ColumnEncryption) private readonly encryption: ColumnEncryption,
     @Inject(PersonRecordService) private readonly people: PersonRecordService,
+    @Inject(Outbox) private readonly outbox: Outbox,
     @InjectPinoLogger(PersonDocumentService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -178,7 +181,7 @@ export class PersonDocumentService {
         await this.lock(tx, actor, personId, documentId, expected);
         const sealed =
           number === undefined ? {} : await this.seal(tx, personId, documentId, number);
-        return this.write(
+        const changed = await this.write(
           tx,
           actor,
           personId,
@@ -186,6 +189,13 @@ export class PersonDocumentService {
           { ...patch, ...sealed },
           'person_document.changed',
         );
+        // A changed field is compared with the files again.
+        await requestPrivateCheck(tx, this.outbox, {
+          orgId: actor.orgId,
+          recordType: 'person_document',
+          recordId: documentId,
+        });
+        return changed;
       }),
     );
   }

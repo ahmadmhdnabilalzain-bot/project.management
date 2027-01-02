@@ -53,6 +53,11 @@ export interface SubscriberSpec {
    * `subscribes`, and an event that names no project then fails. Defaults to none.
    */
   readonly projectBound?: readonly string[];
+  /**
+   * Event types about a record one company keeps to itself, which has no project (class PRV). The
+   * handler runs bound to the tenant and to the company of `actingAs`, and to no project.
+   */
+  readonly companyOnly?: readonly string[];
   readonly concurrency?: number;
   /** Deliveries per event, 1 to {@link MAX_DELIVERY_ATTEMPTS}: the relay stamps the ceiling on every job. */
   readonly maxAttempts?: number;
@@ -142,6 +147,17 @@ export function declareSubscriber<TSpec extends SubscriberSpec>(
       `Consumer "${spec.name}" has a projectBound event type that it does not subscribe to.`,
     );
   }
+  const companyOnly = spec.companyOnly ?? [];
+  if (companyOnly.some((eventType) => !spec.subscribes.includes(eventType))) {
+    throw new Error(
+      `Consumer "${spec.name}" has a companyOnly event type that it does not subscribe to.`,
+    );
+  }
+  if (companyOnly.some((eventType) => projectBound.includes(eventType))) {
+    throw new Error(
+      `Consumer "${spec.name}" lists an event type as both companyOnly and projectBound.`,
+    );
+  }
   const ordering: string = spec.ordering;
   if (ordering !== 'none') {
     throw new Error(
@@ -164,7 +180,7 @@ export function declareSubscriber<TSpec extends SubscriberSpec>(
   }
   // Only a fully valid declaration becomes a valid metric label (ADR-0018 O8).
   recordConsumerName(spec.name);
-  return { ...spec, scope, projectBound, concurrency, maxAttempts };
+  return { ...spec, scope, projectBound, companyOnly, concurrency, maxAttempts };
 }
 
 /** A consumer built on a stand-in that this process will not bind would fail on every event. */

@@ -22,6 +22,8 @@ export const PROJECT_SCOPED_CLASSES: ReadonlySet<string> = new Set([
  */
 export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
   'public.company_document': 'A company’s papers are the same on every project.',
+  'public.document_check_notes': 'A note is as private as the paper it is about.',
+  'public.prv_document_check_jobs': 'A check is as private as the paper it reads.',
   'public.person_document': 'The documents travel with the person across projects.',
   'public.prv_attachments':
     'A file is as private as its record, and these records have no project.',

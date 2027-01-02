@@ -2,7 +2,7 @@ import {
   companyScanRoutes,
   personScanRoutes,
   type PersonScanLinkRequest,
-  type ScanResponse,
+  type ScanListResponse,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -30,13 +30,14 @@ export function useScans(owner: PaperOwner, documentId: string) {
 
   const list = useQuery({
     queryKey,
-    queryFn: async ({ signal }): Promise<ScanResponse[]> => {
+    queryFn: async ({ signal }): Promise<ScanListResponse> => {
       const { data, status } = await client.call(routes.list, { signal, params });
       if (status !== 200) throw unexpectedAnswer(routes.list.operationId, status);
-      return data.items;
+      return data;
     },
     refetchInterval: (query) =>
-      query.state.data?.some((file) => file.status === 'quarantined') === true &&
+      (query.state.data?.items.some((file) => file.status === 'quarantined') === true ||
+        query.state.data?.check?.state === 'pending') &&
       pollEvery(CHECK_POLL_MS)(query),
   });
 

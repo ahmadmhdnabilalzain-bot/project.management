@@ -111,12 +111,17 @@ export function defineOutsideEffectConsumer<TInput, TResult>(
     );
   }
   const declared = declareSubscriber(spec, options);
+  if (spec.actingAs === undefined && declared.companyOnly.length > 0) {
+    throw new Error(`Consumer "${spec.name}" has companyOnly events and no actingAs.`);
+  }
   if (
     spec.actingAs !== undefined &&
-    !declared.subscribes.every((type) => declared.projectBound.includes(type))
+    !declared.subscribes.every(
+      (type) => declared.projectBound.includes(type) || declared.companyOnly.includes(type),
+    )
   ) {
     throw new Error(
-      `Consumer "${spec.name}" acts for a company, so every event it subscribes to must be projectBound.`,
+      `Consumer "${spec.name}" acts for a company, so every event it subscribes to must be projectBound or companyOnly.`,
     );
   }
   return Object.freeze({

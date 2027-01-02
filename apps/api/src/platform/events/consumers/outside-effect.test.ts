@@ -66,6 +66,23 @@ describe('defineOutsideEffectConsumer', () => {
     ).not.toThrow();
   });
 
+  it('acts for a company outside every project only where it says so', () => {
+    const actingAs = () => ({ partyOrgId: '00000000-0000-4000-8000-000000000001' });
+    const companyOnly = ['workflow.closed.v1'];
+
+    expect(defineOutsideEffectConsumer(spec({ actingAs, companyOnly })).companyOnly).toEqual(
+      companyOnly,
+    );
+    // Without a company there is nothing to bind, and one event cannot be bound both ways.
+    expect(() => defineOutsideEffectConsumer(spec({ companyOnly }))).toThrow(/actingAs/);
+    expect(() =>
+      defineOutsideEffectConsumer(spec({ actingAs, companyOnly, projectBound: companyOnly })),
+    ).toThrow(/both/);
+    expect(() =>
+      defineOutsideEffectConsumer(spec({ actingAs, companyOnly: ['workflow.other.v1'] })),
+    ).toThrow(/does not subscribe/);
+  });
+
   it('applies the rules of every consumer too', () => {
     expect(() => defineOutsideEffectConsumer(spec({ subscribes: [] }))).toThrow(
       /subscribes to nothing/,

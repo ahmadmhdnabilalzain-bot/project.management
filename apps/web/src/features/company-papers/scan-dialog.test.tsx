@@ -1,3 +1,4 @@
+import type { DocumentCheck } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import { testUser } from '../../test/fake-api';
 import {
   fakePapers,
   HOLDER_PERMISSIONS,
+  licence,
   paperId,
   passport,
   person,
@@ -24,15 +26,19 @@ vi.mock('../../api/upload-transfer', async (load) => ({
 
 const PERSON = `/company/people/${person().id}`;
 
-async function openFiles(server: FakePapers = {}, permissions = [...HOLDER_PERMISSIONS]) {
+async function openFiles(
+  server: FakePapers = {},
+  permissions = [...HOLDER_PERMISSIONS],
+  { path = PERSON, paper = 'Passport' } = {},
+) {
   const papers = fakePapers(server);
   await renderApp({
-    path: PERSON,
+    path,
     language: 'en',
     apiClient: papers.client,
     user: testUser({ companyPermissions: permissions }),
   });
-  await userEvent.click(await screen.findByRole('button', { name: 'Files of Passport' }));
+  await userEvent.click(await screen.findByRole('button', { name: `Files of ${paper}` }));
   return { ...papers, dialog: within(screen.getByRole('dialog')) };
 }
 
@@ -139,5 +145,46 @@ describe('the files of a person’s paper', () => {
 
     expect(await dialog.findByRole('button', { name: 'Download visa.pdf' })).toBeVisible();
     expect(dialog.queryByRole('button', { name: /Remove|Add the file/ })).toBeNull();
+  });
+});
+
+describe('the automatic check of a paper', () => {
+  const ready = scan();
+
+  it.each([
+    [{ state: 'pending', differs: [] }, 'Comparing the files with what was entered'],
+    [{ state: 'done', differs: [] }, 'The files show what was entered'],
+    [{ state: 'not_run', differs: [] }, 'The files could not be compared'],
+  ] satisfies [DocumentCheck, string][])('says_where_the_check_stands %j', async (check, words) => {
+    const { dialog } = await openFiles({ scans: [ready], check }, holder);
+
+    expect(await dialog.findByText(words, { exact: false })).toBeVisible();
+  });
+
+  it.each([
+    ['company', { path: '/company/papers', paper: 'Trade licence' }, false],
+    ['person', { path: PERSON, paper: 'Passport' }, true],
+  ])(
+    'claims_no_more_than_the_last_four_characters_of_a_%s_number',
+    async (_name, where, isEnding) => {
+      const { dialog } = await openFiles(
+        { company: [licence()], scans: [ready], check: { state: 'done', differs: [] } },
+        holder,
+        where,
+      );
+
+      expect(await dialog.findByText('automatic check', { exact: false })).toBeVisible();
+      expect(dialog.queryByText('last four characters', { exact: false }) !== null).toBe(isEnding);
+    },
+  );
+
+  it('names_each_field_the_files_do_not_show_and_blocks_nothing', async () => {
+    const check: DocumentCheck = { state: 'done', differs: ['number', 'expiry_date'] };
+    const { dialog } = await openFiles({ scans: [ready], check }, holder);
+
+    expect(await dialog.findByText('Number (last four characters)')).toBeVisible();
+    expect(dialog.getByText('Expiry date')).toBeVisible();
+    expect(dialog.queryByText('Issue date')).not.toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Add the file' })).toBeEnabled();
   });
 });

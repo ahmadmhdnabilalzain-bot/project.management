@@ -143,3 +143,22 @@ describe('whether a server can read scans', () => {
     expect(await recognitionProblem('/nowhere/tesseract')).toContain('is needed');
   });
 });
+
+describe('a picture file, such as a photograph of a card', () => {
+  it.each(['image/png', 'image/jpeg', 'image/webp'] as const)('is read as %s', async (type) => {
+    const canvas = createCanvas(1240, 600);
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = 'white';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.fillStyle = 'black';
+    pen.font = '48px Scanned';
+    pen.fillText('Expires 01/01/2028', 100, 300);
+    // The canvas types take one literal at a time.
+    const bytes =
+      type === 'image/png' ? canvas.toBuffer(type) : canvas.toBuffer(type as 'image/jpeg');
+
+    const text = await recognise(bytes, 1, new AbortController().signal);
+
+    expect(text).toContain('01/01/2028');
+  });
+});

@@ -228,6 +228,12 @@ function transactionFor(
   event: ConsumedEvent,
 ): <T>(fn: (tx: TenantTransaction) => Promise<T>) => Promise<T> {
   const { tenantId, projectId, eventType } = event.envelope;
+  // Both come from the signed, contract-checked event: never from a request.
+  const party = consumer.kind === 'outside-effect' ? consumer.actingAs?.(event) : undefined;
+  if (consumer.companyOnly.includes(eventType)) {
+    // `actingAs` is required for these at start-up, so a company is always bound.
+    return (fn) => runtime.database.withScope({ tenantId, ...party }, fn);
+  }
   if (!consumer.projectBound.includes(eventType)) {
     return (fn) => runtime.database.withTenant(tenantId, fn);
   }
@@ -236,8 +242,6 @@ function transactionFor(
       cause: new Error(`"${eventType}" is project-bound and names no project`),
     });
   }
-  // Both come from the signed, contract-checked event: never from a request.
-  const party = consumer.kind === 'outside-effect' ? consumer.actingAs?.(event) : undefined;
   return (fn) => runtime.database.withScope({ tenantId, projectId, ...party }, fn);
 }
 

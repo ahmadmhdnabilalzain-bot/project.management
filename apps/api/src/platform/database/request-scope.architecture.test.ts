@@ -417,6 +417,7 @@ const PARTY_BINDING_FILES = [
   'modules/staff-documents/company-actor.ts',
   // The demo company documents: the holder of each, derived from its participant rows.
   'modules/staff-documents/demo-seed.ts',
+  'modules/staff-documents/document-check/check.consumer.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',

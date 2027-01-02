@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { requestCanonicalCopy } from '../../platform/documents/jobs/request-canonical-copy.js';
+import { requestPrivateCheck } from '../../platform/documents/jobs/request-private-check.js';
 import { requestDocumentText } from '../../platform/documents/jobs/request-document-text.js';
 import { textSourceTypeOf } from '../../platform/documents/text/index.js';
 import {
@@ -35,7 +36,13 @@ export class CanonicalCopyOnClean {
 
   /** What has to be written along with the verdict; `undefined` when nothing has. */
   for(file: AttachmentRecord): Admission | undefined {
-    const { id, recordType, recordId, projectId, protectedFor, sha256 } = file;
+    const { id, recordType, recordId, projectId, protectedFor, sha256, ownerOrgId } = file;
+    // A company's private file: its paper is compared with it (L-057). The request ignores other
+    // record types.
+    if (ownerOrgId !== undefined) {
+      return (tx) =>
+        requestPrivateCheck(tx, this.outbox, { orgId: ownerOrgId, recordType, recordId });
+    }
     const wants = this.registry.get(recordType);
     const type = file.declaredContentType;
     const request =

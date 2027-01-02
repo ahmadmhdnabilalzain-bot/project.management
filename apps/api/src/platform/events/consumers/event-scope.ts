@@ -65,6 +65,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document.canonical_copy_requested.v1': 'GRT',
   'document.text_requested.v1': 'GRT',
   'document.ocr_requested.v1': 'GRT',
+  'document.private_check_requested.v1': 'PRV',
   // The register of companies and who may sign in: tenant-wide, no project.
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
