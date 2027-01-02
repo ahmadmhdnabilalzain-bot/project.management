@@ -6,6 +6,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 const EVENTS = [
   'created',
   'item_added',
+  'note_added',
   'status_changed',
   'assigned',
   'renewal_added',

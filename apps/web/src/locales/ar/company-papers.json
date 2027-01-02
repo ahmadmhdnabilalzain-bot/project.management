@@ -250,6 +250,7 @@
     "events": {
       "created": "فُتحت المعاملة",
       "item_added": "أُضيفت وثيقة",
+      "note_added": "أُضيفت ملاحظة",
       "status_changed": "تغيّرت الحالة إلى {{status}}",
       "assigned": "تغيّر المندوب",
       "renewal_added": "أُضيفت الوثيقة المجددة",

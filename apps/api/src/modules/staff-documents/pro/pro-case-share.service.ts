@@ -126,7 +126,12 @@ export class ProCaseShareService {
     if (made !== undefined) {
       const lineId = await this.log.changed(tx, actor, row, 'created', input.note);
       await this.notices.tell(tx, actor, 'assigned', { caseId: row.id, lineId });
-    } else if (added.length > 0) await this.log.changed(tx, actor, row, 'item_added', input.note);
+    } else if (added.length > 0) {
+      await this.log.changed(tx, actor, row, 'item_added', input.note);
+    } else if (input.note !== undefined) {
+      // The case names the paper already, so the note is all this share brings.
+      await this.log.changed(tx, actor, row, 'note_added', input.note);
+    }
     return { row, created: made !== undefined };
   }
 

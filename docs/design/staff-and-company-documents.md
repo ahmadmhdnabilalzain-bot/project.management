@@ -336,7 +336,7 @@ Index `(tenant_id, next_alert_at) WHERE next_alert_at IS NOT NULL` on each table
 
 #### `pro_case_event`
 
-Append-only (`INSERT` and `SELECT` grants only): `id`, `case_id`, `kind` (`created`, `assigned`, `status_changed`, `note`, `item_added`, `item_removed`, `renewal_uploaded`, `closed`), `actor_user_id`, `from_status`, `to_status`, `note` (S1, 1,000 characters), `created_at`. This is the case timeline. A document view is an audit event, not a timeline entry.
+Append-only (`INSERT` and `SELECT` grants only): `id`, `case_id`, `kind` (`created`, `assigned`, `status_changed`, `note`, `note_added` (a note sent with a paper the case already names), `item_added`, `item_removed`, `renewal_uploaded`, `closed`), `actor_user_id`, `from_status`, `to_status`, `note` (S1, 1,000 characters), `created_at`. This is the case timeline. A document view is an audit event, not a timeline entry.
 
 ### 2.8 The organisation chart (WSH)
 
@@ -702,6 +702,8 @@ A transaction that refreshes a page of people holds **one role**. The consumer t
 `computeAlertSchedule` reads the resolved offsets of section 2.3, for example `{90, 60, 30, 7}`, an alert on the expiry date, and `expired_repeat_days` after expiry. **These are app defaults** that the tenant and the organisation edit. They are not legal deadlines. The only text the research found on timing is "renewal allowed up to six months before expiry" for the Emirates ID (**SN**, the u.ae page was unreachable on re-check, UNVERIFIED), which is a permission and not a deadline. The system never states a statutory renewal deadline unless a verified rule-pack entry provides one.
 
 ### 5.3 Idempotency
+
+A paper whose cancellation the PRO has completed is chased no more (`requested_action = cancel_document`, case `completed`, the paper still a subject of it). Asking for the cancellation or giving it up changes nothing.
 
 An alert is identified by `(item, due_on, offset)`. `last_alert_offset_days` and `due_on` together make a repeated sweep a no-op. A renewal changes `due_on`, which restarts the schedule. A redelivered outbox event creates one notification (ADR-0013 inbox dedupe plus the ADR-0015 unique key). An item with no expiry has no row.
 
