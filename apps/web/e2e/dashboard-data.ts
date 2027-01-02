@@ -23,6 +23,7 @@ const WIDGETS = [
   card('W14', 'Payment claim status', 'حالة طلبات الدفع', 'ready'),
   card('W43', 'Latest weekly minutes', 'أحدث محضر أسبوعي', 'ready'),
   card('W15', 'Variations', 'أوامر التغيير', 'ready'),
+  card('W34', 'Handover prerequisites', 'متطلبات التسليم', 'ready'),
   card('W12', 'NOC and permit tracker', 'متابعة شهادات عدم الممانعة والتصاريح', 'ready'),
   card('W33', 'Authority approvals', 'موافقات الجهات', 'not_built'),
 ];
@@ -116,6 +117,21 @@ const BRIEFS: Record<string, unknown> = {
       },
     ],
     hasMore: true,
+  },
+  W34: {
+    coverage: 'partial',
+    outstanding: 2,
+    met: 3,
+    items: [
+      {
+        requirementId: uuid(19),
+        titleEn: 'Building completion certificate',
+        titleAr: 'شهادة إنجاز المبنى',
+        state: 'missing',
+        link: `${AT}/authority-requirements/${uuid(19)}`,
+      },
+    ],
+    hasMore: false,
   },
   W15: {
     items: [

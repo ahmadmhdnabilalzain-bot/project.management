@@ -140,7 +140,24 @@ const nocs = {
   hasMore: true,
 };
 
+const handover = {
+  coverage: 'partial' as const,
+  outstanding: 1,
+  met: 3,
+  items: [
+    {
+      requirementId: id(10),
+      titleEn: 'Building completion certificate',
+      titleAr: null,
+      state: 'missing' as const,
+      link: `${AT}/authority-requirements/${id(10)}`,
+    },
+  ],
+  hasMore: false,
+};
+
 const TITLES = {
+  W34: 'Handover prerequisites',
   W12: 'NOC and permit tracker',
   W15: 'Variations',
   W22: 'Meetings and actions',
@@ -157,6 +174,7 @@ const open = (
     W43: latest,
     W15: variations,
     W12: nocs,
+    W34: handover,
   },
   language: 'en' | 'ar' = 'en',
 ) =>
@@ -238,6 +256,18 @@ describe('the NOC and permit card', () => {
     expect(card.getByText(/12 in place/)).toBeVisible();
     expect(card.getByText(/Expired/)).toBeVisible();
     expect(card.getByText('The first 1 are shown.')).toBeVisible();
+  });
+});
+
+describe('the handover prerequisites card', () => {
+  it('says what waits, what is in place and that not every rule is verified', async () => {
+    await open();
+
+    const card = await region(TITLES.W34);
+    expect(await card.findByText('Building completion certificate')).toBeVisible();
+    expect(card.getByText('1 still waiting')).toBeVisible();
+    expect(card.getByText('3 in place')).toBeVisible();
+    expect(card.getByText('Not every rule behind this list is verified yet')).toBeVisible();
   });
 });
 
