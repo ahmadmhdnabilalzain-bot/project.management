@@ -38,7 +38,7 @@ professional review** until a named professional has signed it (§7).
 | LG-2 | An entry has at least two lines. Each line is a debit or a credit of a positive amount. The debits equal the credits in AED, or the entry is refused. |
 | LG-3 | A line in another currency also holds the currency, the foreign amount and the rate applied. The AED amount is what balances. Spec 07 R-24 asks for balance per currency as well; that holds for an export batch, but not for the books, where the exchange difference of a settlement is a line in AED alone. |
 | LG-4 | A posted entry never changes and is never deleted. A mistake is corrected by a reversal, which names the entry it reverses and why, and then by a new entry. An entry is reversed once; a reversal is not reversed. |
-| LG-5 | An entry typed by hand is prepared by one person and posted by another. An entry made from a document that its module already approved with a second person (§5) may be posted by one. |
+| LG-5 | An entry typed by hand is prepared by one person and posted by another. An entry made from a document (§5) may be posted by one, and only when the owning module recorded a preparer and a different approver of it. Both come from that module, never from a request. |
 | LG-6 | Entry numbers are sequential per company and have no gaps: a number is taken when the entry is posted, never for a draft. |
 | LG-7 | One source document gives one entry. Posting it again is refused. After a reversal the source may be posted again. |
 
