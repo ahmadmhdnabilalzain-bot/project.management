@@ -4,6 +4,7 @@
  * API refines request bodies with it and the web can warn before submit. Modules never write
  * their own check or their own problem code.
  */
+export { BARE_FIGURE_RULE } from './bare-figure.js';
 export { GUARD_TABLE, type GuardRow, type TokenScript } from './guard-table.js';
 export { MAGNITUDES, type MagnitudeRow } from './magnitudes.js';
 export { normaliseForMoneyScan, type NormalisedText } from './normalize.js';
