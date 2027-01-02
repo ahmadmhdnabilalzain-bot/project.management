@@ -32,6 +32,14 @@ export const resultIncomplete = (fields: readonly string[]): DomainError =>
     { fieldErrors: fields.map((path) => ({ path, message: 'RESULT_DOES_NOT_FIT' })) },
   );
 
+export const periodPassed = (): DomainError =>
+  new DomainError(
+    QUALITY_PROBLEM_CODES.authorityInspectionNotOpen,
+    422,
+    'The period asked for has already passed.',
+    { fieldErrors: [{ path: 'windowEnd', message: 'PERIOD_PASSED' }] },
+  );
+
 export const actionsOpen = (openCount: number, chainRootId: string): DomainError =>
   new DomainError(
     AUTHORITY_PROBLEM_CODES.authorityActionsOpen,

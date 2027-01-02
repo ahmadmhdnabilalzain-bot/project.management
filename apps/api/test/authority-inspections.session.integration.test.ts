@@ -717,6 +717,24 @@ describe('a visit booked for a period (AC-AA-44 and 45, L-061)', () => {
     expect(await found(`?to=${day(4)}`)).not.toContain(booked.id);
   });
 
+  it('refuses a period that has already passed, and books one that ends today', async () => {
+    const past = { windowStart: day(-5), windowEnd: day(-1) };
+    const refused = [422, 'AUTHORITY_INSPECTION_NOT_OPEN'];
+    const create = (body: object) =>
+      send(liaison, '/authority-inspections', { ...REQUEST, ...body });
+    expect(await code(create(past))).toEqual(refused);
+    const requested = await book({});
+    const url = `/authority-inspections/${requested.id}/schedule`;
+    expect(await code(send(liaison, url, past, requested.rowVersion))).toEqual(refused);
+    const today = { windowStart: day(-5), windowEnd: day(0) };
+    await ok(send(liaison, url, today, requested.rowVersion));
+    // An unannounced visit is written down after it happened.
+    await ok(
+      create({ ...past, initiator: 'unannounced', scheduledStart: new Date().toISOString() }),
+      201,
+    );
+  });
+
   it('tells of the opening and, the set number of days before, of the end, once each', async () => {
     const visit = await book({ windowStart: day(5), windowEnd: day(15) });
     await noticesOn(4);
@@ -850,6 +868,7 @@ describe('a chain, its report and who accepts it', () => {
     await run('delete from authority_visit_notices');
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
   });
 
@@ -902,6 +921,7 @@ describe('a chain, its report and who accepts it', () => {
     await scan('infected');
     expect(await state()).toBe('in_progress');
     expect((await again(passed)).attemptNo).toBe(2);
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections where attempt_no = 2');
     await scan('clean');
     expect(await state()).toBe('met');
@@ -958,6 +978,7 @@ describe('a chain, its report and who accepts it', () => {
     await waive();
     await judged('passed');
     expect(await state()).toBe('waived');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
     await judged('failed');
     expect(await state()).toBe('failed');
@@ -1038,6 +1059,7 @@ describe('a chain whose host left the project', () => {
   beforeEach(async () => {
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
+    await run('delete from authority_visit_notices');
     await run('delete from authority_inspections');
     await seat(liaison, 'active');
   });
