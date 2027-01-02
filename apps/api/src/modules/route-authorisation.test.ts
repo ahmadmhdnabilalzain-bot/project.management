@@ -510,6 +510,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'NcrController.withdraw',
   'NcrCostController.decide',
   'NcrCostController.decideWithoutContract',
+  // Checking a draft's files is a step of sending it.
+  'PrecheckController.run',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
