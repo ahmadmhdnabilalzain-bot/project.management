@@ -99,6 +99,13 @@ export let contractor: Party;
 export let client: Party;
 export let outsider: Party;
 
+/** A person with a session of their own. */
+export async function signedIn(person: Person): Promise<Party> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return { person, browser };
+}
+
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
   const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
@@ -110,12 +117,7 @@ beforeAll(async () => {
   const people = seatsOn(run, TENANT);
   database = fixture.createAppDatabase(2);
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
-  party = async (partyType, role) => {
-    const person = await people.seat(PROJECT, { partyType, role });
-    const browser = new Browser(app);
-    await browser.signIn(person.subject);
-    return { person, browser };
-  };
+  party = async (partyType, role) => signedIn(await people.seat(PROJECT, { partyType, role }));
   consultant = await party('lead_consultant', 'resident_engineer');
   contractor = await party('main_contractor', 'project_manager');
   client = await party('developer', 'developer_representative');

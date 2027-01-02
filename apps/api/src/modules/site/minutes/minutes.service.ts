@@ -93,7 +93,14 @@ export class MinutesService {
     await assertMayWrite(tx, projectId, principal.orgId);
     const meeting = await this.deps.meetings.meeting(tx, projectId, meetingId);
     if (meeting === undefined) throw new ProjectNotFoundError();
-    if (!(await this.deps.meetings.originates(tx, meeting.seriesId, principal.orgId))) {
+    if (
+      !(await this.deps.meetings.originates(
+        tx,
+        'meeting_series',
+        meeting.seriesId,
+        principal.orgId,
+      ))
+    ) {
       throw new NotMinutesIssuerError();
     }
     const series = await this.deps.meetings.series(tx, meeting.seriesId);
@@ -242,7 +249,7 @@ export class MinutesService {
   ): Promise<boolean> {
     const meeting = await this.deps.meetings.meeting(tx, projectId, row.meetingId);
     if (meeting === undefined) return false;
-    return this.deps.meetings.originates(tx, meeting.seriesId, orgId);
+    return this.deps.meetings.originates(tx, 'meeting_series', meeting.seriesId, orgId);
   }
 
   private async present(
@@ -275,7 +282,12 @@ export class MinutesService {
     const row = await this.deps.minutes.issued(tx, projectId, { meetingId });
     const writes =
       mayWriteMinutes(principal, projectId) &&
-      (await this.deps.meetings.originates(tx, meeting.seriesId, principal.orgId));
+      (await this.deps.meetings.originates(
+        tx,
+        'meeting_series',
+        meeting.seriesId,
+        principal.orgId,
+      ));
     const draft =
       writes && row === undefined ? await this.deps.minutes.draft(tx, meetingId) : undefined;
     const actions: MinutesCommand[] = [];

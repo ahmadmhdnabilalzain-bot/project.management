@@ -6,6 +6,12 @@ import type { RlsPolicyAllowlist } from './rls-fitness.js';
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.contract_party.hand_over_select': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'P-HANDOVER: a payment claim is handed only to a party of its contract; tenant and project of the transaction only.',
+  },
   'public.tenants.installation_count': {
     roles: ['pm_installation_definer'],
     command: 'SELECT',

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -30,7 +31,7 @@ import { grtChildPolicies, grtPolicies } from '../../grants/grt-table.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
-import { chairWrites, meetings } from './site-meetings.js';
+import { chairWrites, meetings, runs } from './site-meetings.js';
 
 const textLimit = sql.raw(String(MAX_MEETING_TEXT_LENGTH));
 
@@ -41,7 +42,24 @@ const keys = () => ({
   ownerOrgId: uuid('owner_org_id').notNull(),
 });
 
-/** The minutes being written: the issuing company's alone, until they are issued. */
+/** A new row is the acting company's own; a changed one is of a record that company runs. */
+const chairsMinutes = (
+  table: { tenantId: AnyPgColumn; ownerOrgId: AnyPgColumn },
+  name: string,
+  recordType: 'meeting_minutes' | 'minutes_item',
+  recordId: AnyPgColumn,
+) =>
+  chairWrites(
+    name,
+    sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+    runs(table.tenantId, sql.raw(`'${recordType}'`), recordId),
+  );
+
+/** The companies that run an action: they hold the originator grant on it. */
+const runnersOfAction = (tenantId: AnyPgColumn, actionId: AnyPgColumn) =>
+  sql`array(select g.org_id from record_party_grant g where g.tenant_id = ${tenantId} and g.record_type = 'meeting_action' and g.record_id = ${actionId} and g.grant_role = 'originator')`;
+
+/** The minutes being written: whoever runs the meeting has them alone, until they are issued. */
 export const meetingMinuteDrafts = pgTable(
   'meeting_minute_drafts',
   {
@@ -56,7 +74,7 @@ export const meetingMinuteDrafts = pgTable(
   },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-    const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
+    const own = runs(table.tenantId, sql`'meeting'`, table.meetingId);
     return [
       foreignKey({
         name: 'meeting_minute_drafts_meeting_fk',
@@ -112,7 +130,7 @@ export const meetingMinutes = pgTable(
     ),
     check('meeting_minutes_status_valid', inList(table.status, MINUTES_STATUSES)),
     ...grtPolicies(table, 'meeting_minutes'),
-    ...chairWrites('meeting_minutes', table.ownerOrgId),
+    ...chairsMinutes(table, 'meeting_minutes', 'meeting_minutes', table.id),
   ],
 ).enableRLS();
 
@@ -144,7 +162,7 @@ export const meetingMinuteAttendees = pgTable(
     }).onDelete('restrict'),
     check('meeting_minute_attendees_attendance', inList(table.attendance, ATTENDANCE_VALUES)),
     ...grtChildPolicies({ ...table, parentId: table.minutesId }, 'meeting_minutes'),
-    ...chairWrites('meeting_minute_attendees', table.ownerOrgId),
+    ...chairsMinutes(table, 'meeting_minute_attendees', 'meeting_minutes', table.minutesId),
   ],
 ).enableRLS();
 
@@ -178,13 +196,13 @@ export const meetingMinuteNoCopies = pgTable(
     unique('meeting_minute_no_copies_uq').on(table.tenantId, table.minutesId, table.organisationId),
     check('meeting_minute_no_copies_reason', inList(table.reason, NO_COPY_REASONS)),
     ...grtChildPolicies({ ...table, parentId: table.minutesId }, 'meeting_minutes'),
-    ...chairWrites('meeting_minute_no_copies', table.ownerOrgId),
+    ...chairsMinutes(table, 'meeting_minute_no_copies', 'meeting_minutes', table.minutesId),
     // A grant on the minutes is not enough: how another company stands is the chair's alone.
     pgPolicy('meeting_minute_no_copies_chair_reader', {
       as: 'restrictive',
       for: 'select',
       to: 'pm_app',
-      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      using: runs(table.tenantId, sql`'meeting_minutes'`, table.minutesId),
     }),
   ],
 ).enableRLS();
@@ -236,7 +254,7 @@ export const meetingMinuteItems = pgTable(
       sql`length(${table.textEn}) <= ${textLimit} and length(${table.textAr}) <= ${textLimit}`,
     ),
     ...grtPolicies(table, 'minutes_item'),
-    ...chairWrites('meeting_minute_items', table.ownerOrgId),
+    ...chairsMinutes(table, 'meeting_minute_items', 'minutes_item', table.id),
   ],
 ).enableRLS();
 
@@ -297,12 +315,13 @@ export const meetingActions = pgTable(
       to: 'pm_app',
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
     }),
-    // The raiser, the company that acts and the company that checks; a reader changes nothing.
+    // Who runs the action, the company that acts and the company that checks; a reader changes
+    // nothing.
     pgPolicy('meeting_actions_party_updater', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: sql`${currentPartyOrgId} = any(array[${table.ownerOrgId}, ${table.assigneeOrgId}, ${table.checkOrgId}])`,
+      using: sql`${currentPartyOrgId} = any(array[${table.assigneeOrgId}, ${table.checkOrgId}] || ${runnersOfAction(table.tenantId, table.id)})`,
     }),
   ],
 ).enableRLS();
@@ -344,7 +363,7 @@ export const meetingActionEvents = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: 'pm_app',
-      withCheck: sql`${table.byOrgId} = ${currentPartyOrgId} and exists (select 1 from meeting_actions a where a.tenant_id = ${table.tenantId} and a.id = ${table.actionId} and ${currentPartyOrgId} = any(array[a.owner_org_id, a.assignee_org_id, a.check_org_id]))`,
+      withCheck: sql`${table.byOrgId} = ${currentPartyOrgId} and exists (select 1 from meeting_actions a where a.tenant_id = ${table.tenantId} and a.id = ${table.actionId} and ${currentPartyOrgId} = any(array[a.assignee_org_id, a.check_org_id] || ${runnersOfAction(table.tenantId, table.actionId)}))`,
     }),
   ],
 ).enableRLS();

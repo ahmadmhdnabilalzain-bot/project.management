@@ -5,7 +5,11 @@ import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decor
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import { REFERENCE_KEY } from './require-reference.decorator.js';
-import { REQUIRE_PERMISSION_KEY, TAKES_A_COPY_KEY } from './require-permission.decorator.js';
+import {
+  ALSO_REQUIRE_KEY,
+  REQUIRE_PERMISSION_KEY,
+  TAKES_A_COPY_KEY,
+} from './require-permission.decorator.js';
 import { STEP_UP_KEY } from './step-up.js';
 
 /**
@@ -18,6 +22,7 @@ export const ROUTE_MARKERS: readonly (readonly [key: string, name: string])[] = 
   [IS_PUBLIC_KEY, 'a public marker'],
   [AUTHORISED_IN_SERVICE_KEY, 'an in-service marker'],
   [REQUIRE_PERMISSION_KEY, 'a permission'],
+  [ALSO_REQUIRE_KEY, 'a second permission'],
   [OWN_DATA_KEY, 'an own-data permission'],
   [REFERENCE_KEY, 'a reference permission'],
   [TAKES_A_COPY_KEY, 'a takes-a-copy marker'],

@@ -22,6 +22,7 @@ export interface FinishInput {
   readonly lateBySeconds?: number | undefined;
   /** What the audit entry hashes besides the summary of the states. */
   readonly detail?: AuditDetail | undefined;
+  readonly returnsToAuthor?: true;
 }
 
 export interface AuditDetail {
@@ -68,6 +69,7 @@ export class TransitionFinisher {
             }
           : { kind: 'system', scopedOrganisationId: await boundSetting(tx, 'app.party_org_id') },
       logger: this.logger,
+      ...(input.returnsToAuthor ? { returnsToAuthor: input.returnsToAuthor } : {}),
     });
     await this.audit.record(tx, {
       actorType: input.actor.type === 'user' ? 'user' : 'system',

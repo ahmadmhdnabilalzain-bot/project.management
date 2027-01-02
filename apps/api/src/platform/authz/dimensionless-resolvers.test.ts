@@ -29,6 +29,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'the weights and the baseline programme are of the whole project, across every trade',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
+  'modules/tenancy/participant-removal.resource.ts':
+    'Removing a company is an act on the whole project; the host check stands beside it.',
   'modules/tendering/tendering.access.ts':
     'A tender is read by the participants on it: it has no discipline and no location.',
 };

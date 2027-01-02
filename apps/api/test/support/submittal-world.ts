@@ -45,6 +45,8 @@ export const PEOPLE = {
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
   designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
   otherDesigner: { org: OTHER_DESIGNER, role: 'resident_engineer', disciplines: 'all' },
+  // Seated on request with `join`: the one person here who removes a company, when it hosts.
+  lead: { org: IDS.consultant, role: 'lead_consultant_design_manager', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -126,6 +128,7 @@ const JOIN_LATER: ReadonlySet<Person> = new Set([
   'supervisor',
   'designer',
   'otherDesigner',
+  'lead',
 ]);
 
 /** No parameter of its own: it is handed to `beforeAll` as it is. */
@@ -218,7 +221,7 @@ export async function read(who: Person, id: string): Promise<SubmittalDetail> {
   return response.json<SubmittalDetail>();
 }
 
-async function uploaded(revisionId: string): Promise<string> {
+export async function uploaded(revisionId: string): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,

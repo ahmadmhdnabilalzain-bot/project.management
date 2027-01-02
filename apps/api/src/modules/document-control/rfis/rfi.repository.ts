@@ -2,6 +2,7 @@ import type { RfiEntryKind, RfiState } from '@pm/contracts';
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   getTableColumns,
@@ -9,6 +10,7 @@ import {
   isNull,
   lt,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -24,7 +26,7 @@ import {
   rfiEntries,
   rfis,
 } from '../../../platform/database/schema/index.js';
-import { RFI_ANSWER_RECORD_TYPE } from './rfi.schema.js';
+import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   exactInstant,
@@ -52,12 +54,14 @@ const subcontractor = alias(organisations, 'rfi_subcontractor');
 
 /**
  * Unanswered, and the company asked no longer holds it as the company asked: removing it from the
- * project took that. It may be back, even as a reader, and still has to be asked again.
+ * project took that. It may be back, even as a reader, and still has to be asked again. A company
+ * that was asked and then received the author's records in a hand-over holds `originator`, which is
+ * the one row it may hold on the record: it is still asked.
  */
 export const toBeSentAgain = sql<boolean>`(${rfis.state} in ('open', 'clarification_requested')
   and not exists (select 1 from record_party_grant g where g.record_type = 'rfi'
     and g.record_id = ${rfis.id} and g.org_id = ${rfis.addressedOrgId}
-    and g.grant_role = 'addressee'))`;
+    and g.grant_role in ('addressee', 'originator')))`;
 
 const selection = {
   toBeSentAgain,
@@ -82,6 +86,39 @@ const toRfi = ({ row, ...joined }: Selected): RfiListRow => ({ ...(row as Rfi), 
 
 /** Reads and writes of the two tables. Row security decides what each company gets back. */
 export class RfiRepository {
+  /** The companies that hold `originator` on a request now (every company of a project reads it). */
+  async authorsOf(tx: TenantTransaction, rfiId: string): Promise<string[]> {
+    const { rows } = await tx.execute<{ org_id: string }>(
+      sql`select org_id from record_party_grant
+        where record_type = ${RFI_RECORD_TYPE} and record_id = ${rfiId} and grant_role = 'originator'`,
+    );
+    return rows.map((row) => row.org_id);
+  }
+
+  /**
+   * How many requests wait for an answer of a company, one that asked back included. A number only,
+   * for the host that removes it.
+   */
+  async countAwaitingAnswerFrom(
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+  ): Promise<number> {
+    const [found] = await tx
+      .select({ waiting: count() })
+      .from(rfis)
+      .where(
+        and(
+          eq(rfis.projectId, projectId),
+          eq(rfis.addressedOrgId, orgId),
+          inArray(rfis.state, ['open', 'clarification_requested']),
+          // One that already went back to its author waits for no answer of this company.
+          not(toBeSentAgain),
+        ),
+      );
+    return found?.waiting ?? 0;
+  }
+
   private rows(tx: TenantTransaction) {
     return tx
       .select(selection)

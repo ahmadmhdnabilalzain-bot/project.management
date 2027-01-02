@@ -92,6 +92,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.seatsHeld]: 'Seats held',
   [PROBLEM_CODES.projectCodeTaken]: 'Project code taken',
   [PROBLEM_CODES.recordsToHandOver]: 'Company Alone Responsible for Records',
+  [PROBLEM_CODES.openSteps]: 'Company Still Has Steps to Decide',
   [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',

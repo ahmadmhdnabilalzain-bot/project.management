@@ -506,9 +506,14 @@ export class RfiService {
         { userId: caller.userId },
         { recordType: RFI_ANSWER_RECORD_TYPE, recordId: holder, orgId, grantRole },
       );
-    await give(rfi.ownerOrgId, 'addressee');
+    // Who runs the request: the company that asked, or after a hand-over the one that received
+    // its records, which may be the company answering.
+    const authors = await repository.authorsOf(tx, rfi.id);
+    for (const orgId of authors) {
+      if (orgId !== caller.orgId) await give(orgId, 'addressee');
+    }
     for (const orgId of await readerCompanies(tx, projectId, rfi.disciplineCode)) {
-      if (orgId !== rfi.ownerOrgId && orgId !== caller.orgId) await give(orgId, 'copy');
+      if (!authors.includes(orgId) && orgId !== caller.orgId) await give(orgId, 'copy');
     }
     return holder;
   }

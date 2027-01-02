@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { contract, contractParty } from '../contracts/persistence/schema.js';
 import { organisations } from '../../platform/database/schema/organisations.js';
+import { PAYMENT_CLAIM_RECORD_TYPE } from './persistence/schema.js';
 import { participants } from '../../platform/database/schema/participants.js';
 import { projectMembers } from '../../platform/database/schema/project-members.js';
 import { users } from '../../platform/database/schema/users.js';
@@ -148,6 +149,15 @@ export async function claimNumbers(
     .from(paymentClaim)
     .where(eq(paymentClaim.contractId, contractId));
   return rows.map((row) => row.claimNo);
+}
+
+/** The companies that hold `originator` on a claim now. */
+export async function holdersOfClaim(tx: TenantTransaction, claimId: string): Promise<string[]> {
+  const { rows } = await tx.execute<{ org_id: string }>(
+    sql`select org_id from record_party_grant
+      where record_type = ${PAYMENT_CLAIM_RECORD_TYPE} and record_id = ${claimId} and grant_role = 'originator'`,
+  );
+  return rows.map((row) => row.org_id);
 }
 
 /** The client side and the consultants of a project, with a login: who else reads a claim. */

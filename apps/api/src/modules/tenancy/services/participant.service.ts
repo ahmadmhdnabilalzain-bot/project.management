@@ -43,7 +43,7 @@ const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'
 const SOLE_ORIGINATOR = 'GR015';
 
 /** The one database refusal of a removal that a person can act on, said as a sentence. */
-function translateRemovalError(error: unknown): never {
+export function translateRemovalError(error: unknown): never {
   if (hasSqlState(error, SOLE_ORIGINATOR)) {
     throw new TenancyRuleError(
       TENANCY_RULES.recordsToHandOver,
@@ -183,7 +183,10 @@ export class ParticipantService {
     return updated;
   }
 
-  /** The same inside the caller's transaction, which is scoped to the participant's project. */
+  /**
+   * The same inside the caller's transaction, which is scoped to the participant's project. The
+   * database may refuse a removal when the row is written: pass the error to `translateRemovalError`.
+   */
   async transitionIn(
     tx: TenantTransaction,
     context: ActorContext,

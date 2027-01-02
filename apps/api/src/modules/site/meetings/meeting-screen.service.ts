@@ -143,7 +143,7 @@ export class MeetingScreenService {
       status: meeting.status as MeetingStatus,
       seriesActive: series.status === 'active',
       hasAgenda: agenda.length > 0,
-      runsSeries: await this.records.originates(tx, meeting.seriesId, orgId),
+      runsSeries: await this.records.originates(tx, 'meeting_series', meeting.seriesId, orgId),
       mayEdit: active && may(principal, meeting.projectId, 'meeting:edit'),
     });
   }
