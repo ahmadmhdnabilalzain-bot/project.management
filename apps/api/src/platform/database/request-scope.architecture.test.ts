@@ -224,6 +224,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.describe.ts',
   // Terms, notices and events: each route binds the scope the seat factory built for the caller.
   'modules/commercial-terms/commercial-terms.http.ts',
+  // Provisioning of the demo terms and notice: binds the demo project and the company named by the
+  // provisioning caller, its seat read from the participant rows, never anything from a request.
+  'modules/commercial-terms/demo-seed.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
@@ -284,6 +287,8 @@ const PARTY_BINDING_FILES = [
   'modules/platform/responsibility/responsibility.controller.ts',
   // Binds the demo main contractor the provisioning caller names.
   'modules/platform/responsibility/demo-seed.ts',
+  // The demo terms and notice, as above: the companies of the demo data, never a request value.
+  'modules/commercial-terms/demo-seed.ts',
   // Binds the organisation and user of the authenticated principal, nothing from the request.
   'modules/platform/notifications/feed/notification-feed.ts',
   // Names the columns it compares with the setting; binds nothing.
