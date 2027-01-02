@@ -66,10 +66,12 @@ export type WorkflowTimerKind = (typeof WORKFLOW_TIMER_KINDS)[number];
 export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
   'submittal',
   'variation',
+  'deviation',
   'wir',
   'ncr',
   'closeout_item',
   'closeout_waiver',
   'closeout_due_request',
   'toc',
+  'authority_requirement',
 ];

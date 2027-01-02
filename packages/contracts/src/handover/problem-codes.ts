@@ -1,3 +1,5 @@
+import type { AuthorityProblemCode } from '../authority/problem-codes.js';
+
 /** Problem codes of handover. Each is `422`. */
 export const HANDOVER_PROBLEM_CODES = {
   /** An edit of an item that is in review, accepted, waived or not applicable. */
@@ -34,8 +36,6 @@ export const HANDOVER_PROBLEM_CODES = {
   closeoutChecklistEmpty: 'CLOSEOUT_CHECKLIST_EMPTY',
   /** A taking over while a required item is neither accepted nor waived. */
   closeoutItemsOpen: 'CLOSEOUT_ITEMS_OPEN',
-  /** A taking over while an authority output is missing. */
-  mandatoryApprovalMissing: 'MANDATORY_APPROVAL_MISSING',
   /** A taking over with authority outputs neither verified nor attested. */
   authorityOutputsUnverified: 'AUTHORITY_OUTPUTS_UNVERIFIED',
   /** The contract form needs an Engineer and the main contract names none. */
@@ -64,9 +64,12 @@ export const HANDOVER_PROBLEM_STATUS: Readonly<Record<HandoverProblemCode, numbe
     number
   >;
 
-/** What the gate of a taking over answers with (design section 5.4). */
+/**
+ * What the gate of a taking over answers with (design section 5.4). A missing authority output is
+ * the authority register's own code, declared there.
+ */
 export type TocGateCode = Extract<
-  HandoverProblemCode,
+  HandoverProblemCode | AuthorityProblemCode,
   | 'HOLD_POINTS_UNRELEASED'
   | 'CRITICAL_SNAGS_OPEN'
   | 'QUALITY_RECORDS_UNATTESTED'
