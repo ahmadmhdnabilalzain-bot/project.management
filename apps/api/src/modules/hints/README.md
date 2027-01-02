@@ -1,7 +1,8 @@
 # AI hints
 
 Design: `docs/design/ai-review-hints.md`, ADR-0008 and RULINGS §8. Built so far: the switches, the
-check catalogue and the clause port (M20-1a), and the runs (M20-2a).
+check catalogue and the clause port (M20-1a), the runs (M20-2a) and what a person does with a
+hint (M20-3a).
 
 The switches, the budget and the statement are the assistant's own code
 (`modules/assistant/settings`), set up with `hints.feature.ts`. The module needs `assistant` and `document-control`.
@@ -27,6 +28,21 @@ Only the fake model exists (`review/fake-review.adapter.ts`), and the gates in `
 refuse any model outside the process and any corpus that is not invented. An uploader asks on a
 draft of their company; a reviewer only while the company's review step is open, and reads those
 hints only for that long. Every run and hint is seen by its owning company alone.
+
+## What a person does with a hint
+
+`actions/hint-action.service.ts`. Every action reads the hint through `runs/hint-reading.ts`, so it
+is open only to who reads the hint now.
+
+| Action   | Effect                                                                         |
+| -------- | ------------------------------------------------------------------------------ |
+| dismiss  | Set aside; only the company that holds it ever knows                           |
+| address  | A sender marks a hint on its own files as dealt with                           |
+| adopt    | A reviewer's own draft comment, through the comment write path and money guard |
+| feedback | `useful` or `wrong`, with a reason from a closed list and no free text         |
+
+A sender's hint never becomes a comment. An adopted comment carries `aiAssisted` and an opaque
+reference to the hint, which no other company can open.
 
 ## The corpus
 

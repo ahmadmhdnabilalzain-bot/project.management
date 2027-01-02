@@ -99,6 +99,8 @@ const toComment = (
     ...shown,
     rowVersion: openStepIds?.has(shown.stepId) === false ? null : shown.rowVersion,
     lang: lang as ReviewComment['lang'],
+    // That a hint started the words is the adopting company's own affair (design ai-review-hints 4.3).
+    aiAssisted: shown.aiAssisted && shown.organisationId === caller.orgId,
     mine: authorUserId === caller.userId,
     createdAt: createdAt.toISOString(),
   };
@@ -260,10 +262,24 @@ export class MarkupService {
     );
   }
 
+  /**
+   * A draft comment of the caller's own, begun from an AI hint, inside the hint's transaction.
+   * Every rule of a typed comment holds: the open step, the money guard and the limit per step.
+   */
+  async createDraftFromHint(
+    tx: TenantTransaction,
+    request: MarkupRequest,
+    input: Pick<CreateReviewCommentRequest, 'body' | 'lang'> & { readonly hintId: string },
+  ): Promise<ReviewComment> {
+    const { hintId, ...comment } = input;
+    return this.createIn(tx, request, comment, hintId);
+  }
+
   private async createIn(
     tx: TenantTransaction,
     request: MarkupRequest,
     input: CreateReviewCommentRequest,
+    aiHintRef?: string,
   ): Promise<ReviewComment> {
     const { caller, projectId } = request;
     const { repository, clock, moneyGuard } = this.dependencies;
@@ -287,10 +303,14 @@ export class MarkupService {
       lang: input.lang,
       ...anchorColumns(anchor),
       requiresAction: input.requiresAction ?? null,
+      ...(aiHintRef === undefined ? {} : { source: 'ai_hint_copied' as const, aiHintRef }),
       createdAt: clock.now(),
     });
     const created = await this.readDraft(tx, caller, revision, id);
-    await this.record(tx, caller, 'review_comment.create', revision, { commentId: id });
+    await this.record(tx, caller, 'review_comment.create', revision, {
+      commentId: id,
+      ...(aiHintRef === undefined ? {} : { aiAssisted: true, aiHintRef }),
+    });
     return created;
   }
 

@@ -1,0 +1,81 @@
+{
+  "title": "AI hints",
+  "practice": "Practice run: the clauses are invented and no real code is checked.",
+  "never": "A hint is advice. It never stops you from doing anything.",
+  "private": "Only your company reads these.",
+  "ask": "Ask for hints",
+  "asking": "Reading the files…",
+  "none": "Nothing was found to point out.",
+  "unavailable": {
+    "disabled": "Hints were switched off before the files were read.",
+    "budget": "This month’s AI budget did not cover all the files.",
+    "provider_error": "The files could not be read. Ask again later.",
+    "invalid_output": "The answer could not be used. Ask again later.",
+    "policy": "These files may not be sent for hints."
+  },
+  "label": "AI hint",
+  "confidence": {
+    "low": "Low confidence",
+    "medium": "Medium confidence",
+    "high": "High confidence"
+  },
+  "sheet": "Sheet {{sheet}}",
+  "clause": "{{code}} {{edition}}, clause {{number}}",
+  "dealtWith": "Set aside or used ({{count}})",
+  "status": {
+    "addressed": "Dealt with",
+    "adopted": "Made into your comment",
+    "dismissed": "Set aside"
+  },
+  "actions": {
+    "adopt": "Use as comment",
+    "address": "Mark dealt with",
+    "dismiss": "Set aside",
+    "useful": "Useful",
+    "wrong": "Wrong"
+  },
+  "reason": {
+    "label": "What is wrong with it?",
+    "choose": "Choose a reason",
+    "not_applicable": "Does not apply here",
+    "wrong_reading": "Misread the file",
+    "wrong_clause": "Wrong clause",
+    "already_handled": "Already handled",
+    "unclear": "Unclear",
+    "send": "Send"
+  },
+  "thanks": "Your answer is kept.",
+  "adopt": {
+    "title": "Use as comment",
+    "body": "This starts a draft comment in your name. Change the words as you like; the others read it only after your decision.",
+    "text": "Comment",
+    "save": "Add draft comment",
+    "cancel": "Cancel"
+  },
+  "failed": "That did not work",
+  "settings": {
+    "nav": "AI hints",
+    "title": "AI hints",
+    "installation": "This installation",
+    "on": "On",
+    "off": "Off",
+    "statementTitle": "Where documents go",
+    "statement": "Documents sent for AI hints are processed outside the UAE, in the United States or elsewhere, and the provider retains them for up to 30 days. No tenant data is used to train models.",
+    "practiceNow": "Today only a practice model runs, inside this installation. Nothing is sent anywhere.",
+    "accept": "I accept this statement",
+    "budget": "Monthly budget (US dollars)",
+    "budgetHint": "Nothing runs above this amount in a month.",
+    "budgetNeeded": "Enter an amount above zero.",
+    "enabled": "Hints are on",
+    "save": "Save",
+    "saved": "Saved",
+    "locked": "This is a government client: AI hints stay off until there is a written approval.",
+    "readOnly": "Only the host’s administrator changes these.",
+    "projects": "Projects",
+    "projectsNext": "A project needs both this switch and the installation’s.",
+    "guestTerms": "The companies invited to this project were told that their documents may be sent for AI hints.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "noProjects": "No projects yet"
+  }
+}

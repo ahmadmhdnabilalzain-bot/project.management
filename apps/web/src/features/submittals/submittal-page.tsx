@@ -10,6 +10,7 @@ import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { SubmittalHints } from '../hints/submittal-hints';
 import { useDrawingText } from '../document-control/drawing-text';
 import { answerOf, documentsOf } from './answer';
 import { AnswerCard } from './answer-card';
@@ -164,6 +165,11 @@ function Submittal({
           </div>
           <PointsCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
           <ReviewNotes />
+          <SubmittalHints
+            key={`hints-${submittal.revisionId}`}
+            projectId={projectId}
+            submittal={submittal}
+          />
           {/* The words of the answer are at the top of the page. */}
           <DecisionComments
             steps={submittal.reviewSteps.filter((step) => step.stepId !== answer?.stepId)}

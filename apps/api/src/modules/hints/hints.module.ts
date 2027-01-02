@@ -12,6 +12,13 @@ import { inventedCorpus } from './corpus/invented-corpus.js';
 import { createFakeReviewAdapter } from './review/fake-review.adapter.js';
 import { HintRunController } from './runs/hint-run.controller.js';
 import { HintRunService } from './runs/hint-run.service.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { DocumentControlModule } from '../document-control/document-control.module.js';
+import { MarkupService } from '../document-control/markup/markup.service.js';
+import { HintActionController } from './actions/hint-action.controller.js';
+import { HintActionService } from './actions/hint-action.service.js';
+import { HintReader } from './runs/hint-reading.js';
 import { AssistantSettingsRepository } from '../assistant/settings/settings.repository.js';
 import { AssistantSettingsService } from '../assistant/settings/settings.service.js';
 import { type Catalogue, loadCatalogue } from './catalogue/catalogue.js';
@@ -26,9 +33,31 @@ export const HINT_CATALOGUE = Symbol('HINT_CATALOGUE');
  * catalogue and the clause port. No run is made yet; that is M20-2a.
  */
 @Module({
-  imports: [MoneyGuardModule],
-  controllers: [HintSettingsController, HintRunController],
+  imports: [MoneyGuardModule, IdempotencyModule, DocumentControlModule],
+  controllers: [HintSettingsController, HintRunController, HintActionController],
   providers: [
+    {
+      provide: HintActionService,
+      inject: [Database, MarkupService, IdempotencyService, AuditWriter, APP_CONFIG],
+      useFactory: (
+        database: Database,
+        comments: MarkupService,
+        idempotency: IdempotencyService,
+        audit: AuditWriter,
+        config: AppConfig,
+      ): HintActionService =>
+        new HintActionService({
+          reader: new HintReader({
+            database,
+            sector: config.aiClientSector,
+            corpus: inventedCorpus(),
+            model: createFakeReviewAdapter(),
+          }),
+          comments,
+          idempotency,
+          audit,
+        }),
+    },
     {
       provide: HintRunService,
       inject: [Database, AuditWriter, PinoLogger, APP_CONFIG, HINT_CATALOGUE],

@@ -161,6 +161,7 @@ export {
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export {
   aiHintClauseRefs,
+  aiHintFeedback,
   aiHintRuns,
   aiHintRateWindows,
   aiHints,

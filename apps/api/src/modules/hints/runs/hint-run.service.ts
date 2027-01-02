@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { aiHintRunRequestedV1, type Hint, type HintRun, type HintRunMode } from '@pm/contracts';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -14,7 +14,7 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { AssistantBudgetExhaustedError } from '../../assistant/assistant.errors.js';
 import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
-import { hintSubject, type HintSubject } from '../../document-control/submittals/hint-subject.js';
+import type { HintSubjectFile } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
 import {
   HintBudgetExhaustedError,
@@ -22,23 +22,15 @@ import {
   HintNotFoundError,
   HintSubjectStateError,
 } from '../hints.errors.js';
-import type { HintAccess } from '../hints.resources.js';
-import { aiHintRuns, aiHints, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
+import { aiHintRuns, HINT_RUN_RECORD_TYPE } from '../hints.schema.js';
 import type { HintReviewPort } from '../review/hint-review.port.js';
-import { type HintGateDependencies, hintsAreOn, MAX_HINT_FILE_BYTES } from './hint-gates.js';
+import { type HintGateDependencies, MAX_HINT_FILE_BYTES } from './hint-gates.js';
+import { type HintCaller, HintReader } from './hint-reading.js';
 import { latestRun, ONE_ACTIVE_RUN } from './hint-run.queries.js';
 import { returnRunAllowance, takeRunAllowance } from './hint-rate.js';
-import { hintViews, readable, runView } from './hint-run.views.js';
 import { QUEUED_RESERVATION_SECONDS } from './hint-reservation.js';
 
 const OUTPUT_TOKENS_ASSUMED = 4_000;
-
-export interface HintCaller {
-  readonly tenantId: string;
-  readonly userId: string;
-  readonly orgId: string;
-  readonly access: HintAccess;
-}
 
 export interface HintRunDependencies extends HintGateDependencies {
   readonly database: Database;
@@ -62,6 +54,18 @@ interface NewRun {
 
 type RunRow = typeof aiHintRuns.$inferSelect;
 
+const runView = (row: RunRow): HintRun => ({
+  id: row.id,
+  submittalRevisionId: row.submittalRevisionId,
+  attachmentId: row.attachmentId,
+  mode: row.mode,
+  status: row.status,
+  unavailableReason: row.unavailableReason,
+  hintCount: row.hintCount,
+  requestedAt: row.createdAt.toISOString(),
+  finishedAt: row.finishedAt?.toISOString() ?? null,
+});
+
 const ACTIVE = ['queued', 'running'] as const;
 
 const estimateOf = (model: HintReviewPort, sizeBytes: number): number =>
@@ -72,7 +76,11 @@ const estimateOf = (model: HintReviewPort, sizeBytes: number): number =>
   );
 
 export class HintRunService {
-  constructor(private readonly deps: HintRunDependencies) {}
+  private readonly reader: HintReader;
+
+  constructor(private readonly deps: HintRunDependencies) {
+    this.reader = new HintReader(deps);
+  }
 
   async request(
     caller: HintCaller,
@@ -80,8 +88,14 @@ export class HintRunService {
     revisionId: string,
     mode: HintRunMode,
   ): Promise<HintRun[]> {
-    const plan = await this.scoped(caller, projectId, async (tx) => {
-      const subject = await this.subject(tx, caller, projectId, revisionId, 'ai_hint:request');
+    const plan = await this.reader.scoped(caller, projectId, async (tx) => {
+      const subject = await this.reader.subject(
+        tx,
+        caller,
+        projectId,
+        revisionId,
+        'ai_hint:request',
+      );
       const mayAsk =
         mode === 'pre_submission'
           ? subject.isDraft && subject.ownerOrgId === caller.orgId
@@ -136,14 +150,16 @@ export class HintRunService {
         break;
       }
       try {
-        made.push(await this.scoped(caller, projectId, (tx) => this.insert(tx, caller, run)));
+        made.push(
+          await this.reader.scoped(caller, projectId, (tx) => this.insert(tx, caller, run)),
+        );
       } catch (error) {
         await this.deps.budget.release(turn);
         if (!isUniqueViolation(error, ONE_ACTIVE_RUN)) throw error;
         // Another request made this run in the meantime: its run is the answer to this one.
         await returnRunAllowance(this.deps.database, caller, takenAt);
         made.push(
-          await this.scoped(caller, projectId, (tx) =>
+          await this.reader.scoped(caller, projectId, (tx) =>
             latestRun(tx, {
               orgId: caller.orgId,
               revisionId,
@@ -158,80 +174,34 @@ export class HintRunService {
   }
 
   async run(caller: HintCaller, projectId: string, runId: string): Promise<HintRun> {
-    return this.scoped(caller, projectId, async (tx) => {
+    return this.reader.scoped(caller, projectId, async (tx) => {
       const [row] = await tx.select().from(aiHintRuns).where(eq(aiHintRuns.id, runId));
       if (row === undefined) throw new HintNotFoundError();
-      await this.subject(tx, caller, projectId, row.submittalRevisionId, 'ai_hint:view');
+      await this.reader.subject(tx, caller, projectId, row.submittalRevisionId, 'ai_hint:view');
       return runView(row);
     });
   }
 
   async list(caller: HintCaller, projectId: string, revisionId: string): Promise<Hint[]> {
-    return this.scoped(caller, projectId, async (tx) => {
-      const subject = await this.subject(tx, caller, projectId, revisionId, 'ai_hint:view');
-      const rows = await tx
-        .select()
-        .from(aiHints)
-        .where(and(eq(aiHints.submittalRevisionId, revisionId), gt(aiHints.expiresAt, new Date())))
-        .orderBy(asc(aiHints.createdAt), asc(aiHints.id));
-      return hintViews(
-        tx,
-        this.deps.corpus,
-        rows.filter((row) => readable(row, subject)),
-      );
-    });
+    return this.reader.scoped(caller, projectId, (tx) =>
+      this.reader.list(tx, caller, projectId, revisionId),
+    );
   }
 
   async hint(caller: HintCaller, projectId: string, hintId: string): Promise<Hint> {
-    return this.scoped(caller, projectId, async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(aiHints)
-        .where(and(eq(aiHints.id, hintId), gt(aiHints.expiresAt, new Date())));
-      if (row === undefined) throw new HintNotFoundError();
-      const subject = await this.subject(
-        tx,
-        caller,
-        projectId,
-        row.submittalRevisionId,
-        'ai_hint:view',
-      );
-      const [view] = readable(row, subject) ? await hintViews(tx, this.deps.corpus, [row]) : [];
-      if (view === undefined) throw new HintNotFoundError();
+    return this.reader.scoped(caller, projectId, async (tx) => {
+      const { view } = await this.reader.open(tx, caller, projectId, hintId, 'ai_hint:view');
       return view;
     });
-  }
-
-  private scoped<T>(
-    caller: HintCaller,
-    projectId: string,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    const scope = { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId };
-    return this.deps.database.withScope(scope, work);
-  }
-
-  /** The switches first, then the revision as this caller may see it. */
-  private async subject(
-    tx: TenantTransaction,
-    caller: HintCaller,
-    projectId: string,
-    revisionId: string,
-    permission: 'ai_hint:view' | 'ai_hint:request',
-  ): Promise<HintSubject> {
-    if (!(await hintsAreOn(tx, this.deps, projectId))) throw new HintNotFoundError();
-    const subject = await hintSubject(tx, revisionId, caller.orgId);
-    if (subject === undefined || !caller.access(permission, subject)) throw new HintNotFoundError();
-    return subject;
   }
 
   /** The files there was no money for, each written as a run that ended before it began. */
   private async refuse(
     caller: HintCaller,
     run: NewRun,
-    files: HintSubject['files'],
+    files: readonly HintSubjectFile[],
   ): Promise<RunRow[]> {
-    return this.scoped(caller, run.projectId, async (tx) => {
+    return this.reader.scoped(caller, run.projectId, async (tx) => {
       const rows: RunRow[] = [];
       for (const file of files) {
         const refused = { ...run, id: randomUUID(), attachmentId: file.attachmentId };

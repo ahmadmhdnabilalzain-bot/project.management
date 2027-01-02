@@ -107,6 +107,8 @@ export const reviewCommentSchema = z.object({
   anchor: commentAnchorSchema.nullable(),
   /** Null in a draft that leaves it to the code: true for B and C when sealed. */
   requiresAction: z.boolean().nullable(),
+  /** The words began as an AI hint. The reviewer owns them like any other comment. */
+  aiAssisted: z.boolean(),
   /**
    * `If-Match` of the change and delete routes; null once sealed, and on a draft whose step was
    * cancelled.

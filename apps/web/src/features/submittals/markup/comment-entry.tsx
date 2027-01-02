@@ -41,6 +41,7 @@ export function CommentEntry({
           <bdi>{comment.organisationName}</bdi>
           {anchor && ` · ${place(anchor.page, [anchor.x, anchor.y])}`}
           {comment.state === 'draft' && ` · ${t('markup.notSent')}`}
+          {comment.aiAssisted && ` · ${t('markup.aiAssisted')}`}
         </p>
         <div className="flex flex-wrap items-center gap-1">
           {anchor && markup.files.has(anchor.fileId) && (

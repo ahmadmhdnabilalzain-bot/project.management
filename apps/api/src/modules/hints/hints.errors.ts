@@ -30,6 +30,12 @@ export class HintBudgetExhaustedError extends DomainError {
   }
 }
 
+export class HintNotActionableError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.aiHintNotActionable, 422, 'This hint can no longer be acted on so.');
+  }
+}
+
 export class HintRateLimitedError extends DomainError {
   constructor() {
     super(PROBLEM_CODES.rateLimited, 429, 'Too many requests for hints this hour.');

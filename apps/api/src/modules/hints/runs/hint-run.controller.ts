@@ -21,11 +21,12 @@ import { DomainError } from '../../../platform/errors/domain-error.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { hintAccess, hintRouteResource } from '../hints.resources.js';
-import { type HintCaller, HintRunService } from './hint-run.service.js';
+import type { HintCaller } from './hint-reading.js';
+import { HintRunService } from './hint-run.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
-function callerOf(request: FastifyRequest, projectId: string): HintCaller {
+export function callerOf(request: FastifyRequest, projectId: string): HintCaller {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
     // The guard answers 401 first; this only protects against a route wired without it.

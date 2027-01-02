@@ -146,6 +146,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.aiHintSubjectStateInvalid]: 'No hints in this state',
   [PROBLEM_CODES.aiHintNoFile]: 'No file to review',
   [PROBLEM_CODES.aiHintBudgetExhausted]: 'AI budget used up',
+  [PROBLEM_CODES.aiHintNotActionable]: 'Hint no longer open',
   [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',
   [PROBLEM_CODES.assistantTurnInProgress]: 'Assistant still answering',
   [PROBLEM_CODES.aiStatementNotAccepted]: 'Statement not accepted',

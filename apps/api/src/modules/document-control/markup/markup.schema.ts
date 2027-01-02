@@ -67,6 +67,8 @@ const rowColumns = () => ({
 
 const authorColumn = () => uuid('author_user_id').notNull();
 
+const COMMENT_SOURCES = ['typed', 'ai_hint_copied'] as const;
+
 const commentColumns = () => ({
   authorUserId: authorColumn(),
   body: text('body').notNull(),
@@ -77,6 +79,10 @@ const commentColumns = () => ({
   anchorPage: integer('anchor_page'),
   anchorX: integer('anchor_x'),
   anchorY: integer('anchor_y'),
+  /** Where the words began. Sealing carries both over with the rest of the draft. */
+  source: text('source', { enum: COMMENT_SOURCES }).notNull().default('typed'),
+  /** The AI hint they were copied from: an id no other company can open, and no text. */
+  aiHintRef: uuid('ai_hint_ref'),
 });
 
 interface RowColumns {
@@ -112,8 +118,13 @@ const userKey = (tenantId: AnyPgColumn, userId: AnyPgColumn, name: string) =>
 
 const commentChecks = (
   prefix: string,
-  table: Record<'lang' | 'anchorAttachmentId' | 'anchorPage' | 'anchorX' | 'anchorY', AnyPgColumn>,
+  table: Record<
+    'lang' | 'anchorAttachmentId' | 'anchorPage' | 'anchorX' | 'anchorY' | 'source' | 'aiHintRef',
+    AnyPgColumn
+  >,
 ) => [
+  check(`${prefix}_source_valid`, inList(table.source, COMMENT_SOURCES)),
+  check(`${prefix}_source_named`, sql`(${table.source} = 'typed') = (${table.aiHintRef} is null)`),
   check(`${prefix}_lang_valid`, inList(table.lang, COMMENT_LANGUAGES)),
   check(
     `${prefix}_anchor_whole`,
