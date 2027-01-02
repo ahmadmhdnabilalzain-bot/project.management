@@ -20,6 +20,11 @@ from release.git import Repository
 from release.record import read_record
 from release.upgrade import Client, Outcome, upgrade, upgrade_all
 
+try:
+    import yaml
+except ImportError:  # pragma: no cover - CI installs the dev requirements
+    yaml = None
+
 JOURNAL = "apps/api/drizzle/meta/_journal.json"
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -350,6 +355,32 @@ class OnlyAClientsOwnRepositoryTests(Lines):
         self.assertIn("is not a copy", detail)
 
 
+# The only two conditions a job with the drift check may carry: one run is a draft's or it is not.
+DRAFT_SPLIT = ("${{ !github.event.pull_request.draft }}", "github.event.pull_request.draft")
+
+
+def conditions_on_the_drift_check(workflow: str) -> list[str]:
+    """What lets a run pass without the drift check: an `if` on the step or on its job.
+
+    A condition such as "only where the manifest is" is passed by removing the manifest. The one
+    allowed split is drafts and the rest, and then a job must run the check for each.
+    """
+    runs = [
+        (job, step)
+        for job in yaml.safe_load(workflow)["jobs"].values()
+        for step in job.get("steps", ())
+        if "scripts/release/run.py drift" in step.get("run", "")
+    ]
+    if not runs:
+        return ["missing"]
+    found = ["step" for _, step in runs if "if" in step]
+    conditions = [job.get("if") for job, _ in runs]
+    found += ["job" for condition in conditions if condition not in (None, *DRAFT_SPLIT)]
+    if None not in conditions and not set(DRAFT_SPLIT) <= set(conditions):
+        found.append("drafts or the rest")
+    return found
+
+
 class CiTests(unittest.TestCase):
     def test_a_patch_branch_gets_the_required_checks(self) -> None:
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
@@ -357,12 +388,33 @@ class CiTests(unittest.TestCase):
         self.assertIsNotNone(branches)
         self.assertIn('"release/**"', branches[1])
 
+    @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_the_drift_check_of_a_client_copy_has_no_condition(self) -> None:
-        # A condition such as "only where the manifest is" is passed by removing the manifest.
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        steps = re.split(r"^      - ", workflow, flags=re.MULTILINE)
-        (step,) = [step for step in steps if "scripts/release/run.py drift" in step]
-        self.assertNotRegex(step, r"(?m)^\s+if:")
+        self.assertEqual(conditions_on_the_drift_check(workflow), [])
+
+    @unittest.skipUnless(yaml, "PyYAML is not installed")
+    def test_a_condition_on_the_step_or_on_its_job_is_seen(self) -> None:
+        run = "run: python3 scripts/release/run.py drift"
+        cases = {
+            "first in the step": (f"  a:\n    steps:\n      - if: x\n        {run}\n", ["step"]),
+            "after the name": (f"  a:\n    steps:\n      - name: n\n        if: x\n        {run}\n", ["step"]),
+            "on the job": (f"  a:\n    if: x\n    steps:\n      - {run}\n", ["job", "drafts or the rest"]),
+            "nowhere": (f"  a:\n    steps:\n      - {run}\n  b:\n    if: x\n    steps: []\n", []),
+            "gone": ("  a:\n    steps: []\n", ["missing"]),
+            "in a job for drafts and one for the rest": (
+                f"  a:\n    if: {DRAFT_SPLIT[0]}\n    steps:\n      - {run}\n"
+                f"  b:\n    if: {DRAFT_SPLIT[1]}\n    steps:\n      - {run}\n",
+                [],
+            ),
+            "not run on a draft": (
+                f"  a:\n    if: {DRAFT_SPLIT[0]}\n    steps:\n      - {run}\n",
+                ["drafts or the rest"],
+            ),
+        }
+        for name, (jobs, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(conditions_on_the_drift_check("jobs:\n" + jobs), expected)
 
     def test_a_commit_checked_by_two_runs_is_green_when_both_are(self) -> None:
         def answer(*conclusions: str):
