@@ -143,7 +143,7 @@ describe('the hint switches, through a real session', () => {
     }
   });
 
-  it('are gone with the module `hints`, as the code basis is', async () => {
+  it('are gone with the module `hints`', async () => {
     const without = await startAuthApp(
       { AI_CLIENT_SECTOR: 'commercial' },
       undefined,
@@ -153,20 +153,13 @@ describe('the hint switches, through a real session', () => {
         builder.overrideProvider(MODULE_SWITCHES).useValue(switchesWithOff('hints'));
       },
     );
-    const basis = await get(
-      'administrator',
-      `/api/v1/projects/${PROJECT}/project-code-basis`,
-      without,
-    );
-    const refusal = { status: basis.statusCode, code: basis.json<{ code: string }>().code };
-
     for (const url of [TENANT_URL, PROJECT_URL]) {
       const read = await get('administrator', url, without);
       const body = url === PROJECT_URL ? ON : { enabled: false };
       const write = await put('administrator', url, 1, body, without);
       for (const response of [read, write]) {
         const said = { status: response.statusCode, code: response.json<{ code: string }>().code };
-        expect(said, `${url}: ${response.body}`).toEqual(refusal);
+        expect(said, `${url}: ${response.body}`).toEqual({ status: 404, code: 'MODULE_DISABLED' });
       }
     }
   });
@@ -188,6 +181,20 @@ describe('the hint switches, through a real session', () => {
     for (const response of [tenant, project]) {
       expect(response.statusCode, response.body).toBe(422);
       expect(response.json()).toMatchObject({ code: 'AI_GOVERNMENT_APPROVAL_REQUIRED' });
+    }
+  });
+
+  it('do not switch the installation on without a budget and the statement', async () => {
+    const statement = { acceptStatementVersion: HINTS_STATEMENT_VERSION };
+    const refused = [
+      [{ enabled: true, ...statement }, 'AI_BUDGET_REQUIRED'],
+      [{ enabled: true, monthlyBudgetMicroUsd: 150_000_000 }, 'AI_STATEMENT_NOT_ACCEPTED'],
+    ] as const;
+
+    for (const [body, code] of refused) {
+      const response = await put('administrator', TENANT_URL, 1, body);
+      expect(response.statusCode, response.body).toBe(422);
+      expect(response.json()).toMatchObject({ code });
     }
   });
 
@@ -222,6 +229,17 @@ describe('the hint switches, through a real session', () => {
     expect((await get('administrator', PROJECT_URL)).json()).toMatchObject({ enabled: false });
   });
 
+  it('answer 404 for a project that is not there, and write nothing', async () => {
+    const url = `/api/v1/projects/${randomUUID()}/ai-settings/hints`;
+
+    for (const response of [
+      await get('administrator', url),
+      await put('administrator', url, 1, ON),
+    ]) {
+      expect(response.statusCode, response.body).toBe(404);
+    }
+  });
+
   it('switch a project on with who confirmed them, and forget it when withdrawn', async () => {
     const on = await put('administrator', PROJECT_URL, 1, ON);
     expect(on.statusCode, on.body).toBe(200);
@@ -231,6 +249,13 @@ describe('the hint switches, through a real session', () => {
 
     const stale = await put('administrator', PROJECT_URL, 1, ON);
     expect(stale.statusCode).toBe(409);
+
+    // The same installation, read once it serves a government client: nothing is on.
+    for (const url of [TENANT_URL, PROJECT_URL]) {
+      expect((await get('administrator', url, government)).json()).toMatchObject({
+        enabled: false,
+      });
+    }
 
     const off = await put('administrator', PROJECT_URL, 2, {
       enabled: false,
