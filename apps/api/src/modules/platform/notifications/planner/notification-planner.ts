@@ -13,7 +13,7 @@ import {
   mutedInApp,
 } from '../persistence/planner.repository.js';
 import type { RecordDescribers } from '../ports.js';
-import { mailWanted, planMail } from '../mail/mail-planning.js';
+import { planMail, wantedInMail } from '../mail/mail-planning.js';
 import type { DeferredNotificationMail } from '../mail/mail-settings.js';
 import { type Candidate, candidatesOf, mergeByRecipient } from './candidates.js';
 import { EVENT_SCOPE_CLASSES } from '../../../../platform/events/consumers/event-scope.js';
@@ -139,14 +139,7 @@ async function notifyByMail(
   { tx, event, emit }: HandlerContext,
   candidates: readonly Candidate[],
 ): Promise<void> {
-  const wanted: Candidate[] = [];
-  // In turn: they share the delivery's one connection.
-  for (const candidate of candidates) {
-    if (await mailWanted(tx, candidate.type.class, candidate.recipient.userId)) {
-      wanted.push(candidate);
-    }
-  }
-  for (const candidate of mergeByRecipient(wanted)) {
+  for (const candidate of mergeByRecipient(await wantedInMail(tx, candidates))) {
     await planMail({ tx, emit }, addressed(event.envelope, candidate));
   }
 }
