@@ -255,3 +255,52 @@ describe('the review points of the screens', () => {
     });
   });
 });
+
+describe('a person the server refuses', () => {
+  const refused = (status: number) => {
+    const error = new ApiError({
+      code: status === 404 ? 'NOT_FOUND' : 'FORBIDDEN',
+      message: 'refused',
+      operation: 'getInspectionRequest',
+      status,
+    });
+    return { call: vi.fn(() => Promise.reject(error)) } as unknown as ApiClient;
+  };
+
+  it.each([
+    ['the register', 404, LIST],
+    ['the register', 403, LIST],
+    ['a record', 404, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+    ['a record', 403, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+  ])('is_told_%s_is_not_found_on_%d', async (_page, status, path) => {
+    await renderApp({ path, apiClient: refused(status) });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('the tab of a refused page', () => {
+  it.each([
+    ['the register', LIST],
+    ['a record', `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+  ])('stays_not_found_on_%s_after_the_language_changes', async (_page, path) => {
+    await renderApp({
+      path,
+      apiClient: {
+        call: vi.fn(() =>
+          Promise.reject(
+            new ApiError({ code: 'NOT_FOUND', message: 'refused', operation: 'x', status: 404 }),
+          ),
+        ),
+      } as unknown as ApiClient,
+    });
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch language to العربية' }));
+
+    await waitFor(() => {
+      expect(document.title).toContain('الصفحة غير موجودة');
+    });
+  });
+});
