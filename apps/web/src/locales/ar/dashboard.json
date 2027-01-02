@@ -168,6 +168,17 @@
     "met": "مستوفاة: {{count}}",
     "partial": "لم يُتحقّق بعد من جميع القواعد التي تقوم عليها هذه القائمة"
   },
+  "organisationCard": {
+    "empty": "لا توجد شركة في الهيكل بعد",
+    "count": "الشركات: {{count}}",
+    "vacant": "لم تُشغل أي وظيفة بعد",
+    "held_zero": "لا وظائف مشغولة",
+    "held_one": "وظيفة واحدة مشغولة",
+    "held_two": "وظيفتان مشغولتان",
+    "held_few": "{{count}} وظائف مشغولة",
+    "held_many": "{{count}} وظيفة مشغولة",
+    "held_other": "{{count}} وظيفة مشغولة"
+  },
   "blockersCard": {
     "neededBy": "مطلوب بحلول {{date}}",
     "holdsUp": "{{blocked}} معطَّلة بانتظار {{blocking}}",

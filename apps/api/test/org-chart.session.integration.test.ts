@@ -2,6 +2,7 @@
  * Who changes which seats, with real sessions for every party that signs in: each company its
  * own, the main contractor also for a company without a login, nobody another company's.
  */
+import type { OrganisationWidget, WidgetData } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -232,5 +233,54 @@ describe('who changes the seats, through a real session', () => {
     expect((await record('resident')).statusCode).toBe(403);
     const recorded = await record('contractor');
     expect(recorded.statusCode, recorded.body).toBe(201);
+  });
+});
+
+describe('the project organisation widget (W40)', () => {
+  const widget = async (name: string) =>
+    (await as(name)).request('GET', `${BASE}/widgets/W40/data`);
+
+  beforeAll(async () => {
+    // One seat nobody holds beside one that is held: only the second counts.
+    expect((await addSeat('contractor', 'contractor')).statusCode).toBe(201);
+    const seat = (await addSeat('contractor', 'contractor')).json<{ id: string }>();
+    const held = await post('contractor', `/positions/${seat.id}/holders`, {
+      kind: 'contact',
+      contactName: 'Salma Invented',
+      contactWorkPhone: PHONE,
+      contactVisibility: 'project',
+    });
+    expect(held.statusCode, held.body).toBe(201);
+  });
+
+  it.each(['representative', 'director', 'resident', 'lead', 'contractor', 'suspended'])(
+    'shows the %s the companies of their chart, with names and no contact detail',
+    async (name) => {
+      const response = await widget(name);
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.body).not.toContain(PHONE);
+      const data = response.json<WidgetData>();
+      expect(data).toMatchObject({ widgetId: 'W40', widgetVersion: 2, status: 'ready' });
+      if (data.status !== 'ready') throw new Error('W40 is not ready');
+      const shown = data.data as unknown as OrganisationWidget;
+      const chart = await chartAs(name);
+      expect(shown.companies).toBe(chart.companies.length);
+      expect(shown.hasMore).toBe(true);
+      expect(shown.items.map((row) => row.participantId)).toEqual(
+        chart.companies.slice(0, 5).map((one) => one.participantId),
+      );
+      for (const row of shown.items) {
+        const company = chart.companies.find((one) => one.participantId === row.participantId);
+        const held = company?.seats.filter((seat) => seat.holders.length > 0) ?? [];
+        expect(row.positionsHeld).toBe(held.length);
+        expect(row.leadName === null).toBe(held.length === 0);
+      }
+      expect(shown.link).toBe(`/projects/${PROJECT}/organisation`);
+    },
+  );
+
+  it('shows nothing of the chart to an insurance broker', async () => {
+    const response = await widget('broker');
+    expect([403, 404]).toContain(response.statusCode);
   });
 });

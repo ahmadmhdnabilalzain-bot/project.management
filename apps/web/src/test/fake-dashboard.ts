@@ -8,6 +8,7 @@ import {
   type LatestMinutesWidget,
   type MeetingsWidget,
   type NocWidget,
+  type OrganisationWidget,
   type RegisterWidget,
   type HandoverPrerequisitesWidget,
   type RouteContract,
@@ -73,6 +74,7 @@ export interface FakeDashboard {
       | LatestMinutesWidget
       | VariationsWidget
       | NocWidget
+      | OrganisationWidget
       | HandoverPrerequisitesWidget
     >
   >;

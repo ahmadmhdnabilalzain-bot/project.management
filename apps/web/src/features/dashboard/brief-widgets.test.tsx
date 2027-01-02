@@ -156,7 +156,34 @@ const handover = {
   hasMore: false,
 };
 
+const organisation = {
+  companies: 2,
+  items: [
+    {
+      participantId: id(11),
+      nameEn: 'Ironbark Contracting',
+      nameAr: null,
+      leadName: 'Rami Invented',
+      leadRoleEn: 'Project manager',
+      leadRoleAr: 'مدير المشروع',
+      positionsHeld: 6,
+    },
+    {
+      participantId: id(12),
+      nameEn: 'Keystone',
+      nameAr: null,
+      leadName: null,
+      leadRoleEn: null,
+      leadRoleAr: null,
+      positionsHeld: 0,
+    },
+  ],
+  hasMore: false,
+  link: `${AT}/organisation`,
+};
+
 const TITLES = {
+  W40: 'Project organisation',
   W34: 'Handover prerequisites',
   W12: 'NOC and permit tracker',
   W15: 'Variations',
@@ -173,6 +200,7 @@ const open = (
     W14: claims,
     W43: latest,
     W15: variations,
+    W40: organisation,
     W12: nocs,
     W34: handover,
   },
@@ -268,6 +296,22 @@ describe('the handover prerequisites card', () => {
     expect(card.getByText('1 still waiting')).toBeVisible();
     expect(card.getByText('3 in place')).toBeVisible();
     expect(card.getByText('Not every rule behind this list is verified yet')).toBeVisible();
+  });
+});
+
+describe('the project organisation card', () => {
+  it('says each company, who leads it and how many positions are held', async () => {
+    await open();
+
+    const card = await region(TITLES.W40);
+    expect(await card.findByText('Ironbark Contracting')).toBeVisible();
+    expect(card.getByText(/Project manager:/)).toHaveTextContent('Project manager: Rami Invented');
+    expect(card.getByText('6 positions held')).toBeVisible();
+    expect(card.getByText('No position is held yet')).toBeVisible();
+    expect(card.getByRole('link', { name: `Open the register: ${TITLES.W40}` })).toHaveAttribute(
+      'href',
+      `${AT}/organisation`,
+    );
   });
 });
 

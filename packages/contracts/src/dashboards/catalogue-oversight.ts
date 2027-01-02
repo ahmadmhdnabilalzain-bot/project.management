@@ -4,6 +4,7 @@ import {
   latestMinutesWidgetSchema,
   meetingsWidgetSchema,
   handoverPrerequisitesWidgetSchema,
+  organisationWidgetSchema,
 } from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
 import { alertsWidgetSchema, handoverWidgetSchema } from './progress-widgets.js';
@@ -200,6 +201,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['org_chart:view'] },
     { module: 'staff-documents', port: 'OrgChart' },
     { en: 'Project organisation', ar: 'الهيكل التنظيمي للمشروع' },
+    { version: 2, schema: organisationWidgetSchema },
   ),
   widget(
     'W41',
