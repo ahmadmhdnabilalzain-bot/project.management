@@ -19,5 +19,6 @@ export function blockerDiscussion(repository: BlockerRepository): DiscussableRec
       const found = await repository.findVisible(tx, viewer.projectId, visibility, [recordId]);
       return found.length > 0;
     },
+    raisedBy: (tx, recordId) => repository.raiser(tx, recordId),
   };
 }

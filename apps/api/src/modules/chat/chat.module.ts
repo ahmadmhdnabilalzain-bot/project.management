@@ -76,7 +76,8 @@ const clock = (): Date => new Date();
         keys: ChatKeys,
         audit: AuditWriter,
         moneyGuard: MoneyGuard,
-      ): ChatThreads => new ChatThreads({ records, keys, audit, moneyGuard, clock }),
+      ): ChatThreads =>
+        new ChatThreads({ records, keys, audit, moneyGuard, outbox: new Outbox(), clock }),
     },
     {
       provide: ChatThreadCommands,

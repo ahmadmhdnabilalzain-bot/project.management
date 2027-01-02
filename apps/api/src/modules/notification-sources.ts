@@ -22,8 +22,11 @@ import {
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { blockerDiscussion } from './blockers/blocker.discussion.js';
+import { BlockerRepository } from './blockers/blocker.repository.js';
 import { describeChats } from './chat/chat.describe.js';
 import { chatNotifications } from './chat/chat.notifications.js';
+import { chatThreadNotifications } from './chat/chat.thread.notifications.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -82,6 +85,7 @@ export function notificationSources(
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
+      chatThreadNotifications(database, [blockerDiscussion(new BlockerRepository())]),
       ...progressAlertNotifications(database, logger),
     ]),
     describers: createRecordDescribers(

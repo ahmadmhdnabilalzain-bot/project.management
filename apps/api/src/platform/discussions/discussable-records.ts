@@ -29,6 +29,14 @@ export interface DiscussableRecordType {
     viewer: RecordViewer,
     recordId: string,
   ) => Promise<boolean>;
+  /**
+   * Who raised the record, who hears of what is written on it without having written there.
+   * Undefined where there is no such record.
+   */
+  readonly raisedBy: (
+    tx: TenantTransaction,
+    recordId: string,
+  ) => Promise<{ readonly userId: string; readonly organisationId: string } | undefined>;
 }
 
 @Injectable()
