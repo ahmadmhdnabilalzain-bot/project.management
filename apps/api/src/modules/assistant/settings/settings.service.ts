@@ -148,6 +148,9 @@ export class AssistantSettingsService {
     change: { readonly enabled: boolean; readonly guestTermsConfirmed?: true | undefined },
   ): Promise<AssistantProjectSettingsResponse> {
     const { database, repository } = this.deps;
+    if (change.enabled && this.deps.sector !== 'commercial') {
+      throw new AiGovernmentApprovalRequiredError();
+    }
     return database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
       const before = await repository.lockProject(tx, caller.tenantId, projectId);
