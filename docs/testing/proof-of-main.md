@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 28 of the 174 slices of release 1.**
+**Proven: 29 of the 174 slices of release 1.**
 
-**Rows:** 30 passed, 0 failed, 32 not proven.
+**Rows:** 31 passed, 0 failed, 31 not proven.
 
 ## How the product is run
 
@@ -75,7 +75,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M02-12b | Register with per-party status, submit and review dialogs, all four codes, signing with a new sign-in, comment points and the resubmission gate, English and Arabic. Stamp placement by a person was not found on screen. Placing the stamp by hand is not built | not proven | `2b20d87c` | - |
 | M03-1 | On a fresh installation two decisions were signed and show Valid to consultant and contractor. The app's database role may not change or delete a signature; the database owner is stopped by an append-only rule, and a changed statement by two digest rules. With the rule off on the test installation, one bit of the seal flipped: both parties are shown 'Does not check out'; restored: Valid | passed | 2b20d87c | yes |
 | M03-2 | The production installation signs through the key store. Left: rotation | not proven | `6c61d5f` | - |
-| M03-3a | Decisions signed after a fresh sign-in; each signature shows Valid to the contractor. Left: append-only and refusal cases | not proven | `6c61d5f` | - |
+| M03-3a | Two decisions signed after a sign-in, shown Valid to consultant and contractor. Refused to sign: contractor, client and site people (403), the host and the consultant's document controller (not found), a decision sent without a signature (SIGNATURE_REQUIRED), and the reviewer whose sign-in is older than 5 minutes (STEP_UP_REQUIRED); the submittal stays in review. Signature rows cannot be changed or deleted by the app, and an append-only rule stops the database owner | passed | 2b20d87c | yes |
 | M04-1 | A library: package tests pass (171, with the golden vectors); claim and verify in the app use it | passed | `6c61d5f` | yes |
 | M04-2a | Site engineer claims 40 %, the resident engineer verifies 35 %; contractor roles may not verify. With active weights both roll up to the work package (16 % claimed, 14 % certified) and the project (4 %, 3.5 %), as the weights give | passed | `2b20d87c` | yes |
 | M04-3a | Through the routes: the project manager imports a programme file, weights activate, the contractor planner submits, the consultant design manager gives no objection on the hash shown, the planner locks, client and resident engineer acknowledge. Others find no plan. No screen. Left: weekly import, return, revised baseline, planned curve after the start date. On `2b20d87c` the planned curve of a package rises after the start date; weekly import, return and a revised baseline are still not walked | not proven | `2b20d87c` | - |
