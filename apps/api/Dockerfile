@@ -62,12 +62,14 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 
 # qpdf reads an uploaded PDF once, the way viewers do, before anything is drawn on it
 # (src/platform/documents/overlay). `prlimit`, which bounds it, is in the base image.
+# Tesseract (Apache-2.0) with its English and Arabic data reads scanned pages for search, on this
+# server (src/platform/documents/ocr). It runs only where DOCUMENT_OCR_ENABLED=true.
 # DXF to PDF (src/platform/documents/cad), only where the installation converts drawings:
 # `--build-arg DRAWING_CONVERTER=true`, then DRAWING_CONVERSION_ENABLED=true. It adds a Python
 # interpreter with the pinned libraries, so an image without it stays as small as before.
 ARG DRAWING_CONVERTER=false
 COPY apps/api/cad-converter/*.py apps/api/cad-converter/requirements.txt ./cad-converter/
-RUN packages=qpdf \
+RUN packages='qpdf tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara' \
     && if [ "$DRAWING_CONVERTER" = true ]; then packages="$packages python3 python3-venv"; fi \
     && apt-get update \
     && apt-get install --yes --no-install-recommends $packages \
