@@ -133,7 +133,13 @@ function makeXAxis(
       .range([...range]);
     return {
       position: (value: number) => scale(new Date(value)),
-      ticks: () => scale.ticks(count).map((date) => date.getTime()),
+      // The data is per day. A short span makes d3 tick every few hours, which would print one
+      // date several times, so only the ticks that start a day are kept.
+      ticks: () =>
+        scale
+          .ticks(count)
+          .map((date) => date.getTime())
+          .filter((time) => time % DAY_MS === 0),
     };
   }
   const scale = scaleLinear()

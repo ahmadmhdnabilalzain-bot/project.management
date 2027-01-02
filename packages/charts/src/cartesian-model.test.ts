@@ -76,6 +76,23 @@ describe('buildCartesianModel layout', () => {
     expect(first?.x).toBeLessThan(second?.x ?? 0);
   });
 
+  it('names each day once on the date axis, however short the span of the data', () => {
+    // A project in its first days: d3 would tick every few hours, and each tick prints its date.
+    const spans = [
+      ['2027-01-01'],
+      ['2027-01-01', '2027-01-02'],
+      ['2027-01-01', '2027-01-04'],
+      ['2027-01-01', '2027-03-26'],
+    ];
+    for (const dates of spans) {
+      const series = { ...actual, points: dates.map((date) => ({ x: day(date), y: 4 })) };
+      const model = buildCartesianModel(input({ width: 1120, series: [series] }));
+      const labels = model.xTicks.map((tick) => tick.label);
+      expect(labels.length, dates.join(' to ')).toBeGreaterThanOrEqual(2);
+      expect(labels, dates.join(' to ')).toEqual([...new Set(labels)]);
+    }
+  });
+
   it('puts direct labels at the end of the lines, on the far side from the y axis', () => {
     const ltr = buildCartesianModel(input());
     expect(ltr.series[1]?.endLabel?.x).toBeGreaterThan(ltr.plot.right);
