@@ -144,7 +144,6 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(BlockerVisibility) private readonly visibility: BlockerVisibility,
-    @Inject(BlockerService) private readonly blockers: BlockerService,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(BlockerService) private readonly blockers: BlockerService,
