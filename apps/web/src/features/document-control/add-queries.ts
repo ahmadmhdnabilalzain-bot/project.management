@@ -72,6 +72,8 @@ export function useIssueRevision(
   projectId: string,
   drawingId: string,
   revisionId: string,
+  /** Runs also when the caller is gone by then, as it is once nobody is left to be given it. */
+  onGiven: () => void,
 ) {
   const client = useApiClient();
   const queries = useQueryClient();
@@ -89,6 +91,7 @@ export function useIssueRevision(
       }
       return data;
     },
+    onSuccess: onGiven,
     onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
   });
 }

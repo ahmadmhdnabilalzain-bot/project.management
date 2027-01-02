@@ -64,9 +64,14 @@ function GiveDialog({
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation('document-control');
-  const give = useIssueRevision(useSignedInUser(), projectId, drawing.id, current.id);
+  const user = useSignedInUser();
+  const give = useIssueRevision(user, projectId, drawing.id, current.id, onClose);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [isTried, setTried] = useState(false);
+  // A company can leave the list while the dialog is open: it is then no longer chosen.
+  const picked = chosen.filter((id) =>
+    drawing.currentRevisionMissing.some((company) => company.organisationId === id),
+  );
   return (
     <Dialog
       isOpen
@@ -82,8 +87,8 @@ function GiveDialog({
             isLoading={give.isPending}
             onClick={() => {
               setTried(true);
-              if (chosen.length === 0) return;
-              give.mutate(chosen, { onSuccess: onClose });
+              if (picked.length === 0) return;
+              give.mutate(picked);
             }}
           >
             {t('late.give')}
@@ -94,11 +99,14 @@ function GiveDialog({
       <CompanyChoice
         legend={t('share.companies')}
         companies={drawing.currentRevisionMissing}
-        chosen={chosen}
-        onChange={setChosen}
+        chosen={picked}
+        onChange={(next) => {
+          setChosen(next);
+          give.reset();
+        }}
         limit={MAX_ISSUE_RECIPIENTS}
       />
-      {isTried && chosen.length === 0 && (
+      {isTried && picked.length === 0 && (
         <p role="alert" className="text-sm text-critical">
           {t('share.chooseOne')}
         </p>
