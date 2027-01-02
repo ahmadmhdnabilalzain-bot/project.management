@@ -23,4 +23,8 @@ export const COMPANY_ROLE_KEYS = [
   'organisation_admin',
   'hr_officer',
   'timekeeper_hr',
+  'finance_manager',
+  'developer_finance',
+  'consultant_finance',
+  'tax_officer',
 ] as const;

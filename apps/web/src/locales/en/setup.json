@@ -38,6 +38,10 @@
     "organisation_admin": "Company administrator",
     "hr_officer": "HR officer",
     "timekeeper_hr": "Timekeeper",
+    "finance_manager": "Finance manager",
+    "developer_finance": "Finance (developer)",
+    "consultant_finance": "Finance (consultant)",
+    "tax_officer": "Tax officer",
     "none": "Member"
   },
   "actions": {
@@ -225,6 +229,7 @@
     "certifier": "Certifier",
     "development_manager": "Development manager",
     "developer_finance": "Finance (developer)",
+    "consultant_finance": "Finance (consultant)",
     "legal_officer": "Legal officer",
     "tax_officer": "Tax officer",
     "treasury_officer": "Treasury officer",

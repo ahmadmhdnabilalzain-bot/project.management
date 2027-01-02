@@ -1,11 +1,11 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
-import { COMPANY_ROLE_IDS, COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
+import { COMPANY_APPOINTED_ROLE_IDS, COMPANY_ROLE_IDS } from '@pm/policy';
 import { z } from 'zod';
 
 export const organisationIdParamSchema = z.uuid();
 export const membershipIdParamSchema = z.uuid();
 /** Only the staff roles: an administrator or an auditor is never appointed or removed here. */
-export const staffRoleSchema = z.enum(COMPANY_STAFF_ROLE_IDS);
+export const staffRoleSchema = z.enum(COMPANY_APPOINTED_ROLE_IDS);
 export type StaffRole = z.infer<typeof staffRoleSchema>;
 
 export const appointCompanyRoleSchema = z.strictObject({ roleKey: staffRoleSchema });
