@@ -3,7 +3,7 @@
  * who may resubmit see it in My Work until a new revision is sent or the record is withdrawn.
  */
 import type { Principal } from '@pm/policy';
-import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,

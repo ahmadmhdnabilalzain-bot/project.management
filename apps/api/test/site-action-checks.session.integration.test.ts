@@ -213,6 +213,37 @@ describe('a company that checks its own action', () => {
   });
 });
 
+describe('the ball in court', () => {
+  it('names_the_company_asked_until_it_reports_done_then_the_checking_company', async () => {
+    const holders = async (who: Party, id: string) => {
+      const answer = await read(who, `${BASE}/widgets/W02/data`);
+      expect(answer.statusCode, answer.body).toBe(200);
+      const widget = answer.json<{
+        data: { items: { recordId: string; holders: string[] }[] };
+      }>();
+      return widget.data.items.find((item) => item.recordId === id)?.holders;
+    };
+    // The fixtures give every company one name; the widget names holders.
+    for (const [party, name] of [
+      [consultant, 'The consultant'],
+      [contractor, 'The contractor'],
+    ] as const) {
+      await fixtureRun(`update organisations set legal_name_en = $2 where id = $1`, [
+        party.person.organisationId,
+        name,
+      ]);
+    }
+    // Due before every other action of this file, so that it stays on the short list of the widget.
+    const { action } = await asked('BALL', { dueOn: inDays(1), checkOn: inDays(1) });
+    await expect(holders(consultant, action.id)).resolves.toEqual(['The contractor']);
+    await expect(holders(contractor, action.id)).resolves.toEqual(['The contractor']);
+    await expect(holders(outsider, action.id)).resolves.toBeUndefined();
+    await reportDone(action.id);
+
+    await expect(holders(contractor, action.id)).resolves.toEqual(['The consultant']);
+  });
+});
+
 describe('a named checker', () => {
   it('is_whoever_issues_unless_a_person_is_named_and_alone_finds_it_in_my_work', async () => {
     const second = await colleagueOf(consultant, 'resident_engineer');
