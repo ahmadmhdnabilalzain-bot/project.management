@@ -37,6 +37,18 @@ export const listChatConversationsRoute = defineRoute({
   },
 });
 
+export const getChatConversationRoute = defineRoute({
+  operationId: 'getChatConversation',
+  method: 'get',
+  path: `${BASE}/conversations/{conversationId}`,
+  summary: 'One conversation of the caller, by its id',
+  tags: TAGS,
+  responses: {
+    200: { description: 'The conversation', schema: chatConversationSchema },
+    ...COMMON,
+  },
+});
+
 export const openDirectMessageRoute = defineRoute({
   operationId: 'openDirectMessage',
   method: 'post',
@@ -186,6 +198,7 @@ export const CHAT_ROUTES = [
   removeChatChannelMemberRoute,
   listChatRecipientsRoute,
   listChatConversationsRoute,
+  getChatConversationRoute,
   openDirectMessageRoute,
   listChatMessagesRoute,
   postChatMessageRoute,

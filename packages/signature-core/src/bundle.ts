@@ -27,8 +27,22 @@ import {
 
 export const BUNDLE_VERSION = 1;
 
-/** The whole envelope of an earlier signature: the verifier recomputes its hash and predecessor. */
-const linkSchema = z.strictObject({ envelope: z.unknown() });
+/**
+ * An earlier signature: its whole envelope, from which the verifier recomputes the hash and the
+ * predecessor, or for another company's only the facts that `WithheldLink` names.
+ */
+const linkSchema = z.union([
+  z.strictObject({ envelope: z.unknown() }),
+  z.strictObject({
+    withheld: z.strictObject({
+      position: z.int().positive(),
+      evidenceSha256: sha256HexString,
+      signedBy: z.string().min(1).max(300),
+      signedAt: z.string().max(40),
+      note: z.string().max(300),
+    }),
+  }),
+]);
 
 const publicKeySchema = z.strictObject({
   kid: z.string().min(1).max(128),

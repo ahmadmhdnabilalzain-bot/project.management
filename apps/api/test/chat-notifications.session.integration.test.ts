@@ -110,7 +110,7 @@ describe('what decides whether a notice is shown', () => {
   it('shows it to its reader, with a link to a page that exists', async () => {
     const { reader, id } = await talk();
 
-    expect((await describedFor(reader, id))?.deepLink).toBe(`/projects/${PROJECT}`);
+    expect((await describedFor(reader, id))?.deepLink).toBe(`/projects/${PROJECT}/chat/${id}`);
   });
 
   it('shows nothing once their role no longer chats', async () => {

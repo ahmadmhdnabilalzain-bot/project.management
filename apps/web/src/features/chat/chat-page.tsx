@@ -1,9 +1,11 @@
 import type { ChatConversation } from '@pm/contracts';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import {
   Button,
+  buttonStyles,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -19,7 +21,7 @@ import { CONVERSATION_PATH, ConversationList } from './conversation-list';
 import { ConversationView } from './conversation-view';
 import { NewConversationDialog } from './new-conversation-dialog';
 import { CHAT_PERMISSIONS } from './permissions';
-import { useConversations } from './queries';
+import { useConversation, useConversations } from './queries';
 
 /** The frame takes the height the window leaves, so the messages scroll and the page does not. */
 const FRAME = 'flex overflow-hidden rounded-card border border-card-line bg-raised';
@@ -44,9 +46,16 @@ export function ChatPage() {
   const [opened, setOpened] = useState<ChatConversation | null>(null);
   const list = useConversations(user, projectId);
   const conversations = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const selected =
+  const listed =
     conversations.find((one) => one.id === selectedId) ??
-    (opened?.id === selectedId ? opened : null);
+    (opened?.id === selectedId ? opened : undefined);
+  // An old link, a conversation far down the list, or one the person was taken out of.
+  const byId = useConversation(
+    user,
+    projectId,
+    list.data && listed === undefined ? selectedId : undefined,
+  );
+  const selected = listed ?? byId.data ?? null;
   const showsList = !isPhone || selectedId === undefined;
   const showsThread = !isPhone || selectedId !== undefined;
   const isAlone = isPhone && selectedId !== undefined;
@@ -88,10 +97,10 @@ export function ChatPage() {
       {list.error && !list.data && (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       )}
-      {list.data && conversations.length === 0 && selected === null && (
+      {list.data && conversations.length === 0 && selectedId === undefined && (
         <EmptyState title={t('none')} description={t('noneHint')} />
       )}
-      {list.data && (conversations.length > 0 || selected !== null) && (
+      {list.data && (conversations.length > 0 || selectedId !== undefined) && (
         <div className={`${FRAME} ${isAlone ? WHOLE_PHONE : BESIDE_HEADER}`}>
           {showsList && (
             <div className="flex min-h-0 w-full shrink-0 flex-col md:w-72 md:border-e md:border-card-line lg:w-80">
@@ -114,8 +123,11 @@ export function ChatPage() {
               conversation={selected}
             />
           )}
-          {showsThread && selected === null && (
+          {showsThread && selected === null && selectedId === undefined && (
             <p className="m-auto p-4 text-text-muted">{t('pick')}</p>
+          )}
+          {showsThread && selected === null && selectedId !== undefined && (
+            <Unreachable projectId={projectId} conversation={byId} />
           )}
         </div>
       )}
@@ -138,5 +150,40 @@ export function ChatPage() {
         />
       )}
     </>
+  );
+}
+
+/** The address names a conversation that did not come: still reading, refused, or failed. */
+function Unreachable({
+  projectId,
+  conversation,
+}: {
+  readonly projectId: string;
+  readonly conversation: ReturnType<typeof useConversation>;
+}) {
+  const { t } = useTranslation('chat');
+  if (conversation.error === null) {
+    return (
+      <div className="flex-1 p-4">
+        <Skeleton />
+      </div>
+    );
+  }
+  const isAbsent = conversation.error instanceof ApiError && conversation.error.status === 404;
+  return (
+    <div className="m-auto flex flex-col items-center gap-3 p-4 text-center">
+      {isAbsent ? (
+        <p className="text-text-muted">{t('unavailable')}</p>
+      ) : (
+        <ErrorState error={conversation.error} onRetry={() => void conversation.refetch()} />
+      )}
+      <Link
+        to="/projects/$projectId/chat"
+        params={{ projectId }}
+        className={buttonStyles('secondary')}
+      >
+        {t('back')}
+      </Link>
+    </div>
   );
 }

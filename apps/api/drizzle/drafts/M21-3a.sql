@@ -237,6 +237,12 @@ CREATE TRIGGER "chat_member_window" AFTER INSERT OR UPDATE OF "left_at" ON "chat
 CREATE TRIGGER "chat_seat_window" AFTER INSERT OR UPDATE OF "deleted_at" ON "project_members"
   FOR EACH ROW EXECUTE FUNCTION "chat_window_seat"();
 --> statement-breakpoint
+-- The two message tables gain a policy here. Said as a change of the table, so that the schema
+-- check leaves them to this draft (RULINGS §11); row security is already on.
+ALTER TABLE "chat_message" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "chat_message_revision" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
 CREATE POLICY "chat_history" ON "chat_message" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (chat_seq_shown("chat_message"."conversation_id", "chat_message"."seq"));
 --> statement-breakpoint
 CREATE POLICY "chat_history" ON "chat_message_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (chat_chain_shown("chat_message_revision"."conversation_id", "chat_message_revision"."chain_no") and exists (select 1 from "chat_message" where "chat_message"."tenant_id" = "chat_message_revision"."tenant_id" and "chat_message"."id" = "chat_message_revision"."message_id"));
