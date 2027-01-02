@@ -343,7 +343,9 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 
 **`tender_meetings`** (TND): `kind` (`pre_bid`, `site_visit`), `scheduled_at`, `location_text` or `link`, `is_mandatory`, `minutes_item_id` NULL. **`tender_meeting_attendance`** (TND): `meeting_id`, `bidder_org_id`, `attended`, `recorded_by`. When minutes exist they are published as an addendum-type issue item so every bidder gets them (Federal Art. 20(4)).
 
-At issue the `weight_pct` of all criteria adds up to 100, unless every criterion is pass or fail.
+A pass or fail criterion has `weight_pct` 0 (database check). At issue the weights of the scored criteria add up to 100; a tender with pass or fail criteria alone has no weights.
+
+Inviting or removing a company moves the tender's version, so an issue with the version read before is refused.
 
 **`tender_criteria`** (TND): `kind` (`technical`, `commercial`), `label_en`, `label_ar`, `max_score`, `weight_pct`, `is_pass_fail`, `sort`. They are fixed at issue and change only by addendum (Federal Art. 22: only the announced criteria).
 

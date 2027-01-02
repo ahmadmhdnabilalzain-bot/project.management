@@ -193,6 +193,18 @@ export class TenderService {
     return this.record(tx, caller, action, id, changedFields);
   }
 
+  /**
+   * For a change that carries no `If-Match`, such as an invitation: the version still moves, so an
+   * issue made with the version read before it is refused. Call it before writing the change.
+   */
+  async touchDraft(tx: TenantTransaction, caller: TenderCaller, id: string): Promise<void> {
+    const moved = await this.deps.repository.touchDraft(tx, id, {
+      updatedBy: caller.principal.userId,
+      updatedAt: this.deps.clock.now(),
+    });
+    if (!moved) throw tenderNotDraft();
+  }
+
   /** What the new tender points at, checked: a contract of the caller's, or the developer. */
   private async references(tx: TenantTransaction, caller: TenderCaller, input: NewTender) {
     const { repository } = this.deps;

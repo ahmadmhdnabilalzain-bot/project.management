@@ -83,6 +83,11 @@ export const tenderCriteria = pgTable(
     check('tender_criteria_label_ar_length', sql`char_length(${table.labelAr}) between 1 and 200`),
     check('tender_criteria_max_score_range', sql`${table.maxScore} between 1 and 1000`),
     check('tender_criteria_weight_range', sql`${table.weightPct} between 0 and 100`),
+    // Only a scored criterion weighs: the scored ones alone add up to 100 at the issue.
+    check(
+      'tender_criteria_pass_fail_weight',
+      sql`not ${table.isPassFail} or ${table.weightPct} = 0`,
+    ),
     ...tenderChildPolicies(table),
     bidderReadsPart(table),
   ],
