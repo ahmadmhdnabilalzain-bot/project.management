@@ -2,8 +2,10 @@ import { SEARCH_LIMITS } from './limits.js';
 import type { SearchCandidates, SearchRecord } from './search-source.js';
 import type { RankedRecord } from './search-sql.js';
 
+/** The id settles records changed at the same moment, so that the answer is the same each time. */
 const newestFirst = (a: RankedRecord, b: RankedRecord) =>
-  b.record.updatedAt.getTime() - a.record.updatedAt.getTime();
+  b.record.updatedAt.getTime() - a.record.updatedAt.getTime() ||
+  a.record.id.localeCompare(b.record.id);
 
 /**
  * The matches of one kind: the `cap` most recently changed of the records the caller reads that

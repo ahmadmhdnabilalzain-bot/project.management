@@ -15,9 +15,12 @@ import { IDS } from './grants/grants-fixture.js';
 import {
   BASE,
   call,
+  COMMENT,
+  completeAndSend,
   decide,
   deliver,
   type Person,
+  read,
   run,
   sent,
   startWorld,
@@ -87,6 +90,12 @@ async function search(who: Person, q: string, extra = ''): Promise<SearchRespons
 
 const idsOf = (found: SearchResponse, kind: SearchKind): string[] =>
   found.groups.find((group) => group.kind === kind)?.items.map((item) => item.id) ?? [];
+
+/** The records that answer the whole query. */
+const fullIdsOf = (found: SearchResponse, kind: SearchKind): string[] =>
+  found.groups
+    .filter((group) => group.kind === kind)
+    .flatMap((group) => group.items.filter((item) => !item.partial).map((item) => item.id));
 
 const allIds = (found: SearchResponse): string[] =>
   found.groups.flatMap((group) => group.items.map((item) => item.id));
@@ -346,6 +355,48 @@ function furtherReads() {
 
 const EMPTY = { groups: [], total: 0 };
 
+describe('records that hold only some of the words', () => {
+  it('follow those with every word, marked, and are not counted', async () => {
+    const [group] = (await search('engineer', 'waterproofing parapet', '&kind=rfi')).groups;
+
+    expect(group?.total).toBe(1);
+    expect(group?.items.map((item) => [item.id, item.partial])).toEqual([
+      [rfiDraft, undefined],
+      [rfi, true],
+    ]);
+  });
+
+  it('are given when no record holds every word, to those who may open them', async () => {
+    const found = await search('engineer', 'travertine parapet', '&kind=rfi');
+    expect(found.total).toBe(0);
+    expect(idsOf(found, 'rfi')).toEqual([rfiDraft]);
+    // Another company does not open the unsent request, so no word of it answers.
+    expect(await search('resident', 'travertine parapet', '&kind=rfi')).toEqual(EMPTY);
+  });
+
+  it('never hold a word the query leaves out', async () => {
+    const found = await search('engineer', 'travertine membrane -parapet', '&kind=rfi');
+    expect(idsOf(found, 'rfi')).toEqual([rfi]);
+  });
+
+  it.each(['- parapet', '(-parapet)', '-"parapet"'])(
+    'never hold a word left out as %s',
+    async (left) => {
+      const found = await search('engineer', `travertine membrane ${left}`, '&kind=rfi');
+      expect(idsOf(found, 'rfi')).toEqual([rfi]);
+    },
+  );
+
+  it('fill no more than the limit', async () => {
+    const [group] = (await search('engineer', 'waterproofing parapet', '&kind=rfi&limit=1')).groups;
+    expect(group?.items.map((item) => item.id)).toEqual([rfiDraft]);
+  });
+
+  it('are not given for a phrase', async () => {
+    expect(await search('engineer', '"travertine parapet"', '&kind=rfi')).toEqual(EMPTY);
+  });
+});
+
 describe('the time a search takes', () => {
   it.each([
     ['developer', 'bituminous', 'words of an inspection the client reads the status of'],
@@ -488,7 +539,7 @@ describe('the words of a file', () => {
   const holders = async (q: string, kind: SearchKind) => {
     const found: Person[] = [];
     for (const who of EVERYONE) {
-      if (idsOf(await search(who, q), kind).length > 0) found.push(who);
+      if (fullIdsOf(await search(who, q), kind).length > 0) found.push(who);
     }
     return found;
   };
@@ -586,6 +637,108 @@ describe('the words of a file', () => {
       expect(idsOf(found, 'drawing').sort()).toEqual([...ids].sort());
     } finally {
       SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+
+  /** Further pages of the file that the first test of this group filed on the submittal. */
+  const pagesOfSubmittal = (bodies: readonly string[], from: number) =>
+    run(
+      `insert into grt_document_pages (tenant_id, project_id, record_type, record_id,
+         attachment_id, requested_org_id, page_no, part_no, body)
+       select j.tenant_id, j.project_id, j.record_type, j.record_id, j.attachment_id,
+         j.requested_org_id, $2 + p.n::int, 1, p.body
+       from grt_text_jobs j cross join unnest($3::text[]) with ordinality as p(body, n)
+       where j.attachment_id = (select x.attachment_id from grt_text_jobs x
+         join submittal_revisions r on r.id = x.record_id and r.submittal_id = $1 limit 1)`,
+      [submittal, from, bodies],
+    );
+
+  const snippetOfHit = async (q: string) => {
+    const [hit] = (await search('engineer', q, '&kind=submittal')).groups[0]?.items ?? [];
+    return { partial: hit?.partial, text: hit?.snippet?.map((part) => part.text).join('') };
+  };
+
+  it('finds a phrase on a later page although each word stands alone on an earlier one', async () => {
+    await pagesOfSubmittal(
+      ['Only smoke here.', 'Only damper here.', 'Fit a smoke damper at every riser.'],
+      20,
+    );
+
+    const hit = await snippetOfHit('"smoke damper"');
+    expect(hit.partial).toBeUndefined();
+    expect(hit.text).toContain('smoke damper at every riser');
+  });
+
+  it('reads five parts of one record at most', async () => {
+    const words = ['ceramic', 'gasket', 'louvre', 'plywood', 'bitumen', 'granite'];
+    await pagesOfSubmittal(
+      words.map((word) => `Only ${word} here.`),
+      40,
+    );
+
+    // The sixth page is not read, so the record answers five of the words, not all six.
+    expect((await snippetOfHit(words.slice(0, 5).join(' '))).partial).toBeUndefined();
+    expect((await snippetOfHit(words.join(' '))).partial).toBe(true);
+  });
+
+  it('keeps the page with a phrase when earlier pages hold its words apart', async () => {
+    await pagesOfSubmittal(
+      [
+        'An axolotl here and a quokka there.',
+        'Fit one axolotl quokka at each riser.',
+        'A narwhal flange.',
+        'Isolator zr, rating 45.',
+        'Item zr-45 as fitted.',
+      ],
+      60,
+    );
+
+    for (const query of ['"axolotl quokka" narwhal', 'zr-45 narwhal']) {
+      // A hyphenated number is read as a phrase too.
+      const found = await search('engineer', query, '&kind=submittal');
+      expect(fullIdsOf(found, 'submittal'), query).toEqual([submittal]);
+    }
+  });
+
+  it('leaves out a record that holds an excluded phrase on a later page', async () => {
+    await pagesOfSubmittal(['A red pangolin.', 'An okapi.', 'The red okapi itself.'], 80);
+
+    expect(await search('engineer', 'pangolin -"red okapi"', '&kind=submittal')).toEqual(EMPTY);
+  });
+
+  it('gives no words of an earlier revision that the reader may not open', async () => {
+    const returned = await sent();
+    await decide('checker', returned, { outcome: 'approved' });
+    await deliver();
+    await decide('resident', returned, { outcome: 'rejected', comment: COMMENT });
+    await deliver();
+    // The next revision is of another trade, set while it is a draft.
+    const { rowVersion } = await read('engineer', returned);
+    const started = await call('engineer', 'POST', `${BASE}/submittals/${returned}/revisions`, {
+      version: rowVersion,
+    });
+    expect(started.statusCode, started.body).toBe(201);
+    const { revisionId } = started.json<{ revisionId: string }>();
+    await run(`update submittal_revisions set discipline_code = 'MEP' where id = $1`, [revisionId]);
+    await completeAndSend(returned, revisionId);
+    await deliver();
+    // Past the contractor's check, so that the consultant holds it.
+    await decide('checker', returned, { outcome: 'approved' });
+    await deliver();
+    await page(
+      'submittal_revision',
+      `submittal_revisions r on r.submittal_id = '${returned}' and r.revision_no = 1 and r.id`,
+      'Perlite screed of the first issue.',
+    );
+    // Who may open both trades reads the words of the first revision.
+    expect(await holders('perlite', 'submittal')).toContain('resident');
+
+    await conditionsOf('resident', { disciplines: ['MEP'], locations: 'all' });
+    try {
+      expect(idsOf(await search('resident', 'lobby stone'), 'submittal')).toContain(returned);
+      expect(await search('resident', 'perlite')).toEqual(EMPTY);
+    } finally {
+      await conditionsOf('resident', { disciplines: 'all', locations: 'all' });
     }
   });
 
@@ -792,7 +945,8 @@ describe('the answer and the order of what is kept', () => {
 
       const found = await capOfOne(() => search('engineer', `${word} plinth`, '&kind=rfi'));
 
-      expect(idsOf(found, 'rfi')).toEqual([ids.get(`${word} plinth`)]);
+      // Those with one of the words follow it, marked.
+      expect(fullIdsOf(found, 'rfi')).toEqual([ids.get(`${word} plinth`)]);
     },
   );
 });
