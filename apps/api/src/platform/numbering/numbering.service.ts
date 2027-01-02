@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
@@ -99,6 +100,9 @@ export class NumberingService {
    * unique index on (contract, reference) refuses a duplicate. Same rules as `allocateNumber`
    * otherwise: the caller's transaction, no gap, and the project's pattern. A caller who is not a
    * contracting party is told the contract is not there, whether or not a number was ever taken.
+   *
+   * One counter per contract and series: the series' `sequenceScope` is ignored here, so a pattern
+   * scoped by year or by a token does not restart the count.
    */
   async allocateContractNumber(
     tx: TenantTransaction,
@@ -106,6 +110,7 @@ export class NumberingService {
   ): Promise<RecordNumber> {
     const { contractId, ...rest } = input;
     const { projectId, series, values } = parse(rest);
+    assertContractId(contractId);
     const plan = await this.lockedPlan(tx, projectId, series);
     const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
     format(plan.parts, { ...formatValues, sequence: 1 });
@@ -164,6 +169,19 @@ function parse(input: AllocateNumberInput) {
     );
   }
   return parsed.data;
+}
+
+function assertContractId(contractId: string): void {
+  const parsed = z.uuid().safeParse(contractId);
+  if (!parsed.success) {
+    throw new NumberingError(
+      NUMBERING_ERROR_REASONS.invalidInput,
+      'The contract id is not valid.',
+      {
+        cause: parsed.error,
+      },
+    );
+  }
 }
 
 function allocated(row: AllocationRow | undefined): number {

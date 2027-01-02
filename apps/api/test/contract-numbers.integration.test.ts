@@ -125,6 +125,10 @@ describe('who a contract’s numbers exist for', () => {
     expect((await allocate('mainContractor', ids.main)).value).toBe(2);
   });
 
+  it('refuses a contract id that is not one before it asks the database', async () => {
+    expect(await refusal('mainContractor', 'ORD-1')).toMatch(/^INVALID_INPUT: /);
+  });
+
   it('lets the database refuse an outsider who writes the counter directly', async () => {
     await allocate('mainContractor', ids.domestic);
     const bump = sql`update contract_number_counter set next_value = next_value + 1
