@@ -30,6 +30,7 @@ CREATE TABLE "itp" (
 	CONSTRAINT "itp_ref_uq" UNIQUE("tenant_id","project_id","ref"),
 	CONSTRAINT "itp_status_valid" CHECK ("itp"."status" in ('draft', 'submitted', 'approved', 'active', 'closed')),
 	CONSTRAINT "itp_lang_valid" CHECK ("itp"."lang" in ('en', 'ar')),
+	CONSTRAINT "itp_discipline_code_valid" CHECK ("itp"."discipline_code" ~ '^[A-Z0-9_-]{1,32}$'),
 	CONSTRAINT "itp_title_present" CHECK (length(btrim("itp"."title")) > 0),
 	CONSTRAINT "itp_sent_complete" CHECK ("itp"."status" = 'draft' or ("itp"."submitted_at" is not null and "itp"."reviewer_org_id" is not null))
 );

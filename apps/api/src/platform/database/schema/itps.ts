@@ -100,6 +100,7 @@ export const itp = pgTable(
     ...actorForeignKeys(table, 'itp'),
     check('itp_status_valid', inList(table.status, ITP_STATUSES)),
     check('itp_lang_valid', inList(table.lang, ['en', 'ar'])),
+    check('itp_discipline_code_valid', sql`${table.disciplineCode} ~ '^[A-Z0-9_-]{1,32}$'`),
     check('itp_title_present', sql`length(btrim(${table.title})) > 0`),
     check(
       'itp_sent_complete',
