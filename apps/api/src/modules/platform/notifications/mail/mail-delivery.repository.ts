@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
 import type { NotificationClass } from '../domain/notification-class.js';
+import { mutedRecipients } from '../persistence/muted-recipients.js';
 import { notificationDeliveries } from './mail-delivery.schema.js';
 
 export type NewDelivery = typeof notificationDeliveries.$inferInsert;
@@ -43,10 +44,7 @@ export async function mutedInMail(
   userIds: readonly string[],
   notificationClass: NotificationClass,
 ): Promise<ReadonlySet<string>> {
-  const { rows } = await tx.execute<{ user_id: string }>(
-    sql`select user_id from notification_muted_recipients(${sql.param([...userIds])}::uuid[], ${notificationClass}, 'email') as muted(user_id)`,
-  );
-  return new Set(rows.map((row) => row.user_id));
+  return new Set(await mutedRecipients(tx, userIds, notificationClass, 'email'));
 }
 
 /** Who the identity provider knows this person as; `null` for a person who never signed in. */
