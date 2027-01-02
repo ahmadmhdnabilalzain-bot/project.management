@@ -82,6 +82,7 @@ are written again within a minute.
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 | `attachments.rescan` | 2 minutes | 15 min | Scans again the uploads an outage left waiting. Fails while [the virus scanner](virus-scanner.md) is down or has old signatures |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
+| `tendering.closing` | 1 minute | 5 min | Closes tenders at their deadline: [below](#tender-closing-after-a-clock-jump) |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
 | `exports.cleanup` | 15 minutes | 5 min | Deletes the files of expired exports and marks failed the jobs never finished: [the module](../../apps/api/src/modules/exports/README.md) |
@@ -105,6 +106,16 @@ If a worker dies during a run, the job pauses for about a minute, then the inter
 repeated on another worker.
 
 A job missing from `jobs` in the `worker started` line has a `job not scheduled` line with the reason.
+
+### Tender closing after a clock jump
+
+`tendering.closing` judges the deadline by the database clock. If that clock jumps **forward**,
+every tender whose deadline falls in the jump closes early and its unanswered invitations lapse.
+Putting the clock right does not reopen them: a closed tender takes no bid, withdrawal or answer,
+and the application has no way to reopen one. Keep the database host on a time service and alert
+on its offset. If it happens, record the jump (from and to), list the affected tenders by their
+`tender.closed` audit events in that window, and tell the project's tender owner before anyone
+opens bids. Do not edit the rows by hand.
 
 ### The attachment orphan sweep
 

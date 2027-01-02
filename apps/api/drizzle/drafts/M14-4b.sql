@@ -66,3 +66,24 @@ GRANT EXECUTE ON FUNCTION public.close_due_tender(uuid) TO "pm_app";--> statemen
 GRANT CREATE ON SCHEMA public TO "pm_seal";--> statement-breakpoint
 ALTER FUNCTION public.close_due_tender(uuid) OWNER TO "pm_seal";--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM "pm_seal";
+--> statement-breakpoint
+-- Whether the company's own invitation to the tender of this transaction lapsed unanswered. The
+-- bidder's policies hide such a tender; this lets the company hear "the deadline has passed", the
+-- answer it got before the closing ran. It says nothing about any other company.
+CREATE FUNCTION public.bidder_invitation_lapsed() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.tender_invitations i
+     WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+       AND i.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+       AND i.tender_id = nullif(current_setting('app.tender_id', true), '')::uuid
+       AND i.bidder_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
+       AND i.status = 'lapsed')
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.bidder_invitation_lapsed() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.bidder_invitation_lapsed() TO "pm_bidder";--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_seal";--> statement-breakpoint
+ALTER FUNCTION public.bidder_invitation_lapsed() OWNER TO "pm_seal";--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_seal";

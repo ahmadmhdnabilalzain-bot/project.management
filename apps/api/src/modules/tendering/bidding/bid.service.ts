@@ -76,7 +76,7 @@ export class BidService {
   constructor(private readonly deps: BidServiceDeps) {}
 
   async read(caller: BidderCaller) {
-    return this.asBidder(caller, async (tx, tender) => {
+    return this.asBidder(caller, 'read', async (tx, tender) => {
       const { bid, latest } = await this.stored(tx, caller.scope);
       if (bid === undefined || latest === undefined) throw tenderNotFound();
       const content = await this.open(bid.id, latest);
@@ -92,7 +92,7 @@ export class BidService {
 
   async saveDraft(caller: BidderCaller, request: SaveBidDraftRequest): Promise<SavedBid> {
     const { version, ...content } = request;
-    return this.asBidder(caller, async (tx, tender) => {
+    return this.asBidder(caller, 'write', async (tx, tender) => {
       const unknown = unknownReferences(content, tender.boqItems, tender.criteria);
       if (unknown.length > 0) throw documentInvalid();
       const { bid, latest } = await this.stored(tx, caller.scope);
@@ -112,7 +112,7 @@ export class BidService {
    * again for a version that already stands answers with the same receipt.
    */
   async submit(caller: BidderCaller, version: number): Promise<SavedBid> {
-    return this.asBidder(caller, async (tx, tender) => {
+    return this.asBidder(caller, 'write', async (tx, tender) => {
       const { bid, latest } = await this.stored(tx, caller.scope);
       if (bid === undefined || latest?.version !== version) {
         throw bidChanged();
@@ -134,7 +134,7 @@ export class BidService {
   }
 
   async withdraw(caller: BidderCaller) {
-    return this.asBidder(caller, async (tx) => {
+    return this.asBidder(caller, 'write', async (tx) => {
       const row = await this.deps.repository.withdraw(tx);
       if (row === undefined) throw tenderNotFound();
       if (row.outcome === 'late') throw bidDeadlinePassed();
@@ -152,6 +152,7 @@ export class BidService {
    */
   private async asBidder<T>(
     caller: BidderCaller,
+    use: 'read' | 'write',
     work: (tx: TenantTransaction, tender: Package) => Promise<T>,
   ): Promise<T> {
     const { scope, userId } = caller;
@@ -161,8 +162,12 @@ export class BidService {
     );
     return this.deps.database.withBidderScope(scope, async (tx) => {
       const tender = await this.deps.tenders.tender(tx, scope.tenderId);
-      if (tender === null) throw tenderNotFound();
+      // A write by a company whose invitation lapsed unanswered is late, not unknown.
+      const lapsed =
+        tender === null && use === 'write' && (await this.deps.tenders.invitationLapsed(tx));
+      if (tender === null && !lapsed) throw tenderNotFound();
       if (!administrator) throw onlyCompanyAdministratorBids();
+      if (tender === null) throw bidDeadlinePassed();
       return work(tx, tender);
     });
   }
