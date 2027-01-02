@@ -4,7 +4,7 @@
  * start of another's match and leave its end behind.
  */
 import type { NameIndex } from './name-index.js';
-import { SHAPES, UUID } from './text-shapes.js';
+import { AMOUNT_AFTER_FIGURE, SHAPES, UUID } from './text-shapes.js';
 
 export interface Found {
   readonly start: number;
@@ -16,6 +16,19 @@ const RULES = SHAPES.map(([kind, pattern]) => [kind, new RegExp(pattern, 'giu')]
 const UNSEEN = /^\p{Cf}$/u;
 const RECORD_ID = new RegExp(UUID, 'giu');
 
+const FIGURES = new RegExp(AMOUNT_AFTER_FIGURE.figures, 'giu');
+const FOLLOWED_BY = new RegExp(AMOUNT_AFTER_FIGURE.followedBy, 'iuy');
+
+function amountsAfterFigures(text: string): Found[] {
+  return [...text.matchAll(FIGURES)].flatMap(({ 0: figure, index }) => {
+    FOLLOWED_BY.lastIndex = index + figure.length;
+    const money = FOLLOWED_BY.exec(text);
+    return money
+      ? [{ start: index, end: index + figure.length + money[0].length, kind: 'amount' }]
+      : [];
+  });
+}
+
 function inReading(text: string, names: NameIndex): Found[] {
   return [
     ...RULES.flatMap(([kind, pattern]) =>
@@ -25,6 +38,7 @@ function inReading(text: string, names: NameIndex): Found[] {
         kind,
       })),
     ),
+    ...amountsAfterFigures(text),
     ...names.find(text).map((name) => ({ ...name, kind: 'person' })),
   ];
 }

@@ -30,11 +30,8 @@ const arabic = (word: string): string =>
 const oneOf = (latin: readonly string[], words: readonly string[]): string =>
   `(?:${[...latin, ...words.map(arabic)].join('|')})`;
 
-/**
- * A whole figure, with the separators people write in it. No amount is longer than this, and an
- * unbounded one would make a long run of digits slow to read.
- */
-const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT}){0,24}`;
+/** A whole figure, with the separators people write in it. */
+const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT})*`;
 const BIG = oneOf(['millions?', 'billions?', 'mn', 'bn'], ['مليون', 'ملايين', 'مليار']);
 const SIZE = oneOf(['thousand', 'k', 'm'], ['الف', 'الاف']);
 const ANY_SIZE = `(?:${BIG}|${SIZE})(?!\\p{Script=Latin})`;
@@ -49,13 +46,19 @@ const SPACE = '[\\p{Zs}\\p{Pd}\\p{Cf}]{0,3}';
 const AMOUNTS: readonly string[] = [
   // The currency first: "AED 4,500,000", "$12 million".
   `(?<!\\p{Script=Latin})${CURRENCY}${SPACE}${FIGURE}(?:${SPACE}${ANY_SIZE})?`,
-  // The figure first: "4,500,000 dirhams", "2.4 million dirhams". Money is taken from any figure
-  // that is followed by it, whatever stands before: too much hidden is put back.
-  `(?<!${DIGIT})${FIGURE}${SPACE}(?:${ANY_SIZE}${SPACE})?${CURRENCY}(?!\\p{Script=Latin})`,
-  // A size that only money or very large counts have, with or without a currency.
-  `(?<!${DIGIT})${FIGURE}${SPACE}${BIG}(?!\\p{Script=Latin})`,
   `${BIG}[\\p{M}]*(?:ي|ين|ان)?${SPACE}${CURRENCY}`,
 ];
+
+/**
+ * The figure first: "4,500,000 dirhams", "2.4 million". Searched as every run of figures, each read
+ * once, and then whether money follows it. A pattern for both at once starts over at every digit,
+ * and one that stops short leaves the first figures of a list in the clear.
+ */
+export const AMOUNT_AFTER_FIGURE = {
+  figures: FIGURE,
+  // A currency, or a size that only money or very large counts have.
+  followedBy: `${SPACE}(?:(?:${ANY_SIZE}${SPACE})?${CURRENCY}|${BIG})(?!\\p{Script=Latin})`,
+};
 
 const PASSPORT_LABEL =
   `(?:passport|${arabic('جواز')}(?:\\p{L}\\p{M}*){0,2}(?: ${arabic('السفر')})?)` +
@@ -71,6 +74,11 @@ export const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
   ['phone', `${NUMBER_START}(?:[0٠۰]|971|٩٧١|۹۷۱)${PHONE_REST}`],
   // A mobile written without its leading zero: nine digits or more from a mobile prefix.
   ['phone', `${NUMBER_START}[5٥۵]${GAP}[024568٠٢٤٥٦٨۰۲۴۵۶۸]${PHONE_REST}`],
+  // A whole local number after "1." or "4-", where looser digits would be a date or a reference.
+  [
+    'phone',
+    `(?<=${DIGIT}[.\\-])(?:(?:[0٠۰]|971|٩٧١|۹۷۱)[ \\-]?${DIGIT}{1,2}[ \\-]?(?:${DIGIT}{7}|${DIGIT}{3}[ \\-]?${DIGIT}{4})|[5٥۵]${DIGIT}{8})(?!${DIGIT})`,
+  ],
   ['passport', `(?<=${PASSPORT_LABEL})(?:[A-Z]{1,2} ?)?${DIGIT}{6,9}`],
   ...AMOUNTS.map((pattern) => ['amount', pattern] as const),
 ];

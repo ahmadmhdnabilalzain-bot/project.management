@@ -201,6 +201,41 @@ describe('withoutPersonalData', () => {
     for (const part of left) expect(got).not.toContain(part);
   });
 
+  const FIGURES = Array.from({ length: 12 }, (_, at) => `7${String(at).padStart(2, '0')},000`);
+
+  it.each([
+    ['spaces and a currency after', `${FIGURES.join(' ')} AED`],
+    ['commas and a currency after', `${FIGURES.join(',')} dirhams`],
+    ['a currency before', `AED ${FIGURES.join(' ')}`],
+    ['a size after', `${FIGURES.join(' ')} million`],
+  ])('hides every one of a long list of figures with %s', async (_label, text) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    expect(sentText(sent)).not.toMatch(/7\d\d,000/);
+  });
+
+  it.each(['1.0501234567', '4-0501234567', '2.050 123 4567', 'no 7-971501234567', '3.501234567'])(
+    'finds the phone number in "%s"',
+    async (text) => {
+      const { sent, port } = spy();
+
+      await port.complete(request(text));
+
+      expect(sentText(sent)).not.toMatch(/123 ?4567/);
+    },
+  );
+
+  it('reads a long run of figures quickly', async () => {
+    const { port } = spy();
+    const started = performance.now();
+
+    await port.complete(request('1,'.repeat(6_000)));
+
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('leaves two dates side by side alone', async () => {
     const { sent, port } = spy();
     const text = 'from 2027-01-01 to 2027-02-01, revised 2027-03-01';
