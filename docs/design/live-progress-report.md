@@ -671,10 +671,16 @@ IDs are UUIDs. Timestamps are `timestamptz` UTC. Dates are `date` in Asia/Dubai.
 | --- | --- | --- | --- |
 | `milestone` | WSH | `id`, `project_id`, `code`, `kind`, `name_en`, `name_ar`, `stage_key`, `planned_date`, `forecast_date`, `actual_date`, `status`, `certified_by`, `certified_at`, `contract_ref` (nullable, main contract only) | `UNIQUE (tenant_id, project_id, code)`. A partial unique index allows one milestone of kind `handover` per project. No amount column. |
 | `milestone_activity` | WSH | `milestone_id`, `wbs_node_id` | PK on both. Links driving activities. |
-| `look_ahead_item` | WSH | per spec 03 §4.3, R1 columns only | Index `(tenant_id, project_id, planned_start)`. |
+| `look_ahead_item` | WSH | per spec 03 §4.3, R1 columns only (M04-5b below) | Index `(tenant_id, project_id, planned_start)`. |
 | `progress_alert_rule_config` | WSH | PK `(tenant_id, project_id, rule_key)`; `enabled`, `params jsonb`, `row_version` | Defaults live in code, rows exist only for overrides. |
 | `progress_alert` | WSH | `id`, `project_id`, `rule_key`, `subject_type`, `subject_id`, `severity`, `state`, `responsible_org_id`, `raised_at`, `cleared_at`, `clear_streak`, `facts jsonb` (S0, at most 1 KB, schema-validated), `last_evaluated_at` | Partial unique index on `(tenant_id, project_id, rule_key, subject_type, subject_id)` where `state = 'open'`. Index `(tenant_id, project_id, state, severity)`. |
 | `delay_event` (extension, table owned by spec 03) | WSH | `cause_party` (the §4.5 value set), `neutral_cause`, `cause_org_id`, `evidence_weather_observation_ids uuid[]`, `evidence_dsr_id` | `CHECK` that `neutral` has `neutral_cause` and every other value has none. `cause_org_id` is required for `subcontractor`, `main_contractor` and `mep_contractor`. **No column holds a claim id, an amount or a CON reference.** |
+
+M04-5b holds the list as follows. No window is stored: "the next 2, 4 or 6 weeks" is asked of the
+dates, so that it cannot go stale. The activity's name and responsible company are read from the
+activity. Constraints are written by hand, each of the categories of spec 03 R-23 at most once; the
+worst state is the item's readiness. An item is finished or dropped, never removed. The list is the
+main contractor's, like the milestones.
 
 ### 8.5 Reports and snapshots
 

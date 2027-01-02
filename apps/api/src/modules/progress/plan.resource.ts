@@ -5,6 +5,8 @@ import type { Database } from '../../platform/database/database.js';
 import { ProgressCommandError } from './progress.errors.js';
 import type { ProgressRepository } from './progress.repository.js';
 
+type PlanResourceType = 'progress_plan' | 'milestone' | 'look_ahead';
+
 /**
  * What the policy decides on for the weights and the baseline programme. They are records of the
  * whole project and belong to the main contractor, so its participant company is named as the
@@ -14,7 +16,7 @@ export function planResourceOf(
   tenantId: string,
   projectId: string,
   ownerOrgId: string,
-  resourceType: 'progress_plan' | 'milestone' = 'progress_plan',
+  resourceType: PlanResourceType = 'progress_plan',
 ): ResourceContext {
   return {
     tenantId,
@@ -61,7 +63,7 @@ export function planPartiesLoader(
 }
 
 const mainContractorResource =
-  (resourceType: 'progress_plan' | 'milestone'): ResourceResolver =>
+  (resourceType: PlanResourceType): ResourceResolver =>
   async (request) => {
     const principal = getRequestPrincipal(request);
     const parsed = z.uuid().safeParse((request.params as { projectId?: unknown }).projectId);
@@ -81,3 +83,6 @@ export const planResource = mainContractorResource('progress_plan');
 
 /** The milestones: kept by the main contractor, of the whole project like the programme. */
 export const milestoneResource = mainContractorResource('milestone');
+
+/** The look-ahead list: the main contractor's, part of the report on the whole project. */
+export const lookAheadResource = mainContractorResource('look_ahead');

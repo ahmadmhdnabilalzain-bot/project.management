@@ -29,6 +29,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_options',
       'drawing_register',
       'form_template',
+      'look_ahead',
       'meeting',
       'milestone',
       'progress_plan',
@@ -54,6 +55,7 @@ describe('the list of record types without dimensions', () => {
     ],
     // The form's choices only; nothing is written through it.
     drawing_options: ['drawing:create'],
+    look_ahead: ['look_ahead:edit'],
     meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
     milestone: ['milestone:edit', 'milestone:certify'],
     progress_plan: [

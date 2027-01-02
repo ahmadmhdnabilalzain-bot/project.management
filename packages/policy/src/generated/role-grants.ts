@@ -433,6 +433,8 @@ export const ROLE_GRANTS: Grants = {
       'form_template:edit': ['A2'],
       'form_template:publish': ['A2'],
       'form_template:retire': ['A2'],
+      'look_ahead:edit': ['A2_OUTSIDE_MAIN'],
+      'look_ahead:view': ['A2_OUTSIDE_MAIN'],
       'milestone:edit': ['A2_OUTSIDE_MAIN'],
       'milestone:view': ['A2_OUTSIDE_MAIN'],
       'pdc:view': ['A2'],
@@ -891,7 +893,10 @@ export const ROLE_GRANTS: Grants = {
       'wir:submit',
       'wir:view',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'look_ahead:edit': ['A2_OUTSIDE_MAIN'],
+      'look_ahead:view': ['A2_OUTSIDE_MAIN'],
+    },
   },
   foreman: {
     id: 'foreman',
@@ -1065,6 +1070,8 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'evm:view_cost': ['A2'],
+      'look_ahead:edit': ['A2_OUTSIDE_MAIN'],
+      'look_ahead:view': ['A2_OUTSIDE_MAIN'],
       'milestone:edit': ['A2_OUTSIDE_MAIN'],
       'milestone:view': ['A2_OUTSIDE_MAIN'],
       'progress:edit': ['A2_OUTSIDE_MAIN'],

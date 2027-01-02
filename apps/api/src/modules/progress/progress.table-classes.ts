@@ -14,6 +14,7 @@ export const tableClasses: AreaTableClasses = {
   progress_method_step: 'WSH',
   progress_node_used: 'TEN',
   progress_series_leaf: 'WSH',
+  look_ahead_item: 'WSH',
   milestone: 'WSH',
   milestone_activity: 'WSH',
   progress_alert: 'WSH',
