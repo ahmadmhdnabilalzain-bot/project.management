@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTurns } from '../../../platform/process/turns.js';
 import type { DocumentText } from '../../../platform/documents/text/index.js';
-import { readFiles } from './read-files.js';
+import { type CheckedFile, MOST_FILES, readFiles } from './read-files.js';
 
 const BYTES = Buffer.from('%PDF-1.7');
 const file = {
@@ -11,7 +11,7 @@ const file = {
 };
 
 /** A PDF as the text reader answers: it lists only the pages that hold text. */
-async function read(text: DocumentText) {
+async function read(text: DocumentText, files: readonly CheckedFile[] = [file]) {
   const recognised: number[] = [];
   const result = await readFiles(
     {
@@ -24,7 +24,7 @@ async function read(text: DocumentText) {
       storage: { readBytes: () => Promise.resolve(BYTES) },
       maxSourceBytes: 1_000,
     },
-    [file],
+    files,
     new AbortController().signal,
   );
   return { ...result, recognised };
@@ -63,5 +63,17 @@ describe('reading the files of a paper', () => {
 
     expect(result.recognised).toEqual([1, 2, 3]);
     expect(result.partial).toBe(true);
+  });
+
+  it('says that it did not read the files past the most it reads', async () => {
+    const page = { pageNo: 1, text: 'a typed page with more than a few words of its own' };
+    const text = { pageCount: 1, pages: [page], truncated: false };
+
+    const all = await read(text, Array<CheckedFile>(MOST_FILES).fill(file));
+    const more = await read(text, Array<CheckedFile>(MOST_FILES + 1).fill(file));
+
+    expect(all.partial).toBe(false);
+    expect(more.partial).toBe(true);
+    expect(more.files).toBe(MOST_FILES + 1);
   });
 });

@@ -154,7 +154,9 @@ export function declareSubscriber<TSpec extends SubscriberSpec>(
     );
   }
   if (companyOnly.some((eventType) => projectBound.includes(eventType))) {
-    throw new Error(`Consumer "${spec.name}" lists an event type as both companyOnly and projectBound.`);
+    throw new Error(
+      `Consumer "${spec.name}" lists an event type as both companyOnly and projectBound.`,
+    );
   }
   const ordering: string = spec.ordering;
   if (ordering !== 'none') {

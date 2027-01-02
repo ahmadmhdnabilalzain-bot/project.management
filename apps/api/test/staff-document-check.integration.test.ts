@@ -54,13 +54,15 @@ afterAll(async () => {
 
 const LINES = ['Residence visa', `Number ${NUMBER}`, 'Issued 01/01/2026', 'Expires 01/01/2028'];
 
-async function pdfOf(lines: readonly string[]): Promise<Buffer> {
+async function pdfOf(lines: readonly string[], blankPages = 0): Promise<Buffer> {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
   const page = document.addPage([400, 400]);
   lines.forEach((line, index) => {
     page.drawText(line, { x: 40, y: 340 - index * 24, size: 12, font });
   });
+  // A page without words is a scan to the reader.
+  for (let added = 0; added < blankPages; added += 1) document.addPage([400, 400]);
   return Buffer.from(await document.save());
 }
 
@@ -180,6 +182,16 @@ describe('the automatic check of a paper', () => {
     expect(await notesOf(id)).toEqual([{ kind: 'not_run', field: null }]);
   });
 
+  it('does not call a field different when part of the scan was not read', async () => {
+    const { id, base } = await paper(employer);
+    // The expiry date is on none of the words; it may stand on a page past those that are read.
+    await addScan(employer, base, await pdfOf(LINES.slice(0, 3), 4));
+
+    await runCheck(id);
+
+    expect(await notesOf(id)).toEqual([{ kind: 'not_run', field: null }]);
+  });
+
   it('is seen by no other company', async () => {
     const { id, base } = await paper(employer);
     await addScan(employer, base, await pdfOf([]));
@@ -243,5 +255,34 @@ describe('what the person who holds the paper is shown', () => {
     await runCheck(id);
 
     expect((await shown(base)).check).toEqual({ state: 'done', differs: ['expiry_date'] });
+  });
+
+  it('says that it did not run, and does not wait for ever, when the job failed', async () => {
+    const { id, base } = await paper(employer);
+    await addScan(employer, base, await pdfOf(LINES));
+    await world.run(`update prv_document_check_jobs set status = 'failed' where record_id = $1`, [
+      id,
+    ]);
+
+    expect((await shown(base)).check).toEqual({ state: 'not_run', differs: [] });
+  });
+
+  it('is asked for again when a draft of the company is changed', async () => {
+    const created = await employer.post('company-documents', {
+      documentTypeId: await world.typeId('O-CLASS-DM'),
+      referenceNo: '999-CLASS-001',
+      issueDate: '2026-01-01',
+      expiryDate: '2028-01-01',
+    });
+    expect(created.status, created.text).toBe(201);
+    const base = `company-documents/${created.body.id}`;
+    await addScan(employer, base, await pdfOf(LINES));
+    await runCheck(created.body.id);
+    expect((await shown(base)).check?.state).toBe('done');
+
+    const changed = await employer.patch(base, 1, { expiryDate: '2029-01-01' });
+
+    expect(changed.status, changed.text).toBe(200);
+    expect((await shown(base)).check).toEqual({ state: 'pending', differs: [] });
   });
 });
