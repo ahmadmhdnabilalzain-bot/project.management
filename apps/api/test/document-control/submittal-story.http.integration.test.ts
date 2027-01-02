@@ -96,6 +96,32 @@ async function seat(name: Person): Promise<void> {
   );
 }
 
+/**
+ * The consultant has a review stamp and the resident may draw it. The chain here asks no signature,
+ * so no document of these sessions may carry it.
+ */
+async function registeredStampOf(userId: string): Promise<void> {
+  const stampId = randomUUID();
+  const owner = [IDS.tenantA, IDS.consultant];
+  await run(
+    `insert into org_stamp (id, tenant_id, owner_org_id, purpose, name, status, created_by)
+     values ($1, $2, $3, 'review', 'Review stamp', 'active', gen_random_uuid())`,
+    [stampId, ...owner],
+  );
+  await run(
+    `insert into org_stamp_version (tenant_id, owner_org_id, stamp_id, version_no, image,
+       image_sha256, text_en, text_ar, created_by)
+     values ($1, $2, $3, 1, '\\x89504e47', $4, 'Consultant', 'استشاري', gen_random_uuid())`,
+    [...owner, stampId, 'ab'.repeat(32)],
+  );
+  await run(
+    `insert into org_stamp_signatory (tenant_id, owner_org_id, stamp_id, user_id, role_label,
+       authorised_by)
+     values ($1, $2, $3, $4, 'Resident engineer', gen_random_uuid())`,
+    [...owner, stampId, userId],
+  );
+}
+
 beforeAll(async () => {
   fixture = await startGrantsFixture({ poolMax: 4 });
   // Submittals are construction work: the stage gate keeps them closed before the project is there.
@@ -135,6 +161,7 @@ beforeAll(async () => {
     await browser.signIn(name);
     browsers.set(name, browser);
   }
+  await registeredStampOf(users.get('resident') ?? '');
 });
 
 afterAll(async () => {
@@ -451,6 +478,8 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
     'data.revision': '1',
     'data.sourceSha256': sha256(COPY),
   });
+  // Without a signature the company's registered seal is not drawn, whoever decided.
+  expect(stamp?.indexHtml).not.toContain('seal.png');
   // No claim of a signature, and nothing about going ahead with a returned record.
   expect(stamp?.indexHtml).toContain('Not an electronic signature');
   expect(stamp?.indexHtml).not.toContain('Signed electronically');

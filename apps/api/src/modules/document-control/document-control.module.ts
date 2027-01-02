@@ -1,3 +1,6 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { rfiListTool } from './rfis/rfi.assistant-tool.js';
+import { submittalListTool } from './submittals/submittal.assistant-tool.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -34,6 +37,7 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { RegisteredSeals } from '../signatures/stamps/registered-seals.js';
 import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
@@ -354,19 +358,20 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK, AuditWriter],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        audit: AuditWriter,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
           grants,
           reviewers,
           reviews,
-          new SubmittalReviewSheets(outbox, reviews),
+          new SubmittalReviewSheets(outbox, reviews, new RegisteredSeals(audit)),
           undefined,
           submittalDays(clock),
         );
@@ -578,11 +583,16 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
     @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(RfiService) private readonly rfis: RfiService,
+    @Inject(SubmittalDraftService) private readonly register: SubmittalDraftService,
   ) {}
 
   onModuleInit(): void {
     this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
+    this.tools.register(rfiListTool(this.rfis));
+    this.tools.register(submittalListTool(this.register));
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));

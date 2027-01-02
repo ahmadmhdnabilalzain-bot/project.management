@@ -14,7 +14,6 @@ import {
 import type { Outbox } from '../../../platform/events/outbox.js';
 import { isReviewedAsPdf } from './domain/review-files.js';
 import { reviewedDrawings } from './domain/stamped-files.js';
-import type { OrganisationStamps } from './organisation-stamps.js';
 
 /** What every stamp of one decision shares, and whose act asks for them. */
 export interface StampRequest extends Pick<
@@ -24,6 +23,8 @@ export interface StampRequest extends Pick<
   readonly locale: DocumentRenderRequest['locale'];
   readonly theme: DocumentRenderRequest['theme'];
   readonly stamp: Omit<ReviewStampData, 'sourceSha256' | 'page' | 'seal'>;
+  /** The reviewing company's seal, when this decision may carry it. */
+  readonly seal?: Uint8Array | undefined;
 }
 
 /**
@@ -55,14 +56,13 @@ async function filesToStamp(tx: TenantTransaction, revisionId: string) {
 
 export async function requestStampedFiles(
   tx: TenantTransaction,
-  dependencies: { readonly outbox: Outbox; readonly stamps: OrganisationStamps },
-  { stamp, recordId, ...request }: StampRequest,
+  outbox: Outbox,
+  { stamp, seal, recordId, ...request }: StampRequest,
 ): Promise<void> {
   const copies = await filesToStamp(tx, recordId);
   if (copies.length === 0) return;
-  const seal = await dependencies.stamps.sealOf(tx, request.orgId);
   for (const copy of copies) {
-    await requestDocumentRender(tx, dependencies.outbox, {
+    await requestDocumentRender(tx, outbox, {
       ...request,
       recordId,
       template: reviewStampV1,

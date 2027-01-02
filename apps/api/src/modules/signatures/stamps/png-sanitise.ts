@@ -5,9 +5,16 @@ import { stampImageInvalid } from './stamp.errors.js';
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 /** Bounds the memory a decoded image takes; a stamp is drawn a few centimetres wide. */
 const MAX_SIDE_PIXELS = 2000;
-/** The values of the header's colour type, each with its samples per pixel. */
-const SAMPLES: Readonly<Record<number, number>> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
-const DEPTHS: ReadonlySet<number> = new Set([1, 2, 4, 8, 16]);
+/** The colour type whose pixels are numbers of colours in a `PLTE` chunk. */
+const PALETTE = 3;
+/** Each colour type: its samples per pixel and the bit depths the format allows it. */
+const COLOUR_TYPES: Readonly<Record<number, readonly [number, readonly number[]]>> = {
+  0: [1, [1, 2, 4, 8, 16]],
+  2: [3, [8, 16]],
+  3: [1, [1, 2, 4, 8]],
+  4: [2, [8, 16]],
+  6: [4, [8, 16]],
+};
 /** What is needed to draw the image. Every other chunk that may be skipped is dropped. */
 const KNOWN: ReadonlySet<string> = new Set(['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND']);
 const ANIMATION: ReadonlySet<string> = new Set(['acTL', 'fcTL', 'fdAT']);
@@ -55,8 +62,9 @@ function pixelBytes(header: Buffer): number {
     if (side < 1 || side > MAX_SIDE_PIXELS) throw stampImageInvalid('its size in pixels');
   }
   const depth = header.readUInt8(8);
-  const samples = SAMPLES[header.readUInt8(9)];
-  if (!DEPTHS.has(depth) || samples === undefined) throw stampImageInvalid('its colour format');
+  const [samples, depths] = COLOUR_TYPES[header.readUInt8(9)] ?? [0, []];
+  // A combination the format does not have would be taken here and fail later on a document.
+  if (!depths.includes(depth)) throw stampImageInvalid('its colour format');
   // Compression, filter and interlace: only the plain forms.
   if (header.readUInt8(10) !== 0 || header.readUInt8(11) !== 0 || header.readUInt8(12) !== 0) {
     throw stampImageInvalid('it is interlaced or uses an unknown method');
@@ -96,6 +104,9 @@ export function sanitisePng(bytes: Buffer): Buffer {
   if (rest.some((chunk) => ANIMATION.has(chunk.type))) throw stampImageInvalid('it is animated');
   if (rest.some((chunk) => isCritical(chunk.type) && !KNOWN.has(chunk.type))) {
     throw stampImageInvalid('it needs something unknown to be drawn');
+  }
+  if (header.data.readUInt8(9) === PALETTE && !rest.some((chunk) => chunk.type === 'PLTE')) {
+    throw stampImageInvalid('it has no palette');
   }
   const data = chunks.filter((chunk) => chunk.type === 'IDAT').map((chunk) => chunk.data);
   if (data.length === 0) throw stampImageInvalid('it has no pixels');

@@ -28,19 +28,29 @@ export interface DocumentRenderRequest {
    */
   readonly theme: DocumentTheme;
   readonly data: unknown;
-  /** Pictures the data holds, by their field name; kept in the snapshot as base64. */
+  /**
+   * Pictures the data holds, by their field: `seal`, or `stamp.image` for one inside a field.
+   * Kept in the snapshot as base64.
+   */
   readonly images?: Readonly<Record<string, Uint8Array>>;
+}
+
+/** The object with the value under the dotted path, without changing the one given. */
+function withField(data: unknown, path: string, value: unknown): Record<string, unknown> {
+  const [field = '', ...inner] = path.split('.');
+  const record = data as Record<string, unknown>;
+  return {
+    ...record,
+    [field]: inner.length === 0 ? value : withField(record[field], inner.join('.'), value),
+  };
 }
 
 /** The data with its pictures back in place, as the template takes them. */
 export function withImages(data: unknown, images: Readonly<Record<string, string>>): unknown {
-  const decoded = Object.entries(images).map(([name, text]): [string, Uint8Array] => [
-    name,
-    new Uint8Array(Buffer.from(text, 'base64')),
-  ]);
-  return decoded.length === 0
-    ? data
-    : { ...(data as Record<string, unknown>), ...Object.fromEntries(decoded) };
+  return Object.entries(images).reduce(
+    (held, [path, text]) => withField(held, path, new Uint8Array(Buffer.from(text, 'base64'))),
+    data,
+  );
 }
 
 /**
