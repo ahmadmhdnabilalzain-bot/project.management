@@ -74,4 +74,14 @@ describe('the year end', () => {
     const undone = reverse(later, 4, { date: '2027-12-31', reason: 'order', ...about }).ledger;
     expect(closeYear(undone, '2026-12', about).entry.month).toBe('2026-12');
   });
+
+  it('takes from its caller the two people and nothing else', () => {
+    const smuggled = { ...about, reverses: 1, source: { type: 't', id: 'i' } };
+    const { entry } = closeYear(year(), '2026-12', smuggled);
+    expect(entry).not.toHaveProperty('reverses');
+    expect(entry).not.toHaveProperty('source');
+    expect(() => closeYear(year(), '2026-12', { preparedBy: ' ', postedBy: 'b' })).toThrow(
+      'PERSON_REQUIRED',
+    );
+  });
 });

@@ -17,6 +17,10 @@ database, no clock.
   `problems`, each with its line or account.
 - A caller with a database applies `draftProblems`, `postingMonth`, `reversedLines` and
   `closingLines` to its rows, and states the uniqueness of numbers and sources as constraints.
+- One person posts only an entry whose `source` names a document with its own preparer and a
+  different approver. A caller fills `source` from the owning module, never from a request body,
+  and passes authenticated user ids as people.
+- Posting, reversal and year end copy named fields only: nothing else on the object enters the books.
 - Tax rates are not here: they come from a rule pack (ADR-0006).
 
 Check: `pnpm --filter @pm/ledger lint typecheck test build`.

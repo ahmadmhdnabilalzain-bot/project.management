@@ -29,10 +29,15 @@ export interface Line {
   readonly foreign?: ForeignAmount;
 }
 
-/** The document an entry was made from. Approved with a second person by its own module. */
+/**
+ * The document an entry was made from, with the two people its own module recorded for it. A caller
+ * fills this from that module, never from what a person sends.
+ */
 export interface Source {
   readonly type: string;
   readonly id: string;
+  readonly preparedBy: string;
+  readonly approvedBy: string;
 }
 
 export interface Draft {
@@ -78,6 +83,11 @@ export function draftProblems(chart: Chart, draft: Draft): Problem[] {
   if (netOf(draft.lines) !== 0n) problems.push({ code: 'NOT_BALANCED' });
   return problems;
 }
+
+/** Whether the document may be posted by one person: two others or more already stood behind it. */
+export const isApproved = ({ type, id, preparedBy, approvedBy }: Source): boolean =>
+  [type, id, preparedBy, approvedBy].every((value) => value.trim() !== '') &&
+  preparedBy.trim() !== approvedBy.trim();
 
 export const reversedLines = (lines: readonly Line[]): Line[] =>
   lines.map((line) => ({ ...line, side: line.side === 'debit' ? 'credit' : 'debit' }));

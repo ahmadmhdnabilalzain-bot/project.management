@@ -5,7 +5,14 @@
  * sources as constraints.
  */
 import type { Chart } from './chart.js';
-import { draftProblems, reversedLines, type Draft, type Line, type Source } from './entry.js';
+import {
+  draftProblems,
+  isApproved,
+  reversedLines,
+  type Draft,
+  type Line,
+  type Source,
+} from './entry.js';
 import { LedgerError } from './errors.js';
 import {
   closeMonth,
@@ -70,8 +77,14 @@ function append(ledger: Ledger, entry: Unnumbered): Posted {
   return { entry: posted, ledger: { ...ledger, entries: [...ledger.entries, posted] } };
 }
 
-function requireTwoPeople({ preparedBy, postedBy }: People): void {
-  if (preparedBy === postedBy) throw new LedgerError('SAME_PERSON');
+function requirePeople({ preparedBy, postedBy }: People): void {
+  if (!preparedBy.trim() || !postedBy.trim()) throw new LedgerError('PERSON_REQUIRED');
+}
+
+/** The two are compared without surrounding blanks; a caller passes authenticated user ids. */
+function requireTwoPeople(people: People): void {
+  requirePeople(people);
+  if (people.preparedBy.trim() === people.postedBy.trim()) throw new LedgerError('SAME_PERSON');
 }
 
 const isReversed = (ledger: Ledger, number: number): boolean =>
@@ -90,9 +103,20 @@ export function post(ledger: Ledger, draft: Draft, postedBy: string): Posted {
   const problems = draftProblems(ledger.chart, draft);
   if (!draft.preparedBy.trim() || !postedBy.trim()) problems.push({ code: 'PERSON_REQUIRED' });
   if (problems.length > 0) throw new LedgerError('ENTRY_INVALID', problems);
-  if (!draft.source) requireTwoPeople({ preparedBy: draft.preparedBy, postedBy });
-  else if (holdsSource(ledger, draft.source)) throw new LedgerError('SOURCE_ALREADY_POSTED');
-  return append(ledger, { ...draft, postedBy, closing: false });
+  // Named one by one: whatever else the object carries stays out of the books.
+  const { date, memo, preparedBy, lines, source } = draft;
+  if (!source) requireTwoPeople({ preparedBy, postedBy });
+  else if (!isApproved(source)) throw new LedgerError('SOURCE_NOT_APPROVED');
+  else if (holdsSource(ledger, source)) throw new LedgerError('SOURCE_ALREADY_POSTED');
+  return append(ledger, {
+    date,
+    memo,
+    preparedBy,
+    lines,
+    postedBy,
+    closing: false,
+    ...(source && { source: Object.freeze({ ...source }) }),
+  });
 }
 
 export function reverse(
@@ -110,8 +134,12 @@ export function reverse(
   if (about.date < original.date || month < original.month) {
     throw new LedgerError('REVERSAL_BEFORE_ENTRY');
   }
+  const { date, reason, preparedBy, postedBy } = about;
   return append(ledger, {
-    ...about,
+    date,
+    reason,
+    preparedBy,
+    postedBy,
     memo: original.memo,
     // The accounts were checked when the entry was posted, and may have been closed since.
     lines: reversedLines(original.lines),
@@ -133,7 +161,9 @@ export function closeYear(ledger: Ledger, month: Month, people: People): Posted 
   if (laterYear) throw new LedgerError('A_LATER_YEAR_IS_CLOSED');
   const lines = closingLines(ledger.chart, netBalances(ledger, month));
   requireTwoPeople(people);
-  return append(ledger, { ...people, date, memo: `Year end ${month}`, lines, closing: true });
+  const { preparedBy, postedBy } = people;
+  const memo = `Year end ${month}`;
+  return append(ledger, { preparedBy, postedBy, date, memo, lines, closing: true });
 }
 
 export const closePeriod = (ledger: Ledger, month: Month): Ledger => ({

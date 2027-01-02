@@ -5,6 +5,13 @@ import type { LedgerError } from './errors.js';
 import { closePeriod, post, reopenPeriod, reverse, type Ledger } from './ledger.js';
 import { ACCOUNTS, books, capital, cr, draft, dr } from './test-books.js';
 
+const documentOf = (type: string, id: string) => ({
+  type,
+  id,
+  preparedBy: 'dana',
+  approvedBy: 'badr',
+});
+
 const refusal = (act: () => unknown): { code: string; problems: unknown } => {
   try {
     act();
@@ -108,13 +115,13 @@ describe('posting', () => {
 
   it('needs a second person for a typed entry, not for one from an approved document', () => {
     expect(() => post(books(), capital('2026-01-10'), 'amal')).toThrow('SAME_PERSON');
-    const source = { type: 'supplier_invoice', id: 'si-1' };
+    const source = documentOf('supplier_invoice', 'si-1');
     const { entry } = post(books(), { ...capital('2026-01-10'), source }, 'amal');
     expect(entry.source).toEqual(source);
   });
 
   it('takes a source document once, and again only after a reversal', () => {
-    const source = { type: 'supplier_invoice', id: 'si-1' };
+    const source = documentOf('supplier_invoice', 'si-1');
     const sourced = { ...capital('2026-01-10'), source };
     const first = post(books(), sourced, 'badr');
     expect(() => post(first.ledger, sourced, 'badr')).toThrow('SOURCE_ALREADY_POSTED');
@@ -152,7 +159,7 @@ describe('a reversal', () => {
   });
 
   it('of an entry from a document needs two people as well', () => {
-    const source = { type: 'pay_run', id: 'r1' };
+    const source = documentOf('pay_run', 'r1');
     const { ledger } = post(books(), { ...capital('2026-01-10'), source }, 'badr');
     expect(() =>
       reverse(ledger, 1, { date: '2026-01-20', reason: 'x', preparedBy: 'b', postedBy: 'b' }),
@@ -175,5 +182,46 @@ describe('a reversal', () => {
     const about = { date: '2026-01-20', reason: 'x', preparedBy: 'amal', postedBy: 'badr' };
     expect(() => reverse(reopened, 1, about)).toThrow('REVERSAL_BEFORE_ENTRY');
     expect(reverse(reopened, 1, { ...about, date: '2026-02-01' }).entry.month).toBe('2026-02');
+  });
+});
+
+describe('two people, and nothing smuggled in', () => {
+  const about = { date: '2026-01-20', reason: 'x', preparedBy: 'amal', postedBy: 'badr' };
+  const posted = () => post(books(), capital('2026-01-10'), 'badr').ledger;
+
+  it('are not one person written twice', () => {
+    expect(() => post(books(), capital('2026-01-10'), ' amal ')).toThrow('SAME_PERSON');
+    expect(() => reverse(posted(), 1, { ...about, postedBy: 'amal ' })).toThrow('SAME_PERSON');
+    expect(() => reverse(posted(), 1, { ...about, postedBy: ' ' })).toThrow('PERSON_REQUIRED');
+  });
+
+  it.each([
+    { preparedBy: 'badr', approvedBy: 'badr' },
+    { preparedBy: 'badr ', approvedBy: 'badr' },
+    { approvedBy: '' },
+    { preparedBy: ' ' },
+    { type: '' },
+    { id: ' ' },
+  ])('let one person post only a document that two stood behind, not %o', (fault) => {
+    const source = { ...documentOf('pay_run', 'r1'), ...fault };
+    expect(() => post(books(), { ...capital('2026-01-10'), source }, 'amal')).toThrow(
+      'SOURCE_NOT_APPROVED',
+    );
+  });
+
+  it('take from a draft only what a draft holds', () => {
+    const smuggled = { ...capital('2026-01-11'), reverses: 1, reason: 'x', closing: true };
+    const { ledger, entry } = post(posted(), smuggled, 'badr');
+    expect(entry).not.toHaveProperty('reverses');
+    expect(entry).not.toHaveProperty('reason');
+    expect(entry.closing).toBe(false);
+    expect(reverse(ledger, 1, about).entry.reverses).toBe(1);
+  });
+
+  it('take from a reversal only its date, reason and people', () => {
+    const smuggled = { ...about, source: documentOf('pay_run', 'r1'), memo: 'mine' };
+    const { entry } = reverse(posted(), 1, smuggled);
+    expect(entry).not.toHaveProperty('source');
+    expect(entry.memo).toBe('A test entry');
   });
 });
