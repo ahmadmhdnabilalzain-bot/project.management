@@ -8,13 +8,14 @@ export function SaveError({
   onTakeLatest,
 }: {
   readonly error: unknown;
-  readonly onTakeLatest: () => void;
+  /** Left out when the latest version no longer allows what the form does. */
+  readonly onTakeLatest?: (() => void) | undefined;
 }) {
   const { t } = useTranslation('decisions');
   return (
     <>
       <CommandError error={error} />
-      {isOvertaken(error) && (
+      {isOvertaken(error) && onTakeLatest && (
         <Button variant="secondary" onClick={onTakeLatest}>
           {t('takeLatest')}
         </Button>
