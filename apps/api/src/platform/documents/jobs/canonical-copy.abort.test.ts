@@ -1,3 +1,4 @@
+import { Outbox } from '../../events/outbox.js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { InMemoryObjectStorage, ObjectStorageError, S3ObjectStorage } from '../../storage/index.js';
@@ -20,6 +21,7 @@ describe('a canonical copy job that runs out of time', () => {
     const read = vi.spyOn(storage, 'readBytes');
     const put = vi.spyOn(storage, 'put');
     const consumer = canonicalCopyConsumer({
+      outbox: new Outbox(),
       compositor: {
         canonicalize: () =>
           Promise.resolve({ canonical: bytes, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 }),
