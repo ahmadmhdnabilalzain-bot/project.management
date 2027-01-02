@@ -31,10 +31,6 @@ const PROBLEMS = {
     codes.purchaseSupplierNotAllowed,
     "The supplier's trade licence has expired.",
   ),
-  supplierConditionMissing: rule(
-    codes.purchaseSupplierNotAllowed,
-    'A conditional supplier needs a written condition on the order.',
-  ),
   materialNotApproved: rule(
     codes.purchaseMaterialNotApproved,
     'A line has no approved material. Name an approved submittal, or have the approver waive it.',

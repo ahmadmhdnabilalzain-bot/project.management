@@ -125,6 +125,20 @@ CREATE INDEX "purchase_order_waiver_order_idx" ON "purchase_order_waiver" USING 
 CREATE POLICY "tenant_project_scope" ON "purchase_order_waiver" AS PERMISSIVE FOR ALL TO "pm_app" USING ("purchase_order_waiver"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "purchase_order_waiver"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("purchase_order_waiver"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "purchase_order_waiver"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "purchase_order_waiver" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("purchase_order_waiver"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("purchase_order_waiver"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 ALTER TABLE "purchase_order_waiver" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+-- Only the function below writes the history: a direct insert runs the guard at depth 1.
+CREATE FUNCTION pm_purchase_order_waiver_written_by_trigger() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF pg_trigger_depth() < 2 THEN
+    RAISE EXCEPTION 'the waiver history is written by the database'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_content_frozen';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "purchase_order_waiver_guard" BEFORE INSERT ON "purchase_order_waiver"
+  FOR EACH ROW EXECUTE FUNCTION pm_purchase_order_waiver_written_by_trigger();
+--> statement-breakpoint
 CREATE FUNCTION pm_purchase_order_waiver_history() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN

@@ -49,21 +49,15 @@ export interface SupplierStanding {
   readonly licenceExpiresOn: string | null;
 }
 
-export type SupplierRefusal =
-  'not_approved' | 'suspended' | 'licence_expired' | 'condition_missing';
+export type SupplierRefusal = 'not_approved' | 'suspended' | 'licence_expired';
 
 /** R-21: why this supplier gets no order issued on `today` (`YYYY-MM-DD`), or null. */
-export function supplierRefusal(
-  supplier: SupplierStanding,
-  condition: string | null,
-  today: string,
-): SupplierRefusal | null {
+export function supplierRefusal(supplier: SupplierStanding, today: string): SupplierRefusal | null {
   if (supplier.status === 'proposed' || supplier.status === 'ended') return 'not_approved';
   if (supplier.status === 'suspended') return 'suspended';
   if (supplier.licenceExpiresOn !== null && supplier.licenceExpiresOn < today) {
     return 'licence_expired';
   }
-  if (supplier.status === 'conditional' && condition === null) return 'condition_missing';
   return null;
 }
 

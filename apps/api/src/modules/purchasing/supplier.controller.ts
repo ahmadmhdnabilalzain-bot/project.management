@@ -90,13 +90,13 @@ export class SupplierController {
     @Param('projectId', idPipe) projectId: string,
     @Param('recordId', idPipe) id: string,
     @Headers('if-match') ifMatch: string | undefined,
-    @Body(new ZodValidationPipe(approveSupplierSchema)) { status }: ApproveSupplier,
+    @Body(new ZodValidationPipe(approveSupplierSchema)) { note }: ApproveSupplier,
   ): Promise<Supplier> {
     const buyer = buyerOf(request, projectId);
     const at = { id, expected: parseIfMatch(ifMatch) };
     const command = { route: routes.approve, pathParams: { recordId: id }, status: 200 as const };
     return this.gateway.once(buyer, request, reply, command, (tx) =>
-      this.service.setStanding(tx, buyer, at, status),
+      this.service.approve(tx, buyer, at, note),
     );
   }
 

@@ -36,7 +36,6 @@ CREATE TABLE "purchase_order" (
 	"payment_terms" text NOT NULL,
 	"delivery_date" date NOT NULL,
 	"delivery_place" text NOT NULL,
-	"supplier_condition" text,
 	"status" text DEFAULT 'draft' NOT NULL,
 	"prepared_by" uuid NOT NULL,
 	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
@@ -112,10 +111,12 @@ CREATE TABLE "purchase_supplier" (
 	"licence_expires_on" date,
 	"tax_number" text,
 	"status" text DEFAULT 'proposed' NOT NULL,
+	"approval_note" text,
 	"suspended_by" uuid,
 	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	CONSTRAINT "purchase_supplier_owner_uq" UNIQUE("tenant_id","project_id","owner_org_id","id"),
-	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('proposed', 'approved', 'conditional', 'suspended', 'ended')),
+	CONSTRAINT "purchase_supplier_note_valid" CHECK (length(btrim("purchase_supplier"."approval_note")) between 1 and 500),
+	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('proposed', 'approved', 'suspended', 'ended')),
 	CONSTRAINT "purchase_supplier_name_valid" CHECK (length(btrim("purchase_supplier"."name")) between 1 and 200)
 );
 --> statement-breakpoint
@@ -255,17 +256,18 @@ BEGIN
     IF NOT (NEW.updated_by = ANY (NEW.authored_by)) THEN
       NEW.authored_by := NEW.authored_by || NEW.updated_by;
     END IF;
-    IF NEW.status IN ('approved', 'conditional') AND NEW.status = OLD.status THEN
+    IF NEW.status = 'approved' AND NEW.status = OLD.status THEN
       NEW.status := 'proposed';
     END IF;
   END IF;
   -- Approving is a second person's act: never one who wrote the details.
-  IF NEW.status IN ('approved', 'conditional') AND NEW.status <> OLD.status
+  IF ((NEW.status = 'approved' AND NEW.status <> OLD.status)
+      OR NEW.approval_note IS DISTINCT FROM OLD.approval_note)
      AND NEW.updated_by = ANY (NEW.authored_by) THEN
     RAISE EXCEPTION 'a supplier is approved by a second person'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_supplier_second_person';
   END IF;
-  IF OLD.status = 'suspended' AND NEW.status IN ('approved', 'conditional')
+  IF OLD.status = 'suspended' AND NEW.status = 'approved'
      AND NEW.updated_by = OLD.suspended_by THEN
     RAISE EXCEPTION 'a suspension is lifted by another person than the one who suspended'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_supplier_second_person';
@@ -364,11 +366,11 @@ GRANT SELECT, INSERT ON "purchase_order" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "purchase_order_line" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("name", "trade_licence_number", "licence_expires_on", "tax_number", "status", "updated_by", "updated_at") ON "purchase_supplier" TO "pm_app";
+GRANT UPDATE ("name", "trade_licence_number", "licence_expires_on", "tax_number", "status", "approval_note", "updated_by", "updated_at") ON "purchase_supplier" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("needed_by", "purpose", "status", "prepared_by", "submitted_by", "approved_by", "approved_at", "decision_note", "updated_by", "updated_at") ON "purchase_requisition" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("supplier_id", "payment_terms", "delivery_date", "delivery_place", "supplier_condition", "issued_at", "status", "prepared_by", "submitted_by", "approved_by", "approved_at", "decision_note", "updated_by", "updated_at") ON "purchase_order" TO "pm_app";
+GRANT UPDATE ("supplier_id", "payment_terms", "delivery_date", "delivery_place", "issued_at", "status", "prepared_by", "submitted_by", "approved_by", "approved_at", "decision_note", "updated_by", "updated_at") ON "purchase_order" TO "pm_app";
 --> statement-breakpoint
 -- The lines of a draft are replaced as a whole; the guards refuse it at any other time.
 GRANT DELETE ON "purchase_requisition_line", "purchase_order_line" TO "pm_app";

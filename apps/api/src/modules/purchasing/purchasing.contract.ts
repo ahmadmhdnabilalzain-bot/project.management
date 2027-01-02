@@ -39,8 +39,9 @@ export const changeSupplierSchema = z
   .refine((body) => Object.keys(body).length > 0, 'at least one field is required');
 export type ChangeSupplier = z.infer<typeof changeSupplierSchema>;
 
+/** The approver's note: absent keeps the one there is, null takes it away. */
 export const approveSupplierSchema = z.strictObject({
-  status: z.enum(['approved', 'conditional']),
+  note: printable(500).nullable().optional(),
 });
 export type ApproveSupplier = z.infer<typeof approveSupplierSchema>;
 
@@ -68,7 +69,6 @@ export const orderSchema = z.strictObject({
   paymentTerms: printable(500),
   deliveryDate: z.iso.date(),
   deliveryPlace: printable(200),
-  supplierCondition: printable(500).nullable().default(null),
   lines: z
     .array(orderLine)
     .min(1)
@@ -106,6 +106,8 @@ export const supplierSchema = z.strictObject({
   licenceExpiresOn: z.iso.date().nullable(),
   taxNumber: z.string().nullable(),
   status: z.enum(SUPPLIER_STATUSES),
+  /** The approver's limit or condition (R-21). */
+  approvalNote: z.string().nullable(),
   rowVersion: z.number().int(),
 });
 export type Supplier = z.infer<typeof supplierSchema>;
@@ -142,7 +144,6 @@ export const orderSummarySchema = z.strictObject({
   paymentTerms: z.string(),
   deliveryDate: z.iso.date(),
   deliveryPlace: z.string(),
-  supplierCondition: z.string().nullable(),
   status: z.enum(ORDER_STATUSES),
   issuedAt: z.iso.datetime().nullable(),
   ...approval,
@@ -154,6 +155,8 @@ export const orderSummarySchema = z.strictObject({
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 export const orderDetailSchema = orderSummarySchema.extend({
+  /** The supplier's approval note, as it stands now (R-21). */
+  supplierNote: z.string().nullable(),
   /** In fils. Absent for a caller who does not see prices (PU-5), as are the line prices. */
   totalMinor: z.number().int().optional(),
   lines: z.array(

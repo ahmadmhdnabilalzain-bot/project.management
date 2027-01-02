@@ -42,20 +42,18 @@ describe('a supplier on the day an order goes out', () => {
   const good = { status: 'approved', licenceExpiresOn: today } as const;
 
   it('is allowed until the licence has passed its last day', () => {
-    expect(supplierRefusal(good, null, today)).toBeNull();
-    expect(supplierRefusal(good, null, '2027-01-03')).toBe('licence_expired');
-    expect(supplierRefusal({ ...good, licenceExpiresOn: null }, null, today)).toBeNull();
+    expect(supplierRefusal(good, today)).toBeNull();
+    expect(supplierRefusal(good, '2027-01-03')).toBe('licence_expired');
+    expect(supplierRefusal({ ...good, licenceExpiresOn: null }, today)).toBeNull();
   });
 
   it('is refused until somebody approved it', () => {
-    expect(supplierRefusal({ ...good, status: 'proposed' }, null, today)).toBe('not_approved');
+    expect(supplierRefusal({ ...good, status: 'proposed' }, today)).toBe('not_approved');
   });
 
-  it('is refused while suspended, and needs a written condition while conditional', () => {
-    expect(supplierRefusal({ ...good, status: 'suspended' }, 'x', today)).toBe('suspended');
-    const conditional = { ...good, status: 'conditional' } as const;
-    expect(supplierRefusal(conditional, null, today)).toBe('condition_missing');
-    expect(supplierRefusal(conditional, 'Cash on delivery', today)).toBeNull();
+  it('is refused while suspended or ended', () => {
+    expect(supplierRefusal({ ...good, status: 'suspended' }, today)).toBe('suspended');
+    expect(supplierRefusal({ ...good, status: 'ended' }, today)).toBe('not_approved');
   });
 });
 

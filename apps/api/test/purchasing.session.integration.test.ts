@@ -197,8 +197,8 @@ const proposed = (body: object = {}) =>
     201,
   );
 
-const approve = (party: Supplier, status: 'approved' | 'conditional' = 'approved') =>
-  move<Supplier>(who.manager, `${SUPPLIERS}/${party.id}`, 'approve', party, { status });
+const approve = (party: Supplier, body: object = {}) =>
+  move<Supplier>(who.manager, `${SUPPLIERS}/${party.id}`, 'approve', party, body);
 
 /** A supplier a second person has approved. */
 const supplier = async (body: object = {}) => approve(await proposed(body));
@@ -357,17 +357,38 @@ describe('from a requisition to an issued order', () => {
     expect(party.status).toBe('proposed');
     await refusedIssue();
     const own = await call(who.officer, 'POST', `${partyUrl()}/approve`, {
-      body: { status: 'approved' },
+      body: {},
       version: party.rowVersion,
     });
     expect(own.statusCode, own.body).toBe(403);
 
-    party = await approve(party, 'conditional');
-    await refusedIssue();
+    party = await approve(party);
     party = await move<Supplier>(who.officer, partyUrl(), 'suspend', party);
     await refusedIssue();
     await approve(party);
     expect((await issue()).statusCode).toBe(200);
+  });
+
+  it('shows the approver’s note when an order is raised, and no author writes it', async () => {
+    const note = 'Up to 20 tonnes a month';
+    const party = await approve(await proposed(), { note });
+    expect(party).toMatchObject({ status: 'approved', approvalNote: note });
+    const order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, {
+        body: orderFor(await approvedRequisition(), party.id),
+      }),
+      201,
+    );
+    expect(order.supplierNote).toBe(note);
+
+    // A note is an approval: absent keeps it, and the database lets no author change it.
+    expect((await approve(party)).approvalNote).toBe(note);
+    await expect(
+      run(`update purchase_supplier set approval_note = null, updated_by = $2 where id = $1`, [
+        party.id,
+        who.officer.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_supplier_second_person' });
   });
 
   it('lets nobody approve a supplier whose details they wrote', async () => {
@@ -387,7 +408,7 @@ describe('from a requisition to an issued order', () => {
     );
     await refused(
       call(both, 'POST', `${SUPPLIERS}/${party.id}/approve`, {
-        body: { status: 'approved' },
+        body: {},
         version: party.rowVersion,
       }),
       422,
@@ -413,7 +434,7 @@ describe('from a requisition to an issued order', () => {
     party = await move<Supplier>(who.officer, url, 'suspend', party);
     const lift = (person: Person) =>
       call(person, 'POST', `${url}/approve`, {
-        body: { status: 'approved' },
+        body: {},
         version: party.rowVersion,
       });
     await refused(lift(both), 422, 'PURCHASE_SECOND_PERSON_REQUIRED');
@@ -441,7 +462,7 @@ describe('from a requisition to an issued order', () => {
       'PURCHASE_SUPPLIER_NOT_ALLOWED',
     );
     await refused(
-      call(who.manager, 'POST', `${url}/approve`, { body: { status: 'approved' }, version }),
+      call(who.manager, 'POST', `${url}/approve`, { body: {}, version }),
       422,
       'PURCHASE_STATE_INVALID',
     );
@@ -678,6 +699,15 @@ describe('from a requisition to an issued order', () => {
           ),
       ).rejects.toMatchObject({ cause: { code: '42501' } });
     }
+    await expect(
+      run(
+        `insert into purchase_order_waiver (tenant_id, project_id, owner_org_id, order_id,
+           requisition_line_id, line_no, waived_by, waived_at, reason)
+         select tenant_id, project_id, owner_org_id, order_id, requisition_line_id, line_no,
+           $2, now(), 'forged' from purchase_order_line where order_id = $1`,
+        [order.id, who.officer.userId],
+      ),
+    ).rejects.toMatchObject({ constraint: 'purchase_content_frozen' });
     const { rows } = await run(
       `select actor_id, after_hash from audit_event
         where record_id = $1 and action = 'purchase_order.material_waived'`,

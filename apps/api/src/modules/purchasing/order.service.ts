@@ -35,7 +35,6 @@ const REFUSALS = {
   not_approved: 'supplierNotApproved',
   suspended: 'supplierSuspended',
   licence_expired: 'supplierLicenceExpired',
-  condition_missing: 'supplierConditionMissing',
 } as const;
 
 export class OrderService {
@@ -156,7 +155,6 @@ export class OrderService {
     if (supplier === undefined) throw new PurchasingError('reference');
     const refusal = supplierRefusal(
       { ...supplier, status: supplier.status as SupplierStatus },
-      order.supplierCondition,
       dubaiDateOf(this.clock.now()),
     );
     if (refusal !== null) throw new PurchasingError(REFUSALS[refusal]);
@@ -191,10 +189,12 @@ export class OrderService {
 
   private async detail(tx: TenantTransaction, buyer: Buyer, row: OrderRow): Promise<OrderDetail> {
     const lines = await this.repository.lines(tx, row.id);
+    const supplier = await this.suppliers.find(tx, row.supplierId);
     return toOrderDetail(row, lines, {
       priced: seesPrices(buyer),
       approvals: await this.hold.approvals(tx, buyer, lines),
       waivers: await this.repository.waivers(tx, row.id),
+      supplierNote: supplier?.approvalNote ?? null,
     });
   }
 }
