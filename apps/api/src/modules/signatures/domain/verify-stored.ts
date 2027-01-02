@@ -27,6 +27,13 @@ export type SignatureEventRow = typeof grtSignatureEvent.$inferSelect;
 export type SignedSubjectRow = typeof grtSignedSubject.$inferSelect;
 export type SignatureDetailRow = typeof prvSignatureDetail.$inferSelect;
 
+export interface EarlierSigner {
+  readonly organisationId: string;
+  readonly organisationName: string;
+  readonly evidenceSha256: string;
+  readonly signedAt: Date;
+}
+
 export interface StoredSignature {
   readonly event: SignatureEventRow;
   readonly subject: SignedSubjectRow;
@@ -34,6 +41,8 @@ export interface StoredSignature {
   readonly detail: SignatureDetailRow | undefined;
   /** The envelopes of the record's earlier signatures, newest first. */
   readonly earlierEnvelopes: readonly Buffer[];
+  /** Who made each of those, in the same order. */
+  readonly earlierSigners: readonly EarlierSigner[];
   readonly supersededById: string | null;
   readonly key: StoredKey | null;
 }
