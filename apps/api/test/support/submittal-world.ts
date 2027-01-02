@@ -6,12 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
-import { notificationConsumers } from '../../src/modules/notification-sources.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
-import { deferredDatabase } from '../../src/platform/database/deferred-database.js';
-import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
-import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
-import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
   Browser,
@@ -23,7 +18,7 @@ import {
 } from './auth-session-harness.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { makeCopy } from './made-copies.js';
-import { switchesWithOff } from './module-switches.js';
+import { notificationDelivery } from './notification-delivery.js';
 
 export const SECOND_CONTRACTOR = randomUUID();
 /** A second consultant office. A test that needs it adds the company, then `join`s. */
@@ -56,8 +51,6 @@ export let fixture: GrantsFixture;
 let app: StartedAuthApp;
 export const users = new Map<Person, string>();
 export const browsers = new Map<Person, Browser>();
-const keys = new InMemoryEventKeys();
-const delivered = new Set<string>();
 
 export const run = <T extends object>(text: string, values: unknown[] = []) =>
   fixture.postgres.adminPool.query<T>(text, values);
@@ -132,7 +125,6 @@ const JOIN_LATER: ReadonlySet<Person> = new Set([
 export const startWorld = (): Promise<void> => startWorldWith({});
 
 export async function startWorldWith(env: Record<string, string>): Promise<void> {
-  keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
   await addSecondContractor();
   await run(
@@ -248,48 +240,7 @@ async function uploaded(revisionId: string): Promise<string> {
 }
 
 /** Runs every event written so far through the planner the worker runs, each once. */
-export async function deliver(): Promise<void> {
-  const logger = recordingLogger();
-  // The worker binds its pool to the consumers the same way.
-  const database = deferredDatabase();
-  database.bind(fixture.database);
-  const [consumer] = notificationConsumers(logger, switchesWithOff(), database);
-  if (consumer === undefined) throw new Error('no planner');
-  const { rows } = await run<{
-    id: string;
-    event_type: string;
-    aggregate_type: string;
-    aggregate_id: string;
-    payload: Record<string, unknown>;
-  }>(
-    `select id, event_type, aggregate_type, aggregate_id, payload from outbox_event
-      where event_type = any($1) order by occurred_at, id`,
-    [consumer.subscribes],
-  );
-  for (const event of rows) {
-    if (delivered.has(event.id)) continue;
-    delivered.add(event.id);
-    const envelope = await signedEnvelopeFor(consumer.name, keys, {
-      eventId: event.id,
-      eventType: event.event_type,
-      tenantId: IDS.tenantA,
-      projectId: IDS.projectA1,
-      aggregateType: event.aggregate_type,
-      aggregateId: event.aggregate_id,
-      payload: event.payload,
-    });
-    await runConsumerDelivery(
-      {
-        database: fixture.database,
-        keys: keys.verifyOnly(),
-        clock: { now: () => new Date() },
-        logger,
-      },
-      consumer,
-      envelope,
-    );
-  }
-}
+export const deliver = notificationDelivery(() => fixture);
 
 export async function decide(who: Person, id: string, body: object) {
   const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');

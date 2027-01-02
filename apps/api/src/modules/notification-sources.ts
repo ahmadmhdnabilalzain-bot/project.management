@@ -17,6 +17,8 @@ import {
   companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import { describeRequirements } from './document-control/requirements/requirement.describe.js';
+import { requirementIssuedNotification } from './document-control/requirements/requirement.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
@@ -70,6 +72,7 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
+      requirementIssuedNotification,
       ...paymentClaimNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
@@ -80,6 +83,7 @@ export function notificationSources(
           'meeting_series',
           'organisation',
           'payment_claim',
+          'requirement_system',
           'rfi',
           ...onEngine,
         ]),
@@ -93,6 +97,7 @@ export function notificationSources(
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
+        ['requirement_system', describeRequirements(database, logger)],
       ],
     ),
   };
