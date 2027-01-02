@@ -8,7 +8,7 @@ import { isDwg } from '../document-control/drawing-files';
 import { useTitleBlocks } from '../document-control/title-block/use-title-blocks';
 import { useFileDrop } from '../document-control/use-file-drop';
 import { DrawingFacts } from './drawing-facts';
-import { FILE_ROLES_OF_KIND } from './file-roles';
+import { FILE_ROLES_OF_KIND, fileRoleKey, isDrawingKind } from './file-roles';
 import { useUploadFile } from './file-queries';
 
 const isLocked = (error: Error): boolean =>
@@ -41,10 +41,10 @@ export function UploadForm({
   const { isOver, dropHandlers } = useFileDrop((dropped) => {
     choose(dropped[0]);
   }, upload.isPending);
-  // The title block of a shop drawing is read, to offer what it says.
+  // The title block of a drawing is read, to offer what it says.
   const read = useMemo(
     () =>
-      submittal.kind === 'shop_drawing' && file && /\.(pdf|dxf)$/i.test(file.name)
+      isDrawingKind(submittal.kind) && file && /\.(pdf|dxf)$/i.test(file.name)
         ? [{ stem: file.name, files: [file] }]
         : [],
     [submittal.kind, file],
@@ -81,7 +81,7 @@ export function UploadForm({
       <Select
         label={t('submittals.files.role')}
         placeholder={t('submittals.files.chooseRole')}
-        options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
+        options={roles.map((value) => ({ value, label: t(fileRoleKey(submittal.kind, value)) }))}
         value={role ?? ''}
         error={isTried && !role ? t('submittals.files.roleNeeded') : undefined}
         disabled={upload.isPending}

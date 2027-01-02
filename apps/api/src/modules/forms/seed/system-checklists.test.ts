@@ -80,6 +80,11 @@ describe('the shipped checklists', () => {
           2,
           "1a4ba0ad6f4df20d",
         ],
+        [
+          "consultant.site_inspection",
+          1,
+          "4e7e0c1099d4efec",
+        ],
       ]
     `);
   });
