@@ -223,19 +223,21 @@ test('the words inside uploaded files are found by those who may read the files'
   const scan = await scannedPdf(browser, [
     'Calibration certificate of the anemometer',
     'خرسانة مسلحة',
+    // Three short lines under each other: Tesseract can take one of them for noise.
+    'بلاط السيراميك للأرضيات',
+    'شبكة الصرف الصحي',
+    'العزل المائي للأسطح',
   ]);
   await upload(controller, 'Test report', 'panel-test-report.pdf', scan);
 
   // The worker reads the files after they are ready, which takes a moment.
   const found = (page: Page, who: Login, words: string) => search(page, who, words, TOWER);
   const hit = [`submittal: ${PANEL}`];
-  await ['travertine', 'pozzolana', 'واجهه', 'anemometer', 'خرسانه'].reduce(
-    async (before, words) => {
-      await before;
-      await expect.poll(() => found(controller, 'story.controller', words), SLOWLY).toEqual(hit);
-    },
-    Promise.resolve(),
-  );
+  const words = ['travertine', 'pozzolana', 'واجهه', 'anemometer', 'خرسانه'];
+  await [...words, 'السيراميك', 'الصرف', 'للأسطح'].reduce(async (before, words) => {
+    await before;
+    await expect.poll(() => found(controller, 'story.controller', words), SLOWLY).toEqual(hit);
+  }, Promise.resolve());
 
   // Not yet sent: the consultant is told nothing of the draft or of its files.
   const engineer = await signIn(browser, 'story.engineer');

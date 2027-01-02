@@ -1,3 +1,4 @@
+export { arabicReadingProblem } from './arabic-check.js';
 export { recognitionProblem } from './problem.js';
 export {
   createPageRecognizer,

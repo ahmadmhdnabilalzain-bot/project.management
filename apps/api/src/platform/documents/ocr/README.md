@@ -8,9 +8,34 @@ in English and Arabic. Everything happens on this server.
 2. Tesseract (Apache-2.0, with its `ara` and `eng` data; Leptonica, BSD-2-Clause) reads the picture,
    Arabic first. Resolution and order were measured on synthetic printed pages, not on real scans.
 
+## Arabic on Tesseract 5.5
+
 The image installs Tesseract 5.3 (Debian bookworm), and CI tests with that release line. Version 5.5
-(Debian trixie, Ubuntu 26.04) finds an Arabic line but leaves its words out, without an error. Keep to
-5.3 until `recognizer.test.ts` passes on a newer one.
+(Debian trixie, Ubuntu 26.04) leaves whole Arabic lines out, without an error, with the same language
+data. Measured on 2 January 2027 with synthetic printed pages:
+
+| Version | As it comes | With `textord_noise_rejrows=0` |
+| ------- | ----------- | ------------------------------ |
+| 5.3.0   | reads       | reads                          |
+| 5.5.0   | loses lines | reads                          |
+| 5.5.4   | loses lines | reads                          |
+
+The reader passes that setting (`tesseract.ts`): Tesseract otherwise takes such a line for noise.
+5.3 does the same, far more rarely. On 60 synthetic pages of three Arabic lines:
+
+| Version | Lines read as it comes | With the setting |
+| ------- | ---------------------- | ---------------- |
+| 5.3.0   | 179 of 180             | 180 of 180       |
+| 5.5.0   | 149 of 180             | 180 of 180       |
+
+`recognizer.test.ts` keeps the page that 5.3 lost a line of. Resolution (150, 300), the other
+engine and threshold settings tried did not help. Other language data sets were not tried.
+
+- **At every start** the worker reads `apps/api/ocr-check/arabic.png`. Where the words do not come
+  out, it logs `SCANS_NOT_READ`, sends no scan to be read and leaves waiting scan jobs in the queue.
+  A file that arrives meanwhile is not asked for again later.
+- **In CI** the `images` job reads the Arabic test scan inside the built API image
+  (`scripts/ci/smoke_arabic_scan.mjs`), so an upgrade of the base image cannot break it unseen.
 
 Both run confined (`platform/process/confine`): no network, no file beside their own code and the
 temporary folder of the page, a deadline and a memory limit. The drawing process alone may load a

@@ -277,6 +277,10 @@ read by `documents.ocr`, which is **off** unless the installation asks for it:
 - Set `DOCUMENT_OCR_ENABLED=true` on the worker. The API image holds Tesseract (Apache-2.0) with its
   English and Arabic data; elsewhere `TESSERACT_PATH` names the program. The worker refuses to
   start when the program or a language is missing. Nothing is sent off the server.
+- It also reads a shipped picture of Arabic at every start. A release that loses Arabic lines (see
+  `platform/documents/ocr/README.md`) does not stop the worker: it logs `SCANS_NOT_READ`, sends no
+  scan to be read and leaves waiting scan jobs queued. Install the release line of the API image and
+  restart. Files that arrived meanwhile are not asked for again.
 - **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`).
 - One page at a time per worker, in confined processes: 30 seconds and 768 MiB to draw it, 60
   seconds and 1 GiB of address space to read it. A page that passes a limit is left out and listed

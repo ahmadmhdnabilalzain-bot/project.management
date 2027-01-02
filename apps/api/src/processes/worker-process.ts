@@ -8,7 +8,7 @@ import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
-import { createPageRecognizer, recognitionProblem } from '../platform/documents/ocr/index.js';
+import { bindScanReading } from '../platform/documents/jobs/scan-reading.js';
 import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
@@ -146,12 +146,7 @@ export async function startWorkerProcess(
       }),
     );
   }
-  if (config.tesseractPath !== null) {
-    // Enabled and not there is a broken installation: the worker does not start without saying so.
-    const problem = await recognitionProblem(config.tesseractPath);
-    if (problem !== null) throw new Error(problem);
-    documents?.bindRecognizer(createPageRecognizer({ tesseractPath: config.tesseractPath }));
-  }
+  const unreadable = await bindScanReading(config.tesseractPath, documents, logger);
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
   } else if (documents !== undefined && config.moduleSwitches.isEnabled('document-control')) {
@@ -178,7 +173,11 @@ export async function startWorkerProcess(
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const inspector = new BullmqEventTransport(probe, logger);
-  const runnable = await consumersThisServerCanRun(consumers, logger, confinement);
+  const runnable = await consumersThisServerCanRun(
+    consumers.filter(({ name }) => !unreadable.has(name)),
+    logger,
+    confinement,
+  );
   const workers = new ConsumerWorkers(createConsumerRegistry(runnable.consumers), {
     runtime: { database, keys, clock: systemClock, logger, metrics: createOtelEventMetrics() },
     workerFactory: bullmqWorkerFactory(queues),

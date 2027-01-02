@@ -50,6 +50,10 @@ COMPOSE_FILE = ROOT / "infra" / "docker" / "docker-compose.yml"
 NEON_DIR = ROOT / "infra" / "neon"
 # A consumer for the shipped relay and worker that depends on no product module.
 SMOKE_CONSUMER = ROOT / "scripts" / "ci" / "smoke_consumer.mjs"
+# A scan with large Arabic lettering, and what reads it inside the API image.
+ARABIC_SCAN = ROOT / "apps" / "api" / "test" / "fixtures" / "large-arabic-scan.pdf"
+ARABIC_SCAN_CHECK = ROOT / "scripts" / "ci" / "smoke_arabic_scan.mjs"
+ARABIC_SCAN_READ = "arabic scan read"
 
 # Any non-root uid in group 0: what OpenShift does, and no image may depend on a named user.
 ARBITRARY_USER = "23456:0"
@@ -230,6 +234,31 @@ def check_image_users(images: argparse.Namespace, failures: list[str]) -> None:
             not is_root_user(user),
             f"USER is {user!r}",
         )
+
+
+def check_arabic_scan(image: str, failures: list[str]) -> None:
+    """The shipped Tesseract must read Arabic: a newer base image could lose it without an error."""
+    output = docker(
+        "run",
+        "--rm",
+        *HARDENED,
+        "--network",
+        "none",
+        "--volume",
+        f"{ARABIC_SCAN_CHECK}:/smoke/check.mjs:ro",
+        "--volume",
+        f"{ARABIC_SCAN}:/smoke/scan.pdf:ro",
+        image,
+        "node",
+        "/smoke/check.mjs",
+        check=False,
+    )
+    check(
+        failures,
+        f"{image} reads an Arabic scan",
+        ARABIC_SCAN_READ in output,
+        output.strip(),
+    )
 
 
 def check_app(base: str, failures: list[str]) -> None:
@@ -745,6 +774,7 @@ def check_login_is_refused(
 def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
     failures: list[str] = []
     check_image_users(images, failures)
+    check_arabic_scan(images.api_image, failures)
     pins = compose_images(
         docker("compose", "-f", str(COMPOSE_FILE), "config", "--format", "json"),
         ("postgres", "valkey"),

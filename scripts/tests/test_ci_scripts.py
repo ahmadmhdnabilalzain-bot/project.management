@@ -308,13 +308,22 @@ class SmokeVerdictTests(unittest.TestCase):
         self.assertEqual(sorted(call.args[-1] for call in docker.call_args_list), ["a", "e", "k", "w"])
         self.assertEqual(len(failures), 4)
 
+    def test_an_arabic_scan_that_is_not_read_fails_the_image(self):
+        for said, expected in (("arabic scan read\n", 0), ("Error: the words did not come out\n", 1)):
+            with self.subTest(said=said):
+                failures: list[str] = []
+                with mock.patch.object(smoke_images, "docker", return_value=said), contextlib.redirect_stdout(io.StringIO()):
+                    smoke_images.check_arabic_scan("a", failures)
+                self.assertEqual(len(failures), expected)
+
     def test_the_smoke_run_checks_the_image_users(self):
         class ReachedTheStack(Exception):
             pass
 
-        images = argparse.Namespace()
+        images = argparse.Namespace(api_image="a")
         with (
             mock.patch.object(smoke_images, "check_image_users") as check_image_users,
+            mock.patch.object(smoke_images, "check_arabic_scan"),
             mock.patch.object(smoke_images, "docker", side_effect=ReachedTheStack),
             self.assertRaises(ReachedTheStack),
         ):
@@ -323,7 +332,7 @@ class SmokeVerdictTests(unittest.TestCase):
 
     def test_the_smoke_run_checks_both_database_logins(self):
         images = argparse.Namespace(api_image="a", web_image="w", edge_image="e", keycloak_image="k")
-        stubbed = ("check_image_users", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth", "check_identity")
+        stubbed = ("check_image_users", "check_arabic_scan", "compose_images", "psql", "run_role_script", "wait_until", "check_app", "check_login_redirect", "check_auth", "check_identity")
         with (
             mock.patch.multiple(smoke_images, **{name: mock.DEFAULT for name in stubbed}) as stubs,
             mock.patch.object(smoke_images, "check_event_processes") as processes,
@@ -333,6 +342,7 @@ class SmokeVerdictTests(unittest.TestCase):
         ):
             stubs["compose_images"].return_value = {"postgres": "p", "valkey": "v"}
             self.assertEqual(smoke_images.smoke(mock.Mock(), images), [])
+        stubs["check_arabic_scan"].assert_called_once_with("a", [])
         processes.assert_called_once()
         stubs["check_login_redirect"].assert_called_once()
         tried = [(call.args[3]["DATABASE_URL"].split(":")[1], call.args[4]) for call in refused.call_args_list]

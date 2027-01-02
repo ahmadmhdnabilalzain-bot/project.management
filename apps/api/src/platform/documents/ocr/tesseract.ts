@@ -11,6 +11,9 @@ import type { RecogniseErrorCode } from './protocol.js';
 /** Arabic first: with English first a short Arabic line can come out as Latin signs. */
 export const OCR_LANGUAGES = ['ara', 'eng'] as const;
 
+/** Without it Tesseract 5.5 takes whole Arabic lines for noise and leaves them out (README). */
+const KEEP_ARABIC_LINES = 'textord_noise_rejrows=0';
+
 export interface TesseractOptions {
   /** An absolute path. */
   readonly tesseractPath: string;
@@ -31,7 +34,11 @@ export async function readPicture(
 ): Promise<{ readonly text: string } | { readonly code: RecogniseErrorCode }> {
   const program = confined(
     tesseractPath,
-    [picture, join(folder, 'out'), '-l', OCR_LANGUAGES.join('+'), '--dpi', String(limits.dpi)],
+    [
+      picture,
+      join(folder, 'out'),
+      ...['-l', OCR_LANGUAGES.join('+'), '--dpi', String(limits.dpi), '-c', KEEP_ARABIC_LINES],
+    ],
     { read: [programFolder(tesseractPath)], write: [folder] },
   );
   const child = spawn(

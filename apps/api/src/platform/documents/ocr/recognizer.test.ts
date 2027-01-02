@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { readFile, copyFile } from 'node:fs/promises';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as Confine from '../../process/confine.js';
 import { confined } from '../../process/confine.js';
 import { buildPageRenderer } from '../../../../test/support/ocr-build.js';
+import { withFolder } from '../overlay/workspace.js';
+import { recognisedText } from './recognised-text.js';
+import { readPicture } from './tesseract.js';
+import { arabicReadingProblem } from './arabic-check.js';
 import { recognitionProblem } from './problem.js';
 import {
   createPageRecognizer,
@@ -137,6 +142,38 @@ describe('the text of a scanned page', () => {
 describe('whether a server can read scans', () => {
   it('can where the program and both languages are installed', async () => {
     expect(await recognitionProblem(TESSERACT)).toBeNull();
+  });
+
+  it('really reads Arabic with the installed program and the shipped picture', async () => {
+    expect(await arabicReadingProblem(TESSERACT)).toBeNull();
+  }, 60_000);
+
+  it('keeps every line of a page on which the program as it comes loses one', async () => {
+    const page = fileURLToPath(
+      new URL('../../../../test/fixtures/arabic-three-lines.png', import.meta.url),
+    );
+
+    const text = await withFolder(async (folder) => {
+      const picture = join(folder, 'page.png');
+      await copyFile(page, picture);
+      const read = await readPicture(
+        folder,
+        picture,
+        { ...DEFAULT_TESSERACT_LIMITS, tesseractPath: TESSERACT, dpi: DEFAULT_RENDER_LIMITS.dpi },
+        AbortSignal.timeout(DEFAULT_TESSERACT_LIMITS.timeoutMs),
+      );
+      return 'text' in read ? recognisedText(read.text) : read.code;
+    });
+
+    for (const line of ['بلاط السيراميك للأرضيات', 'شبكة الصرف الصحي', 'العزل المائي للأسطح']) {
+      expect(text).toContain(line);
+    }
+  }, 60_000);
+
+  it('says nothing of Arabic where no program can be confined, which is reported elsewhere', async () => {
+    const unconfined = () => Promise.resolve('no confinement here');
+
+    expect(await arabicReadingProblem('/nowhere/tesseract', unconfined)).toBeNull();
   });
 
   it('says what is needed where the program is missing', async () => {
