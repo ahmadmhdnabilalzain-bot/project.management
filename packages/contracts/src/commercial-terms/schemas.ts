@@ -271,6 +271,8 @@ export const mobilisationItemSchema = z.object({
   kind: z.enum(MOBILISATION_KINDS),
   title: z.string(),
   dueOn: z.iso.date(),
+  /** The date first set, which a later change of `dueOn` leaves as it was. */
+  firstDueOn: z.iso.date(),
   doneOn: z.iso.date().nullable(),
   withdrawn: z.boolean(),
   /** Still open after its due date. */

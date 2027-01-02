@@ -51,6 +51,11 @@ export function MobilisationCard({
             </p>
             <p className="flex flex-wrap items-center gap-x-4 text-sm text-text-muted">
               <span>{t(`facility.${item.kind}`)}</span>
+              {item.firstDueOn !== item.dueOn && (
+                <span>
+                  {t('mobilisation.firstDue')}: {day(item.firstDueOn)}
+                </span>
+              )}
               {item.doneOn !== null && (
                 <span>
                   {t('field.doneOn')}: {day(item.doneOn)}

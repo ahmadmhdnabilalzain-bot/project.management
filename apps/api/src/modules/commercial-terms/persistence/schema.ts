@@ -224,6 +224,8 @@ export const mobilisationItem = pgTable(
     kind: text('kind').notNull(),
     title: text('title').notNull(),
     dueOn: date('due_on').notNull(),
+    /** The date first set. No grant lets it be updated. */
+    firstDueOn: date('first_due_on').notNull(),
     doneOn: date('done_on'),
     withdrawn: boolean('withdrawn').notNull().default(false),
     addedByParticipantId: uuid('added_by_participant_id').notNull(),

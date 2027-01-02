@@ -16,6 +16,7 @@ import type {
 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { addDays, civilDate, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -553,6 +554,49 @@ describe('the mobilisation checklist of a contract', () => {
     expect(await status(who.commercial, 'PATCH', url, { body: move(after) })).toBe(428);
   });
 
+  it('is not done late when it is done on the day it was due', async () => {
+    const today = await record<MobilisationItem>(
+      who.commercial,
+      checklist(contractId),
+      facility(daysOn(0), 'Signboard'),
+    );
+    const done = await patch(who.commercial, today, move(today, { doneOn: daysOn(0) }));
+    expect(done.json<MobilisationItem>()).toMatchObject({ late: false, doneLate: false });
+  });
+
+  it('keeps the first due date in sight, and audits the values before and after a move', async () => {
+    const item = await record<MobilisationItem>(
+      who.commercial,
+      checklist(contractId),
+      facility(daysOn(-2), 'Temporary power'),
+    );
+    const moved = await patch(who.commercial, item, move(item, { dueOn: daysOn(5) }));
+    expect(moved.json<MobilisationItem>()).toMatchObject({
+      dueOn: daysOn(5),
+      firstDueOn: daysOn(-2),
+      late: false,
+    });
+
+    const { rows } = await run(
+      `select before_hash, after_hash from audit_event
+        where record_id = $1 and action = 'mobilisation_item.updated'`,
+      [item.id],
+    );
+    const dates = { doneOn: null, withdrawn: false };
+    expect(rows).toEqual([
+      {
+        before_hash: hashState({ dueOn: daysOn(-2), ...dates }),
+        after_hash: hashState({
+          projectId: PROJECT,
+          participantId: who.commercial.participantId,
+          contractId,
+          dueOn: daysOn(5),
+          ...dates,
+        }),
+      },
+    ]);
+  });
+
   it('takes no amount in a title, and audits what changes', async () => {
     const body = facility(daysOn(3), 'Hoarding for AED 25,000');
     expect(await status(who.commercial, 'POST', checklist(contractId), { body })).toBe(422);
@@ -576,11 +620,24 @@ describe('the mobilisation checklist of a contract', () => {
       database.withScope(asConsultant, (tx) =>
         tx.execute(
           sql`insert into mobilisation_item
-                (id, tenant_id, project_id, contract_id, kind, title, due_on,
+                (id, tenant_id, project_id, contract_id, kind, title, due_on, first_due_on,
                  added_by_participant_id, created_by, updated_by)
               values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 'other', 'x',
-                 '2027-01-01', ${who.consultant.participantId}, ${who.consultant.userId},
+                 '2027-01-01', '2027-01-01', ${who.consultant.participantId}, ${who.consultant.userId},
                  ${who.consultant.userId})`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    // A party that keeps the checklist still cannot put another party's name on a line.
+    await expect(
+      database.withScope({ ...asConsultant, participantId: who.commercial.participantId }, (tx) =>
+        tx.execute(
+          sql`insert into mobilisation_item
+                  (id, tenant_id, project_id, contract_id, kind, title, due_on, first_due_on,
+                   added_by_participant_id, created_by, updated_by)
+                values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 'other', 'x',
+                   '2027-01-01', '2027-01-01', ${who.consultant.participantId},
+                   ${who.commercial.userId}, ${who.commercial.userId})`,
         ),
       ),
     ).rejects.toMatchObject({ cause: { code: '42501' } });

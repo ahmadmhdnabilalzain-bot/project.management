@@ -12,6 +12,7 @@ CREATE TABLE "mobilisation_item" (
 	"kind" text NOT NULL,
 	"title" text NOT NULL,
 	"due_on" date NOT NULL,
+	"first_due_on" date NOT NULL,
 	"done_on" date,
 	"withdrawn" boolean DEFAULT false NOT NULL,
 	"added_by_participant_id" uuid NOT NULL,

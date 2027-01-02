@@ -90,6 +90,7 @@ function records(language: 'en' | 'ar', isMoneySide: boolean) {
         withdrawn: false,
         late: true,
         doneLate: false,
+        firstDueOn: '2026-12-01',
         rowVersion: 1,
       },
     ],

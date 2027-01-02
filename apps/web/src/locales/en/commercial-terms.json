@@ -139,6 +139,7 @@
     "errorTitle": "The checklist did not load",
     "late": "Late",
     "doneLate": "Done late",
+    "firstDue": "First due",
     "done": "Done",
     "open": "Open",
     "withdrawn": "Not needed",

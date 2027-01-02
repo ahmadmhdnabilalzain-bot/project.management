@@ -18,12 +18,19 @@ import type { TermsDependencies } from './terms.service.js';
 
 type Row = typeof mobilisationItem.$inferSelect;
 
-/** Late is about dates alone: a withdrawn item never is. */
+/** What a change may move: the audit entry covers the earlier and the new value of each. */
+const movable = ({ dueOn, doneOn, withdrawn }: Row) => ({ dueOn, doneOn, withdrawn });
+
+/**
+ * Late is about dates alone: a withdrawn item never is. It counts from the date in force, and
+ * `firstDueOn` keeps a date that was moved later in sight.
+ */
 const present = (row: Row, today: string): MobilisationItem => ({
   id: row.id,
   kind: row.kind as MobilisationItem['kind'],
   title: row.title,
   dueOn: row.dueOn,
+  firstDueOn: row.firstDueOn,
   doneOn: row.doneOn,
   withdrawn: row.withdrawn,
   late: !row.withdrawn && row.doneOn === null && row.dueOn < today,
@@ -75,6 +82,7 @@ export class MobilisationService {
         kind: input.kind,
         title: input.title,
         dueOn: input.dueOn,
+        firstDueOn: input.dueOn,
         addedByParticipantId: caller.participantId,
         createdBy: caller.principal.userId,
         createdAt: now,
@@ -83,7 +91,7 @@ export class MobilisationService {
       })
       .returning();
     if (row === undefined) throw new Error('An inserted item returns its row.');
-    await this.note(tx, caller, 'mobilisation_item.created', id, contractId);
+    await this.note(tx, caller, 'mobilisation_item.created', row);
     return present(row, this.today());
   }
 
@@ -122,7 +130,7 @@ export class MobilisationService {
       .where(eq(mobilisationItem.id, itemId))
       .returning();
     if (changed === undefined) throw new Error('A locked item is updated.');
-    await this.note(tx, caller, 'mobilisation_item.updated', itemId, contractId);
+    await this.note(tx, caller, 'mobilisation_item.updated', changed, row);
     return present(changed, this.today());
   }
 
@@ -148,16 +156,22 @@ export class MobilisationService {
     tx: TenantTransaction,
     caller: TermsCaller,
     action: string,
-    recordId: string,
-    contractId: string,
+    item: Row,
+    earlier?: Row,
   ): Promise<unknown> {
     return this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: caller.principal.userId,
       action,
       recordType: 'mobilisation_item',
-      recordId,
-      after: { projectId: caller.projectId, participantId: caller.participantId, contractId },
+      recordId: item.id,
+      ...(earlier === undefined ? {} : { before: movable(earlier) }),
+      after: {
+        projectId: caller.projectId,
+        participantId: caller.participantId,
+        contractId: item.contractId,
+        ...movable(item),
+      },
     });
   }
 }

@@ -57,6 +57,7 @@ const HOARDING = {
   withdrawn: false,
   late: true,
   doneLate: false,
+  firstDueOn: '2026-12-01',
   rowVersion: 4,
 } as const;
 
@@ -64,6 +65,8 @@ interface Server {
   /** Who may serve gets the contracts to serve under. */
   readonly canServe?: boolean;
   readonly showsMoney?: boolean;
+  /** The checklist line was first due on another date. */
+  readonly firstDueOn?: string;
   readonly canAdd?: boolean;
   /** The reader is no party of the contract: its terms are not there for them. */
   readonly hidden?: boolean;
@@ -136,7 +139,7 @@ function fakeTerms(server: Server = {}) {
         return ok(undefined, 204);
       case listMobilisationItemsRoute.operationId:
         return ok({
-          items: [HOARDING],
+          items: [{ ...HOARDING, firstDueOn: server.firstDueOn ?? HOARDING.firstDueOn }],
           canAdd: server.canAdd ?? false,
           canEdit: server.canAdd ?? false,
         });
@@ -336,8 +339,16 @@ describe('the mobilisation checklist', () => {
     await within(card).findByText('Boundary hoarding');
 
     expect(card).toHaveTextContent('Late');
+    expect(card).not.toHaveTextContent('First due');
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('keeps the first due date in sight once it was moved', async () => {
+    await show({ firstDueOn: '2026-11-01' });
+    const card = await screen.findByRole('region', { name: 'Mobilisation' });
+
+    expect(await within(card).findByText(/First due:.*Nov/)).toBeInTheDocument();
   });
 
   it('is not asked for without the permission', async () => {
