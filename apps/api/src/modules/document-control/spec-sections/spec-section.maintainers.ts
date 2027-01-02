@@ -11,6 +11,6 @@ export function assertMayMaintainIndex(principal: RequestPrincipal | undefined):
   throw new DomainError(
     PROBLEM_CODES.forbidden,
     403,
-    'The specification index is kept by the lead consultant and the client side.',
+    'Only the lead consultant and the client side may change this.',
   );
 }
