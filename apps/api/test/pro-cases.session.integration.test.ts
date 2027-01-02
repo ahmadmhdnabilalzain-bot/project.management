@@ -8,6 +8,7 @@ import {
   NUMBER,
   startCompanyPapers,
 } from './support/company-papers.js';
+import { waitForLockWait } from './support/lock-wait.js';
 
 /**
  * The PRO cases of a company through real sessions (staff documents design section 6). HR asks,
@@ -32,7 +33,11 @@ interface Case {
     readonly documentId: string;
     readonly role: string;
   }[];
-  readonly timeline: readonly { readonly kind: string; readonly note: string | null }[];
+  readonly timeline: readonly {
+    readonly kind: string;
+    readonly note: string | null;
+    readonly paper: object | null;
+  }[];
   readonly data: readonly Case[];
 }
 const asCase = (reply: Reply) => reply.body as unknown as Case;
@@ -488,12 +493,49 @@ describe('with a PRO in the company', () => {
     expect(detail.timeline.at(-1)).toMatchObject({
       kind: 'paper_removed',
       note: 'The visa is being cancelled',
+      paper: { nameEn: 'Residence visa (employment)', nameAr: 'تأشيرة الإقامة' },
     });
+    expect(detail.timeline[0]?.paper).toBeNull();
+    const told = await world.scalar(
+      `select count(*) as value from outbox_event
+        where event_type = 'compliance.pro_case_changed.v1'
+          and payload->>'case_id' = $1 and payload->>'change' = 'paper_removed'`,
+      [row.id],
+    );
+    expect(told).toBe('1');
     // The case was the PRO's only permission on the paper.
     expect((await pro.get(files)).status).toBe(404);
 
     const done = await move(pro, asCase(taken), 'complete');
     expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
+  });
+
+  it('waits for a renewal the PRO is adding, and takes it off with its paper', async () => {
+    const { visa, row } = await twoPapers();
+    const itemId = itemOf(await read(hr, row.id), visa.documentId);
+    const draft = await hr.command(`${visa.base}/${visa.documentId}/renewals`, 2);
+    expect(draft.status, draft.text).toBe(201);
+    // The PRO's upload, held open: it locks the case, then puts the renewal on it.
+    const upload = await world.fixture.adminPool.connect();
+    try {
+      await upload.query('begin');
+      await upload.query('select id from pro_case where id = $1 for update', [row.id]);
+      const removal = takeOff(hr, row, itemId, 'Wrong paper');
+      await waitForLockWait(world.fixture.adminPool, removal);
+      await upload.query(
+        `insert into pro_case_item (tenant_id, owner_org_id, case_id, item_role,
+                                    person_document_id, added_by_user_id)
+         select tenant_id, owner_org_id, id, 'renewal', $2, initiated_by_user_id
+           from pro_case where id = $1`,
+        [row.id, draft.body.id],
+      );
+      await upload.query('commit');
+      expect((await removal).status).toBe(200);
+    } finally {
+      upload.release();
+    }
+
+    expect((await read(hr, row.id)).items.map((item) => item.role)).toEqual(['subject']);
   });
 
   it('takes the renewal of a removed paper off with it, and lets the paper back', async () => {

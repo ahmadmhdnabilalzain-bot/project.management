@@ -96,6 +96,10 @@ export function proCaseNotifications(database: ScopedDatabase) {
       en: 'A renewal case is complete',
       ar: 'اكتملت معاملة التجديد',
     }),
+    of('paper_removed', theWorkers, {
+      en: 'A paper was taken off a PRO case',
+      ar: 'أُزيلت وثيقة من معاملة المندوب',
+    }),
     of('renewal_ready', theSubmitters, {
       en: 'A renewed document waits to be submitted',
       ar: 'وثيقة مجددة بانتظار الاعتماد',

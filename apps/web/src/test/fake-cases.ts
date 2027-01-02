@@ -55,6 +55,7 @@ export const proCase = (changes: Partial<ProCaseDetailResponse> = {}): ProCaseDe
       actorUserId: paperId('0ca09'),
       actorName: 'Hana Resources',
       note: 'Before the site visit',
+      paper: null,
       createdAt: '2026-01-01T06:00:00.000Z',
     },
   ],

@@ -8,6 +8,7 @@ import { companyDocuments } from '../company-document.schema.js';
 import { personDocuments } from '../person.schema.js';
 import { notFound, proCaseStateInvalid } from '../staff-documents.errors.js';
 import { ProCaseLog } from './pro-case-log.js';
+import { ProCaseNotices } from './pro-case-notices.js';
 import { isLive } from './pro-case-rules.js';
 import { caseResponse, namedBy } from './pro-case.reads.js';
 import { proCaseItems, proCases } from './pro-case.schema.js';
@@ -25,6 +26,7 @@ export class ProCaseRemovalService {
   constructor(
     @Inject(ProCaseService) private readonly cases: ProCaseService,
     @Inject(ProCaseLog) private readonly log: ProCaseLog,
+    @Inject(ProCaseNotices) private readonly notices: ProCaseNotices,
   ) {}
 
   async removeIn(
@@ -58,8 +60,20 @@ export class ProCaseRemovalService {
       .where(eq(proCases.id, caseId))
       .returning();
     if (after === undefined) throw notFound();
-    await this.log.changed(tx, actor, after, 'paper_removed', reason);
+    const type = await this.typeOf(tx, item);
+    const lineId = await this.log.changed(tx, actor, after, 'paper_removed', reason, type);
+    await this.notices.tell(tx, actor, 'paper_removed', { caseId, lineId });
     return caseResponse(tx, after);
+  }
+
+  private async typeOf(tx: TenantTransaction, item: Item): Promise<string> {
+    const table = item.personDocumentId === null ? companyDocuments : personDocuments;
+    const [paper] = await tx
+      .select({ documentTypeId: table.documentTypeId })
+      .from(table)
+      .where(eq(table.id, item.personDocumentId ?? item.companyDocumentId ?? item.id));
+    if (paper === undefined) throw new Error('An item of a case names no paper.');
+    return paper.documentTypeId;
   }
 
   /** The items of the case that renew the paper of this one. */

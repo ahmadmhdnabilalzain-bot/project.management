@@ -16,6 +16,7 @@ CREATE TABLE "pro_case_event" (
 	"actor_user_id" uuid NOT NULL,
 	"to_status" text,
 	"note" text,
+	"document_type_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "pro_case_event_note_length" CHECK ("pro_case_event"."note" is null or char_length("pro_case_event"."note") <= 1000)
 );
@@ -68,6 +69,7 @@ ALTER TABLE "pro_case" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "organisation_member_roles" DROP CONSTRAINT "organisation_member_roles_role_key_valid";--> statement-breakpoint
 ALTER TABLE "project_member_roles" DROP CONSTRAINT "project_member_roles_not_company_role";--> statement-breakpoint
 ALTER TABLE "pro_case_event" ADD CONSTRAINT "pro_case_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pro_case_event" ADD CONSTRAINT "pro_case_event_type_fk" FOREIGN KEY ("tenant_id","document_type_id") REFERENCES "public"."document_type"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pro_case_event" ADD CONSTRAINT "pro_case_event_case_fk" FOREIGN KEY ("tenant_id","owner_org_id","case_id") REFERENCES "public"."pro_case"("tenant_id","owner_org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pro_case_item" ADD CONSTRAINT "pro_case_item_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pro_case_item" ADD CONSTRAINT "pro_case_item_case_fk" FOREIGN KEY ("tenant_id","owner_org_id","case_id") REFERENCES "public"."pro_case"("tenant_id","owner_org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint

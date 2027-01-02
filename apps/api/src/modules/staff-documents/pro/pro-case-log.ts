@@ -24,6 +24,7 @@ export class ProCaseLog {
     row: ProCaseRow,
     kind: string,
     note?: string,
+    documentTypeId?: string,
   ): Promise<string> {
     const id = randomUUID();
     await tx.insert(proCaseEvents).values({
@@ -35,6 +36,7 @@ export class ProCaseLog {
       actorUserId: actor.userId,
       toStatus: row.status,
       note: note ?? null,
+      documentTypeId: documentTypeId ?? null,
       // The clock of this statement, so the lines of one request keep their order.
       createdAt: this.audit.now(),
     });

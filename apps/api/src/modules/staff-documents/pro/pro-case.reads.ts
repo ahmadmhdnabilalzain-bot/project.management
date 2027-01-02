@@ -158,6 +158,21 @@ export async function caseDetail(
     .from(proCaseEvents)
     .where(eq(proCaseEvents.caseId, row.id))
     .orderBy(asc(proCaseEvents.createdAt), asc(proCaseEvents.id));
+  const typeIds = events.flatMap((event) => event.documentTypeId ?? []);
+  const papers = new Map(
+    typeIds.length === 0
+      ? []
+      : (
+          await tx
+            .select({
+              id: documentTypes.id,
+              nameEn: documentTypes.nameEn,
+              nameAr: documentTypes.nameAr,
+            })
+            .from(documentTypes)
+            .where(inArray(documentTypes.id, typeIds))
+        ).map(({ id, ...names }) => [id, names]),
+  );
   const actors = await userNames(
     tx,
     events.map((event) => event.actorUserId),
@@ -171,6 +186,7 @@ export async function caseDetail(
       actorUserId: event.actorUserId,
       actorName: actors.get(event.actorUserId) ?? '',
       note: event.note,
+      paper: papers.get(event.documentTypeId ?? '') ?? null,
       createdAt: event.createdAt.toISOString(),
     })),
   };

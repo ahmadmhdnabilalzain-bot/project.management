@@ -133,6 +133,17 @@ describe('who hears of a PRO case', () => {
     ).resolves.toEqual([]);
   });
 
+  it('tells the PRO that a paper was taken off a case, or the pool while nobody has it', async () => {
+    const ours = await company();
+
+    await expect(
+      deliver(ours, await proCase(ours, ours.otherPro), 'paper_removed', ours.officer),
+    ).resolves.toEqual([ours.otherPro]);
+    await expect(
+      deliver(ours, await proCase(ours, null), 'paper_removed', ours.officer),
+    ).resolves.toEqual(sorted(ours.pro, ours.otherPro));
+  });
+
   it('tells the people who can submit a renewal that one waits', async () => {
     const ours = await company();
 
