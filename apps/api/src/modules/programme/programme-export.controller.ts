@@ -9,7 +9,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { planResource } from '../progress/plan.resource.js';
 import { callerOf } from './programme.caller.js';
-import { constraintsNotKeptHeader } from './programme-export.headers.js';
+import { constraintsNotKeptHeader, notKeptHeader } from './programme-export.headers.js';
 import { buildFile, type ProgrammeFileFormat } from './programme.file.js';
 import { ProgrammeService } from './programme.service.js';
 
@@ -61,8 +61,9 @@ export class ProgrammeExportController {
       (tx) => this.service.forExport(tx, caller, projectId),
     );
     // Written after the transaction: a large programme must not hold it open.
-    const bytes = buildFile(format, programme, nodes);
+    const { bytes, notKept } = buildFile(format, programme, nodes);
     reply.header('content-type', CONTENT_TYPES[format]);
+    reply.headers(notKeptHeader(notKept));
     reply.headers(constraintsNotKeptHeader(format, programme));
     reply.header('content-disposition', `attachment; filename="programme.${format}"`);
     return Buffer.from(bytes);

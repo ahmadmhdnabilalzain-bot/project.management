@@ -32,6 +32,8 @@ export const programmeImport = pgTable(
     report: jsonb('report'),
     /** The file's ids of what was imported, and the dates it had then. Written by the server. */
     mapping: jsonb('mapping'),
+    /** SHA-256 of the file that was last applied or refused. */
+    fileHash: text('file_hash'),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     rowVersion: integer('row_version').notNull().default(1),

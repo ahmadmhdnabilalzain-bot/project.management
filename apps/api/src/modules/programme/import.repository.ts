@@ -1,6 +1,6 @@
 /** Storage of the programme imports. Every method runs inside the caller's scoped transaction. */
 import { and, eq } from 'drizzle-orm';
-import { attachments, programmeImport } from '../../platform/database/schema/index.js';
+import { attachments, programme, programmeImport } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 export const IMPORT_RECORD_TYPE = 'programme_import';
@@ -35,7 +35,7 @@ export class ProgrammeImportRepository {
   async change(
     tx: TenantTransaction,
     row: ProgrammeImportRow,
-    values: Pick<ProgrammeImportRow, 'status' | 'attachmentId' | 'report' | 'mapping'>,
+    values: Pick<ProgrammeImportRow, 'status' | 'attachmentId' | 'report' | 'mapping' | 'fileHash'>,
   ): Promise<ProgrammeImportRow> {
     const [changed] = await tx
       .update(programmeImport)
@@ -44,6 +44,22 @@ export class ProgrammeImportRepository {
       .returning();
     if (changed === undefined) throw new Error(`Import ${row.id} was not updated.`);
     return changed;
+  }
+
+  /** The import the programme's content came from, if any. */
+  async appliedImportId(tx: TenantTransaction, projectId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ id: programme.appliedImportId })
+      .from(programme)
+      .where(eq(programme.projectId, projectId));
+    return row?.id ?? null;
+  }
+
+  async markApplied(tx: TenantTransaction, projectId: string, importId: string): Promise<void> {
+    await tx
+      .update(programme)
+      .set({ appliedImportId: importId })
+      .where(eq(programme.projectId, projectId));
   }
 
   /** A file of this import, and only of this one. */

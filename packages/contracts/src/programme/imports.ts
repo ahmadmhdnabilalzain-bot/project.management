@@ -24,6 +24,11 @@ export const applyProgrammeImportSchema = z.strictObject({
   defaultWbsNodeId: z.uuid(),
   /** For an XER whose code page cannot be told (`FILE_ENCODING_UNKNOWN` in the report). */
   codePage: z.enum(PROGRAMME_CODE_PAGES).optional(),
+  /**
+   * Applies although activities that hold an Arabic name or a responsible company have no match by
+   * code in the file. Without it the report lists them and nothing changes.
+   */
+  discardUnmatched: z.boolean().optional(),
 });
 
 /** Places and codes only: nothing read from the file is repeated, but an id or an activity code. */

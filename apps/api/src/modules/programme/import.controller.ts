@@ -25,7 +25,7 @@ import { readProgrammeFile } from './import.files.js';
 import { ProgrammeImportService } from './import.service.js';
 import { callerOf, partyScope } from './programme.caller.js';
 import { runProgrammeCommand } from './programme.commands.js';
-import { constraintsNotKeptHeader } from './programme-export.headers.js';
+import { constraintsNotKeptHeader, notKeptHeader } from './programme-export.headers.js';
 import type { ProgrammeCaller } from './programme.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -120,8 +120,9 @@ export class ProgrammeImportController {
       }),
     );
     const original = await readProgrammeFile(this.storage, storageKey);
-    const bytes = ProgrammeImportService.writeBack(source, original);
+    const { bytes, notKept } = ProgrammeImportService.writeBack(source, original);
     reply.header('content-type', 'application/octet-stream');
+    reply.headers(notKeptHeader(notKept));
     reply.headers(constraintsNotKeptHeader(source.format, source.programme));
     reply.header('content-disposition', `attachment; filename="programme.${source.format}"`);
     return Buffer.from(bytes);

@@ -13,6 +13,7 @@ import {
   slotsOf,
 } from '@pm/contracts';
 import type { FileActivity, FileProgramme } from '@pm/schedule-files';
+import type { KeptActivity } from './import.kept.js';
 import type { ImportMapping } from './import.mapping.js';
 import type { Settings } from './programme.state.js';
 
@@ -49,6 +50,7 @@ export function fromFileProgramme(
   nodes: readonly ProjectNode[],
   defaultNodeId: string,
   newId: () => string,
+  kept: ReadonlyMap<string, KeptActivity> = new Map(),
 ): Imported {
   const faults: ProgrammeImportReport['faults'] = [];
   const warnings: ProgrammeImportReport['warnings'] = file.warnings.map(({ code, ref }) => ({
@@ -82,7 +84,9 @@ export function fromFileProgramme(
   const unmatched = new Set<string>();
   const activities = file.activities.flatMap((activity) => {
     keyed('activity', activity.key);
-    const id = newId();
+    // The same id for the same code: what points at the activity stays attached.
+    const before = kept.get(activity.code);
+    const id = before?.id ?? newId();
     activityIds.set(activity.key, id);
     const matched = nodeOf(activity);
     if (matched === undefined) unmatched.add(activity.wbsKey ?? '');
@@ -93,6 +97,8 @@ export function fromFileProgramme(
     const parsed = programmeActivityInputSchema.safeParse({
       ...activityOf(id, nodeId, calendarIds.get(activity.calendarKey), activity),
       ...slots,
+      nameAr: before?.nameAr ?? null,
+      responsibleOrgId: before?.responsibleOrgId ?? null,
     });
     if (!parsed.success) refuse('activity', activity.key, parsed.error.issues);
     return parsed.success ? [parsed.data] : [];
@@ -142,14 +148,12 @@ const activityOf = (
   wbsNodeId,
   code: activity.code,
   nameEn: activity.name,
-  nameAr: null,
   kind: activity.kind,
   durationDays: activity.durationDays,
   calendarId,
   actualStart: activity.actualStart,
   actualFinish: activity.actualFinish,
   remainingDays: activity.remainingDays,
-  responsibleOrgId: null,
 });
 
 /**

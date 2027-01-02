@@ -10,6 +10,7 @@ CREATE TABLE "programme_import" (
 	"attachment_id" uuid,
 	"report" jsonb,
 	"mapping" jsonb,
+	"file_hash" text,
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"row_version" integer DEFAULT 1 NOT NULL,
