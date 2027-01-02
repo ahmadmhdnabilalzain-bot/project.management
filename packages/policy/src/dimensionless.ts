@@ -6,6 +6,9 @@ import type { Permission } from './generated/catalogue.js';
  * (A4) conditions do not apply. Every other condition and limit does: scope, party role and
  * ceiling, organisation, confidentiality, separation of duties and explicit denies.
  *
+ * A resolver declares `'none'` for a record with neither, or `'no_discipline'` for one that has a
+ * location and no discipline by nature: then only A3 does not apply.
+ *
  * A resolver that declares one must also give `ownerOrgId` (for a record of the whole project, the
  * caller's organisation): without it every own-organisation role (site engineer, foreman, quantity
  * surveyor) is refused with `ORG_MISMATCH`.
@@ -17,20 +20,6 @@ export const TYPES_WITHOUT_DIMENSIONS = {
   weather_observation: {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
-  },
-  daily_site_report: {
-    permissions: [
-      'dsr:view',
-      'dsr:create',
-      'dsr:edit',
-      'dsr:submit',
-      'dsr:review',
-      'dsr:approve',
-      'attachment:view',
-      'attachment:add',
-    ],
-    reason:
-      'A report of the whole site covers every trade and area; a report of one place names it.',
   },
   project_position: {
     permissions: ['org_chart:view', 'position:create', 'position:edit', 'position:remove'],
@@ -83,6 +72,32 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['form_template:view'],
     reason: 'A form template is a company library document: it belongs to no trade and no area.',
   },
+  daily_site_report: {
+    permissions: [
+      'dsr:view',
+      'dsr:create',
+      'dsr:edit',
+      'dsr:submit',
+      'dsr:review',
+      'dsr:approve',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason:
+      'A report of the whole site covers every trade and area; a report of one place names it.',
+  },
+  form_submission: {
+    permissions: [
+      'form_submission:view',
+      'form_submission:create',
+      'form_submission:edit',
+      'form_submission:submit',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason:
+      'A filled-in form belongs to no trade. It has a place once one is chosen, and only its own company and the viewers named on it read it.',
+  },
   responsibility_row: {
     permissions: ['responsibility:view', 'responsibility:edit'],
     reason: 'The matrix is one table for the whole project, kept across every trade and area.',
@@ -134,21 +149,20 @@ export const TYPES_WITHOUT_DIMENSIONS = {
 
 export type DimensionlessType = keyof typeof TYPES_WITHOUT_DIMENSIONS;
 
-/** Which of the discipline (A3) and location (A4) conditions have nothing to judge on a record. */
-export interface AbsentDimensions {
+/** Which of the two conditions (A3 discipline, A4 location) do not apply to this record. */
+export interface WaivedDimensions {
   readonly discipline: boolean;
   readonly location: boolean;
 }
 
-export const NOTHING_ABSENT: AbsentDimensions = { discipline: false, location: false };
+export const NOTHING_WAIVED: WaivedDimensions = { discipline: false, location: false };
 
 /**
- * A resource declares what it lacks by nature: `'none'` both dimensions, `'no_discipline'` a record
- * of one place that covers every trade. It counts only when its type is on the list, the permission is one of that type's, and what
- * is declared absent has no value. Anything else, an unknown type included, is judged by the
- * conditions as usual.
+ * What a resource declares is honoured only when its type is on the list, the permission is one of
+ * that type's, and the record carries no value for what is waived. Anything else, an unknown type
+ * included, is judged by the conditions as usual.
  */
-export function absentDimensions(
+export function waivedDimensions(
   resource: {
     readonly dimensions?: 'none' | 'no_discipline';
     readonly resourceType?: string;
@@ -156,16 +170,14 @@ export function absentDimensions(
     readonly locationPath?: string;
   },
   permission: string,
-): AbsentDimensions {
+): WaivedDimensions {
   const { dimensions, resourceType, discipline, locationPath } = resource;
-  if (dimensions === undefined) return NOTHING_ABSENT;
+  if (dimensions === undefined || discipline !== undefined) return NOTHING_WAIVED;
+  if (dimensions === 'none' && locationPath !== undefined) return NOTHING_WAIVED;
   if (resourceType === undefined || !Object.hasOwn(TYPES_WITHOUT_DIMENSIONS, resourceType)) {
-    return NOTHING_ABSENT;
+    return NOTHING_WAIVED;
   }
   const declared = TYPES_WITHOUT_DIMENSIONS[resourceType as DimensionlessType];
-  if (!(declared.permissions as readonly string[]).includes(permission)) return NOTHING_ABSENT;
-  const noDiscipline = discipline === undefined;
-  const noLocation = locationPath === undefined;
-  if (dimensions === 'no_discipline') return { discipline: noDiscipline, location: false };
-  return noDiscipline && noLocation ? { discipline: true, location: true } : NOTHING_ABSENT;
+  if (!(declared.permissions as readonly string[]).includes(permission)) return NOTHING_WAIVED;
+  return { discipline: true, location: dimensions === 'none' };
 }

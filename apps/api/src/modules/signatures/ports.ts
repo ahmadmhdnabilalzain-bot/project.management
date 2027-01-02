@@ -7,6 +7,7 @@ import {
   type StepUpCheck,
   StepUpRequiredError,
 } from '../../platform/authz/step-up.js';
+import type { RecordClass } from './evidence-tables.js';
 import type { DomainError } from '../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
@@ -123,6 +124,8 @@ export interface DecisionToSign {
  */
 export interface SignableRecordPort {
   readonly recordType: string;
+  /** The class of the record's own table: its evidence is kept in tables of the same class. */
+  readonly recordClass: RecordClass;
   /**
    * The record as the caller's company sees it, or undefined when it is hidden from it. With
    * `forUpdate` the row is held until the transaction ends, so that two signatures of one record

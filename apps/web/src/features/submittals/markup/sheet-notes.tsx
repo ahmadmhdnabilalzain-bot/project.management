@@ -2,7 +2,7 @@
 import { MARKUP_UNIT, type MarkupColour } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { OnSheetForm } from './on-sheet-form';
-import { useMarkup } from './provider';
+import { useMarkHost } from './host';
 import { COLOUR } from './shapes';
 
 const percent = (value: number) => `${String((value / MARKUP_UNIT) * 100)}%`;
@@ -26,7 +26,7 @@ export function SheetNotes({
   readonly colour: MarkupColour;
   readonly isDrawing: boolean;
 }) {
-  const markup = useMarkup();
+  const markup = useMarkHost();
   const { t } = useTranslation('document-control');
   if (!markup) return null;
   const { writing } = markup.note;

@@ -29,6 +29,7 @@ describe('the list of record types without dimensions', () => {
       'dashboard',
       'drawing_options',
       'drawing_register',
+      'form_submission',
       'form_template',
       'meeting',
       'milestone',
@@ -61,6 +62,13 @@ describe('the list of record types without dimensions', () => {
       'dsr:submit',
       'dsr:review',
       'dsr:approve',
+      'attachment:add',
+    ],
+    // A company's own form; the place is judged wherever one is chosen.
+    form_submission: [
+      'form_submission:create',
+      'form_submission:edit',
+      'form_submission:submit',
       'attachment:add',
     ],
     meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
@@ -160,37 +168,32 @@ describe('a declared record type', () => {
   });
 });
 
-describe('a record that lacks one dimension by nature (a report of one place)', () => {
-  const report = (extra: Partial<ResourceContext> = {}): ResourceContext => {
+describe('a record that has a place and no discipline', () => {
+  const civil = principal([
+    assignment('site_engineer', { disciplines: ['civil'], locationPrefixes: ['/a'] }),
+  ]);
+  const placed = (extra: Partial<ResourceContext> = {}): ResourceContext => {
     const { discipline: _trade, ...record } = resource();
-    return { ...record, resourceType: 'daily_site_report', locationPath: '/site/b1', ...extra };
+    return {
+      ...record,
+      locationPath: '/a/1',
+      dimensions: 'no_discipline',
+      resourceType: 'form_submission',
+      ...extra,
+    };
   };
-  const limited = (more = {}) =>
-    principal([assignment('site_engineer', { disciplines: ['CIV'], ...more })]);
+  const edit = (p: Principal, r: ResourceContext) => run(p, r, 'form_submission:edit');
 
-  it('skips the discipline for a report of one place, and still checks the place', () => {
-    const here = report({ dimensions: 'no_discipline' });
-
-    expect(run(limited({ locationPrefixes: ['/site/b1'] }), here, 'dsr:edit').effect).toBe('allow');
-    expect(run(limited({ locationPrefixes: ['/site/b2'] }), here, 'dsr:edit')).toMatchObject({
-      reason: ReasonCode.LocationOutOfScope,
-    });
-    expect(run(limited(), report(), 'dsr:edit')).toMatchObject({
-      reason: ReasonCode.DisciplineMismatch,
-    });
+  it('skips the discipline and still judges the place', () => {
+    expect(edit(civil, placed()).effect).toBe('allow');
+    expect(edit(civil, placed({ locationPath: '/b' })).reason).toBe(ReasonCode.LocationOutOfScope);
+    const { locationPath: _area, ...unplaced } = placed();
+    expect(edit(civil, unplaced).reason).toBe(ReasonCode.LocationOutOfScope);
   });
 
-  it('is honoured only for a listed type and permission, and never over a value that is there', () => {
-    const who = limited({ locationPrefixes: ['/site/b1'] });
-    const unlisted = report({
-      dimensions: 'no_discipline',
-      resourceType: 'toString' as DimensionlessType,
-    });
-
-    expect(run(who, unlisted, 'dsr:edit').effect).toBe('deny');
-    expect(run(who, report({ dimensions: 'no_discipline' }), 'dsr:export').effect).toBe('deny');
-    expect(
-      run(who, report({ dimensions: 'no_discipline', discipline: 'MEP' }), 'dsr:edit').effect,
-    ).toBe('deny');
+  it('waives nothing for a record that names a discipline, or for a type not on the list', () => {
+    expect(edit(civil, placed({ discipline: 'mep' })).reason).toBe(ReasonCode.DisciplineMismatch);
+    const { resourceType: _type, ...unknown } = placed();
+    expect(edit(civil, unknown).reason).toBe(ReasonCode.DisciplineMismatch);
   });
 });
