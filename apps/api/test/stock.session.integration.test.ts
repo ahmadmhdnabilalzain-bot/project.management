@@ -469,6 +469,17 @@ describe('a received line', () => {
     expect((await balanceOf(delivery)).onHand).toBe(0);
   });
 
+  it('is quarantined by a rejection even when its inspection changed after the link', async () => {
+    const materialId = await material();
+    const delivery = await received(materialId);
+    const mir = await draftOf(materialId);
+    await ok(link(delivery, mir));
+    await act(storekeeper, mir, '', { material: materialOf(materialId, 5) }, 'PATCH');
+    await present(mir);
+    await decide(mir, 'rejected');
+    expect(line(await read(storekeeper, delivery.id)).state).toBe('quarantined');
+  });
+
   it('shows and takes an inspection only for who may see it', async () => {
     const materialId = await material();
     const delivery = await received(materialId);

@@ -164,7 +164,7 @@ export class LineInspectionService {
     if (line.inspectionId !== inspectionId || line.state !== 'awaiting_inspection') return;
     // The request may have been edited since it was linked: a draft's material can still change.
     const inspection = await this.deps.inspections.find(tx, projectId, inspectionId);
-    if (inspection !== null && isOf(inspection, row, line)) {
+    if (!decision.approved || (inspection !== null && isOf(inspection, row, line))) {
       await this.apply(tx, row, line, decision.approved, decision.actor);
     } else {
       await this.release(tx, row, line, decision.actor);
