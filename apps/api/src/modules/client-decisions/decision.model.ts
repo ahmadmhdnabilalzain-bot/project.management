@@ -29,4 +29,12 @@ export interface DecisionAccess {
   readonly mayView: (record: DecisionAttributes) => boolean;
   readonly mayCreate: (record: DecisionAttributes) => boolean;
   readonly mayEdit: (record: DecisionAttributes) => boolean;
+  readonly organisationId: string;
+  /** The rights of the company that asks, each on its own decision. */
+  readonly maySubmit: (record: DecisionAttributes) => boolean;
+  readonly mayWithdraw: (record: DecisionAttributes) => boolean;
+  /** A new decision in the place of an old one of the caller's company. */
+  readonly maySupersede: (record: DecisionAttributes) => boolean;
+  /** The right to answer. Whether the caller's company is the one asked is checked apart. */
+  readonly mayAnswer: (record: DecisionAttributes) => boolean;
 }

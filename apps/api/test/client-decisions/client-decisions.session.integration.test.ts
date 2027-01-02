@@ -97,7 +97,7 @@ describe('a draft decision request', () => {
       daysLate: 0,
       declaredSlipDays: 0,
       effectBasis: 'declared',
-      actions: ['edit'],
+      actions: ['edit', 'submit', 'withdraw'],
     });
   });
 
@@ -281,7 +281,7 @@ describe('a draft decision request', () => {
     const option = (await withOption(id)).options[0];
     await run(`update client_decisions set status = 'open' where id = $1`, [id]);
     const { rowVersion, actions } = await read('manager', id);
-    expect(actions).toEqual([]);
+    expect(actions).toEqual(['withdraw']);
 
     const attempts = [
       call('manager', 'PATCH', `${BASE}/${id}`, { body: { titleEn: 'New' }, version: rowVersion }),

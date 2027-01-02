@@ -1,5 +1,17 @@
 import type { ListDecisionsQuery } from '@pm/contracts';
-import { and, asc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  not,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   clientDecisionFiles,
@@ -15,8 +27,34 @@ import {
   wbsNodes,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { Decision } from './decision.model.js';
-import { DECISION_RECORD_TYPE } from './decision.schema.js';
+import type { Decision, DecisionAttributes } from './decision.model.js';
+import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+
+/** One parameter whatever the number of combinations, matched by a hashed sub-query. */
+function hasFactsOf(readable: readonly DecisionAttributes[]) {
+  const facts = readable.map((fact) => ({
+    o: fact.ownerOrgId,
+    c: fact.createdBy ?? '',
+    d: fact.disciplineCode ?? '',
+    p: fact.locationPath ?? '',
+  }));
+  return sql`(
+      ${clientDecisions.ownerOrgId}::text,
+      coalesce(${clientDecisions.createdBy}::text, ''),
+      coalesce(${clientDecisions.disciplineCode}, ''),
+      coalesce(${locationNodes.path}::text, '')
+    ) in (
+      select o, c, d, p
+        from jsonb_to_recordset(${JSON.stringify(facts)}::jsonb) as fact(o text, c text, d text, p text)
+    )`;
+}
+
+/**
+ * Undecided with at least one working day behind it: exactly the rows the register marks overdue.
+ * `before` is the latest working day up to today.
+ */
+const late = (before: string) =>
+  sql`(${clientDecisions.status} in ('open', 'returned') and ${clientDecisions.dueOn} < ${before}::date)`;
 
 export interface DecisionPosition {
   readonly dueOn: string;
@@ -57,6 +95,12 @@ export class DecisionRepository {
     return row ?? null;
   }
 
+  /** By id alone, for a caller bound to the project already: the engine and its hooks. */
+  async findById(tx: TenantTransaction, id: string): Promise<Decision | null> {
+    const [row] = await this.rows(tx).where(eq(clientDecisions.id, id));
+    return row ?? null;
+  }
+
   /** The first lock of every write, so that two of them never pass each other. */
   async lock(tx: TenantTransaction, id: string): Promise<void> {
     await tx
@@ -67,6 +111,24 @@ export class DecisionRepository {
   }
 
   /** By due date, the soonest first. */
+  /** The facts the reading rule looks at, once per combination that occurs in the project. */
+  async readingFacts(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<readonly DecisionAttributes[]> {
+    return tx
+      .selectDistinct({
+        ownerOrgId: clientDecisions.ownerOrgId,
+        createdBy: clientDecisions.createdBy,
+        disciplineCode: clientDecisions.disciplineCode,
+        locationPath: locationNodes.path,
+      })
+      .from(clientDecisions)
+      .leftJoin(locationNodes, eq(locationNodes.id, clientDecisions.locationNodeId))
+      .where(eq(clientDecisions.projectId, projectId));
+  }
+
+  /** `readable`, when given, keeps the rows whose facts are one of these combinations. */
   async page(
     tx: TenantTransaction,
     projectId: string,
@@ -74,6 +136,8 @@ export class DecisionRepository {
     callerOrgId: string,
     after: DecisionPosition | undefined,
     limit: number,
+    lateBefore: string,
+    readable?: readonly DecisionAttributes[],
   ): Promise<readonly Decision[]> {
     const when = <T>(value: T | undefined, condition: (value: T) => ReturnType<typeof eq>) =>
       value === undefined ? undefined : condition(value);
@@ -90,13 +154,12 @@ export class DecisionRepository {
           when(query.dueBefore, (day) => lte(clientDecisions.dueOn, day)),
           when(query.dueAfter, (day) => gte(clientDecisions.dueOn, day)),
           when(query.overdue, (flag) =>
-            flag === 'true'
-              ? isNotNull(clientDecisions.overdueSince)
-              : isNull(clientDecisions.overdueSince),
+            flag === 'true' ? late(lateBefore) : not(late(lateBefore)),
           ),
           when(query.criticalToHandover, (flag) =>
             eq(clientDecisions.criticalToHandover, flag === 'true'),
           ),
+          readable === undefined ? undefined : hasFactsOf(readable),
           query.mine === undefined ? undefined : eq(clientDecisions.addressedOrgId, callerOrgId),
           after === undefined
             ? undefined
@@ -129,6 +192,21 @@ export class DecisionRepository {
       .from(clientDecisionFiles)
       .where(eq(clientDecisionFiles.decisionId, decisionId))
       .orderBy(asc(clientDecisionFiles.createdAt), asc(clientDecisionFiles.id));
+  }
+
+  async lastSentAt(tx: TenantTransaction, decisionId: string): Promise<Date | null> {
+    const [row] = await tx
+      .select({ at: clientDecisionUpdates.at })
+      .from(clientDecisionUpdates)
+      .where(
+        and(
+          eq(clientDecisionUpdates.decisionId, decisionId),
+          inArray(clientDecisionUpdates.kind, [...SENDING_UPDATE_KINDS]),
+        ),
+      )
+      .orderBy(desc(clientDecisionUpdates.at))
+      .limit(1);
+    return row?.at ?? null;
   }
 
   async updates(tx: TenantTransaction, decisionId: string) {
@@ -172,6 +250,43 @@ export class DecisionRepository {
         ),
       )
       .orderBy(asc(participants.createdAt), asc(participants.id));
+  }
+
+  /** The companies that take part in the project as one of these party types. */
+  async companiesOfType(
+    tx: TenantTransaction,
+    projectId: string,
+    partyTypes: readonly string[],
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          inArray(participants.partyType, [...partyTypes]),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.organisationId);
+  }
+
+  async companiesWithoutLogin(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<ReadonlySet<string>> {
+    const rows = await tx
+      .selectDistinct({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.accessMode, 'record_only'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.organisationId));
   }
 
   /** Record-only and login subcontractors this company appointed on the project. */

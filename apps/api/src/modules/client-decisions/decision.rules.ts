@@ -27,6 +27,20 @@ export interface Draft {
   readonly dueReasonCode: string | null;
 }
 
+/**
+ * Once sent, the companies asked and affected hold grants on the decision. Naming others would
+ * leave the former ones reading it, so a new request is raised instead.
+ */
+export function assertSameCompanies(
+  sent: Pick<Decision, 'ref' | 'affectedOrgId' | 'addressedOrgId'>,
+  draft: Pick<Draft, 'affectedOrgId' | 'addressedOrgId'>,
+): void {
+  if (sent.ref === null) return;
+  if (sent.affectedOrgId !== draft.affectedOrgId || sent.addressedOrgId !== draft.addressedOrgId) {
+    throw invalidField('The companies of a sent decision stay. Withdraw it and raise a new one.');
+  }
+}
+
 export function assertDraft(draft: Draft): void {
   if (!draft.titleEn && !draft.titleAr) throw invalidField('Give the decision a title.');
   if (draft.sourceKind !== 'manual' && draft.sourceRefId === null) {

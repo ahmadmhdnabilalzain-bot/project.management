@@ -33,6 +33,7 @@ import { describePaymentClaims } from './payment-claims/payment-claim.describe-r
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { describeDecisions } from './client-decisions/decision.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
 import { describeDeviations } from './variations/deviation/deviation.describe.js';
@@ -111,6 +112,7 @@ export function notificationSources(
         [SECOND_FACTOR_RESET_RECORD, describeSecondFactorResets(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
+        ['client_decision', describeDecisions(database, logger)],
         ['ncr', describeNcrs(database, logger)],
         ['deviation', describeDeviations(database, logger)],
         ['variation', describeVariations(database, logger)],

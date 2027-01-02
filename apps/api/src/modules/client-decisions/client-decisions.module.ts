@@ -7,22 +7,40 @@ import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { NumberingModule, NumberingService } from '../../platform/numbering/index.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { DecisionAnswering } from './decision-answering.service.js';
+import { DecisionLifecycleController } from './decision-lifecycle.controller.js';
+import { DecisionLifecycle } from './decision-lifecycle.service.js';
+import { DecisionSteps } from './decision-steps.js';
 import { DecisionPartsService } from './decision-parts.service.js';
+import { buildDecisionWorkflow, decisionRegistration } from './decision.registration.js';
+import { DecisionWorkflow } from './decision.workflow.js';
 import { decisionFiles } from './decision.attachments.js';
 import { DecisionCommands } from './decision.commands.js';
-import { DECISION_CLOCK, DecisionController } from './decision.controller.js';
+import { DecisionController } from './decision.controller.js';
+import { DECISION_CLOCK } from './decision.http.js';
 import { DecisionRepository } from './decision.repository.js';
 import { DecisionService } from './decision.service.js';
+import {
+  type ApprovalSignatures,
+  DECISION_APPROVAL_SIGNATURES,
+  UNSIGNED_APPROVALS_REFUSED,
+} from './decision.signing.js';
 
 /**
- * The decisions asked of the client (design `client-decisions-and-owner-brief.md`). So far: the
- * drafts, their options, links and files.
+ * The decisions asked of the client (design `client-decisions-and-owner-brief.md`): drafts with
+ * their options, links and files, and their way to an answer through the approval engine.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule],
-  controllers: [DecisionController],
+  imports: [AttachmentsModule, IdempotencyModule, NumberingModule, WorkflowModule],
+  controllers: [DecisionController, DecisionLifecycleController],
   providers: [
     { provide: DECISION_CLOCK, useValue: systemClock },
     { provide: DecisionRepository, useFactory: () => new DecisionRepository() },
@@ -59,9 +77,65 @@ import { DecisionService } from './decision.service.js';
     },
     {
       provide: DecisionPartsService,
-      inject: [DecisionService, DecisionRepository],
-      useFactory: (decisions: DecisionService, repository: DecisionRepository) =>
-        new DecisionPartsService(decisions, repository),
+      inject: [DecisionService, DecisionRepository, DECISION_CLOCK],
+      useFactory: (decisions: DecisionService, repository: DecisionRepository, clock: Clock) =>
+        new DecisionPartsService(decisions, repository, clock),
+    },
+    {
+      provide: DecisionSteps,
+      inject: [DecisionService, DecisionRepository, DECISION_CLOCK, PinoLogger],
+      useFactory: (
+        decisions: DecisionService,
+        repository: DecisionRepository,
+        clock: Clock,
+        logger: PinoLogger,
+      ) => new DecisionSteps({ decisions, repository, clock, logger }),
+    },
+    {
+      provide: DecisionAnswering,
+      inject: [DecisionSteps, DecisionService, WorkflowEngineService],
+      useFactory: (
+        steps: DecisionSteps,
+        decisions: DecisionService,
+        engine: WorkflowEngineService,
+      ) => new DecisionAnswering({ steps, decisions, engine }),
+    },
+    {
+      provide: DecisionLifecycle,
+      inject: [
+        DecisionSteps,
+        DecisionService,
+        DecisionRepository,
+        WorkflowEngineService,
+        RecordGrantService,
+        NumberingService,
+        DECISION_CLOCK,
+      ],
+      useFactory: (
+        steps: DecisionSteps,
+        decisions: DecisionService,
+        repository: DecisionRepository,
+        engine: WorkflowEngineService,
+        grants: RecordGrantService,
+        numbering: NumberingService,
+        clock: Clock,
+      ) =>
+        new DecisionLifecycle({
+          steps,
+          decisions,
+          repository,
+          engine,
+          grants,
+          numbering,
+          clock,
+        }),
+    },
+    { provide: DECISION_APPROVAL_SIGNATURES, useValue: UNSIGNED_APPROVALS_REFUSED },
+    {
+      provide: DecisionWorkflow,
+      inject: [AuditWriter, DECISION_CLOCK, DECISION_APPROVAL_SIGNATURES],
+      useFactory: (audit: AuditWriter, clock: Clock, signatures: ApprovalSignatures) =>
+        buildDecisionWorkflow(audit, clock, signatures),
     },
     {
       provide: DecisionCommands,
@@ -75,9 +149,12 @@ export class ClientDecisionsModule implements OnModuleInit {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(DecisionWorkflow) private readonly workflow: DecisionWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(decisionFiles(this.database));
+    this.workflows.register(decisionRegistration(this.workflow));
   }
 }

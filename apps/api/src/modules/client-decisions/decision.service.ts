@@ -11,7 +11,11 @@ import {
 import type { Principal } from '@pm/policy';
 import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
-import type { WorkingCalendar } from '../../platform/calendar/working-calendar.js';
+import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import {
+  type WorkingCalendar,
+  workingDayOnOrBefore,
+} from '../../platform/calendar/working-calendar.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { Database } from '../../platform/database/database.js';
 import { clientDecisions, clientDecisionUpdates } from '../../platform/database/schema/index.js';
@@ -19,7 +23,14 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import type { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { invalidField, notAllowed, notFound, notOpen } from './decision.errors.js';
-import { assertDraft, columnsOf, type Draft, keptOr, snapshot } from './decision.rules.js';
+import {
+  assertDraft,
+  assertSameCompanies,
+  columnsOf,
+  type Draft,
+  keptOr,
+  snapshot,
+} from './decision.rules.js';
 import type { Decision, DecisionAccess, DecisionCaller } from './decision.model.js';
 import {
   assertCompanies,
@@ -31,7 +42,6 @@ import type { DecisionPosition, DecisionRepository } from './decision.repository
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
-const BATCH = 200;
 
 export interface DecisionTarget {
   readonly caller: DecisionCaller;
@@ -48,6 +58,8 @@ export interface DecisionWithParts {
   readonly options: Awaited<ReturnType<DecisionRepository['options']>>;
   readonly links: Awaited<ReturnType<DecisionRepository['links']>>;
   readonly files: Awaited<ReturnType<DecisionRepository['files']>>;
+  /** When it last went out, if it ever did. */
+  readonly sentAt: Date | null;
   /** What lateness is counted with. */
   readonly calendar: WorkingCalendar;
 }
@@ -156,7 +168,7 @@ export class DecisionService {
     await this.record(tx, caller, 'client_decision.created', null, created);
     logger.info({ projectId, decisionId: id }, 'Decision draft created');
     const calendar = await this.dependencies.calendar(tx);
-    return { decision: created, options: [], links: [], files: [], calendar };
+    return { decision: created, options: [], links: [], files: [], sentAt: null, calendar };
   }
 
   async get(target: DecisionTarget): Promise<DecisionWithParts> {
@@ -186,23 +198,28 @@ export class DecisionService {
     const { repository } = this.dependencies;
     const { limit, ...filters } = query;
     return this.inScope(caller, projectId, async (tx) => {
-      const fill = async (
-        held: readonly Decision[],
-        after: DecisionPosition | undefined,
-      ): Promise<readonly Decision[]> => {
-        const page = await repository.page(tx, projectId, filters, caller.orgId, after, BATCH);
-        const visible = [...held, ...page.filter((row) => access.mayView(row))];
-        const end = page.at(-1);
-        if (end === undefined || visible.length > limit || page.length < BATCH) return visible;
-        return fill(visible, { dueOn: end.dueOn, id: end.id });
-      };
-      const visible = await fill([], from);
-      const items = visible.slice(0, limit);
-      const last = items.at(-1);
+      const facts = await repository.readingFacts(tx, projectId);
+      const readable = facts.filter((fact) => access.mayView(fact));
+      const calendar = await this.dependencies.calendar(tx);
+      const today = dubaiDateOf(this.dependencies.clock.now());
+      const found = await repository.page(
+        tx,
+        projectId,
+        filters,
+        caller.orgId,
+        from,
+        limit + 1,
+        workingDayOnOrBefore(calendar, today),
+        readable.length === facts.length ? undefined : readable,
+      );
+      const shown = found.slice(0, limit);
+      // Asked again of each row: one written between the two reads is not shown unasked.
+      const items = shown.filter((row) => access.mayView(row));
+      const last = shown.at(-1);
       return {
         items,
-        next: visible.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
-        calendar: await this.dependencies.calendar(tx),
+        next: found.length > limit && last ? { dueOn: last.dueOn, id: last.id } : null,
+        calendar,
       };
     });
   }
@@ -229,6 +246,7 @@ export class DecisionService {
         dueReasonCode: keptOr(input.dueReasonCode, before.dueReasonCode),
       };
       assertDraft(draft);
+      assertSameCompanies(before, draft);
       if (input.sourceKind !== undefined || input.sourceRefId !== undefined) {
         if (draft.sourceRefId !== null) {
           await assertReadable(tx, principal, projectId, draft.sourceKind, draft.sourceRefId);
@@ -316,17 +334,18 @@ export class DecisionService {
     );
   }
 
-  private async withParts(tx: TenantTransaction, decision: Decision): Promise<DecisionWithParts> {
+  async withParts(tx: TenantTransaction, decision: Decision): Promise<DecisionWithParts> {
     const { repository } = this.dependencies;
     // In turn: a transaction has one connection.
     const options = await repository.options(tx, decision.id);
     const links = await repository.links(tx, decision.id);
     const files = await repository.files(tx, decision.id);
+    const sentAt = await repository.lastSentAt(tx, decision.id);
     const calendar = await this.dependencies.calendar(tx);
-    return { decision, options, links, files, calendar };
+    return { decision, options, links, files, sentAt, calendar };
   }
 
-  private async visible(
+  async visible(
     tx: TenantTransaction,
     projectId: string,
     access: DecisionAccess,
@@ -349,12 +368,13 @@ export class DecisionService {
       .where(eq(clientDecisions.id, id));
   }
 
-  private async record(
+  async record(
     tx: TenantTransaction,
     caller: DecisionCaller,
     action: string,
     before: Decision | null,
     after: Decision,
+    reason?: string,
   ): Promise<void> {
     await this.dependencies.audit.record(tx, {
       actorType: 'user',
@@ -363,7 +383,7 @@ export class DecisionService {
       recordType: DECISION_RECORD_TYPE,
       recordId: after.id,
       ...(before === null ? {} : { before: snapshot(before) }),
-      after: snapshot(after),
+      after: { ...snapshot(after), ...(reason === undefined ? {} : { reason }) },
     });
   }
 }

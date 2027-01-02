@@ -1,9 +1,8 @@
 # Client decisions
 
 `client-decisions` holds the log of what the client has to decide, with a date (design
-`docs/design/client-decisions-and-owner-brief.md`, slice M17-1a). So far: drafts,
-their options, links and files. Sending, deciding and overdue marks come with
-M17-2a.
+`docs/design/client-decisions-and-owner-brief.md`, slices M17-1a and M17-2a): drafts with
+their options, links and files, and their way to an answer through the approval engine.
 
 - A decision is a GRT record: the company that asks holds it, and nobody else
   sees a draft. Row security decides that; `decision.access.ts` adds the role.
@@ -11,10 +10,34 @@ M17-2a.
   with prices gets no role.
 - A record is linked, or named as the source, only by a person who may view it,
   by the rule of the module that owns it (`decision.references.ts`).
-- The due date is typed with a reason. Deriving it from the programme is M17-2a.
+- The due date is typed with a reason. It is not yet derived from the programme.
 
-| Symptom | Where to look |
-| --- | --- |
-| `404` for a colleague of another company | Expected: they hold no grant on it. |
-| `422 DECISION_NOT_OPEN` | The decision is no longer a draft or returned. |
-| `422 REFERENCE_INVALID` on a link | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+## From a draft to an answer
+
+| Step                                       | Who                   | File                            |
+| ------------------------------------------ | --------------------- | ------------------------------- |
+| Send, send again, withdraw, replace        | The company that asks | `decision-lifecycle.service.ts` |
+| Answer, ask for other options              | The company asked     | `decision-answering.service.ts` |
+| Who may answer, and what the answer writes | The engine            | `decision.workflow.ts`          |
+
+- The approval chain is `02.client_decision`, one step (`decision-chain.ts`).
+- An approval needs a signature (`decision.signing.ts`). Signing a decision is not built, so an
+  installation refuses every approval with `SIGNATURE_REQUIRED`; a return for other options goes
+  through. Nothing reaches `decided` until the general way of signing fills that port.
+- Who reads a sent decision is `decision.readers.ts` (design §2.9). A company without a sign-in
+  gets no grant, and a developer or consultant that joins later is not yet backfilled.
+- The engine's own decision route cannot name an option, so an approval through it
+  is refused with `DECISION_ANSWER_REQUIRED`.
+- "Overdue" is not a state and not a stored mark: it is read from the due date.
+- Not built: the overdue blocker, reminders, and the pause for a question back.
+- The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
+  the job that will raise the blocker, and nothing writes it yet.
+
+| Symptom                                  | Where to look                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
+| `422 SIGNATURE_REQUIRED` on an answer    | Expected until a decision can be signed.                                                                       |
+| `422 DECISION_NOT_OPEN`                  | The decision is not in a state that allows this step.                                                          |
+| `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
+| `409` on a step                          | The row version is old: read the decision again.                                                               |
+| `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |

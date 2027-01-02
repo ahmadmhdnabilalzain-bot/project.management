@@ -61,15 +61,20 @@ const BLANK_SHEET = await PDFDocument.create().then((document) => {
   return document.save();
 });
 let app: StartedAuthApp;
-const users = new Map<Person, string>();
-const browsers = new Map<Person, Browser>();
+const users = new Map<string, string>();
+const browsers = new Map<string, Browser>();
 
 export const run = (text: string, values: unknown[]) =>
   fixture.postgres.adminPool.query(text, values);
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
-async function seat(name: Person): Promise<void> {
-  const person: { org: string; role: string; disciplines?: readonly string[] } = PEOPLE[name];
+interface Seat {
+  readonly org: string;
+  readonly role: string;
+  readonly disciplines?: readonly string[];
+}
+
+async function seat(name: string, person: Seat): Promise<void> {
   const { org, role } = person;
   const conditions = { disciplines: person.disciplines ?? 'all', locations: 'all' };
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
@@ -106,8 +111,14 @@ async function seat(name: Person): Promise<void> {
 }
 
 /** Seats a person on the project and signs them in. */
-export async function join(name: Person): Promise<void> {
-  await seat(name);
+export const join = (name: Person): Promise<void> => signedIn(name, PEOPLE[name]);
+
+/** One more person with a session, for a story that needs a company the cast does not have. */
+export const joinAs = (name: string, org: string, role: string): Promise<void> =>
+  signedIn(name, { org, role });
+
+async function signedIn(name: string, person: Seat): Promise<void> {
+  await seat(name, person);
   const browser = new Browser(app);
   await browser.signIn(name);
   browsers.set(name, browser);
@@ -177,7 +188,7 @@ export interface Sent {
 }
 
 export function call(
-  who: Person,
+  who: Person | (string & {}),
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   options: Sent = {},
@@ -197,6 +208,13 @@ export function call(
     undefined,
     options.body,
   );
+}
+
+/** A read outside the project: the routes of the person themself. */
+export function ownGet(who: Person | (string & {}), url: string) {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  return browser.request('GET', url);
 }
 
 export async function read(who: Person, id: string): Promise<SubmittalDetail> {

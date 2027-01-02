@@ -115,12 +115,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'client_decisions.decision_note_lang': { notFreeText: 'CHECK list' },
   'client_decisions.ref': { notFreeText: 'issued by NumberingService' },
   'client_decisions.discipline_code': { notFreeText: 'a discipline code of capitals and digits' },
-  'client_decisions.decision_note': {
-    notFreeText: 'nothing writes it before the reply of M17-2a, which guards it',
-  },
-  'client_decisions.addressed_role': {
-    notFreeText: 'nothing writes it before M17-2a, from a fixed list',
-  },
+  'client_decisions.decision_note': { guardedBy: 'answerDecisionRequestSchema.note' },
+  'client_decisions.addressed_role': { notFreeText: 'nothing writes it' },
   'client_decision_options.label_en': { guardedBy: 'createDecisionOptionRequestSchema.labelEn' },
   'client_decision_options.label_ar': { guardedBy: 'createDecisionOptionRequestSchema.labelAr' },
   'client_decision_options.description': {

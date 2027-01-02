@@ -5,6 +5,13 @@ export const CLIENT_DECISION_PROBLEM_CODES = {
   decisionLinkKindInvalid: 'DECISION_LINK_KIND_INVALID',
   decisionDueReasonRequired: 'DECISION_DUE_REASON_REQUIRED',
   decisionAttachmentRoleNotAllowed: 'DECISION_ATTACHMENT_ROLE_NOT_ALLOWED',
+  decisionIncomplete: 'DECISION_INCOMPLETE',
+  decisionAddresseeNotOwnerSide: 'DECISION_ADDRESSEE_NOT_OWNER_SIDE',
+  decisionOptionsRequired: 'DECISION_OPTIONS_REQUIRED',
+  decisionFileNotReady: 'DECISION_FILE_NOT_READY',
+  decisionNoAnswerer: 'DECISION_NO_ANSWERER',
+  decisionAnswerRequired: 'DECISION_ANSWER_REQUIRED',
+  decisionAlreadySuperseded: 'DECISION_ALREADY_SUPERSEDED',
 } as const;
 
 export type ClientDecisionProblemCode =
