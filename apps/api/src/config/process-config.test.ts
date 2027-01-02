@@ -73,7 +73,7 @@ describe('the client folder in the relay and the worker', () => {
     ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
     ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
   ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
-    expect(load().moduleSwitches.disabled).toEqual(['attendance']);
+    expect(load().moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
   });
 });
 
@@ -244,7 +244,7 @@ describe('the renderer of the document jobs in production', () => {
   });
 
   it('is not required when document control is off', () => {
-    const off = { ...without, MODULES_DISABLED: 'quality,document-control' };
+    const off = { ...without, MODULES_DISABLED: 'quality,document-control,tendering' };
 
     expect(loadWorkerConfig(off, { withRelay: false }).renderer).toBeNull();
   });
@@ -408,6 +408,20 @@ describe('the abandoned-upload sweeper', () => {
     expect(
       problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
     ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+});
+
+describe('the reading of scans by the worker', () => {
+  const program = (env: Record<string, string>) =>
+    loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }).tesseractPath;
+
+  it('is on only where the installation asks for it', () => {
+    expect(program({})).toBeNull();
+    expect(program({ DOCUMENT_OCR_ENABLED: 'true' })).toBe('/usr/bin/tesseract');
+  });
+
+  it('refuses a program that is not named by its full path', () => {
+    expect(() => program({ DOCUMENT_OCR_ENABLED: 'true', TESSERACT_PATH: 'tesseract' })).toThrow();
   });
 });
 
