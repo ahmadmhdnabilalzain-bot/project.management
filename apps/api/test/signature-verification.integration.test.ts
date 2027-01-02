@@ -199,7 +199,7 @@ describe('verifying a stored signature', () => {
 
   it('notices a changed link earlier in the chain, and a replacement', async () => {
     const broken = await verify(signature.id, {
-      change: (stored) => ({ ...stored, earlierEnvelopes: [] }),
+      change: (stored) => ({ ...stored, earlierEnvelopes: [], earlierSigners: [] }),
     });
     expect(broken.verdict).toBe('invalid');
     const replaced = await verify(signature.id, {

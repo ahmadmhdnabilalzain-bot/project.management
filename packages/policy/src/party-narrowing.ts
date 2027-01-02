@@ -79,7 +79,11 @@ const only = (resources: string[], viewOnly: string[] = []): PartyTypeRule => ({
 const STAGE_ADMIN = 'project_stage:admin';
 const NOC_WRITES = ['noc:create', 'noc:edit', 'noc:submit'] as const;
 /** The owner's tenders are run by the lead consultant alone (tender design 4.2). */
-const TENDER_WRITES = ['tender_package:create', 'tender_package:edit'] as const;
+const TENDER_WRITES = [
+  'tender_package:create',
+  'tender_package:edit',
+  'tender_package:issue',
+] as const;
 /** The list spec 01 3.7 gives the manpower agency, testing lab and hotel operator. */
 const RECORD_SHARING = only(
   ['document', 'correspondence', 'ball_in_court', 'report'],

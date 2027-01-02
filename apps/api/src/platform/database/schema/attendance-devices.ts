@@ -118,6 +118,8 @@ export const attendanceDevices = pgTable(
     credentialClass: text('credential_class').notNull().default('vendor_hmac'),
     /** Highest `device_seq` accepted so far, for gap detection. Moved only under the device row lock. */
     lastSeq: bigint('last_seq', { mode: 'number' }).notNull().default(0),
+    /** When the server last accepted a signed batch from it. Null until the first one. */
+    lastReceivedAt: timestamp('last_received_at', { withTimezone: true }),
     /** True only for demo devices the simulator drives. */
     isSimulated: boolean('is_simulated').notNull().default(false),
     /** Display name, for example "Gate 2 turnstile". Plain text, 1 to 80 characters. */

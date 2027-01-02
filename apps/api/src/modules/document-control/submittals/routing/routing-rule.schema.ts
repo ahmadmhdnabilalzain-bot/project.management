@@ -1,4 +1,4 @@
-/** Which consultant reviews a discipline on a project (design 02 §2.13.3, class TEN). */
+/** Which consultant reviews a discipline on a project (design 02 §2.13.3, class WSH). */
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -15,6 +15,7 @@ import { actorColumns, tenantIdColumn } from '../../../../platform/database/sche
 import { currentProjectId } from '../../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../../platform/database/schema/current-tenant.js';
 import { participants } from '../../../../platform/database/schema/participants.js';
+import { grtWritePolicies } from '../../../../platform/grants/grt-table.js';
 
 export const reviewRoutingRules = pgTable(
   'review_routing_rules',
@@ -49,6 +50,8 @@ export const reviewRoutingRules = pgTable(
         using: scope,
         withCheck: scope,
       }),
+      // A suspended company keeps reading the rules and writes none, whatever the routes do.
+      ...grtWritePolicies(),
     ];
   },
 ).enableRLS();
