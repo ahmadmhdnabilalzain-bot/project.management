@@ -147,3 +147,40 @@ export const drawingResource: ResourceResolver = async (request) => {
     };
   });
 };
+
+/**
+ * A drawing somebody else may own, as the place where the caller's company writes its own notes:
+ * the drawing's discipline and location, the caller's company. Which revision the company holds is
+ * row security.
+ */
+export async function noteContext(
+  tx: TenantTransaction,
+  principal: { tenantId: string; orgId: string },
+  projectId: string,
+  drawing: {
+    id: string;
+    disciplineCode: string;
+    locationNodeId: string | null;
+  },
+): Promise<ResourceContext> {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    id: drawing.id,
+    ownerOrgId: principal.orgId,
+    ...(await drawingDimensions(tx, projectId, drawing)),
+  };
+}
+
+export const noteResource: ResourceResolver = async (request) => {
+  const at = target(request);
+  const drawingId = idParamSchema.safeParse(at?.drawingId);
+  const revisionId = idParamSchema.safeParse(at?.revisionId);
+  if (at === null || !drawingId.success || !revisionId.success) return undefined;
+  return inScope(at.principal, at.projectId, async (tx) => {
+    // A company that does not hold the revision gets a 404, whatever its person may do.
+    const [found] = await repository.selectRevisionWithDrawing(tx, revisionId.data);
+    if (found?.drawing.id !== drawingId.data) return undefined;
+    return noteContext(tx, at.principal, at.projectId, found.drawing);
+  });
+};
