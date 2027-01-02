@@ -109,3 +109,23 @@ describe('a party of the contract that is not on its money', () => {
     place.role = 'contractor';
   });
 });
+
+describe('an amount that cannot be stored', () => {
+  it('is reported by the code alone, never with the parameters of the statement', async () => {
+    const { service } = serviceWith();
+    const driverError = Object.assign(new Error('Failed query … params: 987654321377'), {
+      code: '23514',
+    });
+    const failing = {
+      ...BOND,
+      find: () => Promise.resolve(row),
+      readValue: () => Promise.resolve(undefined),
+      insertValue: () => Promise.reject(driverError),
+    } as unknown as typeof BOND;
+    const storing = new SecurityService(failing, (service as unknown as { deps: never }).deps);
+
+    const refused = storing.writeValue(tx, caller, row.id, {} as never, undefined);
+
+    await expect(refused).rejects.toThrow(/^The amounts could not be stored \(23514\)\.$/u);
+  });
+});

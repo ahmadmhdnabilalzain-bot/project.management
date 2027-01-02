@@ -74,8 +74,9 @@ export interface ExpiryDependencies {
 }
 
 /**
- * An active party of the contract to act as: row security shows a bond to nobody else, and the
- * parties of a contract are site information that the project's own scope reads.
+ * An active party of the contract with a login to act as: row security shows a bond to nobody else,
+ * not to a company that is on record only. The parties of a contract are site information that the
+ * project's own scope reads.
  */
 function actingParty(deps: ExpiryDependencies, security: ExpiringSecurity) {
   const scope = { tenantId: security.tenant_id, projectId: security.project_id };
@@ -92,6 +93,7 @@ function actingParty(deps: ExpiryDependencies, security: ExpiringSecurity) {
             parties.map((party) => party.participantId),
           ),
           eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
           isNull(participants.deletedAt),
         ),
       )
@@ -126,8 +128,15 @@ async function warn(
     // Read without a lock: an acting party off the money side may not lock, and the unique key
     // below is what keeps a warning single.
     const stored = await type.find(tx, security.id);
+    if (stored === undefined) {
+      deps.logger.warn(
+        { securityId: security.id, contractId: security.contract_id },
+        'The party acting for the contract cannot see a record that is due a warning',
+      );
+      return false;
+    }
     // Ended or extended since it was listed: the next run judges the new date.
-    if (stored?.status !== 'active' || stored.expiresOn !== security.expires_on) return false;
+    if (stored.status !== 'active' || stored.expiresOn !== security.expires_on) return false;
     const [notice] = await tx
       .insert(expiryNotice)
       .values({

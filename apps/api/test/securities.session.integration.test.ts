@@ -471,3 +471,55 @@ describe('the amounts', () => {
     }
   });
 });
+
+describe('a contract with a company that has no login', () => {
+  it('still warns of an expiry, acting as a party that can see the record', async () => {
+    const bond = await record<BondDetail>(who.contractorFinance, BONDS, bondBody(contractId, 20));
+    // A subcontractor on record, whose id sorts before every other party's.
+    const organisationId = randomUUID();
+    const participantId = '00000000-0000-4000-8000-000000000001';
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'No login', array['domestic_subcontractor'])`,
+      [organisationId, TENANT],
+    );
+    await run(
+      `insert into participants
+         (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, $4, 'domestic_subcontractor', 'record_only', 'active')`,
+      [participantId, TENANT, PROJECT, organisationId],
+    );
+    // A trigger takes a party only under the scope of the project.
+    const admin = await fixture.adminPool.connect();
+    try {
+      await admin.query('begin');
+      await admin.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+        [TENANT, PROJECT],
+      );
+      await admin.query(
+        `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
+         values ($1, $2, $3, $4, 'administrator')`,
+        [TENANT, PROJECT, contractId, participantId],
+      );
+      await admin.query('commit');
+    } finally {
+      admin.release();
+    }
+    const listing = listExpiringAs(fixture.timerPool);
+    const only: typeof listing = async (...args) =>
+      (await listing(...args)).filter((security) => security.id === bond.id);
+
+    // A page of one would end at the first record the filter drops.
+    const logger = recordingLogger();
+    const summary = await expiryRun({
+      logger,
+      database,
+      outbox: new Outbox(),
+      clock: { now: () => new Date() },
+      listExpiring: only,
+    })({ signal: new AbortController().signal, state: {} as never });
+
+    expect([summary['examined'], summary['sent'], summary['failed']]).toEqual([1, 1, 0]);
+  });
+});
