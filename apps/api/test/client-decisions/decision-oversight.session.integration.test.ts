@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
   fixture,
-  join,
+  joinAs,
   run,
   startStoryWith,
   stopStory,
@@ -54,7 +54,7 @@ let appointed: string;
 beforeAll(async () => {
   await startStoryWith(withSignedApprovals);
   for (const { name, partyType, role } of OVERSEERS) {
-    await join(name, await company(partyType), role);
+    await joinAs(name, await company(partyType), role);
   }
   appointed = await company('domestic_subcontractor');
   await appoint(fixture.postgres.adminPool, IDS.contractor, appointed);
