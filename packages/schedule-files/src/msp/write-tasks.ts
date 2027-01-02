@@ -4,7 +4,14 @@ import { FILE_LIMITS } from '../limits.js';
 import type { FileActivity, FileLink, FileProgramme, FileWarning } from '../model.js';
 import { highestId } from '../values.js';
 import { attach, newNode, type Outline, type TaskNode } from './outline.js';
-import { constraintOf, dateTime, duration, TASK_ORDER } from './write-format.js';
+import {
+  constraintOf,
+  dateTime,
+  duration,
+  ELAPSED_FORMATS,
+  TASK_ORDER,
+  WORKING_DAYS,
+} from './write-format.js';
 import type { CalculatedDates } from './write.js';
 import { all, type Change, escape, raw, setChild, spans, splices } from './xml.js';
 
@@ -133,11 +140,17 @@ function writeFields(
   };
   if (changed('name')) put(node, 'Name', escape(activity.name));
   if (changed('kind')) put(node, 'Milestone', activity.kind === 'task' ? '0' : '1');
-  if (changed('durationDays', 'kind')) {
+  // One format covers both durations: a changed elapsed task gets both anew, in working days.
+  const converted =
+    old !== undefined &&
+    changed('durationDays', 'remainingDays') &&
+    ELAPSED_FORMATS.has(raw(node.xml, spans(node.xml), 'DurationFormat'));
+  if (converted) put(node, 'DurationFormat', WORKING_DAYS);
+  if (converted || changed('durationDays', 'kind')) {
     put(node, 'Duration', duration(activity.durationDays, minutesPerDay));
   }
   if (changed('calendarKey')) put(node, 'CalendarUID', idOf(calendars, activity.calendarKey));
-  if (changed('remainingDays') && activity.remainingDays !== null) {
+  if ((converted || changed('remainingDays')) && activity.remainingDays !== null) {
     put(node, 'RemainingDuration', duration(activity.remainingDays, minutesPerDay));
   }
   // A new task states only the actuals it has.

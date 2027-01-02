@@ -7,6 +7,7 @@ import {
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
+  HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -25,6 +26,13 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
+  [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired]: 'As-Built Drawing Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
+  [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
+  [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',
@@ -115,6 +123,12 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
+  [PROBLEM_CODES.assistantNotEnabled]: 'Assistant not switched on',
+  [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',
+  [PROBLEM_CODES.aiStatementNotAccepted]: 'Statement not accepted',
+  [PROBLEM_CODES.aiGovernmentApprovalRequired]: 'AI is off for government clients',
+  [PROBLEM_CODES.aiBudgetRequired]: 'A monthly budget is needed',
+  [PROBLEM_CODES.aiClassNotAllowed]: 'Data class not allowed',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
   [PROBLEM_CODES.attachmentRecordClosed]: 'Record takes no more files',
   [PROBLEM_CODES.rfiFilesBeingChecked]: 'Files are still being checked',
@@ -257,6 +271,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.programmeBaselineCompany]: 'Company Not On The Project',
   [PROBLEM_CODES.programmeBaselineText]: 'Name Reads As A Formula',
   [PROBLEM_CODES.programmeBaselineTooLarge]: 'Baseline Too Large',
+  [PROBLEM_CODES.programmeBaselineNodeGone]: 'Activities Under A Removed Node',
+  [PROBLEM_CODES.programmeOfAnotherContractor]: 'Programme Of Another Contractor',
   [PROBLEM_CODES.baselineImportInvalid]: 'Programme File Has Faults',
   [PROBLEM_CODES.baselineImportFileUnusable]: 'Programme File Cannot Be Read',
   [PROBLEM_CODES.baselineImportCommitted]: 'Import Already Committed',

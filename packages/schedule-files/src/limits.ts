@@ -1,7 +1,11 @@
 export const FILE_LIMITS = {
   bytes: 20 * 1024 * 1024,
-  /** Rows of one XER file, or elements of one XML file. */
+  /** Rows of one XER file. */
   rows: 400_000,
+  /** Lines of one XER file, empty ones included: the writer keeps every line. */
+  lines: 600_000,
+  /** Elements of one XML file: about 300 MB as a tree, and more than 20 MiB of tasks hold. */
+  elements: 1_500_000,
   columns: 300,
   depth: 40,
   text: 400,

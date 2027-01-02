@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState, Select, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import {
+  badLagsOf,
   changeOf,
   errorsOf,
   predecessorsOf,
@@ -43,6 +44,7 @@ export function ActivityDialog({
   const [isChecked, setChecked] = useState(false);
   const [isRemoving, setRemoving] = useState(false);
   const errors = errorsOf(values);
+  const badLags = badLagsOf(predecessors);
 
   const field = (key: keyof Values) => ({
     value: values[key],
@@ -58,7 +60,7 @@ export function ActivityDialog({
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0 || badLags.size > 0) return;
     send(changeOf(base.programme, base.activity, id, values, predecessors));
   };
 
@@ -139,6 +141,7 @@ export function ActivityDialog({
           programme={programme}
           activityId={id}
           entries={predecessors}
+          badLags={isChecked ? badLags : undefined}
           onChange={setPredecessors}
         />
         <ConstraintFields values={values} field={field} />
@@ -165,11 +168,13 @@ function PredecessorFields({
   programme,
   activityId,
   entries,
+  badLags,
   onChange,
 }: {
   readonly programme: Programme;
   readonly activityId: string;
   readonly entries: readonly Predecessor[];
+  readonly badLags: ReadonlySet<number> | undefined;
   readonly onChange: (entries: Predecessor[]) => void;
 }) {
   const { t } = useTranslation('programme');
@@ -210,6 +215,7 @@ function PredecessorFields({
             className="w-24"
             inputMode="numeric"
             value={entry.lagDays}
+            error={badLags?.has(index) ? t('invalid.number') : undefined}
             onChange={(event) => {
               change(index, { lagDays: event.target.value });
             }}

@@ -20,12 +20,15 @@ import { useOperationKey } from '../../api/use-operation-key';
 export const programmeKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'programme'] as const;
 
-/** `null`: nobody has started a programme on this project yet. */
+/**
+ * `null`: nobody has started a programme on this project yet. `'anothers'`: another main
+ * contractor has, and this company does not read it.
+ */
 export function useProgramme(scope: ProjectScope, projectId: string) {
   const client = useApiClient();
   const query = useQuery({
     queryKey: [...programmeKey(scope, projectId), 'whole'],
-    queryFn: async ({ signal }): Promise<Programme | null> => {
+    queryFn: async ({ signal }): Promise<Programme | 'anothers' | null> => {
       try {
         const { data, status } = await client.call(getProgrammeRoute, {
           signal,
@@ -37,6 +40,12 @@ export function useProgramme(scope: ProjectScope, projectId: string) {
         return data;
       } catch (error) {
         if (error instanceof ApiError && error.code === PROBLEM_CODES.notFound) return null;
+        if (
+          error instanceof ApiError &&
+          error.code === PROBLEM_CODES.programmeOfAnotherContractor
+        ) {
+          return 'anothers';
+        }
         throw error;
       }
     },

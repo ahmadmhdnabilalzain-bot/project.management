@@ -95,7 +95,8 @@
     "holidays": "Holidays",
     "holiday": "Holiday date",
     "addHoliday": "Add holiday",
-    "removeHoliday": "Remove {{date}}"
+    "removeHoliday": "Remove {{date}}",
+    "noWorkingDay": "Leave at least one day worked."
   },
   "files": {
     "title": "Files",
@@ -105,7 +106,7 @@
     "xml": "Microsoft Project (XML)",
     "downloadFailed": "The file was not downloaded",
     "baseline": "Baseline",
-    "baselineHint": "The dates of this programme, one row for each node of the work breakdown, as the file the progress baseline import reads. Nothing is locked by downloading it.",
+    "baselineHint": "The dates of this programme, one row for each node of the work breakdown, as the file the progress baseline import reads. Nothing is locked by downloading it. The file carries no weights: the import drafts equal shares, and the weights in force stay until somebody approves the draft.",
     "baselineGet": "Download the baseline file",
     "import": "Import a file",
     "importHint": "The file replaces all activities, links and calendars of this programme. Arabic names and responsible companies are not in these files, so they are cleared.",
@@ -136,7 +137,9 @@
       "windows-1252": "Western European (Windows-1252)",
       "windows-1256": "Arabic (Windows-1256)"
     },
-    "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}"
+    "notKept": "Project XML holds one date limit per activity. The second limit was left out for: {{codes}}",
+    "discard": "Import and drop these values",
+    "alsoNotKept": "The file does not hold everything:"
   },
   "report": {
     "applied": "Imported. Activities: {{activities}}. Links: {{links}}.",
@@ -152,7 +155,8 @@
       "FILE_ROW_INVALID": "Some rows of the file cannot be read.",
       "FILE_NO_PROJECT": "The file holds no project.",
       "FILE_SEVERAL_PROJECTS": "The file holds more than one project. Export one project at a time.",
-      "FILE_ENCODING_UNKNOWN": "The text encoding of the file could not be told. Choose it and try again."
+      "FILE_ENCODING_UNKNOWN": "The text encoding of the file could not be told. Choose it and try again.",
+      "PROGRAMME_IMPORT_WOULD_LOSE": "This import would lose Arabic names or responsible companies of activities that are not in the file."
     }
   },
   "saveFailedBody": "Check the programme as it now stands, then try again.",
@@ -245,5 +249,9 @@
     "note": "Note",
     "choose": "Choose",
     "commit": "Commit"
+  },
+  "anothers": {
+    "title": "Another contractor keeps the programme",
+    "body": "One programme is kept per project, by the main contractor that started it. Yours does not read it."
   }
 }

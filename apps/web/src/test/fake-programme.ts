@@ -226,6 +226,10 @@ export interface FakeProgramme {
   readonly importResult?: ProgrammeImport;
   /** Headers of every downloaded file. */
   readonly fileHeaders?: Readonly<Record<string, string>>;
+  /** Refuses reading the programme with this problem code. */
+  readonly refuseRead?: string;
+  /** What applying answers once the request accepts the losses. */
+  readonly discardResult?: ProgrammeImport;
   /** Makes every change fail; reading still works. */
   readonly refuseChanges?: Error;
 }
@@ -234,11 +238,14 @@ export interface FakeProgramme {
 export const UPLOADED = 'uploaded';
 
 export function fakeProgramme(server: FakeProgramme = {}) {
-  const current = server.programme === undefined ? programme() : server.programme;
-  const call = vi.fn((route: RouteContract, _options: CallOptions = {}) => {
+  let current = server.programme === undefined ? programme() : server.programme;
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
     switch (route.operationId) {
       case getProgrammeRoute.operationId:
+        if (server.refuseRead !== undefined) {
+          return Promise.reject(refusal(404, server.refuseRead, route.operationId));
+        }
         return current === null
           ? Promise.reject(refusal(404, 'NOT_FOUND', route.operationId))
           : answer(200, current);
@@ -249,7 +256,6 @@ export function fakeProgramme(server: FakeProgramme = {}) {
       case listAttachmentsRoute.operationId:
         return answer(200, { items: [{ id: UPLOADED, status: 'clean' }], nextCursor: null });
       case createProgrammeImportRoute.operationId:
-      case applyProgrammeImportRoute.operationId:
         return answer(200, server.importResult);
       case getLookAheadRoute.operationId:
         return server.refuseLookAhead
@@ -269,6 +275,10 @@ export function fakeProgramme(server: FakeProgramme = {}) {
       case saveProgrammeVersionRoute.operationId:
         if (server.refuseChanges) return Promise.reject(server.refuseChanges);
         return answer(201, VERSION);
+      case applyProgrammeImportRoute.operationId: {
+        const accepted = (options.body as { discardUnmatched?: boolean }).discardUnmatched;
+        return answer(200, accepted === true ? server.discardResult : server.importResult);
+      }
       case createProgrammeRoute.operationId:
       case changeProgrammeRoute.operationId:
         if (server.refuseChanges) return Promise.reject(server.refuseChanges);
@@ -284,5 +294,9 @@ export function fakeProgramme(server: FakeProgramme = {}) {
   const file = vi.fn(() =>
     Promise.resolve({ blob: new Blob(['x']), headers: new Headers(server.fileHeaders) }),
   );
-  return { client: { call, file } as unknown as ApiClient, call, file };
+  /** What somebody else saves meanwhile. */
+  const change = (next: Programme) => {
+    current = next;
+  };
+  return { client: { call, file } as unknown as ApiClient, call, file, change };
 }

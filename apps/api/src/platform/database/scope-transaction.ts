@@ -22,6 +22,7 @@ const principalKeySchema = z
 type SettingName =
   | 'app.tenant_id'
   | 'app.project_id'
+  | 'app.user_id'
   | 'app.party_org_id'
   | 'app.participant_id'
   | 'app.principal_keys';
@@ -49,6 +50,8 @@ export interface RequestScope {
   readonly partyOrgId?: string;
   /** The participant the caller acts as on this project (class CON, through `contract_party`). */
   readonly participantId?: string;
+  /** The signed-in user (class MBR: a conversation's rows are readable by its members only). */
+  readonly userId?: string;
   /**
    * Opaque keys naming the caller (for example `user:<id>`, `role:<participant id>:<role key>`), for policies that match
    * a grant to the caller. Bound sorted and de-duplicated, so the value is stable per caller.
@@ -61,7 +64,10 @@ export interface WithScopeOptions {
   readonly statementTimeoutMs: number;
 }
 
-function parseUuid(field: 'projectId' | 'partyOrgId' | 'participantId', value: string): string {
+function parseUuid(
+  field: 'projectId' | 'partyOrgId' | 'participantId' | 'userId',
+  value: string,
+): string {
   const parsed = uuidSchema.safeParse(value);
   if (!parsed.success) {
     throw new InvalidScopeError(field, { cause: parsed.error });
@@ -112,6 +118,9 @@ export async function withScope<T>(
   }
   if (scope.participantId !== undefined) {
     settings.push(['app.participant_id', parseUuid('participantId', scope.participantId)]);
+  }
+  if (scope.userId !== undefined) {
+    settings.push(['app.user_id', parseUuid('userId', scope.userId)]);
   }
   if (scope.principalKeys !== undefined) {
     settings.push(['app.principal_keys', parsePrincipalKeys(scope.principalKeys)]);

@@ -40,6 +40,11 @@ export function FilesDialog({
         {download.error && (
           <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
         )}
+        {download.data !== undefined && download.data.alsoNotKept.length > 0 && (
+          <p role="status" className="text-sm">
+            {t('files.alsoNotKept')} <bdi dir="ltr">{download.data.alsoNotKept.join(', ')}</bdi>
+          </p>
+        )}
         {download.data !== undefined && download.data.notKept.length > 0 && (
           <p role="status" className="text-sm">
             {t('files.notKept', { codes: download.data.notKept.join(', ') })}
@@ -116,11 +121,10 @@ function Import({ programme }: { readonly programme: Programme }) {
   const asksCodePage =
     codePage !== undefined || run.data?.report?.refusal === 'FILE_ENCODING_UNKNOWN';
   const chosen = nodeId === '' ? (nodes.data?.[0]?.id ?? '') : nodeId;
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
+  const send = (discardUnmatched: boolean) => {
     if (file === undefined || chosen === '') return;
     run.mutate(
-      { file, defaultWbsNodeId: chosen, version: programme.rowVersion, codePage },
+      { file, defaultWbsNodeId: chosen, version: programme.rowVersion, codePage, discardUnmatched },
       {
         onSuccess: (result) => {
           if (result.status !== 'applied') return;
@@ -130,6 +134,10 @@ function Import({ programme }: { readonly programme: Programme }) {
         },
       },
     );
+  };
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    send(false);
   };
   return (
     <section aria-labelledby="programme-import">
@@ -201,6 +209,18 @@ function Import({ programme }: { readonly programme: Programme }) {
         )
       )}
       {run.data && <Report result={run.data} />}
+      {run.data?.report?.refusal === 'PROGRAMME_IMPORT_WOULD_LOSE' && (
+        <Button
+          variant="secondary"
+          className="mt-2"
+          isLoading={run.isPending}
+          onClick={() => {
+            send(true);
+          }}
+        >
+          {t('files.discard')}
+        </Button>
+      )}
     </section>
   );
 }
