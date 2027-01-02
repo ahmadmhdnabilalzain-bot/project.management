@@ -27,6 +27,10 @@ its pages are written again (`ogg-opus.ts`, `ogg-pages.ts`). The length is count
 packets. A file with a second stream, more than two channels, a channel map, a wrong checksum or
 anything after its last page is refused. `.webm` is not taken.
 
+Browsers and phones call such a file `audio/ogg`, `video/ogg` or `application/ogg`. The last two
+are signed for and stored as `audio/ogg` (`attachment-filename.ts`), so the client sends the
+`Content-Type` of the upload slot. A real Ogg video is refused by the check above.
+
 ## When an upload is refused
 
 The log line `Attachment upload rejected` carries `reason`: `media_too_long` or

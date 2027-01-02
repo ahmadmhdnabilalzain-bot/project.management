@@ -6,7 +6,7 @@ import { callerA1 } from '../../../test/support/attachments-fixtures.js';
 import { ObjectStorageError } from '../../platform/storage/index.js';
 import { AttachmentStorageUnavailableError } from './attachment.errors.js';
 import { fixture, PLACE } from './media/iso-media.fixture.js';
-import { voiceNote } from './media/ogg-opus.fixture.js';
+import { audioPacket, opusHead, opusTags, page, voiceNote } from './media/ogg-opus.fixture.js';
 
 const hashOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
@@ -17,7 +17,8 @@ async function sent(bytes: Uint8Array, contentType = 'video/mp4') {
     contentType,
     sizeBytes: bytes.length,
   });
-  context.memory.simulateUpload(attachment.storageKey, bytes, contentType);
+  // The client sends the type the slot was signed for.
+  context.memory.simulateUpload(attachment.storageKey, bytes, attachment.declaredContentType);
   const complete = () => context.service.completeUpload(callerA1, attachment.id, hashOf(bytes));
   const row = () => context.repository.rows.get(attachment.id);
   return { context, attachment, complete, row };
@@ -114,6 +115,59 @@ describe('a voice note in Ogg Opus on upload', () => {
     });
 
     expect(row()?.status).toBe('rejected');
+  });
+});
+
+/** The first packet of a Theora video stream, and as much of its comments as the cleaner reads. */
+const THEORA_HEAD = Buffer.concat([Buffer.from([0x80]), Buffer.from('theora'), Buffer.alloc(35)]);
+const theoraPage = (sequence: number, flags: number, serial = 7) =>
+  page({ packets: [THEORA_HEAD], sequence, flags, serial });
+
+describe('a voice note a browser calls an Ogg video or application', () => {
+  it.each(['video/ogg', 'application/ogg', 'Video/OGG; codecs=opus'])(
+    'is taken as audio/ogg when declared %s and holding one Opus stream',
+    async (contentType) => {
+      const { context, attachment, complete, row } = await sent(voiceNote(), contentType);
+
+      expect(attachment.declaredContentType).toBe('audio/ogg');
+      expect((await complete()).status).toBe('clean');
+
+      expect(row()?.declaredContentType).toBe('audio/ogg');
+      const [key] = context.memory.keys();
+      const stored = context.memory.read(key ?? '') ?? new Uint8Array();
+      expect(Buffer.from(stored).toString('latin1')).not.toContain(PLACE);
+    },
+  );
+
+  it.each([
+    ['a Theora video', Buffer.concat([theoraPage(0, 2), theoraPage(1, 4)])],
+    [
+      'a video with an Opus sound track',
+      Buffer.concat([
+        theoraPage(0, 2, 8),
+        page({ packets: [opusHead()], sequence: 0, flags: 2 }),
+        page({ packets: [opusTags()], sequence: 1 }),
+        page({ packets: [audioPacket()], sequence: 2, flags: 4 }),
+      ]),
+    ],
+  ])('still refuses %s, and keeps nothing of it', async (_what, bytes) => {
+    const { context, complete, row } = await sent(bytes, 'video/ogg');
+
+    await expect(complete()).rejects.toMatchObject({
+      code: PROBLEM_CODES.attachmentMediaUnreadable,
+    });
+
+    expect(row()?.status).toBe('rejected');
+    expect(context.memory.keys()).toEqual([]);
+  });
+
+  it('is held to the size limit of a voice note', async () => {
+    const context = setup();
+    const sizeBytes = MEDIA_LIMITS.audio.maxBytes + 1;
+
+    await expect(uploaded(context, { contentType: 'video/ogg', sizeBytes })).rejects.toMatchObject({
+      code: PROBLEM_CODES.payloadTooLarge,
+    });
   });
 });
 

@@ -68,3 +68,15 @@ export function normaliseContentType(raw: string): string | undefined {
   const base = raw.split(';')[0]?.trim().toLowerCase() ?? '';
   return /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(base) ? base : undefined;
 }
+
+/**
+ * Names that browsers and phones give an Ogg file, whatever it holds. Each is taken for a voice
+ * note, and the check of its bytes refuses anything that is not one Opus stream.
+ */
+const OGG_ALIASES: ReadonlySet<string> = new Set(['application/ogg', 'video/ogg']);
+
+/** The type an upload is signed for and stored as. */
+export function declaredContentTypeOf(raw: string): string | undefined {
+  const type = normaliseContentType(raw);
+  return type !== undefined && OGG_ALIASES.has(type) ? 'audio/ogg' : type;
+}
