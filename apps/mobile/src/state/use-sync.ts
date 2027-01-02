@@ -68,10 +68,12 @@ export function useUnsent(): { entries: Entry[]; unreadable: string[]; reload: (
   const reload = useCallback(() => {
     if (outbox === undefined || writer == null) return;
     const wanted = reads.begin();
-    void Promise.all([outbox.list(writer), outbox.unreadable()]).then(([entries, unreadable]) => {
-      // An older, slower read would show an entry that has gone since.
-      if (wanted()) setKept({ entries, unreadable });
-    });
+    void Promise.all([outbox.list(writer), outbox.unreadable(writer)]).then(
+      ([entries, unreadable]) => {
+        // An older, slower read would show an entry that has gone since.
+        if (wanted()) setKept({ entries, unreadable });
+      },
+    );
   }, [outbox, writer, reads]);
 
   useEffect(() => {

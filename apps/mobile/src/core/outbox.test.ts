@@ -403,7 +403,7 @@ describe('unsent work that can no longer be read', () => {
 
     await outbox.send(api, ME);
 
-    expect(await outbox.unreadable()).toEqual([id]);
+    expect(await outbox.unreadable(ME)).toEqual([id]);
     expect(await outbox.list(ME)).toEqual([]);
     expect(posts()).toHaveLength(0);
     expect(await store.read(key)).not.toBeNull();
@@ -412,17 +412,28 @@ describe('unsent work that can no longer be read', () => {
   it('goes, with the photo it names, only when it is discarded', async () => {
     const { outbox, id, store, theirs } = await broken();
 
-    await outbox.discardUnreadable(id);
+    await outbox.discardUnreadable(ME, id);
 
-    expect(await outbox.unreadable()).toEqual([]);
+    expect(await outbox.unreadable(ME)).toEqual([]);
     expect((await store.keys('outbox:')).sort()).toEqual([`outbox:${theirs}`]);
     expect(await store.keys('photo:')).toHaveLength(1);
+  });
+
+  it('is another person’s alone to see and discard when its writer can still be read', async () => {
+    const { outbox, id, key, store } = await broken();
+    await store.write(key, JSON.stringify({ id, writer: OTHER }));
+
+    await outbox.discardUnreadable(ME, id);
+
+    expect(await outbox.unreadable(ME)).toEqual([]);
+    expect(await outbox.unreadable(OTHER)).toEqual([id]);
+    expect(await store.read(key)).not.toBeNull();
   });
 
   it('cannot be used to discard work that can be read', async () => {
     const { outbox, theirs } = await broken();
 
-    await outbox.discardUnreadable(theirs);
+    await outbox.discardUnreadable(ME, theirs);
 
     expect(await outbox.list(OTHER)).toHaveLength(1);
   });

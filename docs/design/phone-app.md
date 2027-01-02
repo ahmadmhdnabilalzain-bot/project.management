@@ -85,7 +85,7 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 | Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully                   |
 | Unsent work and its photos                      | Sent, or discarded by its writer (two presses)                                                    | Nothing is lost                             |
 | Another person's unsent work                    | Until its writer signs in again; unreadable to anybody else                                       | Never removed silently                      |
-| Unsent work that can no longer be read          | Discarded by somebody (two presses); sign-out keeps it                                            | Nobody can say whose it is                  |
+| Unsent work that can no longer be read          | Discarded by its writer, if readable, else anybody (two presses)                                  | Nobody can say whose it is                  |
 | Kept drawings                                   | Removed by the person; 30 days unopened; access lost; another person signs in                     | Space, and stale sheets are dangerous       |
 
 Nothing is put in the photo gallery, shared with another app or included in a cloud backup. No amount

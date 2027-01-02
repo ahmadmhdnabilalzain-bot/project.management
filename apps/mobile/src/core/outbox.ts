@@ -45,11 +45,15 @@ const entrySchema = z.object({
 });
 export type Entry = z.infer<typeof entrySchema>;
 
-/** Kept work that no longer parses: nobody can say whose it is, or send it. */
+/** Kept work that no longer parses and cannot be sent. */
 export interface Unreadable {
   readonly id: string;
   readonly text: string;
+  /** Null when not even that can be read. */
+  readonly writer: string | null;
 }
+
+const writerSchema = z.object({ writer: z.string() });
 
 const PHOTO_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
@@ -100,8 +104,10 @@ export class Outbox {
       // Removed since its key was listed.
       if (text === null) continue;
       const entry = parseJson(text, (raw) => entrySchema.parse(raw));
-      if (entry === null) unreadable.push({ id: key.slice(entryKey('').length), text });
-      else entries.push(entry);
+      if (entry === null) {
+        const writer = parseJson(text, (raw) => writerSchema.parse(raw))?.writer ?? null;
+        unreadable.push({ id: key.slice(entryKey('').length), text, writer });
+      } else entries.push(entry);
     }
     return { entries: entries.sort((a, b) => a.writtenAt - b.writtenAt), unreadable };
   }
@@ -111,9 +117,13 @@ export class Outbox {
     return (await this.all()).entries.filter((entry) => entry.writer === writer);
   }
 
-  /** Shown to whoever is signed in, without anything that was written in it. */
-  async unreadable(): Promise<string[]> {
-    return (await this.all()).unreadable.map((one) => one.id);
+  /**
+   * The ids this person may see: their own, and those whose writer cannot be told. Nothing written
+   * in them is shown.
+   */
+  async unreadable(writer: string): Promise<string[]> {
+    const { unreadable } = await this.all();
+    return unreadable.filter((one) => (one.writer ?? writer) === writer).map((one) => one.id);
   }
 
   async add(
@@ -179,13 +189,13 @@ export class Outbox {
   }
 
   /**
-   * Only by a person's own choice. The photos it names go with it, unless a readable entry uses
+   * Only by a person's own choice, and never another person's. The photos it names go with it, unless a readable entry uses
    * them; a new entry's photos cannot be named in it.
    */
-  discardUnreadable(id: string): Promise<void> {
+  discardUnreadable(writer: string, id: string): Promise<void> {
     return this.turn(async () => {
       const { entries, unreadable } = await this.all();
-      const chosen = unreadable.find((one) => one.id === id);
+      const chosen = unreadable.find((one) => one.id === id && (one.writer ?? writer) === writer);
       if (chosen === undefined) return;
       const used = new Set(entries.flatMap((entry) => entry.photos.map((photo) => photo.id)));
       for (const photo of chosen.text.match(PHOTO_ID) ?? []) {

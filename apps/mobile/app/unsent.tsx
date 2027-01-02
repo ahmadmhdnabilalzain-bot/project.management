@@ -26,7 +26,8 @@ export default function Unsent() {
   };
 
   const discardUnreadable = (id: string) => {
-    void signedIn?.services.outbox.discardUnreadable(id).then(reload);
+    if (signedIn?.writer == null) return;
+    void signedIn.services.outbox.discardUnreadable(signedIn.writer, id).then(reload);
   };
   /** One more press on the same row takes the choice back. */
   const choose = (id: string) => {
