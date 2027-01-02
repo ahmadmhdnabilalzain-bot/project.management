@@ -1067,8 +1067,8 @@
     "column": {
       "ref": "Reference",
       "custody": "Where the sample is",
-      "approvedBy": "Approved by",
-      "status": "Standing"
+      "status": "Standing",
+      "approval": "Approval"
     },
     "status": {
       "current": "Current",
@@ -1114,6 +1114,12 @@
       "client_office": "Client’s office",
       "supplier": "Supplier",
       "other": "Somewhere else"
+    },
+    "codeOf": "Code {{letter}}",
+    "openSubmittal": "Open the submittal",
+    "outcome": {
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments"
     }
   },
   "pins": {

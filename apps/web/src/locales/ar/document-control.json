@@ -1135,8 +1135,8 @@
     "column": {
       "ref": "المرجع",
       "custody": "مكان العينة",
-      "approvedBy": "اعتمدها",
-      "status": "الحالة"
+      "status": "الحالة",
+      "approval": "الاعتماد"
     },
     "status": {
       "current": "سارية",
@@ -1182,6 +1182,12 @@
       "client_office": "مكتب المالك",
       "supplier": "المورّد",
       "other": "مكان آخر"
+    },
+    "codeOf": "الرمز {{letter}}",
+    "openSubmittal": "فتح التقديم",
+    "outcome": {
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات"
     }
   },
   "pins": {

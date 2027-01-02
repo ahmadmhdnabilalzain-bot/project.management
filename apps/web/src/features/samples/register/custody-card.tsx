@@ -66,7 +66,7 @@ export function CustodyCard({
                 )}
               </span>
               <span className="block text-sm text-text-muted">
-                <bdi>{name(event.holder)}</bdi> · {format.dateTime(new Date(event.recordedAt))}
+                <bdi>{name(event.holder)}</bdi> · {format.dateMinute(new Date(event.recordedAt))}
               </span>
               {event.note !== null && (
                 <span className="block text-sm">

@@ -73,6 +73,8 @@ export const approvedSampleDetailSchema = approvedSampleSchema.extend({
   /** Newest first. */
   versions: z.array(approvedSampleVersionSchema),
   actions: z.array(z.enum(APPROVED_SAMPLE_ACTIONS)),
+  /** Whether the caller may open the review behind the entry, which is private to its parties. */
+  canOpenSubmittal: z.boolean(),
 });
 export type ApprovedSampleDetail = z.infer<typeof approvedSampleDetailSchema>;
 

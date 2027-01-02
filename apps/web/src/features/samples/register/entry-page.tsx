@@ -9,13 +9,14 @@ import { NotFoundPage } from '../../../routes/not-found-page';
 import { useDocumentTitle } from '../../../shell/use-document-title';
 import { useProjectId } from '../../../shell/use-project-id';
 import { useSignedInUser } from '../../auth/session-context';
+import { RECORD_PATH } from '../../submittals/register-queue';
 import { useLocalName } from '../names';
 import { CATEGORY_CODES } from '../sample-form';
 import { CustodyCard } from './custody-card';
 import { PlacesDialog } from './places-dialog';
 import { useEntry } from './queries';
 import { ENTRY_PATH } from './register-page';
-import { Standing, useMaterialName, usePlacesText } from './standing';
+import { Approval, Standing, useMaterialName, usePlacesText } from './standing';
 import { WithdrawDialog } from './withdraw-dialog';
 
 const REGISTER_PATH = '/projects/$projectId/samples';
@@ -85,6 +86,18 @@ function Entry({
           </>
         }
       />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Approval version={entry.current} />
+        {entry.canOpenSubmittal && (
+          <Link
+            to={RECORD_PATH}
+            params={{ projectId, submittalId: entry.submittalId }}
+            className="inline-flex min-h-11 items-center font-medium text-accent-text underline"
+          >
+            {t('approved.openSubmittal')}
+          </Link>
+        )}
+      </div>
       <Ended projectId={projectId} entry={entry} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -132,9 +145,9 @@ function Ended({
       {entry.withdrawnReason !== null && (
         <p>
           {t('approved.withdrawnBecause')}
-          {/* On its own line: a reason in the other language would otherwise wrap round the words. */}
-          <span dir="auto" className="block">
-            {entry.withdrawnReason}
+          {/* On its own line and in the page's direction; only the words typed are isolated. */}
+          <span className="block">
+            <bdi>{entry.withdrawnReason}</bdi>
           </span>
         </p>
       )}
@@ -146,6 +159,7 @@ function Facts({ entry }: { readonly entry: ApprovedSampleDetail }) {
   const { t } = useTranslation('document-control');
   const name = useLocalName();
   const places = usePlacesText();
+  const format = useFormatters();
   const { current } = entry;
   const category = CATEGORY_CODES.find((code) => code === entry.categoryCode);
   const rows: readonly (readonly [string, string | null])[] = [
@@ -153,7 +167,10 @@ function Facts({ entry }: { readonly entry: ApprovedSampleDetail }) {
     [t('sample.field.model'), current.model],
     [t('sample.field.colourFinish'), current.colourFinish],
     [t('sample.field.supplierName'), current.supplierName],
-    [t('sample.field.countryOfOrigin'), current.countryOfOrigin],
+    [
+      t('sample.field.countryOfOrigin'),
+      current.countryOfOrigin && format.country(current.countryOfOrigin),
+    ],
     [t('approved.specSection'), current.specSection],
     [
       t('sample.field.categoryCode'),

@@ -211,7 +211,14 @@ export class RegisterService {
     // The physical sample outlives the approval's standing, but not its own end.
     const custody =
       !isGone(entry) && access.mayRecordCustody(attributes) ? (['custody'] as const) : [];
-    return { ...summary, versions, actions: [...actions, ...custody] };
+    // A link that would end in "not found" is not offered: the review is private to its parties.
+    const review = await this.dependencies.register.approvedRevision(tx, entry.submittalId);
+    return {
+      ...summary,
+      versions,
+      actions: [...actions, ...custody],
+      canOpenSubmittal: review !== null,
+    };
   }
 
   /** Entries with their versions, places and names, in the order given. */

@@ -18,7 +18,7 @@ import { useSignedInUser } from '../../auth/session-context';
 import { useLocalName } from '../names';
 import { useChoices, useRegister } from './queries';
 import { readView, type RegisterView } from './register-view';
-import { Standing, useMaterialName, usePlacesText } from './standing';
+import { Approval, Standing, useMaterialName, usePlacesText } from './standing';
 
 export const ENTRY_PATH = '/projects/$projectId/samples/$approvedSampleId';
 
@@ -31,7 +31,6 @@ export function RegisterPage() {
   const view = readView(useSearch({ strict: false }));
   const register = useRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
-  const name = useLocalName();
   const materialName = useMaterialName();
   const places = usePlacesText();
 
@@ -77,9 +76,9 @@ export function RegisterPage() {
         ),
     },
     {
-      key: 'approvedBy',
-      header: t('approved.column.approvedBy'),
-      cell: (row) => <bdi>{name(row.current.approvedBy)}</bdi>,
+      key: 'approval',
+      header: t('approved.column.approval'),
+      cell: (row) => <Approval version={row.current} />,
     },
     {
       key: 'status',

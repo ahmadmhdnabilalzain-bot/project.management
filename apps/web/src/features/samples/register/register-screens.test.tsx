@@ -64,6 +64,7 @@ const ENTRY: ApprovedSampleDetail = {
   rowVersion: 3,
   versions: [VERSION],
   actions: ['edit', 'withdraw', 'custody'],
+  canOpenSubmittal: false,
 };
 
 const CHOICES = {
@@ -113,7 +114,13 @@ describe('the register of approved samples', () => {
     await open(REGISTER);
 
     const row = await screen.findByRole('row', { name: /SUB-MT1-0001/ });
-    for (const text of ['Porcelain floor tile', 'Gulf Ceramics', 'Tower A', 'Current']) {
+    for (const text of [
+      'Porcelain floor tile',
+      'Gulf Ceramics',
+      'Tower A',
+      'Current',
+      'Code A · Approved',
+    ]) {
       expect(row).toHaveTextContent(text);
     }
     expect(await seriousViolations()).toEqual([]);
@@ -174,6 +181,70 @@ describe('one approved sample', () => {
     expect(screen.getByText('Code A, revision 1')).toBeInTheDocument();
     expect(await screen.findByText(/Shelf B2/)).toBeInTheDocument();
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('says_who_approved_with_which_code_the_country_by_name_and_no_seconds', async () => {
+    const approved = {
+      ...VERSION,
+      outcome: 'approved_with_comments',
+      outcomeLetter: 'B',
+      countryOfOrigin: 'IT',
+    } as const;
+    await open(record, {
+      entry: { ...ENTRY, current: approved, versions: [approved] },
+      custody: [
+        {
+          id: '0190c7a1-0000-7000-8000-0000000000e1',
+          seq: 1,
+          eventKind: 'moved',
+          placeKind: 'sample_room',
+          placeText: 'Shelf B2',
+          placeLocationNodeId: null,
+          holder: company('Gulf Design'),
+          note: null,
+          recordedAt: '2027-01-03T08:05:09+00:00',
+        },
+      ],
+    });
+
+    expect(await screen.findByText('Code B · Approved with comments')).toBeInTheDocument();
+    expect(screen.getByText('Italy')).toBeInTheDocument();
+    expect(await screen.findByText(/12:05/)).toBeInTheDocument();
+    expect(screen.queryByText(/12:05:09/)).not.toBeInTheDocument();
+  });
+
+  it('links_to_the_submittal_only_for_who_may_read_it', async () => {
+    const name = 'Open the submittal';
+    const first = await open(record);
+    await screen.findByText('Nothing recorded yet.');
+    expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    first.unmount();
+
+    await open(record, { entry: { ...ENTRY, canOpenSubmittal: true } });
+
+    expect(await screen.findByRole('link', { name })).toHaveAttribute(
+      'href',
+      `/projects/${TEST_PROJECT.projectId}/document-control/submittals/${ENTRY.submittalId}`,
+    );
+  });
+
+  it('keeps_a_reason_in_the_other_language_beside_its_label', async () => {
+    await open(
+      record,
+      {
+        entry: {
+          ...ENTRY,
+          status: 'withdrawn',
+          actions: [],
+          withdrawnReason: 'The maker stopped the range.',
+        },
+      },
+      'ar',
+    );
+
+    const reason = await screen.findByText('The maker stopped the range.');
+    expect(reason.tagName).toBe('BDI');
+    expect(reason.closest('[dir="auto"]')).toBeNull();
   });
 
   it('offers_only_what_the_server_lists', async () => {
