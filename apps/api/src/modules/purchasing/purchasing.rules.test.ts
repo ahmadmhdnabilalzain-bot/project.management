@@ -25,11 +25,8 @@ describe('the steps of a requisition and an order', () => {
 });
 
 describe('the second person', () => {
-  const authors = { createdBy: 'a', preparedBy: 'b', submittedBy: 'c' };
-
-  it('is none of those who raised, changed or sent it', () => {
-    expect(['a', 'b', 'c', 'd'].map((user) => isSecondPerson(user, authors))).toEqual([
-      false,
+  it('is none of those who ever wrote or sent it', () => {
+    expect(['a', 'b', 'd'].map((user) => isSecondPerson(user, ['a', 'b']))).toEqual([
       false,
       false,
       true,
@@ -45,6 +42,10 @@ describe('a supplier on the day an order goes out', () => {
     expect(supplierRefusal(good, null, today)).toBeNull();
     expect(supplierRefusal(good, null, '2027-01-03')).toBe('licence_expired');
     expect(supplierRefusal({ ...good, licenceExpiresOn: null }, null, today)).toBeNull();
+  });
+
+  it('is refused until somebody approved it', () => {
+    expect(supplierRefusal({ ...good, status: 'proposed' }, null, today)).toBe('not_approved');
   });
 
   it('is refused while suspended, and needs a written condition while conditional', () => {

@@ -26,6 +26,7 @@ const DONE: Readonly<Record<OrderStep, string>> = {
 };
 
 const REFUSALS = {
+  not_approved: 'supplierNotApproved',
   suspended: 'supplierSuspended',
   licence_expired: 'supplierLicenceExpired',
   condition_missing: 'supplierConditionMissing',

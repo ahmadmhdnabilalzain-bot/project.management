@@ -6,6 +6,8 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { purchasingResource } from './purchasing.actor.js';
 import {
+  type ApproveSupplier,
+  approveSupplierSchema,
   type ChangeSupplier,
   changeSupplierSchema,
   type CreateSupplier,
@@ -13,6 +15,7 @@ import {
   idSchema,
   type ListQuery,
   listQuerySchema,
+  noBodySchema,
   type Supplier,
   supplierRoutes as routes,
   SUPPLIERS_PATH,
@@ -59,7 +62,7 @@ export class SupplierController {
   }
 
   @Route(routes.change)
-  @RequirePermission('vendor:suspend', purchasingResource)
+  @RequirePermission('vendor:create', purchasingResource)
   async change(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -75,5 +78,43 @@ export class SupplierController {
     );
     reply.header('etag', formatRowVersionEtag(changed.rowVersion));
     return changed;
+  }
+
+  @Route(routes.approve)
+  // Whoever approves the company's orders approves its suppliers: the catalogue gives
+  // `vendor:approve` to a developer role only.
+  @RequirePermission('po:approve', purchasingResource)
+  approve(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(approveSupplierSchema)) { status }: ApproveSupplier,
+  ): Promise<Supplier> {
+    const buyer = buyerOf(request, projectId);
+    const at = { id, expected: parseIfMatch(ifMatch) };
+    const command = { route: routes.approve, pathParams: { recordId: id }, status: 200 as const };
+    return this.gateway.once(buyer, request, reply, command, (tx) =>
+      this.service.setStanding(tx, buyer, at, status),
+    );
+  }
+
+  @Route(routes.suspend)
+  @RequirePermission('vendor:suspend', purchasingResource)
+  suspend(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('recordId', idPipe) id: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(noBodySchema)) _body: unknown,
+  ): Promise<Supplier> {
+    const buyer = buyerOf(request, projectId);
+    const at = { id, expected: parseIfMatch(ifMatch) };
+    const command = { route: routes.suspend, pathParams: { recordId: id }, status: 200 as const };
+    return this.gateway.once(buyer, request, reply, command, (tx) =>
+      this.service.setStanding(tx, buyer, at, 'suspended'),
+    );
   }
 }

@@ -6,7 +6,7 @@ export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
 export const ORDER_STATUSES = ['draft', 'pending', 'approved', 'issued', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const SUPPLIER_STATUSES = ['approved', 'conditional', 'suspended'] as const;
+export const SUPPLIER_STATUSES = ['proposed', 'approved', 'conditional', 'suspended'] as const;
 export type SupplierStatus = (typeof SUPPLIER_STATUSES)[number];
 
 /** One currency per order. Only dirhams in this release (PU-6). */

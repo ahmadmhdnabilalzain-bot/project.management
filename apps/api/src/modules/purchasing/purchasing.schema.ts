@@ -83,6 +83,14 @@ const record = () => ({
 /** Who wrote, sent and decided a record that a second person approves (PU-4). */
 const approval = () => ({
   preparedBy: uuid('prepared_by').notNull(),
+  /**
+   * Everyone who ever wrote or sent the record, kept by the database and never by the application:
+   * none of them approves it (PU-4).
+   */
+  authoredBy: uuid('authored_by')
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
   submittedBy: uuid('submitted_by'),
   approvedBy: uuid('approved_by'),
   approvedAt: timestamp('approved_at', { withTimezone: true }),
@@ -94,16 +102,13 @@ const quantity = () => numeric('quantity', { precision: 18, scale: 3 }).notNull(
 
 interface Approved extends Scoped {
   readonly approvedBy: unknown;
-  readonly createdBy: unknown;
-  readonly preparedBy: unknown;
-  readonly submittedBy: unknown;
-  readonly status: unknown;
+  readonly authoredBy: unknown;
 }
 
 const secondPerson = (name: string, table: Approved) =>
   check(
     `${name}_second_person`,
-    sql`${table.approvedBy} is null or (${table.approvedBy} <> ${table.createdBy} and ${table.approvedBy} <> ${table.preparedBy} and ${table.approvedBy} is distinct from ${table.submittedBy})`,
+    sql`${table.approvedBy} is null or not (${table.approvedBy} = any(${table.authoredBy}))`,
   );
 
 export const purchaseSuppliers = pgTable(
@@ -114,7 +119,12 @@ export const purchaseSuppliers = pgTable(
     tradeLicenceNumber: text('trade_licence_number'),
     licenceExpiresOn: date('licence_expires_on'),
     taxNumber: text('tax_number'),
-    status: text('status').notNull().default('approved'),
+    status: text('status').notNull().default('proposed'),
+    /** Everyone who ever wrote its details, kept by the database: none of them approves it. */
+    authoredBy: uuid('authored_by')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
   },
   (table) => [
     unique('purchase_supplier_owner_uq').on(

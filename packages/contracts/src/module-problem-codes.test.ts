@@ -9,10 +9,7 @@ import {
   PAYMENT_CLAIM_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_STATUS,
 } from './payment-claims/problem-codes.js';
-import {
-  PURCHASING_PROBLEM_CODES,
-  PURCHASING_PROBLEM_STATUS,
-} from './purchasing/problem-codes.js';
+import { PURCHASING_PROBLEM_CODES, PURCHASING_PROBLEM_STATUS } from './purchasing/problem-codes.js';
 import { QUALITY_PROBLEM_CODES, QUALITY_PROBLEM_STATUS } from './quality/problem-codes.js';
 
 /** Every code that is not a `422`. A new one needs its line here. */

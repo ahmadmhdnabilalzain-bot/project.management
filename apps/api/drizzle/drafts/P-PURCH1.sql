@@ -38,6 +38,7 @@ CREATE TABLE "purchase_order" (
 	"supplier_condition" text,
 	"status" text DEFAULT 'draft' NOT NULL,
 	"prepared_by" uuid NOT NULL,
+	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"submitted_by" uuid,
 	"approved_by" uuid,
 	"approved_at" timestamp with time zone,
@@ -47,7 +48,7 @@ CREATE TABLE "purchase_order" (
 	CONSTRAINT "purchase_order_ref_uq" UNIQUE("tenant_id","project_id","ref"),
 	CONSTRAINT "purchase_order_status_valid" CHECK ("purchase_order"."status" in ('draft', 'pending', 'approved', 'issued', 'cancelled')),
 	CONSTRAINT "purchase_order_approver_named" CHECK ("purchase_order"."status" not in ('approved', 'issued') or "purchase_order"."approved_by" is not null),
-	CONSTRAINT "purchase_order_second_person" CHECK ("purchase_order"."approved_by" is null or ("purchase_order"."approved_by" <> "purchase_order"."created_by" and "purchase_order"."approved_by" <> "purchase_order"."prepared_by" and "purchase_order"."approved_by" is distinct from "purchase_order"."submitted_by"))
+	CONSTRAINT "purchase_order_second_person" CHECK ("purchase_order"."approved_by" is null or not ("purchase_order"."approved_by" = any("purchase_order"."authored_by")))
 );
 --> statement-breakpoint
 ALTER TABLE "purchase_order" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -82,6 +83,7 @@ CREATE TABLE "purchase_requisition" (
 	"purpose" text NOT NULL,
 	"status" text DEFAULT 'draft' NOT NULL,
 	"prepared_by" uuid NOT NULL,
+	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"submitted_by" uuid,
 	"approved_by" uuid,
 	"approved_at" timestamp with time zone,
@@ -90,7 +92,7 @@ CREATE TABLE "purchase_requisition" (
 	CONSTRAINT "purchase_requisition_ref_uq" UNIQUE("tenant_id","project_id","ref"),
 	CONSTRAINT "purchase_requisition_status_valid" CHECK ("purchase_requisition"."status" in ('draft', 'submitted', 'approved', 'cancelled')),
 	CONSTRAINT "purchase_requisition_approver_named" CHECK ("purchase_requisition"."status" <> 'approved' or "purchase_requisition"."approved_by" is not null),
-	CONSTRAINT "purchase_requisition_second_person" CHECK ("purchase_requisition"."approved_by" is null or ("purchase_requisition"."approved_by" <> "purchase_requisition"."created_by" and "purchase_requisition"."approved_by" <> "purchase_requisition"."prepared_by" and "purchase_requisition"."approved_by" is distinct from "purchase_requisition"."submitted_by"))
+	CONSTRAINT "purchase_requisition_second_person" CHECK ("purchase_requisition"."approved_by" is null or not ("purchase_requisition"."approved_by" = any("purchase_requisition"."authored_by")))
 );
 --> statement-breakpoint
 ALTER TABLE "purchase_requisition" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -108,9 +110,10 @@ CREATE TABLE "purchase_supplier" (
 	"trade_licence_number" text,
 	"licence_expires_on" date,
 	"tax_number" text,
-	"status" text DEFAULT 'approved' NOT NULL,
+	"status" text DEFAULT 'proposed' NOT NULL,
+	"authored_by" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	CONSTRAINT "purchase_supplier_owner_uq" UNIQUE("tenant_id","project_id","owner_org_id","id"),
-	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('approved', 'conditional', 'suspended')),
+	CONSTRAINT "purchase_supplier_status_valid" CHECK ("purchase_supplier"."status" in ('proposed', 'approved', 'conditional', 'suspended')),
 	CONSTRAINT "purchase_supplier_name_valid" CHECK (length(btrim("purchase_supplier"."name")) between 1 and 200)
 );
 --> statement-breakpoint
@@ -165,14 +168,20 @@ CREATE FUNCTION pm_purchase_header_guard() RETURNS trigger
 DECLARE
   -- Every column that is not part of what the record says.
   bookkeeping constant text[] := ARRAY['status', 'submitted_by', 'approved_by', 'approved_at',
-    'decision_note', 'issued_at', 'prepared_by', 'updated_by', 'updated_at', 'row_version'];
+    'decision_note', 'issued_at', 'prepared_by', 'authored_by', 'updated_by', 'updated_at', 'row_version'];
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.status <> 'draft' OR NEW.approved_by IS NOT NULL THEN
       RAISE EXCEPTION 'a purchasing record starts as a draft'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_step_allowed';
     END IF;
+    NEW.authored_by := ARRAY[NEW.updated_by];
     RETURN NEW;
+  END IF;
+  -- Whoever writes or sends a draft is remembered for good. The application cannot write this.
+  NEW.authored_by := OLD.authored_by;
+  IF OLD.status = 'draft' AND NOT (NEW.updated_by = ANY (NEW.authored_by)) THEN
+    NEW.authored_by := NEW.authored_by || NEW.updated_by;
   END IF;
   IF NEW.status <> OLD.status AND NOT (OLD.status || '>' || NEW.status = ANY (TG_ARGV)) THEN
     RAISE EXCEPTION 'this step cannot be taken from %', OLD.status
@@ -204,6 +213,61 @@ CREATE TRIGGER "purchase_order_guard" BEFORE INSERT OR UPDATE ON "purchase_order
   FOR EACH ROW EXECUTE FUNCTION pm_purchase_header_guard(
     'draft>pending', 'pending>approved', 'pending>draft', 'approved>draft', 'approved>issued',
     'draft>cancelled', 'pending>cancelled', 'approved>cancelled', 'issued>cancelled');
+--> statement-breakpoint
+-- A supplier is approved by a second person, so what was approved cannot be changed quietly: new
+-- details ask for a new approval, and who the supplier is stays once an order has left draft.
+CREATE FUNCTION pm_purchase_supplier_guard() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  identity_changed boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'proposed' THEN
+      RAISE EXCEPTION 'a supplier starts as proposed'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_step_allowed';
+    END IF;
+    NEW.authored_by := ARRAY[NEW.updated_by];
+    RETURN NEW;
+  END IF;
+  NEW.authored_by := OLD.authored_by;
+  identity_changed := (NEW.name, NEW.trade_licence_number, NEW.tax_number)
+    IS DISTINCT FROM (OLD.name, OLD.trade_licence_number, OLD.tax_number);
+  IF identity_changed AND EXISTS (
+    SELECT 1 FROM purchase_order WHERE supplier_id = OLD.id AND status <> 'draft'
+  ) THEN
+    RAISE EXCEPTION 'the identity of a supplier with orders is fixed'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_content_frozen';
+  END IF;
+  IF identity_changed OR NEW.licence_expires_on IS DISTINCT FROM OLD.licence_expires_on THEN
+    IF NOT (NEW.updated_by = ANY (NEW.authored_by)) THEN
+      NEW.authored_by := NEW.authored_by || NEW.updated_by;
+    END IF;
+    IF NEW.status IN ('approved', 'conditional') AND NEW.status = OLD.status THEN
+      NEW.status := 'proposed';
+    END IF;
+  END IF;
+  -- Approving is a second person's act: never one who wrote the details.
+  IF NEW.status IN ('approved', 'conditional') AND NEW.status <> OLD.status
+     AND NEW.updated_by = ANY (NEW.authored_by) THEN
+    RAISE EXCEPTION 'a supplier is approved by a second person'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'purchase_supplier_second_person';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "purchase_supplier_guard" BEFORE INSERT OR UPDATE ON "purchase_supplier"
+  FOR EACH ROW EXECUTE FUNCTION pm_purchase_supplier_guard();
+--> statement-breakpoint
+-- An order that leaves draft holds its supplier still, so a change of identity cannot pass it.
+CREATE FUNCTION pm_purchase_order_supplier_lock() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM 1 FROM purchase_supplier WHERE id = NEW.supplier_id FOR SHARE;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "purchase_order_supplier_lock" BEFORE UPDATE OF status ON "purchase_order"
+  FOR EACH ROW EXECUTE FUNCTION pm_purchase_order_supplier_lock();
 --> statement-breakpoint
 -- Lines are written only while their header is a draft. The header row is locked, so a submit
 -- and a change of lines cannot pass each other.

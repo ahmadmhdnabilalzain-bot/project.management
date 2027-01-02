@@ -25,6 +25,7 @@ const PROBLEMS = {
     codes.purchaseOrderExceedsRequisition,
     'A line takes more than its requisition line has left, or the requisition is not approved.',
   ),
+  supplierNotApproved: rule(codes.purchaseSupplierNotAllowed, 'The supplier is not approved yet.'),
   supplierSuspended: rule(codes.purchaseSupplierNotAllowed, 'The supplier is suspended.'),
   supplierLicenceExpired: rule(
     codes.purchaseSupplierNotAllowed,
@@ -59,6 +60,7 @@ const CONSTRAINT_REASONS: Readonly<Record<string, PurchasingRefusal>> = {
   purchase_order_supplier_fk: 'reference',
   purchase_requisition_second_person: 'secondPerson',
   purchase_order_second_person: 'secondPerson',
+  purchase_supplier_second_person: 'secondPerson',
 };
 
 export async function refusedAsPurchasingError<T>(write: () => Promise<T>): Promise<T> {

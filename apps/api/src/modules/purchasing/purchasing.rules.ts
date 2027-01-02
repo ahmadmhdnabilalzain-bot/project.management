@@ -31,17 +31,9 @@ export function nextStatus<Status>(step: Step<Status>, from: Status): Status | n
   return step.from.includes(from) ? step.to : null;
 }
 
-export interface Authors {
-  /** Who raised it. */
-  readonly createdBy: string;
-  /** Who last changed what it says. */
-  readonly preparedBy: string;
-  readonly submittedBy: string | null;
-}
-
-/** PU-4: whoever approves wrote none of it and did not send it for approval. */
-export function isSecondPerson(userId: string, authors: Authors): boolean {
-  return ![authors.createdBy, authors.preparedBy, authors.submittedBy].includes(userId);
+/** PU-4: whoever approves never wrote any of it and never sent it for approval. */
+export function isSecondPerson(userId: string, authoredBy: readonly string[]): boolean {
+  return !authoredBy.includes(userId);
 }
 
 export interface SupplierStanding {
@@ -50,7 +42,8 @@ export interface SupplierStanding {
   readonly licenceExpiresOn: string | null;
 }
 
-export type SupplierRefusal = 'suspended' | 'licence_expired' | 'condition_missing';
+export type SupplierRefusal =
+  'not_approved' | 'suspended' | 'licence_expired' | 'condition_missing';
 
 /** R-21: why this supplier gets no order issued on `today` (`YYYY-MM-DD`), or null. */
 export function supplierRefusal(
@@ -58,6 +51,7 @@ export function supplierRefusal(
   condition: string | null,
   today: string,
 ): SupplierRefusal | null {
+  if (supplier.status === 'proposed') return 'not_approved';
   if (supplier.status === 'suspended') return 'suspended';
   if (supplier.licenceExpiresOn !== null && supplier.licenceExpiresOn < today) {
     return 'licence_expired';

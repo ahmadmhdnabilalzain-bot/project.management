@@ -42,10 +42,14 @@ export const changeSupplierSchema = z
     tradeLicenceNumber: printable(60).nullable().optional(),
     licenceExpiresOn: z.iso.date().nullable().optional(),
     taxNumber: printable(30).nullable().optional(),
-    status: z.enum(SUPPLIER_STATUSES).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, 'at least one field is required');
 export type ChangeSupplier = z.infer<typeof changeSupplierSchema>;
+
+export const approveSupplierSchema = z.strictObject({
+  status: z.enum(['approved', 'conditional']),
+});
+export type ApproveSupplier = z.infer<typeof approveSupplierSchema>;
 
 const requisitionLine = z.strictObject({
   description: printable(500),
@@ -302,14 +306,29 @@ export const supplierRoutes = {
     operationId: 'changeSupplier',
     method: 'patch',
     path: `${SUPPLIERS_PATH}/{recordId}`,
-    summary: 'Change a supplier or its standing (If-Match required)',
+    summary: 'Change a supplier’s details, which asks for a new approval (If-Match required)',
     tags,
     responses: {
       200: { description: 'Changed.', schema: supplierSchema },
       ...missing,
       ...versioned,
+      ...rules,
     },
   }),
+  approve: commandRoute(
+    SUPPLIERS_PATH,
+    'approve',
+    'Supplier',
+    'Approve a supplier, with or without conditions',
+    supplierSchema,
+  ),
+  suspend: commandRoute(
+    SUPPLIERS_PATH,
+    'suspend',
+    'Supplier',
+    'Suspend a supplier',
+    supplierSchema,
+  ),
 };
 
 /** Every route of purchasing, for the published API description. */

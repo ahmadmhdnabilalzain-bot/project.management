@@ -4,10 +4,11 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Buyer } from './purchasing.actor.js';
 import type { ChangeSupplier, CreateSupplier, Supplier } from './purchasing.contract.js';
-import { PurchasingError } from './purchasing.errors.js';
+import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.js';
 import { toSupplier } from './purchasing.mapper.js';
 import { pageOf } from './purchasing.paging.js';
 import type { SupplierRepository, SupplierRow } from './supplier.repository.js';
+import type { SupplierStatus } from './vocabulary.js';
 
 export class SupplierService {
   constructor(
@@ -35,22 +36,52 @@ export class SupplierService {
     return toSupplier(row);
   }
 
-  async change(
+  /** The database puts an approved supplier back to `proposed` when what was approved changes. */
+  change(
     tx: TenantTransaction,
     buyer: Buyer,
     id: string,
     expected: number,
     input: ChangeSupplier,
   ): Promise<Supplier> {
+    // Only what was sent: an absent field is left as it is.
+    const changes = Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined),
+    );
+    return this.write(tx, buyer, { id, expected, changes, done: 'changed' });
+  }
+
+  setStanding(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    at: { readonly id: string; readonly expected: number },
+    status: SupplierStatus,
+  ): Promise<Supplier> {
+    const done = status === 'suspended' ? 'suspended' : 'approved';
+    return this.write(tx, buyer, { ...at, changes: { status }, done });
+  }
+
+  private async write(
+    tx: TenantTransaction,
+    buyer: Buyer,
+    command: {
+      readonly id: string;
+      readonly expected: number;
+      readonly changes: Partial<SupplierRow>;
+      readonly done: string;
+    },
+  ): Promise<Supplier> {
+    const { id, expected, changes, done } = command;
     if ((await this.repository.find(tx, id)) === undefined) throw new PurchasingError('notFound');
-    const row = await this.repository.update(tx, id, expected, {
-      // Only what was sent: an absent field is left as it is.
-      ...Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined)),
-      updatedBy: buyer.principal.userId,
-      updatedAt: this.clock.now(),
-    });
+    const row = await refusedAsPurchasingError(() =>
+      this.repository.update(tx, id, expected, {
+        ...changes,
+        updatedBy: buyer.principal.userId,
+        updatedAt: this.clock.now(),
+      }),
+    );
     if (row === undefined) throw new PurchasingError('staleVersion');
-    await this.record(tx, buyer, row, 'changed');
+    await this.record(tx, buyer, row, done);
     return toSupplier(row);
   }
 

@@ -10,9 +10,7 @@ export interface ApprovableRow {
   readonly id: string;
   readonly status: string;
   readonly rowVersion: number;
-  readonly createdBy: string;
-  readonly preparedBy: string;
-  readonly submittedBy: string | null;
+  readonly authoredBy: readonly string[];
 }
 
 export interface ApprovableStore<Row extends ApprovableRow, Changes> {
@@ -72,7 +70,7 @@ export class ApprovalFlow<Row extends ApprovableRow, Changes> {
     const status = nextStatus(command.step, row.status);
     if (status === null) throw new PurchasingError('state');
     const { userId } = buyer.principal;
-    if (command.done === 'approved' && !isSecondPerson(userId, row)) {
+    if (command.done === 'approved' && !isSecondPerson(userId, row.authoredBy)) {
       throw new PurchasingError('secondPerson');
     }
     const more = await check(row);
