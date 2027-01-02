@@ -50,13 +50,19 @@ export class SupplierService {
     return this.write(tx, buyer, { id, expected, changes, done: 'changed' });
   }
 
-  approve(
+  async approve(
     tx: TenantTransaction,
     buyer: Buyer,
     at: { readonly id: string; readonly expected: number },
     note: string | null | undefined,
   ): Promise<Supplier> {
-    const changes = { status: 'approved', ...(note === undefined ? {} : { approvalNote: note }) };
+    // A new approval, after a suspension or changed details, takes no note from an earlier one.
+    // Approving what stands approved without a note leaves the note as it is.
+    const standing = (await this.repository.find(tx, at.id))?.status === 'approved';
+    const changes = {
+      status: 'approved',
+      ...(standing && note === undefined ? {} : { approvalNote: note ?? null }),
+    };
     return this.write(tx, buyer, { ...at, changes, done: 'approved' });
   }
 
