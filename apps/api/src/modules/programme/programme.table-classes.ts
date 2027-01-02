@@ -6,6 +6,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
  */
 export const tableClasses: AreaTableClasses = {
   programme: 'WSH',
+  programme_commitment: 'WSH',
   programme_activity: 'WSH',
   programme_import: 'PRV',
   programme_link: 'WSH',

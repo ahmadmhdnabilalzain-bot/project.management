@@ -189,6 +189,7 @@ const WITH_SCOPE_CALLERS = [
   // The same, to tell whose file it is before an attachment is taken or given.
   'modules/programme/import.files.ts',
   'modules/programme/look-ahead.controller.ts',
+  'modules/programme/weekly-plan.controller.ts',
   'modules/programme/programme-export.controller.ts',
   'modules/programme/programme.controller.ts',
   // The saved versions: the same, and the service refuses another main contractor.

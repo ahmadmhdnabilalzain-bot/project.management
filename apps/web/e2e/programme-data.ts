@@ -102,6 +102,29 @@ const COMPARISON = {
   })),
 };
 
+const BUILDER = { orgId: id('0b001'), nameEn: 'Gulf Builders LLC', nameAr: 'شركة بناة الخليج' };
+
+const WEEKLY_PLAN = {
+  weekStart: '2027-02-15',
+  weekEnd: '2027-02-21',
+  isOpenForCommitments: true,
+  isOpenForResults: true,
+  commitments: ACTIVITIES.slice(0, 3).map((item, index) => ({
+    id: id(`0c00${index + 1}`),
+    activityId: item.id,
+    code: item.code,
+    nameEn: item.nameEn,
+    nameAr: item.nameAr,
+    company: BUILDER,
+    note: index === 0 ? 'Grid lines A to C' : null,
+    isDone: [true, false, null][index],
+    reason: index === 1 ? 'Reinforcement delivery arrived late' : null,
+  })),
+  total: { committed: 3, done: 1, percent: 33 },
+  companies: [{ ...BUILDER, committed: 3, done: 1, percent: 33 }],
+  contractors: [BUILDER],
+};
+
 const LOOK_AHEAD = {
   from: '2027-02-15',
   to: '2027-03-14',
@@ -153,6 +176,7 @@ export async function programmeServer(page: Page) {
       }
       if (path === '/imports') return route.fulfill({ json: { imports: [] } });
       if (path === '/look-ahead') return route.fulfill({ json: LOOK_AHEAD });
+      if (path === '/weekly-plan') return route.fulfill({ json: WEEKLY_PLAN });
       if (path === '/versions') return route.fulfill({ json: { versions: [VERSION] } });
       if (path.endsWith('/comparison')) return route.fulfill({ json: COMPARISON });
       return route.fulfill({ json: PROGRAMME });

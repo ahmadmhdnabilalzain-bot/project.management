@@ -114,3 +114,33 @@ describe('what the look-ahead costs', () => {
     expect(reads).toBe(links.length);
   });
 });
+
+describe('the look-ahead of a large programme', () => {
+  it('answers_in_time_with_20000_activities_40000_links_and_5000_blockers', () => {
+    const activities = Array.from({ length: 20_000 }, (_, i) =>
+      activity(`A${String(i)}`, { wbsNodeId: `node-${String(i % 5000)}` }),
+    );
+    const links = activities.flatMap((a, i) =>
+      [1, 2].map((back) => link(`A${String(Math.max(0, i - back))}`, a.id, 'FS')),
+    );
+    const blockers = Array.from({ length: 5000 }, (_, i) => ({
+      id: `B${String(i)}`,
+      ref: `BLK-${String(i)}`,
+      titleEn: 'Held',
+      titleAr: null,
+      wbsNodeId: `node-${String(i)}`,
+    }));
+    const started = performance.now();
+
+    const result = lookAhead({
+      programme: { activities, links },
+      from: '2027-02-01',
+      weeks: 2,
+      blockers,
+    });
+
+    // Grouped once, it takes tens of milliseconds; searched per activity, many seconds.
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(result.activities).toHaveLength(20_000);
+  });
+});

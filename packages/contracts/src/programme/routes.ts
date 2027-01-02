@@ -3,6 +3,12 @@ import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 import { getLookAheadRoute } from './look-ahead.js';
 import {
+  commitActivityRoute,
+  getWeeklyPlanRoute,
+  recordCommitmentResultRoute,
+  removeCommitmentRoute,
+} from './weekly-plan.js';
+import {
   compareProgrammeVersionRoute,
   listProgrammeVersionsRoute,
   saveProgrammeVersionRoute,
@@ -150,6 +156,10 @@ export const changeProgrammeOwnerAsHostRoute = defineRoute({
 
 export const PROGRAMME_ROUTES = [
   getLookAheadRoute,
+  getWeeklyPlanRoute,
+  commitActivityRoute,
+  recordCommitmentResultRoute,
+  removeCommitmentRoute,
   saveProgrammeVersionRoute,
   listProgrammeVersionsRoute,
   compareProgrammeVersionRoute,

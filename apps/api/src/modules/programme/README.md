@@ -13,6 +13,7 @@ and critical path. Design: `docs/design/programme.md`.
 | `programme.access.ts`     | Which company reads a programme and which writes it        |
 | `version.*.ts`            | Saved versions and what has moved since one                |
 | `look-ahead.*.ts`         | The coming weeks, and what holds each activity             |
+| `weekly-plan.*.ts`        | Commitments per week and percent plan complete             |
 | `programme.errors.ts`     | The refusals, and those of the calculation mapped to them  |
 | `programme.writer.ts`     | Calendars and the rows that differ                         |
 | `import.*.ts`             | Import of a programme file and writing it back             |

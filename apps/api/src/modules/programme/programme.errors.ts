@@ -18,6 +18,11 @@ export const PROGRAMME_REFUSALS = {
   fileCannotHold: { code: PROBLEM_CODES.programmeFileCannotHold, status: UNPROCESSABLE },
   fileUnusable: { code: PROBLEM_CODES.programmeFileUnusable, status: UNPROCESSABLE },
   versionsFull: { code: PROBLEM_CODES.programmeVersionsFull, status: UNPROCESSABLE },
+  weekClosed: { code: PROBLEM_CODES.programmeWeekClosed, status: UNPROCESSABLE },
+  weekNotStarted: { code: PROBLEM_CODES.programmeWeekNotStarted, status: UNPROCESSABLE },
+  weekFull: { code: PROBLEM_CODES.programmeWeekFull, status: UNPROCESSABLE },
+  alreadyCommitted: { code: PROBLEM_CODES.programmeAlreadyCommitted, status: UNPROCESSABLE },
+  commitmentAnswered: { code: PROBLEM_CODES.programmeCommitmentAnswered, status: UNPROCESSABLE },
   baselineEmpty: { code: PROBLEM_CODES.programmeBaselineEmpty, status: UNPROCESSABLE },
   baselineNotLeaf: { code: PROBLEM_CODES.programmeBaselineNotLeaf, status: UNPROCESSABLE },
   baselineTwoCompanies: {
