@@ -14,11 +14,11 @@ let openingId: string;
 type Row = Record<string, unknown>;
 interface Session {
   /** As the platform owner, with triggers and foreign keys off: arranges the case. */
-  arrange(statement: string): Promise<Row[]>;
+  readonly arrange: (statement: string) => Promise<Row[]>;
   /** As the platform owner with triggers on: what a trigger answers. */
-  owner(statement: string): Promise<Row[]>;
+  readonly owner: (statement: string) => Promise<Row[]>;
   /** As the application, in the scope of one company. */
-  app(statement: string, participant?: string): Promise<Row[]>;
+  readonly app: (statement: string, participant?: string) => Promise<Row[]>;
 }
 
 async function rolledBack<T>(work: (session: Session) => Promise<T>): Promise<T> {
@@ -207,7 +207,7 @@ describe('when the rows come back', () => {
     `select public.write_opened_rows('${world.tenderId}', '${openingId}',
        '${JSON.stringify(rows)}'::jsonb) as outcome`;
 
-  async function given(app: Session['app']) {
+  async function given(app: Session['app']): Promise<Given> {
     const sealed = await app(sealedFor());
     return {
       envelopes: sealed.map(({ id, sha }) => ({ id, sha })),
@@ -225,7 +225,7 @@ describe('when the rows come back', () => {
   ])('refuses them when %s', async (_case, spoil) => {
     await rolledBack(async ({ owner, app }) => {
       const rows = await given(app);
-      spoil(rows as Given);
+      spoil(rows);
 
       const [answer] = await app(write(rows));
 
