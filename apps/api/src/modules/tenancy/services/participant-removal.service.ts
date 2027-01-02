@@ -16,7 +16,7 @@ import {
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
-import { receiversOf } from '../domain/removal-receivers.js';
+import { receiversOf, reviewingRefusal } from '../domain/removal-receivers.js';
 import type {
   RemovalPreview,
   RemovalRequest,
@@ -104,7 +104,7 @@ export class ParticipantRemovalService {
           all,
           appointment.organisationId,
           records,
-          leaves ? await this.takeBacks.reviewersOf(tx, bindingOf(appointment)) : new Set(),
+          leaves ? await this.takeBacks.reviewsOpen(tx, bindingOf(appointment)) : new Map(),
         ),
       ),
       notices: noticesFor(
@@ -181,12 +181,9 @@ export class ParticipantRemovalService {
     }
     // Under the project's grant lock, which a step that opens for another company also takes.
     if (leaves && request.handOverTo !== undefined) {
-      const reviewing = await this.takeBacks.reviewersOf(tx, leaving);
-      if (reviewing.has(request.handOverTo)) {
-        throw new TenancyRuleError(
-          TENANCY_RULES.openSteps,
-          'This company is reviewing submittals it would receive, and no company approves what it owns. Have those reviews decided first, or choose another company.',
-        );
+      const reviewing = (await this.takeBacks.reviewsOpen(tx, leaving)).get(request.handOverTo);
+      if (reviewing !== undefined) {
+        throw new TenancyRuleError(TENANCY_RULES.openSteps, reviewingRefusal(reviewing));
       }
     }
     // While the company is still as the host found it, before it is suspended for the hand-over.

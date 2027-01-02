@@ -97,15 +97,30 @@ describe('a removal while reviews of the leaving company are open', () => {
     const preview = await call('lead', 'GET', `${BASE}/participants/${leaving}/removal`);
     const answer = await remove(IDS.consultant);
 
+    const numbers = (
+      await Promise.all([underReview, toBeReturned].map((id) => read('engineer', id)))
+    )
+      .map((each) => each.ref)
+      .sort();
     expect(preview.statusCode, preview.body).toBe(200);
     expect(preview.json<{ receivers: object[] }>().receivers).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ organisationId: IDS.consultant, blockedBy: 'REVIEWING' }),
-        expect.objectContaining({ organisationId: SECOND_CONTRACTOR, blockedBy: null }),
+        expect.objectContaining({
+          organisationId: IDS.consultant,
+          blockedBy: 'REVIEWING',
+          reviewing: numbers,
+        }),
+        expect.objectContaining({
+          organisationId: SECOND_CONTRACTOR,
+          blockedBy: null,
+          reviewing: [],
+        }),
       ]),
     );
     expect(answer.statusCode, answer.body).toBe(422);
-    expect(answer.json<{ detail: string }>().detail).toContain('no company approves what it owns');
+    expect(answer.json<{ detail: string }>().detail).toContain(
+      `still reviewing ${numbers.join(', ')}, which it would receive`,
+    );
     // Nothing of the refused removal stayed.
     expect((await read('engineer', underReview)).state).toBe('in_review');
   });

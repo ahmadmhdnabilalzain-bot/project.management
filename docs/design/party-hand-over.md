@@ -23,7 +23,8 @@ Not built:
 ## No company approves what it owns
 
 - A company with a review open on a submittal of the leaving company cannot receive its records.
-  The preview marks it `REVIEWING` and the removal answers `OPEN_STEPS`: the review is decided
+  The preview marks it `REVIEWING` and lists the submittal numbers, and the removal answers
+  `OPEN_STEPS` with them: the review is decided
   first, or another company is chosen. Moving an open review to another company is not built.
 - The holder recalls a review that the company that left had started, even after that company's own
   check. Others were given that revision, so it ends as withdrawn and a new draft opens.

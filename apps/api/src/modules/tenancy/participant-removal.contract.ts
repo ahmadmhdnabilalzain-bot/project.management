@@ -45,6 +45,8 @@ export const removalPreviewSchema = z.object({
        * `REVIEWING`: it has a review open on a record it would own.
        */
       blockedBy: z.enum(['NAMED_PEOPLE', 'REVIEWING']).nullable(),
+      /** The numbers of the records it is reviewing; empty unless it is. */
+      reviewing: z.array(z.string()),
       /** Payment claims it would not be given, because it is no party of their contract. */
       claimsThatStay: z.number().int(),
     }),

@@ -60,9 +60,12 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
   return {
     recordType: SUBMITTAL_RECORD_TYPE,
     list: (tx, orgId) => stillInternal(tx, orgId),
-    async reviewers(tx, orgId) {
-      const rows = await tx
-        .selectDistinct({ organisationId: submittalReviewSteps.organisationId })
+    openReviews: (tx, orgId) =>
+      tx
+        .selectDistinct({
+          organisationId: submittalReviewSteps.organisationId,
+          reference: submittals.ref,
+        })
         .from(submittalReviewSteps)
         .innerJoin(
           submittalRevisions,
@@ -78,9 +81,7 @@ export function submittalDeparture(dependencies: DepartureDependencies): Departu
             inArray(submittalRevisions.state, ['submitted', 'in_review']),
             isNull(submittals.deletedAt),
           ),
-        );
-      return rows.map((row) => row.organisationId);
-    },
+        ),
     lock: (tx, id) => workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id }),
     async takeBack(tx: TenantTransaction, { projectId, recordId, orgId, actorUserId }: TakeBack) {
       const found = await stillInternal(tx, orgId, recordId);
