@@ -64,7 +64,7 @@ export async function stepUp(person: Person, acr = 'pm-mfa'): Promise<void> {
   expect(back.statusCode, back.body).toBe(302);
 }
 
-async function company(partyType: string, role: string): Promise<Person> {
+export async function company(partyType: string, role: string): Promise<Person> {
   const person = await seatsOn(run, TENANT).seat(PROJECT);
   await run(`update organisations set party_types = array[$2]::text[] where id = $1`, [
     person.organisationId,
@@ -248,7 +248,8 @@ export async function attach(
       submissionId,
       uploader.organisationId,
       uploader.userId,
-      `test/protected-${id}`,
+      // Shaped as the service writes it, which reading a file by its id checks.
+      `t/${TENANT}/${PROJECT}/stored/protected-${id}`,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [

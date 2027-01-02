@@ -1,5 +1,18 @@
 import type { FormSubmissionStatus } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  lt,
+  ne,
+  notExists,
+  or,
+  sql,
+  type AnyColumn,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   formDefinition,
   formSubmissionRevisions,
@@ -45,6 +58,49 @@ const selection = {
   cursorAt: exactInstant(formSubmissions.createdAt),
 };
 
+const newer = alias(formSubmissionRevisions, 'newer');
+
+/**
+ * Another company's view of a form, built from its latest submitted revision: it never reads the
+ * working row, so a correction being written shows in no column, not even the row version.
+ */
+const sharedSelection = {
+  id: formSubmissionRevisions.submissionId,
+  tenantId: formSubmissionRevisions.tenantId,
+  projectId: formSubmissionRevisions.projectId,
+  ownerOrgId: formSubmissionRevisions.orgId,
+  createdAt: formSubmissionRevisions.submissionCreatedAt,
+  submittedAt: formSubmissionRevisions.submittedAt,
+  submittedBy: formSubmissionRevisions.submittedBy,
+  definitionId: formSubmissionRevisions.definitionId,
+  versionId: formSubmissionRevisions.versionId,
+  ref: formSubmissionRevisions.ref,
+  revisionNo: formSubmissionRevisions.revisionNo,
+  locationNodeId: formSubmissionRevisions.locationNodeId,
+  formKey: selection.formKey,
+  formKind: selection.formKind,
+  versionNumber: selection.versionNumber,
+  versionStatus: selection.versionStatus,
+  versionRetiredAt: selection.versionRetiredAt,
+  documentSha256: selection.documentSha256,
+  document: selection.document,
+  locationPath: locationNodes.path,
+  cursorAt: exactInstant(formSubmissionRevisions.submissionCreatedAt),
+};
+
+const olderThan = (at: AnyColumn, id: AnyColumn, after: InstantPosition | undefined) =>
+  after === undefined
+    ? undefined
+    : or(
+        sql`${at} < ${after.at}::timestamptz`,
+        and(sql`${at} = ${after.at}::timestamptz`, lt(id, after.id)),
+      );
+
+export interface PageCriteria {
+  readonly after?: InstantPosition | undefined;
+  readonly limit: number;
+}
+
 /** Reads and writes of filled-in forms. Row security decides what each company gets back. */
 export class SubmissionRepository {
   private rows(tx: TenantTransaction) {
@@ -76,38 +132,93 @@ export class SubmissionRepository {
     return found === undefined ? undefined : flat(found);
   }
 
-  /** Newest first. */
+  /** The caller's company's own forms, newest first. Row security gives it no other. */
   async page(
     tx: TenantTransaction,
     projectId: string,
-    criteria: {
-      readonly status?: FormSubmissionStatus | undefined;
-      readonly after?: InstantPosition | undefined;
-      readonly limit: number;
-    },
+    criteria: PageCriteria & { readonly status?: FormSubmissionStatus | undefined },
   ): Promise<SubmissionListRow[]> {
     const { status, after, limit } = criteria;
-    const older =
-      after === undefined
-        ? undefined
-        : or(
-            sql`${formSubmissions.createdAt} < ${after.at}::timestamptz`,
-            and(
-              sql`${formSubmissions.createdAt} = ${after.at}::timestamptz`,
-              lt(formSubmissions.id, after.id),
-            ),
-          );
     const found = await this.rows(tx)
       .where(
         and(
           eq(formSubmissions.projectId, projectId),
           status === undefined ? undefined : eq(formSubmissions.status, status),
-          older,
+          olderThan(formSubmissions.createdAt, formSubmissions.id, after),
         ),
       )
       .orderBy(desc(formSubmissions.createdAt), desc(formSubmissions.id))
       .limit(limit);
     return (found as Selected[]).map(flat);
+  }
+
+  private sharedRows(tx: TenantTransaction) {
+    return tx
+      .select(sharedSelection)
+      .from(formSubmissionRevisions)
+      .innerJoin(formDefinition, eq(formDefinition.id, formSubmissionRevisions.definitionId))
+      .innerJoin(formVersion, eq(formVersion.id, formSubmissionRevisions.versionId))
+      .leftJoin(locationNodes, eq(locationNodes.id, formSubmissionRevisions.locationNodeId));
+  }
+
+  private latestOf(tx: TenantTransaction, projectId: string) {
+    return and(
+      eq(formSubmissionRevisions.projectId, projectId),
+      notExists(
+        tx
+          .select({ id: newer.id })
+          .from(newer)
+          .where(
+            and(
+              eq(newer.submissionId, formSubmissionRevisions.submissionId),
+              sql`${newer.revisionNo} > ${formSubmissionRevisions.revisionNo}`,
+            ),
+          ),
+      ),
+    );
+  }
+
+  /** Another company's form as last submitted, if the caller's company was given a copy. */
+  async findShared(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<SubmissionListRow | undefined> {
+    const [found] = await this.sharedRows(tx).where(
+      and(this.latestOf(tx, projectId), eq(formSubmissionRevisions.submissionId, id)),
+    );
+    return found === undefined ? undefined : asSubmitted(found);
+  }
+
+  /** The other companies' forms the caller's company was given, newest first. */
+  async sharedPage(
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+    { after, limit }: PageCriteria,
+  ): Promise<SubmissionListRow[]> {
+    const { submissionCreatedAt, submissionId } = formSubmissionRevisions;
+    const found = await this.sharedRows(tx)
+      .where(
+        and(
+          this.latestOf(tx, projectId),
+          ne(formSubmissionRevisions.orgId, orgId),
+          olderThan(submissionCreatedAt, submissionId, after),
+        ),
+      )
+      .orderBy(desc(submissionCreatedAt), desc(submissionId))
+      .limit(limit);
+    return found.map(asSubmitted);
+  }
+
+  /** The revisions of several forms at once, oldest first. */
+  revisionsOf(tx: TenantTransaction, submissionIds: readonly string[]): Promise<RevisionRow[]> {
+    if (submissionIds.length === 0) return Promise.resolve([]);
+    return tx
+      .select()
+      .from(formSubmissionRevisions)
+      .where(inArray(formSubmissionRevisions.submissionId, [...submissionIds]))
+      .orderBy(asc(formSubmissionRevisions.revisionNo));
   }
 
   revisions(tx: TenantTransaction, submissionId: string): Promise<RevisionRow[]> {
@@ -155,5 +266,28 @@ export class SubmissionRepository {
 }
 
 type Selected = { readonly row: SubmissionRow } & Omit<SubmissionListRow, keyof SubmissionRow>;
+
+type Shared = Omit<
+  SubmissionListRow,
+  | 'status'
+  | 'draftValues'
+  | 'correctionReason'
+  | 'rowVersion'
+  | 'updatedAt'
+  | 'createdBy'
+  | 'updatedBy'
+> & { readonly submittedBy: string; readonly submittedAt: Date };
+
+/** The revision number stands in for the row version, which would move while a draft is written. */
+const asSubmitted = ({ submittedBy, ...found }: Shared): SubmissionListRow => ({
+  ...found,
+  status: 'submitted',
+  draftValues: null,
+  correctionReason: null,
+  rowVersion: found.revisionNo,
+  updatedAt: found.submittedAt,
+  createdBy: null,
+  updatedBy: submittedBy,
+});
 
 const flat = ({ row, ...joined }: Selected): SubmissionListRow => ({ ...row, ...joined });

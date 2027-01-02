@@ -57,3 +57,21 @@ describe('a signature field that names the kind of company', () => {
     expect(sign('consultant')).toBe(false);
   });
 });
+
+describe('a form of another company', () => {
+  const theirs = {
+    id: 'x',
+    ownerOrgId: '00000000-0000-4000-8000-000000000009',
+    locationPath: '/B1',
+  };
+
+  it('is_read_by_the_company_given_a_copy_and_changed_by_nobody_but_its_own', () => {
+    expect(may(limited, 'form_submission:view', PROJECT, theirs)).toBe(true);
+    for (const permission of ['form_submission:edit', 'form_submission:submit'] as const) {
+      expect(may(limited, permission, PROJECT, { ...theirs, ownerOrgId: limited.orgId })).toBe(
+        true,
+      );
+      expect(may(limited, permission, PROJECT, theirs)).toBe(false);
+    }
+  });
+});

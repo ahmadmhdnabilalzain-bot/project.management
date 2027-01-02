@@ -31,6 +31,13 @@ all of them could show one contractor the findings on another, so it goes to non
 so to the person filling it in. Naming the contractor needs a company field in the forms language;
 that is a later change to the forms builder.
 
+## A main contractor that arrives later
+
+The copy is given at the moment of submission. A consultant or client-side company that joins later
+is given the submitted forms (M18-3a); a main contractor is not given a consultant's earlier
+inspections, because it did not do the work they looked at. This also holds for the only main
+contractor back from a suspension: it reads what is submitted from then on.
+
 ## Not included
 
 - A finding does not create a snag or a non-conformance report. The consultant raises those where

@@ -6,7 +6,7 @@ import { DomainError } from '../../platform/errors/domain-error.js';
 import { AttachmentRecordClosedError, AttachmentRecordInvalidError } from './attachment.errors.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
 import type { AttachmentCaller, RecordReference } from './attachment.model.js';
-import { AttachmentAccessPolicy } from './attachment.ports.js';
+import { AttachmentAccessPolicy, type ReadableFile } from './attachment.ports.js';
 
 /**
  * Attachments inherit their parent record's permissions (S01 R-17). The module that registered the
@@ -30,14 +30,30 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.generalDownload !== 'refused';
   }
 
-  async mayReadFile(
+  async mayReadFile(caller: AttachmentCaller, file: ReadableFile): Promise<boolean> {
+    return (await this.readableFiles(caller, [file])).has(file.id);
+  }
+
+  async readableFiles(
     caller: AttachmentCaller,
-    file: { readonly id: string; readonly recordType: string },
-  ): Promise<boolean> {
-    const ask = this.registry.get(file.recordType)?.mayReadFile;
-    if (ask === undefined) return true;
+    files: readonly ReadableFile[],
+  ): Promise<ReadonlySet<string>> {
     const { tenantId, projectId, principal } = caller;
-    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
+    const scope = { tenantId, projectId, partyOrgId: principal.orgId };
+    const open = new Set<string>();
+    for (const recordType of new Set(files.map((file) => file.recordType))) {
+      const ids = files.filter((file) => file.recordType === recordType).map((file) => file.id);
+      const { readableFiles, mayReadFile } = this.registry.get(recordType) ?? {};
+      if (readableFiles !== undefined) {
+        for (const id of await readableFiles(scope, ids)) open.add(id);
+        continue;
+      }
+      // In turn: each question reads the database.
+      for (const id of ids) {
+        if (mayReadFile === undefined || (await mayReadFile(scope, id))) open.add(id);
+      }
+    }
+    return open;
   }
 
   async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
@@ -107,7 +123,8 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
       partyOrgId: caller.principal.orgId,
       principal: caller.principal,
     };
-    const resource = await registration.resolve(scope, record.recordId);
+    const purpose = needsParentWrite ? 'write' : 'read';
+    const resource = await registration.resolve(scope, record.recordId, purpose);
     // Whatever the module returns, the record must belong to this request's tenant and project.
     if (resource?.tenantId !== caller.tenantId || resource.projectId !== caller.projectId) {
       return false;

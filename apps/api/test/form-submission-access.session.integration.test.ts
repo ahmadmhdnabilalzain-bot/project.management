@@ -189,11 +189,10 @@ describe('who reads a filled-in form', () => {
     expect(await fileIds(consultant, first.id)).toEqual([shown]);
     expect((await fileIds(filler, first.id)).sort()).toEqual([shown, unused].sort());
     const files = formSubmissionFiles(database);
-    const ask = (person: Person, fileId: string) =>
-      files.mayReadFile?.(
-        { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId },
-        fileId,
-      );
+    const ask = async (person: Person, fileId: string) => {
+      const scope = { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId };
+      return (await files.readableFiles?.(scope, [fileId]))?.has(fileId);
+    };
     expect(await ask(consultant, shown)).toBe(true);
     expect(await ask(consultant, unused)).toBe(false);
     expect(await ask(filler, unused)).toBe(true);
