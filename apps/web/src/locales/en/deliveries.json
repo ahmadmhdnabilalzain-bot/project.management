@@ -9,6 +9,20 @@
   "more": "Show more",
   "filter": "Show",
   "all": "All deliveries",
+  "filters": {
+    "title": "Filters",
+    "holder": "Held by",
+    "work": "Work",
+    "material": "Approved material",
+    "any": "Any",
+    "approval": {
+      "unlinked": "Missing on a line",
+      "linked": "On every line"
+    },
+    "from": "Expected from",
+    "to": "Expected to",
+    "clear": "Clear filters"
+  },
   "standing": {
     "expected": "Expected",
     "late": "Late",

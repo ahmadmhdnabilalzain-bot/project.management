@@ -24,17 +24,10 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { useOperationKey } from '../../api/use-operation-key';
+import { queryOf, type RegisterFilter } from './register-filters';
 
 export const deliveriesKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'deliveries'] as const;
-
-/** What the register is narrowed to: one status, or the expected ones whose day has passed. */
-export type RegisterFilter = 'all' | 'expected' | 'late' | 'received' | 'cancelled';
-
-const queryOf = (filter: RegisterFilter) => {
-  if (filter === 'all') return {};
-  return filter === 'late' ? { late: 'true' as const } : { status: filter };
-};
 
 export function useDeliveryList(scope: ProjectScope, projectId: string, filter: RegisterFilter) {
   const client = useApiClient();

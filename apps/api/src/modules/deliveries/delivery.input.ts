@@ -2,7 +2,7 @@
 import type { CreateDeliveryRequest, DeliveryChoices } from '@pm/contracts';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { companyNames, projectNodes } from '../../platform/project-tree/names.js';
-import { type DeliveryCaller, may } from './delivery.access.js';
+import { type DeliveryCaller, deliveryScope, may } from './delivery.access.js';
 import { deliveryReferenceInvalid } from './delivery.errors.js';
 import type { DeliveryDependencies } from './delivery.service.js';
 
@@ -13,10 +13,11 @@ export async function deliveryChoices(
   caller: DeliveryCaller,
 ): Promise<DeliveryChoices> {
   const mayCreate = may(caller, 'delivery:create');
-  if (!mayCreate && !may(caller, 'delivery:edit')) {
-    return { mayCreate, workPackages: [], holders: [], materialSubmittals: [] };
-  }
   const { workPackages } = await projectNodes(tx, caller.projectId);
+  const register = await registerChoices(deps.repository, tx, caller, workPackages);
+  if (!mayCreate && !may(caller, 'delivery:edit')) {
+    return { mayCreate, register, workPackages: [], holders: [], materialSubmittals: [] };
+  }
   const holderIds = await deps.repository.recordOnlyHolders(
     tx,
     caller.projectId,
@@ -25,11 +26,31 @@ export async function deliveryChoices(
   const nameOf = await companyNames(tx, holderIds);
   return {
     mayCreate,
+    register,
     workPackages: workPackages.filter((one) => one.isNamable).map((one) => one.node),
     holders: holderIds.map((orgId) => ({ orgId, ...nameOf(orgId) })),
     materialSubmittals: (await deps.materials.pickable(tx, caller.principal, caller.projectId)).map(
       ({ id, ref, titleEn, titleAr }) => ({ id, ref, titleEn, titleAr }),
     ),
+  };
+}
+
+/** What the caller's own list can be narrowed to. */
+async function registerChoices(
+  repository: DeliveryDependencies['repository'],
+  tx: TenantTransaction,
+  caller: DeliveryCaller,
+  workPackages: Awaited<ReturnType<typeof projectNodes>>['workPackages'],
+): Promise<DeliveryChoices['register']> {
+  const { holderIds, nodeIds } = await repository.registerValues(
+    tx,
+    caller.projectId,
+    deliveryScope(caller.principal),
+  );
+  const nameOf = await companyNames(tx, holderIds);
+  return {
+    holders: holderIds.map((orgId) => ({ orgId, ...nameOf(orgId) })),
+    workPackages: workPackages.filter((one) => nodeIds.has(one.node.id)).map((one) => one.node),
   };
 }
 

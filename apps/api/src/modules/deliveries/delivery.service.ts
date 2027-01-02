@@ -74,7 +74,7 @@ export class DeliveryService {
   async list(
     tx: TenantTransaction,
     caller: DeliveryCaller,
-    query: Pick<ListDeliveriesQuery, 'status' | 'late'> & {
+    query: Omit<ListDeliveriesQuery, 'limit' | 'cursor'> & {
       readonly after?: InstantPosition | undefined;
     },
     limit: number,
@@ -85,8 +85,7 @@ export class DeliveryService {
       caller.projectId,
       deliveryScope(caller.principal),
       {
-        status: query.status,
-        after: query.after,
+        ...query,
         ...(query.late === true ? { lateBefore: today } : {}),
         ...(query.late === false ? { notLateFrom: today } : {}),
       },

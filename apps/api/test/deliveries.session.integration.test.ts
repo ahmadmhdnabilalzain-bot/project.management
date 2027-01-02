@@ -598,4 +598,46 @@ describe('a delivery', () => {
     );
     expect(changed.statusCode, changed.body).toBe(200);
   });
+
+  it('is narrowed by the company that holds it, by work and by expected day', async () => {
+    const zone = await node(activity, 'activity', 'Z1', '/P/W1/Z1', 2);
+    const { rows } = await run('select parent_id as id from wbs_nodes where id = $1', [activity]);
+    const other = await node((rows[0] as { id: string }).id, 'package', 'W2', '/P/W2', 1);
+    const deep = await record(note({ wbsNodeId: zone, expectedOn: '2031-05-10' }));
+    const elsewhere = await record(note({ wbsNodeId: other, expectedOn: '2031-05-20' }));
+    const ids = async (query: string) => {
+      const response = await get(consultant, `/deliveries?limit=100&${query}`);
+      expect(response.statusCode, response.body).toBe(200);
+      return deliveryListSchema.parse(response.json()).items.map((one) => one.id);
+    };
+    const window = 'from=2031-05-01&to=2031-05-31';
+    expect((await ids(window)).sort()).toEqual([deep.id, elsewhere.id].sort());
+    expect(await ids('from=2031-05-11&to=2031-05-20')).toEqual([elsewhere.id]);
+    expect(await ids('from=2031-05-10&to=2031-05-10')).toEqual([deep.id]);
+    // A package holds what stands on the work under it, and nothing beside it.
+    expect(await ids(`${window}&packageId=${activity}`)).toEqual([deep.id]);
+    expect(await ids(`${window}&packageId=${randomUUID()}`)).toEqual([]);
+    expect(await ids(`${window}&holderOrgId=${deep.holderOrgId}`)).toHaveLength(2);
+    expect(await ids(`${window}&holderOrgId=${randomUUID()}`)).toEqual([]);
+    expect(await ids(`${window}&approvalState=unlinked`)).toHaveLength(2);
+    expect(await ids(`${window}&approvalState=linked`)).toEqual([]);
+    expect((await get(consultant, '/deliveries?from=31-05-2031')).statusCode).toBe(400);
+
+    const offered = async (person: Person) =>
+      deliveryChoicesSchema.parse((await get(person, '/delivery-choices')).json()).register;
+    const seen = await offered(consultant);
+    expect(seen.holders.map((one) => one.orgId)).toContain(deep.holderOrgId);
+    expect(seen.workPackages.map((one) => one.id)).toEqual(
+      expect.arrayContaining([activity, zone, other]),
+    );
+    // Another contractor is offered nothing of the first one's, and finds nothing by its ids.
+    const theirOptions = await offered(rival);
+    expect(theirOptions.holders.map((one) => one.orgId)).not.toContain(deep.holderOrgId);
+    expect(theirOptions.workPackages.map((one) => one.id)).not.toContain(zone);
+    const theirs = await get(
+      rival,
+      `/deliveries?holderOrgId=${deep.holderOrgId}&packageId=${zone}`,
+    );
+    expect(deliveryListSchema.parse(theirs.json()).items).toEqual([]);
+  });
 });

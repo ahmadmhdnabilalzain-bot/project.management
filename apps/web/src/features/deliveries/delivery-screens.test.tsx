@@ -36,6 +36,38 @@ describe('the delivery log', () => {
     expect(row.getByText('1 without an approved material')).toBeInTheDocument();
   });
 
+  it('narrows_the_list_by_who_holds_it_by_material_and_by_day_and_clears', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(delivery());
+    await renderApp({ path: LIST, apiClient: client });
+    const filters = within(await screen.findByRole('group', { name: 'Filters' }));
+    const asked = () => sent(call, 'listDeliveries').at(-1) as { query: object } | undefined;
+    await user.selectOptions(
+      await filters.findByLabelText('Held by'),
+      '00000000-0000-4000-8000-0000000000a2',
+    );
+    await user.selectOptions(filters.getByLabelText('Approved material'), 'unlinked');
+    await user.selectOptions(filters.getByLabelText('Show'), 'late');
+    await user.type(filters.getByLabelText('Expected from'), '2027-03-01');
+    await user.type(filters.getByLabelText('Expected to'), '2027-03-31');
+    await waitFor(() => {
+      expect(asked()?.query).toMatchObject({
+        holderOrgId: '00000000-0000-4000-8000-0000000000a2',
+        approvalState: 'unlinked',
+        late: 'true',
+        from: '2027-03-01',
+        to: '2027-03-31',
+      });
+    });
+    await user.click(filters.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => {
+      expect(filters.getByLabelText('Held by')).toHaveValue('');
+    });
+    expect(filters.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    // A choice of one thing is no choice: no work filter where the list stands on one or none.
+    expect(filters.queryByLabelText('Work')).not.toBeInTheDocument();
+  });
+
   it('offers_no_new_delivery_to_a_reader', async () => {
     const reader = { ...DELIVERY_CHOICES, mayCreate: false };
     await renderApp({ path: LIST, apiClient: deliveryServer(delivery(), reader).client });
