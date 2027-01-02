@@ -176,8 +176,13 @@ class FakeSteps:
     def __init__(self, before: dict, after: dict, unlocked: tuple[str, ...] = ()) -> None:
         self.fingerprints, self.open_anchors, self.done = iter([before, after]), list(unlocked), []
         self.stack = mock.Mock()
-        self.stack.compose.return_value.stdout = "image-of-the-store\n"
+        self.stack.compose.side_effect = self.compose
         self.stack.start.side_effect = lambda: self.done.append("start")
+
+    def compose(self, *arguments: str, **_) -> mock.Mock:
+        if arguments[0] == "stop":
+            self.done.append(f"stop {' '.join(arguments[1:])}")
+        return mock.Mock(stdout="image-of-the-store\n")
 
     def values(self) -> dict[str, str]:
         return {"STORY_COMMIT": "abc", "STORY_S3_ROOT_KEY": "k"}
@@ -207,10 +212,12 @@ class DrillTests(unittest.TestCase):
             mock.patch.dict(os.environ),
             mock.patch.object(drill, "Installation", return_value=steps),
             mock.patch.object(drill, "Objects", return_value=objects),
-            mock.patch.object(drill, "rehearse"),
+            mock.patch.object(drill, "rehearse") as rehearse,
             mock.patch("subprocess.run"),
             mock.patch("builtins.print"),
         ):
+            rehearse.republish.side_effect = lambda *_: steps.done.append("republish")
+            rehearse.read_back.side_effect = lambda *_: steps.done.append("read back")
             return drill.drill(Path(folder) / "work")
 
     def test_it_destroys_only_after_the_backup_and_compares_before_the_product_runs(self) -> None:
@@ -218,8 +225,9 @@ class DrillTests(unittest.TestCase):
         self.assertEqual(self.run_drill(steps), 0)
         self.assertEqual(
             steps.done,
-            ["audit restored=False", "fingerprint", "back_up", "destroy", "restore_keys",
-             "restore_databases", "restore_objects", "fingerprint", "start", "audit restored=True"],
+            ["audit restored=False", f"stop {' '.join((*drill.PRODUCT, 'keycloak'))}", "fingerprint",
+             "back_up", "destroy", "restore_keys", "restore_databases", "restore_objects",
+             "fingerprint", "republish", "start", "audit restored=True", "read back"],
         )  # fmt: skip
 
     def test_what_came_back_different_or_unlocked_is_the_verdict(self) -> None:
