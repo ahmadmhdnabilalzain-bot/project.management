@@ -57,6 +57,10 @@ const CURSOR = instantList('snags', 'createdAt desc,id desc');
 
 /** The idempotent writes of snags, under their own token. */
 export class SnagCommands extends RecordCommands<SnagDetail> {}
+/** The same for the rounds of snagging. */
+export class SnagListCommands extends RecordCommands<
+  SnagListRecord & { readonly rowVersion?: never }
+> {}
 
 function callerOf(request: FastifyRequest, projectId: string) {
   const principal = getRequestPrincipal(request);
@@ -72,7 +76,7 @@ const keyOf = (request: FastifyRequest): string | undefined => {
   return Array.isArray(header) ? header[0] : header;
 };
 
-function answer(reply: FastifyReply, result: Answered<SnagDetail>): SnagDetail {
+function answer<Body>(reply: FastifyReply, result: Answered<Body>): Body {
   reply.status(result.status);
   void reply.headers(result.headers);
   return result.body;
@@ -88,6 +92,7 @@ export class SnagController {
     @Inject(SnagReads) private readonly reads: SnagReads,
     @Inject(SnagChoiceReads) private readonly offers: SnagChoiceReads,
     @Inject(SnagCommands) private readonly commands: SnagCommands,
+    @Inject(SnagListCommands) private readonly listCommands: SnagListCommands,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
@@ -114,14 +119,28 @@ export class SnagController {
 
   @Route(createSnagListRoute)
   @RequirePermission('snag:create', onProject('snag:create'))
-  createList(
+  async createList(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(createSnagListRequestSchema)) body: CreateSnagListRequest,
   ): Promise<SnagListRecord> {
     const { caller, scope } = callerOf(request, projectId);
-    return this.database.withScope(scope, async (tx) =>
-      this.reads.listRecordOf(tx, caller, await this.snags.createList(tx, caller, body)),
+    return answer(
+      reply,
+      await this.listCommands.run({
+        caller,
+        scope,
+        keyHeader: keyOf(request),
+        route: { template: createSnagListRoute.path, params: {} },
+        body,
+        status: 201,
+        authorise: () => {
+          this.snags.assertMayLog(caller);
+          return Promise.resolve();
+        },
+        work: (tx) => this.snags.createList(tx, caller, body),
+      }),
     );
   }
 

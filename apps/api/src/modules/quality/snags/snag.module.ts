@@ -19,7 +19,7 @@ import { InspectionRepository } from '../inspections/inspection.repository.js';
 import { NcrRepository } from '../ncr/ncr.repository.js';
 import { PlatformQualityNumbering } from '../quality.numbering.js';
 import { SnagChoiceReads } from './snag.choices.js';
-import { SnagCommands, SnagController } from './snag.controller.js';
+import { SnagCommands, SnagController, SnagListCommands } from './snag.controller.js';
 import { SnagReads } from './snag.read.js';
 import {
   buildSnagWorkflow,
@@ -98,6 +98,15 @@ import { SnagService } from './snag.service.js';
       inject: [SnagReads, IdempotencyService],
       useFactory: (reads: SnagReads, idempotency: IdempotencyService) =>
         new SnagCommands(reads, idempotency),
+    },
+    {
+      provide: SnagListCommands,
+      inject: [SnagReads, IdempotencyService],
+      useFactory: (reads: SnagReads, idempotency: IdempotencyService) =>
+        new SnagListCommands(
+          { detail: (tx, caller, id) => reads.listRecordOf(tx, caller, id) },
+          idempotency,
+        ),
     },
   ],
 })

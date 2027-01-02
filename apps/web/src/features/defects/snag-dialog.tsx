@@ -39,6 +39,7 @@ export function SnagDialog({
   rounds,
   initialRoundId,
   initial,
+  isPlaceKept = false,
   isBusy,
   error,
   onClose,
@@ -49,6 +50,8 @@ export function SnagDialog({
   readonly rounds?: readonly { readonly value: string; readonly label: string }[];
   readonly initialRoundId?: string | undefined;
   readonly initial?: SnagValues;
+  /** A repair is under way: the place and the trade stay as they are. */
+  readonly isPlaceKept?: boolean;
   readonly isBusy: boolean;
   readonly error: unknown;
   readonly onClose: () => void;
@@ -142,6 +145,8 @@ export function SnagDialog({
           placeholder={t('form.choose')}
           options={offeredDisciplines(choices, (key) => t(`document-control:discipline.${key}`))}
           onChange={setDiscipline}
+          disabled={isPlaceKept}
+          hint={isPlaceKept ? t('snag.placeKept') : undefined}
         />
         <Select
           label={t('snag.place')}
@@ -153,6 +158,7 @@ export function SnagDialog({
             label: path(node),
           }))}
           onChange={set('locationNodeId')}
+          disabled={isPlaceKept}
         />
         <Select
           label={t('snag.priority')}

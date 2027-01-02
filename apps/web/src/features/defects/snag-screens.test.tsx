@@ -239,3 +239,24 @@ describe('one snag', () => {
     });
   });
 });
+
+describe('the form of a snag in repair', () => {
+  const opened = async (status: SnagDetail['status']) => {
+    const user = userEvent.setup();
+    await renderApp({
+      path: ONE,
+      apiClient: server(snag({ status, actions: ['edit'] })).client,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Change' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change the snag' });
+    return ['Place', 'Discipline'].map((label) => within(dialog).getByLabelText(label));
+  };
+
+  it('keeps_the_place_and_the_trade', async () => {
+    for (const select of await opened('assigned')) expect(select).toBeDisabled();
+  });
+
+  it('changes_them_while_the_snag_is_open', async () => {
+    for (const select of await opened('open')) expect(select).toBeEnabled();
+  });
+});

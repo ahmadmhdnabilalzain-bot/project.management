@@ -22,6 +22,7 @@
     "details": "Details",
     "discipline": "Discipline",
     "place": "Place",
+    "placeKept": "Place and discipline stay as they are while a repair is under way.",
     "priority": "Priority",
     "priorityValue": "Priority {{value}}",
     "priorityOption": "Priority {{value}} (days to repair: {{days}})",

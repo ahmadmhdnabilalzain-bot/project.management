@@ -10,7 +10,14 @@ import { inspectionNodeSchema, namedSchema } from './inspections.js';
  * is put on a drawing through the pin routes with record type `snag`.
  */
 
-export const SNAG_STATUSES = ['open', 'assigned', 'rectified', 'verified', 'accepted', 'waived'] as const;
+export const SNAG_STATUSES = [
+  'open',
+  'assigned',
+  'rectified',
+  'verified',
+  'accepted',
+  'waived',
+] as const;
 export type SnagStatus = (typeof SNAG_STATUSES)[number];
 export const SNAG_ACTIONS = ['edit', 'assign', 'waive'] as const;
 export type SnagAction = (typeof SNAG_ACTIONS)[number];
@@ -197,7 +204,7 @@ export const createSnagListRoute = defineRoute({
   operationId: 'createSnagList',
   method: 'post',
   path: LISTS,
-  summary: 'Open a snagging round on a building, floor or zone.',
+  summary: 'Open a snagging round on a building, floor or zone. Needs `Idempotency-Key`.',
   tags,
   responses: { 201: { description: 'The list', schema: snagListSchema }, ...written },
 });

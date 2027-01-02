@@ -59,7 +59,7 @@ export interface SnagServiceDependencies {
   readonly parties: Pick<NcrRepository, 'party'>;
   readonly numbering: QualityNumbering;
   readonly calendars: Pick<CalendarService, 'forTenant'>;
-  readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit' | 'systemWithdraw'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
@@ -68,6 +68,7 @@ export interface SnagServiceDependencies {
 export class SnagService {
   constructor(private readonly deps: SnagServiceDependencies) {}
 
+  /** The id of the round it opens. */
   async createList(
     tx: TenantTransaction,
     { principal, projectId }: Caller,
@@ -139,6 +140,11 @@ export class SnagService {
     const snag = await this.held(tx, change, 'snag:edit');
     if (!isEditableBy(principal, snag)) throw snagForbidden();
     if (!isEditableNow(snag)) throw snagNotEditable();
+    // The open repair step keeps the people chosen for this place and trade.
+    const moved =
+      input.locationNodeId !== snag.locationNodeId ||
+      input.disciplineCode !== snag.disciplineCode.toUpperCase();
+    if (moved && snag.status !== 'open') throw snagNotEditable();
     await this.assertWritable(tx, change.caller, 'snag:edit', input);
     await repository.update(tx, snag.id, {
       ...input,
@@ -212,6 +218,11 @@ export class SnagService {
     await this.note(tx, change.caller, SNAG_RECORD_TYPE, snag.id, 'snag.waived');
   }
 
+  /**
+   * Starts the three steps, or opens the next cycle after a failed check. The engine lets only the
+   * company that started a run reopen it, so another contractor closes that run and starts its own.
+   * `snag` is as it was before this assignment.
+   */
   private async startSteps(
     tx: TenantTransaction,
     actor: ActorContext,
@@ -219,15 +230,20 @@ export class SnagService {
   ): Promise<string> {
     const { engine } = this.deps;
     const round = { actor, factsPublic: { snagId: snag.id } };
-    if (snag.workflowInstanceId !== null) {
-      await engine.resubmit(tx, { ...round, instanceId: snag.workflowInstanceId });
-      return snag.workflowInstanceId;
+    const previous = snag.workflowInstanceId;
+    if (previous !== null && snag.checkerOrgId === actor.organisationId) {
+      await engine.resubmit(tx, { ...round, instanceId: previous });
+      return previous;
+    }
+    if (previous !== null) {
+      await engine.systemWithdraw(tx, { instanceId: previous, reasonCode: 'reassigned' });
     }
     await ensureSnagChain(tx, snag.tenantId);
     const snapshot = await engine.submit(tx, {
       ...round,
       record: { type: SNAG_RECORD_TYPE, id: snag.id },
       templateKey: SNAG_TEMPLATE_KEY,
+      ...(previous === null ? {} : { previousInstanceId: previous }),
     });
     return snapshot.state.id;
   }

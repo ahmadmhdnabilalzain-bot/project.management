@@ -22,6 +22,7 @@
     "details": "التفاصيل",
     "discipline": "التخصص",
     "place": "المكان",
+    "placeKept": "يبقى المكان والتخصص كما هما أثناء تنفيذ الإصلاح.",
     "priority": "الأولوية",
     "priorityValue": "الأولوية {{value}}",
     "priorityOption": "الأولوية {{value}} (أيام الإصلاح: {{days}})",

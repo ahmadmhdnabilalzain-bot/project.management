@@ -199,6 +199,7 @@ function Record({ snag, projectId }: { readonly snag: SnagDetail; readonly proje
             priority: String(snag.priority),
             criticality: snag.criticality,
           }}
+          isPlaceKept={snag.status !== 'open'}
           isBusy={command.isPending}
           error={command.error}
           onClose={close}

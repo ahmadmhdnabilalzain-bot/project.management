@@ -9,9 +9,9 @@ import {
 } from '../../platform/idempotency/index.js';
 import type { Caller } from './inspections/inspection.read.js';
 
-/** A record as a write answers it. */
+/** A record as a write answers it. One that is never changed has no version, so no `ETag`. */
 interface Versioned {
-  readonly rowVersion: number;
+  readonly rowVersion?: number;
 }
 
 export interface Answered<Detail> {
@@ -65,7 +65,9 @@ export class RecordCommands<Detail extends Versioned> {
           status,
           headers: {
             'content-type': 'application/json',
-            etag: formatRowVersionEtag(detail.rowVersion),
+            ...(detail.rowVersion === undefined
+              ? {}
+              : { etag: formatRowVersionEtag(detail.rowVersion) }),
           },
           body: detail,
         };

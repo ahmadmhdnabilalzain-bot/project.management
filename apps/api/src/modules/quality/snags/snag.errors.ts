@@ -15,7 +15,7 @@ export const snagNotEditable = (): DomainError =>
   new DomainError(
     QUALITY_PROBLEM_CODES.snagNotEditable,
     422,
-    'The repair is reported; the snag is no longer edited.',
+    'This is no longer edited: the repair is under way or reported.',
   );
 
 export const snagNotOpen = (): DomainError =>
