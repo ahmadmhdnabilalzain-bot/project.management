@@ -44,6 +44,25 @@ describe('words that name a code, a clause or a standard', () => {
     'FX\u2212FIRE asks for a rating.',
     'NFPA\u201313 asks for sprinklers.',
     'Section \u2014 5 applies.',
+    'NFPA requires sprinklers here.',
+    'Chapter 9 asks for it.',
+    'Per regulation 4 of it.',
+    'تنص اللائحة على ذلك.',
+    'The IBC asks for two exits.',
+    'ADIBC applies.',
+    'ASHRAE asks for more air.',
+    'ASTM rating missing.',
+    'CIBSE asks for it.',
+    'IEC applies to the panel.',
+    'IEEE applies.',
+    'See table 9.',
+    'Regulations 4 and 5 apply.',
+    'Appendix B-2 applies.',
+    'See annex 3.',
+    'Chapters 7 and 9.',
+    'حسب لائحة البلدية.',
+    'مخالف للوائح.',
+    'وباللائحة ملحق.',
   ])('are found: %s', (message) => {
     expect(namesACode(message, CODES)).toBe(true);
   });
@@ -55,6 +74,12 @@ describe('words that name a code, a clause or a standard', () => {
     'The section of the slab is 200 mm.',
     'The external wall material is not named in the legend.',
     'المادة غير مذكورة في مفتاح الرسم.',
+    'A table stands in front of the exit door.',
+    'The appendix of the drawing set is missing.',
+    'The pressure regulation valve is not shown.',
+    'The door schedule table has no fire rating.',
+    'The chapter house wall has no section line.',
+    'ملاحظة: الأبواب غير مرقمة.',
   ])('are not seen in words about the drawing: %s', (message) => {
     expect(namesACode(message, CODES)).toBe(false);
   });
