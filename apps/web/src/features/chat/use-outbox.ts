@@ -1,32 +1,56 @@
-/** Messages on their way: each stays on the screen until the server has it or its writer drops it. */
-import { useState } from 'react';
+/** What the writer of one thread has not yet got to the server, and the sending of it. */
+import { useKept } from './kept';
 import type { Outgoing } from './thread-queries';
 
-export type Pending = Outgoing & { readonly hasFailed: boolean };
+export function useOutbox(
+  userId: string | null,
+  /** A conversation, or one thread of a record. */
+  threadKey: string,
+  post: (message: Outgoing) => Promise<unknown>,
+) {
+  const [{ draft, pending }, keep] = useKept(userId, threadKey);
 
-export function useOutbox(post: (message: Outgoing) => Promise<unknown>) {
-  const [pending, setPending] = useState<readonly Pending[]>([]);
-  const drop = (clientMsgId: string) => {
-    setPending((held) => held.filter((one) => one.clientMsgId !== clientMsgId));
+  const discard = (clientMsgId: string) => {
+    keep((held) => ({
+      ...held,
+      pending: held.pending.filter((one) => one.clientMsgId !== clientMsgId),
+    }));
   };
   const send = (message: Outgoing) => {
-    setPending((held) => [
-      ...held.filter((one) => one.clientMsgId !== message.clientMsgId),
-      { ...message, hasFailed: false },
-    ]);
-    // The failure is shown on the message itself, and its reason under the thread.
+    const { body, clientMsgId } = message;
+    keep((held) => ({
+      ...held,
+      pending: [
+        ...held.pending.filter((one) => one.clientMsgId !== clientMsgId),
+        { body, clientMsgId },
+      ],
+    }));
+    // The failure is shown on the message itself, with the reason under the thread.
     post(message).then(
       () => {
-        drop(message.clientMsgId);
+        discard(clientMsgId);
       },
-      () => {
-        setPending((held) =>
-          held.map((one) =>
-            one.clientMsgId === message.clientMsgId ? { ...one, hasFailed: true } : one,
+      (error: unknown) => {
+        // Only what is still kept: sign-out may have dropped it meanwhile.
+        keep((held) => ({
+          ...held,
+          pending: held.pending.map((one) =>
+            one.clientMsgId === clientMsgId ? { ...one, failure: { error } } : one,
           ),
-        );
+        }));
       },
     );
   };
-  return { pending, send, drop };
+
+  return {
+    draft,
+    keepDraft: (text: string) => {
+      keep((held) => ({ ...held, draft: text }));
+    },
+    pending,
+    send,
+    discard,
+    /** The latest refusal, to say why. */
+    failure: pending.findLast((one) => one.failure !== undefined)?.failure,
+  };
 }

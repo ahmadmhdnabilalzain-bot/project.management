@@ -101,8 +101,14 @@ async function serve(page: Page, conversations: readonly ChatConversation[] = [D
     [CHANNEL.id, [message(1, { conversationId: CHANNEL.id })]],
   ]);
   const members: ChatMember[] = [
-    { ...person('0a001', 'Huda Karim', 'Marina Estates'), userId: ME, role: 'admin', active: true },
-    { ...YUSUF, role: 'member', active: true },
+    {
+      ...person('0a001', 'Huda Karim', 'Marina Estates'),
+      userId: ME,
+      role: 'admin',
+      active: true,
+      mayRemove: false,
+    },
+    { ...YUSUF, role: 'member', active: true, mayRemove: true },
   ];
   const base = `/api/v1/projects/${PROJECT.projectId}/chat`;
   await page.route(
@@ -115,7 +121,8 @@ async function serve(page: Page, conversations: readonly ChatConversation[] = [D
       const body: unknown = method === 'GET' || method === 'DELETE' ? null : asked.postDataJSON();
       if (method !== 'GET') fake.sent.push({ method, path, body });
       if (path === '/recipients') return route.fulfill({ json: { items: [YUSUF, LINA] } });
-      if (path.endsWith('/members')) return route.fulfill({ json: { items: members } });
+      if (path.endsWith('/members'))
+        return route.fulfill({ json: { items: members, addable: [LINA], ownCompanyOnly: false } });
       if (path === '/conversations') {
         return route.fulfill({ json: { items: conversations, nextCursor: null } });
       }

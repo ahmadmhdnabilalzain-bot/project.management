@@ -1,6 +1,7 @@
 import type { ChatConversation, ChatMessage } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { ProjectScope } from '../../api/query-keys';
 import {
@@ -17,6 +18,7 @@ import { titleOf } from './conversation-list';
 import { MembersDialog } from './members-dialog';
 import { PendingItem } from './message-item';
 import { useCompanyName } from './people';
+import { ChannelMark, PersonAvatar } from './person-avatar';
 import { CHAT_PERMISSIONS } from './permissions';
 import { Problem } from './problem';
 import { useMarkRead } from './queries';
@@ -46,8 +48,11 @@ export function ConversationView({
   const markRead = useMarkRead(scope, projectId);
   // Where the unread messages began when the conversation was opened.
   const [readTo] = useState(() => (conversation.unread > 0 ? conversation.lastReadSeq : null));
-  const outbox = useOutbox(post.mutateAsync);
-  const { pending } = outbox;
+  const { draft, keepDraft, pending, send, discard, failure } = useOutbox(
+    userId,
+    conversation.id,
+    post.mutateAsync,
+  );
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [removing, setRemoving] = useState<ChatMessage | null>(null);
   const [showsMembers, setShowsMembers] = useState(false);
@@ -66,7 +71,8 @@ export function ConversationView({
   useLayoutEffect(() => {
     const element = log.current;
     if (element && isFollowing.current) element.scrollTop = element.scrollHeight;
-  }, [newest, pending.length]);
+    // A refusal changes what is pending without changing how many.
+  }, [newest, pending]);
 
   useEffect(() => {
     if (newest > conversation.lastReadSeq && document.visibilityState === 'visible') {
@@ -74,9 +80,18 @@ export function ConversationView({
     }
   }, [newest, conversation.id, conversation.lastReadSeq, markRead]);
 
-  const send = (message: Outgoing) => {
+  /** Whoever sends is following the conversation again. */
+  const sendAtEnd = (message: Outgoing) => {
     isFollowing.current = true;
-    outbox.send(message);
+    send(message);
+  };
+
+  /** Back to the message that was being edited. */
+  const stopEditing = (messageId: string) => {
+    flushSync(() => {
+      setEditing(null);
+    });
+    log.current?.querySelector<HTMLElement>(`[data-message="${messageId}"] button`)?.focus();
   };
 
   const canWrite = !conversation.readOnly && can(CHAT_PERMISSIONS.write);
@@ -92,9 +107,16 @@ export function ConversationView({
         >
           <ChevronIcon className="size-5 -scale-x-100 rtl:scale-x-100" />
         </Link>
+        {/* On a phone the name needs the room. */}
+        <span className="max-md:hidden">
+          {other === null ? <ChannelMark /> : <PersonAvatar id={other.userId} name={other.name} />}
+        </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-semibold">
-            <bdi>{titleOf(conversation)}</bdi>
+          {/* The name is cut by its own direction, and stands at the page's start. */}
+          <h2 className="flex text-lg font-semibold">
+            <span dir="auto" className="min-w-0 truncate">
+              {titleOf(conversation)}
+            </span>
           </h2>
           <p className="truncate text-sm text-text-muted">
             {other === null ? t('channel') : <bdi>{company(other)}</bdi>}
@@ -122,7 +144,7 @@ export function ConversationView({
         role="log"
         aria-label={t('conversations')}
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3"
         onScroll={({ currentTarget: at }) => {
           isFollowing.current = at.scrollHeight - at.scrollTop - at.clientHeight < FOLLOWING_PX;
         }}
@@ -150,7 +172,8 @@ export function ConversationView({
         {query.data && rows.length === 0 && pending.length === 0 && (
           <p className="py-8 text-center text-text-muted">{t('noMessages')}</p>
         )}
-        <ol className="flex flex-col gap-1">
+        {/* A short thread stands next to the box it is written in. */}
+        <ol className="mt-auto flex flex-col gap-1">
           {rows.map((row) => (
             <ThreadRowItem
               key={row.key}
@@ -172,21 +195,21 @@ export function ConversationView({
             <PendingItem
               key={one.clientMsgId}
               body={one.body}
-              hasFailed={one.hasFailed}
+              hasFailed={one.failure !== undefined}
               onRetry={() => {
-                send(one);
+                sendAtEnd(one);
               }}
               onDiscard={() => {
-                outbox.drop(one.clientMsgId);
+                discard(one.clientMsgId);
               }}
             />
           ))}
         </ol>
       </div>
 
-      {pending.some((one) => one.hasFailed) && (
+      {failure !== undefined && (
         <div className="px-3">
-          <Problem error={post.error} />
+          <Problem error={failure.error} />
         </div>
       )}
       {!canWrite && (
@@ -194,10 +217,12 @@ export function ConversationView({
       )}
       {canWrite && editing === null && (
         <Composer
+          initial={draft}
+          onDraft={keepDraft}
           label={t('write')}
           sendLabel={t('send')}
           onSend={(body) => {
-            send({ body, clientMsgId: crypto.randomUUID() });
+            sendAtEnd({ body, clientMsgId: crypto.randomUUID() });
           }}
         />
       )}
@@ -209,19 +234,20 @@ export function ConversationView({
           </div>
           <Composer
             key={editing.id}
+            isFocused
             initial={editing.body ?? ''}
             label={t('editing')}
             sendLabel={t('save')}
             isBusy={change.isPending}
             onCancel={() => {
-              setEditing(null);
+              stopEditing(editing.id);
             }}
             onSend={(body) => {
               change.mutate(
                 { message: editing, body },
                 {
                   onSuccess: () => {
-                    setEditing(null);
+                    stopEditing(editing.id);
                   },
                 },
               );

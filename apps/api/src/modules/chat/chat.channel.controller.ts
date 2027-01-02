@@ -51,33 +51,29 @@ export class ChatChannelController {
 
   @Route(listChatMembersRoute)
   @RequirePermission('chat_channel:view', chatResource)
-  async members(
+  members(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Param('conversationId', idPipe) conversationId: string,
   ): Promise<ChatMemberListResponse> {
-    return {
-      items: await this.scoped(request, projectId, (tx, viewer) =>
-        this.channels.members(tx, viewer, conversationId),
-      ),
-    };
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.channels.members(tx, viewer, conversationId),
+    );
   }
 
   // Whether the caller administers this channel is the database's answer.
   @Route(putChatChannelMemberRoute)
   @RequirePermission('chat_channel:view', chatResource)
-  async put(
+  put(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Param('conversationId', idPipe) conversationId: string,
     @Param('userId', idPipe) userId: string,
     @Body(new ZodValidationPipe(putChannelMemberRequestSchema)) body: PutChannelMemberRequest,
   ): Promise<ChatMemberListResponse> {
-    return {
-      items: await this.scoped(request, projectId, (tx, viewer) =>
-        this.channels.put(tx, viewer, conversationId, userId, body.role),
-      ),
-    };
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.channels.put(tx, viewer, conversationId, userId, body.role),
+    );
   }
 
   @Route(removeChatChannelMemberRoute)

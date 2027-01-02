@@ -1,5 +1,5 @@
 import { CHAT_BODY_MAX } from '@pm/contracts';
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextArea, PHONE_QUERY, useMediaQuery } from '../../components/ui';
 
@@ -11,6 +11,8 @@ export function Composer({
   isBusy = false,
   onSend,
   onCancel,
+  onDraft,
+  isFocused = false,
 }: {
   readonly initial?: string;
   readonly label: string;
@@ -18,16 +20,31 @@ export function Composer({
   readonly isBusy?: boolean;
   readonly onSend: (body: string) => void;
   readonly onCancel?: (() => void) | undefined;
+  /** Told of every change, by a caller that keeps the text. */
+  readonly onDraft?: (text: string) => void;
+  /** Takes the focus when it appears, with the cursor at the end. */
+  readonly isFocused?: boolean;
 }) {
   const { t } = useTranslation('chat');
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [text, setText] = useState(initial);
   const body = text.trim();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!isFocused) return;
+    const element = field.current;
+    element?.focus();
+    element?.setSelectionRange(element.value.length, element.value.length);
+  }, [isFocused]);
+  const write = (next: string) => {
+    setText(next);
+    onDraft?.(next);
+  };
   const send = () => {
     if (body === '' || isBusy) return;
     onSend(body);
     // An edit keeps its text until the server has taken it; the box is then gone.
-    if (onCancel === undefined) setText('');
+    if (onCancel === undefined) write('');
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape') onCancel?.();
@@ -45,6 +62,7 @@ export function Composer({
       }}
     >
       <TextArea
+        ref={field}
         label={label}
         isLabelHidden
         placeholder={t('writeHint')}
@@ -54,7 +72,7 @@ export function Composer({
         value={text}
         onKeyDown={onKeyDown}
         onChange={(event) => {
-          setText(event.target.value);
+          write(event.target.value);
         }}
       />
       {onCancel && (

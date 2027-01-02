@@ -5,6 +5,8 @@ import {
   type ChatMember,
   type ChatPerson,
   createChatChannelRoute,
+  type ChatMemberListResponse,
+  getChatConversationRoute,
   listChatConversationsRoute,
   listChatMembersRoute,
   listChatRecipientsRoute,
@@ -47,6 +49,31 @@ export function useConversations(scope: ProjectScope, projectId: string) {
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
 
+/** One conversation by its address, for one that the list has not loaded. */
+export function useConversation(
+  scope: ProjectScope,
+  projectId: string,
+  conversationId: string | undefined,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...chatKey(scope, projectId), 'conversation', conversationId],
+    enabled: conversationId !== undefined,
+    queryFn: async ({ signal }): Promise<ChatConversation> => {
+      const { data, status } = await client.call(getChatConversationRoute, {
+        signal,
+        params: { projectId, conversationId: conversationId ?? '' },
+      });
+      if (!('lastSeq' in data)) {
+        throw unexpectedAnswer(getChatConversationRoute.operationId, status);
+      }
+      return data;
+    },
+    refetchInterval: pollEvery(LIST_EVERY_MS),
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
 export function useRecipients(scope: ProjectScope, projectId: string, isWanted: boolean) {
   const client = useApiClient();
   return useQuery({
@@ -69,13 +96,13 @@ export function useMembers(scope: ProjectScope, projectId: string, conversationI
   const client = useApiClient();
   const query = useQuery({
     queryKey: [...chatKey(scope, projectId), 'members', conversationId],
-    queryFn: async ({ signal }): Promise<readonly ChatMember[]> => {
+    queryFn: async ({ signal }): Promise<ChatMemberListResponse> => {
       const { data, status } = await client.call(listChatMembersRoute, {
         signal,
         params: { projectId, conversationId },
       });
       if (!('items' in data)) throw unexpectedAnswer(listChatMembersRoute.operationId, status);
-      return data.items;
+      return data;
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
@@ -86,6 +113,7 @@ function useRefresh(scope: ProjectScope, projectId: string) {
   const queries = useQueryClient();
   return async () => {
     await queries.invalidateQueries({ queryKey: [...chatKey(scope, projectId), 'conversations'] });
+    await queries.invalidateQueries({ queryKey: [...chatKey(scope, projectId), 'conversation'] });
     await queries.invalidateQueries({ queryKey: [...chatKey(scope, projectId), 'members'] });
   };
 }

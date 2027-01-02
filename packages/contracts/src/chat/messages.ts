@@ -78,10 +78,18 @@ export const chatMemberSchema = chatPersonSchema.extend({
   role: z.enum(CHAT_MEMBER_ROLES),
   /** False when the person can no longer be written to: their seat or their company ended. */
   active: z.boolean(),
+  /** The caller may take this person out of the channel. */
+  mayRemove: z.boolean(),
 });
 export type ChatMember = z.infer<typeof chatMemberSchema>;
 
-export const chatMemberListResponseSchema = z.object({ items: z.array(chatMemberSchema) });
+export const chatMemberListResponseSchema = z.object({
+  items: z.array(chatMemberSchema),
+  /** Who the caller may add; empty unless they administer the channel. */
+  addable: z.array(chatPersonSchema),
+  /** With the client side in the channel, a contractor changes only their own company's people. */
+  ownCompanyOnly: z.boolean(),
+});
 export type ChatMemberListResponse = z.infer<typeof chatMemberListResponseSchema>;
 
 /** Messages written while the reader's company was not in the channel: they are not shown. */

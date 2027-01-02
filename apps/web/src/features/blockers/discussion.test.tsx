@@ -183,6 +183,23 @@ describe('the discussion of a blocker', () => {
     expect(card.queryByText('AED 500')).not.toBeInTheDocument();
   });
 
+  it('keeps the draft and the refused message of a thread while the other is open', async () => {
+    await open({ refusePost: true });
+    const card = within(await panel());
+    const box = () => card.getByRole('textbox', { name: 'Message' });
+    await userEvent.type(box(), 'AED 500{Enter}');
+    await card.findByText('Not sent.');
+    await userEvent.type(box(), 'half a thought');
+
+    await userEvent.click(card.getByRole('button', { name: 'Your company only' }));
+    expect(box()).toHaveValue('');
+    expect(card.queryByText('AED 500')).not.toBeInTheDocument();
+    await userEvent.click(card.getByRole('button', { name: 'Everyone' }));
+
+    expect(box()).toHaveValue('half a thought');
+    expect(card.getByText('AED 500')).toBeVisible();
+  });
+
   it('has no box for whoever may not write', async () => {
     await open({}, { permissions: ['blocker:view', 'chat_dm:view'] });
     const card = within(await panel());

@@ -33,7 +33,7 @@ export function RecordDiscussion(record: RecordRef & { readonly userId: string |
       </div>
       <p className="mb-2 text-sm text-text-muted">{t(`thread.${open}Hint`)}</p>
       <Problem error={summaries.error} />
-      {/* Made anew for each thread: what was on its way belongs to the one it was written in. */}
+      {/* Made anew for each thread: the box starts with that thread's draft. */}
       <OpenThread key={open} {...record} threadScope={open} />
     </Card>
   );
@@ -80,7 +80,11 @@ function OpenThread({
   const { t, i18n } = useTranslation('chat');
   const can = useCan();
   const { query, older, post, markRead } = useRecordThread(record, threadScope);
-  const { pending, send, drop } = useOutbox(post.mutateAsync);
+  const { draft, keepDraft, pending, send, discard, failure } = useOutbox(
+    userId,
+    `${record.recordType}:${record.recordId}:${threadScope}`,
+    post.mutateAsync,
+  );
   const log = useRef<HTMLDivElement>(null);
   const messages = query.data?.messages ?? [];
   const newest = messages.at(-1)?.seq ?? 0;
@@ -88,7 +92,7 @@ function OpenThread({
   useLayoutEffect(() => {
     const element = log.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [newest, pending.length]);
+  }, [newest, pending]);
 
   useEffect(() => {
     if (newest > 0 && document.visibilityState === 'visible') markRead(newest);
@@ -144,20 +148,22 @@ function OpenThread({
             <PendingItem
               key={one.clientMsgId}
               body={one.body}
-              hasFailed={one.hasFailed}
+              hasFailed={one.failure !== undefined}
               onRetry={() => {
                 send(one);
               }}
               onDiscard={() => {
-                drop(one.clientMsgId);
+                discard(one.clientMsgId);
               }}
             />
           ))}
         </ol>
       </div>
-      {pending.some((one) => one.hasFailed) && <Problem error={post.error} />}
+      {failure !== undefined && <Problem error={failure.error} />}
       {can(CHAT_PERMISSIONS.write) && (
         <Composer
+          initial={draft}
+          onDraft={keepDraft}
           label={t('write')}
           sendLabel={t('send')}
           onSend={(body) => {
