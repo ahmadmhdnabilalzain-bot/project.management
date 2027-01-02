@@ -26,6 +26,8 @@ export type ProductModule =
   | (ModuleDescription & {
       readonly kind: 'switchable';
       readonly requires: readonly ModuleRequirement[];
+      /** Set on a module that is on only where an installation names it, with the reason. */
+      readonly offByDefault?: string;
     });
 
 const core = (reason: string, resources: readonly string[] = []): ProductModule => ({
@@ -36,6 +38,12 @@ const core = (reason: string, resources: readonly string[] = []): ProductModule 
 });
 
 export const PRODUCT_MODULES = {
+  assistant: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['ai_assistant', 'ai_settings'],
+    recordTypes: ['ai_budget_reservation', 'ai_feature_settings', 'ai_project_feature_settings'],
+  },
   attachments: {
     ...core('Every record carries attachments (L-016).'),
     resources: ['attachment', 'document'],
@@ -59,9 +67,27 @@ export const PRODUCT_MODULES = {
     resources: ['authority_inspection', 'noc'],
     recordTypes: ['authority_inspection', 'authority_requirement'],
   },
+  chat: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['chat_channel', 'chat_dm', 'chat_hold', 'chat_message'],
+    recordTypes: ['chat_conversation', 'chat_message'],
+  },
   contracts: {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],
+  },
+  dashboards: {
+    ...core('The landing page of every party (L-038).'),
+    resources: ['ball_in_court', 'dashboard'],
+  },
+  regulations: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['code_basis'],
+    recordTypes: [],
+    offByDefault:
+      'No permission of the authorities to republish their texts is recorded (ADR-0008 H1).',
   },
   blockers: {
     kind: 'switchable',
@@ -75,6 +101,7 @@ export const PRODUCT_MODULES = {
     resources: [
       'correspondence',
       'drawing',
+      'drawing_note',
       'drawing_pin',
       'markup',
       'noc',
@@ -100,6 +127,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
   },
+  exports: core('Platform: every list is exported through it.'),
   forms: {
     kind: 'switchable',
     requires: [],
@@ -109,6 +137,12 @@ export const PRODUCT_MODULES = {
   health: {
     ...core('Liveness and readiness probes, and what is installed.'),
     resources: ['tenant'],
+  },
+  handover: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['closeout', 'toc'],
+    recordTypes: ['closeout_item', 'toc'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {
@@ -190,10 +224,8 @@ export const PRODUCT_MODULES = {
       'site_weather_entry',
     ],
   },
-  signatures: core('Platform: approvals and stamps are sealed with it.', [
-    'signature',
-    'stamp',
-  ]),
+  search: core('One search over every module; it reads only what those that are on give it.'),
+  signatures: core('Platform: approvals and stamps are sealed with it.', ['signature', 'stamp']),
   'staff-documents': {
     kind: 'switchable',
     requires: [],
@@ -229,6 +261,10 @@ export const PRODUCT_MODULES = {
         module: 'contracts',
         because: 'a tender sits under a main contract of the register (design tender 4.4)',
       },
+      {
+        module: 'document-control',
+        because: 'a tender package is made of drawings the register issued (design tender 4.4)',
+      },
     ],
     resources: [
       'tender_addendum',
@@ -240,7 +276,18 @@ export const PRODUCT_MODULES = {
       'tender_package',
       'tender_price',
     ],
-    recordTypes: ['tender'],
+    recordTypes: ['tender', 'tender_invitation'],
+  },
+  variations: {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'contracts',
+        because: 'a variation changes a contract of the register (design variations 3.2)',
+      },
+    ],
+    resources: ['variation'],
+    recordTypes: ['variation'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

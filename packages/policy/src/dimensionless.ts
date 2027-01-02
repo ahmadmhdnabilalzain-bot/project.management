@@ -76,9 +76,26 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
+  closeout_item: {
+    permissions: ['closeout:view', 'attachment:view'],
+    reason: 'Every party reads the whole handover package, whatever trade or place it works in.',
+  },
+  toc: {
+    permissions: ['toc:view'],
+    reason: 'Readiness and taking-over are of the whole project, across every trade and area.',
+  },
+  dashboard: {
+    permissions: ['dashboard:view'],
+    reason:
+      "A person's own view of the project. Each widget asks its own permission and its source limits the records.",
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',
+  },
+  code_basis_reference: {
+    permissions: ['code_basis:view'],
+    reason: 'The reference of rules is published text: it belongs to no trade and no area.',
   },
 } as const satisfies Readonly<
   Record<string, { readonly permissions: readonly Permission[]; readonly reason: string }>

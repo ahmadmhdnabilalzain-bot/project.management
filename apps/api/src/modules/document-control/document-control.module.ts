@@ -9,6 +9,9 @@ import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.j
 import { CloseoutController } from './closeout/closeout.controller.js';
 import { CloseoutRepository } from './closeout/closeout.repository.js';
 import { CloseoutService } from './closeout/closeout.service.js';
+import { DrawingNotesController } from './notes/drawing-notes.controller.js';
+import { DrawingNotesRepository } from './notes/drawing-notes.repository.js';
+import { DrawingNotesService } from './notes/drawing-notes.service.js';
 import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
@@ -36,8 +39,17 @@ import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
 import { RfiRepository } from './rfis/rfi.repository.js';
+import { rfiSearchSource } from './rfis/rfi.search.js';
+import { drawingSearchSource } from './register/drawing.search.js';
+import { submittalSearchSource } from './submittals/submittal.search.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { RfiService } from './rfis/rfi.service.js';
+import {
+  AsBuiltDrawings,
+  AsBuiltDrawingsModule,
+} from '../../platform/as-built/as-built-drawings.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { asBuiltDrawingSource } from './register/as-built.source.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
 import { pinHooks } from './pins/pin-hooks.js';
 import { PinController } from './pins/pins.controller.js';
@@ -72,6 +84,7 @@ import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.serv
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { submittalSignatureReading } from './submittals/submittal-signature.reading.js';
 import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
@@ -99,10 +112,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
  */
 @Module({
   imports: [
+    SearchSourcesModule,
     AttachmentsModule,
     IdempotencyModule,
     MoneyGuardModule,
     ProjectStructureModule,
+    AsBuiltDrawingsModule,
     PinSourcesModule,
     SigningModule,
     WorkflowModule,
@@ -110,6 +125,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   controllers: [
     CloseoutController,
     DrawingController,
+    DrawingNotesController,
     LocationController,
     MarkupController,
     PinController,
@@ -257,6 +273,25 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         }),
     },
     {
+      provide: DrawingNotesService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new DrawingNotesService({
+          database,
+          repository: new DrawingNotesRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
+        }),
+    },
+    {
       provide: MarkupService,
       inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
       useFactory: (
@@ -310,9 +345,9 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: SubmittalFileService,
-      inject: [SubmittalDraftService, RetiredObjects],
-      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects) =>
-        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects),
+      inject: [SubmittalDraftService, RetiredObjects, AuditWriter],
+      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects, audit: AuditWriter) =>
+        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects, audit),
     },
     {
       provide: SubmittalReviewersRepository,
@@ -542,16 +577,26 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(AsBuiltDrawings) private readonly asBuilt: AsBuiltDrawings,
+    @Inject(SubmittalRepository) private readonly submittals: SubmittalRepository,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
+    this.asBuilt.provide(asBuiltDrawingSource);
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
-    this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
+    this.signable.register({
+      ...signableSubmittalWith(submittalDays(this.clock)),
+      reading: submittalSignatureReading(this.submittals, new SubmittalReviewRepository()),
+    });
+    this.search.register(drawingSearchSource());
+    this.search.register(submittalSearchSource(this.submittals));
+    this.search.register(rfiSearchSource(new RfiRepository()));
   }
 
   onModuleDestroy(): void {
