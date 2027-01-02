@@ -27,7 +27,7 @@ const draftOf = (code: CostCode | undefined, currency: string): Draft => ({
 });
 
 /** What to send, or `undefined` while a field is missing or wrong. */
-function readDraft(draft: Draft, currency: string) {
+export function readDraft(draft: Draft, currency: string) {
   const code = draft.code.trim().toUpperCase();
   const name = draft.name.trim();
   const budgetMinor = readAmount(draft.budget, currency);
