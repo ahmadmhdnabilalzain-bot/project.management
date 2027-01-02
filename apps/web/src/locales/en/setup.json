@@ -51,7 +51,8 @@
     "save": "Save",
     "send": "Make the link",
     "copy": "Copy the link",
-    "copied": "Copied"
+    "copied": "Copied",
+    "resetSecondFactor": "Reset second factor"
   },
   "companyForm": {
     "title": "Add a company",
@@ -248,5 +249,12 @@
     "civil": "Civil",
     "landscape": "Landscape",
     "interiors": "Interiors"
+  },
+  "secondFactor": {
+    "title": "Reset the second factor of {{name}}?",
+    "body": "Only for a person who lost their phone and their recovery codes, after you checked that it is really them. They are signed out everywhere and set it up again at their next signature.",
+    "waiting": "The reset is being made.",
+    "done": "Last reset on {{date}}. They set it up again at their next signature.",
+    "notDone": "The reset of {{date}} did not happen. Try again, or tell whoever runs the installation ({{code}})."
   }
 }
