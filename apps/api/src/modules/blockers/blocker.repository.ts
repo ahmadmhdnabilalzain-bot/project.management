@@ -67,6 +67,8 @@ export interface SourceKey {
 export type ListedBlocker = Blocker & { readonly cursorAt: string };
 
 export interface BlockerFilter {
+  /** Words in the reference or either title, as typed. */
+  readonly q?: string | undefined;
   readonly role?: 'blocked' | 'blocking' | 'all' | undefined;
   readonly status?: BlockerStatus | undefined;
   readonly blockingOrgId?: string | undefined;

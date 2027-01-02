@@ -107,8 +107,10 @@ describe('a revoked signature', () => {
     const signable = app.app.get(SignableRecords, { strict: false });
 
     expect([...signatureReadings().keys()].sort()).toEqual(
+      // A type with no reading has no route that revokes it, so there is nobody to tell.
       signable
         .all()
+        .filter((port) => port.reading !== undefined)
         .map((port) => port.recordType)
         .sort(),
     );

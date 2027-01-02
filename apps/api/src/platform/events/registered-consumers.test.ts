@@ -115,6 +115,19 @@ describe('registeredConsumers', () => {
     expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
   });
 
+  it('shares submitted forms with a company that joins, unless the forms are off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'forms.share-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'forms')).toBeUndefined();
+  });
+
   it('fits the smallest pool a deployment uses', () => {
     expect(() => {
       assertPoolFits(

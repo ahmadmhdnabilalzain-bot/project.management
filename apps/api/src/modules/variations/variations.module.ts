@@ -19,12 +19,12 @@ import { DeviationCostController } from './deviation/deviation-cost.controller.j
 import { DeviationCostService } from './deviation/deviation-cost.service.js';
 import { DeviationController } from './deviation/deviation.controller.js';
 import { DeviationService } from './deviation/deviation.service.js';
-import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
-import { SignableRecords } from '../signatures/services/signable-records.js';
-import { SigningModule } from '../signatures/signing.module.js';
 import { deviationRegistration } from './deviation/deviation.registration.js';
 import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
 import { DeviationWorkflow } from './deviation/deviation.workflow.js';
+import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -181,14 +181,14 @@ export class VariationsModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
+    @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
     @Inject(VariationPriceStore) private readonly prices: VariationPriceStore,
-    @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
-    this.signable.register(engineRecordSigning(variationSigningSource(this.prices)));
     this.workflows.register(deviationRegistration(this.deviations));
+    this.signable.register(engineRecordSigning(variationSigningSource(this.prices)));
   }
 }

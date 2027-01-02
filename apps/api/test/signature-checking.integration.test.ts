@@ -123,7 +123,7 @@ describe('verify one signature', () => {
     },
   );
 
-  it.each(['adviser', 'engineer'] as const)(
+  it.each(['hse', 'engineer'] as const)(
     'refuses %s, who holds no signature:verify',
     async (who) => {
       const response = await verify(who);
@@ -271,7 +271,7 @@ describe('find the signatures behind a file', () => {
   });
 
   it('refuses a person who holds no signature:verify', async () => {
-    const response = await checkFile('adviser', COPY_SHA);
+    const response = await checkFile('hse', COPY_SHA);
 
     expect(response.statusCode, response.body).toBe(403);
   });
@@ -326,7 +326,7 @@ describe('take the evidence of a signature away', () => {
   });
 
   it('refuses a person who holds no signature:verify', async () => {
-    const response = await evidence('adviser');
+    const response = await evidence('hse');
 
     expect(response.statusCode, response.body).toBe(403);
   });
@@ -346,7 +346,7 @@ describe('a person who reads the record but may verify only another discipline',
        select tenant_id, id, 'consultant_document_controller',
               '{"disciplines": ["MEP"], "locations": "all"}'
          from project_members where user_id = $1`,
-      [users.get('adviser')],
+      [users.get('hse')],
     );
   });
 
@@ -355,15 +355,15 @@ describe('a person who reads the record but may verify only another discipline',
       `delete from project_member_roles
         where role_key = 'consultant_document_controller'
           and project_member_id = (select id from project_members where user_id = $1)`,
-      [users.get('adviser')],
+      [users.get('hse')],
     );
   });
 
   it('is refused on an architectural record, by id and by file', async () => {
     // A new session is not needed: roles are read on every request.
-    expect((await verify('adviser')).statusCode).toBe(403);
-    expect((await evidence('adviser')).statusCode).toBe(403);
-    const byFile = await checkFile('adviser', COPY_SHA);
+    expect((await verify('hse')).statusCode).toBe(403);
+    expect((await evidence('hse')).statusCode).toBe(403);
+    const byFile = await checkFile('hse', COPY_SHA);
     expect(byFile.statusCode, byFile.body).toBe(200);
     expect(byFile.json<SignatureFileCheck>().matches).toEqual([]);
   });

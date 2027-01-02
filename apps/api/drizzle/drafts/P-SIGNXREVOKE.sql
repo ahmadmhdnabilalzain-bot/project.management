@@ -22,7 +22,7 @@ CREATE TABLE "grt_signature_revocation" (
 	CONSTRAINT "grt_signature_revocation_once_uq" UNIQUE("tenant_id","signature_event_id"),
 	CONSTRAINT "grt_signature_revocation_reason" CHECK ("grt_signature_revocation"."reason_code" in ('signed_in_error', 'account_compromised', 'authority_withdrawn', 'fraud_suspected')),
 	CONSTRAINT "grt_signature_revocation_two_people" CHECK ("grt_signature_revocation"."second_approver_id" <> "grt_signature_revocation"."revoked_by"),
-	CONSTRAINT "grt_signature_revocation_second_person" CHECK ("grt_signature_revocation"."record_type" in ('submittal') or "grt_signature_revocation"."second_approver_id" is not null),
+	CONSTRAINT "grt_signature_revocation_second_person" CHECK ("grt_signature_revocation"."record_type" in ('submittal', 'form_submission') or "grt_signature_revocation"."second_approver_id" is not null),
 	CONSTRAINT "grt_signature_revocation_digest" CHECK(encode(sha256("grt_signature_revocation"."statement_json"), 'hex') = "grt_signature_revocation"."evidence_sha256"),
 	CONSTRAINT "grt_signature_revocation_seal" CHECK (octet_length("grt_signature_revocation"."seal_signature") = 64)
 );
@@ -65,7 +65,7 @@ CREATE TABLE "signature_revocation" (
 	CONSTRAINT "signature_revocation_once_uq" UNIQUE("tenant_id","signature_event_id"),
 	CONSTRAINT "signature_revocation_reason" CHECK ("signature_revocation"."reason_code" in ('signed_in_error', 'account_compromised', 'authority_withdrawn', 'fraud_suspected')),
 	CONSTRAINT "signature_revocation_two_people" CHECK ("signature_revocation"."second_approver_id" <> "signature_revocation"."revoked_by"),
-	CONSTRAINT "signature_revocation_second_person" CHECK ("signature_revocation"."record_type" in ('submittal') or "signature_revocation"."second_approver_id" is not null),
+	CONSTRAINT "signature_revocation_second_person" CHECK ("signature_revocation"."record_type" in ('submittal', 'form_submission') or "signature_revocation"."second_approver_id" is not null),
 	CONSTRAINT "signature_revocation_digest" CHECK(encode(sha256("signature_revocation"."statement_json"), 'hex') = "signature_revocation"."evidence_sha256"),
 	CONSTRAINT "signature_revocation_seal" CHECK (octet_length("signature_revocation"."seal_signature") = 64)
 );

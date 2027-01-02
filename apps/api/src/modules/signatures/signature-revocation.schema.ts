@@ -28,7 +28,7 @@ const REASONS = sql.raw(
  * The records one person revokes: they carry no amount. The database asks a second person for every
  * other record type, so a new one that states `revocationApprovals: 1` has to be added here.
  */
-const ONE_PERSON_RECORDS = sql.raw("('submittal')");
+const ONE_PERSON_RECORDS = sql.raw("('submittal', 'form_submission')");
 
 /** The two tables of one set, over the events of the same set. */
 function revocationTables(
