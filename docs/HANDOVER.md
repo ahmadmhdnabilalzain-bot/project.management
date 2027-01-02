@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 10:50 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 11:17 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 with every check green: `main` is `449da131`. Package 5 (#818, 18 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **51 of the 174 slices of release 1** (2 January, 10:17 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,35 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 11:17 (it goes before the block of 10:50 and all below).**
+
+- **Proven: 51 of 174,** unchanged.
+- **`main` `449da131`:** all 28 checks green.
+- **Package 5, #818, head `8c01e1148`, is not merged yet.** Every check is green but `test (api 1 of 5)`. It reached its limit of 20 minutes on a slow machine: 2,825 tests had passed, and the script that runs them as a client copy was still at work. The failed jobs were started again **once** at 10:59. If the part runs into its limit again, do not start it a third time: split it in `ci.yml` on the package branch (the client copy as a part of its own, six parts for the API).
+  - On the leader's machine all five parts of the database tests and the demo part of the browser suite passed on this head, but for the DXF converter file, whose program is not installed there.
+  - W14's second look at #661 (`2708d8de3`) says MERGE. Nothing else holds the package.
+  - The automatic reviewer found one more small point: the private detail of a signature is encrypted under the name of the wrong table for one class of records. W26 corrects it in #825; it must be in before an installation signs a variation.
+- **After #818 is merged:** close its 18 pull requests with a comment, merge `main` into `claude/leader-handover`, tell W22, W26, W1, W13, W27, W28 and W37, and build package 6 with fewer than 500 files.
+- **Approved since 10:50, for package 6 or later; an arrow means "after that one":**
+  - Signatures and drawings: #685 `917774bce` (with the second factor and a notice added by W26), #822, #689 (now `0ff267b2f`, one more correction).
+  - Tender: #802 `13b029199`, #815 `349d509e2`.
+  - Hints and search: #636 (needs a correction) → #658 `1b8b6f58b` → #760 `a8b49b550`; #748 `6201d729e`.
+  - Others: #787 `805a7507c`, #628 `191a95807`, #719 `f97b06e5c`, #505 `eee427491` (once numbered), #812 `9fef7601e` after #551, #605 and #782; #348 `97d78d0a4`, whose whole API suite passes.
+  - Libraries: #516, #593, #604. #517 is on `main` already. #511, #513 and #518 are replaced by a pull request of W27.
+- **Sent back with the points:** #542 (W7: a consultant cannot approve while the contractor is suspended), #636 (W25: a hint can name a standard it does not prove), #620 (the holder is offered a step that is always refused), #621 (W18: marking a long run of notices read takes too long), #733 with #721 (W13: "Issue" can publish a text the person has not seen), #736 and #759 (W23, tests only), #826 (W27: a second camera prompt), #825 (W26: its column into a migration of its own).
+- **New:** #828 (export of the audit log for security monitoring), #829 (release of a hold point with a signature), #830, #835 and #840 (widgets: non-conformances, variations, permits), #831 (the inspection branches joined), #832 (arithmetic of a payment certificate), #833 (routes and screen of a pay run), #834 (adjusting the prices of opened bids), #836 (official references of a project), #837 (filters of deliveries), #838 (signing the decision on a deviation), #839 (numbers counted within a contract), #841 (corrections of the authority register), #842 (a project page opened while signed out), #843 (corrections of the release tools). 275 are open.
+- **Reviews given out:** W1 #835, #837; W5 #838, #833; W6 #644; W8 #828, #834; W20 #605, #842, #840; W22 #831, #830, #814; W24 #692, #696, #832; W28 #829, #836; W30 #709 (only what changed), #839, #841.
+- **Slices given out:** W3 approval of minutes and their PDF; W6 placing a stamp by hand, then "issued for tender" on the screen; W16 pay profiles, without which no pay run can be calculated; W22 the screen of hold points; W27 the split of the API tests; W30 tables and routes of the payment certificate; W14 the casting window (M12-4a); W37 more rows of `main`.
+- **No place:** W15.
+
+**Decided on 2 January between 10:50 and 11:17:**
+
+- Signatures: revoking one asks for the second factor, and the other companies get a notice.
+- Tender: whether a company accepted or declined an invitation is private in the audit log until the opening. The prices are not opened before the technical evaluation is approved. One person each from the employer and the runner opens them where the two differ, and the runner starts it.
+- Minutes: the chair company's approver approves them, never the person who issued them. Comments come as the next slice; then an open comment holds the approval.
+- Transmittals: a suspended company is skipped in an automatic hand-off and gets its copy when it is reinstated. It never holds up the decision.
+- Hand-over of a leaving company, makes the line of 10:50 precise: a company that still reviews a submittal it would receive decides it first, or another company receives. Open reviews are not moved.
 
 **State on 2 January, 10:50 (it goes before the block of 10:23 and all below).**
 
