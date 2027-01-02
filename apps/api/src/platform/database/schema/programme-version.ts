@@ -15,7 +15,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { organisations } from './organisations.js';
-import { companyRowsPolicy } from './programme-company.js';
+import { companyReadPolicy, ownerWritesPolicies } from './programme-company.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -61,6 +61,7 @@ export const programmeVersion = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
     projectScopePolicy(table),
+    ...ownerWritesPolicies(),
   ],
 ).enableRLS();
 
@@ -90,6 +91,7 @@ export const programmeVersionActivity = pgTable(
       foreignColumns: [programmeVersion.tenantId, programmeVersion.projectId, programmeVersion.id],
     }).onDelete('restrict'),
     projectScopePolicy(table),
-    companyRowsPolicy(table.responsibleOrgId),
+    companyReadPolicy(table.responsibleOrgId),
+    ...ownerWritesPolicies(),
   ],
 ).enableRLS();

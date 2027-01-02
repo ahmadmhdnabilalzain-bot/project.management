@@ -278,6 +278,116 @@ describe('row security of the programme, read with no filter', () => {
   });
 });
 
+/** One statement as the application's role, in a company's scope, then rolled back. */
+async function attempt(partyOrgId: string | null, text: string) {
+  const client = await fixture.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local role pm_app');
+    await client.query(
+      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+              set_config('app.party_org_id', $3, true)`,
+      [TENANT, PROJECT, partyOrgId ?? ''],
+    );
+    return (await client.query(text)).rowCount ?? 0;
+  } catch (error) {
+    return (error as { code: string }).code;
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
+}
+
+const REFUSED = '42501';
+const copyOf = (table: string, change: string, where = 'true') =>
+  `insert into ${table} select (jsonb_populate_record(t, ${change})).* from ${table} t
+    where ${where} limit 1`;
+const NEW_ID = `jsonb_build_object('id', gen_random_uuid(), 'code', 'X1')`;
+const owner = (orgId: string) => `update programme set owner_org_id = '${orgId}'`;
+
+describe('row security of the programme, written past the application', () => {
+  const OWN_ACTIVITY = `code = 'B10'`;
+
+  it('lets_no_other_contractor_make_itself_the_owner_or_change_the_programme', async () => {
+    const other = orgOf('secondMain');
+
+    expect(await attempt(other, owner(other))).toBe(REFUSED);
+    expect(await attempt(other, `update programme set project_start = '2027-02-01'`)).toBe(REFUSED);
+    expect(await attempt(orgOf('otherContractor'), owner(orgOf('otherContractor')))).toBe(REFUSED);
+    expect(await attempt(null, owner(other))).toBe(REFUSED);
+  });
+
+  it('keeps_the_owner_and_the_client_able_to_write_the_programme', async () => {
+    const other = orgOf('secondMain');
+
+    expect(await attempt(orgOf('main'), `update programme set row_version = row_version`)).toBe(1);
+    expect(await attempt(orgOf('developer'), owner(other))).toBe(1);
+  });
+
+  it('lets_a_main_contractor_take_over_only_once_the_owner_is_none', async () => {
+    const left = (value: string | null) =>
+      run(`update participants set deleted_at = $2 where id = $1`, [
+        people.main.participantId,
+        value,
+      ]);
+    await left('2027-01-01T00:00:00Z');
+    try {
+      const other = orgOf('secondMain');
+      expect(await attempt(other, owner(other))).toBe(1);
+      expect(await attempt(other, owner(orgOf('otherContractor')))).toBe(REFUSED);
+    } finally {
+      await left(null);
+    }
+  });
+
+  it.each([
+    ['programme_activity', NEW_ID, OWN_ACTIVITY],
+    [
+      'programme_version_activity',
+      `jsonb_build_object('activity_id', gen_random_uuid())`,
+      OWN_ACTIVITY,
+    ],
+    ['programme_link', `jsonb_build_object('type', 'SS')`, 'true'],
+    ['programme_version', `jsonb_build_object('id', gen_random_uuid(), 'number', 99)`, 'true'],
+  ])('takes_no_new_row_of_%s_from_another_contractor', async (table, change, where) => {
+    const copy = copyOf(table, change, where);
+
+    expect(await attempt(orgOf('secondMain'), copy)).toBe(REFUSED);
+    expect(await attempt(orgOf('main'), copy)).toBe(1);
+  });
+  it.each([
+    `update programme_activity set name_en = name_en where code = 'B10'`,
+    `delete from programme_activity where code = 'B20'`,
+    `update programme_link set lag_days = lag_days`,
+    `delete from programme_link`,
+  ])('lets_another_contractor_change_nothing_by_%s', async (statement) => {
+    expect(await attempt(orgOf('secondMain'), statement)).toBe(0);
+    expect(await attempt(orgOf('main'), statement.split(' where ')[0] ?? '')).toBeGreaterThan(0);
+  });
+
+  it('lets_a_company_change_its_own_commitments_and_no_other', async () => {
+    const mark = (code: string) =>
+      `update programme_commitment set is_done = is_done where code = '${code}'`;
+
+    expect(await attempt(orgOf('secondMain'), mark('B10'))).toBe(1);
+    expect(await attempt(orgOf('secondMain'), mark('A10'))).toBe(0);
+  });
+
+  it.each([
+    ['left_the_project', `status = 'removed'`, `status = 'active'`],
+    ['has_a_deleted_row', 'deleted_at = now()', 'deleted_at = null'],
+  ])('shows_a_consultant_that_%s_only_its_own_rows', async (_, gone, back) => {
+    const party = (change: string) =>
+      run(`update participants set ${change} where id = $1`, [people.consultant.participantId]);
+    await party(gone);
+    try {
+      expect((await codesSeen(orgOf('consultant'))).activities).toEqual([]);
+    } finally {
+      await party(back);
+    }
+  });
+});
+
 /** A contractor that is no main contractor, holding a role the guard lets through. */
 describe('an enabling contractor whose planner passes the guard', () => {
   const seat = (role: string) =>

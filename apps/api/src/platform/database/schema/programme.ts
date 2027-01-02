@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { calendar } from './calendar.js';
-import { companyRowsPolicy } from './programme-company.js';
+import { companyReadPolicy, ownerWritesPolicies } from './programme-company.js';
 import { organisations } from './organisations.js';
 import { projectScopePolicy } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
@@ -146,7 +146,8 @@ export const programmeActivity = pgTable(
     ),
     check('programme_activity_status', sql`${table.status} in ('planned', 'started', 'done')`),
     projectScopePolicy(table),
-    companyRowsPolicy(table.responsibleOrgId),
+    companyReadPolicy(table.responsibleOrgId),
+    ...ownerWritesPolicies(),
   ],
 ).enableRLS();
 
@@ -194,6 +195,7 @@ export const programmeLink = pgTable(
     check('programme_link_ends', sql`${table.predecessorId} <> ${table.successorId}`),
     projectScopePolicy(table),
     // A link is seen with both its ends; the ends are under the policy of the activities.
+    ...ownerWritesPolicies(),
     pgPolicy('programme_link_ends_seen', {
       as: 'restrictive',
       for: 'all',

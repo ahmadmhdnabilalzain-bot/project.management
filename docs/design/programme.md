@@ -215,10 +215,20 @@ company only (the transaction names that company, as for class PRV). A query
 that forgets the filter then returns nothing of others. PG-PLAN has a test that
 reads the tables directly in that scope.
 
-As built: the policy admits a row to its own company, to the owner of the programme and to the
+As built, reading: a row is admitted to its own company, to the owner of the programme and to the
 client and consultant parties, so a transaction that names no company reads nothing. Because a
 limited reader cannot see another company's predecessors, the writer stores on each activity whether
 one still holds it (`held_by_others`); the look-ahead says no more than that.
+
+Writing: activities, links, versions and their activities are added, changed and removed by the
+owner only. A commitment is written by its own company, and by those who read the whole. The
+programme row is guarded by the trigger `programme_guard_update`: the owner, those who read the
+whole, or a change of owner to an active main contractor once the owner is none. It is a trigger
+because a restrictive update policy would also hide the row from `SELECT ... FOR SHARE` and
+`FOR UPDATE`, which every company takes to read and to commit.
+
+Not held by row security: the programme row itself is read by every company of the project, so its
+project finish is hidden by the application only.
 
 ## 6. Versions, baseline and look-ahead
 
