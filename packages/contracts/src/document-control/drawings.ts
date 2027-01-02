@@ -318,6 +318,26 @@ export type CreateDrawingRequest = z.infer<typeof createDrawingRequestSchema>;
 /** The suitability code of a revision issued for tender (tender design 4.4). */
 export const ISSUED_FOR_TENDER = 'IFT';
 
+/**
+ * A shop or as-built drawing answers a design: it is published once approved, and is never what a
+ * tender asks a price for.
+ */
+export const answersADesign = (type: string): boolean =>
+  type === 'shop_drawing' || type === 'as_built';
+
+/**
+ * A drawing issued for construction, and the contractor's answers to a design, are not what a tender
+ * asks a price for.
+ */
+export const mayBeIssuedForTender = (type: string): boolean =>
+  type !== 'ifc' && !answersADesign(type);
+
+/** A published revision of the C series that is not a tender one is what the site builds from. */
+export const isForConstruction = (revision: {
+  readonly code: string;
+  readonly statusCode: string | null;
+}): boolean => revision.code.startsWith('C') && revision.statusCode !== ISSUED_FOR_TENDER;
+
 export const createRevisionRequestSchema = z.strictObject({
   reasonForIssue: text(1000),
   /** The suitability code, for example `IFC`. */
@@ -346,13 +366,6 @@ export const issueRequestSchema = z.strictObject({
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
 export type IssueRequest = z.infer<typeof issueRequestSchema>;
-/**
- * A shop or as-built drawing answers a design: it is published once approved, and is never what a
- * tender asks a price for.
- */
-export const answersADesign = (type: string): boolean =>
-  type === 'shop_drawing' || type === 'as_built';
-
 export const publishRequestSchema = z
   .strictObject({
     /** Marks the revision as issued for tender: only then may a tender package hold it. */

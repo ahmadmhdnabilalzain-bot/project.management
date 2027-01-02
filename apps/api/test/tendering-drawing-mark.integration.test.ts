@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import { storeDrawingFile } from './support/drawing-files.js';
 import {
@@ -55,7 +56,7 @@ const organisationOf = async (member: Member) => {
 };
 
 /** A design drawing of the consultant's, out for review with the developer. */
-async function shared(drawingType = 'detailed_design') {
+async function shared(drawingType = 'detailed_design', phase?: Phase) {
   const created = await post(consultant, drawings, {
     titleEn: 'Ground floor plan',
     disciplineCode: 'ARC',
@@ -63,6 +64,12 @@ async function shared(drawingType = 'detailed_design') {
   });
   expect(created.statusCode, created.body).toBe(201);
   const drawingId = created.json<{ id: string }>().id;
+  if (phase !== undefined) await inPhase(drawingId, phase);
+  return sharedRevision(drawingId);
+}
+
+/** The next revision of a drawing, out for review with the developer. */
+async function sharedRevision(drawingId: string) {
   const revision = await post(consultant, `${drawings}/${drawingId}/revisions`, {
     reasonForIssue: 'For tender',
   });
@@ -82,7 +89,7 @@ async function shared(drawingType = 'detailed_design') {
     { 'if-match': '"1"' },
   );
   expect(sent.statusCode, sent.body).toBe(200);
-  return { revisionId, at };
+  return { drawingId, revisionId, at };
 }
 
 const publish = (member: Member, at: string, body: object) =>
@@ -174,4 +181,70 @@ describe('the tender code is set by publishing alone', () => {
       expect(published.json()).toMatchObject({ container: 'published', statusCode: null });
     },
   );
+});
+
+const FOR_TENDER = { issueForTender: true };
+
+type Phase = 'preliminary' | 'contract';
+
+/** What the drawing's phase is when its next revision is numbered: `P` series or `C` series. */
+const inPhase = (drawingId: string, phase: Phase) =>
+  world.run('update drawings set revision_phase = $2 where id = $1', [drawingId, phase]);
+
+describe('what may be issued for tender', () => {
+  it.each(['ifc', 'shop_drawing', 'as_built'])('is not a drawing of type %s', async (type) => {
+    const { at } = await shared(type);
+
+    const refused = await publish(consultant, at, FOR_TENDER);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'DRAWING_NOT_FOR_TENDER' });
+  });
+
+  it('may be the first thing published of a drawing', async () => {
+    const { at } = await shared('detailed_design', 'contract');
+
+    expect((await publish(consultant, at, FOR_TENDER)).statusCode).toBe(200);
+  });
+
+  it.each([
+    ['a design revision of the P series', 'preliminary', 200],
+    ['a revision issued for construction', 'contract', 422],
+  ] as const)('over %s', async (_name, phase, expected) => {
+    const first = await shared('detailed_design', phase);
+    expect((await publish(consultant, first.at, {})).statusCode).toBe(200);
+    const next = await sharedRevision(first.drawingId);
+
+    const response = await publish(consultant, next.at, FOR_TENDER);
+
+    expect(response.statusCode, response.body).toBe(expected);
+    if (expected === 422) {
+      expect(response.json()).toMatchObject({ code: 'DRAWING_ISSUED_FOR_CONSTRUCTION' });
+    }
+  });
+
+  it('may replace an earlier tender revision, whatever its series', async () => {
+    const first = await shared('detailed_design', 'contract');
+    expect((await publish(consultant, first.at, FOR_TENDER)).statusCode).toBe(200);
+    const next = await sharedRevision(first.drawingId);
+
+    const response = await publish(consultant, next.at, FOR_TENDER);
+
+    expect(response.statusCode, response.body).toBe(200);
+  });
+
+  it('is written to the audit', async () => {
+    const { at, revisionId } = await shared();
+
+    await publish(consultant, at, FOR_TENDER);
+
+    const rows = await world.run<{ after_hash: string }>(
+      `select after_hash from audit_event
+        where record_id = $1 and action = 'drawing_revision.publish'`,
+      [revisionId],
+    );
+    expect(rows).toEqual([
+      { after_hash: hashState({ from: 'shared', to: 'published', statusCode: 'IFT' }) },
+    ]);
+  });
 });

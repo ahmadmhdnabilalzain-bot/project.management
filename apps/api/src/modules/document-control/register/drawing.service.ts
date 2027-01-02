@@ -10,7 +10,12 @@ import type {
   DrawingRevision,
   DrawingType,
 } from '@pm/contracts';
-import { DRAWING_TYPES, ISSUED_FOR_TENDER } from '@pm/contracts';
+import {
+  DRAWING_TYPES,
+  ISSUED_FOR_TENDER,
+  isForConstruction,
+  mayBeIssuedForTender,
+} from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   confirmDrawingConversion,
@@ -46,6 +51,7 @@ import {
   notTheOriginator,
   designByConsultantOnly,
   locationUnknown,
+  issuedForConstruction,
   notForTender,
   notFound,
   recipientNotActive,
@@ -92,6 +98,12 @@ const TYPE_CODES: Record<DrawingType, string> = {
   as_built: 'AB',
 };
 const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
+
+function requireMayMarkForTender(type: DrawingType, revisions: readonly RevisionRow[]): void {
+  if (!mayBeIssuedForTender(type)) throw notForTender();
+  const current = revisions.find((row) => row.container === 'published');
+  if (current !== undefined && isForConstruction(current)) throw issuedForConstruction();
+}
 
 /** Publishing alone sets the tender code; one a revision brought along is cleared. */
 function tenderCode(marked: boolean, stored: string | null): { statusCode?: string | null } {
@@ -484,8 +496,8 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          if (body.issueForTender === true && needsApproval(drawing.drawingType)) {
-            throw notForTender();
+          if (body.issueForTender === true) {
+            requireMayMarkForTender(drawing.drawingType, revisions);
           }
           await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, {
             publishedAt: now,

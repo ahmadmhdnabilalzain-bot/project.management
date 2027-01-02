@@ -1,4 +1,9 @@
-import { answersADesign, type DrawingDetail, type DrawingRevision } from '@pm/contracts';
+import {
+  type DrawingDetail,
+  type DrawingRevision,
+  isForConstruction,
+  mayBeIssuedForTender,
+} from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
@@ -165,25 +170,49 @@ export function DrawingActions({
             </>
           }
         >
-          {!answersADesign(drawing.drawingType) && (
-            <label className="flex min-h-11 items-start gap-3">
-              <input
-                type="checkbox"
-                className="mt-1 size-5 accent-accent"
-                checked={isForTender}
-                onChange={(event) => {
-                  setForTender(event.target.checked);
-                }}
-              />
-              <span className="flex flex-col">
-                <span>{t('publish.forTender')}</span>
-                <span className="text-sm text-text-muted">{t('publish.forTenderHint')}</span>
-              </span>
-            </label>
+          {mayBeIssuedForTender(drawing.drawingType) && (
+            <TenderChoice drawing={drawing} checked={isForTender} onChange={setForTender} />
           )}
           {move.error && <ErrorState title={t('publish.failed')} error={move.error} />}
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** The mark for a tender, or why this publish cannot carry it. */
+function TenderChoice({
+  drawing,
+  checked,
+  onChange,
+}: {
+  readonly drawing: DrawingDetail;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  const { t } = useTranslation('document-control');
+  const current = drawing.currentRevision;
+  if (current !== null && isForConstruction(current)) {
+    return (
+      <p className="text-sm text-text-muted">
+        {t('publish.forTenderClosed', { code: current.code })}
+      </p>
+    );
+  }
+  return (
+    <label className="flex min-h-11 items-start gap-3">
+      <input
+        type="checkbox"
+        className="mt-1 size-5 accent-accent"
+        checked={checked}
+        onChange={(event) => {
+          onChange(event.target.checked);
+        }}
+      />
+      <span className="flex flex-col">
+        <span>{t('publish.forTender')}</span>
+        <span className="text-sm text-text-muted">{t('publish.forTenderHint')}</span>
+      </span>
+    </label>
   );
 }

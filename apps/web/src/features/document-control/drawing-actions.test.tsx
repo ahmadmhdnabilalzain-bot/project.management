@@ -226,6 +226,34 @@ describe('issuing a design drawing for tender', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
+  it('is not offered on a drawing issued for construction', async () => {
+    const dialog = await openPublish(fakeServer({ ...design, drawingType: 'ifc' }));
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('says why it cannot replace the revision issued for construction', async () => {
+    const current = {
+      id: '0190c7a1-0000-7000-8000-0000000000aa',
+      code: 'C01',
+      statusCode: null,
+      publishedAt: null,
+    };
+    const dialog = await openPublish(fakeServer({ ...design, currentRevision: current }));
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Not for tender: C01 is issued for construction.'),
+    ).toBeVisible();
+  });
+
+  it('is warned of at the top of the page', async () => {
+    await open(fakeServer(own({ revisions: [revision({ statusCode: 'IFT' })] })));
+
+    const warning = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(warning).toHaveTextContent('Issued for tender - not for construction.');
+  });
+
   it('is said beside the revision that carries the mark', async () => {
     const marked = revision({ statusCode: 'IFT' });
 

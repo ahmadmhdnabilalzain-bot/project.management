@@ -40,6 +40,13 @@ export const notForTender = (): DomainError =>
     'Only a design drawing is issued for tender.',
   );
 
+export const issuedForConstruction = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingIssuedForConstruction,
+    422,
+    'A tender revision cannot replace the revision issued for construction.',
+  );
+
 export const revisionStateInvalid = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.revisionStateInvalid,

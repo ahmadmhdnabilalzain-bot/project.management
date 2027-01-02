@@ -1,3 +1,4 @@
+import { ISSUED_FOR_TENDER } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
@@ -216,6 +217,7 @@ export class DrawingPrintService {
       archiveReason: revision.archiveReason,
       supersededByCode: source.supersededByCode,
       voided: source.voided,
+      forTender: revision.statusCode === ISSUED_FOR_TENDER,
       printedAt: this.deps.clock.now(),
       personName: source.personName,
       companyName: source.companyName,
