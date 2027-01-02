@@ -7,6 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ContractEventList,
+  MobilisationItem,
+  MobilisationList,
   MoneyTermList,
   NoticeDetail,
   NoticeList,
@@ -14,6 +16,7 @@ import type {
 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { addDays, civilDate, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -68,7 +71,7 @@ async function browserOf(person: Person): Promise<Browser> {
 
 async function call(
   person: Person,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   url: string,
   options: { readonly body?: object; readonly version?: number } = {},
 ) {
@@ -452,6 +455,201 @@ describe('events of a contract', () => {
     // Their own contract is theirs to record, and shows nothing of the first.
     const own = await json<ContractEventList>(who.rivalFinance, events(rivalContractId));
     expect(own.items).toEqual([]);
+  });
+});
+
+const checklist = (contract: string) => `${BASE}/contracts/${contract}/mobilisation`;
+const facility = (dueOn: string, title = 'Site offices and welfare') => ({
+  kind: 'site_offices',
+  title,
+  dueOn,
+});
+const patch = (
+  person: Person,
+  item: MobilisationItem,
+  body: object,
+  options: { readonly contract?: string; readonly version?: number } = {},
+) =>
+  call(person, 'PATCH', `${checklist(options.contract ?? contractId)}/${item.id}`, {
+    body,
+    version: options.version ?? item.rowVersion,
+  });
+const move = (item: MobilisationItem, change: Partial<MobilisationItem> = {}) => ({
+  dueOn: item.dueOn,
+  doneOn: item.doneOn,
+  withdrawn: item.withdrawn,
+  ...change,
+});
+
+describe('the mobilisation checklist of a contract', () => {
+  let late: MobilisationItem;
+
+  beforeAll(async () => {
+    late = await record(who.commercial, checklist(contractId), facility(daysOn(-1)));
+  });
+
+  it('is read by the parties whose role carries it, and by nobody else', async () => {
+    for (const person of [who.commercial, who.director]) {
+      const list = await json<MobilisationList>(person, checklist(contractId));
+      expect(list.items.map((item) => item.id)).toContain(late.id);
+    }
+    const director = await json<MobilisationList>(who.director, checklist(contractId));
+    expect([director.canAdd, director.canEdit]).toEqual([false, false]);
+    const keeper = await json<MobilisationList>(who.commercial, checklist(contractId));
+    expect([keeper.canAdd, keeper.canEdit]).toEqual([true, true]);
+    // A party of the contract without the permission, and a consultant on no contract.
+    for (const person of [
+      who.finance,
+      who.contractorFinance,
+      who.manager,
+      who.consultant,
+      who.certifier,
+      who.outsideCertifier,
+    ]) {
+      expect(await status(person, 'GET', checklist(contractId))).toBe(403);
+    }
+    expect(await status(who.rivalFinance, 'GET', checklist(contractId))).toBe(404);
+    const own = await json<MobilisationList>(who.rivalFinance, checklist(rivalContractId));
+    expect(own.items).toEqual([]);
+  });
+
+  it('is kept by a contracting party whose role allows it', async () => {
+    const body = facility(daysOn(10));
+    for (const person of [who.director, who.finance, who.consultant, who.manager]) {
+      expect(await status(person, 'POST', checklist(contractId), { body })).toBe(403);
+      expect((await patch(person, late, move(late))).statusCode).toBe(403);
+    }
+    expect(await status(who.rivalFinance, 'POST', checklist(contractId), { body })).toBe(404);
+    expect((await patch(who.rivalFinance, late, move(late))).statusCode).toBe(404);
+    // An item is reached through its own contract only, even by a party of both contracts.
+    const second = await mainContract(who.contractorFinance, 'ORD-3');
+    const elsewhere = await patch(who.commercial, late, move(late), { contract: second });
+    expect(elsewhere.statusCode, elsewhere.body).toBe(404);
+  });
+
+  it('shows what is late, and what was done after its date', async () => {
+    const soon = await record<MobilisationItem>(
+      who.commercial,
+      checklist(contractId),
+      facility(daysOn(0), 'Temporary water'),
+    );
+    expect([late.late, soon.late]).toEqual([true, false]);
+
+    const done = await patch(who.commercial, late, move(late, { doneOn: daysOn(0) }));
+    expect(done.statusCode, done.body).toBe(200);
+    const after = done.json<MobilisationItem>();
+    expect([after.late, after.doneLate, after.rowVersion]).toEqual([false, true, 2]);
+
+    const dropped = await patch(
+      who.commercial,
+      soon,
+      move(soon, { dueOn: daysOn(-5), withdrawn: true }),
+    );
+    expect(dropped.json<MobilisationItem>()).toMatchObject({ late: false, doneLate: false });
+
+    expect((await patch(who.commercial, late, move(late))).statusCode).toBe(409);
+    const future = await patch(who.commercial, after, move(after, { doneOn: daysOn(1) }));
+    expect(future.statusCode, future.body).toBe(400);
+    const url = `${checklist(contractId)}/${after.id}`;
+    expect(await status(who.commercial, 'PATCH', url, { body: move(after) })).toBe(428);
+  });
+
+  it('is not done late when it is done on the day it was due', async () => {
+    const today = await record<MobilisationItem>(
+      who.commercial,
+      checklist(contractId),
+      facility(daysOn(0), 'Signboard'),
+    );
+    const done = await patch(who.commercial, today, move(today, { doneOn: daysOn(0) }));
+    expect(done.json<MobilisationItem>()).toMatchObject({ late: false, doneLate: false });
+  });
+
+  it('keeps the first due date in sight, and audits the values before and after a move', async () => {
+    const item = await record<MobilisationItem>(
+      who.commercial,
+      checklist(contractId),
+      facility(daysOn(-2), 'Temporary power'),
+    );
+    const moved = await patch(who.commercial, item, move(item, { dueOn: daysOn(5) }));
+    expect(moved.json<MobilisationItem>()).toMatchObject({
+      dueOn: daysOn(5),
+      firstDueOn: daysOn(-2),
+      late: false,
+    });
+
+    const { rows } = await run(
+      `select before_hash, after_hash from audit_event
+        where record_id = $1 and action = 'mobilisation_item.updated'`,
+      [item.id],
+    );
+    const dates = { doneOn: null, withdrawn: false };
+    expect(rows).toEqual([
+      {
+        before_hash: hashState({ dueOn: daysOn(-2), ...dates }),
+        after_hash: hashState({
+          projectId: PROJECT,
+          participantId: who.commercial.participantId,
+          contractId,
+          dueOn: daysOn(5),
+          ...dates,
+        }),
+      },
+    ]);
+  });
+
+  it('takes no amount in a title, and audits what changes', async () => {
+    const body = facility(daysOn(3), 'Hoarding for AED 25,000');
+    expect(await status(who.commercial, 'POST', checklist(contractId), { body })).toBe(422);
+    const { rows } = await run(
+      `select action from audit_event where record_id = $1 order by occurred_at, action`,
+      [late.id],
+    );
+    expect(rows.map((row: { action: string }) => row.action)).toEqual([
+      'mobilisation_item.created',
+      'mobilisation_item.updated',
+    ]);
+  });
+
+  it('cannot be read or written past the service by another party of the contract', async () => {
+    const asConsultant = {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: who.consultant.participantId,
+    };
+    await expect(
+      database.withScope(asConsultant, (tx) =>
+        tx.execute(
+          sql`insert into mobilisation_item
+                (id, tenant_id, project_id, contract_id, kind, title, due_on, first_due_on,
+                 added_by_participant_id, created_by, updated_by)
+              values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 'other', 'x',
+                 '2027-01-01', '2027-01-01', ${who.consultant.participantId}, ${who.consultant.userId},
+                 ${who.consultant.userId})`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    // A party that keeps the checklist still cannot put another party's name on a line.
+    await expect(
+      database.withScope({ ...asConsultant, participantId: who.commercial.participantId }, (tx) =>
+        tx.execute(
+          sql`insert into mobilisation_item
+                  (id, tenant_id, project_id, contract_id, kind, title, due_on, first_due_on,
+                   added_by_participant_id, created_by, updated_by)
+                values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${contractId}, 'other', 'x',
+                   '2027-01-01', '2027-01-01', ${who.consultant.participantId},
+                   ${who.commercial.userId}, ${who.commercial.userId})`,
+        ),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    const moved = await database.withScope(asConsultant, (tx) =>
+      tx.execute(sql`update mobilisation_item set withdrawn = true returning id`),
+    );
+    expect(moved.rows).toEqual([]);
+    const asRival = { ...asConsultant, participantId: who.rivalFinance.participantId };
+    const seen = await database.withScope(asRival, (tx) =>
+      tx.execute(sql`select 1 from mobilisation_item where contract_id = ${contractId}`),
+    );
+    expect(seen.rows).toEqual([]);
   });
 });
 

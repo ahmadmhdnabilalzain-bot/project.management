@@ -215,8 +215,8 @@ export const PRODUCT_MODULES = {
   'commercial-terms': {
     kind: 'switchable',
     requires: [{ module: 'contracts', because: 'terms, notices and events belong to a contract' }],
-    resources: ['contract_notice', 'contract_event'],
-    recordTypes: ['contract_notice', 'contract_event'],
+    resources: ['contract_notice', 'contract_event', 'mobilisation'],
+    recordTypes: ['contract_notice', 'contract_event', 'mobilisation_item'],
   },
   roster: {
     ...core('Who works on a project: attendance and staff documents build on it.'),

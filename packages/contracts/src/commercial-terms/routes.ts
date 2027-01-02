@@ -4,6 +4,8 @@ import { defineRoute } from '../route-contract.js';
 import {
   contractEventListSchema,
   contractEventSchema,
+  mobilisationItemSchema,
+  mobilisationListSchema,
   moneyTermListSchema,
   noticeDetailSchema,
   noticeListSchema,
@@ -131,6 +133,43 @@ export const createContractEventRoute = defineRoute({
   responses: { 201: { description: 'The event.', schema: contractEventSchema }, ...writeProblems },
 });
 
+export const listMobilisationItemsRoute = defineRoute({
+  operationId: 'listMobilisationItems',
+  method: 'get',
+  path: `${CONTRACT}/mobilisation`,
+  summary: 'The mobilisation checklist of a contract, by due date',
+  tags,
+  responses: {
+    200: { description: 'The checklist.', schema: mobilisationListSchema },
+    ...readProblems,
+  },
+});
+
+export const createMobilisationItemRoute = defineRoute({
+  operationId: 'createMobilisationItem',
+  method: 'post',
+  path: `${CONTRACT}/mobilisation`,
+  summary: 'Add a temporary facility or a permit to the checklist',
+  tags,
+  responses: {
+    201: { description: 'The item.', schema: mobilisationItemSchema },
+    ...writeProblems,
+  },
+});
+
+export const updateMobilisationItemRoute = defineRoute({
+  operationId: 'updateMobilisationItem',
+  method: 'patch',
+  path: `${CONTRACT}/mobilisation/{itemId}`,
+  summary: 'Move a due date, record that an item is done, or withdraw it',
+  tags,
+  responses: {
+    200: { description: 'The item.', schema: mobilisationItemSchema },
+    ...writeProblems,
+    428: problem('`If-Match` is missing.'),
+  },
+});
+
 export const COMMERCIAL_TERMS_ROUTES = [
   listContractTermsRoute,
   createContractTermRoute,
@@ -142,4 +181,7 @@ export const COMMERCIAL_TERMS_ROUTES = [
   closeContractNoticeRoute,
   listContractEventsRoute,
   createContractEventRoute,
+  listMobilisationItemsRoute,
+  createMobilisationItemRoute,
+  updateMobilisationItemRoute,
 ] as const;

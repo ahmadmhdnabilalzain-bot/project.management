@@ -66,7 +66,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   margin
   material_check
   midday_schedule
-  mobilisation
   mr
   my_work
   notification_pref

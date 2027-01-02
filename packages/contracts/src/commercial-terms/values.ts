@@ -71,3 +71,16 @@ export type NoticeCloseStatus = (typeof NOTICE_CLOSE_STATUSES)[number];
 /** Nothing after handover to the client (L-049): no defects-period events. */
 export const CONTRACT_EVENT_KINDS = ['site_possession', 'commencement', 'taking_over'] as const;
 export type ContractEventKind = (typeof CONTRACT_EVENT_KINDS)[number];
+
+/** What the mobilisation checklist of a contract holds (BP-2.3.2). No kind has a default due date. */
+export const MOBILISATION_KINDS = [
+  'site_offices',
+  'hoarding',
+  'signboard',
+  'temporary_power',
+  'temporary_water',
+  'site_security',
+  'permit_to_start',
+  'other',
+] as const;
+export type MobilisationKind = (typeof MOBILISATION_KINDS)[number];

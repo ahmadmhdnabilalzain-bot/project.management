@@ -8,10 +8,11 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { EventsCard } from './events-card';
+import { MobilisationCard } from './mobilisation-card';
 import { useContractHeader, useTerms } from './queries';
 import { MoneyCard, PeriodsCard } from './term-cards';
 
-/** The periods, the money terms and the events of one contract. */
+/** The periods, money terms, events and mobilisation checklist of one contract. */
 export function TermsPage() {
   const { t } = useTranslation('commercial-terms');
   useDocumentTitle(t('terms.pageTitle'));
@@ -57,6 +58,9 @@ export function TermsPage() {
           )}
           {can('contract_event:view') && (
             <EventsCard projectId={projectId} contractId={contractId} />
+          )}
+          {can('mobilisation:view') && (
+            <MobilisationCard projectId={projectId} contractId={contractId} />
           )}
         </div>
       </div>

@@ -58,3 +58,26 @@ export const noticeUpdate = (table: NoticeColumns) => {
     withCheck: concerned,
   });
 };
+
+/**
+ * The checklist is kept by the two contracting parties: a new item carries its author's company,
+ * and either of them may move it on.
+ */
+export const mobilisationInsert = (
+  table: ContractRow & { readonly addedByParticipantId: AnyPgColumn },
+) =>
+  pgPolicy('con_party_insert', {
+    as: 'restrictive',
+    for: 'insert',
+    to: pmApp,
+    withCheck: sql`${activeParty(table, MONEY_SIDE_ROLES)} and ${table.addedByParticipantId} = ${currentParticipantId}`,
+  });
+
+export const mobilisationUpdate = (table: ContractRow) =>
+  pgPolicy('con_party_update', {
+    as: 'restrictive',
+    for: 'update',
+    to: pmApp,
+    using: activeParty(table, MONEY_SIDE_ROLES),
+    withCheck: activeParty(table, MONEY_SIDE_ROLES),
+  });

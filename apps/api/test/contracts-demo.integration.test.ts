@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
   DEMO_EVENTS,
+  DEMO_MOBILISATION,
   DEMO_MONEY_TERMS,
   DEMO_NOTICES,
   DEMO_TERMS,
@@ -414,12 +415,16 @@ describe('the demo contract terms', () => {
       `select (select count(*) from contract_term)::int as terms,
               (select count(*) from contract_money_term)::int as money,
               (select count(*) from contract_event)::int as events,
+              (select count(*) from mobilisation_item)::int as facilities,
+              (select count(*) from mobilisation_item where done_on is not null)::int as done,
               (select count(*) from contract_notice where reply_due_on is not null)::int as notices`,
     );
     expect(counts).toEqual({
       terms: DEMO_TERMS.length,
       money: DEMO_MONEY_TERMS.length,
       events: DEMO_EVENTS.length,
+      facilities: DEMO_MOBILISATION.length,
+      done: DEMO_MOBILISATION.filter((one) => one.doneDay !== undefined).length,
       notices: DEMO_NOTICES.length,
     });
   });

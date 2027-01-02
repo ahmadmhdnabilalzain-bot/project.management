@@ -5,6 +5,7 @@
  */
 import {
   CONTRACT_EVENT_KINDS,
+  MOBILISATION_KINDS,
   MONEY_TERM_KEYS,
   NOTICE_KINDS,
   NOTICE_RECIPIENTS_MAX,
@@ -16,6 +17,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   foreignKey,
@@ -36,7 +38,14 @@ import {
   tenantProjectScope,
 } from '../../contracts/persistence/policies.js';
 import { contract } from '../../contracts/persistence/schema.js';
-import { eventInsert, noticeInsert, noticeUpdate, termInsert } from './policies.js';
+import {
+  eventInsert,
+  mobilisationInsert,
+  mobilisationUpdate,
+  noticeInsert,
+  noticeUpdate,
+  termInsert,
+} from './policies.js';
 
 const placement = {
   id: uuid('id').primaryKey(),
@@ -205,5 +214,39 @@ export const contractEvent = pgTable(
     tenantProjectScope(table),
     conContractParty(table),
     eventInsert(table),
+  ],
+).enableRLS();
+
+export const mobilisationItem = pgTable(
+  'mobilisation_item',
+  {
+    ...placement,
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    dueOn: date('due_on').notNull(),
+    /** The date first set. No grant lets it be updated. */
+    firstDueOn: date('first_due_on').notNull(),
+    doneOn: date('done_on'),
+    withdrawn: boolean('withdrawn').notNull().default(false),
+    addedByParticipantId: uuid('added_by_participant_id').notNull(),
+    rowVersion: integer('row_version').notNull().default(1),
+    updatedBy: uuid('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    ...authorship,
+  },
+  (table) => [
+    index('mobilisation_item_contract_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.contractId,
+      table.dueOn,
+    ),
+    check('mobilisation_item_kind_valid', inList(table.kind, MOBILISATION_KINDS)),
+    ofContract('mobilisation_item_contract_fk', table),
+    namedBy('mobilisation_item_added_by_fk', table, table.addedByParticipantId),
+    tenantProjectScope(table),
+    conContractParty(table),
+    mobilisationInsert(table),
+    mobilisationUpdate(table),
   ],
 ).enableRLS();

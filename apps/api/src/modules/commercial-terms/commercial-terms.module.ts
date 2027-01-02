@@ -13,6 +13,8 @@ import { TermsCommands } from './commercial-terms.commands.js';
 import { TermsDecisions } from './commercial-terms.decisions.js';
 import { ContractEventsController } from './events.controller.js';
 import { ContractEventsService } from './events.service.js';
+import { MobilisationController } from './mobilisation.controller.js';
+import { MobilisationService } from './mobilisation.service.js';
 import { NoticesController } from './notices.controller.js';
 import { NoticesService } from './notices.service.js';
 import { TermsController } from './terms.controller.js';
@@ -25,10 +27,15 @@ const service = <T>(provide: new (deps: TermsDependencies) => T) => ({
     new provide({ decisions, audit, moneyGuard, clock: systemClock }),
 });
 
-/** Contract terms, notices and events (`docs/design/commercial.md`, slice C-3). */
+/** Contract terms, notices and events (`docs/design/commercial.md`, C-3 and C-4). */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [TermsController, NoticesController, ContractEventsController],
+  controllers: [
+    TermsController,
+    NoticesController,
+    ContractEventsController,
+    MobilisationController,
+  ],
   providers: [
     {
       provide: TermsDecisions,
@@ -40,6 +47,7 @@ const service = <T>(provide: new (deps: TermsDependencies) => T) => ({
     },
     service(TermsService),
     service(ContractEventsService),
+    service(MobilisationService),
     {
       provide: NoticesService,
       inject: [TermsDecisions, AuditWriter, MoneyGuard],
