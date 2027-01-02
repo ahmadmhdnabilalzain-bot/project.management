@@ -260,14 +260,6 @@ export interface Watcher {
 const has = (watcher: Watcher, companies: readonly (string | null)[]): boolean =>
   watcher.companyId !== undefined && companies.includes(watcher.companyId);
 
-/** The client's side reads the project's correspondence; others what they sent or were sent. */
-export const seesLetter = (
-  watcher: Watcher,
-  letter: { from_company: string; to_company: string; cc_companies: readonly string[] },
-): boolean =>
-  watcher.side === 'client' ||
-  has(watcher, [letter.from_company, letter.to_company, ...letter.cc_companies]);
-
 export const seesTransmittal = (
   watcher: Watcher,
   transmittal: { from_company: string; to_companies: readonly string[] },

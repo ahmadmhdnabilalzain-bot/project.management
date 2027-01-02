@@ -46,7 +46,7 @@ import {
   wrongState,
 } from './rfi.errors.js';
 import type { Rfi, RfiAccess, RfiCaller, RfiEntry } from './rfi.model.js';
-import { peopleOfCompany } from './rfi.people.js';
+import { peopleOfCompany } from '../people-of-company.js';
 import type { RfiListRow, RfiRepository } from './rfi.repository.js';
 import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 

@@ -5,7 +5,6 @@ import {
   followedAction,
   seesCloseout,
   seesContact,
-  seesLetter,
   seesTender,
   seesTransmittal,
   tasksOfPerson,
@@ -220,11 +219,6 @@ const contractor: Watcher = { side: 'contractor', companyId: 'gc' };
 const everyone = [client, consultant, contractor];
 
 describe('what a party may see', () => {
-  it('gives_the_client_every_letter_and_others_their_own', () => {
-    const letter = { from_company: 'gc', to_company: 'mep', cc_companies: [] };
-    expect(everyone.map((w) => seesLetter(w, letter))).toEqual([true, false, true]);
-  });
-
   it('keeps_a_transmittal_to_the_client_its_sender_and_its_recipients', () => {
     const transmittal = { from_company: 'mep', to_companies: ['gc'] };
     expect(everyone.map((w) => seesTransmittal(w, transmittal))).toEqual([true, false, true]);

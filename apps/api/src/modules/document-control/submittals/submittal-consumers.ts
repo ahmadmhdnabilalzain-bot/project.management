@@ -4,6 +4,7 @@ import type { DeferredDatabase } from '../../../platform/database/deferred-datab
 import type { ConsumerDefinition } from '../../../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import { instructionReadersOnActivationConsumer } from '../correspondence/readers-on-activation.consumer.js';
 import { rfiReadersOnActivationConsumer } from '../rfis/readers-on-activation.consumer.js';
 import { submittalReadersOnActivationConsumer } from './readers-on-activation.consumer.js';
 
@@ -15,5 +16,9 @@ export function submittalConsumers(
 ): readonly ConsumerDefinition[] {
   if (!switches.isEnabled('document-control')) return [];
   const deps = { database, grants: new RecordGrantService(new AuditWriter()), logger };
-  return [submittalReadersOnActivationConsumer(deps), rfiReadersOnActivationConsumer(deps)];
+  return [
+    submittalReadersOnActivationConsumer(deps),
+    rfiReadersOnActivationConsumer(deps),
+    instructionReadersOnActivationConsumer(deps),
+  ];
 }

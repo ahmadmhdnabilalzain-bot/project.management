@@ -100,6 +100,15 @@ export function RfiIcon({ className = small }: IconProps) {
   );
 }
 
+export function LetterIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3.5 6h17v12h-17z" />
+      <path d="m4 7 8 6 8-6" />
+    </Svg>
+  );
+}
+
 export function BellIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

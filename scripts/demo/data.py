@@ -629,6 +629,56 @@ def add_meeting(people: dict[str, Person], row: tuple) -> None:
         raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
+# (kind, subject, text, trade, days to answer, how far it goes). The consultant writes each one to
+# the contractor, whose project manager confirms receipt and answers.
+CORRESPONDENCE = (
+    ("engineer_instruction", "Raise the lift lobby ceiling on levels 3 to 9",
+     "Raise the ceiling of the lift lobbies to 2.70 m and coordinate the ducts below it before "
+     "closing the boards.", "ARC", 10, "answered",
+     "We will raise the ceiling. The revised duct route follows for your review."),
+    ("engineer_instruction", "Seal the floor sleeves before the screed",
+     "Seal every floor sleeve of the wet areas with the approved fire-stop before the screed is "
+     "poured.", "STR", 7, "confirmed", None),
+    ("letter", "Access to the loading bay during the facade works",
+     "The loading bay is closed to other trades on the days the facade panels are lifted. Agree "
+     "the dates with the site office a week ahead.", None, 5, "sent", None),
+)  # fmt: skip
+
+
+def add_correspondence(people: dict[str, Person], row: tuple, found: dict | None) -> None:
+    kind, subject, body, trade, days, ends, answer = row
+    writer, receiver = people["consultant"], people["manager"]
+    record = found or writer.call("POST", writer.api("/correspondence"), {
+        "kind": kind, "subject": subject, "body": body, "lang": "en",
+        "toOrganisationId": organisation("gc-ironbark"), "disciplineCode": trade,
+        "replyBy": (datetime.date.today() + datetime.timedelta(days=days)).isoformat(),
+    })  # fmt: skip
+    path = f"/correspondence/{record['id']}"
+
+    def move(person: Person, verb: str) -> None:
+        version = person.get(person.api(path))["rowVersion"]
+        person.call("POST", person.api(f"{path}/{verb}"), {}, version)
+
+    if record["state"] == "draft":
+        move(writer, "send")
+    if ends == "sent":
+        return
+    if writer.get(writer.api(path))["state"] == "sent":
+        move(receiver, "acknowledge")
+    if ends != "answered" or writer.get(writer.api(path))["state"] == "replied":
+        return
+    title = f"Re: {subject}"
+    reply = next(
+        (r for r in receiver.pages("/correspondence") if r["subject"] == title), None
+    ) or receiver.call("POST", receiver.api("/correspondence"), {
+        "kind": "letter", "subject": title, "body": answer, "lang": "en",
+        "toOrganisationId": organisation("lead-alder-finch"), "repliesToId": record["id"],
+    })  # fmt: skip
+    if reply["state"] == "draft":
+        version = receiver.get(receiver.api(f"/correspondence/{reply['id']}"))["rowVersion"]
+        receiver.call("POST", receiver.api(f"/correspondence/{reply['id']}/send"), {}, version)
+
+
 # A load of records fills every bell with dozens of notices of one minute: the newest stay unread.
 LEFT_UNREAD = 6
 
@@ -647,7 +697,7 @@ def tidy_bell(person: Person) -> None:
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
-    total = len(drawings) + len(submittals) + len(MEETINGS)
+    total = len(drawings) + len(submittals) + len(MEETINGS) + len(CORRESPONDENCE)
     started = time.monotonic()
     done = 0
 
@@ -681,6 +731,10 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
 
     for row in MEETINGS:
         step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
+    written = {r["subject"]: r for r in people["consultant"].pages("/correspondence")}
+    for row in CORRESPONDENCE:
+        step(f"letters    {row[1]}",
+             lambda: add_correspondence(people, row, written.get(row[1])))  # fmt: skip
     for who, person in people.items():
         try:
             tidy_bell(person)
@@ -732,8 +786,8 @@ def main(argv: list[str]) -> int:
             try_sign_in()
             return 0
         drawings, submittals, skipped = read_plan()
-        print(f"{len(drawings)} drawings, {len(submittals)} submittals and {len(MEETINGS)} "
-              "meeting series.")  # fmt: skip
+        print(f"{len(drawings)} drawings, {len(submittals)} submittals, {len(MEETINGS)} "
+              f"meeting series and {len(CORRESPONDENCE)} letters.")  # fmt: skip
         for line in skipped:
             print(f"not loaded  {line}")
         if argv == ["--plan"]:

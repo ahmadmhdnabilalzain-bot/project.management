@@ -1,4 +1,4 @@
-import type { AttachmentResponse, RfiDetail, RfiResponse, RfiState } from '@pm/contracts';
+import type { RfiDetail, RfiResponse, RfiState } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Badge, type BadgeTone } from '../../components/ui';
 import { DaysLeft } from '../submittals/review-due';
@@ -44,6 +44,4 @@ export const dueMoment = (date: string): Date => new Date(`${date}T23:59:59+04:0
 /** The attachment record type of the files of one answer. */
 export const ANSWER_RECORD_TYPE = 'rfi_answer';
 
-/** A file in one of these states may still turn out clean by itself. */
-export const isStillComing = (file: Pick<AttachmentResponse, 'status'>): boolean =>
-  file.status === 'pending_upload' || file.status === 'quarantined';
+export { isStillComing } from '../document-control/still-coming';
