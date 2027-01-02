@@ -27,6 +27,10 @@ export const may = ({ principal, projectId }: Buyer, permission: Permission): bo
 export const seesPrices = (buyer: Buyer): boolean =>
   may(buyer, 'po:create') || may(buyer, 'po:approve');
 
+/** The approver's note on a supplier goes to those who may see suppliers or work with prices. */
+export const seesSupplierNotes = (buyer: Buyer): boolean =>
+  may(buyer, 'vendor:view') || seesPrices(buyer);
+
 /** Every purchasing route reaches the caller's own company's rows only. */
 export const purchasingResource: ResourceResolver = (request) => {
   const principal = getRequestPrincipal(request);

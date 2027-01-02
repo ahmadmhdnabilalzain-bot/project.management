@@ -4,7 +4,7 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import type { ApprovalFlow } from './approval-flow.js';
-import { type Buyer, seesPrices } from './purchasing.actor.js';
+import { type Buyer, seesPrices, seesSupplierNotes } from './purchasing.actor.js';
 import type { OrderDetail, OrderInput, WaiverInput } from './purchasing.contract.js';
 import { PurchasingError, refusedAsPurchasingError } from './purchasing.errors.js';
 import { toOrder, toOrderDetail } from './purchasing.mapper.js';
@@ -189,7 +189,9 @@ export class OrderService {
 
   private async detail(tx: TenantTransaction, buyer: Buyer, row: OrderRow): Promise<OrderDetail> {
     const lines = await this.repository.lines(tx, row.id);
-    const supplier = await this.suppliers.find(tx, row.supplierId);
+    const supplier = seesSupplierNotes(buyer)
+      ? await this.suppliers.find(tx, row.supplierId)
+      : undefined;
     return toOrderDetail(row, lines, {
       priced: seesPrices(buyer),
       approvals: await this.hold.approvals(tx, buyer, lines),
