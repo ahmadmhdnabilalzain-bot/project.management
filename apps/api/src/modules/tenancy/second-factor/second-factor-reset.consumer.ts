@@ -43,7 +43,8 @@ interface Input {
   readonly noteRemovalStarted: () => Promise<void>;
 }
 
-const permanent = (code: string) => new EffectFailure(code, { retryable: false });
+const permanent = (code: string, cause?: unknown) =>
+  new EffectFailure(code, { retryable: false, ...(cause === undefined ? {} : { cause }) });
 async function reset(
   { admin, subject, attempt, noteRemovalStarted }: Input,
   signal: AbortSignal,
@@ -60,8 +61,10 @@ async function reset(
     return null;
   } catch (error) {
     // No delivery follows the last one: the row must not be left waiting for ever.
-    if (attempt < MAX_DELIVERY_ATTEMPTS || !(error instanceof EffectFailure)) throw error;
-    throw permanent(error.code);
+    // The provider's failures are `EffectFailure`s; anything else is ours, such as the note of
+    // the removal that could not be written.
+    if (attempt < MAX_DELIVERY_ATTEMPTS) throw error;
+    throw permanent(error instanceof EffectFailure ? error.code : 'RESET_INTERNAL_ERROR', error);
   }
 }
 

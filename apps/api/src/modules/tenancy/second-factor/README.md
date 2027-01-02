@@ -30,3 +30,4 @@ its id alone (`IDENTITY_ADMIN_CLIENT_ID`) to say whether resets are on.
 | `RESET_PROVIDER_UNAVAILABLE` | The provider did not answer | Check the provider, then ask again |
 | `RESET_PROVIDER_REFUSED` | The provider refused the client | Check the client's key and its `manage-users` role |
 | `RESET_PERSON_UNKNOWN` | The provider has no such person | Check that the worker points at the right realm |
+| `RESET_INTERNAL_ERROR` | Our own side failed on the last try, such as the database | Read the worker log, then ask for the reset again |

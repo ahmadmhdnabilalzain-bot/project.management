@@ -511,6 +511,17 @@ describe('the worker', () => {
     expect(await failureActions(resetId)).toEqual(['auth.second_factor_reset.failed']);
   });
 
+  it('ends as failed when our own side fails on the last try', async () => {
+    const { url, resetId } = await requested(await colleague());
+    const broken = () => Promise.reject(new Error('the note could not be written'));
+
+    await expect(deliver(resetId, broken, undefined, LAST)).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', failureCode: 'RESET_INTERNAL_ERROR' },
+    });
+  });
+
   it('audits a reset that failed after a removal was started, and tells the person', async () => {
     const target = await colleague();
     const { url, resetId } = await requested(target);
