@@ -1,0 +1,86 @@
+{
+  "title": "Actions",
+  "views": "Which actions",
+  "tableCaption": "Actions of meetings",
+  "errorTitle": "Actions could not be loaded",
+  "loadMore": "Show more actions",
+  "count_one": "{{count}} action",
+  "count_other": "{{count}} actions",
+  "showing_one": "Showing {{count}} action",
+  "showing_other": "Showing {{count}} actions",
+  "tab": {
+    "do": "Mine",
+    "check": "To check",
+    "flagged": "Flagged",
+    "all": "All"
+  },
+  "empty": {
+    "do": "Nothing for your company to do",
+    "check": "Nothing to check",
+    "flagged": "Nothing is flagged",
+    "all": "No actions yet"
+  },
+  "column": {
+    "ref": "Number",
+    "text": "Action",
+    "company": "Company",
+    "due": "Due",
+    "check": "Check on",
+    "state": "Status"
+  },
+  "field": {
+    "for": "For",
+    "person": "Person",
+    "checkedBy": "Checked by",
+    "checker": "Checker"
+  },
+  "status": {
+    "open": "Open",
+    "sent_back": "Sent back",
+    "reported_done": "Reported done",
+    "accepted": "Accepted"
+  },
+  "overdue": "Overdue",
+  "flagged": "Flagged",
+  "step": {
+    "reportDone": "Report done",
+    "check": "Record a check"
+  },
+  "explain": {
+    "reportDone": "The checking company is asked to look.",
+    "check": "What you write is kept and cannot be changed."
+  },
+  "checks": "Checks",
+  "noChecks": "Nothing has been checked yet.",
+  "nextOn": "Check again on {{date}}",
+  "history": "History",
+  "noHistory": "Nothing has happened yet.",
+  "result": {
+    "done": "Done",
+    "not_done": "Not done",
+    "partly": "Partly done"
+  },
+  "event": {
+    "reported_done": "Reported done",
+    "accepted": "Accepted",
+    "sent_back": "Sent back",
+    "flagged": "Flagged"
+  },
+  "dialog": {
+    "close": "Close",
+    "send": "Send",
+    "sendNewest": "Send on what is shown",
+    "result": "What you found",
+    "choose": "Choose",
+    "resultNeeded": "Choose what you found.",
+    "note": "Note",
+    "noPrices": "No prices or amounts.",
+    "noteNeeded": "Write a note.",
+    "next": "Check again on",
+    "gone": "The action has moved on and this step is no longer offered.",
+    "changed": "The action changed while you were writing. Look at it, then send again.",
+    "failed": "The change was not made",
+    "unconfirmed": "We could not confirm the change",
+    "unconfirmedBody": "Send again: it will not be done twice."
+  }
+}
