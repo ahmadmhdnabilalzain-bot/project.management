@@ -11,6 +11,7 @@ import {
   pgPolicy,
   pgRole,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -156,6 +157,39 @@ export const payLines = pgTable(
     check('pay_line_own_employee', sql`${table.employerOrgId} = ${table.ownerOrgId}`),
     check('pay_line_status_valid', inList(table.status, PAY_LINE_STATUSES)),
     check('pay_line_sealed_size', sql`octet_length(${table.sealed}) between 30 and 70000`),
+    ...holderPolicies(table),
+  ],
+).enableRLS();
+
+/**
+ * The lines of a run as they were when it was marked sent to the bank. A rejection lets the run be
+ * worked out again, which replaces its lines; these stay. Written by a trigger, never changed.
+ */
+export const payLinesSent = pgTable(
+  'pay_line_sent',
+  {
+    tenantId: tenantIdColumn(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    runId: uuid('run_id').notNull(),
+    /** `pay_run.row_version` before it was marked sent: one run can be sent more than once. */
+    runVersion: integer('run_version').notNull(),
+    /** `pay_line.id`, which the sealed figures are bound to. */
+    lineId: uuid('line_id').notNull(),
+    workerId: uuid('worker_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    sealed: bytea('sealed').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'pay_line_sent_pk',
+      columns: [table.tenantId, table.runId, table.runVersion, table.lineId],
+    }),
+    foreignKey({
+      name: 'pay_line_sent_run_fk',
+      columns: [table.tenantId, table.ownerOrgId, table.runId],
+      foreignColumns: [payRuns.tenantId, payRuns.ownerOrgId, payRuns.id],
+    }),
     ...holderPolicies(table),
   ],
 ).enableRLS();

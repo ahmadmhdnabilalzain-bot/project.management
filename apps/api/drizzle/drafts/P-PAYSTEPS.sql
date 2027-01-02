@@ -35,3 +35,40 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+-- What was sent to the bank stays. A rejection opens the run again and a new calculation replaces
+-- its lines, so marking a run sent first copies them. The copy is only ever added to.
+CREATE TABLE "pay_line_sent" (
+	"tenant_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"run_id" uuid NOT NULL,
+	"run_version" integer NOT NULL,
+	"line_id" uuid NOT NULL,
+	"worker_id" uuid NOT NULL,
+	"person_id" uuid NOT NULL,
+	"sealed" "bytea" NOT NULL,
+	"sent_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "pay_line_sent_pk" PRIMARY KEY("tenant_id","run_id","run_version","line_id")
+);
+--> statement-breakpoint
+ALTER TABLE "pay_line_sent" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "pay_line_sent" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "pay_line_sent" ADD CONSTRAINT "pay_line_sent_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pay_line_sent" ADD CONSTRAINT "pay_line_sent_run_fk" FOREIGN KEY ("tenant_id","owner_org_id","run_id") REFERENCES "public"."pay_run"("tenant_id","owner_org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE POLICY "tenant_isolation" ON "pay_line_sent" AS PERMISSIVE FOR ALL TO "pm_app" USING ("pay_line_sent"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("pay_line_sent"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "pay_line_sent" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("pay_line_sent"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("pay_line_sent"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT, INSERT ON "pay_line_sent" TO "pm_app";--> statement-breakpoint
+CREATE FUNCTION "public"."pay_run_keep_sent"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+	INSERT INTO public.pay_line_sent
+		(tenant_id, owner_org_id, run_id, run_version, line_id, worker_id, person_id, sealed)
+	SELECT l.tenant_id, l.owner_org_id, l.run_id, OLD.row_version, l.id, l.worker_id, l.person_id, l.sealed
+		FROM public.pay_line l
+		WHERE l.tenant_id = NEW.tenant_id AND l.owner_org_id = NEW.owner_org_id AND l.run_id = NEW.id;
+	RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER "pay_run_keep_sent" AFTER UPDATE OF "status" ON "pay_run"
+FOR EACH ROW WHEN (NEW.status = 'submitted' AND OLD.status = 'approved')
+EXECUTE FUNCTION "public"."pay_run_keep_sent"();

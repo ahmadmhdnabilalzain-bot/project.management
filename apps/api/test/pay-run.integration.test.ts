@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { WorkerLine } from '../src/modules/payroll/index.js';
-import { auditEvents, payLines } from '../src/platform/database/schema/index.js';
+import {
+  auditEvents,
+  payLines,
+  payLinesSent,
+  payRuns,
+} from '../src/platform/database/schema/index.js';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import {
   blockedLine,
   calculation,
@@ -146,6 +152,32 @@ describe('a calculation', () => {
       expect(await reasonOf(fixture.save(org, calculation(lines)))).toBe(reason);
     }
     expect(await fixture.read(org)).toBeUndefined();
+  });
+
+  it('keeps what was sent to the bank when a rejected run is worked out again', async () => {
+    const { org, workers } = await fixture.employer(1);
+    const { runId } = await fixture.save(org, calculation(linesFor(workers)));
+    const [sent] = await fixture.admin.select().from(payLines).where(eq(payLines.runId, runId));
+    await fixture.moveTo(runId, 'approved');
+    // As the application, so that its right to keep the copy is proved too.
+    await fixture.asCompany(org, (tx) =>
+      tx.update(payRuns).set({ status: 'submitted' }).where(eq(payRuns.id, runId)),
+    );
+    await fixture.admin.update(payRuns).set({ status: 'calculated' }).where(eq(payRuns.id, runId));
+
+    await fixture.save(org, calculation(linesFor(workers, blockedLine), 1));
+
+    const kept = await fixture.admin
+      .select()
+      .from(payLinesSent)
+      .where(eq(payLinesSent.runId, runId));
+    expect(kept).toMatchObject([{ lineId: sent?.id, runVersion: 1, sealed: sent?.sealed }]);
+    for (const change of [
+      (tx: TenantTransaction) => tx.delete(payLinesSent),
+      (tx: TenantTransaction) => tx.update(payLinesSent).set({ runVersion: 9 }),
+    ]) {
+      expect(await fixture.inDatabase(org, change)).toBe('42501');
+    }
   });
 
   it('pays only workers the company employs itself', async () => {
