@@ -5,7 +5,7 @@
     "caption": "Bills of your company",
     "bill": "Bill",
     "items": "Items",
-    "private": "Only your company sees these bills.",
+    "private": "Your drafts are private. A bill you send is read by the companies that review it.",
     "emptyTitle": "No bill yet",
     "emptyBody": "Start a bill, then add its items or load them from a file.",
     "errorTitle": "The bills could not be loaded",
@@ -48,7 +48,10 @@
     "title": "Price of item {{item}}",
     "rate": "Rate in AED for each {{unit}}",
     "sum": "Sum in AED",
-    "bad": "Enter an amount with at most two decimals."
+    "bad": "Enter an amount with at most two decimals.",
+    "sentColumn": "Rate or sum as sent",
+    "sentAmount": "Amount as sent",
+    "sentTotal": "Total as sent"
   },
   "form": {
     "billTitle": "Title of the bill",
@@ -129,6 +132,75 @@
     "kindMismatch": "A rate belongs to measured work, and a sum item has a quantity of one.",
     "amountTooLarge": "Quantity times rate is more than the largest amount allowed.",
     "contractInvalid": "Your company is not a party to this contract.",
-    "importRefused": "Nothing was loaded. The rows to correct are listed below."
+    "importRefused": "Nothing was loaded. The rows to correct are listed below.",
+    "empty": "Add at least one item before sending.",
+    "noReview": "Only a bill of your main contract is sent for review.",
+    "noReviewer": "Nobody can review this bill yet. The contract needs an engineer, and the engineer and the employer each need a person who may review it. Ask the project administrator.",
+    "commentsOpen": "Answer every open comment before sending again.",
+    "answerHasAmount": "Write no amount of money in this text."
+  },
+  "status": {
+    "draft": "Draft",
+    "submitted": "Under review",
+    "returned": "Returned",
+    "approved": "Approved",
+    "superseded": "Superseded"
+  },
+  "review": {
+    "send": "Send for review",
+    "sendHelp": "The consultant reads the items and quantities, and the employer approves the prices. You cannot change the bill until it is returned.",
+    "revise": "Start the next revision",
+    "reviseHelp": "A copy of this revision opens as a draft that only your company sees.",
+    "decide": "Decide",
+    "record": "Record decision",
+    "outcome": "Decision",
+    "choose": "Choose a decision",
+    "reason": "Reason",
+    "outcomes": {
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments",
+      "revise_and_resubmit": "Revise and resubmit",
+      "rejected": "Rejected"
+    }
+  },
+  "comments": {
+    "title": "Comments",
+    "add": "Add comment",
+    "none": "No comment yet.",
+    "errorTitle": "The comments could not be loaded",
+    "status": {
+      "open": "Open",
+      "answered": "Answered",
+      "closed": "Closed"
+    },
+    "revision": "Revision {{number}}",
+    "onPrice": "On a price",
+    "onPriceChoice": "This comment is about a price. The consultant will not see it.",
+    "about": "About",
+    "wholeBill": "The whole bill",
+    "text": "Comment",
+    "answer": "Answer",
+    "yourAnswer": "Your answer",
+    "noAmounts": "Write no amounts: the consultant reads this answer.",
+    "accept": "Accept answer",
+    "sendBack": "Send back"
+  },
+  "changes": {
+    "title": "Changes since the revision before",
+    "none": "No item changed.",
+    "change": "Change",
+    "absent": "Not in this revision",
+    "errorTitle": "The changes could not be loaded",
+    "kind": {
+      "added": "Added",
+      "changed": "Changed",
+      "removed": "Removed"
+    }
+  },
+  "returned": {
+    "by": {
+      "consultant": "Returned by the consultant",
+      "employer": "Returned by the employer"
+    }
   }
 }

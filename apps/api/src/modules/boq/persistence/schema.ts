@@ -21,6 +21,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { contract } from '../../contracts/persistence/schema.js';
@@ -53,6 +54,7 @@ export const boqBill = pgTable(
   (table) => [
     unique('boq_bill_scope_uq').on(table.tenantId, table.projectId, table.id),
     unique('boq_bill_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),
+    unique('boq_bill_contract_uq').on(table.tenantId, table.projectId, table.id, table.contractId),
     index('boq_bill_list_idx').on(table.tenantId, table.projectId, table.createdAt),
     foreignKey({
       name: 'boq_bill_project_fk',
@@ -73,6 +75,28 @@ export const boqBill = pgTable(
     ...grtPolicies(table, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();
+
+/**
+ * A draft is its owner's alone, though a reviewer's grant covers the whole bill. The trigger
+ * `boq_revision_moves` keeps the column: the owner while the revision is a draft, else nothing.
+ */
+const draftIsOwnersOnly = pgPolicy('boq_draft_private', {
+  as: 'restrictive',
+  for: 'select',
+  to: 'pm_app',
+  using: sql`coalesce(private_to_org_id, ${currentPartyOrgId}) = ${currentPartyOrgId}`,
+});
+
+/** A part of a revision is read only by who reads the revision. */
+const withItsRevision = (name: 'boq_section' | 'boq_item') =>
+  pgPolicy('boq_with_revision', {
+    as: 'restrictive',
+    for: 'select',
+    to: 'pm_app',
+    using: sql.raw(
+      `exists (select 1 from boq_revision r where r.tenant_id = ${name}.tenant_id and r.id = ${name}.revision_id)`,
+    ),
+  });
 
 const billPart = {
   id: uuid('id').primaryKey(),
@@ -97,14 +121,20 @@ export const boqRevision = pgTable(
     ...billPart,
     revisionNo: integer('revision_no').notNull(),
     status: text('status').notNull().default('draft'),
+    privateToOrgId: uuid('private_to_org_id'),
+    workflowInstanceId: uuid('workflow_instance_id'),
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
     unique('boq_revision_no_uq').on(table.tenantId, table.billId, table.revisionNo),
     unique('boq_revision_scope_uq').on(table.tenantId, table.projectId, table.billId, table.id),
+    uniqueIndex('boq_revision_one_draft_uq')
+      .on(table.tenantId, table.billId)
+      .where(sql`${table.status} = 'draft'`),
     ofBill('boq_revision_bill_fk', table),
     check('boq_revision_no_positive', sql`${table.revisionNo} >= 1`),
     check('boq_revision_status_valid', inList(table.status, BOQ_REVISION_STATUSES)),
+    draftIsOwnersOnly,
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();
@@ -154,6 +184,7 @@ export const boqSection = pgTable(
       'boq_section_text_length',
       sql`length(${table.code}) <= 40 and length(${table.title}) <= 2000`,
     ),
+    withItsRevision('boq_section'),
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();
@@ -175,6 +206,13 @@ export const boqItem = pgTable(
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
+    unique('boq_item_revision_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.billId,
+      table.revisionId,
+      table.id,
+    ),
     unique('boq_item_no_uq').on(table.tenantId, table.revisionId, table.itemNo),
     unique('boq_item_sort_uq').on(table.tenantId, table.revisionId, table.sortNo),
     unique('boq_item_scope_uq').on(table.tenantId, table.projectId, table.billId, table.id),
@@ -193,6 +231,7 @@ export const boqItem = pgTable(
       sql`length(${table.itemNo}) between 1 and 40 and length(${table.unit}) between 1 and 20 and length(${table.descriptionEn}) <= 2000 and length(${table.descriptionAr}) <= 2000`,
     ),
     check('boq_item_described', sql`${table.descriptionEn} <> '' or ${table.descriptionAr} <> ''`),
+    withItsRevision('boq_item'),
     ...grtChildPolicies({ ...table, parentId: table.billId }, BOQ_RECORD_TYPE),
   ],
 ).enableRLS();

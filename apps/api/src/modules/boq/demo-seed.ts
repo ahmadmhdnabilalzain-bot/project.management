@@ -78,7 +78,14 @@ export async function seedDemoBoq(
   };
   const caller: BoqCaller = { principal, projectId, participantId };
   const scope = { tenantId, projectId, participantId, partyOrgId: organisationId };
-  const bills = new BoqService({ access: SEEDER, grants, audit });
+  const bills = new BoqService({
+    access: SEEDER,
+    grants,
+    audit,
+    // The seeder sends no bill, so nobody has a step to decide on one.
+    lastReturn: () => Promise.resolve(null),
+    openStep: () => Promise.resolve(null),
+  });
   const content = Buffer.from(DEMO_BILL_ROWS.join('\n'), 'utf8').toString('base64');
 
   // One transaction, so that a run that fails leaves no half-filled bill for the next to skip.

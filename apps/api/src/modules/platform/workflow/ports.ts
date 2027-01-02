@@ -130,7 +130,14 @@ export interface ClosedResult {
  * forget that only the people on `accessList` may see, and so decide, a confidential record.
  */
 export type RecordPolicyAttributes = Required<Pick<ResourceContext, 'confidential'>> &
-  Partial<Pick<ResourceContext, 'accessList' | 'ownerOrgId' | 'discipline' | 'locationPath'>>;
+  Partial<Pick<ResourceContext, 'accessList' | 'ownerOrgId' | 'discipline' | 'locationPath'>> & {
+    /**
+     * An open step assigns the record to the company it is for, so that a role limited to its own
+     * organisation (A2) can decide on another company's record. Only for a record whose reviewers
+     * hold such a role.
+     */
+    readonly stepAssignsCompany?: true;
+  };
 
 /**
  * What a record module (the first is document control, spec 02) gives the engine. One port per

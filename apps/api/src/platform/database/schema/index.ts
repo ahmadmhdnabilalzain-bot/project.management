@@ -295,3 +295,8 @@ export {
   boqRevision,
   boqSection,
 } from '../../../modules/boq/persistence/schema.js';
+export {
+  boqAgreedPrice,
+  boqReviewComment,
+  boqReviewPriceComment,
+} from '../../../modules/boq/persistence/review-schema.js';

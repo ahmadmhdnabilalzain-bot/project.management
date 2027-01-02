@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { boqCommentListSchema, boqCommentSchema } from './comments.js';
 import {
   boqBillDetailSchema,
+  boqComparisonSchema,
   boqBillListSchema,
   boqImportResultSchema,
   boqItemListSchema,
@@ -36,6 +38,7 @@ const tags = ['boq'];
 const BILLS = '/v1/projects/{projectId}/boq-bills';
 const BILL = `${BILLS}/{billId}`;
 const ITEM = `${BILL}/items/{itemId}`;
+const COMMENT = `${BILL}/comments/{commentId}`;
 
 export const listBoqBillsRoute = defineRoute({
   operationId: 'listBoqBills',
@@ -71,6 +74,75 @@ export const listBoqItemsRoute = defineRoute({
   summary: 'The items of a bill, a page at a time, without prices',
   tags,
   responses: { 200: { description: 'The items.', schema: boqItemListSchema }, ...readProblems },
+});
+
+export const submitBoqBillRoute = defineRoute({
+  operationId: 'submitBoqBill',
+  method: 'post',
+  path: `${BILL}/submissions`,
+  summary: 'Send the draft revision for review; its prices are frozen',
+  tags,
+  responses: {
+    201: { description: 'The bill, sent.', schema: boqBillDetailSchema },
+    ...writeProblems,
+  },
+});
+
+export const createBoqRevisionRoute = defineRoute({
+  operationId: 'createBoqRevision',
+  method: 'post',
+  path: `${BILL}/revisions`,
+  summary: 'Open the next revision of a returned one, as a copy',
+  tags,
+  responses: { 201: { description: 'The bill.', schema: boqBillDetailSchema }, ...writeProblems },
+});
+
+export const getBoqComparisonRoute = defineRoute({
+  operationId: 'getBoqComparison',
+  method: 'get',
+  path: `${BILL}/comparison`,
+  summary: 'What changed in the items between the last two revisions the caller reads',
+  tags,
+  responses: { 200: { description: 'The changes.', schema: boqComparisonSchema }, ...readProblems },
+});
+
+export const listBoqCommentsRoute = defineRoute({
+  operationId: 'listBoqComments',
+  method: 'get',
+  path: `${BILL}/comments`,
+  summary: 'The comments of the bill’s review that the caller may read',
+  tags,
+  responses: {
+    200: { description: 'The comments.', schema: boqCommentListSchema },
+    ...readProblems,
+  },
+});
+
+export const createBoqCommentRoute = defineRoute({
+  operationId: 'createBoqComment',
+  method: 'post',
+  path: `${BILL}/comments`,
+  summary: 'Raise a comment on the revision under review',
+  tags,
+  responses: { 201: { description: 'The comment.', schema: boqCommentSchema }, ...writeProblems },
+});
+
+export const putBoqCommentAnswerRoute = defineRoute({
+  operationId: 'putBoqCommentAnswer',
+  method: 'put',
+  path: `${COMMENT}/answer`,
+  summary: 'Answer a comment, by the company that owns the bill',
+  tags,
+  responses: { 200: { description: 'The comment.', schema: boqCommentSchema }, ...writeProblems },
+});
+
+export const putBoqCommentDecisionRoute = defineRoute({
+  operationId: 'putBoqCommentDecision',
+  method: 'put',
+  path: `${COMMENT}/decision`,
+  summary: 'Accept an answer or send it back, by the company that raised the comment',
+  tags,
+  responses: { 200: { description: 'The comment.', schema: boqCommentSchema }, ...writeProblems },
 });
 
 export const createBoqItemRoute = defineRoute({

@@ -157,8 +157,17 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
+  'BoqCommentController.answerComment':
+    'BoqCommentService.answer: the company that owns the bill, with boq:edit.',
+  'BoqCommentController.decideComment':
+    'BoqCommentService.decide: the company that raised it, with boq:review or boq:approve.',
+  'BoqCommentController.listComments':
+    'BoqCommentService.list: boq:view; a comment on a price only with boq:view_price.',
+  'BoqCommentController.raiseComment':
+    'BoqCommentService.raise: another company, with boq:review or boq:approve.',
   'BoqController.addItem':
     'BoqService.addItem: boq:edit; row security gives only the company’s own bills.',
+  'BoqController.compare': 'BoqService.compare: boq:view; no price is compared.',
   'BoqController.create':
     'BoqService.create: boq:create; a contract only one the company is a party to.',
   'BoqController.get': 'BoqService.get: boq:view.',
@@ -170,6 +179,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'BoqController.listPrices': 'BoqPriceService.list: boq:view_price.',
   'BoqController.putPrice': 'BoqPriceService.put: boq:edit_price.',
   'BoqController.removeItem': 'BoqService.removeItem: boq:edit.',
+  'BoqController.revise': 'BoqRevisionService.open: boq:edit, the company that owns the bill.',
+  'BoqController.submit': 'BoqSubmitService.submit: boq:submit, the company that owns the bill.',
   'BoqController.updateItem': 'BoqService.updateItem: boq:edit.',
   'CloseoutItemController.create':
     'CloseoutItemService.create: closeout:create; a contractor only for itself.',

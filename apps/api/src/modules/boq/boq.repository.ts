@@ -1,5 +1,5 @@
 /** The statements on bills, sections and items. Row security decides what a company is given. */
-import { and, asc, count, desc, eq, gt, inArray, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, max } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { contractParty } from '../contracts/persistence/schema.js';
 import { boqBill, boqItem, boqRevision, boqSection } from './persistence/schema.js';
@@ -32,8 +32,30 @@ export async function findBill(
     .where(eq(boqRevision.billId, billId))
     .orderBy(desc(boqRevision.revisionNo))
     .limit(1);
-  if (revision === undefined) throw new Error(`Bill ${billId} has no revision.`);
+  // A company given a bill before it was sent sees no revision, and so no bill.
+  if (revision === undefined) return undefined;
   return { bill, revision };
+}
+
+/** The approval of the latest revision that was sent, if one was. */
+export async function lastInstanceOf(
+  tx: TenantTransaction,
+  billId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: boqRevision.workflowInstanceId })
+    .from(boqRevision)
+    .where(and(eq(boqRevision.billId, billId), isNotNull(boqRevision.workflowInstanceId)))
+    .orderBy(desc(boqRevision.revisionNo))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+export async function insertRevision(
+  tx: TenantTransaction,
+  revision: typeof boqRevision.$inferInsert,
+): Promise<void> {
+  await tx.insert(boqRevision).values(revision);
 }
 
 export function listBills(

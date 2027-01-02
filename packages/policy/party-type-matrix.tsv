@@ -8,9 +8,12 @@ attendance_headcount:view	x	x	-	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 attendance_review:decide	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 attendance_review:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ball_in_court:read	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
+boq:approve	x	-	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 boq:create	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 boq:edit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 boq:edit_price	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:review	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+boq:submit	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 boq:view	x	x	x	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 boq:view_price	x	-	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 client_decision:approve	x	x	-	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.

@@ -5,6 +5,7 @@ import {
   BOQ_ITEMS_MAX,
   BOQ_LIST_MAX,
   type BoqBillDetail,
+  type BoqComparison,
   type BoqBillList,
   type BoqItem,
   type BoqItemInput,
@@ -25,10 +26,14 @@ import {
   boqItemNoTaken,
   boqKindMismatch,
   boqNotFound,
+  boqForbidden,
+  boqRevisionNotDraft,
 } from './boq.errors.js';
-import { amountFits } from './boq.import.js';
+import { amountFits, sameQuantity } from './boq.import.js';
 import * as repository from './boq.repository.js';
-import { actionsOf, itemView, summaryOf } from './boq.views.js';
+import { actionsOf, itemView, PRICEABLE, summaryOf } from './boq.views.js';
+import type { LastBoqReturn, OpenBoqStep } from './review/boq-open-step.js';
+import { compareItems } from './review/boq-compare.js';
 import {
   boqBill,
   boqItem,
@@ -41,6 +46,8 @@ export interface BoqDependencies {
   readonly access: Pick<BoqAccess, 'require' | 'may'>;
   readonly grants: RecordGrantService;
   readonly audit: BoqAudit;
+  readonly openStep: OpenBoqStep;
+  readonly lastReturn: LastBoqReturn;
 }
 
 export class BoqService {
@@ -79,8 +86,56 @@ export class BoqService {
     return {
       ...summaryOf(found, items),
       sections: sections.map(({ id, parentId, code, title }) => ({ id, parentId, code, title })),
-      actions: actionsOf(this.deps.access, caller),
+      actions: actionsOf(this.deps.access, caller, found),
+      openStep: await this.openStepOf(tx, caller, found),
+      returned: await this.returnOf(tx, caller, found),
     };
+  }
+
+  /**
+   * The company of the bill and the author read the reason. Anybody else reads it only if they may
+   * read prices, so that the consultant never reads what an employer wrote.
+   */
+  private async returnOf(
+    tx: TenantTransaction,
+    caller: BoqCaller,
+    { bill, revision }: repository.BillWithRevision,
+  ): Promise<BoqBillDetail['returned']> {
+    // Once it is sent again the reason is history.
+    if (revision.status !== 'returned' && revision.status !== 'draft') return null;
+    const instanceId = await repository.lastInstanceOf(tx, bill.id);
+    const back = instanceId === null ? null : await this.deps.lastReturn(tx, instanceId);
+    if (back === null) return null;
+    const { orgId } = caller.principal;
+    const reads =
+      orgId === bill.ownerOrgId ||
+      orgId === back.organisationId ||
+      this.deps.access.may(caller, 'boq:view_price');
+    return { outcome: back.outcome, by: back.by, reason: reads ? back.reason : null };
+  }
+
+  private async openStepOf(
+    tx: TenantTransaction,
+    caller: BoqCaller,
+    { revision }: repository.BillWithRevision,
+  ): Promise<BoqBillDetail['openStep']> {
+    const instanceId = revision.status === 'submitted' ? revision.workflowInstanceId : null;
+    return instanceId === null ? null : this.deps.openStep(tx, instanceId, caller.principal);
+  }
+
+  /** The last two revisions that row security gives the caller. */
+  async compare(tx: TenantTransaction, caller: BoqCaller, billId: string): Promise<BoqComparison> {
+    const { revision } = await this.read(tx, caller, billId, 'boq:view');
+    const [previous] = (await repository.revisionsOf(tx, [billId]))
+      .filter((one) => one.revisionNo < revision.revisionNo)
+      .slice(-1);
+    const to = revision.revisionNo;
+    if (previous === undefined) return { fromRevisionNo: null, toRevisionNo: to, changes: [] };
+    const changes = compareItems(
+      await repository.allItems(tx, previous.id),
+      await repository.allItems(tx, revision.id),
+    );
+    return { fromRevisionNo: previous.revisionNo, toRevisionNo: to, changes };
   }
 
   async create(
@@ -179,6 +234,9 @@ export class BoqService {
         .select({ rateMinor: boqItemPrice.rateMinor })
         .from(boqItemPrice)
         .where(eq(boqItemPrice.itemId, itemId));
+      if (price !== undefined && !sameQuantity(stored.quantity, input.quantity)) {
+        this.requirePriceSight(caller);
+      }
       if (!amountFits(input.quantity, price?.rateMinor ?? null)) throw boqAmountTooLarge();
     }
     await tx.update(boqItem).set(input).where(eq(boqItem.id, itemId));
@@ -207,13 +265,29 @@ export class BoqService {
     tx: TenantTransaction,
     caller: BoqCaller,
     billId: string,
-    permission: 'boq:view' | 'boq:edit' | 'boq:view_price' | 'boq:edit_price',
+    permission: 'boq:view' | 'boq:edit' | 'boq:view_price' | 'boq:edit_price' | 'boq:submit',
     options?: { readonly lock: boolean },
   ): Promise<repository.BillWithRevision> {
     const found = await repository.findBill(tx, billId, options);
     if (found?.bill.projectId !== caller.projectId) throw boqNotFound();
     await this.deps.access.require(tx, caller, permission);
+    // A grant lets another company read a bill, never write it.
+    const writes = permission === 'boq:edit' || permission === 'boq:submit';
+    if (writes && found.bill.ownerOrgId !== caller.principal.orgId) throw boqForbidden();
+    if (permission === 'boq:edit' && found.revision.status !== 'draft') throw boqRevisionNotDraft();
+    // A working price may change while its revision is reviewed, and not after (design section 3).
+    if (permission === 'boq:edit_price' && !PRICEABLE.includes(found.revision.status)) {
+      throw boqRevisionNotDraft();
+    }
     return found;
+  }
+
+  /**
+   * The quantity of a priced line moves its amount, and a refusal of too large an amount would tell
+   * the rate: only who may see prices changes it. Asked before the amount is looked at.
+   */
+  requirePriceSight(caller: BoqCaller): void {
+    if (!this.deps.access.may(caller, 'boq:view_price')) throw boqForbidden();
   }
 
   private async checkItem(

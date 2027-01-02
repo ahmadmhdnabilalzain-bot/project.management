@@ -26,9 +26,11 @@ import {
 import { amountFaults, amountFits, kindFaults, rateFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import type { BoqService } from './boq.service.js';
+import { boqAgreedPrice } from './persistence/review-schema.js';
 import { boqItemPrice } from './persistence/schema.js';
 
 type StoredPrice = typeof boqItemPrice.$inferSelect;
+type PriceRow = Pick<StoredPrice, 'itemId' | 'rateMinor' | 'lumpSumMinor' | 'rowVersion'>;
 interface Amounts {
   readonly rateMinor: bigint | null;
   readonly lumpSumMinor: bigint | null;
@@ -53,32 +55,55 @@ function amountOf(item: repository.StoredItem, price: Amounts): bigint {
 
 const wireNumber = (value: bigint | null) => (value === null ? null : Number(value));
 
-const priceView = (item: repository.StoredItem, stored: StoredPrice): BoqItemPrice => ({
+const columnsOf = (item: repository.StoredItem, price: Amounts) => ({
+  rateMinor: wireNumber(price.rateMinor),
+  lumpSumMinor: wireNumber(price.lumpSumMinor),
+  amountMinor: Number(amountOf(item, price)),
+});
+
+const priceView = (
+  item: repository.StoredItem,
+  stored: PriceRow,
+  agreed?: Amounts,
+): BoqItemPrice => ({
   itemId: item.id,
   currency: BOQ_CURRENCY,
-  rateMinor: wireNumber(stored.rateMinor),
-  lumpSumMinor: wireNumber(stored.lumpSumMinor),
-  amountMinor: Number(amountOf(item, stored)),
+  ...columnsOf(item, stored),
   rowVersion: stored.rowVersion,
+  agreed: agreed === undefined ? null : columnsOf(item, agreed),
 });
 
 export class BoqPriceService {
   constructor(private readonly deps: BoqPriceDependencies) {}
 
   async list(tx: TenantTransaction, caller: BoqCaller, billId: string): Promise<BoqPriceList> {
-    const { revision } = await this.deps.bills.read(tx, caller, billId, 'boq:view_price');
+    const { bill, revision } = await this.deps.bills.read(tx, caller, billId, 'boq:view_price');
     const items = new Map(
       (await repository.allItems(tx, revision.id)).map((item) => [item.id, item]),
     );
-    const stored = await this.pricesOfBill(tx, billId);
+    // The working prices are the owner's alone; the employer reads what was agreed with each send.
+    const isOwner = bill.ownerOrgId === caller.principal.orgId;
+    const frozen = await this.agreedPrices(tx, revision.id);
+    const stored = isOwner ? await this.pricesOfBill(tx, billId) : frozen;
+    // The owner reads what it sent beside what it works on now.
+    const agreed = new Map(isOwner ? frozen.map((price) => [price.itemId, price]) : []);
     let total = 0n;
+    let agreedTotal = 0n;
     const prices = stored.flatMap((price) => {
       const item = items.get(price.itemId);
       if (item === undefined) return [];
       total += amountOf(item, price);
-      return [priceView(item, price)];
+      const sent = agreed.get(item.id);
+      if (sent !== undefined) agreedTotal += amountOf(item, sent);
+      return [priceView(item, price, sent)];
     });
-    return { prices, totalMinor: total.toString(), currency: BOQ_CURRENCY };
+    return {
+      prices,
+      totalMinor: total.toString(),
+      currency: BOQ_CURRENCY,
+      basis: isOwner ? 'working' : 'agreed',
+      agreedTotalMinor: agreed.size === 0 ? null : agreedTotal.toString(),
+    };
   }
 
   async put(
@@ -105,7 +130,8 @@ export class BoqPriceService {
     const price = written[0];
     if (price === undefined) throw new Error(`Price of item ${itemId} cannot be read back.`);
     await noteBill(this.deps.audit, tx, caller, 'boq.price_set', billId, { itemId });
-    return priceView(item, price);
+    const sent = (await this.agreedPrices(tx, revision.id)).find((row) => row.itemId === itemId);
+    return priceView(item, price, sent);
   }
 
   /** All or nothing: a rate on a sum, or a sum on a measured item, refuses the file. */
@@ -147,6 +173,15 @@ export class BoqPriceService {
     const result = { priced: matched.length, unmatched: rates.length - matched.length };
     await noteBill(this.deps.audit, tx, caller, 'boq.prices_imported', billId, result);
     return result;
+  }
+
+  private async agreedPrices(tx: TenantTransaction, revisionId: string): Promise<PriceRow[]> {
+    const rows = await tx
+      .select()
+      .from(boqAgreedPrice)
+      .where(eq(boqAgreedPrice.revisionId, revisionId));
+    // A frozen price is never changed, so it has one version.
+    return rows.map((row) => ({ ...row, rowVersion: 1 }));
   }
 
   private pricesOfBill(tx: TenantTransaction, billId: string): Promise<StoredPrice[]> {

@@ -3,7 +3,8 @@
  * sessions: each test fails when its guard is taken away.
  */
 import type { BoqPriceList } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BoqAccess } from '../src/modules/boq/boq.access.js';
 import {
   BILLS,
   type BoqApp,
@@ -37,10 +38,65 @@ async function pricedBill(rateMinor = RATE) {
 const ratesOf = async (billId: string) =>
   (await boq.pricesOf(boq.who.commercial, billId)).prices.map((one) => one.rateMinor);
 
+// No role holds `boq:edit` without `boq:view_price` today (the policy's own test), so the person
+// is made by taking that one permission away.
+describe('who may change a bill and may not see its prices', () => {
+  const blind = () => {
+    const may = Reflect.get<BoqAccess, 'may'>(BoqAccess.prototype, 'may');
+    return vi.spyOn(BoqAccess.prototype, 'may').mockImplementation(function (
+      this: BoqAccess,
+      caller,
+      permission,
+    ) {
+      return permission !== 'boq:view_price' && may.call(this, caller, permission);
+    });
+  };
+
+  it('moves no quantity of a priced line, and learns nothing of the rate by trying', async () => {
+    const { bill, item } = await pricedBill();
+    const url = `${bill}/items/${item.id}`;
+    const put = (quantity: string, descriptionEn = 'Blinding concrete') =>
+      boq.call(boq.who.commercial, 'PUT', url, {
+        body: { ...ITEM_INPUT, quantity, descriptionEn },
+        version: item.rowVersion,
+      });
+    const spy = blind();
+    try {
+      // A quantity that would pass and one past the largest amount answer the same.
+      expect([(await put('13')).statusCode, (await put('999999999999')).statusCode]).toEqual([
+        403, 403,
+      ]);
+      const load = (quantity: string) =>
+        boq.call(boq.who.commercial, 'POST', `${bill}/import`, {
+          body: file(HEAD, `A1,Blinding concrete,m³,${quantity},,`),
+        });
+      expect((await load('13')).statusCode).toBe(403);
+      expect((await load('12.5000')).statusCode).toBeLessThan(300);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('still changes the words of a priced line', async () => {
+    const { bill, item } = await pricedBill();
+    const spy = blind();
+    try {
+      const changed = await boq.call(boq.who.commercial, 'PUT', `${bill}/items/${item.id}`, {
+        body: { ...ITEM_INPUT, descriptionEn: 'Blinding, 50 thick' },
+        version: item.rowVersion,
+      });
+      expect(changed.statusCode, changed.body).toBe(200);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('another company that holds a grant on the bill', () => {
   it('reads no price of it and writes none', async () => {
     const { id, bill, item, price } = await pricedBill();
     const rival = boq.who.rival;
+    const added = await boq.addItem(boq.who.commercial, id, { ...ITEM_INPUT, itemNo: 'A2' });
     await boq.run(
       `insert into record_party_grant
          (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
@@ -48,19 +104,27 @@ describe('another company that holds a grant on the bill', () => {
          from record_party_grant where record_id = $1`,
       [id, rival.organisationId],
     );
+    // A draft is its owner's alone, so the revision is marked as sent, past the rules of sending.
+    await boq.run(`begin; set local session_replication_role = replica;
+      update boq_revision set status = 'submitted', private_to_org_id = null
+       where bill_id = '${id}'; commit`);
     await boq.ok(rival, 'GET', bill);
 
     const read = await boq.call(rival, 'GET', `${bill}/prices`);
     expect(read.json<BoqPriceList>()).toMatchObject({ prices: [], totalMinor: '0' });
     const body = { currency: 'AED', rateMinor: 1 };
     expect((await boq.call(rival, 'PUT', price, { body })).statusCode).toBe(403);
-    const added = await boq.addItem(boq.who.commercial, id, { ...ITEM_INPUT, itemNo: 'A2' });
     const other = price.replace(item.id, added.id);
     expect((await boq.call(rival, 'PUT', other, { body })).statusCode).toBe(403);
     const imported = await boq.call(rival, 'POST', `${bill}/prices/import`, {
       body: file(HEAD, 'A2,x,m³,1,1,'),
     });
     expect(imported.statusCode).toBe(403);
+    // Nor does it change or send the bill: its role would, on a bill of its own.
+    const another = await boq.call(rival, 'POST', `${bill}/items`, { body: ITEM_INPUT });
+    expect(another.statusCode).toBe(403);
+    expect((await boq.call(rival, 'POST', `${bill}/submissions`)).statusCode).toBe(403);
+    expect((await boq.call(rival, 'POST', `${bill}/revisions`)).statusCode).toBe(403);
     expect(await ratesOf(id)).toEqual([RATE]);
   });
 });

@@ -70,4 +70,5 @@ export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
   'wir',
   'ncr',
   'authority_requirement',
+  'boq_bill',
 ];

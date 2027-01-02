@@ -7,6 +7,7 @@ import { moneyFreeText } from '../money-guard/index.js';
 import { typedLine } from '../typed-line.js';
 import {
   BOQ_ACTIONS,
+  BOQ_OUTCOMES,
   BOQ_CURRENCY,
   BOQ_DESCRIPTION_MAX,
   BOQ_FILE_MAX_BYTES,
@@ -70,6 +71,23 @@ export type BoqSection = z.infer<typeof boqSectionSchema>;
 export const boqBillDetailSchema = boqBillSummarySchema.extend({
   sections: z.array(boqSectionSchema),
   actions: z.array(z.enum(BOQ_ACTIONS)),
+  /** Why the last review came back, until the bill is sent again. */
+  returned: z
+    .strictObject({
+      outcome: z.enum(BOQ_OUTCOMES),
+      by: z.enum(['consultant', 'employer']),
+      /** Null for a reader who may not have it: an employer's reason may speak of prices. */
+      reason: z.string().nullable(),
+    })
+    .nullable(),
+  /** The approval step the caller may decide now, with the outcomes it takes. */
+  openStep: z
+    .strictObject({
+      stepId: z.uuid(),
+      rowVersion: z.int().min(1),
+      outcomes: z.array(z.enum(BOQ_OUTCOMES)),
+    })
+    .nullable(),
 });
 export type BoqBillDetail = z.infer<typeof boqBillDetailSchema>;
 
@@ -146,14 +164,44 @@ export const boqItemPriceSchema = z.strictObject({
   amountMinor: minor,
   /** For `If-Match` on the next change of this price. */
   rowVersion: z.int().min(1),
+  /** The price frozen when this revision was sent, beside the company's own working price. */
+  agreed: z
+    .strictObject({
+      rateMinor: minor.nullable(),
+      lumpSumMinor: minor.nullable(),
+      amountMinor: minor,
+    })
+    .nullable(),
 });
 export type BoqItemPrice = z.infer<typeof boqItemPriceSchema>;
+
+export const boqComparisonSchema = z.strictObject({
+  /** Null when the caller reads one revision only: there is nothing to compare with. */
+  fromRevisionNo: z.int().min(1).nullable(),
+  toRevisionNo: z.int().min(1),
+  changes: z.array(
+    z.strictObject({
+      change: z.enum(['added', 'changed', 'removed']),
+      before: boqItemSchema.nullable(),
+      after: boqItemSchema.nullable(),
+    }),
+  ),
+});
+export type BoqComparison = z.infer<typeof boqComparisonSchema>;
+export type BoqItemChange = BoqComparison['changes'][number];
 
 export const boqPriceListSchema = z.strictObject({
   prices: z.array(boqItemPriceSchema),
   /** Of the whole revision. A string: a total of many items may pass a safe integer. */
   totalMinor: z.string(),
   currency: z.literal(BOQ_CURRENCY),
+  /**
+   * What the prices and the total above are: the working prices of the company that owns the bill,
+   * or, for another company, the prices as sent.
+   */
+  basis: z.enum(['working', 'agreed']),
+  /** Of the prices as sent, beside the working ones. Null until this revision was sent. */
+  agreedTotalMinor: z.string().nullable(),
 });
 export type BoqPriceList = z.infer<typeof boqPriceListSchema>;
 

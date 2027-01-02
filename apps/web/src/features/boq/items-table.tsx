@@ -1,4 +1,4 @@
-import { BOQ_CURRENCY, type BoqItem, type BoqItemPrice } from '@pm/contracts';
+import { BOQ_CURRENCY, type BoqItem, type BoqItemPrice, type BoqPriceList } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTable, type DataTableColumn } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -9,11 +9,13 @@ export interface ItemsTableProps {
   readonly items: readonly BoqItem[];
   /** By item id. `undefined` when the caller may not read prices: no price column is drawn. */
   readonly prices: ReadonlyMap<string, BoqItemPrice> | undefined;
+  /** What the prices are, and whether the prices as sent stand beside them. */
+  readonly priced: Pick<BoqPriceList, 'basis' | 'agreedTotalMinor'> | undefined;
   readonly onEdit: ((item: BoqItem) => void) | undefined;
   readonly onPrice: ((item: BoqItem) => void) | undefined;
 }
 
-export function ItemsTable({ caption, items, prices, onEdit, onPrice }: ItemsTableProps) {
+export function ItemsTable({ caption, items, prices, priced, onEdit, onPrice }: ItemsTableProps) {
   const { t, i18n } = useTranslation('boq');
   const { locale } = useFormatters();
   const isArabic = i18n.language.startsWith('ar');
@@ -47,20 +49,38 @@ export function ItemsTable({ caption, items, prices, onEdit, onPrice }: ItemsTab
     },
   ];
   if (prices) {
+    const isAsSent = priced?.basis === 'agreed';
     columns.push(
       {
         key: 'rate',
-        header: t('price.column'),
+        header: t(isAsSent ? 'price.sentColumn' : 'price.column'),
         align: 'end',
         cell: (item) => money(prices.get(item.id)?.rateMinor ?? prices.get(item.id)?.lumpSumMinor),
       },
       {
         key: 'amount',
-        header: t('price.amount'),
+        header: t(isAsSent ? 'price.sentAmount' : 'price.amount'),
         align: 'end',
         cell: (item) => money(prices.get(item.id)?.amountMinor),
       },
     );
+    if (priced?.basis === 'working' && priced.agreedTotalMinor !== null) {
+      const sent = (item: BoqItem) => prices.get(item.id)?.agreed;
+      columns.push(
+        {
+          key: 'sentRate',
+          header: t('price.sentColumn'),
+          align: 'end',
+          cell: (item) => money(sent(item)?.rateMinor ?? sent(item)?.lumpSumMinor),
+        },
+        {
+          key: 'sentAmount',
+          header: t('price.sentAmount'),
+          align: 'end',
+          cell: (item) => money(sent(item)?.amountMinor),
+        },
+      );
+    }
   }
   if (onEdit || onPrice) {
     columns.push({

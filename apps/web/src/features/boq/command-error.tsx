@@ -24,6 +24,16 @@ const REFUSALS = {
   BOQ_AMOUNT_TOO_LARGE: 'command.amountTooLarge',
   BOQ_CONTRACT_INVALID: 'command.contractInvalid',
   BOQ_IMPORT_REFUSED: 'command.importRefused',
+  BOQ_REVISION_NOT_DRAFT: 'command.overtaken',
+  BOQ_REVISION_NOT_RETURNED: 'command.overtaken',
+  BOQ_REVISION_NOT_SUBMITTED: 'command.overtaken',
+  BOQ_COMMENT_TURN: 'command.overtaken',
+  BOQ_EMPTY: 'command.empty',
+  BOQ_NO_REVIEW: 'command.noReview',
+  BOQ_NO_REVIEWER: 'command.noReviewer',
+  BOQ_COMMENTS_OPEN: 'command.commentsOpen',
+  BOQ_ANSWER_HAS_AMOUNT: 'command.answerHasAmount',
+  MONEY_IN_TEXT: 'command.answerHasAmount',
 } as const;
 
 const isKnown = (code: string): code is keyof typeof REFUSALS => code in REFUSALS;

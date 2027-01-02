@@ -6,7 +6,11 @@
 import {
   type BoqItemInput,
   createBoqBillRoute,
+  createBoqCommentRoute,
+  type RaiseBoqComment,
   createBoqItemRoute,
+  createBoqRevisionRoute,
+  submitBoqBillRoute,
   type CreateBoqBill,
 } from '@pm/contracts';
 import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
@@ -44,6 +48,11 @@ export interface BoqCommandResult {
 
 const HTTP_CREATED = 201;
 
+const BILL_STEPS = {
+  submit: { template: submitBoqBillRoute.path, permission: 'boq:submit' },
+  revise: { template: createBoqRevisionRoute.path, permission: 'boq:edit' },
+} as const;
+
 export class BoqCommands {
   constructor(
     private readonly bills: BoqService,
@@ -79,6 +88,49 @@ export class BoqCommands {
       const item = await this.bills.addItem(tx, command.caller, billId, body);
       const location = `${billPath(command.caller.projectId, billId)}/items/${item.id}`;
       return { body: item, location, rowVersion: item.rowVersion };
+    });
+  }
+
+  /** Send the draft, or open the next revision. The answer is the bill as it then is. */
+  async onBill(
+    command: BoqCommand,
+    billId: string,
+    step: 'submit' | 'revise',
+    work: (tx: TenantTransaction) => Promise<void>,
+  ): Promise<BoqCommandResult> {
+    // The bill is looked for before the key, as for an item.
+    await this.database.withScope(command.scope, (tx) =>
+      this.bills.read(tx, command.caller, billId, 'boq:view'),
+    );
+    const { template, permission } = BILL_STEPS[step];
+    if (!this.access.may(command.caller, permission)) throw boqForbidden();
+    const route = { template, params: { billId }, body: {} };
+    return this.run(command, route, async (tx) => {
+      await work(tx);
+      const bill = await this.bills.get(tx, command.caller, billId);
+      return { body: bill, location: billPath(command.caller.projectId, billId) };
+    });
+  }
+
+  /** A comment on the revision under review, at most once per key. */
+  async raiseComment(
+    command: BoqCommand,
+    billId: string,
+    body: RaiseBoqComment,
+    work: (tx: TenantTransaction) => Promise<{ id: string; rowVersion: number }>,
+  ): Promise<BoqCommandResult> {
+    await this.database.withScope(command.scope, (tx) =>
+      this.bills.read(tx, command.caller, billId, 'boq:view'),
+    );
+    const mayRaise = (['boq:review', 'boq:approve'] as const).some((permission) =>
+      this.access.may(command.caller, permission),
+    );
+    if (!mayRaise) throw boqForbidden();
+    const route = { template: createBoqCommentRoute.path, params: { billId }, body };
+    return this.run(command, route, async (tx) => {
+      const comment = await work(tx);
+      const location = `${billPath(command.caller.projectId, billId)}/comments/${comment.id}`;
+      return { body: comment, location, rowVersion: comment.rowVersion };
     });
   }
 

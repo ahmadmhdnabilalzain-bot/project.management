@@ -18,6 +18,8 @@ import { startWorkflowPostgres } from './workflow-postgres.js';
 const TENANT = randomUUID();
 const PROJECT = randomUUID();
 export const BILLS = `/api/v1/projects/${PROJECT}/boq-bills`;
+const decisionsUrl = (stepId: string) =>
+  `/api/v1/projects/${PROJECT}/workflow/steps/${stepId}/decisions`;
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 export interface Sent {
@@ -33,6 +35,7 @@ export type BoqSeat =
   | 'foreman'
   | 'rival'
   | 'finance'
+  | 'director'
   | 'representative'
   | 'pmc'
   | 'consultant';
@@ -103,7 +106,46 @@ export async function startBoqApp() {
     await fixture.stop();
   };
 
-  return { who, run, call, ok, newBill, addItem, itemsOf, pricesOf, logLines, stop };
+  /** The main contract of the client and Ironbark, with the consultant as the engineer. */
+  async function mainContract(): Promise<string> {
+    const id = randomUUID();
+    const context = [TENANT, PROJECT, who.finance.participantId];
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query('begin');
+      // A contract is created in the name of a participant, which a trigger reads.
+      await client.query(
+        `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+                set_config('app.participant_id', $3, true)`,
+        context,
+      );
+      await client.query(
+        `insert into contract
+           (id, tenant_id, project_id, kind, reference, created_by_participant_id)
+         values ($1, $2, $3, 'main', 'MAIN-1', $4)`,
+        [id, ...context],
+      );
+      const parties = [
+        [who.finance, 'employer'],
+        [who.commercial, 'contractor'],
+        [who.consultant, 'engineer'],
+      ] as const;
+      for (const [person, role] of parties) {
+        await client.query(
+          `insert into contract_party (tenant_id, project_id, contract_id, participant_id, role)
+           values ($1, $2, $3, $4, $5)`,
+          [TENANT, PROJECT, id, person.participantId, role],
+        );
+      }
+      await client.query('commit');
+    } finally {
+      client.release();
+    }
+    return id;
+  }
+
+  const api = { who, run, call, ok, newBill, addItem, itemsOf, pricesOf, logLines, stop };
+  return { ...api, mainContract, decisionsUrl };
 }
 
 export type BoqApp = Awaited<ReturnType<typeof startBoqApp>>;
@@ -155,6 +197,7 @@ async function seatEveryParty(run: Run): Promise<Record<BoqSeat, Person>> {
   return {
     commercial,
     finance,
+    director: await colleague(finance, 'project_director'),
     surveyor: await colleague(commercial, 'quantity_surveyor'),
     manager: await colleague(commercial, 'project_manager'),
     foreman: await colleague(commercial, 'foreman'),

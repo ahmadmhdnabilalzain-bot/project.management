@@ -89,12 +89,15 @@ const WITH_SCOPE_CALLERS = [
   'modules/chat/chat.describe.ts',
   // Who is told of a message is read as its sender: user and seat from the signed event.
   'modules/chat/chat.notifications.ts',
+  // The content port of bills for notifications: scoped to the reader's own seat.
+  'modules/boq/boq.describe.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
   'modules/boq/demo-seed.ts',
+  'modules/boq/review/boq-comment.controller.ts',
   'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.

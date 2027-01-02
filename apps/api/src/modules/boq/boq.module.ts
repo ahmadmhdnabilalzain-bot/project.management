@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -14,11 +14,22 @@ import { BoqPriceService } from './boq-price.service.js';
 import { BoqAccess } from './boq.access.js';
 import { BoqController } from './boq.controller.js';
 import { BoqService } from './boq.service.js';
+import { boqRegistration, buildBoqWorkflow } from './review/boq.registration.js';
+import { BoqCommentController } from './review/boq-comment.controller.js';
+import { BoqCommentService } from './review/boq-comment.service.js';
+import { lastBoqReturn, openBoqStep } from './review/boq-open-step.js';
+import { BoqRevisionService } from './review/boq-revision.service.js';
+import { BoqSubmitService } from './review/boq-submit.service.js';
+import {
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 
 /** The bill of quantities (`docs/design/bill-of-quantities.md`, slice BOQ-1). */
 @Module({
-  imports: [IdempotencyModule],
-  controllers: [BoqController],
+  imports: [IdempotencyModule, WorkflowModule],
+  controllers: [BoqController, BoqCommentController],
   providers: [
     {
       provide: BoqAccess,
@@ -30,9 +41,20 @@ import { BoqService } from './boq.service.js';
     },
     {
       provide: BoqService,
-      inject: [BoqAccess, RecordGrantService, AuditWriter],
-      useFactory: (access: BoqAccess, grants: RecordGrantService, audit: AuditWriter) =>
-        new BoqService({ access, grants, audit }),
+      inject: [BoqAccess, RecordGrantService, AuditWriter, WorkflowEngineService],
+      useFactory: (
+        access: BoqAccess,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        engine: WorkflowEngineService,
+      ) =>
+        new BoqService({
+          access,
+          grants,
+          audit,
+          openStep: openBoqStep(engine),
+          lastReturn: lastBoqReturn(engine),
+        }),
     },
     {
       provide: BoqCommands,
@@ -55,6 +77,37 @@ import { BoqService } from './boq.service.js';
       useFactory: (bills: BoqService, audit: AuditWriter) =>
         new BoqPriceService({ bills, audit, clock: systemClock }),
     },
+    {
+      provide: BoqSubmitService,
+      inject: [BoqService, WorkflowEngineService, RecordGrantService, AuditWriter],
+      useFactory: (
+        bills: BoqService,
+        engine: WorkflowEngineService,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+      ) => new BoqSubmitService({ bills, engine, grants, audit }),
+    },
+    {
+      provide: BoqCommentService,
+      inject: [BoqService, BoqAccess, AuditWriter],
+      useFactory: (bills: BoqService, access: BoqAccess, audit: AuditWriter) =>
+        new BoqCommentService({ bills, access, audit, clock: systemClock }),
+    },
+    {
+      provide: BoqRevisionService,
+      inject: [BoqService, BoqAccess, AuditWriter],
+      useFactory: (bills: BoqService, access: BoqAccess, audit: AuditWriter) =>
+        new BoqRevisionService(bills, access, audit),
+    },
   ],
 })
-export class BoqModule {}
+export class BoqModule implements OnModuleInit {
+  constructor(
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+  ) {}
+
+  onModuleInit(): void {
+    this.workflows.register(boqRegistration(buildBoqWorkflow(this.audit)));
+  }
+}

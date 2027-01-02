@@ -19,8 +19,8 @@ export interface PartyTypeNarrowing {
 export const PARTY_TYPE_EXCLUSIONS: Readonly<Record<string, readonly Permission[]>> = {
   // A PMC manages for the developer and employs nobody: it writes no contract (leader, P-CON-2).
   // Prices of a bill are for the employer and the contractor of the contract only (PARTIES 4.4).
-  pmc: ['contract:view_value', 'contract:create', 'contract:edit', 'boq:view_price'],
-  cost_consultant: ['contract:view_value', 'boq:view_price'],
+  pmc: ['contract:view_value', 'contract:create', 'contract:edit', 'boq:view_price', 'boq:approve'],
+  cost_consultant: ['contract:view_value', 'boq:view_price', 'boq:approve'],
 };
 
 /** Party types and their class (spec 01 3.7). A test keeps this equal to the spec table. */

@@ -92,6 +92,10 @@ export const readRates = (contentBase64: string): readonly BoqRate[] =>
 export const rateFits = (rate: BoqRate, kind: BoqItemKind): boolean =>
   'rateMinor' in rate === (kind === 'measured');
 
+/** Whether two quantities as written are the same number: "12" and "12.0000" are. */
+export const sameQuantity = (one: string, other: string): boolean =>
+  parseDecimal(one, QUANTITY_SCALE) === parseDecimal(other, QUANTITY_SCALE);
+
 /** Whether a quantity at a rate stays within the largest amount; a sum has no rate. */
 export function amountFits(quantity: string, rateMinor: bigint | null): boolean {
   if (rateMinor === null) return true;

@@ -61,10 +61,13 @@ const PRICES = {
       lumpSumMinor: null,
       amountMinor: 4_831_750,
       rowVersion: 1,
+      agreed: { rateMinor: 40_000, lumpSumMinor: null, amountMinor: 5_020_000 },
     },
   ],
   totalMinor: '4831750',
   currency: 'AED',
+  basis: 'working',
+  agreedTotalMinor: '5020000',
 };
 
 async function serve(page: Page) {
@@ -98,11 +101,18 @@ async function serve(page: Page) {
         return route.fulfill({ json: { items: ITEMS, nextAfter: null } });
       }
       if (path.endsWith('/prices')) return route.fulfill({ json: PRICES });
+      if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [] } });
       return route.fulfill({
         json: {
           ...SUMMARY,
           sections: [{ id: SECTION, parentId: null, code: 'A', title: 'Concrete works' }],
           actions: ['edit', 'import', 'view_price', 'edit_price'],
+          openStep: null,
+          returned: {
+            outcome: 'revise_and_resubmit',
+            by: 'consultant',
+            reason: 'Check the quantities of the footings.',
+          },
         },
       });
     },
@@ -120,6 +130,7 @@ const WORDS = {
     send: 'Load',
     row: 'Row 253: Quantity',
     price: 'Price of item A.2',
+    asSent: 'Total as sent',
   },
   ar: {
     description: 'خرسانة نظافة',
@@ -127,6 +138,7 @@ const WORDS = {
     send: 'تحميل',
     row: 'الصف 253: الكمية',
     price: 'سعر البند A.2',
+    asSent: 'الإجمالي كما أُرسل',
   },
 } as const;
 
@@ -154,6 +166,8 @@ for (const language of ['en', 'ar'] as const) {
       await expect(page.getByText('48,317.50').first()).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
       expect(await outsideTheViewport(page)).toEqual([]);
+      await expect(page.getByText('Check the quantities of the footings.')).toBeVisible();
+      await expect(page.getByText(words.asSent).first()).toBeVisible();
       await shot(page, `boq-bill-${language}-${size}`);
 
       await page.getByRole('button', { name: words.price }).click();

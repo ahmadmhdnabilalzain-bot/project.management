@@ -2,12 +2,40 @@
 export const BOQ_ITEM_KINDS = ['measured', 'lump_sum', 'provisional'] as const;
 export type BoqItemKind = (typeof BOQ_ITEM_KINDS)[number];
 
-/** Release 1 of the bill has drafts only; review brings the other states. */
-export const BOQ_REVISION_STATUSES = ['draft'] as const;
+/** Only a draft changes. A bill has at most one draft. */
+export const BOQ_REVISION_STATUSES = [
+  'draft',
+  'submitted',
+  'returned',
+  'approved',
+  'superseded',
+] as const;
 export type BoqRevisionStatus = (typeof BOQ_REVISION_STATUSES)[number];
 
+/** What a reviewer may decide on a bill; the employer takes the first and third. */
+export const BOQ_OUTCOMES = [
+  'approved',
+  'approved_with_comments',
+  'revise_and_resubmit',
+  'rejected',
+] as const;
+export type BoqOutcome = (typeof BOQ_OUTCOMES)[number];
+
+/** A comment waits for its answer, then for the reviewer; sent back, it is open again. */
+export const BOQ_COMMENT_STATUSES = ['open', 'answered', 'closed'] as const;
+export type BoqCommentStatus = (typeof BOQ_COMMENT_STATUSES)[number];
+export const BOQ_COMMENT_MAX = 2000;
+
 /** What the caller may do to a bill now. The screens show these and nothing else. */
-export const BOQ_ACTIONS = ['edit', 'import', 'view_price', 'edit_price'] as const;
+export const BOQ_ACTIONS = [
+  'edit',
+  'import',
+  'view_price',
+  'edit_price',
+  'submit',
+  'revise',
+  'comment',
+] as const;
 export type BoqAction = (typeof BOQ_ACTIONS)[number];
 
 /** Release 2 accepts one currency (glossary C-33). */

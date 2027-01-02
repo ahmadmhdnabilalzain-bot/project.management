@@ -34,9 +34,37 @@ const ACTION_PERMISSIONS = {
   import: 'boq:edit',
   view_price: 'boq:view_price',
   edit_price: 'boq:edit_price',
+  submit: 'boq:submit',
+  revise: 'boq:edit',
+  comment: 'boq:view',
 } as const satisfies Record<BoqAction, string>;
 
-export const actionsOf = (access: Pick<BoqAccess, 'may'>, caller: BoqCaller): BoqAction[] =>
-  (Object.keys(ACTION_PERMISSIONS) as BoqAction[]).filter((action) =>
-    access.may(caller, ACTION_PERMISSIONS[action]),
-  );
+/** The states in which the working prices of a revision still change. */
+export const PRICEABLE: readonly string[] = ['draft', 'submitted'];
+
+/** Which actions the bill's state leaves open. */
+const OPEN_IN: Partial<Record<BoqAction, readonly string[]>> = {
+  edit: ['draft'],
+  import: ['draft'],
+  edit_price: PRICEABLE,
+  submit: ['draft'],
+  revise: ['returned'],
+  comment: ['submitted'],
+};
+
+export const actionsOf = (
+  access: Pick<BoqAccess, 'may'>,
+  caller: BoqCaller,
+  { bill, revision }: BillWithRevision,
+): BoqAction[] =>
+  (Object.keys(ACTION_PERMISSIONS) as BoqAction[]).filter((action) => {
+    const isOwner = bill.ownerOrgId === caller.principal.orgId;
+    const state = OPEN_IN[action];
+    // Another company reads and, if it reviews, comments; it changes nothing of the bill.
+    const isOthers = action === 'view_price' || action === 'comment';
+    if (!isOwner && !isOthers) return false;
+    const reviews = access.may(caller, 'boq:review') || access.may(caller, 'boq:approve');
+    if (action === 'comment' && (isOwner || !reviews)) return false;
+    if (state !== undefined && !state.includes(revision.status)) return false;
+    return access.may(caller, ACTION_PERMISSIONS[action]);
+  });
