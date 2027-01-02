@@ -62,6 +62,7 @@ drawing:manage_register	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:publish	.	.	.	x	x	-	-	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:submit	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 drawing:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	.	.	.	.	-	.
+drawing_note:create	x	x	-	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 dsr:approve	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 dsr:create	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 dsr:edit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.

@@ -2,7 +2,7 @@ import {
   createPinRoute,
   listBlockersRoute,
   listSheetPinsRoute,
-  pinPageSchema,
+  sheetPinPageSchema,
   placePinRoute,
   removePinRoute,
   type BlockerResponse,
@@ -35,6 +35,8 @@ interface Sheet {
 export interface SheetPins {
   readonly pins: readonly Pin[];
   readonly isCut: boolean;
+  /** The server's word: the caller's role lets it pin on this drawing. */
+  readonly mayAdd: boolean;
 }
 
 /** Reads a list to its end, or stops at the most pages a screen can use. */
@@ -62,6 +64,7 @@ export function useSheetPins(sheet: Sheet, includeClosed: boolean) {
     queryKey: [...pinsKey(scope, projectId, drawingId), revisionId, includeClosed],
     enabled: revisionId !== undefined,
     queryFn: async ({ signal }): Promise<SheetPins> => {
+      let mayAdd = false;
       const { items, isCut } = await everyPage<Pin>(async (at) => {
         const { data, status } = await client.call(listSheetPinsRoute, {
           signal,
@@ -69,10 +72,11 @@ export function useSheetPins(sheet: Sheet, includeClosed: boolean) {
           query: { limit: String(PAGE), includeClosed: includeClosed ? 'true' : 'false', ...at },
         });
         if (status !== 200) throw unexpectedAnswer(listSheetPinsRoute.operationId, status);
-        const { data: rows, page } = pinPageSchema.parse(data);
-        return { items: rows, next: page.nextCursor };
+        const answer = sheetPinPageSchema.parse(data);
+        mayAdd = answer.mayAdd;
+        return { items: answer.data, next: answer.page.nextCursor };
       });
-      return { pins: items, isCut };
+      return { pins: items, isCut, mayAdd };
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };

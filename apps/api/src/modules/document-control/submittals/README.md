@@ -81,13 +81,17 @@ file change does meanwhile goes to review unseen. Then: the fields of the kind (
 VALIDATION_FAILED`, each one in `errors[]`; a shop drawing has exactly one primary file,
 `files.primary`), all files scanned clean and named, a sheet of the register that already names
 this revision carries its drawing number (`DRAWING_REFERENCE_MISMATCH`), every uploaded PDF has its
-canonical copy (`SUBMITTAL_COPY_NOT_READY`, `SUBMITTAL_COPY_REFUSED`), and a reviewer for
+canonical copy (`SUBMITTAL_COPY_NOT_READY`, `SUBMITTAL_COPY_REFUSED`), a DXF drawing a PDF made
+of it (`SUBMITTAL_DRAWING_NOT_CONVERTED`, also where no converter is installed), and a reviewer for
 every step (`SUBMITTAL_NO_REVIEWER`). In the same transaction: the number (first submit), the engine,
 the step rows and grants, audit.
 
 A `SUBMITTAL_COPY_NOT_READY` refusal asks for the copies: a file uploaded before copies were made
 gets its job then, and a job that stayed queued is sent again (at most once in five minutes, ten
 times per file).
+
+**The CAD file** of a DXF drawing goes to the company that uploaded it and to a consultant with a
+review step on the revision, suspended or not. The client and other contractors read the PDF.
 
 The consultant's step is due 14 calendar days after it opens. It reminds at 80% and is then marked
 overdue. Nothing is decided by a date.
