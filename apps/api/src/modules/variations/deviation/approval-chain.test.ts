@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {} from '../../platform/workflow/domain/definition.js';
+import { definitionSchema } from '../../platform/workflow/domain/definition.js';
 import type { WorkflowState } from '../../platform/workflow/domain/state.js';
 import { decide, start, type TestDepsOptions } from '../../platform/workflow/domain/testing.js';
 import { DEFAULT_DEVIATION_CHAIN, DEVIATION_STEPS } from './approval-chain.js';
 
-const CHAIN: WorkflowDefinition = { commercialFacts: [], ...DEFAULT_DEVIATION_CHAIN };
+const CHAIN = definitionSchema.parse(DEFAULT_DEVIATION_CHAIN);
 
 const OPENED: TestDepsOptions = {
   candidates: {
