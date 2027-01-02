@@ -37,7 +37,12 @@ export function FilesDialog({
     <Dialog isOpen onClose={onClose} title={t('files.title')}>
       <div className="grid gap-6">
         {download.error && (
-          <ErrorState title={t('files.downloadFailed')} error={download.error} headingLevel={3} />
+          <ErrorState
+            title={t('files.downloadFailed')}
+            description={t('files.downloadFailedBody')}
+            error={download.error}
+            headingLevel={3}
+          />
         )}
         {download.data !== undefined && download.data.alsoNotKept.length > 0 && (
           <p role="status" className="text-sm">
