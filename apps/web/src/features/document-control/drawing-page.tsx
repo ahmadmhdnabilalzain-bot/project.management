@@ -17,11 +17,15 @@ import { ConversionPanel } from './conversion-panel';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
+import { combineLayers } from './combine-layers';
+import { NotesCard } from './notes/notes-card';
+import { NotesProvider } from './notes/notes-provider';
+import { useNoteLayer } from './notes/use-note-layer';
 import { PinsCard } from './pins/pins-card';
 import { usePins } from './pins/use-pins';
 import { revisionState, revisionTone } from './revision-state';
 import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
-import { SheetPanel } from './sheet-panel';
+import { SheetPanel, type SheetPanelProps } from './sheet-panel';
 import { Statement } from './sheet-statement';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
@@ -174,51 +178,67 @@ function Drawing({
       />
       {/* The PDF beside what is said of it, so the two are compared in one look. On a narrow
           screen what is said comes first: it is not to be missed below the sheet. */}
-      <div
-        className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start ${conversion ? 'lg:grid-rows-[auto_1fr]' : ''}`}
+      {/* Not keyed by the revision: that would remount the list the person chooses from and lose
+          their place. The provider starts its own state again when the revision changes. */}
+      <NotesProvider
+        projectId={projectId}
+        drawingId={drawing.id}
+        revisionId={revision?.id ?? ''}
+        isOffered={revision !== undefined && !isUnmade && revision.container !== 'wip'}
       >
-        {conversion && (
-          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-            <ConversionPanel
-              conversion={conversion}
-              confirm={confirm}
-              onCheckAgain={() => void refetch()}
-            />
-          </div>
-        )}
         <div
-          className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
+          className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start ${conversion ? 'lg:grid-rows-[auto_1fr]' : ''}`}
         >
-          {revision && !isUnmade && !lacksFile ? (
-            <SheetPanel
-              // A revision superseded while open starts afresh: its unmarked sheet must go.
-              key={`${revision.id}:${revision.container}`}
-              projectId={projectId}
-              drawing={drawing}
-              revision={revision}
-              layer={pins.layer}
-            />
-          ) : (
-            // One message, with who to ask, where the sheet would be.
-            <Statement>
-              {isUnmade
-                ? t('conversion.noSheet')
-                : lacksFile
-                  ? t(refused.fileLeft === 'none' ? 'refused.noFile' : 'refused.waiting')
-                  : (closedMessage ?? t('viewer.nothing'))}
-            </Statement>
+          {conversion && (
+            <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+              <ConversionPanel
+                conversion={conversion}
+                confirm={confirm}
+                onCheckAgain={() => void refetch()}
+              />
+            </div>
           )}
+          <div
+            className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
+          >
+            {revision && !isUnmade && !lacksFile ? (
+              <NotedSheet
+                // A revision superseded while open starts afresh: its unmarked sheet must go.
+                key={`${revision.id}:${revision.container}`}
+                projectId={projectId}
+                drawing={drawing}
+                revision={revision}
+                layer={pins.layer}
+              />
+            ) : (
+              // One message, with who to ask, where the sheet would be.
+              <Statement>
+                {isUnmade
+                  ? t('conversion.noSheet')
+                  : lacksFile
+                    ? t(refused.fileLeft === 'none' ? 'refused.noFile' : 'refused.waiting')
+                    : (closedMessage ?? t('viewer.nothing'))}
+              </Statement>
+            )}
+          </div>
+          <div className="flex flex-col gap-4">
+            {drawing.revisions.length > 0 && (
+              <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
+            )}
+            <NotesCard />
+            <PinsCard pins={pins} />
+            <Details drawing={drawing} />
+          </div>
         </div>
-        <div className="flex flex-col gap-4">
-          {drawing.revisions.length > 0 && (
-            <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
-          )}
-          <PinsCard pins={pins} />
-          <Details drawing={drawing} />
-        </div>
-      </div>
+      </NotesProvider>
     </>
   );
+}
+
+/** The sheet with what lies on it: the notes, and the pins above them. */
+function NotedSheet({ layer: pins, ...sheet }: SheetPanelProps) {
+  const notes = useNoteLayer();
+  return <SheetPanel {...sheet} layer={combineLayers(notes, pins)} />;
 }
 
 /** A refusal is how the project works, not a failure: it is stated, not alarmed. */

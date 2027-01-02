@@ -2,9 +2,16 @@ import { PROBLEM_CODES } from '@pm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiClient, CallOptions } from '../../../api/client';
 import { ApiError } from '../../../api/errors';
-import { forgetUnsent } from '../../../api/unsent-work';
+import { dropUnsent, forgetUnsent } from '../../../api/unsent-work';
 import { emptyValues } from '../form-model';
-import { draftBackend, openOutbox, PHOTOS_CLOSED, sendDrafts, type BlockerDraft } from './session';
+import {
+  draftBackend,
+  openOutbox,
+  PHOTOS_CLOSED,
+  sendDrafts,
+  sentDrafts,
+  type BlockerDraft,
+} from './session';
 
 const ORG = 'a0000000-0000-4000-8000-000000000001';
 const PLACE = 'b0000000-0000-4000-8000-000000000001';
@@ -60,6 +67,17 @@ afterEach(async () => {
 });
 
 describe('a draft and the person it is sent as', () => {
+  it('forgets what was sent when the person changes, titles and all', async () => {
+    const { client } = server();
+    await keep(client, 'd1');
+    await sendDrafts(client);
+    expect(sentDrafts()).toContainEqual({ projectId: 'p1', blockerId: 'c1', title: DRAFT.titleEn });
+
+    dropUnsent();
+
+    expect(sentDrafts()).toEqual([]);
+  });
+
   it('names its writer on the request, and goes to the place without an activity', async () => {
     const { client, raises } = server();
     await keep(client, 'd1');
