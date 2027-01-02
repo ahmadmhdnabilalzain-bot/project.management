@@ -23,6 +23,7 @@ import { Outbox } from '../src/platform/events/outbox.js';
 import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
 import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
 import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { addParty } from './support/contract-fixtures.js';
 import {
   Browser,
   closeAuthApps,
@@ -852,6 +853,11 @@ describe('a contractor that left the project', () => {
 
     const other = await seatsOn(run, TENANT).seat(PROJECT);
     await company(other, 'main_contractor', 'quantity_surveyor', 'Redwood');
+    // A claim moves only to a party of its contract (docs/design/party-hand-over.md).
+    await database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, participantId: who.finance.participantId },
+      (tx) => addParty(tx, contractId, other.participantId, 'administrator'),
+    );
     const removed = await call(
       director,
       'POST',
