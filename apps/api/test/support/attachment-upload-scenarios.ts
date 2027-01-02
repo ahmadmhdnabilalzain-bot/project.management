@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../../src/modules/attachments/upload-pipeline.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -52,15 +53,22 @@ function context(backend: UploadBackend) {
     new StubPolicy(),
     new SystemAttachmentRuntime(),
     testConfig({ DEPLOYMENT_PROFILE: 'local' }),
-    new AttachmentScanService(
-      backend.storage,
-      new ScriptedScanner(),
-      new AttachmentTransitions(repository, new SystemAttachmentRuntime()),
-      new SystemAttachmentRuntime(),
-      testConfig({ DEPLOYMENT_PROFILE: 'local' }),
+    new UploadPipeline(
       repository,
-      NO_CANONICAL_COPIES,
+      backend.storage,
+      new SystemAttachmentRuntime(),
+      new AttachmentScanService(
+        backend.storage,
+        new ScriptedScanner(),
+        new AttachmentTransitions(repository, new SystemAttachmentRuntime()),
+        new SystemAttachmentRuntime(),
+        testConfig({ DEPLOYMENT_PROFILE: 'local' }),
+        repository,
+        NO_CANONICAL_COPIES,
+        logger,
+      ),
       logger,
+      testConfig({ DEPLOYMENT_PROFILE: 'local' }),
     ),
     logger,
     ALL_MODULES_ON,

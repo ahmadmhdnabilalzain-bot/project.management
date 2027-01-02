@@ -1,3 +1,4 @@
+import { UploadPipeline } from '../../src/modules/attachments/upload-pipeline.js';
 import type { FastifyReply } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -130,7 +131,7 @@ beforeAll(async () => {
     new ParentRecordAccessPolicy(registry),
     runtime,
     config,
-    scans,
+    new UploadPipeline(repository, storage, runtime, scans, logger, config),
     logger,
     ALL_MODULES_ON,
   );

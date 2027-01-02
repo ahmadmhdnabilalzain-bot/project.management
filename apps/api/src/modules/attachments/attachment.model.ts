@@ -6,7 +6,10 @@ import type { AttachmentStatus } from './attachment-status.js';
 export interface AttachmentRecord {
   readonly id: string;
   readonly tenantId: string;
-  readonly projectId: string;
+  /** Absent on a private file, which has no project; `ownerOrgId` is set instead. */
+  readonly projectId?: string;
+  /** The company that holds a private file: its presence says the row is in `prv_attachments`. */
+  readonly ownerOrgId?: string;
   readonly recordType: string;
   readonly recordId: string;
   readonly uploadedBy: string;

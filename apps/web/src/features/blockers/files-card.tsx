@@ -1,12 +1,12 @@
 import type { AttachmentResponse, BlockerDetail, BlockerDirectory } from '@pm/contracts';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
-  buttonStyles,
   Card,
   ErrorState,
+  FileField,
   Skeleton,
   type BadgeTone,
 } from '../../components/ui';
@@ -122,7 +122,6 @@ function UploadForm({
   const [file, setFile] = useState<File>();
   const [isTried, setTried] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const inputId = useId();
   const percent = upload.sent === undefined ? undefined : Math.round(upload.sent * 100);
 
   return (
@@ -142,34 +141,18 @@ function UploadForm({
         });
       }}
     >
-      {/* The browser words its own file control in its own language, so it is drawn here. */}
-      <input
-        ref={input}
-        id={inputId}
-        type="file"
+      <FileField
+        label={t('files.choose')}
+        fileName={file?.name}
+        noFile={t('files.noFile')}
+        error={isTried && !file ? t('files.needed') : undefined}
         disabled={upload.isPending}
-        aria-invalid={isTried && !file ? true : undefined}
-        aria-describedby={`${inputId}-name`}
-        className="peer sr-only"
-        onChange={(event) => {
-          setFile(event.target.files?.[0]);
+        inputRef={input}
+        onChoose={(chosen) => {
+          setFile(chosen);
           upload.reset();
         }}
       />
-      <label
-        htmlFor={inputId}
-        className={`${buttonStyles('secondary')} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--color-focus)`}
-      >
-        {t('files.choose')}
-      </label>
-      <p id={`${inputId}-name`} className="text-sm break-all text-text-muted">
-        {file ? <bdi>{file.name}</bdi> : t('files.noFile')}
-      </p>
-      {isTried && !file && (
-        <p role="alert" className="text-sm text-critical">
-          {t('files.needed')}
-        </p>
-      )}
       {percent !== undefined && (
         <div role="status" className="flex w-full flex-col gap-1 text-sm">
           <span>{percent < 100 ? t('files.sending', { percent }) : t('files.confirming')}</span>

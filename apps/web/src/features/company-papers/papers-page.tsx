@@ -92,6 +92,7 @@ function Papers() {
         ) : (
           <>
             <PaperTable
+              owner="company"
               caption={t('company.title')}
               papers={papers.rows}
               changes={changes}

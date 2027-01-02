@@ -13,6 +13,8 @@ import { AttachmentRepository, DrizzleAttachmentRepository } from './attachment.
 import { SystemAttachmentRuntime } from './attachment.runtime.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { AttachmentService } from './attachment.service.js';
+import { PrivateFiles } from './private-files.js';
+import { UploadPipeline } from './upload-pipeline.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
 import {
   CANONICAL_COPY_RECORD_TYPES,
@@ -36,6 +38,8 @@ import { RetiredObjects } from './retired-objects.js';
   providers: [
     AttachmentService,
     AttachmentScanService,
+    UploadPipeline,
+    PrivateFiles,
     AttachmentTransitions,
     AttachableRecordRegistry,
     {
@@ -68,7 +72,7 @@ import { RetiredObjects } from './retired-objects.js';
       useFactory: createVirusScanner,
     },
   ],
-  exports: [AttachableRecordRegistry, RecordFileLinks, RetiredObjects],
+  exports: [AttachableRecordRegistry, PrivateFiles, RecordFileLinks, RetiredObjects],
 })
 export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(

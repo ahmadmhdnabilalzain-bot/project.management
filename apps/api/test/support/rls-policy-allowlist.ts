@@ -162,6 +162,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS section 6: the sweeper may only move a pending upload of a grant-protected file to deleted.',
   },
+  'public.prv_attachments.sweeper_select': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 6: the same sweeper reads pending uploads of private files, bookkeeping columns only, never a filename, content type or record.',
+  },
+  'public.prv_attachments.sweeper_update': {
+    roles: ['pm_attachment_sweeper'],
+    command: 'UPDATE',
+    reason:
+      'RULINGS section 6: the sweeper may only move a pending upload of a private file to deleted.',
+  },
   'public.outbox_event.relay_update': {
     roles: ['pm_relay'],
     command: 'UPDATE',

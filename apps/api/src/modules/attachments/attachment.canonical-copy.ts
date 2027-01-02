@@ -49,7 +49,7 @@ export class CanonicalCopyOnClean {
               wants?.canonicalCopy === true
             ? requestDocumentText
             : undefined;
-    if (request === undefined || protectedFor === undefined) {
+    if (request === undefined || protectedFor === undefined || projectId === undefined) {
       return undefined;
     }
     if (sha256 === undefined || sha256 === null) {
