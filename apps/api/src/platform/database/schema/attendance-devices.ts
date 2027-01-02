@@ -242,6 +242,13 @@ export const attendanceDevices = pgTable(
       to: pmGrantDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
+    // `decide_attendance_import` locks the device it judges; the check refuses any written row.
+    pgPolicy('attendance_definer_hold', {
+      for: 'update',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`false`,
+    }),
   ],
 ).enableRLS();
 
