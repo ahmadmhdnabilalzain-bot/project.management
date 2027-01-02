@@ -168,6 +168,10 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'SubcontractVariationService.edit: variation:edit, and the employer that raised it.',
   'SubcontractVariationController.withdraw':
     'SubcontractVariationService.withdraw: variation:edit, and the employer that raised it.',
+  'SubcontractVariationController.submit':
+    'SubcontractVariationService.submit: variation:submit, and the employer that raised it.',
+  'SubcontractVariationController.recall':
+    'SubcontractVariationService.recall: variation:submit, and the employer that raised it.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
   'CloseoutItemController.create':
