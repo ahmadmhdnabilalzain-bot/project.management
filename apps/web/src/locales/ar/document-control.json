@@ -1108,7 +1108,8 @@
     "term": {
       "replaces": "يحل محل الاعتماد",
       "certificate": "شهادة الفحص",
-      "prices": "الملفات"
+      "prices": "الملفات",
+      "countryOfOrigin": "بلد المنشأ"
     },
     "certificate": {
       "follows": "ستقدم لاحقا",

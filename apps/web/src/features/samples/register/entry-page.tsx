@@ -168,7 +168,7 @@ function Facts({ entry }: { readonly entry: ApprovedSampleDetail }) {
     [t('sample.field.colourFinish'), current.colourFinish],
     [t('sample.field.supplierName'), current.supplierName],
     [
-      t('sample.field.countryOfOrigin'),
+      t('sample.term.countryOfOrigin'),
       current.countryOfOrigin && format.country(current.countryOfOrigin),
     ],
     [t('approved.specSection'), current.specSection],

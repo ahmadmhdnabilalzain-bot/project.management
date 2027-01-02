@@ -98,7 +98,7 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
     [t('sample.field.colourFinish'), sample.colourFinish],
     [t('sample.field.supplierName'), sample.supplierName],
     [
-      t('sample.field.countryOfOrigin'),
+      t('sample.term.countryOfOrigin'),
       sample.countryOfOrigin && format.country(sample.countryOfOrigin),
     ],
     [t('sample.field.boqItemRef'), sample.boqItemRef],

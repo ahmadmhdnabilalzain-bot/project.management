@@ -209,6 +209,7 @@ describe('one approved sample', () => {
 
     expect(await screen.findByText('Code B · Approved with comments')).toBeInTheDocument();
     expect(screen.getByText('Italy')).toBeInTheDocument();
+    expect(screen.getByText('Country of origin')).toBeInTheDocument();
     expect(await screen.findByText(/12:05/)).toBeInTheDocument();
     expect(screen.queryByText(/12:05:09/)).not.toBeInTheDocument();
   });

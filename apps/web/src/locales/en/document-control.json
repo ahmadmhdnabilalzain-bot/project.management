@@ -1040,7 +1040,8 @@
     "term": {
       "replaces": "Replaces approval",
       "certificate": "Test certificate",
-      "prices": "Files"
+      "prices": "Files",
+      "countryOfOrigin": "Country of origin"
     },
     "certificate": {
       "follows": "Will follow",
