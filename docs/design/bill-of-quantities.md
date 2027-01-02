@@ -142,6 +142,10 @@ because time has passed.
   that its measurement is on a superseded drawing. Nothing is moved or recomputed by itself.
 - Reading a drawing goes through the document-control port: no access to the drawing, no
   measurement on it.
+- The quantity surveyor, the estimator and the commercial manager of a contractor therefore open
+  and download drawings (`drawing:view`, `drawing:download`, and notes of their own with it).
+  Which revisions their company holds stays with row security. Without this, nobody who may edit a
+  bill could open the sheet to measure on.
 
 ## 7. Rate analysis
 

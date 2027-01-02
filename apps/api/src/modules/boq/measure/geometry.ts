@@ -31,6 +31,13 @@ const MM_PER_PAPER_POINT = 25.4 / 72;
 /** Quantities have four decimals; sums are made of whole ten-thousandths. */
 const SCALE = 10_000;
 
+/** The point at `index`, which the callers take from the length of the list. */
+function pointAt(points: readonly Point[], index: number): Point {
+  const point = points[index % points.length];
+  if (point === undefined) throw new RangeError('A measurement has no points.');
+  return point;
+}
+
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 
 export function mmPerPointFromTwoPoints(a: Point, b: Point, distanceMm: number): number {
@@ -73,7 +80,7 @@ function doublesBack(a: Point, corner: Point, c: Point): boolean {
 
 function assertSimpleOutline(points: readonly Point[]): void {
   const count = points.length;
-  const at = (i: number) => points[i % count] as Point;
+  const at = (i: number) => pointAt(points, i);
   for (let i = 0; i < count; i += 1) {
     if (distance(at(i), at(i + 1)) === 0) throw new MeasureRefused('crossing');
     if (doublesBack(at(i), at(i + 1), at(i + 2))) {
@@ -91,14 +98,14 @@ function assertSimpleOutline(points: readonly Point[]): void {
 function polygonArea(points: readonly Point[]): number {
   let twice = 0;
   points.forEach((point, i) => {
-    const next = points[(i + 1) % points.length] as Point;
+    const next = pointAt(points, i + 1);
     twice += point.x * next.y - next.x * point.y;
   });
   return Math.abs(twice) / 2;
 }
 
 const pathLength = (points: readonly Point[]) =>
-  points.slice(1).reduce((sum, point, i) => sum + distance(points[i] as Point, point), 0);
+  points.slice(1).reduce((sum, point, i) => sum + distance(pointAt(points, i), point), 0);
 
 const fixed = (units: number) => (units / SCALE).toFixed(4);
 

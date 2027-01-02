@@ -12,6 +12,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import { publishSheet } from './boq-drawings.js';
 import { type Person, seatsOn } from './seats.js';
 import { startWorkflowPostgres } from './workflow-postgres.js';
 
@@ -144,8 +145,16 @@ export async function startBoqApp() {
     return id;
   }
 
+  /** A published drawing sheet, issued by `owner` to `recipients`; or its next revision. */
+  const sheet = (owner: Person, recipients: readonly Person[], drawingId?: string) =>
+    publishSheet(
+      fixture.adminPool,
+      { tenantId: TENANT, projectId: PROJECT, owner, recipients },
+      drawingId,
+    );
+
   const api = { who, run, call, ok, newBill, addItem, itemsOf, pricesOf, logLines, stop };
-  return { ...api, mainContract, decisionsUrl };
+  return { ...api, mainContract, decisionsUrl, sheet, projectId: PROJECT };
 }
 
 export type BoqApp = Awaited<ReturnType<typeof startBoqApp>>;

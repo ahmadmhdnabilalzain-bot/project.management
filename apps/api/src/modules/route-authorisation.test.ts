@@ -155,6 +155,18 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'BoqCommentService.list: boq:view; a comment on a price only with boq:view_price.',
   'BoqCommentController.raiseComment':
     'BoqCommentService.raise: another company, with boq:review or boq:approve.',
+  'BoqMeasureController.carry':
+    'BoqMeasuredService.carry: boq:edit, the company that owns the bill.',
+  'BoqMeasureController.create':
+    'BoqMeasureService.create: boq:edit and drawing:view; a revision the company holds.',
+  'BoqMeasureController.measured':
+    'BoqMeasuredService.measured: boq:view; row security gives only the company’s measurements.',
+  'BoqMeasureController.putScale':
+    'BoqMeasureService.putScale: boq:edit and drawing:view; a revision the company holds.',
+  'BoqMeasureController.remove': 'BoqMeasureService.remove: boq:edit and drawing:view.',
+  'BoqMeasureController.sheet':
+    'BoqMeasureService.sheet: boq:view and drawing:view; only the company’s own rows.',
+  'BoqMeasureController.update': 'BoqMeasureService.update: boq:edit and drawing:view.',
   'BoqController.addItem':
     'BoqService.addItem: boq:edit; row security gives only the company’s own bills.',
   'BoqController.compare': 'BoqService.compare: boq:view; no price is compared.',

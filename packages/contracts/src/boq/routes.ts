@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import {
+  BOQ_BILL_PATH as BILL,
+  BOQ_BILLS_PATH as BILLS,
+  BOQ_ITEM_PATH as ITEM,
+  boqProblems,
+  boqTags as tags,
+} from './route-parts.js';
 import { boqCommentListSchema, boqCommentSchema } from './comments.js';
 import {
   boqBillDetailSchema,
@@ -14,30 +20,8 @@ import {
   boqPriceListSchema,
 } from './schemas.js';
 
-// Not annotated as `ResponseContract`: that would widen every route's answer to `unknown` for a client.
-const problem = (description: string) => ({
-  description,
-  schema: problemDetailsSchema,
-  contentType: PROBLEM_CONTENT_TYPE,
-});
-
-const readProblems = {
-  401: problem('Authentication required.'),
-  403: problem('The caller may not do this.'),
-  404: problem('The project or the bill does not exist for the caller.'),
-};
-
-const writeProblems = {
-  400: problem('Bad body, `If-Match` or `Idempotency-Key`.'),
-  ...readProblems,
-  409: problem('`STALE_VERSION`, or the same `Idempotency-Key` is still in progress.'),
-  422: problem('A business rule refused the change; see `code` and `errors`.'),
-};
-
-const tags = ['boq'];
-const BILLS = '/v1/projects/{projectId}/boq-bills';
-const BILL = `${BILLS}/{billId}`;
-const ITEM = `${BILL}/items/{itemId}`;
+const readProblems = boqProblems.read;
+const writeProblems = boqProblems.write;
 const COMMENT = `${BILL}/comments/{commentId}`;
 
 export const listBoqBillsRoute = defineRoute({
