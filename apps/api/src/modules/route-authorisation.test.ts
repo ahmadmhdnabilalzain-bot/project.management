@@ -177,6 +177,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'SubcontractController.list':
+    'SubcontractService.list: subcontract:view; only the subcontracts the company employs.',
+  'SubcontractController.get':
+    'SubcontractService.get: subcontract:view; 404 unless the company employs it.',
+  'SubcontractController.addTerms':
+    'SubcontractService.addTerms: subcontract:edit, and the employer of the subcontract.',
+  'SubcontractController.raise':
+    'BackChargeService.raise: back_charge:create, and the employer of the subcontract.',
+  'BackChargeController.get': 'BackChargeService.get: back_charge:view; 404 unless the employer.',
+  'BackChargeController.change': 'BackChargeService.change: back_charge:edit, and the employer.',
+  'BackChargeController.notify': 'BackChargeService.notify: back_charge:edit, and the employer.',
+  'BackChargeController.answer': 'BackChargeService.answer: back_charge:approve, and the employer.',
+  'BackChargeController.withdraw':
+    'BackChargeService.withdraw: back_charge:close, and the employer.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
