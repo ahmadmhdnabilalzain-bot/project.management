@@ -228,7 +228,14 @@ const isMeasure = (tokens: readonly Token[], at: number, word: Token, text: stri
 const SETTING_OUT = words(
   'level elevation invert chainage easting northing coordinate setting-out ffl fgl sfl rl',
 );
-const isSettingOut = (tokens: readonly Token[], at: number, text: string): boolean => {
+const isSettingOut = (
+  tokens: readonly Token[],
+  at: number,
+  priceWord: number,
+  text: string,
+): boolean => {
+  // Only the "value" itself is excused: another price word before it still names the figure.
+  if (priceWord !== at - 1) return false;
   const value = tokens[at - 1];
   const name = tokens[at - 2];
   const figure = tokens[at];
@@ -239,6 +246,7 @@ const isSettingOut = (tokens: readonly Token[], at: number, text: string): boole
     /^values?$/i.test(unmarked(value.core)) &&
     SETTING_OUT.has(unmarked(name.core).toLowerCase()) &&
     !name.endsSentence &&
+    text.slice(name.end, value.start) === ' ' &&
     text.slice(value.end, figure.start) === ' '
   );
 };
@@ -249,8 +257,15 @@ const isRatio = (before: Token | undefined, figure: Token, text: string): boolea
   before?.core === '1' && SCALES.has(figure.core) && text.slice(before.end, figure.start) === ':';
 
 /** The figure at `at` is no price: a reference or a date before it, or a unit after it. */
-function isExcused(tokens: readonly Token[], at: number, figure: Token, text: string): boolean {
-  if (isRatio(tokens[at - 1], figure, text) || isSettingOut(tokens, at, text)) return true;
+function isExcused(
+  tokens: readonly Token[],
+  at: number,
+  figure: Token,
+  text: string,
+  priceWord: number,
+): boolean {
+  if (isRatio(tokens[at - 1], figure, text)) return true;
+  if (isSettingOut(tokens, at, priceWord, text)) return true;
   const before = unmarked(tokens[at - 1]?.core ?? '').toLowerCase();
   const spaced = text.slice(tokens[at - 1]?.end ?? 0, figure.start) === ' ';
   const dated = () => isYearOfDate(figure.core, before, tokens[at - 2], spaced);
@@ -310,7 +325,7 @@ function findPrice(
     for (let next = at + 1; next <= at + WINDOW; next += 1) {
       const figure = tokens[next];
       if (figure === undefined) break;
-      if (FIGURE.test(figure.core) && !isExcused(tokens, next, figure, text))
+      if (FIGURE.test(figure.core) && !isExcused(tokens, next, figure, text, at))
         return { word, figure };
       if (figure.endsSentence) break;
     }

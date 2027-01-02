@@ -20,6 +20,10 @@ const REFUSED = [
   'The level cost 45000',
   'Level value agreed at 450,000',
   'Benchmark value 450,000',
+  // The name and its "value" are written as one, and no other price word hides behind them.
+  'Level: value 450,000',
+  'Coordinate - value 450,000',
+  'Quotation price, level value 450,000',
   'Offset value 450,000',
   // A revision or a date excuses only the year written straight after it.
   'Price revision: 2000',
