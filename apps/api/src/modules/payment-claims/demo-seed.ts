@@ -22,8 +22,13 @@ import { paymentClaim } from './persistence/schema.js';
 export interface DemoClaimsContext {
   readonly tenantId: string;
   readonly projectId: string;
-  /** The person the steps and the audit trail name. */
+  /** The person the steps and the audit trail name, for a company that has none in `signers`. */
   readonly actorId: string;
+  /**
+   * A company's own person, by organisation. A company reads the names on its own steps, so a
+   * company whose people sign in to the demo needs one of them here.
+   */
+  readonly signers?: ReadonlyMap<string, string>;
   /** The day the demo's days count from. */
   readonly today: Date;
 }
@@ -163,7 +168,7 @@ async function seedClaim(
 
 function callerFor(context: DemoClaimsContext, company: Company): ClaimCaller {
   const principal: Principal = {
-    userId: context.actorId,
+    userId: context.signers?.get(company.organisationId) ?? context.actorId,
     tenantId: context.tenantId,
     orgId: company.organisationId,
     partyType: 'contractor',
