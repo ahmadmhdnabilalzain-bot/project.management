@@ -421,6 +421,22 @@ describe('table-class fitness: mutating the real record_number_counter policy', 
       },
     );
 
+    // Money of a tender has no contract: it may sit outside CON only behind its price-side policy.
+    it('flags tender money whose price-side policy is gone', async () => {
+      const table = 'public.bid_boq_lines';
+      await postgres.adminPool.query(`alter policy tender_price_side on ${table} rename to gone`);
+      try {
+        const violations = await findTableClassViolations(postgres.adminPool);
+
+        expect(new Set(violations.map((violation) => violation.rule))).toEqual(
+          new Set(['money-column-outside-con']),
+        );
+        expect(violations.every((violation) => violation.table === table)).toBe(true);
+      } finally {
+        await postgres.adminPool.query(`alter policy gone on ${table} rename to tender_price_side`);
+      }
+    });
+
     it('flags a write grant on the contract membership', async () => {
       await postgres.adminPool.query('grant insert on public.contract_party to pm_app');
       try {

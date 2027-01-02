@@ -258,6 +258,22 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "Tender design 4.5: withdraws the caller company's own submitted bid before the deadline, chosen by the transaction alone.",
   },
   {
+    signature: 'public.write_opened_rows(uuid, uuid, jsonb)',
+    owner: 'pm_seal',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      'Tender design 4.5: writes the opened bids and the opening record of one tender, under its lock, after checking in SQL the deadline, the quorum and that what was decrypted still stands.',
+  },
+  {
+    signature: 'public.sealed_envelopes_for_opening(uuid, uuid)',
+    owner: 'pm_seal',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "Tender design 4.6: gives the ciphertext of the envelopes that count, only when the opening of the transaction's tender may happen: closed, past its deadline, confirmed by the quorum and by the caller's company.",
+  },
+  {
     signature: 'public.close_due_tender(uuid)',
     owner: 'pm_seal',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

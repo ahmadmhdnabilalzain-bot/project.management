@@ -3,6 +3,8 @@ import {
   check,
   foreignKey,
   integer,
+  pgPolicy,
+  pgRole,
   pgTable,
   primaryKey,
   text,
@@ -11,11 +13,23 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../common.js';
+import { currentTenantId } from '../current-tenant.js';
 import { tenderChildPolicies } from './tender-child-policies.js';
 import { tenderParty, tenders } from './tenders.js';
 
 export const OPENING_KINDS = ['single', 'technical', 'commercial'] as const;
 export const OPENING_STATUSES = ['awaiting', 'opened'] as const;
+
+const pmSeal = pgRole('pm_seal').existing();
+
+const ofThisTender = (table: {
+  readonly tenantId: Parameters<typeof sql>[1];
+  readonly tenderId: Parameters<typeof sql>[1];
+}) =>
+  sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid`;
+
+const sealReads = (table: Parameters<typeof ofThisTender>[0]) =>
+  pgPolicy('definer_read', { for: 'select', to: pmSeal, using: ofThisTender(table) });
 
 /** Milliseconds, as every time the API answers with. */
 const stamped = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
@@ -62,6 +76,13 @@ export const tenderOpenings = pgTable(
     ),
     check('tender_openings_reason_length', sql`char_length(${table.reason}) between 1 and 500`),
     ...tenderChildPolicies(table),
+    sealReads(table),
+    pgPolicy('definer_write', {
+      for: 'update',
+      to: pmSeal,
+      using: ofThisTender(table),
+      withCheck: ofThisTender(table),
+    }),
   ],
 ).enableRLS();
 
@@ -98,5 +119,6 @@ export const tenderOpeningConfirmations = pgTable(
       ],
     }),
     ...tenderChildPolicies(table),
+    sealReads(table),
   ],
 ).enableRLS();
