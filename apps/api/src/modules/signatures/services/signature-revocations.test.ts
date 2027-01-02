@@ -37,13 +37,14 @@ function revoke({ projectId = 'here', reads = [STEP] } = {}) {
   const revocations = new SignatureRevocations({
     database: { withScope: (_scope: unknown, work: (tx: never) => unknown) => work({} as never) },
     records: { find: () => ({ reading, revocationApprovals: 1 }) },
+    stepUp: { require: () => Promise.resolve({}) },
   } as never);
   const caller = {
     principal: { userId: 'caller', orgId: 'another company' },
     projectId: 'here',
     scope: {},
   };
-  return revocations.revoke(caller as never, 'signature', 'signed_in_error');
+  return revocations.revoke(caller as never, 'signature', 'signed_in_error', {} as never);
 }
 
 describe('what a revocation answers before it asks whose signature it is', () => {

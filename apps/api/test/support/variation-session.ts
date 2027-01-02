@@ -76,6 +76,16 @@ export async function stepUp(person: Person): Promise<void> {
   expect(back.statusCode, back.body).toBe(302);
 }
 
+/**
+ * Signs a person in with a second factor from the start, for a test that needs more of them than
+ * the limit on signing in again allows in a minute.
+ */
+export async function signInWithSecondFactor(person: Person): Promise<void> {
+  const browser = new Browser(app);
+  await browser.signIn(person.subject, '/', undefined, { acr: 'pm-mfa' });
+  browsers.set(person, browser);
+}
+
 export async function browserOf(person: Person): Promise<Browser> {
   const known = browsers.get(person);
   if (known !== undefined) return known;

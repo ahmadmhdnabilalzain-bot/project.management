@@ -15,6 +15,7 @@ import {
 import { seatsOn } from './support/seats.js';
 import {
   BASE,
+  database,
   call,
   fixture,
   PROJECT,
@@ -22,7 +23,9 @@ import {
   TENANT,
   useVariationWorld,
   who,
+  signInWithSecondFactor,
 } from './support/variation-session.js';
+import { deliverRevocationNotices } from './support/revocation-notices.js';
 import { awaitingOwner, signed } from './support/variation-signing.js';
 
 useVariationWorld(undefined, {
@@ -60,8 +63,16 @@ async function approvedSignature(): Promise<Signature> {
   return rows[0] as Signature;
 }
 
-const revoke = (person: typeof who.director, signatureId: string, reasonCode: string) =>
-  call(person, 'POST', `${BASE}/signatures/${signatureId}/revoke`, { body: { reasonCode } });
+/** One sign-in by second factor for each person, shared by requests made at the same time. */
+const raised = new Map<typeof who.director, Promise<void>>();
+
+/** As a person does it: revoking asks for the second factor, as signing does. */
+const revoke = async (person: typeof who.director, signatureId: string, reasonCode: string) => {
+  const signedIn = raised.get(person) ?? signInWithSecondFactor(person);
+  raised.set(person, signedIn);
+  await signedIn;
+  return call(person, 'POST', `${BASE}/signatures/${signatureId}/revoke`, { body: { reasonCode } });
+};
 
 const verdict = async (signatureId: string) => {
   const checked = await call(who.manager, 'POST', `${BASE}/signatures/${signatureId}/verify`);
@@ -107,6 +118,30 @@ describe('revoking the signature of an approval', () => {
       },
     ]);
     expect(await rowsOf('grt_signature_revocation', signature.id)).toEqual([]);
+
+    // The other contracting company hears of it; nobody who may not read the approval does.
+    await deliverRevocationNotices(database, {
+      tenantId: signature.tenant_id,
+      projectId: signature.project_id,
+      run,
+    });
+
+    const { rows } = await run(
+      `select recipient_user_id as id from notification
+        where type_key = 'signature.revoked' and record_id = $1`,
+      [signature.record_id],
+    );
+    const told = new Set((rows as { id: string }[]).map((row) => row.id));
+    const names = (Object.keys(who) as (keyof typeof who)[]).filter((name) =>
+      told.has(who[name].userId),
+    );
+    // Who sent it and who assessed it. Not the developer, whose own signature it was.
+    expect(names.sort()).toEqual(['consultantQs', 'surveyor']);
+    expect(told.size).toBe(names.length);
+    for (const name of names) {
+      const shown = await call(who[name], 'GET', `${BASE}/variations/${signature.record_id}`);
+      expect(shown.statusCode, `${name} reads what it is told of`).toBe(200);
+    }
   });
 
   /** The ways a person can stop being allowed to revoke after they asked. */

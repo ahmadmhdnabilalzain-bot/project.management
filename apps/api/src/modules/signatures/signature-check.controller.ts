@@ -68,7 +68,8 @@ export class SignatureCheckController {
     @Body(new ZodValidationPipe(revokeSignatureRequestSchema)) body: RevokeSignatureRequest,
   ): Promise<SignatureRevocation> {
     void reply.status(200);
-    return this.revocations.revoke(callerOf(request, projectId), signatureId, body.reasonCode);
+    const caller = callerOf(request, projectId);
+    return this.revocations.revoke(caller, signatureId, body.reasonCode, request);
   }
 
   @Route(verifySignatureRoute)

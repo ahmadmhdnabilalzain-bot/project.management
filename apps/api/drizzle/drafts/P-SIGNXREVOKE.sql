@@ -164,3 +164,47 @@ ALTER TABLE "grt_signature_revocation" ENABLE ALWAYS TRIGGER "grt_signature_revo
 CREATE TRIGGER "grt_signature_revocation_no_truncate" BEFORE TRUNCATE ON "grt_signature_revocation" FOR EACH STATEMENT EXECUTE FUNCTION "signature_refuse_change"();
 --> statement-breakpoint
 ALTER TABLE "grt_signature_revocation" ENABLE ALWAYS TRIGGER "grt_signature_revocation_no_truncate";
+--> statement-breakpoint
+-- Who sent a record or held a step of it, for the notice that a signature was revoked (RULINGS §3,
+-- R10), like `workflow_step_assignees`: it takes the record alone, reads tenant and project from the
+-- transaction's settings and returns ids only. The `con_` tables are left out: no signable record is
+-- kept there (`RecordClass` has no such value).
+-- Restore: DROP FUNCTION "workflow_record_participants"(text, uuid); REVOKE SELECT ("record_type",
+-- "record_id") on both instance tables from "pm_workflow_definer".
+GRANT SELECT ("record_type", "record_id") ON "workflow_instance", "grt_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+CREATE FUNCTION "workflow_record_participants"(p_record_type text, p_record_id uuid)
+  RETURNS TABLE (user_id uuid, organisation_id uuid)
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT w.owner_user_id, w.owner_org_id
+    FROM public.work_item w
+   WHERE w.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+     AND w.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+     AND w.record_type = p_record_type AND w.record_id = p_record_id
+  UNION
+  SELECT s.submitter::uuid, i.submitter_organisation_id
+    FROM (
+      SELECT w.submitter_ids, w.submitter_organisation_id
+        FROM public.workflow_instance w
+       WHERE w.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND w.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+         AND w.record_type = p_record_type AND w.record_id = p_record_id
+      UNION ALL
+      SELECT g.submitter_ids, g.submitter_organisation_id
+        FROM public.grt_workflow_instance g
+       WHERE g.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+         AND g.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+         AND g.record_type = p_record_type AND g.record_id = p_record_id
+    ) i
+   CROSS JOIN LATERAL pg_catalog.jsonb_array_elements_text(i.submitter_ids) AS s(submitter)
+   ORDER BY 1
+$$;--> statement-breakpoint
+-- ALTER FUNCTION ... OWNER TO needs CREATE on the schema for the new owner, taken straight back.
+GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
+ALTER FUNCTION "workflow_record_participants"(text, uuid) OWNER TO "pm_workflow_definer";--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";--> statement-breakpoint
+REVOKE ALL ON FUNCTION "workflow_record_participants"(text, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "workflow_record_participants"(text, uuid) TO "pm_app";

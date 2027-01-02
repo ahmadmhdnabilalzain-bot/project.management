@@ -50,7 +50,9 @@ export const revokeSignatureRoute = defineRoute({
       schema: signatureRevocationSchema,
     },
     400: problemResponse('The path or the body is not valid.'),
-    401: problemResponse('No authenticated caller.'),
+    401: problemResponse(
+      'No authenticated caller, or no fresh sign-in with a second factor (STEP_UP_REQUIRED).',
+    ),
     403: problemResponse(
       'The caller may not revoke, is the signer, or is of another company than the signer.',
     ),

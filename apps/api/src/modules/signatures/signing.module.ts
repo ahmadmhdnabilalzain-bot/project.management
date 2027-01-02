@@ -10,7 +10,7 @@ import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { ParticipationRepository } from '../auth-session/index.js';
-import { type SignerDirectory, UNWIRED_STEP_UP } from './ports.js';
+import { type SignerDirectory, type StepUpPort, UNWIRED_STEP_UP } from './ports.js';
 import { ChallengeService } from './services/challenge.service.js';
 import { CommitService } from './services/commit.service.js';
 import { DecisionSigning } from './services/decision-signing.js';
@@ -98,15 +98,17 @@ const LOG_CONTEXT = 'Signatures';
     },
     {
       provide: SignatureRevocations,
-      inject: [Database, SignableRecords, SignatureKeys, KEY_PORT, AuditWriter],
+      inject: [Database, SignableRecords, SignatureKeys, KEY_PORT, AuditWriter, SIGNING_STEP_UP],
       useFactory: (
         database: Database,
         records: SignableRecords,
         sealKeys: SignatureKeys,
         sealer: KeyPort,
         audit: AuditWriter,
+        stepUp: StepUpPort,
       ) =>
         new SignatureRevocations({
+          stepUp,
           participations: new ParticipationRepository(),
           database,
           records,

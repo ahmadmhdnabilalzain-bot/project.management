@@ -11,6 +11,7 @@ import {
   run,
   signedReturn,
   startSignedReviewWorld,
+  stepUp,
   stopSignedReviewWorld,
   type Person,
   users,
@@ -32,8 +33,18 @@ async function signedSignature(): Promise<string> {
   return (rows[0] as { id: string }).id;
 }
 
-const revoke = (who: Person, signatureId: string, reasonCode = 'signed_in_error') =>
+const ask = (who: Person, signatureId: string, reasonCode: string) =>
   call(who, 'POST', `/signatures/${signatureId}/revoke`, { body: { reasonCode } });
+
+/** One sign-in by second factor for each person, shared by requests made at the same time. */
+const raised = new Map<Person, Promise<void>>();
+
+const revoke = async (who: Person, signatureId: string, reasonCode = 'signed_in_error') => {
+  const signedIn = raised.get(who) ?? stepUp(who);
+  raised.set(who, signedIn);
+  await signedIn;
+  return ask(who, signatureId, reasonCode);
+};
 
 const verdictFor = async (who: Person, signatureId: string) => {
   const checked = await call(who, 'POST', `/signatures/${signatureId}/verify`);
@@ -42,6 +53,20 @@ const verdictFor = async (who: Person, signatureId: string) => {
 };
 
 describe('revoking the signature of a review', () => {
+  // First: nobody who may revoke has signed in with a second factor yet.
+  it('asks for the second factor, as signing does, once the caller may revoke', async () => {
+    const signatureId = await signedSignature();
+
+    const withoutRight = await ask('controller', signatureId, 'signed_in_error');
+    expect(withoutRight.statusCode, withoutRight.body).toBe(403);
+    const refused = await ask('designLead', signatureId, 'signed_in_error');
+
+    expect(refused.statusCode, refused.body).toBe(401);
+    expect(refused.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
+    expect(await count('select count(*)::int as n from grt_signature_revocation', [])).toBe(0);
+    expect((await revoke('designLead', signatureId)).statusCode).toBe(200);
+  });
+
   it('is refused for the signer, for another company and for a role without the right', async () => {
     const signatureId = await signedSignature();
 
@@ -57,7 +82,12 @@ describe('revoking the signature of a review', () => {
     const unknownReason = await revoke('designLead', signatureId, 'changed_my_mind');
     expect(unknownReason.statusCode, unknownReason.body).toBe(400);
 
-    expect(await count('select count(*)::int as n from grt_signature_revocation', [])).toBe(0);
+    expect(
+      await count(
+        'select count(*)::int as n from grt_signature_revocation where signature_event_id = $1',
+        [signatureId],
+      ),
+    ).toBe(0);
     expect((await verdictFor('controller', signatureId)).verdict).toBe('valid');
   });
 

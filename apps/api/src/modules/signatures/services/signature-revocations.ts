@@ -3,6 +3,7 @@ import { decide, type ResourceContext } from '@pm/policy';
 import { type SealKeyPort, sha256Hex } from '@pm/signature-core';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
+import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -11,6 +12,9 @@ import { revocationBytes, revocationMessage } from '../domain/revocation-evidenc
 import { nextRevocationStep, type RevocationStep } from '../domain/revocation-rules.js';
 import { readsStatedStep } from '../domain/stated-step.js';
 import type { EvidenceTables } from '../evidence-tables.js';
+import { FRESHNESS_SECONDS } from '../domain/commit-checks.js';
+import type { StepUpPort } from '../ports.js';
+import { DEFAULT_SIGNING_ACR } from './decision-signing.js';
 import { databaseNow } from '../signature-commit.repository.js';
 import { NoActiveSealKeyError, type SignatureKeys } from '../signature-keys.js';
 import * as revocations from '../signature-revocation.repository.js';
@@ -31,6 +35,8 @@ export interface SignatureRevocationsDependencies {
   readonly sealer: SealKeyPort;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
+  /** Taking a signature back asks for the sign-in that giving one asks for. */
+  readonly stepUp: StepUpPort;
 }
 
 /** A signature the caller may revoke as far as the record goes. Whose it is comes after. */
@@ -61,10 +67,12 @@ type Revoke = Extract<RevocationStep, { kind: 'revoke' }>;
 export class SignatureRevocations {
   constructor(private readonly dependencies: SignatureRevocationsDependencies) {}
 
+  /** `request` carries the session whose second factor is asked for, once the caller may revoke. */
   revoke(
     caller: CheckCaller,
     signatureId: string,
     reasonCode: RevocationReason,
+    request: PrincipalRequest,
   ): Promise<SignatureRevocation> {
     return this.dependencies.database.withScope(caller.scope, async (tx) => {
       await revocations.lockRevocationOf(tx, signatureId);
@@ -82,6 +90,10 @@ export class SignatureRevocations {
         if (step.refusal !== 'alreadyRevoked') throw forbidden();
         throw new SignatureRefusedError('alreadyRevoked', 'This signature is revoked already.');
       }
+      await this.dependencies.stepUp.require(request, {
+        minAcr: DEFAULT_SIGNING_ACR,
+        maxAgeSeconds: FRESHNESS_SECONDS,
+      });
       if (step.kind === 'revoke') {
         const revokedAt = await this.seal(tx, caller, signature, step, reasonCode);
         return { ...answer, status: 'revoked' as const, revokedAt };

@@ -96,6 +96,18 @@ export class WorkItemGateway {
    * Who held a step that a withdrawal closed and has been given nothing newer on the record, by
    * the transaction's tenant and project only. For the notification planner.
    */
+  /** Whoever sent a record or held a step of it, in any round. Needs no bound organisation. */
+  async recordParticipants(
+    tx: TenantTransaction,
+    record: { readonly type: string; readonly id: string },
+  ): Promise<readonly { userId: string; organisationId: string }[]> {
+    const result = await tx.execute<{ userId: string; organisationId: string }>(
+      sql`select user_id as "userId", organisation_id as "organisationId"
+            from workflow_record_participants(${record.type}, ${record.id}::uuid)`,
+    );
+    return result.rows;
+  }
+
   async withdrawnAssignees(
     tx: TenantTransaction,
     stepId: string,

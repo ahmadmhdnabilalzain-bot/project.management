@@ -143,6 +143,13 @@ back for a fault of the evidence. A decision is never changed by it: a check of 
 - **Who.** `signature:revoke` on the record, in the signer's own company, and never the signer.
   `nextRevocationStep` (`domain/revocation-rules.ts`) is the whole rule; the row policies repeat the
   company and signer parts in the database.
+- **Second factor.** As for signing: a sign-in with `pm-mfa`, not older than
+  `FRESHNESS_SECONDS`, asked of both people where two revoke. It is asked only of a caller who may
+  revoke, so that a 401 tells nobody else anything.
+- **Who is told** (`signature-revocation.notifications.ts`): people of the other companies who sent
+  the record or held a step of it (`workflow_record_participants`), and only those who read the step
+  that was signed. The notice has no reason. A record type that can be signed has its reading in
+  `signatureReadings()` (`notification-sources.ts`); a test fails when one is missing.
 - **Two people** where the record's port says `revocationApprovals: 2` (a financial or contract
   record, such as a variation). The first call is recorded as a request and answers
   `awaiting_second_person`; a second person revokes by asking for the same reason. The first
