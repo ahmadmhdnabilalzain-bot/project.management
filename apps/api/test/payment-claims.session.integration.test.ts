@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ClaimStatusWidget,
+  ExportJob,
   PaymentClaim,
   PaymentClaimDetail,
   PaymentClaimList,
@@ -26,9 +27,11 @@ import type { Database } from '../src/platform/database/database.js';
 import type { ConsumerDefinition } from '../src/platform/events/consumers/define-consumer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
 import { Outbox } from '../src/platform/events/outbox.js';
+import { ObjectStorage } from '../src/platform/storage/index.js';
 import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
 import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
 import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { exportWorker } from './support/export-worker.js';
 import {
   Browser,
   closeAuthApps,
@@ -38,6 +41,7 @@ import {
 } from './support/auth-session-harness.js';
 import { switchesWithOff } from './support/module-switches.js';
 import { type Person, seatsOn } from './support/seats.js';
+import { rowsOf } from './support/workbook.js';
 import { startWorkflowPostgres } from './support/workflow-postgres.js';
 
 const TENANT = randomUUID();
@@ -51,6 +55,7 @@ type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
 let fixture: Fixture;
 let app: StartedAuthApp;
 let database: Database;
+const exporter = exportWorker((text, values) => fixture.adminPool.query(text, values));
 
 const who = {} as Record<
   | 'finance'
@@ -332,6 +337,10 @@ beforeAll(async () => {
     { LOG_LEVEL: 'trace' },
     { write: (line) => logLines.push(line) },
     database,
+    [],
+    (builder) => {
+      builder.overrideProvider(ObjectStorage).useValue(exporter.storage);
+    },
   );
   contractId = await mainContract(who.surveyor, who.certifier, 'ORD-1');
   rivalContractId = await mainContract(who.rival, who.certifier, 'ORD-2');
@@ -983,5 +992,83 @@ describe('a list too long to show', () => {
     expect(list.truncated).toBe(true);
     // Its period is older than all the paid ones, and it is still the first.
     expect(list.items[0]?.id).toBe(id);
+  });
+});
+
+describe('the claim list as a file', () => {
+  const ask = (person: Person, body: object = {}) =>
+    call(person, 'POST', `${BASE}/exports`, {
+      body: { dataset: 'payment-claims', format: 'xlsx', locale: 'en', ...body },
+    });
+
+  const exported = async (person: Person): Promise<string[][]> => {
+    const response = await ask(person);
+    expect(response.statusCode, response.body).toBe(202);
+    const { id } = response.json<ExportJob>();
+    await exporter.run(database, id);
+    return rowsOf(exporter.file(id));
+  };
+
+  it('holds the claims the company sees on screen, and no amount', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    expect((await setAmount(who.surveyor, id, AMOUNT)).statusCode).toBe(204);
+    const shown = (await call(who.surveyor, 'GET', CLAIMS)).json<PaymentClaimList>().items;
+
+    const rows = await exported(who.surveyor);
+    // The client's finance may export claims and may not know an amount (L-062).
+    const clientRows = await exported(who.finance);
+
+    // The screen shows the first 200; the file is the whole list.
+    const { rows: own } = await run(
+      `select count(*)::int as n from payment_claim where owner_org_id = $1`,
+      [who.surveyor.organisationId],
+    );
+    const [held] = own as { n: number }[];
+    expect(rows).toHaveLength((held?.n ?? 0) + 1);
+    expect(shown.length).toBeLessThan(rows.length);
+    expect(new Set(rows.slice(1).map((row) => row[2]))).toEqual(new Set(['Ironbark']));
+    expect(clientRows.length).toBeGreaterThan(1);
+    expect(clientRows[0]).toEqual(rows[0]);
+    for (const row of [...rows, ...clientRows]) {
+      expect(row.join(' ').replace(/[,\s]/g, '')).not.toMatch(
+        new RegExp(`${String(AMOUNT)}|${String(AMOUNT / 100)}`),
+      );
+    }
+  });
+
+  it('gives another contractor its own claims only', async () => {
+    const rows = await exported(who.rival);
+
+    expect(new Set(rows.slice(1).map((row) => row[2]))).toEqual(new Set(['Rival']));
+  });
+
+  it('is refused to whoever may not export claims, and leaves no job behind', async () => {
+    const jobs = async (): Promise<unknown[]> => {
+      const { rows } = await run(`select count(*)::int as n from document_export_jobs`);
+      return rows as unknown[];
+    };
+    const before = await jobs();
+
+    const answers: Record<string, number> = {};
+    for (const name of ['representative', 'certifier', 'resident'] as const) {
+      answers[name] = (await ask(who[name])).statusCode;
+    }
+    expect(answers).toEqual({ representative: 403, certifier: 403, resident: 403 });
+    expect(await jobs()).toEqual(before);
+  });
+
+  it('makes no file rather than one that leaves claims out', async () => {
+    const { id } = (await ask(who.surveyor)).json<ExportJob>();
+
+    await expect(exporter.run(database, id, 1)).rejects.toThrow();
+
+    const { rows } = await run(`select failure_code from document_export_jobs where id = $1`, [id]);
+    expect(rows).toEqual([{ failure_code: 'DOCGEN_EXPORT_TOO_LARGE' }]);
+  });
+
+  it('takes no filter, for the screen has none', async () => {
+    const response = await ask(who.surveyor, { filters: { stage: 'paid' } });
+
+    expect(response.statusCode, response.body).toBe(422);
   });
 });
