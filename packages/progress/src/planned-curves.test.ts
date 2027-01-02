@@ -6,6 +6,7 @@ import {
   linearPlannedPpm,
   overrideCurvePpm,
   plannedPpmAt,
+  plannedSpanOf,
   plannedSeriesByNode,
 } from './planned-curves.js';
 
@@ -117,6 +118,54 @@ describe('plannedPpmAt', () => {
         '2026-03-02',
       ),
     ).toBe(1_000_000);
+  });
+});
+
+describe('plannedSpanOf', () => {
+  const curve = (...points: readonly [string, number][]): LeafPlan => ({
+    kind: 'override',
+    points: points.map(([date, ppm]) => ({ date, ppm })),
+  });
+
+  it('gives a linear plan its own dates', () => {
+    const plan: LeafPlan = {
+      kind: 'linear',
+      plannedStart: '2026-03-02',
+      plannedFinish: '2026-04-10',
+    };
+
+    expect(plannedSpanOf(plan)).toEqual({ start: '2026-03-02', finish: '2026-04-10' });
+  });
+
+  it('starts a curve where it last stands at nothing and ends it where it first is full', () => {
+    const plan = curve(
+      ['2026-05-01', 1_000_000],
+      ['2026-01-01', 0],
+      ['2026-02-01', 0],
+      ['2026-03-01', 400_000],
+      ['2026-06-01', 1_000_000],
+    );
+
+    expect(plannedSpanOf(plan)).toEqual({ start: '2026-02-01', finish: '2026-05-01' });
+  });
+
+  it('starts at the first point when the curve never stands at nothing', () => {
+    expect(plannedSpanOf(curve(['2026-03-01', 200_000], ['2026-04-01', 1_000_000]))).toEqual({
+      start: '2026-03-01',
+      finish: '2026-04-01',
+    });
+  });
+
+  it('has no finish while the curve never reaches the whole', () => {
+    expect(plannedSpanOf(curve(['2026-03-01', 0], ['2026-04-01', 900_000]))).toEqual({
+      start: '2026-03-01',
+      finish: null,
+    });
+  });
+
+  it('has no dates for a curve that plans nothing', () => {
+    expect(plannedSpanOf(curve())).toEqual({ start: null, finish: null });
+    expect(plannedSpanOf(curve(['2026-03-01', 0]))).toEqual({ start: null, finish: null });
   });
 });
 

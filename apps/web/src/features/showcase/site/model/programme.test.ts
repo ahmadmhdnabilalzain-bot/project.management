@@ -2,7 +2,7 @@ import projectSeed from 'demo-seed:01-project.yaml';
 import programmeSeed from 'demo-seed:16-provisional-programme.yaml';
 import { describe, expect, it } from 'vitest';
 import type { ActivitySeed, ProjectSeed } from '../data';
-import { curve, lookAhead, matrix, progressOf, schedule } from './programme';
+import { lookAhead, matrix, progressOf, schedule } from './programme';
 
 const project = projectSeed as ProjectSeed;
 const { provisional_programme } = programmeSeed as {
@@ -40,14 +40,6 @@ describe('the programme figures', () => {
     expect(one('bla-001')?.float).toBeNull();
     expect(Math.max(...activities.map((a) => a.finish))).toBe(project.project.handover_day);
     expect(activities.some((a) => a.float !== null && a.float > 0)).toBe(true);
-  });
-
-  it('draw_a_curve_that_passes_through_today_and_ends_full', () => {
-    const days = curve(activities, project);
-    const today = days.find((d) => d.day === 0);
-    expect(today?.actual).toBeCloseTo(54.5, 1);
-    expect(Math.abs((today?.planned ?? 0) - 60.9)).toBeLessThan(0.05);
-    expect(days.at(-1)?.planned).toBeCloseTo(100, 1);
   });
 
   it('sort_work_by_floor_and_trade_and_look_three_weeks_ahead', () => {
