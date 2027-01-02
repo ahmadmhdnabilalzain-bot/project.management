@@ -95,6 +95,14 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: 'line numbers, column names and fault codes of a file that only its company reads',
   },
   'baseline_import.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'site_stock_balances.uom': {
+    notFreeText: 'copied from the delivery line that opened the balance, which is guarded',
+  },
+  'site_stock_ledger.adjustment_kind': { notFreeText: 'CHECK list' },
+  'site_stock_ledger.movement_type': { notFreeText: 'CHECK list' },
+  'site_stock_ledger.reason': {
+    guardedBy: 'StockService.issue and adjust: MoneyGuard.checkAll',
+  },
   'tender_boq_items.description_ar': {
     guardedBy: 'PackageService.replaceBoqItems: MoneyGuard.check',
   },
@@ -199,6 +207,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'delivery_lines.batch_no': { guardedBy: 'DeliveryService.receive: MoneyGuard.checkAll' },
   'delivery_lines.description': {
     guardedBy: 'DeliveryService.create and replace: MoneyGuard.checkAll',
+  },
+  'delivery_lines.disposition': { notFreeText: 'CHECK list' },
+  'delivery_lines.disposition_reason': {
+    guardedBy: 'LineInspectionService.dispose: MoneyGuard.checkAll',
   },
   'delivery_lines.state': { notFreeText: 'CHECK list' },
   'delivery_lines.uom': {

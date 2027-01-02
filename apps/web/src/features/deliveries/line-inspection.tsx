@@ -13,7 +13,14 @@ const TONE: Readonly<Partial<Record<DeliveryLine['state'], BadgeTone>>> = {
   scrapped: 'neutral',
 };
 
-export type LineAction = 'link' | 'dispose';
+export type LineAction = 'name' | 'link' | 'dispose';
+
+/** A line whose inspection is still open keeps what is being checked. */
+const NAMEABLE: ReadonlySet<DeliveryLine['state']> = new Set([
+  'received',
+  'inspected_unlinked',
+  'quarantined',
+]);
 
 /** Where a received line stands with its inspection, and what its company may do about it. */
 export function LineInspectionRow({
@@ -31,8 +38,9 @@ export function LineInspectionRow({
   // A cancelled inspection decides nothing, so another one may be linked.
   const mayLink =
     state === 'received' || state === 'quarantined' || inspection?.result === 'cancelled';
+  const mayName = line.material === null && NAMEABLE.has(state);
   const tone = TONE[state];
-  if (tone === undefined && !(mayAct && mayLink)) return null;
+  if (tone === undefined && !(mayAct && (mayLink || mayName))) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {tone && <Badge tone={tone}>{t(`lineState.${state}`)}</Badge>}
@@ -44,6 +52,17 @@ export function LineInspectionRow({
         >
           <bdi>{inspection.ref ?? t('inspect.draft')}</bdi>
         </Link>
+      )}
+      {mayAct && mayName && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            onAct('name');
+          }}
+        >
+          {t('nameMaterial.action', { line: line.lineNo })}
+        </Button>
       )}
       {mayAct && mayLink && (
         <Button

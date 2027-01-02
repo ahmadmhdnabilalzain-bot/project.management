@@ -28,7 +28,8 @@ const lineWrite = {
   ...read,
   409: problem('`STALE_VERSION`'),
   422: problem(
-    'LINE_NOT_RECEIVED, LINE_NOT_QUARANTINED, INSPECTION_DOES_NOT_COVER, REFERENCE_INVALID or MONEY_IN_TEXT.',
+    'LINE_NOT_RECEIVED, LINE_NOT_QUARANTINED, LINE_MATERIAL_SET, INSPECTION_DOES_NOT_COVER, ' +
+      'REFERENCE_INVALID, STOCK_UNIT_MISMATCH or MONEY_IN_TEXT.',
   ),
   428: problem('`If-Match` is missing.'),
 };
@@ -58,6 +59,15 @@ export const linkLineInspectionRoute = defineRoute({
   method: 'put',
   path: `${LINE}/inspection`,
   summary: 'Link a received line to its material inspection',
+  tags: deliveryTags,
+  responses: lineWrite,
+});
+
+export const nameLineMaterialRoute = defineRoute({
+  operationId: 'nameDeliveryLineMaterial',
+  method: 'put',
+  path: `${LINE}/material`,
+  summary: 'Name the approved material of a received line that has none',
   tags: deliveryTags,
   responses: lineWrite,
 });
@@ -118,3 +128,15 @@ export const adjustStockRoute = defineRoute({
   tags,
   responses: movement,
 });
+
+export const STOCK_ROUTES = [
+  getInspectionChoicesForLineRoute,
+  linkLineInspectionRoute,
+  nameLineMaterialRoute,
+  disposeDeliveryLineRoute,
+  listStockRoute,
+  getStockBalanceRoute,
+  getStockLedgerRoute,
+  issueStockRoute,
+  adjustStockRoute,
+] as const;

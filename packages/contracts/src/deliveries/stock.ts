@@ -36,6 +36,10 @@ export type InspectionChoiceList = z.infer<typeof inspectionChoiceListSchema>;
 export const linkInspectionRequestSchema = z.strictObject({ inspectionId: z.uuid() });
 export type LinkInspectionRequest = z.infer<typeof linkInspectionRequestSchema>;
 
+/** Names the material of a received line that was recorded without one (DR-6). */
+export const lineMaterialRequestSchema = z.strictObject({ materialSubmittalId: z.uuid() });
+export type LineMaterialRequest = z.infer<typeof lineMaterialRequestSchema>;
+
 export const DISPOSITIONS = ['returned', 'scrapped'] as const;
 export const disposeLineRequestSchema = z.strictObject({
   disposition: z.enum(DISPOSITIONS),

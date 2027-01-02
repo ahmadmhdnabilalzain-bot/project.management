@@ -266,6 +266,12 @@ const link = async (delivery: Delivery, inspectionId: string, who: Person = stor
   return send(who, 'PUT', `${lineUrl(delivery)}/inspection`, { inspectionId }, rowVersion);
 };
 
+const name = async (delivery: Delivery, materialId: string, who: Person = storekeeper) => {
+  const { rowVersion } = await read(who, delivery.id);
+  const body = { materialSubmittalId: materialId };
+  return send(who, 'PUT', `${lineUrl(delivery)}/material`, body, rowVersion);
+};
+
 async function balances(person: Person): Promise<StockBalance[]> {
   const response = await ok(get(person, '/site-stock'));
   return stockBalanceListSchema.parse(JSON.parse(response.body)).items;
@@ -540,6 +546,77 @@ describe('a received line', () => {
     expect((await send(client, 'PUT', url, body, rowVersion)).statusCode).toBe(403);
     expect((await send(rival, 'PUT', url, body, rowVersion)).statusCode).toBe(404);
     expect((await send(storekeeper, 'PUT', url, body, rowVersion - 1)).statusCode).toBe(409);
+  });
+});
+
+describe('a line received without an approved material', () => {
+  it('takes one later, and then its inspection takes the goods into stock', async () => {
+    const materialId = await material();
+    const delivery = await received(null);
+    await ok(name(delivery, materialId));
+    const named = line(await read(storekeeper, delivery.id));
+    expect([named.state, named.material?.submittal?.id]).toEqual(['received', materialId]);
+
+    const mir = await inspectionOf(materialId);
+    await ok(link(delivery, mir));
+    await decide(mir, 'approved');
+    const after = await read(storekeeper, delivery.id);
+    expect(line(after).state).toBe('accepted');
+    expect((await balanceOf(after)).onHand).toBe(1000);
+  });
+
+  it('that was already inspected goes into stock when the material is named', async () => {
+    const materialId = await material();
+    const delivery = await received(null, 40);
+    const mir = await inspectionOf(null, 40);
+    await ok(link(delivery, mir));
+    await decide(mir, 'approved');
+    await ok(name(delivery, materialId));
+    const after = await read(storekeeper, delivery.id);
+    expect(line(after).state).toBe('accepted');
+    expect((await balanceOf(after)).onHand).toBe(40);
+  });
+
+  it('takes no material kept in another unit, which its approval could not add', async () => {
+    const materialId = await material();
+    await received(materialId);
+    const delivery = await received(null, 5, 'ton');
+    expect(code(await name(delivery, materialId))).toBe('STOCK_UNIT_MISMATCH');
+    expect(line(await read(storekeeper, delivery.id)).material).toBeNull();
+  });
+
+  it('is not named while its inspection is open', async () => {
+    const delivery = await received(null, 40);
+    await ok(link(delivery, await inspectionOf(null, 40)));
+    expect(code(await name(delivery, await material()))).toBe('LINE_NOT_RECEIVED');
+  });
+
+  it('is named by the recording company alone, once, and only when received', async () => {
+    const materialId = await material();
+    const delivery = await received(null);
+    const { rowVersion } = await read(storekeeper, delivery.id);
+    const url = `${lineUrl(delivery)}/material`;
+    const body = { materialSubmittalId: materialId };
+    expect((await send(consultant, 'PUT', url, body, rowVersion)).statusCode).toBe(403);
+    expect((await send(client, 'PUT', url, body, rowVersion)).statusCode).toBe(403);
+    expect((await send(rival, 'PUT', url, body, rowVersion)).statusCode).toBe(404);
+    expect((await send(storekeeper, 'PUT', url, body, rowVersion - 1)).statusCode).toBe(409);
+    expect(code(await name(delivery, randomUUID()))).toBe('REFERENCE_INVALID');
+
+    await ok(name(delivery, materialId));
+    expect(code(await name(delivery, await material()))).toBe('LINE_MATERIAL_SET');
+
+    const expected = await ok(
+      send(storekeeper, 'POST', '/deliveries', {
+        supplierName: 'Gulf Steel',
+        wbsNodeId: activity,
+        expectedOn: '2099-03-01',
+        lines: [{ description: 'Sand', uom: 'kg', expectedQty: 5 }],
+      }),
+      201,
+    );
+    const pending = deliverySchema.parse(JSON.parse(expected.body));
+    expect(code(await name(pending, materialId))).toBe('LINE_NOT_RECEIVED');
   });
 });
 

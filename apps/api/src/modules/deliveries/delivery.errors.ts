@@ -39,6 +39,10 @@ export const lineNotQuarantined = ruleBroken(
   PROBLEM_CODES.lineNotQuarantined,
   'Only quarantined goods are returned or scrapped.',
 );
+export const lineMaterialSet = ruleBroken(
+  PROBLEM_CODES.lineMaterialSet,
+  'This line already names its material.',
+);
 export const inspectionDoesNotCover = ruleBroken(
   PROBLEM_CODES.inspectionDoesNotCover,
   'The inspection must be of the same approved material, unit and quantity, and of one line only.',

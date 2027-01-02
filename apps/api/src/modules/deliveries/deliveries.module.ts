@@ -19,7 +19,9 @@ import { deliveryAttachments } from './delivery.attachments.js';
 import { DeliveryController } from './delivery.controller.js';
 import { DeliveryRepository } from './delivery.repository.js';
 import { DeliveryService } from './delivery.service.js';
+import { DeliveryLineController } from './delivery-line.controller.js';
 import { LineInspectionService } from './line-inspection.service.js';
+import { LineMaterialService } from './line-material.service.js';
 import { StockKeeper } from './stock-keeper.js';
 import { StockController } from './stock.controller.js';
 import { StockRepository } from './stock.repository.js';
@@ -34,7 +36,7 @@ import { StockService } from './stock.service.js';
     MaterialInspectionsModule,
     MoneyGuardModule,
   ],
-  controllers: [DeliveryController, StockController],
+  controllers: [DeliveryController, DeliveryLineController, StockController],
   providers: [
     { provide: DeliveryRepository, useFactory: () => new DeliveryRepository() },
     { provide: StockRepository, useFactory: () => new StockRepository() },
@@ -81,6 +83,23 @@ import { StockService } from './stock.service.js';
           audit,
           clock: systemClock,
         }),
+    },
+    {
+      provide: LineMaterialService,
+      inject: [
+        DeliveryService,
+        DeliveryRepository,
+        ApprovedMaterialRegistry,
+        StockKeeper,
+        AuditWriter,
+      ],
+      useFactory: (
+        deliveries: DeliveryService,
+        repository: DeliveryRepository,
+        materials: ApprovedMaterialRegistry,
+        keeper: StockKeeper,
+        audit: AuditWriter,
+      ) => new LineMaterialService({ deliveries, repository, materials, keeper, audit }),
     },
     {
       provide: DeliveryService,

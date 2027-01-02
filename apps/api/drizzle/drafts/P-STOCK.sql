@@ -109,5 +109,6 @@ REVOKE ALL ON "site_stock_ledger" FROM PUBLIC;
 -- The ledger is append-only: no update and no delete (DS-5).
 GRANT SELECT, INSERT ON "site_stock_ledger" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("disposition", "disposition_reason", "inspection_id", "quarantined_at")
+GRANT UPDATE ("disposition", "disposition_reason", "inspection_id", "material_submittal_id",
+	"quarantined_at")
 	ON "delivery_lines" TO "pm_app";

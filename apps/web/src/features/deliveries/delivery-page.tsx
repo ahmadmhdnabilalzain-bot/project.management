@@ -14,6 +14,7 @@ import { DisposeDialog } from './dispose-dialog';
 import { FilesCard } from './files-card';
 import { type LineAction, LineInspectionRow } from './line-inspection';
 import { LinkInspectionDialog } from './link-inspection-dialog';
+import { NameMaterialDialog } from './name-material-dialog';
 import { isRefused, NoAccess } from './no-access';
 import { STANDING_TONE, standingOf, useNames } from './names';
 import { type Command, useDelivery, useDeliveryChoices, useDeliveryCommand } from './queries';
@@ -190,6 +191,19 @@ function Record({
           }}
           onCancel={(reason) => {
             run({ kind: 'cancel', reason });
+          }}
+        />
+      )}
+      {open?.kind === 'name' && choices.data && (
+        <NameMaterialDialog
+          materials={choices.data.materialSubmittals}
+          isBusy={command.isPending}
+          error={command.error}
+          onClose={() => {
+            show(undefined);
+          }}
+          onName={(materialSubmittalId) => {
+            run({ kind: 'name', lineId: open.lineId, materialSubmittalId });
           }}
         />
       )}

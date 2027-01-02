@@ -16,6 +16,7 @@
   },
   "code": {
     "LINE_NOT_RECEIVED": "This line has not been received.",
+    "LINE_MATERIAL_SET": "This line already names its material.",
     "LINE_NOT_QUARANTINED": "Only goods that failed inspection are returned or scrapped.",
     "INSPECTION_DOES_NOT_COVER": "This inspection is not for the same approved material, unit and quantity.",
     "STOCK_INSUFFICIENT": "There is not that much in stock.",

@@ -1,4 +1,4 @@
-import { deliveryChoicesSchema, deliverySchema } from '@pm/contracts';
+import { type Delivery, deliveryChoicesSchema, deliverySchema } from '@pm/contracts';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -234,5 +234,49 @@ describe('the delivery log', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  const bare = {
+    id: LINE_ID,
+    lineNo: 1,
+    description: 'Rebar 16 mm',
+    uom: 'kg',
+    expectedQty: 1000,
+    receivedQty: 1000,
+    overDelivered: false,
+    batchNo: null,
+    state: 'received',
+    material: null,
+    inspection: null,
+  } as const;
+  const received = (line: Delivery['lines'][number], canInspect = true) =>
+    delivery({ status: 'received', late: false, canEdit: false, canInspect, lines: [line] });
+
+  it('names_the_material_of_a_line_received_without_one', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(received(bare));
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Name the material (line 1)' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.selectOptions(dialog.getByLabelText('Approved material'), SUBMITTAL_ID);
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(call, 'nameDeliveryLineMaterial')[0]).toMatchObject({
+        params: { lineId: LINE_ID },
+        body: { materialSubmittalId: SUBMITTAL_ID },
+        ifMatch: 3,
+      });
+    });
+  });
+
+  it.each([
+    ['a_reader', received(bare, false)],
+    ['a_line_that_names_its_material', received({ ...bare, material: { submittal: null } })],
+    ['a_line_under_inspection', received({ ...bare, state: 'awaiting_inspection' })],
+  ])('offers_no_material_naming_to_%s', async (_, record) => {
+    await renderApp({ path: ONE, apiClient: deliveryServer(record).client });
+    await screen.findByText('Rebar 16 mm');
+    expect(screen.queryByRole('button', { name: /^Name the material/ })).not.toBeInTheDocument();
   });
 });

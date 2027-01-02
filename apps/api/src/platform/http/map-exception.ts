@@ -125,6 +125,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.stockInsufficient]: 'Stock Insufficient',
   [PROBLEM_CODES.inspectionDoesNotCover]: 'Inspection Does Not Cover',
   [PROBLEM_CODES.lineNotQuarantined]: 'Line Not Quarantined',
+  [PROBLEM_CODES.lineMaterialSet]: 'Line Material Already Named',
   [PROBLEM_CODES.lineNotReceived]: 'Line Not Received',
   [PROBLEM_CODES.deliveryNoteRequired]: 'Delivery Note Required',
   [PROBLEM_CODES.deliveryLinesMismatch]: 'Delivery Lines Mismatch',

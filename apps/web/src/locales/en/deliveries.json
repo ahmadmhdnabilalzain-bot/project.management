@@ -130,5 +130,12 @@
     "what": "What happened to them",
     "reason": "Reason",
     "confirm": "Record"
+  },
+  "nameMaterial": {
+    "action": "Name the material (line {{line}})",
+    "title": "Name the approved material",
+    "hint": "Stock is kept by approved material, so this cannot be changed afterwards. Goods that already passed inspection go into stock now.",
+    "none": "There is no approved material to pick.",
+    "confirm": "Save"
   }
 }

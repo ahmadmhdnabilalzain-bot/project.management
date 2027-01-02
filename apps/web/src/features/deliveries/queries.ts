@@ -10,6 +10,7 @@ import {
   getInspectionChoicesForLineRoute,
   type InspectionChoiceList,
   linkLineInspectionRoute,
+  nameLineMaterialRoute,
   getDeliveryChoicesRoute,
   getDeliveryRoute,
   listDeliveriesRoute,
@@ -116,6 +117,7 @@ export type Command =
   | { readonly kind: 'edit'; readonly body: PutDeliveryRequest }
   | { readonly kind: 'receive'; readonly body: ReceiveDeliveryRequest }
   | { readonly kind: 'cancel'; readonly reason: string }
+  | { readonly kind: 'name'; readonly lineId: string; readonly materialSubmittalId: string }
   | { readonly kind: 'link'; readonly lineId: string; readonly inspectionId: string }
   | { readonly kind: 'dispose'; readonly lineId: string; readonly body: DisposeLineRequest };
 
@@ -142,6 +144,13 @@ export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliv
           await client.call(cancelDeliveryRoute, {
             ...versioned,
             body: { reason: command.reason },
+          });
+          return;
+        case 'name':
+          await client.call(nameLineMaterialRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: { materialSubmittalId: command.materialSubmittalId },
           });
           return;
         case 'link':

@@ -551,7 +551,8 @@ describe('a delivery', () => {
       {
         table_name: 'delivery_lines',
         columns:
-          'batch_no,disposition,disposition_reason,inspection_id,quarantined_at,received_qty,state',
+          'batch_no,disposition,disposition_reason,inspection_id,material_submittal_id,' +
+          'quarantined_at,received_qty,state',
       },
     ]);
   });

@@ -10,19 +10,22 @@ recording company, holder and approved material.
 
 ## Where to look
 
-| File                         | Holds                                                    |
-| ---------------------------- | -------------------------------------------------------- |
-| `delivery.access.ts`         | Who reads which deliveries, and who writes               |
-| `delivery.service.ts`        | The rules of recording, receiving and cancelling         |
-| `delivery.input.ts`          | What may be named on a delivery, and the check of it     |
-| `delivery.views.ts`          | The shapes a screen reads and the rows a request becomes |
-| `delivery.repository.ts`     | Storage, narrowed by the reader's scope                  |
-| `delivery.controller.ts`     | The routes, idempotency and versions                     |
-| `delivery.attachments.ts`    | The photo of the note and of the goods                   |
-| `line-inspection.service.ts` | Linking an inspection, applying its result, disposal     |
-| `stock-keeper.ts`            | The only code that changes stock on hand                 |
-| `stock.service.ts`           | Reading stock, issues and corrections                    |
-| `stock.repository.ts`        | Balances and ledger, narrowed by the reader's scope      |
+| File                          | Holds                                                    |
+| ----------------------------- | -------------------------------------------------------- |
+| `delivery.access.ts`          | Who reads which deliveries, and who writes               |
+| `delivery.service.ts`         | The rules of recording, receiving and cancelling         |
+| `delivery.input.ts`           | What may be named on a delivery, and the check of it     |
+| `delivery.views.ts`           | The shapes a screen reads and the rows a request becomes |
+| `delivery.repository.ts`      | Storage, narrowed by the reader's scope                  |
+| `delivery.controller.ts`      | The routes, idempotency and versions                     |
+| `delivery-line.controller.ts` | The routes of one received line                          |
+| `delivery.http.ts`            | What the two controllers share                           |
+| `delivery.attachments.ts`     | The photo of the note and of the goods                   |
+| `line-inspection.service.ts`  | Linking an inspection, applying its result, disposal     |
+| `line-material.service.ts`    | Naming the material of a line recorded without one       |
+| `stock-keeper.ts`             | The only code that changes stock on hand                 |
+| `stock.service.ts`            | Reading stock, issues and corrections                    |
+| `stock.repository.ts`         | Balances and ledger, narrowed by the reader's scope      |
 
 Approved materials come through `platform/materials/approved-materials.ts`. The quality module
 registers the source; with inspections switched off there is nothing to name, and the log works.
@@ -43,7 +46,9 @@ registers the source; with inspections switched off there is nothing to name, an
 ## Why is my quantity not in stock?
 
 Look in this order: the line's state; the result of its inspection; whether the line has an approved
-material (`inspected_unlinked` never becomes stock); an audit event `delivery.line_released`, which
-means the inspection no longer matched the goods when it was decided.
+material (an `inspected_unlinked` line is not stock until it names one); an audit event
+`delivery.line_released`, which means the inspection no longer matched the goods when it was
+decided. A line received without a material takes one later (`PUT .../lines/{lineId}/material`,
+audit `delivery.material_linked`); goods that had passed go into stock then.
 
 Every change writes an audit event `delivery.*` on the delivery's id.

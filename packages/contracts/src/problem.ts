@@ -148,6 +148,7 @@ export const PROBLEM_CODES = {
   stockInsufficient: 'STOCK_INSUFFICIENT',
   inspectionDoesNotCover: 'INSPECTION_DOES_NOT_COVER',
   lineNotQuarantined: 'LINE_NOT_QUARANTINED',
+  lineMaterialSet: 'LINE_MATERIAL_SET',
   lineNotReceived: 'LINE_NOT_RECEIVED',
   /** Goods are not received without a photo or scan of the delivery note (DR-2). */
   deliveryNoteRequired: 'DELIVERY_NOTE_REQUIRED',
