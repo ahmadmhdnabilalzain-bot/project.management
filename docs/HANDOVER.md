@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 04:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 05:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W6 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: `main` is `702fa178`. Package 4 (#746, 21 pull requests) is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **47 of the 174 slices of release 1** (52 passed rows, five of them are not slices; 2 January, 04:27 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,46 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 05:21 (it goes before the block of 04:45 and all below).**
+
+- **Proven: 47 of 174,** unchanged (#528, `eda3aae72`).
+- **`main` `702fa178`:** 31 checks green, the last one runs, none failed.
+- **Package 4, #746, head `15ba30a4f`:** 12 checks green, the demo story among them, 13 wait for a machine, none failed. Merge it when every check is green. 233 pull requests are open.
+- **The tester signed a variation to approval** on a local join of `main`, #761 and #661: installed from empty, from the early warning to the owner's signature with the second factor. Every refusal held. It counts only when it is on `main`. Not walked: a signed rejection or return, Arabic; variations have no screens yet.
+- **Approved since 04:45, for package 5 or later:**
+  - Programme: #550 `9600801c2`, #553 `e7f1fe9da`, #654 `8e1215d9c`, #665 `e103f727e`, #676 `a0b6f26f3`.
+  - Money and contracts: #521 `477392377`, #742 `c4a13f11a`, #675 `3880d71c` (with `main`: `027f4eaa2`), #701 `8b60b50b` (moved to `e13a8ecd4`; clashes in `modules/registry.ts` and `request-scope.architecture.test.ts`), #735 `e36c43611`.
+  - People and safety: #767 `eea721e63`, #773 `9264dc7c2` (the timekeeper's screens; it stands on package 4), #605 `9385bc033`.
+  - Others: #765 `df7579333` (moved to `995573fa5`), #762 `8bb689aa8`, #728 `51d9796a3` (moved to `bc6bda120`, W22 reads the rest). #501 `391f94962` holds `main` and is ready.
+- **Sent back with the points:**
+  - #551 `92b4c92f4` (W17): the stop of a consultant or client ended with the permit, so a new permit got round it.
+  - #560 `123004ac2` and #639 (W28): notes of skipped links are cut off after 200 others. Head of #560 now `5d9ccfa58`.
+  - #770 `6a5cd2308` (W15): who may read is decided on the unsent trade. #757 `3f3af0ec2` (W18): one main contractor changes the machine of the other's subcontractor.
+  - #760 `4ae07b843` (W25): the second automatic switch-off of a hint ends in an error. #771 `f5dc97130` (W24): a phrase that was found before is lost.
+  - #775 `b4d653810` (W13): a linked draft hides that a submission is late. #769 `d81ab9295` (W21): a withdrawn drawing is listed as openable.
+  - #577 `f5e5e9a00` (W9), to be carried into #617, #633, #643, #699. #758 `7948b1478` (W10): a long number breaks the phone width. #759 `ccaf95b09` (W23).
+  - Tests only: #705 `1dc3cf3a4` (W3, goes on top of #692), #768 `0ba11cd3f` (W30).
+  - Corrected, last look given out: #664 `39f8f4052` (W7), #764 `7d9af8621` (W28), #692 `41f8d2a1a` with #696 `55f6c8a14` (W8), #747 `f25a044ee` (W1), #761 `b62fdbd01` (W7).
+- **Other reviews given out:** W22 #777, #774, later #681; W16 #634; W28 #697 `d537909e5`; W11 #607, #629; W2 #632 `f0b4a8e87`, #575 `062bd960c`; W7 #711, #715; W19 #710, #748, #763, #645; W20 #718, #576, #720; W12 #660; W4 #682; W9 #684, #723; W26 #348 `6e1578f50`; W24 #766. The review of #667 (W4) says FIX, its text is still to be read.
+- **New pull requests:** #774 `c1185c1fa` (photos and files of material inspections, W2), #775 (submission schedule M23-5a, W13), #776 `b410587d8` (a paper sent to the PRO is a renewal unless the company says otherwise, W5), #777 `e1fa93646` (the phone's own lock, W27).
+- **Wait for a reviewer:** #776, #638 `31d3c0204`, #702 `dfe45a036`, #663 `f2d83cc40`, #670 `5bab82721`, #656 `bbb7edea8` (the last three moved after an earlier review), #505, #706, #724, #542, #749, and the libraries of Dependabot.
+- **Found:** `main` seems to have no screen and no route to suspend a company on a project or to reinstate it, although the modules have rules for it. W1 checks and builds it on `claude/p4-suspend-company`.
+- **Main still missing:** #532 (W10 brings it in now; #544, #547 and #650 wait for it).
+- **No place:** W37, the tester, since 05:16. Its next task is stored: the rows of `main` where only a refusal or Arabic is missing. W6 has a place again and brings `main` into #634, #640 and #694, then F-11.
+
+**Decided on 2 January between 04:45 and 05:21:**
+
+- Permits to work: a stop of a consultant or the client side stays until somebody who may lift it does so, also after the permit ended. An issued permit that has not started can be stopped too.
+- Variations: a main contractor that is not on the contract reads nothing of it, not even that it exists. The developer's project director may fetch the evidence of a signature too. The owner may sign the variation of a suspended contractor and is told that it is suspended.
+- Bill of quantities: the developer's project director approves a priced bill; the representative neither reads its prices nor approves it; finance reads only.
+- Programme import: a skipped link needs a confirmation before the import is applied, as a lost Arabic name does. Activities that are missing from the file are listed before they are removed.
+- Progress reports: tree and curve follow one rule (claimed up to the data date, as certified when sealed), and the last point of the curve equals the tree.
+- Hints: a check turns itself off only when at least two people said that it was wrong.
+- Actions of meetings: a check day that a check moved stays, unless somebody changed it in the new minutes.
+- Submission schedule: one submittal may cover several planned rows.
+- Plant: only the company that registered a machine changes it.
+- Assistant: before a real model is connected, amounts written as جنيه, دينار, روبية, ر.س, "lakh", "KD" and "S.R.", and phone numbers split by line breaks, bars or commas, are hidden too (W19).
 
 **State on 2 January, 04:45 (it goes before the block of 04:21 and all below).**
 
