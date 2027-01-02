@@ -11,17 +11,25 @@ import type {
 } from './site-settings.repository.js';
 import {
   ProjectNotFoundError,
+  ProjectWideForbiddenError,
   ReporterListForbiddenError,
   ReporterOrganisationInvalidError,
   SiteSettingsInvalidError,
 } from './site.errors.js';
-import { assertMayWrite, assertTakesPart } from './site-access.js';
+import {
+  assertMayWrite,
+  assertTakesPart,
+  hasSeveralMainContractors,
+  maySetProjectWide,
+} from './site-access.js';
 
 export interface SiteCaller {
   readonly tenantId: string;
   readonly userId: string;
   /** The organisation the caller acts for. */
   readonly orgId: string;
+  /** The caller's organisation is the company that owns the installation. */
+  readonly hostTenant?: boolean;
 }
 
 /** The rules that span two settings, checked on the result of a change. */
@@ -37,6 +45,12 @@ function assertConsistent(settings: SiteSettingsValues): void {
   }
 }
 
+/** The settings as one company sees them: with whether it may change them, and why not. */
+export type SiteSettingsView = SiteSettings & {
+  readonly mayChange: boolean;
+  readonly severalMainContractors: boolean;
+};
+
 export class SiteSettingsService {
   constructor(
     private readonly database: Pick<Database, 'withScope'>,
@@ -45,11 +59,20 @@ export class SiteSettingsService {
     private readonly logger: Pick<PinoLogger, 'info'>,
   ) {}
 
-  async get(caller: SiteCaller, projectId: string): Promise<SiteSettings> {
+  async get(caller: SiteCaller, projectId: string): Promise<SiteSettingsView> {
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
-      await assertTakesPart(tx, projectId, caller.orgId);
-      return this.repository.find(tx, projectId);
+      const participation = await assertTakesPart(tx, projectId, caller.orgId);
+      const severalMainContractors = await hasSeveralMainContractors(tx, projectId);
+      const mayChange = maySetProjectWide(participation, {
+        isHost: caller.hostTenant === true,
+        severalMainContractors,
+      });
+      return {
+        ...(await this.repository.find(tx, projectId)),
+        mayChange,
+        severalMainContractors,
+      };
     });
   }
 
@@ -66,14 +89,22 @@ export class SiteSettingsService {
     projectId: string,
     expectedRowVersion: number,
     patch: UpdateSiteSettingsRequest,
-  ): Promise<SiteSettings> {
+  ): Promise<SiteSettingsView> {
     const updated = await this.database.withScope(
       { tenantId: caller.tenantId, projectId },
       async (tx) => {
         await this.assertProject(tx, projectId);
-        const { mainContractor, clientSide } = await assertMayWrite(tx, projectId, caller.orgId);
+        const participation = await assertMayWrite(tx, projectId, caller.orgId);
+        const isHost = caller.hostTenant === true;
+        const severalMainContractors = await hasSeveralMainContractors(tx, projectId, {
+          hold: true,
+        });
+        if (!maySetProjectWide(participation, { isHost, severalMainContractors })) {
+          throw new ProjectWideForbiddenError();
+        }
+        const { mainContractor, clientSide } = participation;
         // The reporter list decides who may record the site's facts: not every party's to set.
-        const maySetReporters = mainContractor || clientSide;
+        const maySetReporters = mainContractor || clientSide || isHost;
         if (patch.requiredReporterOrgIds !== undefined && !maySetReporters) {
           throw new ReporterListForbiddenError();
         }
@@ -95,7 +126,7 @@ export class SiteSettingsService {
           before,
           after,
         });
-        return after;
+        return { ...after, mayChange: true, severalMainContractors };
       },
     );
     this.logger.info({ projectId, changed: Object.keys(patch) }, 'Site settings changed');

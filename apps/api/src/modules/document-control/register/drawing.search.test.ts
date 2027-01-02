@@ -14,10 +14,15 @@ describe('drawings in search', () => {
     // Any use of the database would throw.
     const tx = null as never;
 
-    const found = await drawingSearchSource().find(tx, { principal, projectId: 'p' }, () => {
-      throw new Error('The words were matched before the permission was asked.');
-    });
+    const match = Object.assign(
+      (): never => {
+        throw new Error('The words were matched before the permission was asked.');
+      },
+      { wordsHeld: (): never => match() },
+    );
 
-    expect(found).toEqual([]);
+    const found = await drawingSearchSource().find(tx, { principal, projectId: 'p' }, match);
+
+    expect(found.ids).toEqual([]);
   });
 });
