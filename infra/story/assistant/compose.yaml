@@ -1,0 +1,16 @@
+# Walk tooling for the assistant: see README.md beside this file. Used only as an override of
+# ../compose.yaml; relative paths are read from that file's folder.
+services:
+  api:
+    environment:
+      AI_CLIENT_SECTOR: ${WALK_SECTOR:-commercial}
+      AI_PROCESSING_PROFILE: consented_global
+      AI_MODEL_ID: stand-in
+      AI_MODEL_API_KEY: stand-in-not-a-key
+      # Micro-US-dollars per million tokens, so that the budget is counted down.
+      AI_MODEL_INPUT_PRICE: "1000000"
+      AI_MODEL_OUTPUT_PRICE: "1000000"
+      ASSISTANT_STAND_IN: "on"
+      NODE_OPTIONS: --import /walk/stand-in.mjs
+    volumes:
+      - ./assistant/stand-in.mjs:/walk/stand-in.mjs:ro
