@@ -32,9 +32,11 @@ import { revisionContext } from './drawing.resource.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
 import {
+  isContractRevisionPending,
+  mayIssueForConstruction,
   mayMove,
   needsApproval,
-  revisionCode,
+  nextRevisionCode,
   revisionFile,
   type RevisionAction,
 } from './drawing-rules.js';
@@ -46,6 +48,7 @@ import {
   notTheOriginator,
   designByConsultantOnly,
   locationUnknown,
+  notForConstruction,
   notFound,
   recipientNotActive,
   referenceInvalid,
@@ -91,6 +94,13 @@ const TYPE_CODES: Record<DrawingType, string> = {
   as_built: 'AB',
 };
 const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
+
+/** One revision at a time: nothing starts while another is in progress or out for review. */
+function requireNoOpenRevision(revisions: readonly { readonly container: string }[]): void {
+  if (revisions.some((row) => row.container === 'wip' || row.container === 'shared')) {
+    throw revisionInUse();
+  }
+}
 
 /**
  * The drawing register (design 02 §2.3, §3.2). The register row is visible to the whole project; a
@@ -204,9 +214,32 @@ export class DrawingService {
         // Under row security a current revision the company was not given reads as none.
         publishedRevisionWithheld:
           drawing.drawing.currentPublishedRevisionId !== null && drawing.current === null,
+        currentRevisionMissing: await this.companiesWithoutCurrent(tx, caller, drawing),
         revisions: revisions.map((row) => toRevisionView(row, caller.orgId)),
+        constructionIssue: await this.constructionIssueOf(tx, caller, drawing),
       };
     });
+  }
+
+  /**
+   * Who could be given the current revision and holds none of it: for the originator alone, who
+   * sees every grant on its record and decides whom to give it to (RULINGS, late companies).
+   */
+  private async companiesWithoutCurrent(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    { drawing }: DrawingRecord,
+  ) {
+    const current = drawing.currentPublishedRevisionId;
+    if (current === null || drawing.ownerOrgId !== caller.orgId || drawing.status === 'void') {
+      return [];
+    }
+    const active = await repository.companiesWithLogin(tx, caller.projectId, ['active']);
+    const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, current);
+    return repository.companyNames(
+      tx,
+      active.filter((id) => id !== caller.orgId && !held.includes(id)),
+    );
   }
 
   /**
@@ -367,9 +400,7 @@ export class DrawingService {
       const drawing = await this.lockOwn(scoped, caller, drawingId);
       // The originator holds a grant on every revision of its drawing, so this sees them all.
       const revisions = await repository.listRevisions(scoped, drawingId);
-      if (revisions.some((row) => row.container === 'wip' || row.container === 'shared')) {
-        throw revisionInUse();
-      }
+      requireNoOpenRevision(revisions);
       const source = body.sourceSubmittalRevisionId;
       if (source !== undefined) {
         const fits =
@@ -386,7 +417,10 @@ export class DrawingService {
         drawingId,
         ownerOrgId: caller.orgId,
         seq,
-        code: revisionCode(drawing.revisionPhase, seq),
+        code: nextRevisionCode(
+          drawing.revisionPhase,
+          revisions.map((row) => row.code),
+        ),
         reasonForIssue: body.reasonForIssue,
         sheetNumber: body.sheetNumber ?? null,
         sheetRevision: body.sheetRevision ?? null,
@@ -410,6 +444,38 @@ export class DrawingService {
         },
       );
       return this.revisionView(scoped, caller, drawingId, id);
+    });
+  }
+
+  /**
+   * A design drawing becomes a contract drawing (design 02 §2.3): its next revision is C01. The
+   * consultant that originates it says so, once, and never while a revision is on its way.
+   */
+  async issueForConstruction(
+    caller: DrawingCaller,
+    drawingId: string,
+    expectedRowVersion: number,
+    existing?: TenantTransaction,
+  ): Promise<Drawing> {
+    return this.inProject(caller, existing, async (tx) => {
+      // The same lock a new revision takes, so a code is never given in the phase just left.
+      const drawing = await this.lockOwn(tx, caller, drawingId);
+      await this.requireConsultant(tx, caller);
+      assertRowVersionMatches(expectedRowVersion, drawing.version);
+      if (!mayIssueForConstruction(drawing)) throw notForConstruction();
+      const revisions = await repository.listRevisions(tx, drawingId);
+      requireNoOpenRevision(revisions);
+      await repository.issueForConstruction(tx, drawingId, caller.userId);
+      await this.audit.record(tx, {
+        actorType: 'user',
+        actorId: caller.userId,
+        action: 'drawing.issued_for_construction',
+        recordType: 'drawing',
+        recordId: drawingId,
+        before: { drawingType: drawing.drawingType, revisionPhase: drawing.revisionPhase },
+        after: { drawingType: 'ifc', revisionPhase: 'contract' },
+      });
+      return this.drawingOf(await this.require(tx, drawingId), caller);
     });
   }
 
@@ -680,8 +746,26 @@ export class DrawingService {
     });
   }
 
+  /** The person is named inside their own company; others know the company. */
+  private async constructionIssueOf(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    { drawing }: DrawingRecord,
+  ): Promise<DrawingDetail['constructionIssue']> {
+    const { constructionIssuedAt: at, constructionIssuedBy: by } = drawing;
+    if (at === null || by === null) return null;
+    const isOwn = drawing.ownerOrgId === caller.orgId;
+    const byName = isOwn ? ((await repository.displayNameOf(tx, by)) ?? null) : null;
+    return { at: at.toISOString(), byName };
+  }
+
   private drawingOf(row: DrawingRecord, caller: DrawingCaller): Drawing {
     const { drawing } = row;
+    const isFree = drawing.ownerOrgId === caller.orgId && !row.hasOpenRevision;
+    const actions = [
+      ...(isFree ? ['add-revision'] : []),
+      ...(isFree && mayIssueForConstruction(drawing) ? ['issue-for-construction'] : []),
+    ];
     return {
       id: drawing.id,
       ref: drawing.ref,
@@ -694,6 +778,7 @@ export class DrawingService {
       originatorOrgId: drawing.ownerOrgId,
       originatorName: row.originatorName,
       status: drawing.status,
+      contractRevisionPending: isContractRevisionPending(drawing),
       sheetNumber: row.sheetNumber,
       currentRevision:
         row.current === null
@@ -701,7 +786,7 @@ export class DrawingService {
           : { ...row.current, publishedAt: row.current.publishedAt?.toISOString() ?? null },
       rowVersion: drawing.version,
       updatedAt: drawing.updatedAt.toISOString(),
-      actions: drawing.ownerOrgId === caller.orgId && !row.hasOpenRevision ? ['add-revision'] : [],
+      actions,
     };
   }
 

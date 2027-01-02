@@ -25,6 +25,31 @@ export const changesOf = (ledger: LeafLedger): LeafChanges => ({
   certified: certifiedChanges(ledger.decisions),
 });
 
+export interface SealedLeafChanges extends LeafChanges {
+  /** True when the certified value at the data date was decided after it. */
+  readonly certifiedLater: boolean;
+}
+
+/**
+ * The series of a leaf as a frozen report seals it, by the rule of its tree (design §3.6): work
+ * claimed up to the data date, as certified when the report is sealed. A certified value is dated
+ * by the work it certifies, not by the day of the decision as on the live curve.
+ */
+export function sealedChangesOf(ledger: LeafLedger, dataDate: string): SealedLeafChanges {
+  const upTo = <T extends { readonly asOfDate: string }>(records: readonly T[]): T[] =>
+    records.filter((record) => record.asOfDate <= dataDate);
+  // In the order decided; the sort is stable, so among decisions on one claim the newest is last.
+  const decisions = upTo(ledger.decisions).sort(
+    (a, b) => a.asOfDate.localeCompare(b.asOfDate) || a.entrySeq - b.entrySeq,
+  );
+  const held = decisions.at(-1);
+  return {
+    claimed: claimedChanges(upTo(ledger.claims)),
+    certified: claimedChanges(decisions),
+    certifiedLater: held !== undefined && held.decidedOn > dataDate,
+  };
+}
+
 /**
  * Rewrites the series of one leaf from its ledger. It reads the whole ledger of the leaf, so it is
  * safe to repeat, in any order of events. The consumer, the nightly reconcile and the demo seed all

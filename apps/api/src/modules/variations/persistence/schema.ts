@@ -47,6 +47,7 @@ import {
   workingEntriesArePrivate,
   workingPriceIsPrivate,
   partyUpdates,
+  readByItsPeople,
 } from './policies.js';
 
 const createdAt = (name = 'created_at') =>
@@ -148,6 +149,7 @@ export const variation = pgTable(
     }).onDelete('restrict'),
     tenantProjectScope(table),
     draftIsPrivate(table),
+    readByItsPeople(table),
     contractorInserts(table),
     partyUpdates(table),
   ],

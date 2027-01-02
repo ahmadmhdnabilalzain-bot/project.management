@@ -83,8 +83,8 @@ const type = (tail: string, code: string, nameEn: string, nameAr: string) => ({
   rowVersion: 1,
 });
 
-async function open(page: Page) {
-  await signIn(page, { companyPermissions: PERMISSIONS, permissions: [] });
+async function open(page: Page, permissions: readonly string[] = PERMISSIONS) {
+  await signIn(page, { companyPermissions: [...permissions], permissions: [] });
   const sent: { path: string; body: unknown }[] = [];
   const isPapers = (url: URL) =>
     url.pathname.startsWith('/api/v1/organisations/') ||
@@ -240,4 +240,29 @@ test('a paper is renewed with its new expiry date, by keyboard from the person',
 
   expect(sent.map((one) => one.path.split('/').at(-1))).toEqual(['renewals']);
   expect(sent[0]?.body).toMatchObject({ expiryDate: '2031-05-01', submit: true });
+});
+
+/** What a timekeeper holds: no right to the requirements matrix. */
+const TIMEKEEPER = [
+  'document_type:view',
+  'worker:view',
+  'worker:create',
+  'worker:edit',
+  'person_document:view',
+  'person_document:create',
+  'person_document:edit',
+  'company_document:view',
+  'expiry_watch:view',
+];
+
+test('a timekeeper sees the staff papers and the job of each person, in both languages', async ({
+  page,
+}) => {
+  await open(page, TIMEKEEPER);
+  await page.goto('/company/people');
+  await expect(page.getByRole('heading', { level: 1, name: 'Staff papers' })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Steel fixer').first()).toBeVisible();
+  await switchToArabic(page);
+  await expect(page.getByRole('main').getByText('حدّاد تسليح').first()).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
 });

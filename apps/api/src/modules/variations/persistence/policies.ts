@@ -1,8 +1,8 @@
 /**
  * The access rules of the variation tables (design variations §1.3 and §3.2).
  *
- * The register row is WSH: every party of the project reads it once it is served or submitted, and
- * only the contractor that raised it writes it. The price rows are CON: they use the money wall of
+ * The register row is WSH: once it is served or submitted, the parties of its contract, the client
+ * side and the consultants read it. Only the contractor that raised it writes it. The price rows are CON: they use the money wall of
  * the contract register (`conContractParty`, `conMoneySide`), so a consultant reads none.
  */
 import { sql, type SQL } from 'drizzle-orm';
@@ -15,10 +15,14 @@ import {
   activeContractorOf,
   activeEmployerOf,
   activeReviewerOf,
+  onContract,
   pmApp,
 } from '../../contracts/index.js';
 import { REVIEW_STATUSES } from '../domain/approval.js';
 import { PRICE_OPEN_STATUSES, PRICE_STATED_STATUSES } from '../domain/lifecycle.js';
+
+/** The party classes that read every variation of their project. */
+const READER_CLASSES = ['developer', 'consultant'] as const;
 
 interface RegisterColumns {
   readonly tenantId: AnyPgColumn;
@@ -35,6 +39,20 @@ export const draftIsPrivate = (table: RegisterColumns) =>
     to: pmApp,
     // CASE, not a disjunction: policies never use OR (RULINGS R9).
     using: sql`case when ${table.sharedAt} is null then ${table.raisedByOrgId} = ${currentPartyOrgId} else true end`,
+  });
+
+/**
+ * Who reads a variation at all: a party of its contract, and the client side and the consultants
+ * of the project. Another contractor reads nothing of it, not even that it exists. What a role may
+ * do with it is the application's to decide.
+ */
+export const readByItsPeople = (table: { tenantId: AnyPgColumn; contractId: AnyPgColumn }) =>
+  pgPolicy('variation_readers', {
+    as: 'restrictive',
+    for: 'select',
+    to: pmApp,
+    // CASE, not a disjunction: policies never use OR (RULINGS R9).
+    using: sql`case when ${onContract(table)} then true else exists (select 1 from participants p where p.tenant_id = ${table.tenantId} and p.id = ${currentParticipantId} and ${sql.raw(`p.party_class in (${READER_CLASSES.map((one) => `'${one}'`).join(', ')})`)}) end`,
   });
 
 const ownContractor = (table: RegisterColumns): SQL =>

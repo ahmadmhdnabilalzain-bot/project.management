@@ -12,6 +12,11 @@ export {
 } from './civil-date.js';
 export { type CalendarSettingsPort } from './calendar-settings.port.js';
 export { CalendarModule } from './calendar.module.js';
+export {
+  type ProjectCalendar,
+  type ProjectCalendarKind,
+  ProjectCalendarRepository,
+} from './project-calendar.repository.js';
 export { CalendarService } from './calendar.service.js';
 export {
   type CalendarSeedHoliday,

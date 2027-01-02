@@ -25,7 +25,10 @@ import {
   isForeignKeyViolation,
   isUniqueViolation,
 } from '../../../platform/database/pg-errors.js';
-import { ParticipantRepository } from '../repositories/participant.repository.js';
+import {
+  ParticipantRepository,
+  type StandingNote,
+} from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 import { assertAppointmentCanEnd } from '../../contracts/index.js';
 
@@ -112,6 +115,7 @@ export class ParticipantService {
           'The organisation does not act as this party type.',
         );
       }
+      await this.requireNotSuspended(tx, fields.projectId, fields.organisationId);
       return await this.participants.insert(tx, context.tenantId, context.actorUserId, {
         ...fields,
         accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
@@ -189,6 +193,7 @@ export class ParticipantService {
     context: ActorContext,
     id: string,
     action: ParticipantTransition,
+    standing?: StandingNote,
   ): Promise<Participant> {
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const current = await this.participants.findById(tx, id);
@@ -211,13 +216,44 @@ export class ParticipantService {
         actorUserId: context.actorUserId,
       });
     }
-    const row = await this.participants.transition(tx, id, current.status, to, context.actorUserId);
+    if (action === 'accept') {
+      await this.requireNotSuspended(tx, current.projectId, current.organisationId);
+    }
+    const row = await this.participants.transition(
+      tx,
+      id,
+      current.status,
+      to,
+      context.actorUserId,
+      standing,
+    );
     if (row === undefined) {
       return refuse();
     }
     await this.meetStageGuards(tx, context, row);
     await this.announceActivation(tx, context, row);
     return row;
+  }
+
+  /**
+   * A suspension stops every part a company holds on the project, so while one stands the company
+   * gets no new part and no waiting one comes into force.
+   */
+  private async requireNotSuspended(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+  ): Promise<void> {
+    const appointments = await this.participants.lockProject(tx, projectId);
+    const isSuspended = appointments.some(
+      (one) => one.organisationId === organisationId && one.status === 'suspended',
+    );
+    if (isSuspended) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.companySuspended,
+        'This company is suspended on the project. Reinstate it first.',
+      );
+    }
   }
 
   /** Told in the same transaction, so whoever owes the company something hears of it once it is in. */

@@ -274,7 +274,12 @@ describe('attachments HTTP API: confirming once per Idempotency-Key', () => {
 
 describe('attachments HTTP API: input', () => {
   it.each([
-    ['a type outside the allow-list', { contentType: 'text/html' }, 415, 'UNSUPPORTED_MEDIA_TYPE'],
+    [
+      'a type outside the allow-list',
+      { contentType: 'text/html' },
+      415,
+      'ATTACHMENT_TYPE_NOT_ACCEPTED',
+    ],
     ['a size over the limit', { sizeBytes: 999_999_999_999 }, 413, 'PAYLOAD_TOO_LARGE'],
     ['a non-uuid record id', { recordId: 'nope' }, 400, 'VALIDATION_FAILED'],
     ['a zero size', { sizeBytes: 0 }, 400, 'VALIDATION_FAILED'],

@@ -1,5 +1,5 @@
 import type { ClientSettings } from '@pm/client-config';
-import type { ModuleSwitches } from '@pm/contracts';
+import { MEDIA_CONTENT_TYPES, type ModuleSwitches } from '@pm/contracts';
 import { z } from 'zod';
 import {
   type AttendanceConfig,
@@ -100,6 +100,8 @@ const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  // Short videos and voice notes: checked and cleaned of their place of recording on upload.
+  ...MEDIA_CONTENT_TYPES,
 ].join(',');
 
 /** Where this deployment runs. Gates demo-only behaviour; never a security boundary on its own. */

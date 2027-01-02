@@ -140,7 +140,8 @@ beforeAll(async () => {
     [TENANT, PROJECT],
   );
   database = fixture.createAppDatabase(4);
-  app = await startAuthApp({ MODULES_DISABLED: 'progress' }, undefined, database);
+  // `programme` needs `progress`, so the two are switched off together.
+  app = await startAuthApp({ MODULES_DISABLED: 'progress,programme' }, undefined, database);
   controller = await signedIn('contractor_document_controller');
 
   const author = controller.person.userId;

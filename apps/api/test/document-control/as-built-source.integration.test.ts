@@ -84,7 +84,11 @@ describe('the published as-built drawings', () => {
     await expect(
       published(IDS.contractor, [asBuilt.revisionId, draft.revisionId, shop.revisionId]),
     ).resolves.toEqual([
-      { revisionId: asBuilt.revisionId, name: `${asBuilt.number} ${asBuilt.code}` },
+      {
+        revisionId: asBuilt.revisionId,
+        name: `${asBuilt.number} ${asBuilt.code}`,
+        disciplineCode: 'ARC',
+      },
     ]);
   });
 

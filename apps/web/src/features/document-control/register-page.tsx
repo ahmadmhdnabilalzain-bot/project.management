@@ -137,6 +137,21 @@ function CurrentBadge({
 }) {
   const { t } = useTranslation('document-control');
   if (drawing.status === 'void') return <Badge>{t('register.void')}</Badge>;
+  if (drawing.contractRevisionPending) {
+    const code = drawing.currentRevision?.code;
+    return (
+      <Badge tone="warning">
+        <span>
+          {hasCode && code !== undefined && (
+            <>
+              <bdi>{code}</bdi> ·{' '}
+            </>
+          )}
+          {t('construction.pending')}
+        </span>
+      </Badge>
+    );
+  }
   if (!drawing.currentRevision) return <Badge>{t('register.notPublished')}</Badge>;
   return (
     <Badge tone="success">
