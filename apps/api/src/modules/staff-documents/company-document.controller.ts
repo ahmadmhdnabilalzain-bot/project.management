@@ -23,9 +23,9 @@ import {
   recordParamSchema,
   type RenewCompanyDocument,
   renewCompanyDocumentSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { companyDocumentRoutes as routes } from './documents.routes.js';
+import { companyDocumentRoutes as routes } from '@pm/contracts';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
 const record = new ZodValidationPipe(recordParamSchema);
@@ -151,6 +151,17 @@ export class CompanyDocumentController {
       (tx) => this.service.find(tx, documentId),
       (tx) => this.service.archiveIn(tx, actor, documentId, expected),
     );
+  }
+
+  @Route(routes.remove)
+  @CompanyRoute()
+  @RequirePermission('company_document:edit', companyPapers)
+  async remove(
+    @Req() request: FastifyRequest,
+    @Param('documentId', record) documentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<{ documentId: string }> {
+    return this.service.remove(companyActorOf(request), documentId, parseIfMatch(ifMatch));
   }
 
   @Route(routes.renew)

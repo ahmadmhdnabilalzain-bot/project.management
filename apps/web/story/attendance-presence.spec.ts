@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { walkDevices, walkQueue, walkScreens } from './attendance-screens';
+import { pickParty, type Party } from './acts';
 
 // Who is on site, against the real product (M10-3a, and the screens of M10-6b). Each party signs
 // in; a gate is enrolled and approved; it sends signed swipes; the lists and the counts
@@ -20,9 +21,14 @@ interface Answer<Body = unknown> {
   readonly body: Body;
 }
 
-async function signIn(browser: Browser, user: string): Promise<Page> {
+async function signIn(
+  browser: Browser,
+  user: string,
+  party: Party = 'Main contractor',
+): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto('/');
+  await pickParty(page, party);
   await page.locator('#username').fill(`story.${user}`);
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#kc-login').click();
@@ -146,8 +152,8 @@ test('who is on site, for each party', async ({ browser }) => {
   const security = await signIn(browser, 'security');
   const manager = await signIn(browser, 'manager');
   const timekeeper = await signIn(browser, 'timekeeper');
-  const engineer = await signIn(browser, 'engineer');
-  const client = await signIn(browser, 'client');
+  const engineer = await signIn(browser, 'engineer', 'Consultant');
+  const client = await signIn(browser, 'client', 'Client');
   const earlyWorks = await signIn(browser, 'earlyworks');
 
   const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
