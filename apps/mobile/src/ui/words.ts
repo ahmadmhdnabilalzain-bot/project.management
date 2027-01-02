@@ -24,6 +24,7 @@ export const en = {
   scanNoCamera:
     'The app may not use the camera. Type the address, or allow it in the phone settings.',
   scanStop: 'Type the address instead',
+  scanAskAgain: 'Ask for the camera again',
   connectNotSaved: 'This could not be saved on the phone. Try again.',
   signInWrongAddress:
     'This sign-in page does not know this address. Check the address with your company.',
@@ -144,6 +145,7 @@ export const ar: Record<Word, string> = {
   scanHint: 'وجّه الكاميرا إلى الرمز الذي تعرضه شركتك في تطبيق الويب.',
   scanNoCamera: 'لا يُسمح للتطبيق باستخدام الكاميرا. اكتب العنوان، أو اسمح بها من إعدادات الهاتف.',
   scanStop: 'اكتب العنوان بدلاً من ذلك',
+  scanAskAgain: 'اطلب استخدام الكاميرا مرة أخرى',
   connectNotSaved: 'تعذر الحفظ على الهاتف. حاول مرة أخرى.',
   signInWrongAddress: 'صفحة الدخول هذه لا تعرف هذا العنوان. تحقق من العنوان مع شركتك.',
   signInAt: 'تُطلب كلمة مرورك في',

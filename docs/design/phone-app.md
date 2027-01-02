@@ -211,6 +211,11 @@ another person on the same phone is shown nothing; sign-out removes everything.
 person confirms the host as when typing. The web app shows the code in the account menu, _Connect a
 phone_, only where the installation offers phones. Scanning is not in the app's web build and **not
 proven** until it has run on a device.
+The app asks for the camera once; after a refusal it says why nothing is shown and offers a button to
+ask again.
+
+**Not verified, to settle before a government client:** whether the barcode library Android uses for
+scanning (Google's ML Kit, through `expo-camera`) sends usage data to Google.
 
 **Not built yet:** the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
