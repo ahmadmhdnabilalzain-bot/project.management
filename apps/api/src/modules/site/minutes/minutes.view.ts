@@ -1,6 +1,6 @@
 import type { IssuedMinutesResponse, MinuteItemInput, NoCopyReason } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { companiesNamed, mayBeGivenCopy } from './domain/audience.js';
+import { issuedCompanies, mayBeGivenCopy } from './domain/audience.js';
 import { companiesOf } from './domain/standing.js';
 import type { ActionRow, MinutesRepository, MinutesRow } from './minutes.repository.js';
 
@@ -31,7 +31,7 @@ export async function presentMinutes(
   // Who else was to get a copy, and how it stands, is the chair's business alone.
   const noCopies = runsSeries ? await minutes.noCopies(tx, row.id) : [];
   const standings = companiesOf(await minutes.places(tx, row.projectId));
-  const named = companiesNamed({ attendees, items, actions: [...actions.values()] });
+  const issued = issuedCompanies(attendees, { items, actions: [...actions.values()] });
   const names = await minutes.companyNames(tx, [
     ...noCopies.map((entry) => entry.organisationId),
     ...attendees.map((attendee) => attendee.organisationId),
@@ -79,7 +79,7 @@ export async function presentMinutes(
       organisationId: entry.organisationId,
       organisationName: company(entry.organisationId),
       reason: entry.reason as NoCopyReason,
-      mayGive: mayGive && mayBeGivenCopy(standings.get(entry.organisationId), named),
+      mayGive: mayGive && mayBeGivenCopy(standings.get(entry.organisationId), issued),
     })),
     items: items.map((item) => {
       const found = item.actionId === null ? undefined : actions.get(item.actionId);

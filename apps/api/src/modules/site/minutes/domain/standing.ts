@@ -15,6 +15,8 @@ export interface Company {
    * is so by an active place; a suspended one is only named as held back.
    */
   readonly partyTypes: readonly string[];
+  /** The kinds of its suspended places with a login, whatever its standing. */
+  readonly suspendedPartyTypes: readonly string[];
 }
 
 export interface Place {
@@ -58,6 +60,9 @@ function companyOf(organisationId: string, places: readonly Place[]): Company {
       standing === 'left'
         ? []
         : signsIn.filter((p) => standingOf(p) === standing).map((p) => p.partyType),
+    suspendedPartyTypes: signsIn
+      .filter((p) => standingOf(p) === 'suspended')
+      .map((p) => p.partyType),
   };
 }
 

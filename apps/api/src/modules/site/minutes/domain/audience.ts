@@ -58,33 +58,43 @@ export function itemAudience(
   return audience;
 }
 
-/** The issued records that give a company a claim to a copy beyond reading. */
+/** The issued records that name a company beyond having it attend. */
 export interface NamedInMinutes {
-  readonly attendees: readonly { readonly organisationId: string }[];
   readonly items: readonly { readonly taggedOrgIds: readonly string[] }[];
   readonly actions: readonly { readonly assigneeOrgId: string; readonly checkOrgId: string }[];
 }
 
-export const companiesNamed = ({
-  attendees,
-  items,
-  actions,
-}: NamedInMinutes): ReadonlySet<string> =>
-  new Set([
-    ...attendees.map((attendee) => attendee.organisationId),
+/** What issued minutes say about who was there and whom their items name. */
+export interface IssuedCompanies {
+  readonly attended: ReadonlySet<string>;
+  readonly named: ReadonlySet<string>;
+}
+
+export const issuedCompanies = (
+  attendees: readonly { readonly organisationId: string }[],
+  { items, actions }: NamedInMinutes,
+): IssuedCompanies => ({
+  attended: new Set(attendees.map((attendee) => attendee.organisationId)),
+  named: new Set([
     ...items.flatMap((item) => item.taggedOrgIds),
     ...actions.flatMap((action) => [action.assigneeOrgId, action.checkOrgId]),
-  ]);
+  ]),
+});
 
 /**
- * Whether a held-back copy can be given now. A company the minutes do not name was owed one as a
- * reader, so it waits for an active place that reads: given through any other place, the copy
- * would count as given and hold nothing.
+ * Whether a held-back copy can be given now. Given once, it is never given again, so it waits
+ * while it would hold less than the company is owed: a company that did not attend waits for its
+ * suspended reading place, and one the minutes do not name waits for any reading place.
  */
-export const mayBeGivenCopy = (
+export function mayBeGivenCopy(
   company: Company | undefined,
-  named: ReadonlySet<string>,
-): company is Company =>
-  company !== undefined &&
-  mayTakeCopy(company) &&
-  (named.has(company.organisationId) || isReader(company, READS_ISSUED_MINUTES));
+  { attended, named }: IssuedCompanies,
+): company is Company {
+  if (company === undefined || !mayTakeCopy(company)) return false;
+  const { organisationId } = company;
+  if (attended.has(organisationId) || isReader(company, READS_ISSUED_MINUTES)) return true;
+  const readingPlaceSuspended = company.suspendedPartyTypes.some((type) =>
+    (READS_ISSUED_MINUTES as readonly string[]).includes(type),
+  );
+  return !readingPlaceSuspended && named.has(organisationId);
+}
