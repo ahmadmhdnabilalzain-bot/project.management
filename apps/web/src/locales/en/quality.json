@@ -167,5 +167,18 @@
     "openSubmittal": "Open the submittal",
     "submittalHidden": "Your role does not pick submittals. Give the reference of the material approval here, if you know it.",
     "revision": "Revision {{number}}"
+  },
+  "files": {
+    "title": "Photos and files",
+    "none": "No files yet.",
+    "takePhoto": "Take a photo",
+    "choose": "Choose a file",
+    "uploading": "Adding the file…",
+    "failed": "The file was not added",
+    "loadFailed": "The files could not be loaded",
+    "open": "Open",
+    "openName": "Open {{name}}",
+    "checking": "Being checked",
+    "refused": "Refused"
   }
 }

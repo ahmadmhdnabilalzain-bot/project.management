@@ -23,6 +23,7 @@ import {
   numeric,
   primaryKey,
 } from 'drizzle-orm/pg-core';
+import { grtPolicies } from '../../grants/grt-table.js';
 import { actorForeignKeys } from './actor-keys.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentProjectId } from './current-scope.js';
@@ -376,3 +377,39 @@ export const wirCommentActions = pgTable(
     tenantProjectScope(table),
   ],
 ).enableRLS();
+
+/** One such table per kind of inspection: a GRT table holds the rows of one record type. */
+const attemptFilesTable = (name: string, recordType: 'wir' | 'mir') =>
+  pgTable(
+    name,
+    {
+      id: uuid('id').primaryKey(),
+      tenantId: tenantIdColumn(),
+      projectId: uuid('project_id').notNull(),
+    },
+    (table) => [
+      foreignKey({
+        name: `${name}_attempt_fk`,
+        columns: [table.tenantId, table.projectId, table.id],
+        foreignColumns: [
+          inspectionAttempts.tenantId,
+          inspectionAttempts.projectId,
+          inspectionAttempts.id,
+        ],
+      }).onDelete('restrict'),
+      ...grtPolicies(table, recordType),
+    ],
+  ).enableRLS();
+
+/**
+ * What the files of one attempt hang on (class GRT, record type `wir`; `id` is the attempt's).
+ * A company reads and adds them only while it holds a grant: the contractor from the start, the
+ * consultants from the send.
+ */
+export const inspectionAttemptFiles = attemptFilesTable('inspection_attempt_files', 'wir');
+
+/** The same for an attempt of a material inspection. */
+export const inspectionMaterialAttemptFiles = attemptFilesTable(
+  'inspection_material_attempt_files',
+  'mir',
+);

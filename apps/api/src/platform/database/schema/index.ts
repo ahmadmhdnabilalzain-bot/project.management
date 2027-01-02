@@ -215,6 +215,8 @@ export {
 } from '../../../modules/document-control/sends/send.schema.js';
 export { externalInspectionRecords } from './external-records.js';
 export {
+  inspectionAttemptFiles,
+  inspectionMaterialAttemptFiles,
   inspectionAttempts,
   inspectionChecklistItems,
   inspectionMaterials,

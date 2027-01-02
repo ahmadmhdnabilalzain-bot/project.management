@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   callerA1,
   callerFor,
@@ -13,7 +13,10 @@ import {
   TENANT_A,
   TENANT_B,
 } from '../../../test/support/attachments-fixtures.js';
-import { AttachableRecordRegistry } from './attachable-record-registry.js';
+import {
+  AttachableRecordRegistry,
+  type AttachableRecordType,
+} from './attachable-record-registry.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 
@@ -163,5 +166,44 @@ describe('ParentRecordAccessPolicy', () => {
     expect(await new ParentRecordAccessPolicy(registry).canView(caller, attachmentOnRfi())).toBe(
       false,
     );
+  });
+});
+
+describe('which files of a list the module lets a caller read', () => {
+  const files = [{ id: 'a' }, { id: 'b' }];
+  const policyWith = (hooks: Pick<AttachableRecordType, 'mayReadFile' | 'readableFiles'>) => {
+    const registry = new AttachableRecordRegistry();
+    registry.register({
+      recordType: RECORD_TYPE,
+      recordClass: 'WSH',
+      parentViewPermission: 'rfi:view',
+      parentWritePermission: 'rfi:edit',
+      resolve: () => undefined,
+      ...hooks,
+    });
+    return new ParentRecordAccessPolicy(registry);
+  };
+
+  it('asks once for the whole list where the module answers lists', async () => {
+    const readableFiles = vi.fn(() => Promise.resolve(new Set(['b'])));
+    const mayReadFile = vi.fn(() => Promise.resolve(true));
+
+    const readable = await policyWith({ readableFiles, mayReadFile }).readableFiles(
+      callerA1,
+      RECORD_TYPE,
+      files,
+    );
+
+    expect(readable).toEqual([{ id: 'b' }]);
+    expect(readableFiles).toHaveBeenCalledTimes(1);
+    expect(mayReadFile).not.toHaveBeenCalled();
+  });
+
+  it('asks file by file where it does not', async () => {
+    const mayReadFile = vi.fn((_scope, id: string) => Promise.resolve(id === 'a'));
+
+    await expect(
+      policyWith({ mayReadFile }).readableFiles(callerA1, RECORD_TYPE, files),
+    ).resolves.toEqual([{ id: 'a' }]);
   });
 });

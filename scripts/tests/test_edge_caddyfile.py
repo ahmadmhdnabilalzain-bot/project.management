@@ -55,10 +55,10 @@ def caddy_image() -> str:
     return match.group(1)
 
 
-def connect_sources(policy: str) -> list[str]:
-    """The sources of the policy's connect-src directive."""
+def sources(policy: str, directive: str) -> list[str]:
+    """The sources of one directive of the policy."""
     directives = dict(part.split(maxsplit=1) for part in policy.split(";") if part.strip())
-    return directives["connect-src"].split()
+    return directives[directive].split()
 
 
 class WebEdge(unittest.TestCase):
@@ -138,8 +138,16 @@ class WebEdge(unittest.TestCase):
                     self.assertIn("default-src 'none'", policy)
                     # Sign-in runs on the server. With no storage origin configured, the
                     # page calls its own origin only.
-                    self.assertEqual(connect_sources(policy), ["'self'"])
+                    self.assertEqual(sources(policy, "connect-src"), ["'self'"])
+                    self.assertEqual(sources(policy, "img-src"), ["'self'", "data:"])
                     self.assertIn("form-action 'self';", policy)
+
+    def test_photos_may_come_from_the_storage_origin(self) -> None:
+        # Record files are shown from signed links of the object store.
+        policy = next(
+            line for line in CADDYFILE.read_text("utf-8").splitlines() if "default-src" in line
+        )
+        self.assertIn("img-src 'self' data: {$STORAGE_PUBLIC_ORIGIN};", policy)
 
 
 if __name__ == "__main__":

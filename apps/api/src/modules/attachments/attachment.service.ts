@@ -264,13 +264,27 @@ export class AttachmentService {
       record,
       ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
     );
-    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
-    const last = rows[items.length - 1];
+    const taken = rows.slice(0, page.limit);
+    const last = taken.at(-1);
     return {
-      items,
+      // A page may then hold fewer than asked for; the next one starts after the last row read.
+      items: await this.listable(
+        caller,
+        record,
+        taken.map(({ cursorAt: _, ...file }) => file),
+      ),
       next:
         rows.length > page.limit && last !== undefined ? { at: last.cursorAt, id: last.id } : null,
     };
+  }
+
+  private async listable(
+    caller: AttachmentCaller,
+    { recordType }: RecordReference,
+    files: AttachmentRecord[],
+  ): Promise<AttachmentRecord[]> {
+    if (!this.policy.listsReadableOnly(recordType)) return files;
+    return this.policy.readableFiles(caller, recordType, files);
   }
 
   /** Metadata for one attachment; hidden and missing attachments are both 404 (D-04). */

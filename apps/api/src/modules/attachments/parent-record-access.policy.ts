@@ -30,6 +30,10 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return this.registry.get(recordType)?.generalDownload !== 'refused';
   }
 
+  listsReadableOnly(recordType: string): boolean {
+    return this.registry.get(recordType)?.listsReadableOnly === true;
+  }
+
   async mayReadFile(
     caller: AttachmentCaller,
     file: { readonly id: string; readonly recordType: string },
@@ -38,6 +42,26 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     if (ask === undefined) return true;
     const { tenantId, projectId, principal } = caller;
     return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
+  }
+
+  async readableFiles<F extends { readonly id: string }>(
+    caller: AttachmentCaller,
+    recordType: string,
+    files: readonly F[],
+  ): Promise<F[]> {
+    const ask = this.registry.get(recordType)?.readableFiles;
+    if (ask === undefined) {
+      const each = await Promise.all(
+        files.map((file) => this.mayReadFile(caller, { id: file.id, recordType })),
+      );
+      return files.filter((_, index) => each[index]);
+    }
+    const { tenantId, projectId, principal } = caller;
+    const ids = await ask(
+      { tenantId, projectId, partyOrgId: principal.orgId },
+      files.map((file) => file.id),
+    );
+    return files.filter((file) => ids.has(file.id));
   }
 
   async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
@@ -122,7 +146,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     const onParent =
       allowed(registration.parentViewPermission) &&
       (!(needsParentWrite && requiresParentWriteAction(permission)) ||
-        allowed(registration.parentWritePermission));
+        [registration.parentWritePermission].flat().some(allowed));
     const { author } = registration;
     if (onParent || author === undefined) return onParent;
     return (

@@ -78,9 +78,11 @@ export abstract class InspectionHttp {
 
   protected callerOf(request: FastifyRequest, projectId: string) {
     const principal = getRequestPrincipal(request);
-    const scope = getRequestScope(request);
+    const requestScope = getRequestScope(request);
     // The guard answers 401 first; this only protects a route wired without it.
-    if (principal === undefined || scope === undefined) throw inspectionForbidden();
+    if (principal === undefined || requestScope === undefined) throw inspectionForbidden();
+    // The file sets are behind record grants, which read the acting company.
+    const scope = { ...requestScope, partyOrgId: principal.orgId };
     const caller: Caller = { principal, projectId, kind: this.kind };
     return { caller, scope };
   }
