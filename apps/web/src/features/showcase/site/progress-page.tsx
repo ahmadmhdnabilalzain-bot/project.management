@@ -1,51 +1,11 @@
-import { useMemo } from 'react';
-import { Card } from '../../../components/ui/card';
 import { cx } from '../../../components/ui/class-names';
 import { DataTable } from '../../../components/ui/data-table';
-import { ChartSuspense, LazySCurveChart } from '../../../components/widgets/lazy-charts';
-import { useChartSetup } from './chart-setup';
 import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
-import { curve, lookAhead, pointsBetween, progressOf } from './model/programme';
+import { lookAhead, pointsBetween, progressOf } from './model/programme';
 import { Building } from './building';
 import { Enclosure } from './enclosure';
 import { Matrix } from './matrix';
 import { sitePage, useSite, type Site } from './page';
-
-function Curve({ site }: { readonly site: Site }) {
-  const { t, activities, data, percent, planDate } = site;
-  const chart = useChartSetup(site);
-  // The programme's figures are those of the day they were taken, not of the day they are read.
-  const asOf = planDate(0);
-  const labels = { ...chart.labels, today: t('programme.today', { date: asOf }) };
-  const points = useMemo(() => curve(activities, data.project), [activities, data.project]);
-  const finish = points.at(-1)?.day ?? 0;
-  const now = progressOf(activities);
-  const caption = t('progress.caption', {
-    actual: percent(now?.actual ?? 0),
-    planned: percent(now?.planned ?? 0),
-    date: planDate(finish),
-    asOf,
-  });
-  return (
-    <Card title={t('progress.curve')}>
-      <ChartSuspense loadingLabel={t('progress.loading')} aspectRatio={2.6}>
-        <LazySCurveChart
-          {...chart}
-          labels={labels}
-          caption={caption}
-          aspectRatio={2.6}
-          today={site.isoPlanDay(0)}
-          forecast={{ date: site.isoPlanDay(finish), value: 100 }}
-          points={points.map((p) => ({
-            date: site.isoPlanDay(p.day),
-            planned: p.planned,
-            actual: p.actual,
-          }))}
-        />
-      </ChartSuspense>
-    </Card>
-  );
-}
 
 function Packages({ site }: { readonly site: Site }) {
   const { t, activities, data, percent, format } = site;
@@ -247,7 +207,6 @@ export const ProgressPage = sitePage(() => {
         description={site.t('progress.description')}
       />
       <Building site={site} />
-      <Curve site={site} />
       <Enclosure site={site} />
       <Packages site={site} />
       <Matrix site={site} />

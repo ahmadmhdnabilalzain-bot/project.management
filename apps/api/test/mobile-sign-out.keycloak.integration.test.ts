@@ -255,6 +255,8 @@ describe('the offline sign-in of the phone app', () => {
 
     expect(token).toBeNull();
     expect(Date.now() - started).toBeGreaterThan(SHORT_LIFE_SECONDS * 1000 - 3000);
+    // One more renewal interval and time to answer; not the twice that a renewed life would give.
+    expect(Date.now() - started).toBeLessThan(SHORT_LIFE_SECONDS * 1000 + 9000);
   }, 90_000);
 
   // A sign-out that found no signal is sent later, perhaps after the person is back.

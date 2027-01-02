@@ -54,7 +54,7 @@ export interface PlanWorld {
   /** A request of a signed-in member under `/api/v1/projects/{PROJECT}/`. */
   call(
     who: CastKey,
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
     path: string,
     call?: Call,
   ): ReturnType<Browser['request']>;
