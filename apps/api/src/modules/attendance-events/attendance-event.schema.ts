@@ -34,6 +34,8 @@ import {
 } from './vocabulary.js';
 
 const pmGrantDefiner = pgRole('pm_grant_definer').existing();
+/** Owns the presence counts, which add up events across holders and return numbers only. */
+const pmRosterDefiner = pgRole('pm_roster_definer').existing();
 
 /**
  * One arrival or departure. A device's is made from one inbox row by
@@ -146,6 +148,11 @@ export const attendanceEvents = pgTable(
       sql`substring(uuid_send(${table.id}) from 1 for 6) = substring(int8send(floor(extract(epoch from ${table.deviceTime}) * 1000)::bigint) from 3)`,
     ),
     ...grtPolicies(table, 'attendance_event'),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
     pgPolicy('attendance_definer_insert', {
       for: 'insert',
       to: pmGrantDefiner,
@@ -190,5 +197,10 @@ export const attendanceEventDecisions = pgTable(
       sql`(${table.decision} = 'rejected') = (${table.refusalReason} is not null)`,
     ),
     ...grtChildPolicies({ ...table, parentId: table.eventId }, 'attendance_event'),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();
