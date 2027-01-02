@@ -129,6 +129,7 @@ interface Answers {
   readonly drawings?: DrawingPage;
   readonly progress?: ProgressOverview;
   readonly refused?: string;
+  readonly mayOpen?: boolean;
 }
 
 function server({ refused, ...answers }: Answers = {}) {
@@ -161,7 +162,7 @@ function server({ refused, ...answers }: Answers = {}) {
       return ok({
         stage: 'construction',
         earlyWorks: false,
-        mayOpen: false,
+        mayOpen: answers.mayOpen ?? false,
         mayMarkEarlyWorks: false,
         submissionsOpen: true,
       });
@@ -189,6 +190,26 @@ function server({ refused, ...answers }: Answers = {}) {
 const figure = (name: RegExp) => screen.findByRole('link', { name });
 
 describe('project overview', () => {
+  it('offers_the_move_of_the_stage_to_the_person_who_may_make_it', async () => {
+    const permissions = [...ALL, 'project_stage:admin'] as const;
+    await renderApp({ path, permissions, apiClient: server({ mayOpen: true }).client });
+
+    const section = await screen.findByRole('region', { name: 'Project stage' });
+    expect(within(section).getByRole('button', { name: 'Move the stage' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['nothing to move', [...ALL, 'project_stage:admin'] as const, false],
+    ['no right to move', ALL, true],
+  ])('shows_no_stage_card_with_%s', async (_case, permissions, mayOpen) => {
+    const { client, call } = server({ mayOpen });
+    await renderApp({ path, permissions, apiClient: client });
+
+    await figure(/Waiting for your company/);
+    expect(call).toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'Project stage' })).not.toBeInTheDocument();
+  });
+
   it('counts_what_waits_for_the_company_and_opens_the_record', async () => {
     await renderApp({ path, permissions: ALL, apiClient: server().client });
 

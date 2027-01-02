@@ -21,6 +21,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
+import { StageSection } from '../project-stage/stage-section';
 import { NotFoundPage } from '../../routes/not-found-page';
 
 const STATUS = {
@@ -49,7 +50,10 @@ export function ProjectPage() {
     <>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
       {project ? (
-        <Participants key={project.id} projectId={project.id} />
+        <div className="flex flex-col gap-6">
+          <StageSection key={`stage-${project.id}`} projectId={project.id} />
+          <Participants key={project.id} projectId={project.id} />
+        </div>
       ) : (
         <EmptyState title={t('project.notFound')} headingLevel={2} />
       )}

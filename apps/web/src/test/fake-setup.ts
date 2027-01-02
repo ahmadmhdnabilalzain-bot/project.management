@@ -9,6 +9,7 @@ import type {
   RouteContract,
   StructurePreview,
   SessionResponse,
+  StageView,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -143,6 +144,9 @@ export interface FakeSetup {
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
   readonly invitations?: readonly OpenInvitation[];
+  readonly stage?: StageView;
+  /** What the read of the stage fails with. */
+  readonly stageFailure?: Error;
   /** An operation that is never answered. */
   readonly holds?: string;
   /** What a change fails with. */
@@ -160,6 +164,16 @@ export function fakeSetup(server: FakeSetup = {}) {
     if (route.operationId === server.holds) return new Promise(() => undefined);
     if (server.readRefusal && route.method === 'get') return Promise.reject(server.readRefusal);
     switch (route.operationId) {
+      case 'getProjectStage':
+        if (server.stageFailure) return Promise.reject(server.stageFailure);
+        return ok(
+          server.stage ?? {
+            stage: 'design',
+            earlyWorks: false,
+            mayOpen: false,
+            mayMarkEarlyWorks: false,
+          },
+        );
       case 'listCompanies':
         return ok(page(server.companies ?? [company(), GUEST]));
       case 'listMembersOfCompany':
@@ -216,6 +230,8 @@ export function fakeSetup(server: FakeSetup = {}) {
         });
       case 'createProject':
         return ok(PROJECT_RECORD);
+      case 'openProjectStage':
+        return ok({ stage: (options.body as { stage: string }).stage, earlyWorks: false });
       case 'appointCompany':
       case 'activateParticipant':
         return ok(participation({ status: 'active', waitingFor: null }));

@@ -107,6 +107,19 @@ async function open(page: Page, companies: readonly (typeof GUEST)[] = [HOST, GU
     },
   );
   await page.route(
+    (url) => url.pathname.endsWith('/stage'),
+    (route) =>
+      route.fulfill({
+        json: {
+          stage: 'design',
+          earlyWorks: false,
+          mayOpen: true,
+          mayMarkEarlyWorks: false,
+          submissionsOpen: false,
+        },
+      }),
+  );
+  await page.route(
     (url) => url.pathname.startsWith('/api/v1/project-register'),
     (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -208,6 +221,18 @@ for (const width of [390, 1440]) {
       expect(edge.left >= 0 && edge.right <= width).toBe(true);
       await expect(crumb).toHaveAttribute('title', LONG_NAME);
       await shot(page, `long-name-${at}`);
+
+      await page.goto(`/set-up/projects/${PROJECT_RECORD.id}`);
+      await page.getByRole('button', { name: /Move the stage|نقل المرحلة/ }).click();
+      await page.getByRole('dialog').getByRole('combobox').selectOption('handover');
+      expect(await seriousViolations(page)).toEqual([]);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      await shot(page, `stage-${at}`);
+      await page.keyboard.press('Escape');
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /Discard|تجاهل/ })
+        .click();
 
       await page.goto(
         `/set-up/projects/${PROJECT_RECORD.id}/companies/${PARTICIPATION.participantId}`,

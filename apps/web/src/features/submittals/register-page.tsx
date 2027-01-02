@@ -56,9 +56,12 @@ export function RegisterPage() {
     if (opensOnAll) void navigate({ to: '.', search: { view: 'all' }, replace: true });
   }, [isRead, opensOnAll, navigate]);
   const mayCreate = can(SUBMITTAL_PERMISSIONS.create);
-  const stage = useProjectStage(user, projectId, mayCreate && can('project_stage:view'));
-  // Offered once the stage is known. A stage that cannot be read leaves the decision to the server.
-  const closedAt = stage.data?.submissionsOpen === false ? stage.data.stage : undefined;
+  const mayReadStage = mayCreate && can('project_stage:view');
+  const stage = useProjectStage(user, projectId, mayReadStage);
+  // Offered once the stage is known. A stage that cannot be read leaves the decision to the server,
+  // and so does one whose permission to read it was taken away, though the cache still holds it.
+  const closedAt =
+    mayReadStage && stage.data?.submissionsOpen === false ? stage.data.stage : undefined;
   const offersNew = mayCreate && !stage.isLoading && closedAt === undefined;
   const now = new Date();
 
