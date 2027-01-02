@@ -40,6 +40,25 @@ export const may = (
     (resource) => decide({ principal, permission, resource }).effect === 'allow',
   );
 
+/**
+ * The reading under which the caller holds every one of `permissions` on this record: what a
+ * policy that takes one resource, such as the one for files, is handed.
+ */
+export function readingFor(
+  principal: Principal,
+  projectId: string,
+  record: Judged,
+  permissions: readonly Permission[],
+): ResourceContext {
+  const all = readings(principal, projectId, record);
+  const holds = (resource: ResourceContext) =>
+    permissions.every(
+      (permission) => decide({ principal, permission, resource }).effect === 'allow',
+    );
+  // None: the first reading, under which the policy then refuses.
+  return all.find(holds) ?? all[0];
+}
+
 /** For a route that names no record: may the caller do this anywhere in the project. */
 export function anywhereResource(
   principal: Principal,

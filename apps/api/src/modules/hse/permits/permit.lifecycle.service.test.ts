@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type LifecycleDependencies, PermitLifecycle } from './permit.lifecycle.service.js';
 
-vi.mock('./permit.access.js', async (original) => ({
+vi.mock('../hse.access.js', async (original) => ({
   ...(await original<object>()),
   may: () => true,
 }));
