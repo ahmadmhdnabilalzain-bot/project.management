@@ -1,5 +1,10 @@
 import type { ResourceContext } from '@pm/policy';
-import type { WorkflowRecordClass, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
+import type {
+  WorkflowRecordClass,
+  ReviewDrafts,
+  WorkflowDecisionOutcome,
+  StepDecisionBody,
+} from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
   AssigneeContext,
@@ -97,12 +102,19 @@ export interface DraftsSeenContext {
 }
 
 /** A cycle ended in a return: the record waits for its author. */
+/** The fields of a decision only a submittal with an offer asks for (design M23 2.4). */
+export type DecisionAnswers = Pick<StepDecisionBody, 'clauseReasons' | 'acceptEqual'>;
+
 export interface DecisionTerms {
   readonly instanceId: string;
   readonly cycle: number;
   readonly stepKey: string;
   readonly outcome: WorkflowDecisionOutcome;
   readonly resubmissionDueOn: string | undefined;
+  readonly stepId: string;
+  readonly actor: ActorContext;
+  /** What a module asks of a decision beyond its outcome; undefined when the caller sent none. */
+  readonly answers: DecisionAnswers | undefined;
 }
 
 export interface ReturnedEvent {

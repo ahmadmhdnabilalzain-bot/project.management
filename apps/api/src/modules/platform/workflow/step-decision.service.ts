@@ -14,7 +14,7 @@ import { WorkflowRuleError } from './domain/errors.js';
 import type { StepState, WorkflowState } from './domain/state.js';
 import type { InstanceRef, InstanceRepository } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
-import type { ActorContext, ModuleRegistry, RecordRef } from './ports.js';
+import type { ActorContext, ModuleRegistry, RecordRef, DecisionAnswers } from './ports.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
 
 export interface StepDecisionRequest {
@@ -31,6 +31,7 @@ export interface StepDecisionRequest {
   readonly resubmissionDueOn?: string | undefined;
   /** The review drafts the dialog showed. */
   readonly reviewDrafts?: ReviewDrafts | undefined;
+  readonly answers?: DecisionAnswers | undefined;
 }
 
 /** A step this caller may decide with this outcome, and what the policy read to say so. */
@@ -160,13 +161,16 @@ export class StepDecisionService {
     step: StepState,
     request: StepDecisionRequest,
   ): Promise<void> {
-    const { outcome, resubmissionDueOn } = request;
+    const { outcome, resubmissionDueOn, stepId, actor, answers } = request;
     const module = this.dependencies.modules.forRecordType(state.recordType);
     if (module.recordTerms === undefined) {
-      if (resubmissionDueOn === undefined) return;
-      throw new RequestValidationError([
-        { path: 'resubmissionDueOn', message: 'NOT_ASKED_FOR_THIS_RECORD' },
-      ]);
+      const sent = Object.entries({ resubmissionDueOn, ...answers }).filter(
+        ([, value]) => value !== undefined,
+      );
+      if (sent.length === 0) return;
+      throw new RequestValidationError(
+        sent.map(([path]) => ({ path, message: 'NOT_ASKED_FOR_THIS_RECORD' })),
+      );
     }
     await module.recordTerms(tx, {
       instanceId: state.id,
@@ -174,6 +178,9 @@ export class StepDecisionService {
       stepKey: step.key,
       outcome,
       resubmissionDueOn,
+      stepId,
+      actor,
+      answers,
     });
   }
 

@@ -16,6 +16,7 @@ export const SUBMITTAL_ERROR_REASONS = {
   filesNotReady: 'SUBMITTAL_FILES_NOT_READY',
   noReviewer: 'SUBMITTAL_NO_REVIEWER',
   routeUnresolved: 'SUBMITTAL_ROUTE_UNRESOLVED',
+  comparisonReasonRequired: 'SUBMITTAL_COMPARISON_REASON_REQUIRED',
 } as const;
 export type SubmittalErrorReason =
   (typeof SUBMITTAL_ERROR_REASONS)[keyof typeof SUBMITTAL_ERROR_REASONS];
@@ -39,6 +40,10 @@ const PROBLEMS: Readonly<
   },
   [SUBMITTAL_ERROR_REASONS.routeUnresolved]: {
     code: DOCUMENT_CONTROL_PROBLEM_CODES.routeUnresolved,
+    status: 422,
+  },
+  [SUBMITTAL_ERROR_REASONS.comparisonReasonRequired]: {
+    code: DOCUMENT_CONTROL_PROBLEM_CODES.comparisonReasonRequired,
     status: 422,
   },
   [SUBMITTAL_ERROR_REASONS.referenceInvalid]: {

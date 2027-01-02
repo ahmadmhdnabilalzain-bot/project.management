@@ -138,11 +138,24 @@ export class SubmittalDraftService {
     access: SubmittalAccess,
     target: { readonly id: string; readonly revisionId: string },
   ): Promise<Submittal> {
+    return this.readRevision(caller, projectId, access, target, (tx, found) =>
+      withDecisionComments(tx, this.decisions, found),
+    );
+  }
+
+  /** Reads more of one revision, once the caller may see it. */
+  readRevision<T>(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    target: { readonly id: string; readonly revisionId: string },
+    use: (tx: TenantTransaction, found: Submittal) => Promise<T>,
+  ): Promise<T> {
     return this.inScope(caller, projectId, async (tx) => {
       const { id, revisionId } = target;
       const found = await this.repository.findRevision(tx, projectId, id, revisionId);
       if (found === null || !access.mayView(found)) throw notFound();
-      return withDecisionComments(tx, this.decisions, found);
+      return use(tx, found);
     });
   }
 

@@ -54,7 +54,7 @@ export const REQUIREMENT_AUTHOR_TYPES = [
 
 const restrictive = { as: 'restrictive', to: 'pm_app' } as const;
 
-const writesForAConsultant = sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.party_type in (${sql.raw(REQUIREMENT_AUTHOR_TYPES.map((type) => `'${type}'`).join(', '))}) and p.status <> 'removed' and p.deleted_at is null)`;
+export const writesForAConsultant = sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.party_type in (${sql.raw(REQUIREMENT_AUTHOR_TYPES.map((type) => `'${type}'`).join(', '))}) and p.status <> 'removed' and p.deleted_at is null)`;
 
 type Scoped = Record<'tenantId' | 'projectId', AnyPgColumn>;
 
@@ -162,6 +162,8 @@ export const requirementSystems = pgTable(
   },
   (table) => [
     unique('requirement_systems_code_uq').on(table.tenantId, table.projectId, table.systemCode),
+    // What an offer names: a system of this project.
+    unique('requirement_systems_place_uq').on(table.tenantId, table.projectId, table.id),
     // Revisions point at the owner too, so no other company can add one.
     unique('requirement_systems_scope_uq').on(
       table.tenantId,
@@ -196,6 +198,13 @@ export const requirementRevisions = pgTable(
   },
   (table) => [
     unique('requirement_revisions_no_uq').on(table.tenantId, table.systemId, table.revisionNo),
+    // What an offer pins: a revision of its own system.
+    unique('requirement_revisions_place_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.systemId,
+      table.id,
+    ),
     unique('requirement_revisions_scope_uq').on(
       table.tenantId,
       table.projectId,

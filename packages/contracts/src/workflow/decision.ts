@@ -8,6 +8,7 @@ import {
 } from './vocabulary.js';
 import { visibleTextSchema } from '../visible-text.js';
 import { decisionSignatureSchema } from '../signatures/decision-signature.js';
+import { clauseReasonsSchema } from '../document-control/offers.js';
 
 export const DECISION_COMMENT_MAX_LENGTH = 4000;
 
@@ -69,6 +70,12 @@ export const stepDecisionRequestSchema = z.strictObject({
    */
   resubmissionDueOn: z.iso.date().optional(),
   reviewDrafts: reviewDraftsSchema.optional(),
+  /**
+   * Only for the review of a submittal with an offer: why it is approved although a mandatory
+   * requirement is not met, and whether the maker is accepted as equal.
+   */
+  clauseReasons: clauseReasonsSchema.optional(),
+  acceptEqual: z.boolean().optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;
 

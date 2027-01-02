@@ -100,7 +100,13 @@ export class StepDecisionCommands {
     const actor = actorOf(principal, scope);
     const { decisions, idempotency, logger, signing } = this.dependencies;
     const { outcome, comment, signature, reviewDrafts, resubmissionDueOn } = parsed.data;
-    const terms = resubmissionDueOn === undefined ? {} : { resubmissionDueOn };
+    const { clauseReasons, acceptEqual } = parsed.data;
+    const terms = {
+      ...(resubmissionDueOn === undefined ? {} : { resubmissionDueOn }),
+      ...(clauseReasons === undefined && acceptEqual === undefined
+        ? {}
+        : { answers: { clauseReasons, acceptEqual } }),
+    };
     const decision = {
       principal,
       actor,

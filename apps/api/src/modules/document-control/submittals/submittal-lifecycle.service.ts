@@ -13,6 +13,7 @@ import {
 } from '../../platform/workflow/index.js';
 import { mayBeRevised } from './domain/submittal-actions.js';
 import { checkCommand, type SubmittalCommand } from './domain/submittal-state.js';
+import { copyOffer } from './offer/offer.service.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import { insertRevision, withdrawRevisions } from './submittal-revision.repository.js';
@@ -145,6 +146,12 @@ export class SubmittalLifecycleService {
           grantRole: 'originator',
         },
       );
+      // After the grant: the offer of the new draft is written under it.
+      await copyOffer(tx, before.revisionId, {
+        tenantId: caller.tenantId,
+        projectId: before.projectId,
+        submittalRevisionId: id,
+      });
     });
   }
 
