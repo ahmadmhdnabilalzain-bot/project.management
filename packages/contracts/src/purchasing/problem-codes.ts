@@ -10,6 +10,8 @@ export const PURCHASING_PROBLEM_CODES = {
   purchaseSupplierNotAllowed: 'PURCHASE_SUPPLIER_NOT_ALLOWED',
   /** A line has no approved material submittal and no waiver, so the order is not issued. */
   purchaseMaterialNotApproved: 'PURCHASE_MATERIAL_NOT_APPROVED',
+  /** The delivery line has not arrived, is in another unit, or is already counted. */
+  purchaseReceiptNotAllowed: 'PURCHASE_RECEIPT_NOT_ALLOWED',
 } as const;
 
 export type PurchasingProblemCode =

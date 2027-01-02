@@ -366,6 +366,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.redate',
   'BlockerController.reopen',
   'BlockerController.resolve',
+  // The delivery log: material on site, from construction.
+  'DeliveryController.cancel',
+  'DeliveryController.create',
+  'DeliveryController.receive',
+  'DeliveryController.replace',
   // Drawings are design work: registering and every move, from the design stage.
   'DrawingController.confirmConversion',
   'DrawingController.create',
@@ -388,9 +393,19 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  'MaterialInspectionController.accept',
+  'MaterialInspectionController.cancel',
+  'MaterialInspectionController.commentActions',
+  'MaterialInspectionController.complete',
+  'MaterialInspectionController.create',
+  'MaterialInspectionController.edit',
+  'MaterialInspectionController.newAttempt',
+  'MaterialInspectionController.submit',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  'ReceiptController.link',
+  'ReceiptController.unlink',
   // Requests for information are submissions too.
   'RfiController.answer',
   'RfiController.close',

@@ -34,7 +34,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   ct
   dashboard
   delay_event
-  delivery
   deviation
   dispute_matter
   dlc
@@ -50,7 +49,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   forecast
   fx
   green
-  grn
   heat_log
   hse_observation
   hsekpi
@@ -107,7 +105,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   search
   shipment
   site_certified_item
-  site_stock
   soil_investigation
   stamp
   stock

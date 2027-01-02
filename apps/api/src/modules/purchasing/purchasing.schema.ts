@@ -225,6 +225,12 @@ export const purchaseOrderLines = pgTable(
   },
   (table) => [
     unique('purchase_order_line_no_uq').on(table.tenantId, table.orderId, table.lineNo),
+    unique('purchase_order_line_owner_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.ownerOrgId,
+      table.id,
+    ),
     unique('purchase_order_line_once_uq').on(
       table.tenantId,
       table.orderId,

@@ -14,18 +14,19 @@ import {
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { ChoicesError } from './choices-error';
+import { useInspectionKind } from './kind';
 import { attemptRef, STATUS_TONE, useNames } from './names';
 import { NodePath } from './node-path';
 import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
 import { RequestDialog } from './request-dialog';
 import { useSlotTime } from './slot-time';
 
-export const INSPECTION_PATH = '/projects/$projectId/quality/inspections/$inspectionId';
-
-/** The work inspection requests the caller's company may see, newest first. */
+/** The requests of one kind that the caller's company may see, newest first. */
 export function InspectionsPage() {
   const { t } = useTranslation('quality');
-  useDocumentTitle(t('inspections.title'));
+  const { words, recordTo, newTitle } = useInspectionKind();
+  useDocumentTitle(t(`${words}.title`));
   const projectId = useProjectId() ?? '';
   const user = useSignedInUser();
   const navigate = useNavigate();
@@ -39,13 +40,13 @@ export function InspectionsPage() {
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
 
   const openRecord = (inspectionId: string) =>
-    navigate({ to: INSPECTION_PATH, params: { projectId, inspectionId } });
+    navigate({ to: recordTo, params: { projectId, inspectionId } });
 
   return (
     <>
       <PageHeader
-        title={t('inspections.title')}
-        description={t('inspections.description')}
+        title={t(`${words}.title`)}
+        description={t(`${words}.description`)}
         actions={
           choices.data?.canCreate && (
             <Button
@@ -59,6 +60,7 @@ export function InspectionsPage() {
           )
         }
       />
+      <ChoicesError choices={choices} />
       <Select
         className="mb-4 max-w-72"
         label={t('inspection.status')}
@@ -84,13 +86,13 @@ export function InspectionsPage() {
       {list.data && rows.length === 0 && (
         <EmptyState
           headingLevel={2}
-          title={t(status ? 'inspections.noMatch' : 'inspections.emptyTitle')}
-          {...(status ? {} : { description: t('inspections.emptyBody') })}
+          title={t(status ? `${words}.noMatch` : `${words}.emptyTitle`)}
+          {...(status ? {} : { description: t(`${words}.emptyBody`) })}
         />
       )}
       {rows.length > 0 && (
         <ul
-          aria-label={t('inspections.title')}
+          aria-label={t(`${words}.title`)}
           className="rounded-card border border-card-line bg-surface"
         >
           {rows.map((row) => (
@@ -100,7 +102,7 @@ export function InspectionsPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-start">
                 <Link
-                  to={INSPECTION_PATH}
+                  to={recordTo}
                   params={{ projectId, inspectionId: row.id }}
                   className="inline-flex min-h-11 items-center font-medium text-accent-text underline"
                 >
@@ -133,11 +135,12 @@ export function InspectionsPage() {
           disabled={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}
         >
-          {t('inspections.more')}
+          {t(`${words}.more`)}
         </Button>
       )}
       {isCreating && choices.data && (
         <RequestDialog
+          title={t(newTitle)}
           choices={choices.data}
           isBusy={create.isPending}
           error={create.error}

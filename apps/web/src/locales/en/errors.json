@@ -15,6 +15,9 @@
     "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
   },
   "code": {
+    "DELIVERY_NOT_EXPECTED": "This delivery is already received or cancelled.",
+    "DELIVERY_NOTE_REQUIRED": "Attach a photo or scan of the delivery note, and wait for the virus scan to pass.",
+    "DELIVERY_LINES_MISMATCH": "Give the received quantity of every line, once.",
     "PIN_ALREADY_PLACED": "This record is already pinned on this drawing.",
     "PIN_NOT_CURRENT_REVISION": "A pin goes on the current published revision of a drawing.",
     "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",

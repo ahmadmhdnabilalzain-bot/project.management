@@ -1,3 +1,4 @@
+import { createInspectionRequestSchema, type InspectionChoices } from '@pm/contracts';
 import {
   decide,
   disciplineKey,
@@ -8,8 +9,19 @@ import {
 } from '@pm/policy';
 import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
 
+export type InspectionKind = 'work' | 'material';
+
+/** A material inspection asks the `mir:*` twin of each `wir:*` right. */
+export const permissionOf = (permission: Permission, kind: InspectionKind = 'work'): Permission =>
+  kind === 'material' ? (permission.replace(/^wir:/, 'mir:') as Permission) : permission;
+
+/** The workflow, audit and numbering name of a request. */
+export const recordTypeOf = (kind: InspectionKind = 'work'): 'wir' | 'mir' =>
+  kind === 'material' ? 'mir' : 'wir';
+
 /** What the policy and the visibility rule read of one request. */
 export interface InspectionAttributes {
+  readonly kind?: InspectionKind;
   readonly ownerOrgId: string;
   readonly counterpartOrgId: string | null;
   readonly disciplineCode: string;
@@ -21,7 +33,7 @@ export interface InspectionAttributes {
 
 type Judged = Pick<
   InspectionAttributes,
-  'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
+  'kind' | 'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
 >;
 
 export function inspectionResource(
@@ -47,9 +59,19 @@ export const may = (
   projectId: string,
   permission: Permission,
   record: Judged,
-): boolean =>
-  decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
-    .effect === 'allow';
+): boolean => {
+  // R-54: nobody inspects what they created. The policy catalogue lists `wir:inspect` among the
+  // separated duties and not `mir:inspect`, so the material twin is refused here.
+  const ownWork = permission === 'wir:inspect' && record.createdBy === principal.userId;
+  if (ownWork) return false;
+  return (
+    decide({
+      principal,
+      permission: permissionOf(permission, record.kind),
+      resource: inspectionResource(principal, projectId, record),
+    }).effect === 'allow'
+  );
+};
 
 /** The consultants that read every sent request of the project (RULINGS §32). */
 const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
@@ -126,11 +148,13 @@ export function reachOf(
   principal: Principal,
   projectId: string,
   places: readonly { readonly id: string; readonly path: string }[],
+  kind: InspectionKind = 'work',
 ): InspectionReach {
   const at = (disciplineCode: string): readonly string[] =>
     places
       .filter(({ path }) =>
         may(principal, projectId, 'wir:view', {
+          kind,
           ownerOrgId: principal.orgId,
           disciplineCode,
           locationPath: path,
@@ -149,6 +173,31 @@ export function reachOf(
   };
 }
 
+/** A code the create request accepts: a limit may be typed as one that no save can name. */
+const isSendable = (code: string): boolean =>
+  createInspectionRequestSchema.shape.disciplineCode.safeParse(code).success;
+
+/**
+ * Which of the offered trades may be raised at one place, judged as the save judges it; `undefined`
+ * where the caller has no limit there. Two roles may each allow another trade at another place.
+ */
+export function disciplinesAt(
+  principal: Principal,
+  projectId: string,
+  locationPath: string,
+  offered: readonly string[],
+  kind: InspectionKind = 'work',
+): string[] | undefined {
+  const raises = (disciplineCode: string): boolean =>
+    may(principal, projectId, 'wir:create', {
+      kind,
+      ownerOrgId: principal.orgId,
+      disciplineCode,
+      locationPath,
+    });
+  return raises(ANOTHER_DISCIPLINE) ? undefined : offered.filter(raises);
+}
+
 /**
  * What to offer someone who raises a request, each code as it will be stored. A limited caller gets
  * their own codes. Anyone else may raise any discipline: they get the codes the project's
@@ -158,15 +207,16 @@ export function raisableDisciplines(
   principal: Principal,
   projectId: string,
   projectCodes: readonly string[],
+  kind: InspectionKind = 'work',
 ): { disciplines: string[]; anyDiscipline: boolean } {
   const raises = (discipline: string): boolean =>
     [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])].some(
       (locationPath) =>
         decide({
           principal,
-          permission: 'wir:create',
+          permission: permissionOf('wir:create', kind),
           resource: {
-            ...anywhereResource(principal, projectId, 'wir:create'),
+            ...anywhereResource(principal, projectId, permissionOf('wir:create', kind)),
             discipline,
             ...(locationPath === undefined ? {} : { locationPath }),
           },
@@ -176,6 +226,88 @@ export function raisableDisciplines(
     a.disciplines === 'all' ? [] : (a.disciplines ?? []),
   );
   const anyDiscipline = raises(ANOTHER_DISCIPLINE);
-  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
-  return { disciplines: distinctDisciplines(codes.map(disciplineKey)).sort(), anyDiscipline };
+  // A limit may name a trade the appointments do not, beside another that takes any: it stays.
+  const own = listed.filter(raises);
+  const codes = anyDiscipline ? [...projectCodes, ...own] : own;
+  return {
+    disciplines: distinctDisciplines(codes.map(disciplineKey).filter(isSendable)).sort(),
+    anyDiscipline,
+  };
+}
+
+/** A material submittal, with what a right over it is decided on. */
+export interface NamedSubmittal {
+  readonly id: string;
+  readonly ref: string | null;
+  readonly ownerOrgId: string;
+  readonly createdBy: string;
+  readonly disciplineCode: string | null;
+  readonly locationPath: string | null;
+}
+
+export interface ApprovedMaterial extends NamedSubmittal {
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly revisionNo: number;
+}
+
+/**
+ * The submittal as a right over it is asked. A company reads it through a grant, which row security
+ * has already asked about, so for reading the caller's organisation is an assigned one.
+ */
+function submittalResource(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): ResourceContext {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    id: one.id,
+    ownerOrgId: one.ownerOrgId,
+    assignedOrgId: principal.orgId,
+    createdBy: one.createdBy,
+    ...(one.disciplineCode === null ? {} : { discipline: one.disciplineCode }),
+    ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
+  };
+}
+
+/** Whether the submittal's own page opens for this person. */
+export function mayViewSubmittal(
+  principal: Principal,
+  projectId: string,
+  one: NamedSubmittal,
+): boolean {
+  const resource = submittalResource(principal, projectId, one);
+  return decide({ principal, permission: 'submittal:view', resource }).effect === 'allow';
+}
+
+/**
+ * The approved materials a person may pick, in the list and by id alike. Whoever may view the
+ * submittal may, and whoever holds the narrow right to pick one of their own company's. A person
+ * with neither right gets `undefined`; limits of discipline and place narrow both.
+ */
+export function offeredMaterials(
+  principal: Principal,
+  projectId: string,
+  materials: readonly ApprovedMaterial[],
+): InspectionChoices['materialSubmittals'] {
+  const allows = (permission: Permission, resource: ResourceContext): boolean =>
+    decide({ principal, permission, resource }).effect === 'allow';
+  const mayPick = (resource: ResourceContext): boolean =>
+    allows('submittal:view', resource) ||
+    (resource.ownerOrgId === principal.orgId && allows('submittal:pick_approved', resource));
+  const anywhere = (['submittal:view', 'submittal:pick_approved'] as const).some((permission) =>
+    allows(permission, anywhereResource(principal, projectId, permission)),
+  );
+  if (!anywhere) return undefined;
+  return materials
+    .filter((one) => mayPick(submittalResource(principal, projectId, one)))
+    .map(({ id, ref, titleEn, titleAr, revisionNo }) => ({
+      id,
+      ref,
+      titleEn,
+      titleAr,
+      revisionNo,
+    }));
 }

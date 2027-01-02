@@ -39,6 +39,7 @@ const who = {} as Record<
 const browsers = new Map<Person, Browser>();
 /** The officer's approved material, which the orders of these tests are bought against. */
 let steel: string;
+let workPackage: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
@@ -73,6 +74,32 @@ async function refused(response: ReturnType<typeof call>, status: number, code: 
   const answer = await response;
   expect(answer.statusCode, answer.body).toBe(status);
   expect(answer.json<{ code: string }>().code).toBe(code);
+}
+
+/** A delivery of a company with one line, as the delivery log stores a received note. */
+async function delivered(
+  owner: Person,
+  {
+    qty,
+    uom = 't',
+    state = 'received',
+  }: { qty?: number | null; uom?: string; state?: string } = {},
+): Promise<string> {
+  const delivery = randomUUID();
+  const line = randomUUID();
+  await run(
+    `insert into deliveries (id, tenant_id, project_id, ref, owner_org_id, holder_org_id,
+       wbs_node_id, supplier_name, expected_on, created_by, updated_by)
+     values ($1, $2, $3, $7, $4, $4, $5, 'Gulf Steel', '2027-02-20', $6, $6)`,
+    [delivery, TENANT, PROJECT, owner.organisationId, workPackage, owner.userId, delivery],
+  );
+  await run(
+    `insert into delivery_lines (id, tenant_id, project_id, delivery_id, line_no, description,
+       uom, expected_qty, received_qty, state)
+     values ($1, $2, $3, $4, 1, 'Rebar 16 mm', $5, 4, $6, $7)`,
+    [line, TENANT, PROJECT, delivery, uom, qty === undefined ? 4 : qty, state],
+  );
+  return line;
 }
 
 const REQUISITION = {
@@ -230,6 +257,16 @@ beforeAll(async () => {
     `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
   );
   steel = await material(who.officer);
+  const node = async (parent: string | null, type: string, path: string, depth: number) => {
+    const { rows } = await run(
+      `insert into wbs_nodes (tenant_id, project_id, parent_id, node_type, code, name_en, path,
+         depth, created_by, updated_by)
+       values ($1, $2, $3, $4, $5, $5, $6, $7, $8, $8) returning id`,
+      [TENANT, PROJECT, parent, type, path.slice(-1), path, depth, who.officer.userId],
+    );
+    return (rows[0] as { id: string }).id;
+  };
+  workPackage = await node(await node(null, 'project', '/P', 0), 'package', '/P/W', 1);
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(6));
 }, 180_000);
 
@@ -567,6 +604,101 @@ describe('from a requisition to an issued order', () => {
     order = await move<OrderDetail>(who.manager, url, 'approve', order);
     const issued = await move<OrderDetail>(who.officer, url, 'issue', order);
     expect(issued.status).toBe('issued');
+  });
+
+  /** An issued order for four tonnes. */
+  async function issuedOrder(): Promise<OrderDetail> {
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    let order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    const url = `${ORDERS}/${order.id}`;
+    order = await move<OrderDetail>(who.officer, url, 'submit', order);
+    order = await move<OrderDetail>(who.manager, url, 'approve', order);
+    return move<OrderDetail>(who.officer, url, 'issue', order);
+  }
+
+  const receive = (order: OrderDetail, deliveryLineId: string, person = who.keeper) =>
+    call(person, 'POST', `${ORDERS}/${order.id}/link-receipt`, {
+      body: { lineNo: 1, deliveryLineId },
+    });
+
+  it('counts what the delivery log received against an issued order, each line once', async () => {
+    const order = await issuedOrder();
+    expect(order).toMatchObject({ receipt: 'none', receipts: [] });
+
+    const first = await delivered(who.officer, { qty: 1.5 });
+    const part = await ok<OrderDetail>(receive(order, first));
+    expect(part).toMatchObject({
+      receipt: 'part',
+      lines: [{ receivedQuantity: '1.500', acceptedQuantity: '0.000' }],
+      receipts: [{ lineNo: 1, deliveryLineId: first, quantity: '1.500' }],
+    });
+    expect(part.totalMinor).toBeUndefined();
+    await refused(receive(order, first), 422, 'PURCHASE_RECEIPT_NOT_ALLOWED');
+
+    const rest = await delivered(who.officer, { qty: 2.5, state: 'accepted' });
+    const full = await ok<OrderDetail>(receive(order, rest));
+    expect(full).toMatchObject({
+      receipt: 'full',
+      lines: [{ receivedQuantity: '4.000', acceptedQuantity: '2.500' }],
+    });
+
+    // Refused at inspection later: the log says so, and the order counts it no more.
+    await run(`update delivery_lines set state = 'quarantined' where id = $1`, [first]);
+    const after = await ok<OrderDetail>(call(who.officer, 'GET', `${ORDERS}/${order.id}`));
+    expect(after).toMatchObject({ receipt: 'part', lines: [{ receivedQuantity: '2.500' }] });
+  });
+
+  it('refuses goods that are not the company’s, not arrived or in another unit', async () => {
+    const order = await issuedOrder();
+    for (const other of [await delivered(who.rival), randomUUID()]) {
+      await refused(receive(order, other), 422, 'REFERENCE_INVALID');
+    }
+    for (const unfit of [
+      await delivered(who.officer, { qty: null, state: 'expected' }),
+      await delivered(who.officer, { uom: 'kg' }),
+      await delivered(who.officer, { state: 'quarantined' }),
+    ]) {
+      await refused(receive(order, unfit), 422, 'PURCHASE_RECEIPT_NOT_ALLOWED');
+    }
+    // No right to receive: the order stays hidden. Another company's storekeeper: the same.
+    const other = await seatsOn(run, TENANT).colleague(PROJECT, who.rival, 'storekeeper');
+    for (const person of [who.engineer, other]) {
+      const answer = await receive(order, await delivered(who.officer), person);
+      expect(answer.statusCode, answer.body).toBe(404);
+    }
+  });
+
+  it('does not cancel an order with goods against it until the receipt is taken back', async () => {
+    const order = await issuedOrder();
+    const line = await delivered(who.officer);
+    await ok<OrderDetail>(receive(order, line));
+    const url = `${ORDERS}/${order.id}`;
+    const cancel = () =>
+      call(who.officer, 'POST', `${url}/cancel`, {
+        body: { reason: 'Supplier closed' },
+        version: order.rowVersion,
+      });
+    await refused(cancel(), 422, 'PURCHASE_STATE_INVALID');
+    const back = await ok<OrderDetail>(
+      call(who.keeper, 'POST', `${url}/unlink-receipt`, { body: { deliveryLineId: line } }),
+    );
+    expect(back.receipt).toBe('none');
+    expect((await cancel()).statusCode).toBe(200);
+    await refused(receive(order, line), 422, 'PURCHASE_STATE_INVALID');
+    // The database holds both rules against a writer who goes round the service.
+    await expect(
+      run(
+        `insert into purchase_receipt_link
+           (tenant_id, project_id, owner_org_id, order_line_id, delivery_line_id, created_by)
+         select tenant_id, project_id, owner_org_id, id, $2, $3
+           from purchase_order_line where order_id = $1`,
+        [order.id, line, who.keeper.userId],
+      ),
+    ).rejects.toMatchObject({ constraint: 'purchase_step_allowed' });
   });
 
   it('changes only a draft, and only at the version that was read', async () => {

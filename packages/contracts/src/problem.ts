@@ -136,6 +136,12 @@ export const PROBLEM_CODES = {
   lastOriginator: 'LAST_ORIGINATOR',
   /** 422: a free-text field of a WSH, GRT or TND record carries an amount or a price (conventions section 7.8). `params.field` names the field. */
   moneyInText: 'MONEY_IN_TEXT',
+  /** Only a delivery that is still expected is changed, received or cancelled. */
+  deliveryNotExpected: 'DELIVERY_NOT_EXPECTED',
+  /** Goods are not received without a photo or scan of the delivery note (DR-2). */
+  deliveryNoteRequired: 'DELIVERY_NOTE_REQUIRED',
+  /** A receipt names every line of the delivery exactly once. */
+  deliveryLinesMismatch: 'DELIVERY_LINES_MISMATCH',
   /** The meeting is not in a state that allows the step. */
   meetingStateInvalid: 'MEETING_STATE_INVALID',
   /** A meeting closes only when every invitee has an attendance value. */

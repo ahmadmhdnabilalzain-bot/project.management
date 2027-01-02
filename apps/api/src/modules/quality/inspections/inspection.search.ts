@@ -53,7 +53,7 @@ export function inspectionSearchSource(repository: InspectionRepository): Search
         tx,
         projectId,
         reach,
-        { ids: candidates },
+        { kind: 'work', ids: candidates },
         candidates.length,
       );
       if (rows.length === 0) return [];

@@ -28,7 +28,8 @@ package are fixed once a request has been sent.
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET
 .../inspection-choices` says whether the caller may raise a request and lists the
-places and work packages to name.
+places and work packages to name. A place carries `only` where not every discipline may be raised
+there, judged as the save judges it; a code the create request would refuse is not offered.
 
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
@@ -37,3 +38,21 @@ subcontractor of a package as an involved company.
 
 The checklist is a built-in list of four items (`checklist.port.ts`) until the
 forms builder hosts it. A native Arabic reader has not checked its words.
+
+## Material inspections (M07-3a)
+
+Design §3.2 and Q-3: the same states, booking and result, on
+`/v1/projects/{projectId}/material-inspections`, with `mir:*` rights, their own
+`MIR` numbers and chain `04.mir_inspection`. `kind` on the request keeps the two
+apart: each kind's routes answer `404` for the other, and open actions of one do
+not hold up the other. `inspection_materials` holds the delivery, which is
+fixed once the request has been sent.
+
+Submittals record no brand, model or batch, so the system cannot compare them.
+The inspector answers for each on the checklist, and a `no` on one of the three
+refuses approval with `MIR_MAS_MISMATCH` (R-11): reject or return instead. The
+approval named must be an approved material submittal the raiser reads;
+without one the raiser says why.
+
+Not built: a submittal picker in the choices, quarantine and goods receipt (R3),
+and files on a material attempt (they come with the files of work inspections).

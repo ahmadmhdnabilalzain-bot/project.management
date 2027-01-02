@@ -38,6 +38,7 @@ export {
   PlusIcon,
   MenuIcon,
   MoreIcon,
+  PackageIcon,
   PersonIcon,
   PulseIcon,
   SheetIcon,

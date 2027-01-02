@@ -1,7 +1,9 @@
+import type { InspectionMaterial, MaterialRequest } from '@pm/contracts';
 import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
+  inspectionMaterials,
   inspectionRequests,
   inspectionSlots,
   locationNodes,
@@ -21,7 +23,7 @@ import {
   storedWords,
 } from '../../../platform/search/index.js';
 import { visibleInspections } from '../inspection-visibility.js';
-import type { InspectionReach } from './inspection.access.js';
+import type { ApprovedMaterial, InspectionReach, NamedSubmittal } from './inspection.access.js';
 import { notInDisciplines, sameDiscipline } from '../../../platform/database/discipline-key.sql.js';
 
 export type RequestRow = typeof inspectionRequests.$inferSelect;
@@ -116,6 +118,8 @@ export class InspectionRepository {
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
+          // Search reads under `wir:view`; material inspections are `mir` records.
+          eq(inspectionRequests.kind, 'work'),
           withinReach(reach),
           reach.clientSide ? or(and(readsWords, words), match(ref, referenceWords(ref))) : words,
         ),
@@ -130,6 +134,7 @@ export class InspectionRepository {
     projectId: string,
     reach: InspectionReach,
     filter: {
+      readonly kind: 'work' | 'material';
       /** Only these requests. */
       readonly ids?: readonly string[] | undefined;
       readonly status?: string | undefined;
@@ -142,6 +147,7 @@ export class InspectionRepository {
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
+          eq(inspectionRequests.kind, filter.kind),
           withinReach(reach),
           ids === undefined ? undefined : inArray(inspectionRequests.id, [...ids]),
           status === undefined ? undefined : eq(shownStatus(reach), status),
@@ -375,6 +381,7 @@ export class InspectionRepository {
       readonly projectId: string;
       readonly wbsNodeId: string;
       readonly locationNodeId: string;
+      readonly kind: 'work' | 'material';
     },
   ): Promise<boolean> {
     const rows = await tx
@@ -387,6 +394,7 @@ export class InspectionRepository {
           eq(inspectionRequests.projectId, element.projectId),
           eq(inspectionRequests.wbsNodeId, element.wbsNodeId),
           eq(inspectionRequests.locationNodeId, element.locationNodeId),
+          eq(inspectionRequests.kind, element.kind),
           sql`${wirCommentActions.issuedAt} is not null`,
           inArray(wirCommentActions.status, ['open', 'done']),
         ),
@@ -421,5 +429,129 @@ export class InspectionRepository {
     changes: Partial<typeof wirCommentActions.$inferInsert>,
   ): Promise<void> {
     await tx.update(wirCommentActions).set(changes).where(eq(wirCommentActions.id, id));
+  }
+
+  async material(
+    tx: TenantTransaction,
+    requestId: string,
+  ): Promise<Omit<InspectionMaterial, 'submittal'> | null> {
+    const [row] = await tx
+      .select()
+      .from(inspectionMaterials)
+      .where(eq(inspectionMaterials.requestId, requestId));
+    if (row === undefined) return null;
+    const { tenantId: _t, projectId: _p, requestId: _r, quantity, ...delivery } = row;
+    return { ...delivery, quantity: Number(quantity) };
+  }
+
+  async saveMaterial(
+    tx: TenantTransaction,
+    owner: { tenantId: string; projectId: string; requestId: string },
+    { quantity, ...delivery }: MaterialRequest,
+  ): Promise<void> {
+    const values = {
+      materialSubmittalId: delivery.materialSubmittalId ?? null,
+      noMasReason: delivery.noMasReason ?? null,
+      brand: delivery.brand,
+      model: delivery.model ?? null,
+      batchOrHeatNo: delivery.batchOrHeatNo ?? null,
+      quantity: String(quantity),
+      uom: delivery.uom,
+      poRef: delivery.poRef ?? null,
+      deliveryRef: delivery.deliveryRef ?? null,
+      damageFound: delivery.damageFound,
+      damageNotes: delivery.damageNotes ?? null,
+    };
+    await tx
+      .insert(inspectionMaterials)
+      .values({ ...owner, ...values })
+      .onConflictDoUpdate({
+        target: [inspectionMaterials.tenantId, inspectionMaterials.requestId],
+        set: values,
+      });
+  }
+
+  /**
+   * The approved material submittals of this project that the caller's company reads, newest
+   * reference first. All of them: what this person may pick is narrowed before any list is cut.
+   * Row security answers for the company only. Read only, by name: the tables belong to document
+   * control.
+   */
+  async approvedMaterials(
+    tx: TenantTransaction,
+    projectId: string,
+    { id }: { readonly id?: string } = {},
+  ): Promise<readonly ApprovedMaterial[]> {
+    const found = await tx.execute<{
+      id: string;
+      ref: string | null;
+      title_en: string | null;
+      title_ar: string | null;
+      owner_org_id: string;
+      created_by: string;
+      discipline_code: string | null;
+      location_path: string | null;
+      revision_no: number;
+    }>(sql`
+      select * from (
+        select distinct on (s.id) s.id, s.ref, r.title_en, r.title_ar, s.owner_org_id,
+               s.created_by, r.discipline_code, l.path as location_path, r.state, r.revision_no
+          from submittals s
+          join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+          left join location_nodes l
+            on l.tenant_id = r.tenant_id and l.id = r.location_node_id
+         where s.project_id = ${projectId} and s.kind = 'mas'
+           and r.state in ('approved', 'approved_with_comments', 'returned', 'rejected')
+           ${id === undefined ? sql`` : sql`and s.id = ${id}`}
+         order by s.id, r.revision_no desc
+      ) decided
+      -- The newest decision counts: a later return or rejection ends an approval.
+      where state in ('approved', 'approved_with_comments')
+      order by ref desc nulls last, id`);
+    return found.rows.map((row) => ({
+      id: row.id,
+      ref: row.ref,
+      titleEn: row.title_en,
+      titleAr: row.title_ar,
+      ownerOrgId: row.owner_org_id,
+      createdBy: row.created_by,
+      disciplineCode: row.discipline_code,
+      locationPath: row.location_path,
+      revisionNo: row.revision_no,
+    }));
+  }
+
+  /** One material submittal in whatever state, or `null` when the caller's company reads none. */
+  async namedSubmittal(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<NamedSubmittal | null> {
+    const { rows } = await tx.execute<{
+      id: string;
+      ref: string | null;
+      owner_org_id: string;
+      created_by: string;
+      discipline_code: string | null;
+      location_path: string | null;
+    }>(sql`
+      select s.id, s.ref, s.owner_org_id, s.created_by, r.discipline_code, l.path as location_path
+        from submittals s
+        join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
+        left join location_nodes l
+          on l.tenant_id = r.tenant_id and l.id = r.location_node_id
+       where s.project_id = ${projectId} and s.kind = 'mas' and s.id = ${id}
+       order by r.revision_no desc
+       limit 1`);
+    const [row] = rows;
+    if (row === undefined) return null;
+    return {
+      id: row.id,
+      ref: row.ref,
+      ownerOrgId: row.owner_org_id,
+      createdBy: row.created_by,
+      disciplineCode: row.discipline_code,
+      locationPath: row.location_path,
+    };
   }
 }
