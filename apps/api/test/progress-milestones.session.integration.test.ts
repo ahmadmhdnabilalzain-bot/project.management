@@ -12,6 +12,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeProgressAlerts } from '../src/modules/progress/alerts/alert.describe-record.js';
 import { progressAlertNotifications } from '../src/modules/progress/alerts/alert.notifications.js';
+import { alertReaders } from '../src/modules/progress/alerts/alert-readers.js';
 import { addDays, dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import type { ConsumedEvent } from '../src/platform/events/consumers/handler.js';
 import { recordingLogger } from './events/support.js';
@@ -208,7 +209,7 @@ describe('a missed milestone', () => {
     await expect(alerts('developer')).resolves.toEqual(await alerts('planner'));
   });
 
-  const notification = async () => {
+  const notification = async (flags: { watch?: boolean; late?: boolean } = {}) => {
     const [raised] = await world.run<{ payload: object }>(
       `select payload from outbox_event
         where event_type = 'progress_alert_run.recorded.v1' order by seq desc limit 1`,
@@ -216,7 +217,7 @@ describe('a missed milestone', () => {
     if (raised === undefined) throw new Error('The run told no event.');
     const event = {
       envelope: { tenantId: TENANT, projectId: PROJECT, actor: { type: 'system' } },
-      payload: raised.payload,
+      payload: { ...raised.payload, ...flags },
     } as unknown as ConsumedEvent;
     const [watch, late] = progressAlertNotifications(world.database, recordingLogger());
     if (watch === undefined || late === undefined) throw new Error('Two types are declared.');
@@ -234,6 +235,68 @@ describe('a missed milestone', () => {
     // discipline on their seat, so sees no activity and hence not the whole project.
     expect(late.map((person) => person.userId)).toEqual([world.members.developer.userId]);
     expect(watch).toEqual([]);
+  });
+
+  it('tells a person once of a run that holds both kinds, by the more urgent one', async () => {
+    const developer = [world.members.developer.userId];
+    const userIds = async () => {
+      const { watch, late } = await notification({ watch: true, late: true });
+      return {
+        watch: watch.map((person) => person.userId),
+        late: late.map((person) => person.userId),
+      };
+    };
+    // A second alert of the same run, which only asks to watch.
+    const [added] = await world.run<{ id: string }>(
+      `insert into progress_alert
+       select (jsonb_populate_record(a, jsonb_build_object(
+                'id', gen_random_uuid(), 'rule_key', 'milestone.at_risk', 'severity', 'watch'))).*
+         from progress_alert a where a.subject_id = $1
+       returning id`,
+      [missed.id],
+    );
+    try {
+      await expect(userIds()).resolves.toEqual({ watch: [], late: developer });
+      await world.run(
+        `update progress_alert set severity = 'watch' where subject_id = $1 and id <> $2`,
+        [missed.id, added?.id],
+      );
+      await expect(userIds()).resolves.toEqual({ watch: developer, late: [] });
+    } finally {
+      await world.run('delete from progress_alert where id = $1', [added?.id]);
+      await world.run(`update progress_alert set severity = 'missed' where subject_id = $1`, [
+        missed.id,
+      ]);
+    }
+  });
+
+  it('shows nothing to a person whose company takes no part in the project', async () => {
+    const readerOf = await alertReaders(world.database)(TENANT, PROJECT);
+    const principal = {
+      userId: world.members.developer.userId,
+      tenantId: TENANT,
+      orgId: randomUUID(),
+      partyType: 'developer',
+      partyTypeId: 'developer',
+      assignments: [
+        { roleId: 'developer_representative', scope: { level: 'project', projectId: PROJECT } },
+      ],
+    } as const;
+
+    const maySee = await readerOf(principal);
+
+    expect(maySee({ subjectType: 'milestone', subjectId: missed.id })).toBe(false);
+  });
+
+  it('names a milestone in both languages, where it has an Arabic name', async () => {
+    await world.run(`update milestone set name_ar = 'صب البلاطة' where id = $1`, [missed.id]);
+
+    const found = (await alerts('developer')).find((alert) => alert.subjectId === missed.id);
+
+    expect(found).toMatchObject({
+      subjectName: 'Milestone LATE',
+      subjectNameAr: 'صب البلاطة',
+    });
   });
 
   it('shows the notified record only to whoever may read the alert now', async () => {
