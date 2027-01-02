@@ -6,6 +6,10 @@ import { AttachableRecordRegistry } from '../attachments/attachable-record-regis
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -38,6 +42,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
 @Module({
   imports: [
     AttachmentsModule,
+    DepartureTakeBacksModule,
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,
@@ -136,6 +141,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+    @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
@@ -147,6 +153,9 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
+    this.departures.countAs('openBlockers', (tx, projectId, orgId) =>
+      this.repository.countOpenOf(tx, projectId, orgId),
+    );
     this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>

@@ -113,6 +113,8 @@ const WITH_SCOPE_CALLERS = [
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
+  // Removing a company: the participant scope the session built for the route's project, unchanged.
+  'modules/tenancy/participant-removal.controller.ts',
   // Tenant and project of an appointment already read under the tenant, no party binding: a
   // change of status may meet a stage guard, which writes the project's stage history.
   'modules/tenancy/services/participant.service.ts',
@@ -315,6 +317,13 @@ const PARTY_BINDING_FILES = [
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Rebinds the party inside a transaction. Who imports it is the list `PARTY_REBINDERS`.
+  'platform/database/party-binding.ts',
+  // Acts as the company a host is removing, to take back what only that company could decide.
+  // The company and appointment are the rows the host check read, never a request value.
+  'platform/grants/departure-take-back.ts',
+  // Builds that binding from the appointment being removed.
+  'modules/tenancy/services/participant-removal.service.ts',
   // The assistant: the seat scope the factory built, typed and passed on; the company a
   // conversation is stored for is read from it, never from the request.
   'modules/assistant/chat/ask.service.ts',
@@ -474,6 +483,22 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/demo-seed.ts',
 ];
 
+/** Who may act as another company than the caller's inside a transaction. */
+const PARTY_REBINDERS = ['platform/grants/departure-take-back.ts'];
+
+/**
+ * Who may reach the take-backs, which run in the leaving company's scope: the removal calls them,
+ * and a module registers what it takes back or counts.
+ */
+const TAKE_BACK_USERS = [
+  'modules/blockers/blockers.module.ts',
+  'modules/document-control/document-control.module.ts',
+  'modules/document-control/submittals/submittal-departure.ts',
+  'modules/quality/quality.module.ts',
+  'modules/tenancy/services/participant-removal.service.ts',
+  'modules/tenancy/tenancy.module.ts',
+];
+
 /**
  * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
  * only `platform/database` binds request settings (RULINGS §2).
@@ -496,6 +521,19 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  // Acting as another company is rarer still than opening a scope.
+  it('only reviewed files rebind the party of a transaction', () => {
+    expect(filesMatching(/(?:from|import\()\s*'[^']*\/party-binding(?:\.js)?'/)).toEqual(
+      PARTY_REBINDERS,
+    );
+  });
+
+  it('only reviewed files reach the take-backs of a departing company', () => {
+    expect(filesMatching(/(?:from|import\()\s*'[^']*\/departure-take-back(?:\.js)?'/)).toEqual(
+      TAKE_BACK_USERS,
+    );
   });
 
   // The list of writers, and the worker's job that files a generated file.

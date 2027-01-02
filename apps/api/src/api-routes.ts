@@ -248,6 +248,10 @@ import {
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
 import {
+  getRemovalPreviewRoute,
+  removeParticipantRoute,
+} from './modules/tenancy/participant-removal.contract.js';
+import {
   listInvitationsRoute,
   inviteRoute,
   withdrawInvitationRoute,
@@ -328,6 +332,8 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  * with the routes the controllers register, both ways, so a new route cannot go undescribed.
  */
 export const API_ROUTES: readonly RouteContract[] = [
+  getRemovalPreviewRoute,
+  removeParticipantRoute,
   ...ALL_ROUTES,
   ...DOCUMENT_ROUTES,
   ...COMPANY_PEOPLE_ROUTES,

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, getTableColumns, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { MeetingPosition } from './meeting-cursor.js';
 import {
   agendaItems,
@@ -16,7 +16,18 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
 export type SeriesRow = typeof meetingSeries.$inferSelect;
-export type MeetingRow = typeof meetings.$inferSelect;
+export type MeetingRow = typeof meetings.$inferSelect & {
+  /** Who runs the meeting now: not `ownerOrgId` once its records were handed over. */
+  readonly chairOrgId: string;
+};
+
+/** The holder of the originator grant; a meeting's maker until the grant is written. */
+const meetingColumns = {
+  ...getTableColumns(meetings),
+  chairOrgId: sql<string>`coalesce((select g.org_id from record_party_grant g
+    where g.record_type = 'meeting' and g.record_id = ${meetings.id} and g.grant_role = 'originator'
+    limit 1), ${meetings.ownerOrgId})`,
+};
 export type AgendaDraftRow = typeof meetingAgendaDrafts.$inferSelect;
 export type AgendaItemRow = Pick<
   AgendaDraftRow,
@@ -139,7 +150,7 @@ export class MeetingRepository {
   /** The meetings of the series that have not started, locked until the transaction ends. */
   async notStarted(tx: TenantTransaction, seriesId: string): Promise<readonly MeetingRow[]> {
     return tx
-      .select()
+      .select(meetingColumns)
       .from(meetings)
       .where(
         and(
@@ -151,15 +162,39 @@ export class MeetingRepository {
       .for('update');
   }
 
-  /** Whether the organisation controls the series: its chair, or who it was handed over to. */
-  async originates(tx: TenantTransaction, seriesId: string, orgId: string): Promise<boolean> {
-    const rows = await tx
+  /** Who runs the series: the holder of its originator grant, its maker before there is one. */
+  async chairOfSeries(
+    tx: TenantTransaction,
+    series: Pick<SeriesRow, 'id' | 'ownerOrgId'>,
+  ): Promise<string> {
+    const [holder] = await tx
       .select({ orgId: recordPartyGrant.orgId })
       .from(recordPartyGrant)
       .where(
         and(
           eq(recordPartyGrant.recordType, 'meeting_series'),
-          eq(recordPartyGrant.recordId, seriesId),
+          eq(recordPartyGrant.recordId, series.id),
+          eq(recordPartyGrant.grantRole, 'originator'),
+        ),
+      )
+      .limit(1);
+    return holder?.orgId ?? series.ownerOrgId;
+  }
+
+  /** Whether the organisation runs the record: its chair, or who it was handed over to. */
+  async originates(
+    tx: TenantTransaction,
+    recordType: 'meeting_series' | 'meeting',
+    recordId: string,
+    orgId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ orgId: recordPartyGrant.orgId })
+      .from(recordPartyGrant)
+      .where(
+        and(
+          eq(recordPartyGrant.recordType, recordType),
+          eq(recordPartyGrant.recordId, recordId),
           eq(recordPartyGrant.orgId, orgId),
           eq(recordPartyGrant.grantRole, 'originator'),
         ),
@@ -197,7 +232,7 @@ export class MeetingRepository {
     { lock = false } = {},
   ): Promise<MeetingRow | undefined> {
     const query = tx
-      .select()
+      .select(meetingColumns)
       .from(meetings)
       .where(and(eq(meetings.projectId, projectId), eq(meetings.id, meetingId)));
     const [row] = await (lock ? query.for('update') : query);
@@ -211,7 +246,7 @@ export class MeetingRepository {
     { after, limit }: { readonly after: MeetingPosition | undefined; readonly limit: number },
   ): Promise<readonly MeetingRow[]> {
     return tx
-      .select()
+      .select(meetingColumns)
       .from(meetings)
       .where(
         and(
@@ -357,7 +392,7 @@ export class MeetingRepository {
   /** The first meeting of the series still to be held. */
   async nextMeeting(tx: TenantTransaction, seriesId: string): Promise<MeetingRow | undefined> {
     const [row] = await tx
-      .select()
+      .select(meetingColumns)
       .from(meetings)
       .where(
         and(

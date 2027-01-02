@@ -34,6 +34,7 @@ export const PERMISSIONS = [
   'participant:edit',
   'participant:remove',
   'participant:accept',
+  'participant:hand_over',
   'lbs:view',
   'lbs:edit',
   'wbs:view',

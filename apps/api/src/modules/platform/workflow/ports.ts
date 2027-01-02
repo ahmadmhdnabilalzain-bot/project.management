@@ -40,6 +40,8 @@ export interface ClosedEvent {
   readonly decisiveOutcome: WorkflowState['decisiveOutcome'];
   readonly cycle: number;
   readonly closedBy: 'user' | 'system';
+  /** Set when a system withdrawal asks the module to treat it as a recall. */
+  readonly returnsToAuthor?: true;
 }
 
 /** A parallel group, as its module sees it (ADR-0014 ER-7). */

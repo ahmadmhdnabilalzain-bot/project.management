@@ -121,7 +121,7 @@ export class MeetingSeriesService {
     const meetingId = await this.generator.create(
       tx,
       userId,
-      series,
+      { ...series, chairOrgId: orgId },
       request.firstDate,
       number,
       await this.meetings.invitees(tx, id),
@@ -165,7 +165,9 @@ export class MeetingSeriesService {
     await assertMayWrite(tx, projectId, orgId);
     const series = await this.meetings.series(tx, seriesId);
     if (series?.projectId !== projectId) throw new ProjectNotFoundError();
-    if (!(await this.meetings.originates(tx, seriesId, orgId))) throw new ProjectNotFoundError();
+    if (!(await this.meetings.originates(tx, 'meeting_series', seriesId, orgId))) {
+      throw new ProjectNotFoundError();
+    }
   }
 
   /**
@@ -247,7 +249,10 @@ export class MeetingSeriesService {
     );
     const number = await this.generator.allocate(tx, series.projectId, series);
     const { invitees, participants } = await this.inviteesOf(tx, ended);
-    await this.generator.create(tx, by, series, date, number, invitees, participants);
+    // The chair is whoever runs the series now: after a hand-over, not the company that made it.
+    const chairOrgId = await this.meetings.chairOfSeries(tx, series);
+    const chaired = { ...series, chairOrgId };
+    await this.generator.create(tx, by, chaired, date, number, invitees, participants);
     return true;
   }
 
