@@ -16,6 +16,7 @@ import {
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
+import { receiversOf } from '../domain/removal-receivers.js';
 import type {
   RemovalPreview,
   RemovalRequest,
@@ -35,11 +36,8 @@ export interface RemovalCaller {
   readonly projectId: string;
 }
 
-/** Records about a named person: the client side and consultants take them only for their own. */
-const NAMED_PEOPLE_TYPES: readonly string[] = ['attendance_event'];
 /** The answer is kept for a replay, which has a size limit. The audit log names every record. */
 export const MAX_LISTED_TAKEN_BACK = 200;
-const OUTSIDE_NAMES: readonly string[] = ['developer', 'consultant'];
 
 interface Subject {
   readonly appointment: Appointment;
@@ -305,40 +303,6 @@ const bindingOf = ({ organisationId, id }: Appointment) => ({
   partyOrgId: organisationId,
   participantId: id,
 });
-
-/** The host or an active main contractor with a login, other than the leaving company (rule 4). */
-function receiversOf(
-  all: readonly Appointment[],
-  leaving: string,
-  records: readonly HeldRecords[],
-  reviewing: ReadonlySet<string>,
-): Omit<RemovalPreview['receivers'][number], 'claimsThatStay'>[] {
-  const named = records.some((held) => NAMED_PEOPLE_TYPES.includes(held.recordType));
-  const eligible = all.filter(
-    (each) =>
-      each.organisationId !== leaving &&
-      each.status === 'active' &&
-      each.accessMode === 'user' &&
-      (each.isHost || each.partyType === 'main_contractor'),
-  );
-  const byCompany = new Map(eligible.map((each) => [each.organisationId, each]));
-  return [...byCompany.values()].map(({ organisationId, nameEn, nameAr }) => {
-    const outside = all.some(
-      (each) => each.organisationId === organisationId && OUTSIDE_NAMES.includes(each.partyClass),
-    );
-    return {
-      organisationId,
-      nameEn,
-      nameAr,
-      blockedBy:
-        named && outside
-          ? ('NAMED_PEOPLE' as const)
-          : reviewing.has(organisationId)
-            ? ('REVIEWING' as const)
-            : null,
-    };
-  });
-}
 
 /** The refusal that names what still blocks: record types and counts, never a record. */
 function recordsStillHeld(held: readonly HeldRecords[]): TenancyRuleError {

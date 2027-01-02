@@ -88,6 +88,8 @@ export class SubmittalLifecycleService {
       const verdict = checkCommand('recall', position);
       if (position.senderLeft) {
         if (!verdict.ok) throw wrongState('Nothing is under review.');
+        // It also opens a revision. Not `mayClose`: the submittal does not end.
+        if (!request.access.mayCreate(before)) throw notAllowed();
         // Others have been given this revision, so it is closed as it is and the next one is
         // the holder's private draft.
         await this.closeChain(tx, request);

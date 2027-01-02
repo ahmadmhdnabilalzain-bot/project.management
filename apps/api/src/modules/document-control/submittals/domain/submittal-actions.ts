@@ -45,8 +45,9 @@ export function actionsFor(position: ActionPosition, viewer: ActionViewer): Subm
     [
       'recall',
       viewer.maySubmit &&
-        (position.senderLeft ||
-          (!position.sharedOutside && position.submitterId === viewer.userId)),
+        (position.senderLeft
+          ? viewer.mayCreate
+          : !position.sharedOutside && position.submitterId === viewer.userId),
     ],
     ['withdraw', viewer.mayClose],
     ['startRevision', viewer.mayCreate && mayBeRevised(position)],
