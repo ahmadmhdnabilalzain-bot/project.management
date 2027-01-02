@@ -2,7 +2,7 @@
  * The dates of a submittal after it was sent, through the real application: asking for more time,
  * answering, moving the review's date, the job for a late resubmission, and who may do and see what.
  */
-import type { SubmittalDates } from '@pm/contracts';
+import type { SubmittalDates, SubmittalListResponse } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +10,9 @@ import {
   listOverdueAs,
   overdueRun,
 } from '../../src/modules/document-control/submittals/dates/overdue.job.js';
+import { submittalDateNotifications } from '../../src/modules/document-control/submittals/dates/date.notifications.js';
 import { addDays, civilDate, dubaiDateOf } from '../../src/platform/calendar/civil-date.js';
+import type { ConsumedEvent } from '../../src/platform/events/consumers/handler.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { recordingLogger } from '../events/support.js';
 import { IDS } from '../grants/grants-fixture.js';
@@ -360,6 +362,79 @@ describe('the date of a review', () => {
     },
   );
 
+  /** The step's timers as the database holds them: what the worker fires from. */
+  const timers = async (stepId: string) =>
+    (
+      await run<{ kind: string; level: number; day: string }>(
+        `select kind, level, to_char(fire_at at time zone 'Asia/Dubai', 'YYYY-MM-DD') as day
+           from grt_workflow_timer where step_id = $1 and status = 'pending'
+          order by fire_at, kind, level`,
+        [stepId],
+      )
+    ).rows;
+
+  it('moves the stored timers of the step, which the worker fires from', async () => {
+    const { id, first } = await inReview();
+    const { stepId } = await openStep(id);
+    const before = await timers(stepId);
+    const later = daysAfter(first, 14);
+
+    expect((await redate('lead', id, later)).statusCode).toBe(200);
+
+    const after = await timers(stepId);
+    const named = (rows: typeof before) => rows.map(({ kind, level }) => `${kind} ${level}`).sort();
+    expect(named(after)).toEqual(named(before));
+    expect(before.length).toBeGreaterThan(0);
+    for (const timer of after) {
+      const old = before.find((row) => row.kind === timer.kind && row.level === timer.level);
+      expect(timer.day > (old?.day ?? ''), `${timer.kind} ${timer.level}`).toBe(true);
+    }
+    expect(after.find((timer) => timer.kind === 'breach')?.day).toBe(later);
+  });
+
+  it('shows the last of two moves everywhere', async () => {
+    const { id, first } = await inReview();
+    const [second, third] = [daysAfter(first, 7), daysAfter(first, 14)];
+
+    expect((await redate('lead', id, second)).statusCode).toBe(200);
+    expect((await redate('resident', id, third)).statusCode).toBe(200);
+
+    const seen = await dates('engineer', id);
+    expect(seen.review).toEqual({ first, current: third });
+    expect(seen.changes.map((entry) => [entry.dateBefore, entry.dateAfter])).toEqual([
+      [first, second],
+      [second, third],
+    ]);
+    expect((await read('engineer', id)).reviewDueOn).toBe(third);
+  });
+
+  it('is what the list of late reviews goes by, not the date first given', async () => {
+    const { id, first } = await inReview();
+    const lateIds = async () => {
+      const response = await call('resident', 'GET', `${BASE}/submittals?filter[review]=late`);
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<SubmittalListResponse>().data.map((item) => item.id);
+    };
+    expect(await lateIds()).not.toContain(id);
+    // No request writes a date in the past, so the first date is put there as a restore would.
+    const client = await fixture.postgres.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        `update submittal_revisions set review_due_on = '2026-01-05' where submittal_id = $1`,
+        [id],
+      );
+    } finally {
+      await client.query('set session_replication_role = default');
+      client.release();
+    }
+    expect(await lateIds()).toContain(id);
+
+    expect((await redate('lead', id, daysAfter(first, 7))).statusCode).toBe(200);
+
+    expect(await lateIds()).not.toContain(id);
+  });
+
   it('is nobody else’s to move, and moves only to a later working day', async () => {
     const { id, first } = await inReview();
     const later = daysAfter(first, 7);
@@ -377,6 +452,61 @@ describe('the date of a review', () => {
       422,
     );
     expect((await dates('engineer', id)).changes).toEqual([]);
+  });
+});
+
+describe('who hears that a date moved', () => {
+  it('is both companies, and nobody there who may not read the record', async () => {
+    const { id, dueOn } = await sentBack();
+
+    await changed('resident', id, give(daysAfter(dueOn, 7)));
+    await deliver();
+
+    const { rows } = await run<{ recipient_user_id: string }>(
+      `select distinct recipient_user_id from notification
+        where record_id = $1 and type_key = 'submittal.date_changed'`,
+      [id],
+    );
+    const names = new Map([...users].map(([name, user]) => [user, name]));
+    const told = rows.map((row) => names.get(row.recipient_user_id));
+    expect(told).toContain('engineer');
+    // Seated in the reviewing company, limited to another discipline than the record's.
+    expect(told).not.toContain('mechanical');
+    expect(told).toContain('lead');
+    expect(told).not.toContain('rival');
+  });
+
+  it('is decided by the resolver itself, before the planner checks again', async () => {
+    const { id } = await sentBack();
+    const [changedType] = submittalDateNotifications(fixture.database, recordingLogger());
+    if (changedType === undefined) throw new Error('No type for a changed date.');
+    const envelope = {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      actor: { type: 'user', id: userOf('resident') },
+    };
+    const event = {
+      envelope,
+      payload: {
+        submittal_id: id,
+        kind: 'resubmit_by_set',
+        date_after: '2030-01-08',
+        acting_org_id: IDS.consultant,
+      },
+    } as unknown as ConsumedEvent;
+
+    const recipients = await fixture.database.withTenant(IDS.tenantA, (tx) =>
+      changedType.recipients({ tx, event }),
+    );
+
+    const names = new Map([...users].map(([name, user]) => [user, name]));
+    const told = recipients.map((recipient) => names.get(recipient.userId));
+    expect(told).toEqual(expect.arrayContaining(['engineer', 'lead', 'controller']));
+    // The person who moved the date.
+    expect(told).not.toContain('resident');
+    // Seated in the reviewing company, limited to another discipline than the record's.
+    expect(told).not.toContain('mechanical');
+    expect(told).not.toContain('rival');
   });
 });
 
