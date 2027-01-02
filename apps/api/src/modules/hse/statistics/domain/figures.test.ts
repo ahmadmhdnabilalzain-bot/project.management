@@ -4,7 +4,7 @@ import { figuresOf, monthsBetween, type FigureCase } from './figures.js';
 
 const MONTHS = ['2027-01', '2027-02'];
 const hours = (value: number, status = 'confirmed') =>
-  MONTHS.map((month) => ({ month, hoursWorked: value, status }));
+  MONTHS.map((month) => ({ organisationId: 'main', month, hoursWorked: value, status }));
 const cases = (...classes: string[]): FigureCase[] =>
   classes.map((injuryClass) => ({ injuryClass, open: false }));
 
@@ -74,12 +74,33 @@ describe('the figures', () => {
     const figures = figuresOf({
       months: ['2027-01'],
       hours: [
-        { month: '2027-01', hoursWorked: 100_000.1, status: 'confirmed' },
-        { month: '2027-01', hoursWorked: 200_000.2, status: 'confirmed' },
+        { organisationId: 'main', month: '2027-01', hoursWorked: 100_000.1, status: 'confirmed' },
+        { organisationId: 'sub', month: '2027-01', hoursWorked: 200_000.2, status: 'confirmed' },
       ],
       cases: cases('lost_time'),
       nearMisses: [],
     });
     expect(figures).toMatchObject({ hoursWorked: 300_000.3, ltifr: 3.33, trir: 0.67 });
+  });
+
+  it('show no rate while a company a month needs has no confirmed hours in it', () => {
+    const base = { months: MONTHS, cases: [], nearMisses: [] };
+    const need = (companies: string[]) => ({ required: () => companies });
+    const other = (status: string) => [
+      ...hours(10),
+      { organisationId: 'sub', month: '2027-01', hoursWorked: 5, status },
+    ];
+    const empty = { hoursWorked: null, ltifr: null, trir: null, provisional: true };
+    // Never entered in the second month, and entered but not confirmed.
+    expect(figuresOf({ ...base, hours: other('confirmed'), ...need(['sub']) })).toMatchObject(
+      empty,
+    );
+    expect(
+      figuresOf({ ...base, months: ['2027-01'], hours: other('provisional'), ...need(['sub']) }),
+    ).toMatchObject(empty);
+    expect(figuresOf({ ...base, hours: hours(10), ...need(['main']) })).toMatchObject({
+      hoursWorked: 20,
+      provisional: false,
+    });
   });
 });

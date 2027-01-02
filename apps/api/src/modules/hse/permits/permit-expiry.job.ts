@@ -17,6 +17,7 @@ import { createWorkflowEngine } from '../../platform/workflow/create-engine.js';
 import { missingSignatureVerifier } from '../../platform/workflow/missing-ports.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import { isOver } from './domain/lifecycle.js';
+import { endApproval } from './permit.approval.js';
 import { PermitRepository } from './permit.repository.js';
 import { PermitTransitions } from './permit.transitions.js';
 import type { PtwStatus } from '@pm/contracts';
@@ -38,6 +39,7 @@ export const ENDED_PERMITS_SQL = `
   select id, tenant_id, project_id, owner_org_id, valid_to::text as valid_to
     from ptw_permits
    where status not in ('expired', 'closed') and valid_to <= $1::timestamptz
+     and not stop_stands
      and ($3::timestamptz is null or (valid_to, id) > ($3::timestamptz, $4::uuid))
    order by ptw_permits.valid_to, id
    limit $2`;
@@ -88,21 +90,15 @@ async function expire(deps: ExpiryDependencies, ended: EndedPermit): Promise<boo
     const permit = await deps.repository.find(tx, ended.id, { lock: true });
     const now = deps.clock.now();
     if (permit === null || isOver(permit.status as PtwStatus) || permit.validTo > now) return false;
+    // A consultant may have stopped it since it was listed.
+    if (permit.stopStands) return false;
     await deps.transitions.move(tx, permit, {
       to: 'expired',
       cause: { kind: 'expiry' },
       at: now,
       action: 'ptw.expired',
     });
-    if (permit.workflowInstanceId !== null) {
-      const { state } = await deps.engine.get(tx, permit.workflowInstanceId);
-      if (state.status !== 'closed') {
-        await deps.engine.systemWithdraw(tx, {
-          instanceId: permit.workflowInstanceId,
-          reasonCode: 'voided',
-        });
-      }
-    }
+    await endApproval(deps.engine, tx, permit);
     return true;
   });
 }

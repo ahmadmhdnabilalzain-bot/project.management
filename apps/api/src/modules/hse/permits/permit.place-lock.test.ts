@@ -62,6 +62,7 @@ function waiting(status: string, turn: Date = TURN) {
         return Promise.resolve();
       },
       appointments: () => Promise.resolve([]),
+      statusBeforeStop: () => Promise.resolve('active'),
       renewals: () => Promise.resolve([]),
       addRenewal,
     },

@@ -252,6 +252,7 @@ export const PERMISSIONS = [
   'midday_schedule:approve',
   'man_hours:view',
   'man_hours:create',
+  'man_hours:approve',
   'ptw:view',
   'ptw:create',
   'ptw:edit',

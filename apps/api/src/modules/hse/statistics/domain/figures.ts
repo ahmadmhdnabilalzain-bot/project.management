@@ -12,6 +12,7 @@ export const LTI_MIN_DAYS_AWAY = 1;
 const RECORDABLE = new Set(['fatality', 'lost_time', 'restricted_work', 'medical_treatment']);
 
 export interface FigureHours {
+  readonly organisationId: string;
   readonly month: string;
   readonly hoursWorked: number;
   readonly status: string;
@@ -28,6 +29,24 @@ export interface FigureInput {
   readonly hours: readonly FigureHours[];
   readonly cases: readonly FigureCase[];
   readonly nearMisses: readonly { readonly open: boolean }[];
+  /**
+   * The companies whose confirmed hours a month needs before a rate means anything. Without it
+   * (one company's own figures) any entry of the month counts.
+   */
+  readonly required?: (month: string) => Iterable<string>;
+}
+
+/** Every month has hours, and from every company the month needs. */
+function isComplete({ months, hours, required }: FigureInput): boolean {
+  return months.every((month) => {
+    const entered = hours.filter((entry) => entry.month === month);
+    if (entered.length === 0) return false;
+    if (required === undefined) return true;
+    const confirmed = new Set(
+      entered.filter((entry) => entry.status === 'confirmed').map((entry) => entry.organisationId),
+    );
+    return [...required(month)].every((organisationId) => confirmed.has(organisationId));
+  });
 }
 
 /** `YYYY-MM` from `from` to `to`, both included. */
@@ -43,9 +62,9 @@ export function monthsBetween(from: string, to: string): string[] {
 const rate = (count: number, normaliser: number, hours: number | null): number | null =>
   hours === null || hours === 0 ? null : Math.round((count * normaliser * 100) / hours) / 100;
 
-export function figuresOf({ months, hours, cases, nearMisses }: FigureInput): SafetyFigures {
-  const entered = new Set(hours.map((entry) => entry.month));
-  const complete = months.every((month) => entered.has(month));
+export function figuresOf(input: FigureInput): SafetyFigures {
+  const { hours, cases, nearMisses } = input;
+  const complete = isComplete(input);
   // Summed in tenths, so that no binary fraction shows.
   const tenths = hours.reduce((sum, entry) => sum + Math.round(entry.hoursWorked * 10), 0);
   const hoursWorked = complete ? tenths / 10 : null;

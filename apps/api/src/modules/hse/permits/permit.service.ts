@@ -34,7 +34,8 @@ import {
   validityExceeded,
 } from './permit.errors.js';
 import { filesAfter } from './permit.file-map.js';
-import { type Caller, type PermitReads, statusOf } from './permit.read.js';
+import { type Caller, type PermitReads } from './permit.read.js';
+import { statusOf } from './permit.status.js';
 import type { PermitRepository, StoredPermit } from './permit.repository.js';
 import { PERMIT_RECORD_TYPE } from './permit.transitions.js';
 

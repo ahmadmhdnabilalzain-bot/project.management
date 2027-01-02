@@ -2,151 +2,44 @@
  * What an incident costs (M08-4a), with real sessions: the two money parties of a contract read and
  * write its entries, everybody else finds nothing, and the incident says only that a cost exists.
  */
-import {
-  incidentCostListSchema,
-  incidentCostSchema,
-  incidentDetailSchema,
-  type IncidentCost,
-  type IncidentDetail,
-} from '@pm/contracts';
+import { incidentCostSchema, incidentDetailSchema } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { addParty, insertHeader } from './support/contract-fixtures.js';
+import { describe, expect, it } from 'vitest';
+import {
+  AMOUNT,
+  adviserAsManager,
+  contract,
+  costs,
+  director,
+  enablingManager,
+  fields,
+  listed,
+  mainContract,
+  manager,
+  record,
+  recordOnly,
+  reported,
+  rivalManager,
+  scope,
+  subContract,
+  subcontractor,
+  useCostWorld,
+} from './support/cost-world.js';
 import {
   adviser,
   appDatabase,
-  colleague,
-  company,
   developer,
   get,
   holder,
-  newPlace,
-  PROJECT,
   refused,
   rival,
   run,
   send,
-  TENANT,
-  usePermitWorld,
 } from './support/permit-world.js';
 import type { Person } from './support/seats.js';
 
-usePermitWorld();
-
-/** Invented, and unlike any other number in the database. */
-const AMOUNT = 918_273_645;
-
-let manager: Person;
-let director: Person;
-/** A second contractor under the developer, with its own contract. */
-let enablingManager: Person;
-/** A subcontractor of the main contractor, with no login. */
-let subcontractor: string;
-let rivalManager: Person;
-let adviserAsManager: Person;
-let mainContract: string;
-let subContract: string;
-
-const scope = (person: Person) => ({
-  tenantId: TENANT,
-  projectId: PROJECT,
-  participantId: person.participantId,
-});
-
-async function contract(
-  kind: 'main' | 'subcontract',
-  employer: Person,
-  contractor: Pick<Person, 'participantId'>,
-  more: readonly [Person, 'pmc'][] = [],
-): Promise<string> {
-  const id = randomUUID();
-  await appDatabase().withScope(scope(employer), async (tx) => {
-    await insertHeader(tx, id, {
-      kind,
-      ...(kind === 'main' ? {} : { parent: mainContract }),
-    });
-    await addParty(tx, id, employer.participantId, 'employer');
-    await addParty(tx, id, contractor.participantId, 'contractor');
-    for (const [person, role] of more) await addParty(tx, id, person.participantId, role);
-  });
-  return id;
-}
-
-/** A company with no login on the project; its organisation and participant share an id. */
-async function recordOnly(): Promise<string> {
-  const id = randomUUID();
-  await run(
-    `insert into organisations (id, tenant_id, legal_name_en, party_types)
-     values ($1, $2, $3, array['domestic_subcontractor'])`,
-    [id, TENANT, `Sub ${id}`],
-  );
-  await run(
-    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
-     values ($1, $2, $3, $1, 'domestic_subcontractor', 'record_only', 'active')`,
-    [id, TENANT, PROJECT],
-  );
-  return id;
-}
-
-beforeAll(async () => {
-  manager = await colleague(holder, 'hse_manager');
-  director = await colleague(developer, 'project_director');
-  const enabling = await company('enabling_contractor', 'hse_manager');
-  enablingManager = await colleague(enabling, 'project_manager');
-  rivalManager = await colleague(rival, 'hse_manager');
-  adviserAsManager = await colleague(adviser, 'hse_manager');
-  mainContract = await contract('main', developer, holder, [[adviser, 'pmc']]);
-  await contract('main', developer, enabling);
-  subcontractor = await recordOnly();
-  subContract = await contract('subcontract', holder, { participantId: subcontractor });
-});
-
-const today = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-
-async function reported(): Promise<IncidentDetail> {
-  const response = await send(holder, 'POST', '/incidents', {
-    reportedKind: 'property_damage',
-    occurredAt: new Date(Date.now() - 60_000).toISOString(),
-    locationNodeId: await newPlace(),
-    summary: 'A hoist hit the edge of a slab.',
-    sharedSummary: 'Damage on the second floor.',
-    summaryLanguage: 'en',
-    workStopped: false,
-    injured: [],
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return incidentDetailSchema.parse(response.json());
-}
-
-const costs = (incident: IncidentDetail, entry = '') =>
-  `/incidents/${incident.id}/cost-entries${entry}`;
-
-const fields = (over: object = {}) => ({
-  kind: 'property_damage_repair',
-  amountMinor: AMOUNT,
-  currency: 'AED',
-  incurredOn: today(),
-  note: 'Repair of the slab edge.',
-  language: 'en',
-  claimStatus: 'none',
-  ...over,
-});
-
-async function record(person: Person, incident: IncidentDetail, bearingOrgId: string, over = {}) {
-  const response = await send(person, 'POST', costs(incident), {
-    ...fields(over),
-    bearingOrgId,
-  });
-  expect(response.statusCode, response.body).toBe(201);
-  return incidentCostSchema.parse(response.json());
-}
-
-async function listed(person: Person, incident: IncidentDetail): Promise<IncidentCost[]> {
-  const response = await get(person, costs(incident));
-  expect(response.statusCode, response.body).toBe(200);
-  return incidentCostListSchema.parse(response.json()).items;
-}
+useCostWorld();
 
 describe('who reads a cost', () => {
   it('is the two parties of its contract, and the incident only says there is one', async () => {
@@ -183,7 +76,8 @@ describe('who reads a cost', () => {
 
     expect(await listed(manager, incident)).toHaveLength(2);
     expect(await listed(director, incident)).toEqual([ofMain]);
-    expect(await listed(enablingManager, incident)).toEqual([]);
+    // Another contractor, on its own contract with the developer: not its incident.
+    await refused(get(enablingManager, costs(incident)), 404);
     await refused(
       send(enablingManager, 'PUT', costs(incident, `/${ofMain.id}`), { withdrawn: true }, 1),
       404,
@@ -286,9 +180,13 @@ describe('an entry', () => {
         tx.execute(sql`delete from incident_costs where id = ${entry.id}`),
       ),
     ).rejects.toThrow();
-    await expect(
-      run(`update incidents set has_cost = false where id = $1`, [incident.id]),
-    ).rejects.toThrow(/never taken back/);
+    for (const forged of ['has_cost = false, live_costs = 0', 'live_costs = 7']) {
+      const marked = await reported();
+      await record(manager, marked, holder.organisationId);
+      await expect(
+        run(`update incidents set ${forged} where id = $1`, [marked.id]),
+      ).rejects.toThrow(/only a cost entry/);
+    }
   });
 
   it('is not written by a suspended company, which still reads it', async () => {

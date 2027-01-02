@@ -67,6 +67,11 @@ export const incidentCostSchema = z.strictObject({
   contractId: z.uuid(),
   bearingOrgId: z.uuid(),
   ...entryFields,
+  /**
+   * `null` on a medical cost to a company that does not hold the incident. The form says beside
+   * the field not to name the person.
+   */
+  note: note.nullable(),
   claimReference: claimReference.nullable(),
   withdrawnAt: z.iso.datetime().nullable(),
   rowVersion: z.int().positive(),

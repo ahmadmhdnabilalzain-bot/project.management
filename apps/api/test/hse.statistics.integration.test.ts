@@ -11,8 +11,10 @@ import {
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { addParty, insertHeader } from './support/contract-fixtures.js';
 import {
   adviser,
+  appDatabase,
   colleague,
   company,
   developer,
@@ -71,6 +73,20 @@ async function entered(person: Person, body: object): Promise<ManHours> {
   const response = await send(person, 'POST', '/man-hours', body);
   expect(response.statusCode, response.body).toBe(201);
   return manHoursSchema.parse(response.json());
+}
+
+const hoursRow = (month: string, organisationId: string, isConfirmed: boolean) =>
+  run(
+    `insert into man_hours (id, tenant_id, project_id, organisation_id, period_start, hours_worked,
+       source_note, entered_by, entered_at, status, confirmed_by, confirmed_at)
+     values (gen_random_uuid(), $1, $2, $3, $4, 1000, 'Gate records.', $5, now(),
+       case when $6::boolean then 'confirmed' else 'provisional' end,
+       case when $6::boolean then $7::uuid end, case when $6::boolean then now() end)`,
+    [TENANT, PROJECT, organisationId, `${month}-01`, manager.userId, isConfirmed, second.userId],
+  );
+
+async function confirmedHours(month: string, companies: readonly { organisationId: string }[]) {
+  for (const { organisationId } of companies) await hoursRow(month, organisationId, true);
 }
 
 const figures = async (person: Person, month = thisMonth()) => {
@@ -189,28 +205,124 @@ describe('the safety figures', () => {
 
     const forDeveloper = await figures(representative);
     expect(forDeveloper.project).toMatchObject({
-      hoursWorked: 201_000,
+      hoursWorked: null,
       nearMisses: 1,
-      ltifr: 0,
-      trir: 0,
+      ltifr: null,
+      trir: null,
       provisional: true,
     });
     expect(forDeveloper.organisations.map((one) => one.organisationId).sort()).toEqual(
       [holder.organisationId, otherContractor.organisationId].sort(),
     );
     expect((await figures(adviser)).organisations).toHaveLength(2);
-    // Another contractor sees the project and itself.
-    const forOther = await figures(otherContractor);
-    expect(forOther.project.hoursWorked).toBe(201_000);
-    expect(forOther.organisations.map((one) => one.organisationId)).toEqual([
-      otherContractor.organisationId,
-    ]);
-    // A month nobody entered: the counts stay and no rate is shown.
-    expect((await figures(representative, '2025-05')).project).toMatchObject({
-      hoursWorked: null,
-      ltifr: null,
-    });
+    // Two companies reported: to one of them the total would be the other's figures.
+    for (const person of [manager, otherContractor]) {
+      const seen = await figures(person);
+      expect(seen.project).toBeNull();
+      expect(seen.organisations.map((one) => one.organisationId)).toEqual([person.organisationId]);
+    }
     await refused(get(rival, '/safety-statistics?from=2025-01&to=2028-12'), 422, 'from');
     await refused(get(representative, '/safety-statistics?from=2020-01&to=2026-12'), 422, 'from');
+  });
+
+  it('give the project no rate until every company with people on site has confirmed', async () => {
+    const month = '2025-07';
+    await confirmedHours(month, [holder, otherContractor, { organisationId: subcontractor }]);
+    const empty = { hoursWorked: null, ltifr: null, trir: null, provisional: true };
+    expect((await figures(representative, month)).project).toMatchObject(empty);
+    await hoursRow(month, rival.organisationId, false);
+    expect((await figures(representative, month)).project).toMatchObject(empty);
+    await run(
+      `update man_hours set status = 'confirmed', confirmed_by = $2, confirmed_at = now()
+       where organisation_id = $1 and period_start = '2025-07-01'`,
+      [rival.organisationId, second.userId],
+    );
+    // The consultant and the client enter no hours, and none are asked of them.
+    expect((await figures(representative, month)).project).toMatchObject({
+      hoursWorked: 4000,
+      ltifr: 0,
+      provisional: false,
+    });
+  });
+
+  it('show a contractor the total only where nobody can be worked out from it', async () => {
+    const total = async (person: Person, month: string) => (await figures(person, month)).project;
+    await confirmedHours('2025-08', [holder, otherContractor]);
+    expect(await total(manager, '2025-08')).toBeNull();
+    expect(await total(representative, '2025-08')).not.toBeNull();
+    // Two companies, both unseen: still too few.
+    expect(await total(rival, '2025-08')).toBeNull();
+    // The main contractor reads itself and its subcontractor, so the third would be left over.
+    await confirmedHours('2025-09', [holder, otherContractor, { organisationId: subcontractor }]);
+    expect(await total(manager, '2025-09')).toBeNull();
+    expect(await total(otherContractor, '2025-09')).not.toBeNull();
+    // A longer period is no way round: every month of it has to pass.
+    const both = await get(manager, '/safety-statistics?from=2025-07&to=2025-08');
+    expect(safetyStatisticsSchema.parse(both.json()).project).toBeNull();
+    const july = await figures(manager, '2025-07');
+    expect(july.project).not.toBeNull();
+    expect(july.organisations.map((one) => one.organisationId).sort()).toEqual(
+      [holder.organisationId, subcontractor].sort(),
+    );
+  });
+
+  it('are confirmed by the project manager, who enters none', async () => {
+    const projectManager = await colleague(holder, 'project_manager');
+    await refused(
+      send(projectManager, 'POST', '/man-hours', entry(holder.organisationId, '2025-10')),
+      403,
+    );
+    const own = await entered(manager, entry(holder.organisationId, '2025-10'));
+    const url = `/man-hours/${own.id}/confirmation`;
+    const answer = await send(projectManager, 'PUT', url, {}, own.rowVersion);
+    expect(manHoursSchema.parse(answer.json()).status).toBe('confirmed');
+  });
+});
+
+async function contract(
+  kind: 'main' | 'subcontract',
+  employer: Person,
+  contractorId: string,
+  parent?: string,
+): Promise<string> {
+  const id = randomUUID();
+  const scope = { tenantId: TENANT, projectId: PROJECT, participantId: employer.participantId };
+  await appDatabase().withScope(scope, async (tx) => {
+    await insertHeader(tx, id, { kind, ...(parent === undefined ? {} : { parent }) });
+    await addParty(tx, id, employer.participantId, 'employer');
+    await addParty(tx, id, contractorId, 'contractor');
+  });
+  return id;
+}
+
+describe('a project with two main contractors', () => {
+  it('lets each enter for the companies it employs, and for no other', async () => {
+    const other = await company('main_contractor', 'hse_manager');
+    const unemployed = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Unemployed sub', array['domestic_subcontractor'])`,
+      [unemployed, TENANT],
+    );
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values ($1, $2, $3, $1, 'domestic_subcontractor', 'record_only', 'active')`,
+      [unemployed, TENANT, PROJECT],
+    );
+    const main = await contract('main', developer, holder.participantId);
+    await contract('subcontract', holder, subcontractor, main);
+
+    await entered(manager, entry(subcontractor, '2025-11'));
+    const theirs = await colleague(other, 'hse_manager');
+    await refused(
+      send(theirs, 'POST', '/man-hours', entry(subcontractor, '2025-12')),
+      422,
+      'organisationId',
+    );
+    await refused(
+      send(manager, 'POST', '/man-hours', entry(unemployed, '2025-11')),
+      422,
+      'organisationId',
+    );
   });
 });

@@ -47,7 +47,10 @@ export const periodQuerySchema = z.strictObject({
 export type PeriodQuery = z.infer<typeof periodQuerySchema>;
 
 const figuresSchema = z.strictObject({
-  /** `null` where a month of the period has no entry: no rate is shown then. */
+  /**
+   * `null` where a month of the period has no entry: no rate is shown then. For the project, also
+   * where a company with a workforce or a case has no confirmed hours in a month.
+   */
   hoursWorked: z.number().nullable(),
   lostTimeCases: z.int(),
   recordableCases: z.int(),
@@ -65,7 +68,11 @@ export const safetyStatisticsSchema = z.strictObject({
   definitionVersion: z.int(),
   normaliser: z.strictObject({ ltifr: z.int(), trir: z.int() }),
   ltiMinDaysAway: z.int(),
-  project: figuresSchema,
+  /**
+   * `null` to a company that reads only itself, where the total would let it work out another
+   * company's figures.
+   */
+  project: figuresSchema.nullable(),
   /** The companies this caller may see one by one. */
   organisations: z.array(figuresSchema.extend({ organisationId: z.uuid() })),
   lastLostTime: z.strictObject({
@@ -123,7 +130,7 @@ export const confirmManHoursRoute = defineRoute({
   operationId: 'confirmManHours',
   method: 'put',
   path: `${BASE}/man-hours/{entryId}/confirmation`,
-  summary: 'Another person confirms an entry. Needs `If-Match`.',
+  summary: 'The HSE manager or project manager who did not enter it confirms. Needs `If-Match`.',
   tags,
   responses: { 200: { description: 'As it is now', schema: manHoursSchema }, ...changeFailures },
 });

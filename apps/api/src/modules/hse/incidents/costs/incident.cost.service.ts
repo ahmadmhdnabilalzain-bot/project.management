@@ -1,7 +1,8 @@
 /**
  * What an incident costs (design `04-hse-incidents.md` §3.9, L-039). The two money parties of a
- * contract read and write its entries; everybody else is told there is nothing here. It needs no
- * right to read the incident: a project manager holds the costs and not the incident.
+ * contract read and write its entries; everybody else, another contractor among them, is told there
+ * is nothing here. It needs no right to read the incident: a project manager holds the costs and
+ * not the incident. The note of a medical cost stays with the company that holds the incident.
  */
 import {
   type AddIncidentCost,
@@ -59,7 +60,10 @@ export interface CostCommand {
   readonly expectedRowVersion: number;
 }
 
-const viewOf = (row: CostRow): IncidentCost => ({
+const MEDICAL: IncidentCost['kind'] = 'medical_treatment_cost';
+
+/** `holds`: the reader's company reported the incident, and so holds what is medical about it. */
+const viewOf = (row: CostRow, holds: boolean): IncidentCost => ({
   id: row.id,
   contractId: row.contractId,
   bearingOrgId: row.bearingOrgId,
@@ -67,7 +71,7 @@ const viewOf = (row: CostRow): IncidentCost => ({
   amountMinor: row.amountMinor,
   currency: row.currency,
   incurredOn: row.incurredOn,
-  note: row.note,
+  note: row.kind === MEDICAL && !holds ? null : row.note,
   language: row.language as IncidentCost['language'],
   claimStatus: row.claimStatus as IncidentCost['claimStatus'],
   claimReference: row.claimReference,
@@ -81,6 +85,18 @@ function guardTexts(texts: Record<string, string | null | undefined>): void {
   }
 }
 
+const holdsRecord = ({ principal }: CostCaller, incident: CostedIncident): boolean =>
+  incident.ownerOrgId === principal.orgId;
+
+/** Only the company that holds the incident writes a medical cost, whose note only it reads. */
+function assertMayWrite(
+  caller: CostCaller,
+  incident: CostedIncident,
+  ...kinds: readonly string[]
+): void {
+  if (kinds.includes(MEDICAL) && !holdsRecord(caller, incident)) throw hseForbidden();
+}
+
 export class IncidentCostService {
   constructor(private readonly deps: CostDependencies) {}
 
@@ -89,10 +105,11 @@ export class IncidentCostService {
     caller: CostCaller,
     incidentId: string,
   ): Promise<IncidentCostList> {
-    await this.reached(tx, caller, incidentId, 'incident_cost:view');
+    const incident = await this.reached(tx, caller, incidentId, 'incident_cost:view');
     const rows = await this.deps.repository.list(tx, incidentId);
     await this.record(tx, caller, 'incident.costs_viewed', 'incident', incidentId);
-    return { items: rows.map(viewOf) };
+    const holds = holdsRecord(caller, incident);
+    return { items: rows.map((row) => viewOf(row, holds)) };
   }
 
   async one(
@@ -101,8 +118,8 @@ export class IncidentCostService {
     incidentId: string,
     entryId: string,
   ): Promise<IncidentCost> {
-    await this.reached(tx, caller, incidentId, 'incident_cost:view');
-    return viewOf(await this.row(tx, incidentId, entryId));
+    const incident = await this.reached(tx, caller, incidentId, 'incident_cost:view');
+    return viewOf(await this.row(tx, incidentId, entryId), holdsRecord(caller, incident));
   }
 
   /** The rights alone: a stored answer is replayed also after the incident moved on. */
@@ -118,6 +135,7 @@ export class IncidentCostService {
     input: AddIncidentCost,
   ): Promise<string> {
     const incident = await this.open(tx, caller, incidentId);
+    assertMayWrite(caller, incident, input.kind);
     this.assertIncurred(incident, input.incurredOn);
     guardTexts({ note: input.note, claimReference: input.claimReference });
     const contractId = await this.contractFor(tx, caller, input);
@@ -165,13 +183,14 @@ export class IncidentCostService {
       await this.save(tx, row, { ...stamp, withdrawnBy: userId, withdrawnAt: now });
       await this.record(tx, caller, 'incident.cost_withdrawn', 'incident_cost', row.id);
     } else {
+      assertMayWrite(caller, incident, input.kind, row.kind);
       this.assertIncurred(incident, input.incurredOn);
       guardTexts({ note: input.note, claimReference: input.claimReference });
       const { withdrawn: _, ...fields } = input;
       await this.save(tx, row, { ...fields, ...stamp });
       await this.record(tx, caller, 'incident.cost_changed', 'incident_cost', row.id);
     }
-    return viewOf(await this.row(tx, incidentId, entryId));
+    return viewOf(await this.row(tx, incidentId, entryId), holdsRecord(caller, incident));
   }
 
   private async save(
@@ -184,7 +203,7 @@ export class IncidentCostService {
     }
   }
 
-  /** The incident, for a caller with the right whose company is a money party somewhere here. */
+  /** The incident, for a caller with the right whose company has money to do with its reporter. */
   private async reached(
     tx: TenantTransaction,
     caller: CostCaller,
@@ -193,7 +212,7 @@ export class IncidentCostService {
   ): Promise<CostedIncident> {
     const { principal, projectId, participantId } = caller;
     const incident = await this.deps.repository.incident(tx, projectId, incidentId);
-    if (!incident || !participantId || !(await this.holdsMoney(tx, participantId))) {
+    if (!incident || !participantId || !(await this.dealsWith(tx, caller, incident))) {
       throw hseNotFound();
     }
     const resource = { ownerOrgId: principal.orgId, locationPath: incident.locationPath };
@@ -212,10 +231,30 @@ export class IncidentCostService {
     return incident;
   }
 
-  private async holdsMoney(tx: TenantTransaction, participantId: string): Promise<boolean> {
+  /**
+   * The reporter, if it is on a contract at all; otherwise a company that shares a contract with
+   * the reporter as a money party. Another contractor on its own contract shares none.
+   */
+  private async dealsWith(
+    tx: TenantTransaction,
+    { principal, projectId, participantId }: CostCaller,
+    incident: CostedIncident,
+  ): Promise<boolean> {
+    if (participantId === undefined) return false;
+    const mine: string[] = [];
     for (const role of MONEY_SIDE_ROLES) {
       const found = await contractsForParticipant(tx, { participantId, role });
-      if (found.status !== 'none') return true;
+      if (found.status === 'one') mine.push(found.contractId);
+      if (found.status === 'many') mine.push(...found.contractIds);
+    }
+    if (incident.ownerOrgId === principal.orgId) return mine.length > 0;
+    const theirs = await this.deps.repository.participantsOf(tx, projectId, incident.ownerOrgId);
+    for (const contractId of mine) {
+      const parties = await contractParties(tx, contractId);
+      const shared = parties.some(
+        (party) => MONEY_SIDE_ROLES.includes(party.role) && theirs.includes(party.participantId),
+      );
+      if (shared) return true;
     }
     return false;
   }
@@ -226,7 +265,7 @@ export class IncidentCostService {
     caller: CostCaller,
     input: AddIncidentCost,
   ): Promise<string> {
-    const bearing = await this.deps.repository.participantOf(
+    const [bearing] = await this.deps.repository.participantsOf(
       tx,
       caller.projectId,
       input.bearingOrgId,
