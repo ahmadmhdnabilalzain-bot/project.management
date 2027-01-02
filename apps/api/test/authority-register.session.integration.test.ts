@@ -1178,3 +1178,52 @@ describe('a certificate uploaded through the attachment routes, by each party', 
     }
   });
 });
+
+// Last in the file: these start an item over, which the tests above must not see.
+const unfiled = (slug: string) =>
+  run(
+    `delete from authority_documents where requirement_id in
+       (select id from authority_requirements where project_id = $1 and requirement_key = $2)`,
+    [PROJECT, slug],
+  );
+
+describe('a certificate whose file the scan has since refused', () => {
+  it('does not stand against the filing after it', async () => {
+    const slug = 'demo_site_registration';
+    await unfiled(slug);
+    const row = await item(contractor, slug);
+    const attachmentId = await attach(host, row.id, 'quarantined');
+    const url = `/authority-requirements/${row.id}/documents`;
+    await ok(send(host, 'POST', url, certificate(attachmentId)));
+    await run(`update attachments set status = 'infected' where id = $1`, [attachmentId]);
+    await ok(file(host, slug, { issueDate: '2020-01-01', expiryDate: '2020-12-31' }));
+    expect((await item(contractor, slug)).state).toBe('expired');
+  });
+});
+
+describe('what a main contractor filed for another company', () => {
+  const slug = 'demo_site_safety_notice';
+
+  beforeAll(async () => {
+    await unfiled(slug);
+    await obtains(rival, slug);
+  });
+
+  it('is corrected by the company that filed it', async () => {
+    const again = { referenceNo: 'FOR-1' };
+    await ok(file(contractor, slug, again));
+    await ok(file(contractor, slug, { ...again, correctionReason: 'A clearer scan.' }));
+    expect((await item(contractor, slug)).currentDocument).toMatchObject({
+      ...again,
+      correctionReason: 'A clearer scan.',
+    });
+  });
+
+  it('never replaces the obtaining company’s own certificate, however far down it lies', async () => {
+    const refused = [422, 'UPLOADER_NOT_RESPONSIBLE_PARTY'];
+    await ok(file(rival, slug));
+    expect(await code(file(contractor, slug))).toEqual(refused);
+    await ok(file(host, slug));
+    expect(await code(file(contractor, slug))).toEqual(refused);
+  });
+});

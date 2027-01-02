@@ -50,6 +50,12 @@ type ScanState = 'quarantined' | 'clean';
 const isUsableFile = (status: string | null): status is ScanState =>
   status === 'quarantined' || status === 'clean';
 
+type Filed = Awaited<ReturnType<AuthorityRegisterRepository['documents']>>[number];
+
+/** A refused file proves nothing: it neither stands nor is replaced. */
+const usable = (one: Filed | undefined): Filed | undefined =>
+  one !== undefined && isUsableFile(one.fileStatus) ? one : undefined;
+
 export class AuthorityRegisterService {
   constructor(private readonly deps: RegisterDependencies) {}
 
@@ -98,10 +104,9 @@ export class AuthorityRegisterService {
     if (!isUsableFile(scan)) throw referenceInvalid('attachmentId');
     await this.assertDependenciesMet(tx, projectId, row);
     const filed = await repository.documents(tx, projectId, id);
-    const previous = filed.find((one) => one.document.status === 'current')?.document;
-    // A refused file proves nothing, so filing after it replaces no document.
-    const replaces = filed.some((one) => isUsableFile(one.fileStatus));
-    this.assertMayReplace(caller, row, replaces);
+    const previousFiled = filed.find((one) => one.document.status === 'current');
+    const previous = previousFiled?.document;
+    this.assertMayReplace(caller, row, filed);
     const again = filed.some((one) => one.document.referenceNo === input.referenceNo);
     if (again && input.correctionReason === undefined) {
       throw new RequestValidationError([
@@ -111,7 +116,7 @@ export class AuthorityRegisterService {
     await this.assertReferenceFree(tx, projectId, row, input.referenceNo);
     const expired = (day: string | null | undefined): boolean => day != null && day < today;
     const held = (await this.deps.reads.judged(tx, projectId)).find((item) => item.row.id === id);
-    const standing = held?.inForce?.document ?? previous;
+    const standing = held?.inForce?.document ?? usable(previousFiled)?.document;
     if (standing !== undefined && !expired(standing.expiryDate) && expired(input.expiryDate)) {
       throw new RequestValidationError([
         { path: 'expiryDate', message: 'An expired certificate cannot replace a valid one.' },
@@ -166,11 +171,15 @@ export class AuthorityRegisterService {
     }
   }
 
-  /** A main contractor files for others, and replaces only what its own company is to obtain. */
-  private assertMayReplace(caller: Caller, row: RequirementRow, replaces: boolean): void {
-    const ownToReplace =
-      caller.principal.hostTenant === true || row.obtainedByOrgId === caller.principal.orgId;
-    if (replaces && !ownToReplace) throw uploaderNotResponsible();
+  /**
+   * A main contractor files for others. It corrects what its own company filed, and replaces
+   * another company's certificate only on an item its own company is to obtain.
+   */
+  private assertMayReplace(caller: Caller, row: RequirementRow, filed: readonly Filed[]): void {
+    const { hostTenant, orgId } = caller.principal;
+    if (hostTenant === true || row.obtainedByOrgId === orgId) return;
+    const anothers = filed.some((one) => usable(one) && one.document.uploadedByOrgId !== orgId);
+    if (anothers) throw uploaderNotResponsible();
   }
 
   /** An authority's reference belongs to one item among the documents in force or just filed. */
