@@ -41,11 +41,8 @@ export class BlockerReviewers {
     for (const { userId } of seated) {
       const seat = await this.participations.loadParticipation(tx, tenantId, userId, projectId);
       const principal = seat === null ? null : principalFor(seat)?.principal;
-      if (
-        principal &&
-        principal.suspended !== true &&
-        may({ principal, projectId }, permission, placement)
-      ) {
+      // The policy gives a suspended company no step: it may only read.
+      if (principal && may({ principal, projectId }, permission, placement)) {
         found.push(userId);
       }
     }

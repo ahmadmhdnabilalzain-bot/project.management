@@ -1,6 +1,12 @@
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentCaller, RecordReference } from './attachment.model.js';
 
+/** A stored file, as far as the question of reading it needs to know it. */
+export interface ReadableFile {
+  readonly id: string;
+  readonly recordType: string;
+}
+
 /**
  * Object-level authorisation for attachments (ADR-0005, S01 R-17: an attachment is visible only
  * through a parent record the caller may read). Implemented by `ParentRecordAccessPolicy`.
@@ -17,10 +23,12 @@ export abstract class AttachmentAccessPolicy {
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */
   abstract canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean>;
   /** False when the record's module keeps this one file from the caller; asked after `canView`. */
-  abstract mayReadFile(
+  abstract mayReadFile(caller: AttachmentCaller, file: ReadableFile): Promise<boolean>;
+  /** `mayReadFile` for a whole list: the ids of `files` that the caller may see. */
+  abstract readableFiles(
     caller: AttachmentCaller,
-    file: { readonly id: string; readonly recordType: string },
-  ): Promise<boolean>;
+    files: readonly ReadableFile[],
+  ): Promise<ReadonlySet<string>>;
   /**
    * For a grant-protected record only: throws unless its module lets this company add a file now.
    * Run it in the transaction that writes the row; it locks the parent.

@@ -56,8 +56,9 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     { provide: BlockerSources, useFactory: () => new BlockerSources() },
     {
       provide: BlockerReading,
-      inject: [BlockerRepository],
-      useFactory: (repository: BlockerRepository): BlockerReading => new BlockerReading(repository),
+      inject: [BlockerRepository, BlockerFlow],
+      useFactory: (repository: BlockerRepository, flow: BlockerFlow): BlockerReading =>
+        new BlockerReading(repository, flow),
     },
     {
       provide: BlockerWorkflow,

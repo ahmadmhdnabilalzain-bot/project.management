@@ -253,6 +253,65 @@ describe('a blocker on the approval engine', () => {
     expect(resolved.statusCode, resolved.body).toBe(409);
   });
 
+  it('offers no resolve after "not ours", to the holder or anybody else of it', async () => {
+    const id = await raised(await signedIn(raiser));
+    const offered = async () =>
+      (await (await signedIn(holder)).request('GET', `${BASE}/${id}`, {})).json<{
+        actions: string[];
+      }>().actions;
+    expect(await offered()).toContain('resolve');
+
+    await decideStep(holder, await stepAt(id), { outcome: 'rejected', comment: 'Not ours' });
+
+    expect(await offered()).not.toContain('resolve');
+    expect(await offered()).toContain('redate');
+  });
+
+  /** Who holds the open clear step of a blocker. */
+  const clearHolders = async (blockerId: string): Promise<string[]> => {
+    const { rows } = await run(`select owner_user_id as id from work_item where step_id = $1`, [
+      (await stepAt(blockerId)).id,
+    ]);
+    return (rows as { id: string }[]).map((row) => row.id);
+  };
+
+  it('gives the clear step to whoever may acknowledge, also without the right to close', async () => {
+    const people = seatsOn(run, TENANT);
+    const planner = await people.colleague(PROJECT, holder, 'planner');
+    const foreman = await people.colleague(PROJECT, holder, 'foreman');
+
+    const id = await raised(await signedIn(raiser));
+
+    const holders = await clearHolders(id);
+    expect(holders).toContain(planner.userId);
+    expect(holders).not.toContain(foreman.userId);
+  });
+
+  it('gives the clear step to nobody of a suspended company', async () => {
+    const status = (to: string) =>
+      run(`update participants set status = $2 where id = $1`, [holder.participantId, to]);
+    await status('suspended');
+    try {
+      const id = await raised(await signedIn(raiser));
+
+      expect(await clearHolders(id)).toEqual([]);
+    } finally {
+      await status('active');
+    }
+  });
+
+  it('refuses a decision on a step of a blocker that is no longer open', async () => {
+    const id = await raised(await signedIn(raiser));
+    const clear = await stepAt(id);
+    // Written past the routes, as a lost race would leave it: the step is still open.
+    await run(`update blockers set status = 'cancelled' where id = $1`, [id]);
+
+    const decided = await decideStep(holder, clear, { outcome: 'approved' });
+
+    expect(decided.statusCode, decided.body).toBe(409);
+    expect(await shown(id)).toEqual(['1.clear:open', '1.confirm:pending']);
+  });
+
   it('does not show the step to a company with no part in the blocker', async () => {
     const id = await raised(await signedIn(raiser));
     const clear = await stepAt(id);

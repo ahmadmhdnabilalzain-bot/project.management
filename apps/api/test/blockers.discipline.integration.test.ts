@@ -236,7 +236,9 @@ describe('a discipline typed in another case', () => {
     const found = await idsOf('Mep', roles);
     expect(found).toContain(blockerId);
     await expect(idsOf('MEP', roles)).resolves.toEqual(found);
-    const reading = new BlockerReading(new BlockerRepository());
+    const reading = new BlockerReading(new BlockerRepository(), {
+      clearDeclined: () => Promise.resolve(false),
+    });
     const { disciplines } = await f.as(main, (tx, viewer) => reading.directory(tx, viewer), {
       roles,
     });
@@ -273,5 +275,55 @@ describe('a discipline typed in another case', () => {
 
     expect(outside.map((row) => row.id)).not.toContain(blockerId);
     expect(outside.map((row) => row.discipline)).toContain('CIV');
+  });
+});
+
+describe('the words searched in the register', () => {
+  const found = (q: string) =>
+    f.as(
+      main,
+      async (tx, viewer) => {
+        const page = await f.service.list(tx, viewer, { limit: 100, q });
+        return page.items.map((item) => item.id);
+      },
+      { roles: [role('project_manager')] },
+    );
+
+  it('are looked for in the reference and both titles, whatever the case', async () => {
+    const { blockerId } = await raise(
+      f.raiseInput(main, other, { titleEn: 'Riser shaft 50% open', titleAr: 'فتحة المنور' }),
+    );
+
+    await expect(found('riser SHAFT')).resolves.toEqual([blockerId]);
+    await expect(found('المنور')).resolves.toEqual([blockerId]);
+    const ref = (
+      await f.db.postgres.adminPool.query<{ ref: string }>(
+        `select ref from blockers where id = $1`,
+        [blockerId],
+      )
+    ).rows[0]?.ref;
+    await expect(found((ref ?? '').toLowerCase())).resolves.toEqual([blockerId]);
+  });
+
+  it('are characters as typed, never a pattern', async () => {
+    await raise(f.raiseInput(main, other, { titleEn: 'Wall set out wrong' }));
+
+    await expect(found('0%')).resolves.toHaveLength(1);
+    await expect(found('W_ll')).resolves.toEqual([]);
+    await expect(found('%%')).resolves.toEqual([]);
+  });
+
+  it('show nothing beyond what the caller may see', async () => {
+    const { blockerId } = await raise(
+      f.raiseInput(main, other, { titleEn: 'Plant room flooded', discipline: 'MEP' }),
+    );
+    const limited = await f.as(
+      main,
+      (tx, viewer) => f.service.list(tx, viewer, { limit: 100, q: 'flooded' }),
+      { roles: [engineer(['CIV'])] },
+    );
+
+    expect(limited.items).toEqual([]);
+    await expect(found('flooded')).resolves.toEqual([blockerId]);
   });
 });

@@ -29,6 +29,7 @@ const eligible = (...permissions: Permission[]) =>
         disciplineCode: 'ARC',
         locationPath: null,
       },
+      takes: () => true,
     }),
   );
 

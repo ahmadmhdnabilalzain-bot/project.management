@@ -139,6 +139,17 @@ export class CloseoutRepository {
         and(
           inArray(submittalReviewSteps.submittalRevisionId, [...numbers.keys()]),
           inArray(submittalReviewSteps.codeLetter, SENT_BACK),
+          // A round withdrawn while a review beside it had not answered returned nothing.
+          sql`not exists (
+            select 1 from ${submittalRevisions}
+              join ${submittalReviewSteps} "beside"
+                on "beside"."tenant_id" = ${submittalRevisions.tenantId}
+               and "beside"."submittal_revision_id" = ${submittalRevisions.id}
+            where ${submittalRevisions.id} = ${submittalReviewSteps.submittalRevisionId}
+              and ${submittalRevisions.state} = 'withdrawn'
+              and "beside"."stage_index" = ${submittalReviewSteps.stageIndex}
+              and "beside"."code_letter" is null
+          )`,
         ),
       );
     const returned = back.map((row) => row.id);

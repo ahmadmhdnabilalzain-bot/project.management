@@ -62,6 +62,17 @@ export class BlockerFlow {
     });
   }
 
+  /** "Not ours" was answered: no step takes a resolve until a hand-over or a cancel. */
+  async clearDeclined(
+    tx: TenantTransaction,
+    projectId: string,
+    blocker: Blocker,
+  ): Promise<boolean> {
+    if (blocker.status !== 'open') return false;
+    const { instanceId } = await this.repository.engineRef(tx, projectId, blocker.id);
+    return instanceId !== null && (await this.stepOf(tx, instanceId, CLEAR_STEP)) === undefined;
+  }
+
   /**
    * Records the decision a step of the routes stands for. `false` when the step is not a decision
    * or no open step takes it (a blocker raised before the engine): the caller writes it then.

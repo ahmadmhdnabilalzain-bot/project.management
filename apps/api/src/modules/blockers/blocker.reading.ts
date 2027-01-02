@@ -10,6 +10,7 @@ import { BlockerAccess } from './blocker.access.js';
 import { BLOCKER_RECORD_TYPE } from './blocker.attachments.js';
 import { toResponse } from './blocker.commands.js';
 import { blockerNotFound } from './blocker.errors.js';
+import type { BlockerFlow } from './blocker.flow.js';
 import { holderHasActed, stepsFor } from './blocker.lifecycle.rules.js';
 import type { BlockerViewer } from './blocker.model.js';
 import type { BlockerRepository, BlockerUpdateRow } from './blocker.repository.js';
@@ -21,7 +22,10 @@ export const DIRECTORY_LIMIT = 2_000;
 export class BlockerReading {
   private readonly access: BlockerAccess;
 
-  constructor(private readonly repository: BlockerRepository) {
+  constructor(
+    private readonly repository: BlockerRepository,
+    private readonly flow: Pick<BlockerFlow, 'clearDeclined'>,
+  ) {
     this.access = new BlockerAccess(repository);
   }
 
@@ -52,10 +56,14 @@ export class BlockerReading {
       blocker.locationId === null
         ? null
         : await this.repository.placePath(tx, projectId, blocker.locationId);
+    const steps = stepsFor(blocker, viewer, standing, locationPath, holderHasActed(rows));
+    // Offered only if the engine would still take it.
+    const declined =
+      steps.includes('resolve') && (await this.flow.clearDeclined(tx, projectId, blocker));
     return {
       ...toResponse(blocker),
       history: rows.map((row) => historyEntry(row, companies)),
-      actions: stepsFor(blocker, viewer, standing, locationPath, holderHasActed(rows)),
+      actions: declined ? steps.filter((step) => step !== 'resolve') : steps,
       files: uploads.map((upload) => ({
         attachmentId: upload.id,
         byOrgId: companies.get(upload.uploadedBy) ?? null,

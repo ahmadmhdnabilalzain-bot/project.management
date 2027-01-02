@@ -129,6 +129,11 @@ Call with a dict: root, component, constraints. */}}
 {{- end }}
 {{- end -}}
 
+{{/* The identity server the worker calls to reset a factor: set, or the issuer without its realm. */}}
+{{- define "pm.identityAdminUrl" -}}
+{{- .Values.identityAdmin.url | default (regexReplaceAll "/realms/[^/]+/?$" .Values.oidc.issuerUrl "") -}}
+{{- end -}}
+
 {{/* External CIDR peers for egress rules; fails unless explicit. */}}
 {{- define "pm.externalCidrs" -}}
 {{- if .Values.networkPolicy.egress.allowAnyExternalEgress -}}

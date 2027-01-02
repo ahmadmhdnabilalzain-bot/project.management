@@ -79,6 +79,8 @@ export const listBlockersQuerySchema = z.strictObject({
   sourceKind: z.enum(BLOCKER_SOURCE_KINDS).optional(),
   causeClass: z.enum(BLOCKER_CAUSE_CLASSES).exclude(['neutral']).optional(),
   late: z.stringbool().optional(),
+  /** Words in the reference or either title. */
+  q: z.string().trim().min(2).max(100).optional(),
 });
 export type ListBlockersQuery = z.infer<typeof listBlockersQuerySchema>;
 

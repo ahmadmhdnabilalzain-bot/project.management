@@ -28,6 +28,7 @@ import {
  * tests are of the register's own rules; `blockers.engine.session` runs the engine.
  */
 export const NO_ENGINE = {
+  clearDeclined: () => Promise.resolve(false),
   start: () => Promise.resolve(),
   decide: () => Promise.resolve(false),
   follow: () => Promise.resolve(),
