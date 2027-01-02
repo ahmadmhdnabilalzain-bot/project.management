@@ -121,6 +121,8 @@ export const PROBLEM_CODES = {
   forbidden: 'FORBIDDEN',
   /** 409: a request names its writer in `X-PM-Acting-As`, and the session is somebody else's. */
   actingAsChanged: 'ACTING_AS_CHANGED',
+  /** 403: a setting of the whole project is the client's or the host company's to change here. */
+  siteSettingsReserved: 'SITE_SETTINGS_RESERVED',
   /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
   noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
@@ -225,6 +227,8 @@ export const PROBLEM_CODES = {
   assistantNotEnabled: 'ASSISTANT_NOT_ENABLED',
   /** 422: this month's AI budget of the installation is used up. */
   assistantBudgetExhausted: 'ASSISTANT_BUDGET_EXHAUSTED',
+  /** 422: the person's previous question is still being answered. */
+  assistantTurnInProgress: 'ASSISTANT_TURN_IN_PROGRESS',
   /** 422: AI is switched on without accepting the current processing statement. */
   aiStatementNotAccepted: 'AI_STATEMENT_NOT_ACCEPTED',
   /** 422: a government client's installation cannot switch AI on. */
@@ -308,6 +312,8 @@ export const PROBLEM_CODES = {
   baselineReasonRequired: 'BASELINE_REASON_REQUIRED',
   /** 422: receipt is recorded of a locked baseline only. */
   baselineNotLocked: 'BASELINE_NOT_LOCKED',
+  /** 422: the project has a milestone with this code, or already has its handover milestone. */
+  milestoneDuplicate: 'MILESTONE_DUPLICATE',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',

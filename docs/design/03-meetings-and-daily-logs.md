@@ -99,7 +99,7 @@ Amendment 2 places daily reports in WSH. The spec asks for more than WSH gives b
 
 ### 2.3 Settings and weather
 
-**`site_project_settings`** (WSH, one row per project, created with the project): `submit_due_time` (default 18:00), `overdue_alert_time` (default 20:00), `review_wd` (1), `countersign_wd` (2), `lock_wd` (3), `backfill_wd` (3), `geofence_buffer_m` (100), `time_skew_minutes` (10), `dsr_granularity` (`site` or `location`, frozen once a report exists), `required_reporter_org_ids uuid[]` (organisations expected to compile a DSR each working day, default the main contractor participants), `weather_provider_key` (default `manual`), `weather_station_id` null, `max_station_distance_m` (25000). Every default is a product default, configurable, not a legal value. Edit permission: `project:edit` (spec 01).
+**`site_project_settings`** (WSH, one row per project, created with the project): `submit_due_time` (default 18:00), `overdue_alert_time` (default 20:00), `review_wd` (1), `countersign_wd` (2), `lock_wd` (3), `backfill_wd` (3), `geofence_buffer_m` (100), `time_skew_minutes` (10), `dsr_granularity` (`site` or `location`, frozen once a report exists), `required_reporter_org_ids uuid[]` (organisations expected to compile a DSR each working day, default the main contractor participants), `weather_provider_key` (default `manual`), `weather_station_id` null, `max_station_distance_m` (25000). Every default is a product default, configurable, not a legal value. Edit permission: `project:edit` (spec 01). Changing them needs `project:edit_site_settings`. The host company and the client may always; a contractor only while the project has no more than one active main contractor.
 
 **`weather_observations`** (WSH): `observed_at timestamptz`, `source` (provider key), `station_id`, `distance_to_site_m integer`, `temperature_c numeric(4,1)`, `humidity_pct numeric(4,1)`, `heat_index_c numeric(4,1) NULL`, `heat_index_formula_version text NULL`, `wind_speed_kmh numeric(5,1)`, `visibility_m integer`, `rain_mm numeric(5,1)`, `events text[]` (CHECK: each of `rain`, `sandstorm`, `fog`, `thunderstorm`), `raw_payload_hash char(64)`, `fetched_at`. Unique `(tenant_id, project_id, source, station_id, observed_at)`, so a repeated fetch inserts nothing (`ON CONFLICT DO NOTHING`). Provider data only. A manual entry is never a row here (it is on the DSR, below), so `WeatherDays` and the EOT use never mix typed values with station readings.
 
@@ -647,7 +647,7 @@ Base path `/v1/projects/{projectId}` (`P` below) for every project-owned route (
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET P/site-settings` | `dsr:view` | |
-| `PATCH P/site-settings` | `project:edit` | `dsrGranularity` cannot change once a report exists (`VALIDATION_FAILED`) |
+| `PATCH P/site-settings` | `project:edit_site_settings` | `dsrGranularity` cannot change once a report exists (`VALIDATION_FAILED`) |
 | `GET P/weather-observations?from&to` | `dsr:view` | Provider data only. Keyset |
 
 #### Daily reports
