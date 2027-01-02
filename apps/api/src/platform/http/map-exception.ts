@@ -94,6 +94,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.openingAlreadyDone]: 'Envelopes Already Opened',
   [PROBLEM_CODES.openingQuorumNotMet]: 'Opening Cannot Complete',
   [PROBLEM_CODES.openingSetChanged]: 'Bids Changed During the Opening',
+  [PROBLEM_CODES.technicalReleaseDecided]: 'Price Check Already Decided',
   [PROBLEM_CODES.invitationAlreadyAnswered]: 'Invitation Already Answered',
   [PROBLEM_CODES.bidDeadlinePassed]: 'Bid Deadline Passed',
   [PROBLEM_CODES.bidderNotEligible]: 'The invitation is not acknowledged',

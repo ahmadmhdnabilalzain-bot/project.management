@@ -41,6 +41,9 @@ import { ComparisonService } from './comparison/comparison.service.js';
 import { NormalisationController } from './comparison/normalisation.controller.js';
 import { NormalisationRepository } from './comparison/normalisation.repository.js';
 import { NormalisationService } from './comparison/normalisation.service.js';
+import { TechnicalController } from './evaluation/technical.controller.js';
+import { TechnicalRepository } from './evaluation/technical.repository.js';
+import { TechnicalService } from './evaluation/technical.service.js';
 import { OpeningController } from './opening/opening.controller.js';
 import { OpeningRepository } from './opening/opening.repository.js';
 import { OpeningService } from './opening/opening.service.js';
@@ -71,6 +74,7 @@ const NO_STEP_UP: StepUpCheck = {
     OpeningController,
     ComparisonController,
     NormalisationController,
+    TechnicalController,
   ],
   providers: [
     { provide: BiddingRepository, useFactory: () => new BiddingRepository() },
@@ -160,6 +164,17 @@ const NO_STEP_UP: StepUpCheck = {
           tenders,
           repository: new ComparisonRepository(),
           normalisations: new NormalisationRepository(),
+        }),
+    },
+    {
+      provide: TechnicalService,
+      inject: [TenderService, AuditWriter],
+      useFactory: (tenders: TenderService, audit: AuditWriter) =>
+        new TechnicalService({
+          tenders,
+          comparison: new ComparisonRepository(),
+          repository: new TechnicalRepository(),
+          audit,
         }),
     },
     {

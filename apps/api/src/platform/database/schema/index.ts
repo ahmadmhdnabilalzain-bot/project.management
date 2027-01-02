@@ -268,4 +268,5 @@ export {
   tenderOpeningEntries,
   tenderOpeningEntriesCommercial,
 } from './tendering/opened.js';
+export { bidTechnicalReleases } from './tendering/evaluation.js';
 export { bidNormalisations, NORMALISATION_KINDS } from './tendering/normalisations.js';
