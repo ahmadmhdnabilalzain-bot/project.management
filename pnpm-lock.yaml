@@ -362,6 +362,9 @@ importers:
       '@pm/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@pm/spec-compare':
+        specifier: workspace:*
+        version: link:../../packages/spec-compare
       '@testcontainers/postgresql':
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)

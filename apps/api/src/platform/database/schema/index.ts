@@ -162,6 +162,14 @@ export {
 } from '../../../modules/document-control/baselines/baseline.schema.js';
 export { reviewRoutingRules } from '../../../modules/document-control/submittals/routing/routing-rule.schema.js';
 export {
+  requirementCertificates,
+  requirementClauses,
+  requirementDrafts,
+  requirementMakers,
+  requirementRevisions,
+  requirementSystems,
+} from '../../../modules/document-control/requirements/requirement.schema.js';
+export {
   markupAnnotations,
   markupDrafts,
   markupLayers,

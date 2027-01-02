@@ -89,6 +89,7 @@
     "@napi-rs/canvas": "1.2.1",
     "@nestjs/testing": "12.7.2",
     "@pm/config": "workspace:*",
+    "@pm/spec-compare": "workspace:*",
     "@testcontainers/postgresql": "12.2.2",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",

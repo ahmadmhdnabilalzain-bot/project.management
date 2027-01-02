@@ -36,6 +36,8 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   specSectionUnknown: 'SPEC_SECTION_UNKNOWN',
   /** The index already has a section with this number. */
   specSectionDuplicate: 'SPEC_SECTION_DUPLICATE',
+  requirementIncomplete: 'REQUIREMENT_INCOMPLETE',
+  requirementSystemTaken: 'REQUIREMENT_SYSTEM_TAKEN',
   /** Nothing is sent to a subcontractor before the consultant's answer has come back. */
   answerNotReturned: 'ANSWER_NOT_RETURNED',
   answerSuperseded: 'ANSWER_SUPERSEDED',
@@ -81,6 +83,8 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   ROUTE_UNRESOLVED: 422,
   SPEC_SECTION_UNKNOWN: 422,
   SPEC_SECTION_DUPLICATE: 422,
+  REQUIREMENT_INCOMPLETE: 422,
+  REQUIREMENT_SYSTEM_TAKEN: 422,
   SUBMITTAL_COPY_REFUSED: 422,
   ANSWER_NOT_RETURNED: 422,
   ANSWER_SUPERSEDED: 422,
