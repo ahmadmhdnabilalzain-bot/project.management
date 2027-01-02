@@ -200,8 +200,8 @@ describe('a new request on a plan point', () => {
     ],
   };
 
-  async function startRequest(discipline: RegExp) {
-    const fake = server(inspection(), { getInspectionChoices: choices });
+  async function startRequest(discipline: RegExp, offered: InspectionChoices = choices) {
+    const fake = server(inspection(), { getInspectionChoices: offered });
     await renderApp({ path: LIST, apiClient: fake.client });
     await userEvent.click(await screen.findByRole('button', { name: 'New request' }));
     const dialog = await screen.findByRole('dialog');
@@ -235,6 +235,13 @@ describe('a new request on a plan point', () => {
     const [options] = sent(createInspectionRoute) as { body: object }[];
     expect(options?.body).toMatchObject({ itpPointId: POINT_ID });
     expect(options?.body).not.toHaveProperty('noItpReason');
+  });
+
+  it('matches_the_point_when_the_form_spells_the_trade_in_lower_case', async () => {
+    const unlimited = { ...choices, disciplines: [], anyDiscipline: true };
+    const { dialog } = await startRequest(/Civil/i, unlimited);
+
+    expect(within(dialog).getByRole('combobox', { name: 'Plan point' })).toBeInTheDocument();
   });
 
   it('offers_no_point_of_another_trade', async () => {

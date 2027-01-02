@@ -61,7 +61,8 @@ export function RequestDialog({
   const hadPoint = initial !== undefined && initial.itpPointId !== '';
   const points = (initial === undefined ? choices.planPoints : []).filter(
     (point) =>
-      point.disciplineCode === values.disciplineCode &&
+      // The form may spell a usual trade in lower case; plans hold it in capitals.
+      point.disciplineCode === values.disciplineCode.toUpperCase() &&
       point.workPackageIds.includes(values.wbsNodeId),
   );
   const chosen = points.find((point) => point.pointId === values.itpPointId);
