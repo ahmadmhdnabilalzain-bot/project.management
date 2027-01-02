@@ -91,12 +91,14 @@ export class LiveActions {
 
   /** The minutes' wording wins. Says nothing and writes nothing when they agree. */
   async confirm(tx: TenantTransaction, writing: Writing, live: ActionRow, item: AskedItem) {
-    const { personId, dueOn, named } = item.action;
-    // What the line leaves open stays as it stands: whoever issues does not become the checker, and
-    // a day that a check moved is not moved back. The checking company is the same, or the line
+    const { personId, dueOn, isCheckerNamed } = item.action;
+    // Whoever issues does not become the checker: the checking company is the same, or the line
     // would be another action (`reconcile`).
-    const checkerUserId = named.checker ? item.action.checkerUserId : live.checkerUserId;
-    const checkOn = named.checkOn || dueOn !== live.dueOn ? item.action.checkOn : live.checkOn;
+    const checkerUserId = isCheckerNamed ? item.action.checkerUserId : live.checkerUserId;
+    // A day that a check moved stays while the line still says what it said before. A day changed
+    // in the minutes wins, and so does a due date that has passed the moved day.
+    const isAsSaid = item.action.checkOn === (live.lineCheckOn ?? live.checkOn);
+    const checkOn = isAsSaid && live.checkOn >= dueOn ? live.checkOn : item.action.checkOn;
     const names = await this.names(tx, [live.checkerUserId, personId, checkerUserId]);
     const person = (id: string | null, name = names(id)): FieldValue => ({
       value: id,

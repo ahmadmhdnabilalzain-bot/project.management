@@ -30,8 +30,8 @@ export interface CheckedAction {
   readonly checker: string;
   readonly checkerUserId: string | null;
   readonly checkOn: string;
-  /** What the line itself names; the rest is filled in, and a live action keeps its own. */
-  readonly named: { readonly checker: boolean; readonly checkOn: boolean };
+  /** Whether the line itself names the checker; else a live action keeps its own. */
+  readonly isCheckerNamed: boolean;
 }
 
 export interface CheckedItem extends Omit<MinuteItemInput, 'action'> {
@@ -125,7 +125,7 @@ function checkedAction(item: MinuteItemInput, at: number, facts: IssueFacts): Ch
     checker,
     checkerUserId,
     checkOn: check,
-    named: { checker: named !== null, checkOn: checkOn !== null },
+    isCheckerNamed: named !== null,
   };
 }
 
