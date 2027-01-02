@@ -286,6 +286,7 @@ export const PROBLEM_CODES = {
   programmeFileCannotHold: 'PROGRAMME_FILE_CANNOT_HOLD',
   programmeFileUnusable: 'PROGRAMME_FILE_UNUSABLE',
   programmeOwnerStands: 'PROGRAMME_OWNER_STANDS',
+  programmeOfAnotherContractor: 'PROGRAMME_OF_ANOTHER_CONTRACTOR',
   /** 422: the programme file has faults; the import report lists them. */
   baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
   /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */

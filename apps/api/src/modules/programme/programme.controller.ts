@@ -44,9 +44,9 @@ export class ProgrammeController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<ProgrammeNodes> {
-    const { tenantId } = callerOf(request);
-    return this.database.withScope({ tenantId, projectId }, async (tx) => ({
-      nodes: await this.service.nodes(tx, projectId),
+    const caller = callerOf(request);
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => ({
+      nodes: await this.service.nodesFor(tx, caller, projectId),
     }));
   }
 

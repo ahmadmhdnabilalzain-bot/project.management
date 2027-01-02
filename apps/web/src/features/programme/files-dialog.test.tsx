@@ -100,4 +100,38 @@ describe('the files of a programme', () => {
 
     expect(await dialog.findByText(/A10, B\/2/)).toBeInTheDocument();
   });
+
+  it('imports_over_Arabic_names_only_after_it_is_told_to', async () => {
+    const lost: ProgrammeImport = {
+      ...UNKNOWN_ENCODING,
+      report: {
+        activities: 0,
+        links: 0,
+        refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+        faults: [],
+        warnings: [{ code: 'ARABIC_NAME_LOST', ref: 'A10' }],
+      },
+    };
+    const done: ProgrammeImport = {
+      ...UNKNOWN_ENCODING,
+      status: 'applied',
+      report: { activities: 2, links: 0, refusal: null, faults: [], warnings: [] },
+    };
+    const { dialog, applied } = await openFiles({ importResult: lost, discardResult: done });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'plan.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+    expect(await dialog.findByText(/ARABIC_NAME_LOST A10/)).toBeInTheDocument();
+    expect(dialog.getByText(/would lose/)).toBeInTheDocument();
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Import and drop these values' }));
+
+    await waitFor(() => {
+      expect(
+        applied().map((body) => (body as { discardUnmatched?: boolean }).discardUnmatched),
+      ).toEqual([undefined, true]);
+    });
+  });
 });

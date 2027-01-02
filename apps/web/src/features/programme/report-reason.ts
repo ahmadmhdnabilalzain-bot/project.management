@@ -8,6 +8,7 @@ const KNOWN = [
   'FILE_ROW_INVALID',
   'FILE_NO_PROJECT',
   'FILE_SEVERAL_PROJECTS',
+  'PROGRAMME_IMPORT_WOULD_LOSE',
 ] as const;
 
 export const reasonKey = (refusal: string) => {

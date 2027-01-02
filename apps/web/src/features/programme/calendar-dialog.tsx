@@ -35,11 +35,15 @@ export function CalendarDialog({
   const [version] = useState(programme.rowVersion);
   const [draft, setDraft] = useState<ProgrammeCalendar>(() => programme.calendars[0] ?? blank());
   const [holiday, setHoliday] = useState('');
+  const [isChecked, setChecked] = useState(false);
+  const hasNoName = draft.name.trim() === '';
+  const hasNoWorkingDay = draft.weekdaysOff.length >= WEEKDAYS.length;
   const isNew = !programme.calendars.some((calendar) => calendar.id === draft.id);
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (draft.name.trim() === '' || draft.weekdaysOff.length >= WEEKDAYS.length) return;
+    setChecked(true);
+    if (hasNoName || hasNoWorkingDay) return;
     save.mutate(
       { version, change: { upsertCalendars: [{ ...draft, name: draft.name.trim() }] } },
       { onSuccess: onClose },
@@ -62,7 +66,7 @@ export function CalendarDialog({
         </>
       }
     >
-      <form id={form} onSubmit={submit} className="grid gap-4">
+      <form id={form} noValidate onSubmit={submit} className="grid gap-4">
         {save.error && (
           <ErrorState
             title={t('saveFailed')}
@@ -86,6 +90,7 @@ export function CalendarDialog({
           label={t('calendar.name')}
           required
           value={draft.name}
+          error={isChecked && hasNoName ? t('invalid.required') : undefined}
           onChange={(event) => {
             setDraft({ ...draft, name: event.target.value });
           }}
@@ -111,6 +116,11 @@ export function CalendarDialog({
               </label>
             ))}
           </div>
+          {isChecked && hasNoWorkingDay && (
+            <p role="alert" className="mt-1 text-sm text-critical">
+              {t('calendar.noWorkingDay')}
+            </p>
+          )}
         </fieldset>
         <fieldset>
           <legend className="mb-1 font-medium">{t('calendar.holidays')}</legend>
