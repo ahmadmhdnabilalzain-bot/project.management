@@ -225,4 +225,5 @@ export {
   contractMoneyTerm,
   contractNotice,
   contractTerm,
+  mobilisationItem,
 } from '../../../modules/commercial-terms/persistence/schema.js';

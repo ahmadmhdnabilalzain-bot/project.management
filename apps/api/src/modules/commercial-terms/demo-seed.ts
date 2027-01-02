@@ -15,18 +15,21 @@ import {
   DEMO_EMPLOYER,
   DEMO_EVENTS,
   DEMO_MAIN_CONTRACT,
+  DEMO_MOBILISATION,
   DEMO_MONEY_TERMS,
   DEMO_NOTICES,
   DEMO_TERMS,
   DEMO_TERMS_DAY,
 } from './demo-terms.js';
 import { ContractEventsService } from './events.service.js';
+import { MobilisationService } from './mobilisation.service.js';
 import { NoticesService } from './notices.service.js';
 import {
   contractEvent,
   contractMoneyTerm,
   contractNotice,
   contractTerm,
+  mobilisationItem,
 } from './persistence/schema.js';
 import { type TermsDependencies, TermsService } from './terms.service.js';
 
@@ -134,12 +137,37 @@ async function seedTerms(services: DemoTermsServices, context: DemoTermsContext)
   });
 }
 
-/** A record of the same key, kind or subject keeps: running again adds nothing. */
+/** The contractor keeps the checklist, and records what is done. */
+async function seedMobilisation(
+  services: DemoTermsServices,
+  context: DemoTermsContext,
+): Promise<void> {
+  const today = dubaiDateOf(services.clock.now());
+  const mobilisation = new MobilisationService({ ...services, decisions: SEEDER });
+  await as(services, context, DEMO_CONTRACTOR, async ({ tx, caller, contractId }) => {
+    const listed = await tx
+      .select({ title: mobilisationItem.title })
+      .from(mobilisationItem)
+      .where(eq(mobilisationItem.contractId, contractId));
+    for (const { dueDay, doneDay, ...spec } of DEMO_MOBILISATION) {
+      if (listed.some((row) => row.title === spec.title)) continue;
+      const dueOn = addDays(today, dueDay);
+      const item = await mobilisation.create(tx, caller, contractId, { ...spec, dueOn });
+      if (doneDay === undefined) continue;
+      const done = { dueOn, doneOn: addDays(today, doneDay), withdrawn: false };
+      const ref = { contractId, itemId: item.id, rowVersion: item.rowVersion };
+      await mobilisation.update(tx, caller, ref, done);
+    }
+  });
+}
+
+/** A record of the same key, kind, title or subject keeps: running again adds nothing. */
 export async function seedDemoCommercialTerms(
   services: DemoTermsServices,
   context: DemoTermsContext,
 ): Promise<void> {
   await seedTerms(services, context);
+  await seedMobilisation(services, context);
 
   const today = dubaiDateOf(services.clock.now());
   const notices = new NoticesService({ ...services, decisions: SEEDER });

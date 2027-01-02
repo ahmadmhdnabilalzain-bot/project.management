@@ -71,7 +71,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   material_check
   midday_schedule
   milestone
-  mobilisation
   mr
   my_work
   notification_pref

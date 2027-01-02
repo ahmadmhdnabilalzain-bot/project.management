@@ -6,4 +6,5 @@ export const tableClasses: AreaTableClasses = {
   contract_money_term: 'CON',
   contract_notice: 'CON',
   contract_event: 'CON',
+  mobilisation_item: 'CON',
 };

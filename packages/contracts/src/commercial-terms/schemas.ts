@@ -14,6 +14,7 @@ import { readingsOf } from '../money-guard/scan.js';
 import { typedTitle } from '../typed-text.js';
 import {
   CONTRACT_EVENT_KINDS,
+  MOBILISATION_KINDS,
   isPeriodTerm,
   isRateTerm,
   MONEY_TERM_KEYS,
@@ -248,3 +249,41 @@ export const contractEventListSchema = z.object({
   canAdd: z.boolean(),
 });
 export type ContractEventList = z.infer<typeof contractEventListSchema>;
+
+export const createMobilisationItemSchema = z.strictObject({
+  kind: z.enum(MOBILISATION_KINDS),
+  title: shared(TERM_TEXT_MAX),
+  dueOn: z.iso.date(),
+});
+export type CreateMobilisationItem = z.infer<typeof createMobilisationItemSchema>;
+
+/** The whole of what may change. A wrong title is withdrawn and recorded anew. */
+export const updateMobilisationItemSchema = z.strictObject({
+  dueOn: z.iso.date(),
+  doneOn: z.iso.date().nullable(),
+  /** No longer needed, or recorded by mistake: it stays on record and is never late. */
+  withdrawn: z.boolean(),
+});
+export type UpdateMobilisationItem = z.infer<typeof updateMobilisationItemSchema>;
+
+export const mobilisationItemSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(MOBILISATION_KINDS),
+  title: z.string(),
+  dueOn: z.iso.date(),
+  doneOn: z.iso.date().nullable(),
+  withdrawn: z.boolean(),
+  /** Still open after its due date. */
+  late: z.boolean(),
+  /** Done, but after its due date. */
+  doneLate: z.boolean(),
+  rowVersion: z.number().int(),
+});
+export type MobilisationItem = z.infer<typeof mobilisationItemSchema>;
+
+export const mobilisationListSchema = z.object({
+  items: z.array(mobilisationItemSchema),
+  canAdd: z.boolean(),
+  canEdit: z.boolean(),
+});
+export type MobilisationList = z.infer<typeof mobilisationListSchema>;

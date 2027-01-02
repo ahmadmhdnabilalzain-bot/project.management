@@ -129,6 +129,12 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ContractEventsService.list: contract_event:view; 404 unless a party of the contract.',
   'ContractEventsController.create':
     'ContractEventsService.create: contract_event:create, and a party of the contract.',
+  'MobilisationController.list':
+    'MobilisationService.list: mobilisation:view; 404 unless a party of the contract.',
+  'MobilisationController.create':
+    'MobilisationService.create: mobilisation:create, and a contracting party.',
+  'MobilisationController.update':
+    'MobilisationService.update: mobilisation:edit, and a contracting party.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':

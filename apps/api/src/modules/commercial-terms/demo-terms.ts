@@ -1,5 +1,11 @@
 /** The terms, events and notices of the demo's main contract: invented. Days count from seeding. */
-import type { ContractEventKind, MoneyTermKey, NoticeKind, TermKey } from '@pm/contracts';
+import type {
+  ContractEventKind,
+  MobilisationKind,
+  MoneyTermKey,
+  NoticeKind,
+  TermKey,
+} from '@pm/contracts';
 
 export const DEMO_EMPLOYER = 'dev-cedar-plateau';
 export const DEMO_CONTRACTOR = 'gc-ironbark';
@@ -54,4 +60,27 @@ export const DEMO_NOTICES: readonly {
     clause: '1.9',
     servedDay: -3,
   },
+];
+
+/** The contractor's checklist: one done in time, one done late, one overdue, one still ahead. */
+export const DEMO_MOBILISATION: readonly {
+  readonly kind: MobilisationKind;
+  readonly title: string;
+  readonly dueDay: number;
+  readonly doneDay?: number;
+}[] = [
+  {
+    kind: 'site_offices',
+    title: 'Site offices and welfare cabins',
+    dueDay: -300,
+    doneDay: -305,
+  },
+  {
+    kind: 'temporary_power',
+    title: 'Temporary power connection',
+    dueDay: -290,
+    doneDay: -270,
+  },
+  { kind: 'signboard', title: 'Bilingual project signboard', dueDay: -14 },
+  { kind: 'permit_to_start', title: 'Permit for night works', dueDay: 30 },
 ];
