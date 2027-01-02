@@ -81,6 +81,7 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
   'modules/boq/demo-seed.ts',
+  'modules/boq/measure/measure.controller.ts',
   'modules/boq/review/boq-comment.controller.ts',
   'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
