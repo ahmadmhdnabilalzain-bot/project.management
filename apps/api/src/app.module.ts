@@ -1,3 +1,4 @@
+import { AssistantToolsModule } from './platform/assistant-tools/registry.js';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
@@ -47,6 +48,7 @@ export class AppModule {
         NotificationSourcesModule,
         WidgetSourcesModule,
         ExportDatasetsModule,
+        AssistantToolsModule,
         ...modulesFor(config.moduleSwitches),
         // Only when the browser-session settings are configured (ADR-0011).
         ...(config.auth === null ? [] : [AuthSessionModule.register(config.auth)]),

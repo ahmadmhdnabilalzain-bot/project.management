@@ -5,9 +5,9 @@ import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import {
   childWords,
-  SEARCH_LIMITS,
   type SearchMatch,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../platform/search/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
@@ -274,7 +274,7 @@ export class BlockerRepository extends BlockerProjectReads {
       .from(blockers)
       .where(and(visible(projectId, visibility), words))
       .orderBy(desc(blockers.updatedAt))
-      .limit(SEARCH_LIMITS.candidatesPerKind);
+      .limit(SEARCH_LIMITS.candidatesReadPerKind);
     return rows.map((row) => row.id);
   }
 
@@ -283,7 +283,8 @@ export class BlockerRepository extends BlockerProjectReads {
     return tx
       .select({ blockerId: blockerUpdates.blockerId, note: blockerUpdates.note })
       .from(blockerUpdates)
-      .where(inArray(blockerUpdates.blockerId, [...ids]));
+      .where(inArray(blockerUpdates.blockerId, [...ids]))
+      .orderBy(asc(blockerUpdates.at), asc(blockerUpdates.id));
   }
 
   /** Serialises raises that share a key until the transaction ends. */

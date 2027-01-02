@@ -19,6 +19,7 @@ import {
   type ModelRequest,
   ModelUnavailableError,
   type ModelUsage,
+  type ToolCall,
 } from '../model/model.port.js';
 import { type ExecutorDependencies, ToolExecutor, type ToolTrace } from '../tools/tool-executor.js';
 import { SYSTEM_PROMPT } from './system-prompt.js';
@@ -36,9 +37,14 @@ export type TurnResult = {
 );
 
 export interface TurnDependencies extends ExecutorDependencies {
-  /** The switches as they are now: a turn checks them itself, so no caller can forget to. */
-  readonly gate: GateInput;
+  /**
+   * Reads the switches as they are now. The turn asks before it starts and before every model
+   * call, so that no caller can forget to, and a switch turned off stops a turn that is running.
+   */
+  readonly gate: () => Promise<GateInput>;
   readonly model: AssistantModelPort;
+  /** Earlier questions of the conversation and what was listed for them, oldest first. */
+  readonly history?: readonly ModelMessage[];
   readonly budget: Pick<AiBudgetService, 'reserve' | 'settle' | 'release'>;
   /** Told of a provider failure, which the user only sees as "unavailable". */
   readonly onModelError: (error: ModelUnavailableError) => void;
@@ -67,17 +73,22 @@ const GATE_REFUSALS = {
   statement_pending: AiStatementNotAcceptedError,
 } as const;
 
+async function assertOpen(deps: TurnDependencies): Promise<void> {
+  const gate = evaluateGate(await deps.gate());
+  if (gate !== 'ok') throw new GATE_REFUSALS[gate]();
+}
+
 class Conversation {
-  readonly spent: Spent = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
   private readonly messages: ModelMessage[];
   private readonly deadline: AbortSignal;
 
   constructor(
     private readonly deps: TurnDependencies,
     private readonly executor: ToolExecutor,
+    private readonly spent: Spent,
     question: string,
   ) {
-    this.messages = [{ role: 'user', text: question }];
+    this.messages = [...(deps.history ?? []), { role: 'user', text: question }];
     this.deadline = AbortSignal.timeout(deps.turnTimeoutMs ?? ASSISTANT_LIMITS.turnTimeoutMs);
   }
 
@@ -89,6 +100,8 @@ class Conversation {
         return { reason: 'budget' };
       }
       if (reply.stop === 'refusal') return { reason: 'refusal' };
+      // A reply cut off in the middle is not a finished answer, and its tool calls are not whole.
+      if (reply.stop === 'max_tokens') return { reason: 'invalid_output' };
       if (reply.toolCalls.length === 0) return { draft: reply.text };
       await this.runTools(reply);
     }
@@ -96,6 +109,9 @@ class Conversation {
   }
 
   private async ask(): Promise<ModelReply> {
+    // Before the deadline below is armed: nothing may be awaited between arming it and racing it,
+    // or a deadline that passes meanwhile is a rejection nobody hears, which ends the process.
+    await assertOpen(this.deps);
     const callTimeout = AbortSignal.timeout(
       this.deps.modelCallTimeoutMs ?? ASSISTANT_LIMITS.modelCallTimeoutMs,
     );
@@ -128,10 +144,30 @@ class Conversation {
     return reply;
   }
 
+  /** A tool that hangs must not hold the turn, or its reservation, past the turn's deadline. */
+  private async read(call: ToolCall): Promise<string> {
+    const late = (): ModelUnavailableError =>
+      new ModelUnavailableError('timeout', {
+        cause: new Error(`The tool ${call.name} did not answer before the turn's deadline.`),
+      });
+    if (this.deadline.aborted) throw late();
+    const reading = this.executor.run(call, this.deadline);
+    const aborted = new Promise<never>((_resolve, reject) => {
+      this.deadline.addEventListener(
+        'abort',
+        () => {
+          reject(late());
+        },
+        { once: true },
+      );
+    });
+    return Promise.race([reading, aborted]);
+  }
+
   private async runTools(reply: ModelReply): Promise<void> {
     const results: { callId: string; content: string }[] = [];
     for (const call of reply.toolCalls) {
-      results.push({ callId: call.id, content: await this.executor.run(call) });
+      results.push({ callId: call.id, content: await this.read(call) });
     }
     this.messages.push(
       { role: 'assistant', text: reply.text, toolCalls: reply.toolCalls },
@@ -146,19 +182,19 @@ export async function runTurn(
   turn: BudgetTurn,
   question: string,
 ): Promise<TurnResult> {
-  const gate = evaluateGate(deps.gate);
-  if (gate !== 'ok') throw new GATE_REFUSALS[gate]();
+  await assertOpen(deps);
   await deps.budget.reserve(turn);
-  const executor = new ToolExecutor(deps);
-  const conversation = new Conversation(deps, executor, question);
-  const { spent } = conversation;
+  // From here on, whatever fails, the reservation is settled or given back.
+  const spent: Spent = { inputTokens: 0, outputTokens: 0, costMicroUsd: 0 };
+  let executor: ToolExecutor | undefined;
   const result = (): Pick<TurnResult, 'usage' | 'costMicroUsd' | 'trace'> => ({
     usage: { inputTokens: spent.inputTokens, outputTokens: spent.outputTokens },
     costMicroUsd: spent.costMicroUsd,
-    trace: executor.trace,
+    trace: executor?.trace ?? [],
   });
   try {
-    const outcome = await conversation.run();
+    executor = new ToolExecutor(deps);
+    const outcome = await new Conversation(deps, executor, spent, question).run();
     if ('reason' in outcome) {
       return { status: 'unavailable', reason: outcome.reason, ...result() };
     }

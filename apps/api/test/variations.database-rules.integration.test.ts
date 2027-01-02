@@ -264,16 +264,25 @@ describe('a variation in review', () => {
   it('shows the client no working price once it is sent back or recalled', async () => {
     const price = (id: string) =>
       sql`select 1 from variation_commercial where variation_id = ${id}`;
-    for (const status of ['returned', 'rejected'] as const) {
+    for (const [who, status] of [
+      ['supervision', 'returned'],
+      ['developer', 'rejected'],
+    ] as const) {
       const id = await inReview();
       expect(await rows('developer', price(id)), status).toHaveLength(1);
-      await rows('supervision', set(id, sql`status = ${status}`));
+      await rows(who, set(id, sql`status = ${status}`));
       expect(await rows('developer', price(id)), status).toEqual([]);
       expect(await rows('mainContractor', price(id)), status).toHaveLength(1);
     }
     const recalled = await submitted();
     await rows('mainContractor', set(recalled, sql`status = 'draft'`));
     expect(await rows('developer', price(recalled))).toEqual([]);
+  });
+
+  it('is rejected by the employer alone once it carries a price', async () => {
+    const id = await inReview();
+    expect(await refused('supervision', set(id, sql`status = 'rejected'`))).toBe(CHECK);
+    expect(await rows('developer', set(id, sql`status = 'rejected'`))).toHaveLength(1);
   });
 
   it('is approved by the employer alone, and always with its date', async () => {
