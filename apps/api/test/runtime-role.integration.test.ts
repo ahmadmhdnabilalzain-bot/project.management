@@ -52,6 +52,7 @@ const ROLES = {
   t_contract_member: ['create role t_contract_member login in role pm_app, pm_contract_definer'],
   t_roster_member: ['create role t_roster_member login in role pm_app, pm_roster_definer'],
   t_tender_member: ['create role t_tender_member login in role pm_app, pm_tender_party'],
+  t_seal_member: ['create role t_seal_member login in role pm_app, pm_seal'],
   // pm_app may only switch to pm_bidder. Inheriting it would add the bidder's policies to every read.
   t_bidder_inherits: [
     'create role t_bidder_inherits login in role pm_app',

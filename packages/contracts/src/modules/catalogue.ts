@@ -276,7 +276,7 @@ export const PRODUCT_MODULES = {
       'tender_package',
       'tender_price',
     ],
-    recordTypes: ['tender', 'tender_invitation'],
+    recordTypes: ['tender', 'tender_invitation', 'bid'],
   },
   variations: {
     kind: 'switchable',

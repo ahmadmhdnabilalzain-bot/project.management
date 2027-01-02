@@ -197,6 +197,13 @@ export {
   tenderIssues,
 } from './tendering/tender-package.js';
 export {
+  BID_STATUSES,
+  bidEnvelopes,
+  bids,
+  ENVELOPE_KINDS,
+  ENVELOPE_STATES,
+} from './tendering/bids.js';
+export {
   CONTRACT_FORMS,
   ENVELOPE_MODES,
   EVALUATION_METHODS,

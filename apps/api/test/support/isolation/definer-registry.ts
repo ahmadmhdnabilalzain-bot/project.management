@@ -226,6 +226,22 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "Tender design 4.2: asked by the policies of the tender tables, within the transaction's tenant, project and participant; answers a yes or no about the caller alone.",
   },
   {
+    signature: 'public.seal_bid(text, uuid, integer, integer, bytea, bytea, bytea, bytea, text)',
+    owner: 'pm_seal',
+    // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.
+    callers: ['pm_app', 'pm_bidder', 'pm_migrator'],
+    reason:
+      "Tender design 4.5: writes the caller company's own sealed bid under the tender lock and the database clock; tenant, tender and company come from the transaction, and the content arrives encrypted.",
+  },
+  {
+    signature: 'public.withdraw_bid()',
+    owner: 'pm_seal',
+    // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.
+    callers: ['pm_app', 'pm_bidder', 'pm_migrator'],
+    reason:
+      "Tender design 4.5: withdraws the caller company's own submitted bid before the deadline, chosen by the transaction alone.",
+  },
+  {
     signature: 'public.answer_bidder_invitation(text)',
     owner: 'pm_tender_party',
     // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.

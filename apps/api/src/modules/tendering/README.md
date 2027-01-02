@@ -25,7 +25,7 @@ not an active developer. It writes `tender_party` itself: the application cannot
 
 ## An invited company
 
-A bidder holds no seat on the project. Its two routes are marked `@BidderRoute`, and take the
+A bidder holds no seat on the project. Its routes are marked `@BidderRoute`, and take the
 company from the session, never from the request.
 
 - `GET /v1/me/tender-invitations` reads `bidder_invitations()`.
@@ -36,6 +36,28 @@ company from the session, never from the request.
   then leave the bidder's role (`leaveBidderRole`). Only the company's `organisation_admin` may
   answer (a colleague gets `403` and nothing changes), and the audit event is written. A write route names its
   permission in `@BidderRoute`; without one the guard opens reads only.
+
+## The sealed bid
+
+`PUT .../bid/draft`, `POST .../bid/submit`, `POST .../bid/withdraw` and `GET .../bid` are the
+company's `organisation_admin` alone. A bid has a technical and a commercial envelope. Each is
+encrypted in `bid-seal.ts` (a fresh data key, wrapped under `tender:{tenderId}` at the key port)
+before the database sees it. The application role has **no grant** on `bids` or `bid_envelopes`, so
+no host request can read a bid, count bids or learn who bid; the opening will grant what it needs.
+
+The only writers are `seal_bid()` and `withdraw_bid()`, owned by `pm_seal`. Each takes the tender's
+row lock and only then reads `clock_timestamp()`, so a request that waited past the deadline is late.
+
+- Every save adds a version. The newest `submitted` version is the bid; a later draft leaves it
+  standing. Submitting the version that already stands returns the same receipt.
+- The receipt is SHA-256 over the stored ciphertext hashes (commercial, then technical).
+- The bidder's reference (`BID-<tender>-3F9A1C02`) is random and survives a withdrawal. The order of
+  receipt is `bids.serial_no`, kept for the opening record; `pm_bidder` is not granted it, because it
+  would say how many companies submitted before.
+- Money is whole fils as text. A line has a unit rate or a reason why not.
+
+Sealing needs a key provider (`CRYPTO_KEY_PROVIDER`); without one a bid is refused `503` and nothing
+is stored.
 
 To give a bidder something new, grant the columns and add a `bidder_scope` policy in
 `bidder-policies.ts`. `tendering-bidder-database.integration.test.ts` fails on any table the role
@@ -50,6 +72,8 @@ reaches that it does not list.
 | `422 REFERENCE_INVALID` on `employerParticipantId`      | The company named is not an active developer of the project.                        |
 | `422 REFERENCE_INVALID`                                 | `parentContractId` is not a `main` contract on which the caller is the contractor.  |
 | `404` for a company that expects its tender             | Draft or subcontract tender, closed invitation, or another company is chosen.       |
+| `503` on saving a bid                                   | No key provider is configured. The log says `CryptoError`.                          |
+| `409 STALE_VERSION` on a bid                            | Another save came first. Read the bid again.                                        |
 | `permission denied` in a bidder's read                  | A column or table `pm_bidder` is not granted; name columns, never `select *`.       |
 | `422 STAGE_GATE_CLOSED`                                 | The stage keeps this kind closed (table above).                                     |
 | `role "pm_tender_party" does not exist` while migrating | Create the role first (`infra/neon/01-app-roles.sql`, or the local `01-roles.sql`). |
