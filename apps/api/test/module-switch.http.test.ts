@@ -51,7 +51,7 @@ afterEach(async () => {
 });
 
 async function start(disabled: string, principal = false): Promise<NestFastifyApplication> {
-  const config = testConfig({ MODULES_DISABLED: disabled });
+  const config = testConfig({ MODULES_DISABLED: disabled, MODULES_ENABLED: 'regulations' });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)
     .useValue(repository.database())
