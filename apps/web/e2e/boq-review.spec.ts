@@ -87,6 +87,7 @@ async function serve(page: Page, sent: unknown[]) {
       if (path.endsWith('/items')) {
         return route.fulfill({ json: { items: [line('14')], nextAfter: null } });
       }
+      if (path.endsWith('/measured')) return route.fulfill({ json: { items: [] } });
       if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [COMMENT] } });
       if (path.endsWith('/comparison')) {
         return route.fulfill({
