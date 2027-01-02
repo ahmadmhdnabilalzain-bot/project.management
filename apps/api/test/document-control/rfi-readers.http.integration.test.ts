@@ -200,6 +200,9 @@ async function activated(organisationId: string, participantId: string): Promise
   );
 }
 
+const setStatus = (orgId: string, status: string) =>
+  run(`update participants set status = $2 where organisation_id = $1`, [orgId, status]);
+
 const roleOf = async (id: string, orgId: string) =>
   (
     await run<{ grant_role: string }>(
@@ -244,14 +247,9 @@ describe('a company that joins later', () => {
     const id = await sent();
     const orgId = randomUUID();
     const participantId = await addCompany(orgId, 'pmc');
-    const suspend = (status: string) =>
-      run(`update participants set status = $2 where organisation_id = $1`, [
-        IDS.contractor,
-        status,
-      ]);
-    await suspend('suspended');
+    await setStatus(IDS.contractor, 'suspended');
 
-    await activated(orgId, participantId).finally(() => suspend('active'));
+    await activated(orgId, participantId).finally(() => setStatus(IDS.contractor, 'active'));
 
     expect(await roleOf(id, orgId)).toBeUndefined();
   });
@@ -278,5 +276,39 @@ describe('a company that joins later', () => {
     await activated(IDS.contractor, randomUUID());
 
     expect(await roleOf(id, orgId)).toBe('copy');
+  });
+
+  /** A request of the contractor, answered with a place for files while the contractor is suspended. */
+  async function answeredWhileSuspended(): Promise<{ id: string; holder: string }> {
+    const id = await sent();
+    const put = await call('resident', 'PUT', `${BASE}/rfis/${id}/answer-files`);
+    expect(put.statusCode, put.body).toBe(200);
+    const holder = put.json<{ id: string }>().id;
+    await setStatus(IDS.contractor, 'suspended');
+    try {
+      const sentBack = await command('resident', id, 'answer', { body: 'As marked.', lang: 'en' });
+      expect(sentBack.statusCode, sentBack.body).toBe(200);
+    } finally {
+      await setStatus(IDS.contractor, 'active');
+    }
+    return { id, holder };
+  }
+
+  it('takes an answer with files while the company that asked is suspended', async () => {
+    const { id, holder } = await answeredWhileSuspended();
+
+    expect((await read('engineer', id)).state).toBe('answered');
+    // A suspended company is given nothing new.
+    expect(await roleOf(holder, IDS.contractor)).toBeUndefined();
+    expect(await roleOf(holder, IDS.client)).toBe('copy');
+  });
+
+  it('gives the company that asked those files when it becomes active again', async () => {
+    const { holder } = await answeredWhileSuspended();
+
+    await activated(IDS.contractor, randomUUID());
+    await activated(IDS.contractor, randomUUID());
+
+    expect(await roleOf(holder, IDS.contractor)).toBe('addressee');
   });
 });
