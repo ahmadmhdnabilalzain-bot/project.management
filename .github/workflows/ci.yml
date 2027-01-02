@@ -442,7 +442,9 @@ jobs:
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
     if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
-    runs-on: ubuntu-latest
+    # Not `ubuntu-latest`: since Ubuntu 26.04 it installs Tesseract 5.5, which drops Arabic lines.
+    # 24.04 has 5.3, the release line of the API image (Debian bookworm).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       # A failure in one part must not hide the failures of the others.
@@ -471,9 +473,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       # The overlay tests run the same programs as the API image (qpdf) and compare what a second
-      # renderer paints (Poppler).
+      # renderer paints (Poppler). The tests of scanned pages run the real Tesseract.
       - name: Install PDF tools
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf poppler-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qpdf poppler-utils \
+            tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
       - name: Build the packages the API imports
         if: startsWith(matrix.part, 'api')
         run: pnpm turbo run build --filter='@pm/api^...'
