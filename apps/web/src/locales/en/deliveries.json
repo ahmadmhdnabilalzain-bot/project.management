@@ -93,5 +93,6 @@
   "lineCount_one": "{{count}} line",
   "lineCount_other": "{{count}} lines",
   "unlinkedCount_one": "{{count}} without an approved material",
-  "unlinkedCount_other": "{{count}} without an approved material"
+  "unlinkedCount_other": "{{count}} without an approved material",
+  "failedBody": "Nothing was changed."
 }

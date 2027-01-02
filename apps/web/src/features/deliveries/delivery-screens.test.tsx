@@ -154,4 +154,30 @@ describe('the delivery log', () => {
     });
     focusManager.setFocused(undefined);
   });
+
+  it('lets_the_recorder_add_the_photo_of_the_note', async () => {
+    await renderApp({
+      path: ONE,
+      apiClient: deliveryServer(delivery()).client,
+      permissions: ['delivery:view', 'attachment:add'],
+    });
+    expect(await screen.findByRole('button', { name: 'Add file' })).toBeInTheDocument();
+  });
+
+  it('says_that_a_refused_change_was_not_made_and_not_that_the_page_failed', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(delivery());
+    const answer = call.getMockImplementation();
+    call.mockImplementation((route, options) =>
+      route.operationId === 'cancelDelivery'
+        ? Promise.reject(new Error('refused'))
+        : (answer?.(route, options) ?? Promise.reject(new Error(route.operationId))),
+    );
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Cancel delivery' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('Reason for cancelling'), 'Twice.');
+    await user.click(dialog.getByRole('button', { name: 'Cancel delivery' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Nothing was changed.');
+  });
 });

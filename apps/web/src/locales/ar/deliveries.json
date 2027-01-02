@@ -101,5 +101,6 @@
   "lineCount_many": "عدد البنود: {{count}}",
   "unlinkedCount_many": "بنود بلا مادة معتمدة: {{count}}",
   "lineCount_other": "عدد البنود: {{count}}",
-  "unlinkedCount_other": "بنود بلا مادة معتمدة: {{count}}"
+  "unlinkedCount_other": "بنود بلا مادة معتمدة: {{count}}",
+  "failedBody": "لم يتغير شيء."
 }

@@ -10,7 +10,7 @@ export function CommandError({ error }: { readonly error: unknown }) {
   return (
     <ErrorState
       title={t('failed')}
-      {...(isStale ? { description: t('stale') } : {})}
+      description={t(isStale ? 'stale' : 'failedBody')}
       error={error}
       headingLevel={3}
     />
