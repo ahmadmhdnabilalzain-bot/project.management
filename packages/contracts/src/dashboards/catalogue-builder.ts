@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { resultSchemaFor } from './result-shapes.js';
 import {
   type A8Mode,
@@ -25,15 +26,17 @@ export function widget(
   requires: WidgetRequires,
   provider: WidgetProviderRef,
   title: WidgetTitle,
+  /** Given by the slice that builds the source, when the class's shared shape does not fit. */
+  result?: { readonly version: number; readonly schema: z.ZodType },
 ): WidgetDefinition {
   return defineWidget<unknown, unknown>({
     id,
-    version: 1,
+    version: result?.version ?? 1,
     class: widgetClass,
     dataClass,
     requires,
     paramsSchema: widgetParamsSchema,
-    resultSchema: resultSchemaFor(widgetClass, scopeClass),
+    resultSchema: result?.schema ?? resultSchemaFor(widgetClass, scopeClass),
     freshness: FRESHNESS_FOR_DATA_CLASS[dataClass],
     provider,
     scopeClass,
