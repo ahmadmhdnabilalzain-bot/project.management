@@ -15,8 +15,6 @@ export interface VariationDecisionLogger {
   error(fields: object, message: string): void;
 }
 
-const RECORD_TYPE = 'variation';
-
 /** The decision alone, for who could take a step: nothing is logged, for nobody is refused. */
 export function allows(
   policy: DecideOptions,
@@ -31,6 +29,7 @@ export class VariationDecisions {
   constructor(
     readonly policy: DecideOptions,
     private readonly logger: VariationDecisionLogger,
+    private readonly recordType: 'variation' | 'eot_claim' = 'variation',
   ) {}
 
   /** Whether the caller's roles give `permission`. Logs nothing: the refusing side does. */
@@ -44,7 +43,7 @@ export class VariationDecisions {
     const line = {
       principalId: caller.principal.userId,
       permission,
-      resourceType: RECORD_TYPE,
+      resourceType: this.recordType,
       effect: allowed ? 'allow' : 'deny',
     };
     if (!allowed) {
@@ -55,7 +54,7 @@ export class VariationDecisions {
     await assertStageAllows({
       principalId: caller.principal.userId,
       permission,
-      resource: { projectId: caller.projectId, resourceType: RECORD_TYPE },
+      resource: { projectId: caller.projectId, resourceType: this.recordType },
       readStage: (projectId) =>
         readProjectStage(tx, { tenantId: caller.principal.tenantId, projectId }),
       logger: this.logger,

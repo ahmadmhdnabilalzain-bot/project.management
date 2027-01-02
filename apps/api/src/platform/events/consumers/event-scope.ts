@@ -55,6 +55,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'chat.message_posted.v1': 'MBR',
   // A variation of the register moved: an id and a status, never an amount.
   'variation.changed.v1': 'WSH',
+  // An extension of time claim moved: an id and a status.
+  'eot_claim.changed.v1': 'WSH',
   // Meetings are reached by record grants.
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',

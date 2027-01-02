@@ -10,6 +10,7 @@ import {
   listContractsRoute,
   PAYMENT_CLAIM_ROUTES,
   VARIATION_ROUTES,
+  EOT_ROUTES,
   DEVIATION_ROUTES,
   getHandoverSettingsRoute,
   updateHandoverSettingsRoute,
@@ -618,5 +619,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   getContractDatesRoute,
   appendContractDateRoute,
   ...VARIATION_ROUTES,
+  ...EOT_ROUTES,
   ...DEVIATION_ROUTES,
 ];

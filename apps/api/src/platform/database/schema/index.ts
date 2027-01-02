@@ -276,6 +276,10 @@ export {
   variationCostEntry,
 } from '../../../modules/variations/persistence/schema.js';
 export {
+  eotClaim,
+  eotClaimVariationLink,
+} from '../../../modules/variations/eot/persistence/schema.js';
+export {
   deviation,
   deviationCommercial,
   deviationOwnerRule,

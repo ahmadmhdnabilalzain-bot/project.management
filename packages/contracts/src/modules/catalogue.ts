@@ -293,8 +293,8 @@ export const PRODUCT_MODULES = {
         because: 'a variation changes a contract of the register (design variations 3.2)',
       },
     ],
-    resources: ['deviation', 'variation'],
-    recordTypes: ['deviation', 'variation'],
+    resources: ['deviation', 'variation', 'eot_claim'],
+    recordTypes: ['deviation', 'variation', 'eot_claim'],
   },
   workflow: core('Platform: every approval runs on it.'),
 } as const satisfies Readonly<Record<string, ProductModule>>;

@@ -6,6 +6,8 @@ export const tableClasses: AreaTableClasses = {
   variation_commercial: 'CON',
   variation_cost_entries: 'CON',
   contract_approval_policies: 'CON',
+  eot_claims: 'WSH',
+  eot_claim_variation_links: 'WSH',
   deviations: 'WSH',
   deviation_commercial: 'CON',
   deviation_owner_rules: 'WSH',

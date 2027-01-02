@@ -1,3 +1,6 @@
+export * from './eot-routes.js';
+export * from './eot-schemas.js';
+export * from './eot-values.js';
 export * from './deviation-routes.js';
 export * from './deviation-schemas.js';
 export * from './problem-codes.js';

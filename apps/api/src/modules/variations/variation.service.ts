@@ -15,12 +15,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
-import {
-  contractParties,
-  getContract,
-  type ContractCaller,
-  type ContractHeader,
-} from '../contracts/index.js';
+import { getContract, type ContractCaller, type ContractHeader } from '../contracts/index.js';
 import type { VariationRounds } from './approval/variation.rounds.js';
 import { ownerDecides } from './domain/approval.js';
 import { isEditable, isProposalComplete, actionsOf } from './domain/lifecycle.js';
@@ -37,6 +32,7 @@ import {
   variationNotEditable,
   variationNotFound,
 } from './variation.errors.js';
+import { contractOfContractor } from './contracting-contractor.js';
 import type { VariationRecords } from './variation.records.js';
 import * as repository from './variation.repository.js';
 import type { StoredVariation } from './variation.repository.js';
@@ -85,7 +81,11 @@ export class VariationService {
     await this.deps.decisions.require(tx, caller, 'variation:create');
     this.guardText(input);
     await this.assertLocation(tx, caller, input.locationNodeId);
-    const contract = await this.mainContractOf(tx, caller, input.contractId);
+    const contract = await contractOfContractor(tx, caller, input.contractId, {
+      noContract: variationNotFound,
+      notContractor: variationForbidden,
+      notMain: contractKindNotSupported,
+    });
     const { principal, projectId, participantId } = caller;
     const row = await repository.insertVariation(tx, {
       ...input,
@@ -267,22 +267,6 @@ export class VariationService {
   private async contractOf(tx: TenantTransaction, contractId: string): Promise<ContractHeader> {
     const contract = await getContract(tx, contractId);
     if (contract === null) throw variationNotFound();
-    return contract;
-  }
-
-  /** `403` unless the caller's company is the contractor of this main contract. */
-  private async mainContractOf(
-    tx: TenantTransaction,
-    caller: ContractCaller,
-    contractId: string,
-  ): Promise<ContractHeader> {
-    const contract = await this.contractOf(tx, contractId);
-    const parties = await contractParties(tx, contractId);
-    const contractor = parties.some(
-      (party) => party.participantId === caller.participantId && party.role === 'contractor',
-    );
-    if (!contractor) throw variationForbidden();
-    if (contract.kind !== 'main') throw contractKindNotSupported();
     return contract;
   }
 

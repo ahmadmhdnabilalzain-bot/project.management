@@ -15,6 +15,10 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { EotController } from './eot/eot.controller.js';
+import { EotReads } from './eot/eot.reads.js';
+import { EotRecords } from './eot/eot.records.js';
+import { EotService } from './eot/eot.service.js';
 import { DeviationCostController } from './deviation/deviation-cost.controller.js';
 import { DeviationCostService } from './deviation/deviation-cost.service.js';
 import { DeviationController } from './deviation/deviation.controller.js';
@@ -48,9 +52,46 @@ import { variationSigningSource } from './variation.signing.js';
     VariationMoneyController,
     DeviationController,
     DeviationCostController,
+    EotController,
   ],
   providers: [
     VariationPriceStore,
+    {
+      provide: EotRecords,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter) => new EotRecords(audit, new Outbox({ clock: systemClock })),
+    },
+    // The claim's own decisions: the same rules, logged under its own record type.
+    {
+      provide: EotReads,
+      inject: [PinoLogger, { token: AUTHZ_OPTIONS, optional: true }],
+      useFactory: (logger: PinoLogger, policy?: DecideOptions) =>
+        new EotReads(new VariationDecisions(policy ?? {}, logger, 'eot_claim')),
+    },
+    {
+      provide: EotService,
+      inject: [
+        EotRecords,
+        NumberingService,
+        MoneyGuard,
+        PinoLogger,
+        { token: AUTHZ_OPTIONS, optional: true },
+      ],
+      useFactory: (
+        records: EotRecords,
+        numbering: NumberingService,
+        moneyGuard: MoneyGuard,
+        logger: PinoLogger,
+        policy?: DecideOptions,
+      ) =>
+        new EotService({
+          decisions: new VariationDecisions(policy ?? {}, logger, 'eot_claim'),
+          records,
+          numbering,
+          moneyGuard,
+          clock: systemClock,
+        }),
+    },
     {
       provide: VariationRecords,
       inject: [AuditWriter],

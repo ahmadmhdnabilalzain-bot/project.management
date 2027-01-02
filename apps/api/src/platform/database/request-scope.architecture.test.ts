@@ -291,6 +291,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/variations/deviation/deviation.controller.ts',
   'modules/variations/deviation/deviation-cost.controller.ts',
   'modules/variations/variation.describe.ts',
+  'modules/variations/eot/eot.controller.ts',
   'modules/variations/deviation/deviation.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   // Exports. The routes bind the scope the session built; the worker binds the scope that

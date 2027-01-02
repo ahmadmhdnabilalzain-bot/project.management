@@ -37,7 +37,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   dlp
   emergency_plan
   envlog
-  eot_claim
   erp
   evidence
   evm

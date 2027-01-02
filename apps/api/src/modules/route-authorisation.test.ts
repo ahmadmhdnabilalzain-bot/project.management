@@ -135,6 +135,15 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
   'VariationMoneyController.setPolicy':
     'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
+  'EotController.list':
+    'EotReads.list: eot_claim:view; row security hides the drafts of other companies.',
+  'EotController.get': 'EotService.get: eot_claim:view; 404 for a hidden draft.',
+  'EotController.create':
+    'EotService.create: eot_claim:create, and the contractor of that main contract.',
+  'EotController.edit': 'EotService.edit: eot_claim:edit, and the company that raised it.',
+  'EotController.link': 'EotService.linkVariation: eot_claim:edit, and the company that raised it.',
+  'EotController.submit': 'EotService.submit: eot_claim:submit, and the company that raised it.',
+  'EotController.withdraw': 'EotService.withdraw: eot_claim:edit, and the company that raised it.',
   'InvitationController.list':
     'TenderService.requireReadable: 404 unless on the tender, then tender_invitation:view.',
   'InvitationController.invite':
