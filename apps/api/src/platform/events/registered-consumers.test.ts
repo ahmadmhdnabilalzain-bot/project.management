@@ -111,6 +111,19 @@ describe('registeredConsumers', () => {
     expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
   });
 
+  it('sends held transmittals to a company that is active again', () => {
+    const sender = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'document-control.send-held-transmittals');
+
+    expect(sender()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sender('quality', 'document-control', 'tendering')).toBeUndefined();
+  });
+
   it('fits the smallest pool a deployment uses', () => {
     expect(() => {
       assertPoolFits(

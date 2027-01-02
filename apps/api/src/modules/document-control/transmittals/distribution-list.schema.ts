@@ -63,6 +63,8 @@ export const distributionLists = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
     unique('distribution_lists_scope_uq').on(table.tenantId, table.id),
+    // A member is of its list's own company: the members name both.
+    unique('distribution_lists_owner_uq').on(table.tenantId, table.ownerOrgId, table.id),
     check('distribution_lists_name_length', sql`char_length(${table.name}) between 1 and 120`),
     check(
       'distribution_lists_doc_types_valid',
@@ -90,8 +92,12 @@ export const distributionListMembers = pgTable(
     }),
     foreignKey({
       name: 'distribution_list_members_list_fk',
-      columns: [table.tenantId, table.listId],
-      foreignColumns: [distributionLists.tenantId, distributionLists.id],
+      columns: [table.tenantId, table.ownerOrgId, table.listId],
+      foreignColumns: [
+        distributionLists.tenantId,
+        distributionLists.ownerOrgId,
+        distributionLists.id,
+      ],
     }).onDelete('restrict'),
     check('distribution_list_members_kind_valid', sql`${table.kind} in ('to', 'cc')`),
     ...prvOwnerPolicies(table),

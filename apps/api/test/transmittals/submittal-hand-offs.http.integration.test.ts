@@ -2,9 +2,17 @@
  * The transmittals a submittal's own steps write (design 02 §2.8), through the real routes and
  * sessions: one for each time it passes to another company, and none inside one company.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { heldTransmittalsConsumer } from '../../src/modules/document-control/transmittals/send-held-on-activation.consumer.js';
+import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
+import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { systemClock } from '../../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
+import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { IDS } from '../grants/grants-fixture.js';
 import {
   commanded,
@@ -148,6 +156,123 @@ describe('a hand-off whose transmittal cannot be written', () => {
     } finally {
       await run('drop trigger refuse_transmittal on transmittals', []);
       await run('drop function refuse_transmittal()', []);
+    }
+  });
+});
+
+const contractorStands = (status: string) =>
+  run(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
+    status,
+    IDS.projectA1,
+    IDS.contractor,
+  ]);
+
+/**
+ * The database refuses to remove a company that alone originated a record, so this state is set
+ * past that guard: the decision must not depend on the guard holding.
+ */
+async function forceRemoval(): Promise<void> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local session_replication_role = replica');
+    await client.query(
+      `update participants set status = 'removed' where project_id = $1 and organisation_id = $2`,
+      [IDS.projectA1, IDS.contractor],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
+const keys = new InMemoryEventKeys();
+keys.rotateTo('k1');
+
+/** Delivers "the contractor is active" to the consumer that sends what was held back. */
+/** Returns what it logged, one line for each run. */
+async function contractorActivated(): Promise<readonly string[]> {
+  const logger = recordingLogger();
+  const consumer = heldTransmittalsConsumer({
+    database: fixture.database,
+    grants: new RecordGrantService(new AuditWriter()),
+    logger,
+  });
+  const participantId = randomUUID();
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventType: 'participant.activated.v1',
+    aggregateType: 'participant',
+    aggregateId: participantId,
+    tenantId: IDS.tenantA,
+    projectId: IDS.projectA1,
+    actor: { type: 'user', id: userOf('resident') },
+    payload: { participant_id: participantId, organisation_id: IDS.contractor },
+  });
+  await runConsumerDelivery(
+    { database: fixture.database, keys: keys.verifyOnly(), clock: systemClock, logger },
+    consumer,
+    envelope,
+  );
+  return logger.lines;
+}
+
+/** What the company reads of the returns of a submittal, and when each reached it. */
+const returnsFor = async (orgId: string, submittalId: string) => {
+  const ids = (await transmittalsOf(submittalId))
+    .filter((transmittal) => transmittal.trigger === 'return')
+    .map((transmittal) => `'${transmittal.id}'`);
+  if (ids.length === 0) return [];
+  return (
+    await fixture.asParty(orgId, (tx) =>
+      tx.execute(
+        `select delivered_at from transmittal_recipients where transmittal_id in (${ids.join()})`,
+      ),
+    )
+  ).rows;
+};
+
+describe('a decision while the contractor is suspended', () => {
+  it('is taken, and the contractor gets its copy when it is active again', async () => {
+    const id = await toTheConsultant();
+    await contractorStands('suspended');
+    try {
+      await decided('resident', id, { outcome: 'approved' });
+
+      expect(passed(await transmittalsOf(id))).toEqual([
+        ['forward', IDS.contractor, IDS.consultant],
+        ['return', IDS.consultant, IDS.contractor],
+      ]);
+      expect(await returnsFor(IDS.contractor, id)).toEqual([]);
+      expect(await returnsFor(IDS.consultant, id)).toEqual([{ delivered_at: null }]);
+
+      // Still suspended: the event alone sends nothing.
+      expect((await contractorActivated()).join()).toContain('"sent":0');
+      expect(await returnsFor(IDS.contractor, id)).toEqual([]);
+    } finally {
+      await contractorStands('active');
+    }
+
+    expect((await contractorActivated()).join()).toContain('"sent":1');
+    const delivered = await returnsFor(IDS.contractor, id);
+    expect(delivered).toEqual([{ delivered_at: expect.anything() as unknown }]);
+    expect(delivered[0]?.['delivered_at']).not.toBeNull();
+
+    // What was sent is not sent again.
+    expect((await contractorActivated()).join()).toContain('"sent":0');
+    expect(await returnsFor(IDS.contractor, id)).toEqual(delivered);
+  });
+
+  it('of a removed company is taken, and nothing is written for it', async () => {
+    const id = await toTheConsultant();
+    await forceRemoval();
+    try {
+      await decided('resident', id, { outcome: 'approved' });
+
+      expect(passed(await transmittalsOf(id))).toEqual([
+        ['forward', IDS.contractor, IDS.consultant],
+      ]);
+    } finally {
+      await contractorStands('active');
     }
   });
 });

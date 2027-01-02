@@ -136,3 +136,18 @@ describe('a distribution list', () => {
     ]);
   });
 });
+
+describe('a member of a list', () => {
+  it('is of the company that owns the list, whoever writes it', async () => {
+    // Past row security, as the owner of the database: the key itself must refuse it.
+    await expect(
+      run(
+        `insert into distribution_list_members
+           (list_id, tenant_id, project_id, owner_org_id, participant_id, kind)
+         select id, tenant_id, project_id, gen_random_uuid(), gen_random_uuid(), 'to'
+           from distribution_lists limit 1`,
+        [],
+      ),
+    ).rejects.toThrow('distribution_list_members_list_fk');
+  });
+});

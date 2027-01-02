@@ -390,7 +390,9 @@ GRANT SELECT, INSERT ON "transmittal_items" TO "pm_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "transmittal_recipients" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("first_viewed_at", "acknowledged_at", "acknowledged_by") ON "transmittal_recipients" TO "pm_app";
+-- "sent_at" and "delivered_at" are written later only for a copy that was held back; the trigger
+-- above writes each once, and the policy leaves them to the company addressed.
+GRANT UPDATE ("sent_at", "delivered_at", "first_viewed_at", "acknowledged_at", "acknowledged_by") ON "transmittal_recipients" TO "pm_app";
 --> statement-breakpoint
 CREATE POLICY "transmittal_written_by_sender" ON "transmittals" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("transmittals"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
@@ -416,6 +418,7 @@ CREATE TABLE "distribution_lists" (
 	"updated_by" uuid NOT NULL,
 	"retired_at" timestamp with time zone,
 	CONSTRAINT "distribution_lists_scope_uq" UNIQUE("tenant_id","id"),
+	CONSTRAINT "distribution_lists_owner_uq" UNIQUE("tenant_id","owner_org_id","id"),
 	CONSTRAINT "distribution_lists_name_length" CHECK (char_length("distribution_lists"."name") between 1 and 120),
 	CONSTRAINT "distribution_lists_doc_types_valid" CHECK ("distribution_lists"."doc_types" <@ array['drawing_revision', 'submittal_revision']::text[]),
 	CONSTRAINT "distribution_lists_purpose_valid" CHECK ("distribution_lists"."purpose_default" in ('for_information', 'for_approval', 'for_construction', 'for_record'))
@@ -438,7 +441,7 @@ ALTER TABLE "distribution_lists" ADD CONSTRAINT "distribution_lists_created_by_f
 --> statement-breakpoint
 ALTER TABLE "distribution_lists" ADD CONSTRAINT "distribution_lists_updated_by_fk" FOREIGN KEY ("tenant_id","updated_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "distribution_list_members" ADD CONSTRAINT "distribution_list_members_list_fk" FOREIGN KEY ("tenant_id","list_id") REFERENCES "public"."distribution_lists"("tenant_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "distribution_list_members" ADD CONSTRAINT "distribution_list_members_list_fk" FOREIGN KEY ("tenant_id","owner_org_id","list_id") REFERENCES "public"."distribution_lists"("tenant_id","owner_org_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "distribution_lists" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint

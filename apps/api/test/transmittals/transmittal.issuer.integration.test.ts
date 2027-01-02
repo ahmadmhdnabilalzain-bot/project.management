@@ -58,6 +58,13 @@ const handOff = (patch: Partial<AutomaticHandOff> = {}): AutomaticHandOff => {
 const issue = (input: AutomaticHandOff) =>
   fixture.asParty(input.fromOrgId, (tx) => issuer.issueAutomatic(tx, 'system', input));
 
+/** For a hand-off that must be written. */
+const issued = async (input: AutomaticHandOff) => {
+  const transmittal = await issue(input);
+  if (transmittal === null) throw new Error('The hand-off wrote no transmittal.');
+  return transmittal;
+};
+
 const rows = <T extends Record<string, unknown>>(org: string, query: ReturnType<typeof sql>) =>
   fixture.asParty(org, async (tx) => (await tx.execute(query)).rows as T[]);
 
@@ -68,9 +75,27 @@ const transmittal = (org: string, id: string) =>
         from transmittals where id = ${id}`,
   );
 
+const standing = (org: string, status: string) =>
+  fixture.postgres.adminPool.query(
+    `update participants set status = $1 where project_id = $2 and organisation_id = $3`,
+    [status, IDS.projectA1, org],
+  );
+
+/** One hand-off to a company that is in the given state on the project, which is then active again. */
+async function issueWhile(status: string, toOrgId: string) {
+  await standing(toOrgId, status);
+  try {
+    return await issue(
+      handOff({ toOrgId, recipients: [{ participantId: newId(), orgId: toOrgId, kind: 'to' }] }),
+    );
+  } finally {
+    await standing(toOrgId, 'active');
+  }
+}
+
 describe('TransmittalIssuer', () => {
   it('writes an issued, numbered transmittal the recipient reads', async () => {
-    const { id, created } = await issue(handOff());
+    const { id, created } = await issued(handOff());
 
     expect(created).toBe(true);
     expect(await transmittal(IDS.consultant, id)).toEqual([
@@ -102,7 +127,7 @@ describe('TransmittalIssuer', () => {
   });
 
   it('says what it did in the audit log', async () => {
-    const { id } = await issue(handOff());
+    const { id } = await issued(handOff());
 
     const { rows: entries } = await fixture.postgres.adminPool.query<{ action: string }>(
       `select action from audit_event where record_type = 'transmittal' and record_id = $1`,
@@ -113,9 +138,9 @@ describe('TransmittalIssuer', () => {
 
   it('returns the first one when the same hand-off is asked for again, without a new number', async () => {
     const input = handOff();
-    const first = await issue(input);
+    const first = await issued(input);
     const again = await issue(input);
-    const next = await issue(handOff());
+    const next = await issued(handOff());
 
     expect(again).toEqual({ id: first.id, created: false });
     const numberOf = async (id: string) =>
@@ -132,5 +157,28 @@ describe('TransmittalIssuer', () => {
     ],
   ])('refuses %s, so that the hand-off rolls back', async (_, patch) => {
     await expect(issue(handOff(patch))).rejects.toThrow(/transmittal/i);
+  });
+
+  it('holds back the copy of a suspended company, and only its own', async () => {
+    const held = await issueWhile('suspended', IDS.consultant);
+    const sent = await issue(
+      handOff({
+        toOrgId: IDS.client,
+        recipients: [{ participantId: newId(), orgId: IDS.client, kind: 'to' }],
+      }),
+    );
+
+    expect(await transmittal(IDS.consultant, held?.id ?? '')).toEqual([]);
+    const [recipient] = await rows(
+      IDS.contractor,
+      sql`select sent_at, delivered_at from transmittal_recipients
+          where transmittal_id = ${held?.id}`,
+    );
+    expect(recipient).toEqual({ sent_at: null, delivered_at: null });
+    expect(await transmittal(IDS.client, sent?.id ?? '')).toHaveLength(1);
+  });
+
+  it('writes nothing for a removed company', async () => {
+    expect(await issueWhile('removed', IDS.consultant)).toBeNull();
   });
 });

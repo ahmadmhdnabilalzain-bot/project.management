@@ -20,6 +20,7 @@ import {
   type HandOffTrigger,
   type TransmittalPurpose,
 } from './domain/hand-off.js';
+import { recipientStanding } from './recipient-standing.js';
 import { TRANSMITTAL_RECORD_TYPE } from './transmittal.schema.js';
 
 export interface TransmittalItem {
@@ -74,6 +75,8 @@ interface Written extends Omit<SendByHand, 'origin'> {
     readonly origin: 'automatic' | 'manual' | 'from_list';
   };
   readonly action: 'transmittal.issued_automatic' | 'transmittal.issued';
+  /** Addressed companies whose copy waits: no grant and no `sent_at` until they are active. */
+  readonly held?: readonly string[];
 }
 
 export interface IssuedTransmittal {
@@ -92,7 +95,8 @@ export interface TransmittalIssuerDependencies {
 
 /**
  * Writes the transmittal of a hand-off, in the hand-off's own transaction and as the sending
- * company: a hand-off it cannot record does not happen (design 02 §2.8, "fail closed").
+ * company: a hand-off it cannot record does not happen (design 02 §2.8, "fail closed"). The
+ * standing of the company addressed is no such reason: see `recipientStanding`.
  */
 export class TransmittalIssuer {
   constructor(private readonly deps: TransmittalIssuerDependencies) {}
@@ -101,7 +105,7 @@ export class TransmittalIssuer {
     tx: TenantTransaction,
     actor: GrantActor | 'system',
     handOff: AutomaticHandOff,
-  ): Promise<IssuedTransmittal> {
+  ): Promise<IssuedTransmittal | null> {
     assertComplete(handOff);
     const autoKey = autoKeyOf({
       trigger: handOff.trigger,
@@ -119,6 +123,8 @@ export class TransmittalIssuer {
     if (existing !== undefined) return { id: existing.id, created: false };
 
     const { tenantId, projectId, trigger, toOrgId, subject, items, recipients } = handOff;
+    const standing = await recipientStanding(tx, projectId, toOrgId);
+    if (standing === 'none') return null;
     const id = await this.insert(tx, actor, {
       tenantId,
       projectId,
@@ -127,6 +133,7 @@ export class TransmittalIssuer {
       items,
       recipients,
       action: 'transmittal.issued_automatic',
+      held: standing === 'hold' ? [toOrgId] : [],
       columns: {
         origin: 'automatic',
         trigger,
@@ -159,7 +166,7 @@ export class TransmittalIssuer {
     written: Written,
   ): Promise<string> {
     const { numbering, grants, audit, clock, sheets } = this.deps;
-    const { tenantId, projectId, fromOrgId, columns, items, recipients } = written;
+    const { tenantId, projectId, fromOrgId, columns, items, recipients, held = [] } = written;
     const now = clock.now();
     const userId = actor === 'system' ? null : actor.userId;
     const { formatted: ref } = await numbering.allocateNumber(tx, {
@@ -183,7 +190,9 @@ export class TransmittalIssuer {
     const addressed = [...new Set(recipients.map((recipient) => recipient.orgId))];
     for (const [orgId, grantRole] of [
       [fromOrgId, 'originator'] as const,
-      ...addressed.map((orgId) => [orgId, 'addressee'] as const),
+      ...addressed
+        .filter((orgId) => !held.includes(orgId))
+        .map((orgId) => [orgId, 'addressee'] as const),
     ]) {
       await grants.grant(tx, actor, {
         recordType: TRANSMITTAL_RECORD_TYPE,
@@ -198,8 +207,8 @@ export class TransmittalIssuer {
       recipients.map((recipient) => ({
         ...recipient,
         ...part,
-        sentAt: now,
-        deliveredAt: now,
+        sentAt: held.includes(recipient.orgId) ? null : now,
+        deliveredAt: held.includes(recipient.orgId) ? null : now,
       })),
     );
     // A sheet names who issued it: one the system issues alone has none.
@@ -230,6 +239,7 @@ export class TransmittalIssuer {
         origin: columns.origin,
         trigger: columns.trigger ?? null,
         toOrgIds: addressed,
+        heldOrgIds: held,
         items: items.length,
       },
     });
