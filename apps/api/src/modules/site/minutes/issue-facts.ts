@@ -1,14 +1,12 @@
 /** What a line of the minutes is checked against, read at the moment it takes effect. */
-import { type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
+import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { actingMainContractor } from '../../../platform/parties/acting-main-contractor.js';
+import { rolesHolding } from '../actions/actions.access.js';
 import type { MeetingRow } from '../meetings/meeting.repository.js';
 import type { IssueFacts } from './domain/issue-rules.js';
 import { companiesOf } from './domain/standing.js';
 import type { MinutesDependencies } from './minutes.service.js';
-
-const rolesHolding = (permission: Permission): string[] =>
-  ROLE_IDS.filter((role) => ROLE_GRANTS[role].permissions.includes(permission));
 
 export async function issueFacts(
   deps: MinutesDependencies,

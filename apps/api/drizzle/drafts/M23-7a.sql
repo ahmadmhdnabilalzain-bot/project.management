@@ -1,6 +1,8 @@
 -- M23-7a: a named checker and the recorded checks of an action (design specified-against-submitted 5.2).
--- Additive only: one insert-only table and one nullable column. Older code ignores both, so going
--- back is a redeploy; drop the table and column only when no check has been recorded.
+-- Going back: older code ignores the new table and columns, so drop them only when no check has
+-- been recorded. It does not know the status `cancelled` or the steps `changed` and `cancelled`,
+-- and reads a cancelled action as unfinished work: once an action has been assigned in a running
+-- meeting, going back means restoring the backup.
 CREATE TABLE "action_checks" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,

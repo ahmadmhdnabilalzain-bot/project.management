@@ -156,6 +156,8 @@ Spec 03 section 5.3 and design 03 sections 2.8, 3.8 to 3.10 give: an action from
 | The check day before the minutes are issued | An action may go live in the running meeting (decision D-4). The chair has "assign now": an ad hoc action with `origin_meeting_id`, which relaxes the `CHECK` on the origin columns. The minutes line then refers to it instead of making a second one, and issuing the minutes confirms it. When the issued minutes change its text, assignee, due date or check day, the action takes the change, an `action_updates` row records before and after, and the owner of the action is shown the difference and notified. A line removed from the minutes cancels the action with that reason, shown in the same way |
 | Seeing it | On `check_on` the checker has a work item (`site.action_check`). `GET P/meeting-actions` gains `checkDueBefore`, `flagged`, `checkerUserId`. One "Actions" page lists all series, with tabs: mine, to check, flagged |
 
+Naming a checker restricts nobody: every role of the checking company that may close an action may decide it. The name says whom My Work waits for. Once the named person's seat holds no such role, the action waits for everybody of that company who may close actions (leader, 2 January 2027).
+
 A flag notifies the assignee and the chair. The carried-forward agenda item shows the checks. The client sees a flag only for an action it can already see.
 
 ## 6. Permissions, API and events

@@ -27,8 +27,14 @@ import type {
   WorkSource,
 } from '../../platform/notifications/ports.js';
 import { siteDate } from '../weather/weather-days.js';
-import { checksFor, mayDecideActions, mayReportActions, reportsFor } from './actions.access.js';
-import { ActionsRepository, isSeated } from './actions.repository.js';
+import {
+  checksFor,
+  mayDecideActions,
+  mayReportActions,
+  reportsFor,
+  rolesHolding,
+} from './actions.access.js';
+import { ActionsRepository, isSeatedAs } from './actions.repository.js';
 import { selfCheckOf } from './self-check.js';
 
 /** A suspension takes the right to act, not to read: what waits stays in sight (RULINGS §31). */
@@ -49,11 +55,11 @@ function waitingFor(side: Side, { orgId, userId }: Principal, today: string): SQ
   }
   return and(
     eq(meetingActions.checkOrgId, orgId),
-    // A named checker is waited for alone, as long as they are on the project.
+    // A named checker is waited for alone, while their seat may still close actions.
     or(
       isNull(meetingActions.checkerUserId),
       eq(meetingActions.checkerUserId, userId),
-      not(isSeated(orgId, meetingActions.checkerUserId)),
+      not(isSeatedAs(orgId, meetingActions.checkerUserId, rolesHolding('meeting_action:close'))),
     ),
     or(
       eq(meetingActions.status, 'reported_done'),

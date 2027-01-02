@@ -268,14 +268,15 @@ describe('the ball in court', () => {
 });
 
 describe('a named checker', () => {
+  /** Whether the action is in the person's My Work. */
+  const waiting = async (who: Party, id: string) => {
+    const answer = await read(who, '/api/v1/me/work-items?limit=100');
+    expect(answer.statusCode, answer.body).toBe(200);
+    const { data } = answer.json<{ data: { record: { id: string } }[] }>();
+    return data.some((item) => item.record.id === id);
+  };
   it('is_whoever_issues_unless_a_person_is_named_and_alone_finds_it_in_my_work', async () => {
     const second = await colleagueOf(consultant, 'resident_engineer');
-    const waiting = async (who: Party, id: string) => {
-      const answer = await read(who, '/api/v1/me/work-items?limit=100');
-      expect(answer.statusCode, answer.body).toBe(200);
-      const { data } = answer.json<{ data: { record: { id: string } }[] }>();
-      return data.some((item) => item.record.id === id);
-    };
     const { action } = await asked('NAMD');
     const { action: theirs } = await asked('NAMS', { checkerUserId: second.person.userId });
     await reportDone(action.id);
@@ -292,6 +293,20 @@ describe('a named checker', () => {
       second.person.userId,
     ]);
     expect(await waiting(consultant, theirs.id)).toBe(true);
+  });
+
+  it('is_no_longer_waited_for_alone_once_their_role_may_not_close_actions', async () => {
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    const { action } = await asked('NAMR', { checkerUserId: second.person.userId });
+    await reportDone(action.id);
+    expect(await waiting(consultant, action.id)).toBe(false);
+
+    await fixtureRun(
+      `update project_member_roles set role_key = 'site_engineer' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [second.person.userId],
+    );
+    expect(await waiting(consultant, action.id)).toBe(true);
   });
 
   it('must_be_a_person_of_the_checking_company_who_may_check', async () => {
