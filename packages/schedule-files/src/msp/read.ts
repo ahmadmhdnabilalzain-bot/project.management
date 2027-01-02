@@ -129,6 +129,9 @@ function readTasks(project: XmlElement, context: Context): Tasks {
     // Deactivated in Project: it takes no part in the plan. Its links then lead nowhere.
     if (value(task, 'Active') === '0') {
       context.report.warn('ACTIVITY_SKIPPED', refOf(key, row));
+      for (const _ of childrenOf(task, 'PredecessorLink')) {
+        context.report.warn('LINK_SKIPPED', refOf(key, row));
+      }
       continue;
     }
     if (value(task, 'Summary') === '1') {
