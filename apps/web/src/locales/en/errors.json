@@ -98,6 +98,8 @@
     "FORM_DEFINITION_INVALID": "The form cannot be published yet. Fix the problems listed and try again.",
     "FORM_KEY_TAKEN": "Another form already uses this key.",
     "FORM_VERSION_NOT_PUBLISHED": "Only a published version can be retired.",
+    "FORM_SUBMISSION_LOCKED": "This form has been submitted and no longer changes.",
+    "FORM_VERSION_RETIRED": "This version of the form is no longer in use.",
     "FORM_VERSION_REVOKED": "This version is revoked, and a revoked version cannot change again.",
     "CHAT_PARTY_NOT_REACHABLE": "Only a consultant can start a conversation with the client side.",
     "CONVERSATION_READ_ONLY": "Nothing more can be written in this conversation.",

@@ -21,4 +21,12 @@ export const FORM_PROBLEM_MESSAGES = {
     en: 'This version is revoked, and a revoked version cannot change again.',
     ar: 'هذا الإصدار ملغى، ولا يمكن تغيير الإصدار الملغى مرة أخرى.',
   },
+  [PROBLEM_CODES.formSubmissionLocked]: {
+    en: 'This form has been submitted and no longer changes. Correct it to make a new revision.',
+    ar: 'تم تقديم هذا النموذج ولم يعد قابلاً للتعديل. صحّحه لإنشاء مراجعة جديدة.',
+  },
+  [PROBLEM_CODES.formVersionRetired]: {
+    en: 'This version of the form is no longer in use. Start a new form on the current version.',
+    ar: 'هذا الإصدار من النموذج لم يعد مستخدماً. ابدأ نموذجاً جديداً على الإصدار الحالي.',
+  },
 } as const;
