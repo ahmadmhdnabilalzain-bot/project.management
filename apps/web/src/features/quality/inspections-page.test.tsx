@@ -6,7 +6,8 @@ import {
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { TEST_PROJECT } from '../../test/fake-api';
 import { CHOICES, inspection, SEEN_BY } from '../../test/fake-inspections';
@@ -267,6 +268,55 @@ describe('the review points of the screens', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {
       expect(sent(call, 'editInspectionRequest')[0]).toMatchObject({ body: { notes: null } });
+    });
+  });
+});
+
+describe('a person the server refuses', () => {
+  const refused = (status: number) => {
+    const error = new ApiError({
+      code: status === 404 ? 'NOT_FOUND' : 'FORBIDDEN',
+      message: 'refused',
+      operation: 'getInspectionRequest',
+      status,
+    });
+    return { call: vi.fn(() => Promise.reject(error)) } as unknown as ApiClient;
+  };
+
+  it.each([
+    ['the register', 404, LIST],
+    ['the register', 403, LIST],
+    ['a record', 404, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+    ['a record', 403, `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+  ])('is_told_%s_is_not_found_on_%d', async (_page, status, path) => {
+    await renderApp({ path, apiClient: refused(status) });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('the tab of a refused page', () => {
+  it.each([
+    ['the register', LIST],
+    ['a record', `${LIST}/inspections/019b0000-0000-7000-8000-000000000001`],
+  ])('stays_not_found_on_%s_after_the_language_changes', async (_page, path) => {
+    await renderApp({
+      path,
+      apiClient: {
+        call: vi.fn(() =>
+          Promise.reject(
+            new ApiError({ code: 'NOT_FOUND', message: 'refused', operation: 'x', status: 404 }),
+          ),
+        ),
+      } as unknown as ApiClient,
+    });
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch language to العربية' }));
+
+    await waitFor(() => {
+      expect(document.title).toContain('الصفحة غير موجودة');
     });
   });
 });

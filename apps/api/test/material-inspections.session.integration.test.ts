@@ -190,6 +190,20 @@ async function revise(id: string, revisionNo: number, state: string): Promise<vo
   );
 }
 
+/** Lets a company read a submittal and every revision it has so far. */
+async function shareWith(reader: Person, submittalId: string): Promise<void> {
+  await run(
+    `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+       grant_role, granted_by_org_id)
+     select tenant_id, project_id, record_type, record_id, $2, 'reviewer', org_id
+       from record_party_grant
+      where grant_role = 'originator' and (record_id = $1 or record_id in
+        (select id from submittal_revisions where submittal_id = $1))
+     on conflict do nothing`,
+    [submittalId, reader.organisationId],
+  );
+}
+
 const delivery = (extra: object = {}) => ({
   noMasReason: 'Sand needs no material submittal.',
   brand: 'Al Noor',
@@ -258,8 +272,8 @@ const answers = (answer: string, changed: Record<string, string> = {}) => ({
   items: ITEMS.map((itemKey) => ({ itemKey, answer: changed[itemKey] ?? answer })),
 });
 
-async function scheduled(): Promise<string> {
-  const id = await draft();
+async function scheduled(material?: object): Promise<string> {
+  const id = await draft(material);
   await ok(act(storekeeper, id, '/checklist', answers('yes'), 'PUT'));
   await ok(act(storekeeper, id, '/submit', SLOT));
   await ok(act(inspector, id, '/slots', { action: 'accept' }));
@@ -341,6 +355,35 @@ describe('a material inspection', () => {
     }
     await ok(decide(id, 'rejected', 'Another brand.'));
     expect(await read(engineer, id)).toMatchObject({ status: 'rejected' });
+  });
+
+  it('is not approved once the approval it names has ended, only sent back', async () => {
+    const named = await submittal('approved');
+    await shareWith(inspector, named);
+    const id = await scheduled(delivery({ noMasReason: undefined, materialSubmittalId: named }));
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    // The newest decision counts: a later rejection ends the approval named at the raising.
+    await revise(named, 2, 'rejected');
+    await shareWith(inspector, named);
+
+    for (const outcome of ['approved', 'approved_with_comments']) {
+      const refused = await decide(id, outcome, 'Approved at the raising.');
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(refused.json<{ code: string }>().code).toBe('MIR_MAS_NOT_APPROVED');
+    }
+    await ok(decide(id, 'rejected', 'The approval has ended.'));
+    expect(await read(engineer, id)).toMatchObject({ status: 'rejected' });
+  });
+
+  it('is approved while the named approval stands, whatever else is still in review', async () => {
+    const named = await submittal('approved');
+    await revise(named, 2, 'in_review');
+    await shareWith(inspector, named);
+    const id = await scheduled(delivery({ noMasReason: undefined, materialSubmittalId: named }));
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+
+    await ok(decide(id, 'approved'));
+    expect(await read(engineer, id)).toMatchObject({ status: 'approved' });
   });
 
   it('names an approved submittal the raiser reads, or says why there is none', async () => {
