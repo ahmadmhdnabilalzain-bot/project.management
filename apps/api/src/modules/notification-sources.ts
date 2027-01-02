@@ -20,6 +20,11 @@ import {
   companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import {
+  describeSecondFactorResets,
+  SECOND_FACTOR_RESET_RECORD,
+  secondFactorRemovedNotification,
+} from './tenancy/second-factor/second-factor-reset.notifications.js';
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
@@ -80,6 +85,7 @@ export function notificationSources(
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      secondFactorRemovedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
@@ -104,6 +110,7 @@ export function notificationSources(
         ['blocker', describeBlockers(database, logger)],
         ['boq_bill', describeBoqBills(database, logger)],
         ['organisation', describeCompanies(database)],
+        [SECOND_FACTOR_RESET_RECORD, describeSecondFactorResets(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
