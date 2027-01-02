@@ -26,6 +26,7 @@
   },
   "person": {
     "back": "Staff papers",
+    "left": "Left the company. This record is closed.",
     "papers": "Papers",
     "add": "Add a paper",
     "none": "No papers on file",
@@ -46,7 +47,12 @@
     "companyLeft": "Their company has left the project. This record is read only.",
     "outdated": "Somebody else changed this record while you had it open.",
     "nowIs": "{{field}}: now {{value}}",
-    "saveMine": "Save my changes"
+    "saveMine": "Save my changes",
+    "offboard": "Record as left",
+    "offboardTitle": "{{name}} has left",
+    "offboardWarning": "This cannot be undone. Their current papers are archived, drafts are removed, and nothing more can be added to this record.",
+    "offboardConfirm": "Confirm that they left",
+    "lastDay": "Last day of work"
   },
   "company": {
     "title": "Company papers",

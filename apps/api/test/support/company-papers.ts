@@ -26,6 +26,7 @@ export interface Body {
   readonly code: string;
   readonly rowVersion: number;
   readonly state: string;
+  readonly status: string;
   readonly numberMask: string | null;
   readonly fullName: string;
   readonly residencyRegime?: string;

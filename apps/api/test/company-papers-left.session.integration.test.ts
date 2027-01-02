@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import {
   type Company,
   type CompanyPapers,
@@ -77,6 +79,16 @@ const WRITES: readonly (readonly [string, () => ReturnType<Company['get']>])[] =
         emirateProfile: 'dubai',
         residencyRegime: 'expatriate',
       }),
+  ],
+  [
+    'their service is ended',
+    () =>
+      hr.call(
+        'POST',
+        hr.path(`people/${personId}/offboard`),
+        { 'idempotency-key': `"${randomUUID()}"`, 'if-match': '"1"' },
+        { endOfServiceAt: dubaiDateOf(new Date()) },
+      ),
   ],
   [
     'a document is added',
