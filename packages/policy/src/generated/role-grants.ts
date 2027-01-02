@@ -1748,6 +1748,7 @@ export const ROLE_GRANTS: Grants = {
       'deviation:view',
       'document:create',
       'document:view',
+      'document_requirement:view',
       'document_type:view',
       'drawing_pin:view',
       'emergency_plan:view',

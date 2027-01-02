@@ -155,6 +155,13 @@ describe('the reference lists for a signed-in person', () => {
     for (const list of LISTS) expect([list, await read(browser, list)]).toEqual([list, 200]);
   });
 
+  // The timekeeper adds a person by job, so the list of job names must open to them.
+  it('opens every list to a timekeeper, who holds the role in the company', async () => {
+    const browser = await signedIn(await person({ company: ['timekeeper_hr'] }));
+
+    for (const list of LISTS) expect([list, await read(browser, list)]).toEqual([list, 200]);
+  });
+
   // The matrix gives the auditor no `document_requirement:view`: the type names are all they read.
   it("gives the host's auditor the type names only", async () => {
     const browser = await signedIn(await person({ host: true, company: ['read_only_auditor'] }));
