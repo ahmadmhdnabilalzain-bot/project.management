@@ -50,7 +50,8 @@ export function SheetViewer(props: SheetViewerProps) {
   const whole = useRef<HTMLDivElement>(null);
   useOnlyHere(whole, isExpanded);
   const [box, setBox] = useState<{ page: number; aspect: number }>();
-  const [focused, setFocused] = useState(layer?.focus?.nonce);
+  // Nothing yet: a place asked for before this viewer was there is still to be shown.
+  const [focused, setFocused] = useState<number>();
   // Nothing is announced until the reader changes the page or the zoom.
   const [hasMoved, setMoved] = useState(false);
   const [width, setWidth] = useState(0);
@@ -130,7 +131,7 @@ export function SheetViewer(props: SheetViewerProps) {
   });
 
   // Brings the place asked for into the middle once its page has a size.
-  const shownFocus = useRef(layer?.focus?.nonce);
+  const shownFocus = useRef<number>(undefined);
   const focus = layer?.focus;
   const bring = useRef(bringIntoView);
   useEffect(() => {

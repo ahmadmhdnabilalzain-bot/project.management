@@ -76,6 +76,16 @@ describe('stateAfterEngine', () => {
     expect(stateAfterEngine({ ...returned, decisiveOutcome: 'rejected' })).toBe('rejected');
   });
 
+  it('keeps_the_worse_code_of_two_reviews_side_by_side_whoever_answered_last', () => {
+    expect(
+      stateAfterEngine({
+        status: 'closed',
+        closeOutcome: 'approved_with_comments',
+        decisiveOutcome: 'approved',
+      }),
+    ).toBe('approved_with_comments');
+  });
+
   it('takes the code of a closed chain from the decisive outcome', () => {
     const closed = { status: 'closed' } as const;
     expect(
