@@ -10,6 +10,7 @@ import type {
   SubmittalComparison,
   SubmittalDetail,
 } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import {
@@ -20,6 +21,7 @@ import {
   create,
   decide,
   decided,
+  fixture,
   join,
   type Person,
   read,
@@ -244,6 +246,108 @@ describe('a sent revision', () => {
   });
 });
 
+describe('a material with nothing offered', () => {
+  it('says that nothing was compared, and says nothing of other kinds', async () => {
+    const material = await create();
+    const statement = await create({ kind: 'method_statement', countryOfOrigin: undefined });
+
+    expect(await comparison('engineer', material)).toMatchObject({
+      offer: null,
+      result: null,
+      warnings: [{ kind: 'nothing_offered' }],
+    });
+    expect((await comparison('engineer', statement)).warnings).toEqual([]);
+  });
+});
+
+describe('the date a certificate is judged on', () => {
+  it('is today for a draft, and the day it was sent afterwards', async () => {
+    const certificates = [
+      { kind: 'civil_defence' as const, number: 'CD-7', expiresOn: '2020-01-31' },
+    ];
+    const id = await withOffer({ ...offer(QUIET), certificates });
+    const expired = { kind: 'certificate_expired', certificate: 'civil_defence' };
+    expect((await comparison('engineer', id)).warnings).toContainEqual(expired);
+    await commanded('engineer', id, 'submit');
+
+    // As if it had been sent while the certificate still held. The date of a sent revision is
+    // frozen, so the trigger is set aside for this one change.
+    const client = await fixture.postgres.adminPool.connect();
+    try {
+      await client.query('set session_replication_role = replica');
+      await client.query(
+        `update submittal_revisions set submitted_at = '2019-06-01T08:00:00Z' where id = $1`,
+        [(await read('engineer', id)).revisionId],
+      );
+    } finally {
+      await client.query('reset session_replication_role');
+      client.release();
+    }
+
+    expect((await comparison('engineer', id)).warnings).not.toContainEqual(expired);
+  });
+});
+
+describe('what the database holds to', () => {
+  it('keeps the values and certificates of a sent offer as they were', async () => {
+    const id = await withOffer();
+    await commanded('engineer', id, 'submit');
+    const { revisionId } = await read('engineer', id);
+
+    for (const table of ['submittal_offer_values', 'submittal_offer_certificates']) {
+      for (const change of [`update ${table} set position = position`, `delete from ${table}`]) {
+        await expect(
+          run(`${change} where submittal_revision_id = $1`, [revisionId]),
+          change,
+        ).rejects.toThrow(/cannot change/);
+      }
+    }
+  });
+
+  it('takes an accepted equal only from a consultant, in its own name', async () => {
+    const id = await atReview();
+    const { revisionId } = await read('engineer', id);
+    const insert = (org: string, owner: string) =>
+      fixture.asParty(org, (tx) =>
+        tx.execute(sql`
+          insert into accepted_equals
+            (tenant_id, project_id, owner_org_id, system_id, maker, submittal_revision_id,
+             accepted_by)
+          select ${IDS.tenantA}, ${IDS.projectA1}, ${owner}, ${systemId}, 'Forged', ${revisionId},
+                 id from users limit 1`),
+      );
+
+    for (const [org, owner] of [
+      [IDS.contractor, IDS.contractor],
+      [IDS.client, IDS.client],
+      [IDS.client, IDS.consultant],
+    ] as const) {
+      await expect(insert(org, owner)).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+  });
+
+  it('takes no record of a decision from a company that holds a copy', async () => {
+    const id = await atReview();
+    const { revisionId } = await read('engineer', id);
+    const { rows } = await run(
+      `select grant_role from record_party_grant where record_id = $1 and org_id = $2`,
+      [revisionId, IDS.client],
+    );
+    expect(rows).toEqual([{ grant_role: 'copy' }]);
+
+    const written = fixture.asParty(IDS.client, (tx) =>
+      tx.execute(sql`
+        insert into submittal_comparison_snapshots
+          (tenant_id, project_id, submittal_revision_id, step_id, comparison, reasons,
+           accepted_equal, rules_version, decided_by)
+        select ${IDS.tenantA}, ${IDS.projectA1}, ${revisionId}, gen_random_uuid(), '{}', '[]',
+               false, 1, id from users limit 1`),
+    );
+
+    await expect(written).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
+
 describe('the decision on an offer', () => {
   it('approves over an unmet mandatory clause only with a reason for it', async () => {
     const id = await atReview();
@@ -281,6 +385,28 @@ describe('the decision on an offer', () => {
     await decided('resident', id, { outcome: 'revise_and_resubmit', comment: COMMENT });
 
     expect(await snapshots()).toEqual({ n: before.n + 1 });
+  });
+
+  it('asks the same of an approval with comments, and of a clause left to a person', async () => {
+    const short = await atReview();
+    // 2.1 meets the number, but the words beside it limit it, so a person judges.
+    const limited = await atReview(
+      offer([{ clause: '2.1', number: 90, unit: 'dB', text: 'standby only' }, ...QUIET.slice(1)]),
+    );
+
+    for (const id of [short, limited]) {
+      const bare = await decide('resident', id, {
+        outcome: 'approved_with_comments',
+        comment: COMMENT,
+      });
+      expect(bare.statusCode, bare.body).toBe(422);
+      expect(codeOf(bare)).toBe('COMPARISON_REASON_REQUIRED');
+      await decided('resident', id, {
+        outcome: 'approved_with_comments',
+        comment: COMMENT,
+        clauseReasons: REASONS,
+      });
+    }
   });
 
   it('records an equal the reviewer ticks, and only an equal that is proposed', async () => {

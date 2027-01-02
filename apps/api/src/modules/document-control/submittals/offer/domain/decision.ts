@@ -19,14 +19,14 @@ export type AnswerProblem =
   | { readonly kind: 'reasons_missing'; readonly clauses: readonly string[] }
   | { readonly kind: 'not_asked'; readonly path: 'clauseReasons' | 'acceptEqual' };
 
-/** The mandatory clauses that deviate or are missing: an approval explains each. */
+/** What an approval cannot pass over in silence. */
+const NOT_PLAINLY_MET: ReadonlySet<string> = new Set(['deviates', 'missing', 'judge']);
+
+/** The mandatory clauses that deviate, are missing or were left to a person. */
 function unmet({ clauses, result }: DecidedOffer): string[] {
   const mandatory = new Set(clauses.filter((row) => row.mandatory).map((row) => row.clause));
   return result.clauses
-    .filter(
-      (row) =>
-        mandatory.has(row.clause) && (row.verdict === 'deviates' || row.verdict === 'missing'),
-    )
+    .filter((row) => mandatory.has(row.clause) && NOT_PLAINLY_MET.has(row.verdict))
     .map((row) => row.clause);
 }
 

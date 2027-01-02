@@ -40,20 +40,20 @@ const answers = (clauses: string[], acceptEqual = false) => ({
 });
 
 describe('what a decision on an offer must say', () => {
-  it('asks a reason for each mandatory clause that deviates or is missing, and no other', () => {
+  it('asks a reason for each mandatory clause that is not plainly met, and no other', () => {
     expect(answerProblem(offer(true), answers([]))).toEqual({
       kind: 'reasons_missing',
-      clauses: ['1', '2'],
+      clauses: ['1', '2', '4'],
     });
     expect(answerProblem(offer(true), answers(['1']))).toEqual({
       kind: 'reasons_missing',
-      clauses: ['2'],
+      clauses: ['2', '4'],
     });
-    expect(answerProblem(offer(true), answers(['1', '2']))).toBeNull();
+    expect(answerProblem(offer(true), answers(['1', '2', '4']))).toBeNull();
   });
 
-  it.each(['3', '4', '9'])('takes no reason for clause %s, which nothing asks about', (extra) => {
-    expect(answerProblem(offer(true), answers(['1', '2', extra]))).toEqual({
+  it.each(['3', '9'])('takes no reason for clause %s, which nothing asks about', (extra) => {
+    expect(answerProblem(offer(true), answers(['1', '2', '4', extra]))).toEqual({
       kind: 'not_asked',
       path: 'clauseReasons',
     });
@@ -70,13 +70,13 @@ describe('what a decision on an offer must say', () => {
   it.each(['listed', 'not_listed', 'not_stated'] as const)(
     'accepts no equal where the maker is %s',
     (maker) => {
-      expect(answerProblem(offer(true, maker), answers(['1', '2'], true))).toMatchObject({
+      expect(answerProblem(offer(true, maker), answers(['1', '2', '4'], true))).toMatchObject({
         path: 'acceptEqual',
       });
     },
   );
 
   it('accepts an equal that is proposed', () => {
-    expect(answerProblem(offer(true, 'equal_proposed'), answers(['1', '2'], true))).toBeNull();
+    expect(answerProblem(offer(true, 'equal_proposed'), answers(['1', '2', '4'], true))).toBeNull();
   });
 });

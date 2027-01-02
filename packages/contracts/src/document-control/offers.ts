@@ -122,6 +122,8 @@ export const clauseReasonsSchema = z
   );
 
 export const offerWarningSchema = z.discriminatedUnion('kind', [
+  /** A material submittal without an offer: nothing was compared with the requirements. */
+  z.object({ kind: z.literal('nothing_offered') }),
   z.object({ kind: z.literal('mandatory_missing'), clause: z.string() }),
   z.object({ kind: z.literal('maker_not_listed') }),
   z.object({ kind: z.literal('certificate_missing'), certificate: z.enum(CERTIFICATE_KINDS) }),

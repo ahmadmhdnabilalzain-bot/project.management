@@ -721,6 +721,22 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'variations.status': { notFreeText: 'CHECK list' },
   'variations.title_ar': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
   'variations.title_en': { guardedBy: 'VariationService.create and edit: MoneyGuard.checkAll' },
+  'accepted_equals.maker': { guardedBy: 'saveOfferSchema.maker, copied at the decision' },
+  'accepted_equals.model': { guardedBy: 'saveOfferSchema.model, copied at the decision' },
+  'submittal_comparison_snapshots.comparison': {
+    notFreeText: 'Verdicts the server computes, and clause numbers already guarded.',
+  },
+  'submittal_comparison_snapshots.reasons': { guardedBy: 'clauseReasonSchema.clause and reason' },
+  'submittal_offer_certificates.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_offer_certificates.number': { guardedBy: 'offeredCertificateSchema.number' },
+  'submittal_offer_values.clause': { guardedBy: 'offeredValueSchema.clause' },
+  'submittal_offer_values.standards': { guardedBy: 'offeredValueSchema.standards' },
+  'submittal_offer_values.stated': { guardedBy: 'offeredValueSchema.text' },
+  'submittal_offer_values.unit': { guardedBy: 'offeredValueSchema.unit' },
+  'submittal_offers.maker': { guardedBy: 'saveOfferSchema.maker' },
+  'submittal_offers.model': { guardedBy: 'saveOfferSchema.model' },
+  'submittal_offers.origin': { guardedBy: 'saveOfferSchema.origin' },
+  'submittal_offers.supplier_name': { guardedBy: 'saveOfferSchema.supplierName' },
 };
 
 /**
