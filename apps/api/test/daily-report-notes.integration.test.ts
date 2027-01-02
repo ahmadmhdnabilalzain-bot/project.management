@@ -84,6 +84,35 @@ describe('a note', () => {
     });
   });
 
+  it.each([
+    ['empty', '  '],
+    ['longer than a text may be', 'x'.repeat(4001)],
+  ])('is not held by the database %s', async (_what, words) => {
+    const write = w.f.db.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: w.engineer.orgId },
+      (tx) =>
+        tx.execute(
+          sql`insert into dsr_notes
+                  (tenant_id, project_id, section_id, owner_org_id, kind, text, lang)
+                values (${TENANT_A}, ${PROJECT_A1}, ${own().id}, ${w.engineer.orgId}, 'general',
+                        ${words}, 'en')`,
+        ),
+    );
+
+    await expect(write).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('dsr_notes_text_text') as string },
+    });
+  });
+
+  it('is changed by its own company only, which the database holds', async () => {
+    const changed = await w.f.db.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: w.consultant.orgId },
+      (tx) => tx.execute(sql`update dsr_notes set text = 'Theirs now.' where id = ${first().id}`),
+    );
+
+    expect(changed.rowCount).toBe(0);
+  });
+
   it('is rewritten and removed on the version read', async () => {
     report = read(await w.call('POST', base(), { kind: 'access', text: 'Gate two closed.' }));
     const held = (kind: string) => {

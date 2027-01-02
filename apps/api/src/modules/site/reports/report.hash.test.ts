@@ -109,7 +109,7 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
   });
 
-  it.each(['equipmentLines', 'hindrances', 'notes', 'visitors'])(
+  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes', 'visitors'])(
     'does not cover its %s',
     (family) => {
       const holding = (rows: readonly object[]) =>
