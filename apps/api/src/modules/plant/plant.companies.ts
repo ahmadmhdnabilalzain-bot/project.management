@@ -1,7 +1,8 @@
 /**
  * The companies of a project as the register needs them. A company records its own machines; a
  * main contractor also records those of a company without a login (L-061). Nobody records for
- * another company that signs in. What was recorded stays with the company that recorded it.
+ * another company that signs in. A machine stays with the company that recorded it while that
+ * company is on the project.
  */
 import type { PlantCompany } from '@pm/contracts';
 import { and, eq, isNull, ne } from 'drizzle-orm';
@@ -12,6 +13,11 @@ export interface Appointment {
   readonly organisationId: string;
   readonly partyType: string;
   readonly signsIn: boolean;
+}
+
+export interface KeptAsset {
+  readonly recordedOrgId: string;
+  readonly ownerOrgId: string;
 }
 
 const RECORD_ONLY_CONTRACTORS = ['nominated_subcontractor', 'domestic_subcontractor', 'supplier'];
@@ -66,12 +72,31 @@ export class PlantCompanies {
   }
 
   /**
-   * Whether `actor` may change a machine on the register: only the company that registered it, and
-   * only while it is on the project. Two main contractors may each record for the same
-   * subcontractor; neither touches the other's entry.
+   * Whether `actor` may change a machine on the register: only its keeper. Two main contractors
+   * may each record for the same subcontractor; neither touches the other's entry.
    */
-  keeps(actor: string, asset: { readonly recordedOrgId: string }): boolean {
-    return asset.recordedOrgId === actor && this.onProject(actor);
+  keeps(actor: string, asset: KeptAsset): boolean {
+    return this.keeperOf(asset) === actor;
+  }
+
+  /**
+   * The company that registered the machine, while it is on the project. After it left: the
+   * company that owns the machine, if it signs in, else the project's only main contractor. The
+   * data holds no link from a company to the main contractor above it, so between two main
+   * contractors nobody takes the machine over. Derived, never stored: a company that returns has
+   * its machines back.
+   */
+  private keeperOf({ recordedOrgId, ownerOrgId }: KeptAsset): string | undefined {
+    if (this.onProject(recordedOrgId)) return recordedOrgId;
+    if (this.appointments.some((one) => one.organisationId === ownerOrgId && one.signsIn)) {
+      return ownerOrgId;
+    }
+    const mains = new Set(
+      this.appointments
+        .filter((one) => one.partyType === 'main_contractor' && one.signsIn)
+        .map((one) => one.organisationId),
+    );
+    return mains.size === 1 ? [...mains][0] : undefined;
   }
 
   /** Whether `actor` may record a machine that `userOrgId` works with. */

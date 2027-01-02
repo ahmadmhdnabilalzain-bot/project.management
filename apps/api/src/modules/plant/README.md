@@ -8,7 +8,7 @@ certificates and where they have stood.
 | Rule                                                                                                                                          | Where                                                 |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | A company records its own machines; a main contractor also those of a company without a login (L-061)                                         | `plant.companies.ts`                                  |
-| Only the company that registered a machine changes it (`recorded_org_id`, never updated)                                                      | `plant.companies.ts`, grants of the migration         |
+| Only the keeper changes a machine: the company that registered it (`recorded_org_id`, never updated) while it is on the project, then the owner if it signs in, else the only main contractor | `plant.companies.ts` |
 | Which examinations certify which category (R-36)                                                                                              | `PLANT_EXAMINATIONS` in `@pm/contracts`               |
 | Certification is derived from the certificates and the day in the UAE, never stored                                                           | `domain/certification.ts`                             |
 | A machine that needs a certificate is not put to work without one in date and confirmed                                                       | `plant-asset.service.ts`, `move`                      |
@@ -20,7 +20,8 @@ certificates and where they have stood.
 - **A machine shows "missing" although a certificate is recorded:** its serial number or its type
   does not match the machine, or it was rejected. Compare the two in the machine's detail.
 - **A refusal:** the log line `Authorization decision` names the permission; a `403` without that
-  line means another company registered the machine.
+  line means another company keeps the machine. If the company that registered it left, the owner has no
+  login and two main contractors are on the project, nobody keeps it.
 - **History:** every change is an audit event on `plant_asset` or `plant_certificate`.
 
 ## Not in this slice
