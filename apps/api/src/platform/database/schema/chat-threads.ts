@@ -77,7 +77,7 @@ const ownCompany = (ownerOrgId: AnyPgColumn) =>
 const onlyOwner = (threadClass: ThreadClass, table: { ownerOrgId?: AnyPgColumn }) =>
   threadClass === 'prv' && table.ownerOrgId !== undefined ? [ownCompany(table.ownerOrgId)] : [];
 
-function threadsTable(threadClass: ThreadClass) {
+function threadsTable<C extends ThreadClass>(threadClass: C) {
   const name = `chat_thread_${threadClass}` as const;
   return pgTable(
     name,
@@ -114,17 +114,23 @@ function threadsTable(threadClass: ThreadClass) {
       }),
       tenantProjectScope(t),
       ...onlyOwner(threadClass, t),
+      pgPolicy('own_opening', {
+        as: 'restrictive',
+        for: 'insert',
+        to: pmApp,
+        withCheck: sql`${t.createdBy} = ${currentUserId}`,
+      }),
     ],
   ).enableRLS();
 }
 
-type Threads = ReturnType<typeof threadsTable>;
+type Threads<C extends ThreadClass> = ReturnType<typeof threadsTable<C>>;
 
 /** Only the caller writes in their own name. */
 const ownWriting = (sender: AnyPgColumn, participant: AnyPgColumn): SQL =>
   sql`${sender} = ${currentUserId} and ${participant} = ${currentParticipantId}`;
 
-function messagesTable(threadClass: ThreadClass, threads: Threads) {
+function messagesTable<C extends ThreadClass>(threadClass: C, threads: Threads<C>) {
   const name = `chat_thread_message_${threadClass}` as const;
   return pgTable(
     name,
@@ -176,10 +182,10 @@ function messagesTable(threadClass: ThreadClass, threads: Threads) {
   ).enableRLS();
 }
 
-type Messages = ReturnType<typeof messagesTable>;
+type Messages<C extends ThreadClass> = ReturnType<typeof messagesTable<C>>;
 
 /** The text, apart from its message so that a later edit keeps the earlier ones. Append only. */
-function revisionsTable(threadClass: ThreadClass, messages: Messages) {
+function revisionsTable<C extends ThreadClass>(threadClass: C, messages: Messages<C>) {
   const name = `chat_thread_message_revision_${threadClass}` as const;
   return pgTable(
     name,
@@ -204,12 +210,19 @@ function revisionsTable(threadClass: ThreadClass, messages: Messages) {
       }),
       tenantProjectScope(t),
       ...onlyOwner(threadClass, t),
+      /** Only the sender, and only the text the message was sent with: nothing edits one yet. */
+      pgPolicy('own_text', {
+        as: 'restrictive',
+        for: 'insert',
+        to: pmApp,
+        withCheck: sql`${t.revNo} = 0 and exists (select 1 from ${messages} where ${messages.tenantId} = ${t.tenantId} and ${messages.id} = ${t.messageId} and ${ownWriting(messages.senderUserId, messages.senderParticipantId)})`,
+      }),
     ],
   ).enableRLS();
 }
 
 /** How far each person has read. Holds ids and a number, never a word. */
-function readsTable(threadClass: ThreadClass, threads: Threads) {
+function readsTable<C extends ThreadClass>(threadClass: C, threads: Threads<C>) {
   const name = `chat_thread_read_${threadClass}` as const;
   return pgTable(
     name,
@@ -245,7 +258,7 @@ function readsTable(threadClass: ThreadClass, threads: Threads) {
   ).enableRLS();
 }
 
-function threadTables(threadClass: ThreadClass) {
+function threadTables<C extends ThreadClass>(threadClass: C) {
   const threads = threadsTable(threadClass);
   const messages = messagesTable(threadClass, threads);
   return {

@@ -33,7 +33,7 @@ type ThreadClass = 'wsh' | 'prv';
 const table = (name: string, threadClass: ThreadClass) => sql.identifier(`${name}_${threadClass}`);
 
 /** The organisation each transaction of the named person is bound to. */
-const asPerson: typeof as = (name, work, override = {}) =>
+const asPerson: typeof as = (name, work, override) =>
   as(name, work, { partyOrgId: who(name).organisationId, ...override });
 
 const ownerColumn = (threadClass: ThreadClass) =>
@@ -204,6 +204,53 @@ describe.each(['wsh', 'prv'] as const)('what is written in a thread (%s)', (thre
       ),
     );
     expect(answers).toEqual(statements.map(() => ROW_SECURITY));
+  });
+});
+
+/** A text for a message, as the named person's own transaction would add it. */
+const text = (
+  threadClass: ThreadClass,
+  by: string,
+  threadId: string,
+  messageId: string,
+  revNo: number,
+) =>
+  asPerson(by, (tx) =>
+    tx.execute(sql`
+      insert into ${table('chat_thread_message_revision', threadClass)}
+        (tenant_id, project_id, thread_id, message_id, rev_no, body, chain_no, chain_mac, body_mac,
+         created_at${ownerColumn(threadClass)})
+      values (${TENANT}, ${PROJECT}, ${threadId}, ${messageId}, ${revNo}, 'forged', ${++seq}, 'c',
+        'b', now() ${ownerValue(threadClass, who(by).organisationId)})`),
+  );
+
+describe('nobody writes in another’s name', () => {
+  it('adds no text to another person’s message in a shared thread', async () => {
+    const id = await thread('wsh', 'main_contractor');
+    const theirs = await message('wsh', 'main_contractor', id);
+
+    expect(await refusal(text('wsh', 'lead_consultant', id, theirs, 0))).toBe(ROW_SECURITY);
+  });
+
+  it.each(['wsh', 'prv'] as const)('writes its own text once, and no later one (%s)', async (c) => {
+    const id = await thread(c, 'main_contractor');
+    const mine = await message(c, 'main_contractor', id);
+
+    expect(await refusal(text(c, 'main_contractor', id, mine, 0))).toBe('accepted');
+    expect(await refusal(text(c, 'main_contractor', id, mine, 1))).toBe(ROW_SECURITY);
+  });
+
+  it.each(['wsh', 'prv'] as const)('opens no thread as somebody else (%s)', async (c) => {
+    const opening = asPerson('main_contractor', (tx) =>
+      tx.execute(sql`
+        insert into ${table('chat_thread', c)}
+          (tenant_id, project_id, id, record_type, record_id, created_by${ownerColumn(c)})
+        values (${TENANT}, ${PROJECT}, ${randomUUID()}, 'blocker', ${randomUUID()},
+          ${who('lead_consultant').userId}
+          ${ownerValue(c, who('main_contractor').organisationId)})`),
+    );
+
+    expect(await refusal(opening)).toBe(ROW_SECURITY);
   });
 });
 

@@ -24,7 +24,7 @@ export interface SealedEntry {
 
 /** The seals and numbers of the next entry. `conversation` must be locked. */
 export function sealEntry(
-  conversation: ConversationRow,
+  conversation: Pick<ConversationRow, 'nextChainNo' | 'nextChangeNo' | 'chainHead'>,
   { key }: ChatMacKey,
   entry: NewEntry,
 ): SealedEntry {

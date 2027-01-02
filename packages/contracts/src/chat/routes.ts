@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { BASE, COMMON, problem, TAGS } from './route-parts.js';
+import {
+  listChatThreadMessagesRoute,
+  listChatThreadsRoute,
+  markChatThreadReadRoute,
+  postChatThreadMessageRoute,
+} from './thread-routes.js';
 import {
   chatConversationListResponseSchema,
   chatConversationSchema,
@@ -9,22 +15,6 @@ import {
   chatMessageSchema,
   chatRecipientsResponseSchema,
 } from './messages.js';
-
-const TAGS = ['chat'];
-const BASE = '/v1/projects/{projectId}/chat';
-
-const problem = (description: string) => ({
-  description,
-  contentType: PROBLEM_CONTENT_TYPE,
-  schema: problemDetailsSchema,
-});
-
-const COMMON = {
-  400: problem('The request does not match the contract'),
-  401: problem('No signed-in person'),
-  403: problem('Not allowed'),
-  404: problem('Not found, or not yours to see'),
-} as const;
 
 export const listChatRecipientsRoute = defineRoute({
   operationId: 'listChatRecipients',
@@ -186,6 +176,10 @@ export const removeChatChannelMemberRoute = defineRoute({
 });
 
 export const CHAT_ROUTES = [
+  listChatThreadsRoute,
+  listChatThreadMessagesRoute,
+  postChatThreadMessageRoute,
+  markChatThreadReadRoute,
   createChatChannelRoute,
   listChatMembersRoute,
   putChatChannelMemberRoute,

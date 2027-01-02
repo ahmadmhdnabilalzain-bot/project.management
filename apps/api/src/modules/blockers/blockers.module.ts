@@ -2,6 +2,9 @@ import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs
 import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { ChatModule } from '../chat/chat.module.js';
+import { DiscussableRecords } from '../chat/discussable-records.js';
+import { blockerDiscussion } from './blocker.discussion.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -36,6 +39,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
 @Module({
   imports: [
     AttachmentsModule,
+    ChatModule,
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,
@@ -135,12 +139,14 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(DiscussableRecords) private readonly discussable: DiscussableRecords,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(blockerAttachments(this.database, this.repository));
+    this.discussable.register(blockerDiscussion(this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>

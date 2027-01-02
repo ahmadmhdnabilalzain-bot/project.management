@@ -12,12 +12,16 @@ import { ChatController } from './chat.controller.js';
 import { ChatConversations } from './chat.conversations.js';
 import { ChatKeys } from './chat.keys.js';
 import { ChatMessages } from './chat.messages.js';
+import { ChatThreadCommands } from './chat.thread.commands.js';
+import { ChatThreadController } from './chat.thread.controller.js';
+import { ChatThreads } from './chat.threads.js';
+import { DiscussableRecords } from './discussable-records.js';
 
 const clock = (): Date => new Date();
 
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ChatController, ChatChannelController],
+  controllers: [ChatController, ChatChannelController, ChatThreadController],
   providers: [
     {
       provide: ChatKeys,
@@ -54,6 +58,20 @@ const clock = (): Date => new Date();
       useFactory: (messages: ChatMessages, idempotency: IdempotencyService): ChatCommands =>
         new ChatCommands(messages, idempotency),
     },
+    DiscussableRecords,
+    {
+      provide: ChatThreads,
+      inject: [DiscussableRecords, ChatKeys, AuditWriter],
+      useFactory: (records: DiscussableRecords, keys: ChatKeys, audit: AuditWriter): ChatThreads =>
+        new ChatThreads({ records, keys, audit, clock }),
+    },
+    {
+      provide: ChatThreadCommands,
+      inject: [ChatThreads, IdempotencyService],
+      useFactory: (threads: ChatThreads, idempotency: IdempotencyService): ChatThreadCommands =>
+        new ChatThreadCommands(threads, idempotency),
+    },
   ],
+  exports: [DiscussableRecords],
 })
 export class ChatModule {}

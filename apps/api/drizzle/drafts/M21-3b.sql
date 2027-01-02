@@ -232,13 +232,21 @@ CREATE POLICY "tenant_project_scope" ON "chat_thread_message_revision_prv" AS PE
 --> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "chat_thread_message_revision_prv" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("chat_thread_message_revision_prv"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("chat_thread_message_revision_prv"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "own_text" ON "chat_thread_message_revision_prv" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("chat_thread_message_revision_prv"."rev_no" = 0 and exists (select 1 from "chat_thread_message_prv" where "chat_thread_message_prv"."tenant_id" = "chat_thread_message_revision_prv"."tenant_id" and "chat_thread_message_prv"."id" = "chat_thread_message_revision_prv"."message_id" and "chat_thread_message_prv"."sender_user_id" = nullif(current_setting('app.user_id', true), '')::uuid and "chat_thread_message_prv"."sender_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid));
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "chat_thread_message_revision_wsh" AS PERMISSIVE FOR ALL TO "pm_app" USING ("chat_thread_message_revision_wsh"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_message_revision_wsh"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("chat_thread_message_revision_wsh"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_message_revision_wsh"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "own_text" ON "chat_thread_message_revision_wsh" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("chat_thread_message_revision_wsh"."rev_no" = 0 and exists (select 1 from "chat_thread_message_wsh" where "chat_thread_message_wsh"."tenant_id" = "chat_thread_message_revision_wsh"."tenant_id" and "chat_thread_message_wsh"."id" = "chat_thread_message_revision_wsh"."message_id" and "chat_thread_message_wsh"."sender_user_id" = nullif(current_setting('app.user_id', true), '')::uuid and "chat_thread_message_wsh"."sender_participant_id" = nullif(current_setting('app.participant_id', true), '')::uuid));
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "chat_thread_prv" AS PERMISSIVE FOR ALL TO "pm_app" USING ("chat_thread_prv"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_prv"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("chat_thread_prv"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_prv"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "chat_thread_prv" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("chat_thread_prv"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("chat_thread_prv"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "own_opening" ON "chat_thread_prv" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("chat_thread_prv"."created_by" = nullif(current_setting('app.user_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "chat_thread_wsh" AS PERMISSIVE FOR ALL TO "pm_app" USING ("chat_thread_wsh"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_wsh"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("chat_thread_wsh"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "chat_thread_wsh"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "own_opening" ON "chat_thread_wsh" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("chat_thread_wsh"."created_by" = nullif(current_setting('app.user_id', true), '')::uuid);
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "chat_thread_wsh", "chat_thread_message_wsh", "chat_thread_message_revision_wsh", "chat_thread_read_wsh" TO "pm_app";
 --> statement-breakpoint

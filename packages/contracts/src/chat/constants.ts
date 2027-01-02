@@ -16,3 +16,8 @@ export const CHAT_KINDS = ['dm', 'channel'] as const;
 
 /** Characters that reorder the text around them, refused in a message (ADR-0020 D11). */
 export const CHAT_FORBIDDEN_CHARACTERS = /[\u202A-\u202E]/u;
+
+/** The records that have threads (ADR-0020 D3a); a module registers each with chat. */
+export const CHAT_RECORD_TYPES = ['blocker'] as const;
+/** `internal` is one company's own thread on the record. */
+export const CHAT_THREAD_SCOPES = ['shared', 'internal'] as const;
