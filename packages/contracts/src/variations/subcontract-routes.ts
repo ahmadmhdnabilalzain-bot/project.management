@@ -1,6 +1,7 @@
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 import { defineRoute, type ResponseContract } from '../route-contract.js';
 import {
+  subcontractVariationDetailSchema,
   subcontractVariationListSchema,
   subcontractVariationSchema,
 } from './subcontract-schemas.js';
@@ -29,6 +30,10 @@ const tags = ['variations'];
 const BASE = '/v1/projects/{projectId}/contracts/{contractId}/subcontract-variations';
 const ONE = `${BASE}/{subcontractVariationId}`;
 const detail = { description: 'The subcontract variation.', schema: subcontractVariationSchema };
+const opened = {
+  description: 'The subcontract variation.',
+  schema: subcontractVariationDetailSchema,
+};
 
 export const listSubcontractVariationsRoute = defineRoute({
   operationId: 'listSubcontractVariations',
@@ -48,7 +53,7 @@ export const getSubcontractVariationRoute = defineRoute({
   path: ONE,
   summary: 'One subcontract variation',
   tags,
-  responses: { 200: detail, ...readProblems },
+  responses: { 200: opened, ...readProblems },
 });
 
 export const createSubcontractVariationRoute = defineRoute({
@@ -73,9 +78,27 @@ export const withdrawSubcontractVariationRoute = defineRoute({
   operationId: 'withdrawSubcontractVariation',
   method: 'post',
   path: `${ONE}/withdraw`,
-  summary: 'The main contractor withdraws a draft (`If-Match`)',
+  summary: 'The main contractor gives a variation up; its assessment ends (`If-Match`)',
   tags,
   responses: { 200: detail, ...writeProblems },
+});
+
+export const submitSubcontractVariationRoute = defineRoute({
+  operationId: 'submitSubcontractVariation',
+  method: 'post',
+  path: `${ONE}/submit`,
+  summary: 'The main contractor sends a draft or a returned variation to assessment (`If-Match`)',
+  tags,
+  responses: { 200: opened, ...writeProblems },
+});
+
+export const recallSubcontractVariationRoute = defineRoute({
+  operationId: 'recallSubcontractVariation',
+  method: 'post',
+  path: `${ONE}/recall`,
+  summary: 'Back to a draft while nobody has decided on it (`If-Match`)',
+  tags,
+  responses: { 200: opened, ...writeProblems },
 });
 
 /** Every route of the record, for the published document. */
@@ -85,4 +108,6 @@ export const SUBCONTRACT_VARIATION_ROUTES = [
   createSubcontractVariationRoute,
   editSubcontractVariationRoute,
   withdrawSubcontractVariationRoute,
+  submitSubcontractVariationRoute,
+  recallSubcontractVariationRoute,
 ] as const;

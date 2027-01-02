@@ -1,4 +1,4 @@
-import type { EditSubcontractVariation } from '@pm/contracts';
+import type { EditSubcontractVariation, SubcontractVariationStatus } from '@pm/contracts';
 import { and, asc, eq, gt, or, sql, type SQL } from 'drizzle-orm';
 import {
   exactInstant,
@@ -20,6 +20,17 @@ export async function findSubcontractVariation(
   { lock = false } = {},
 ): Promise<StoredSubcontractVariation | undefined> {
   const query = tx.select().from(subcontractVariation).where(byId(contractId, id));
+  const [found] = lock ? await query.for('update') : await query;
+  return found;
+}
+
+/** For the engine, which knows a record by its id alone. Row security still applies. */
+export async function findSubcontractVariationById(
+  tx: TenantTransaction,
+  id: string,
+  { lock = false } = {},
+): Promise<StoredSubcontractVariation | undefined> {
+  const query = tx.select().from(subcontractVariation).where(eq(subcontractVariation.id, id));
   const [found] = lock ? await query.for('update') : await query;
   return found;
 }
@@ -56,9 +67,14 @@ export async function insertSubcontractVariation(
   return stored;
 }
 
-/** What a draft may still be given: its words and days, or its withdrawal. */
+/** Its words and days while it may be edited, or where its rounds have taken it. */
 export type SubcontractVariationChange =
-  EditSubcontractVariation | { readonly status: 'withdrawn' };
+  | EditSubcontractVariation
+  | {
+      readonly status?: SubcontractVariationStatus;
+      readonly ref?: string;
+      readonly workflowInstanceId?: string;
+    };
 
 /** `undefined` when row security lets the caller change no such row. */
 export async function updateSubcontractVariation(

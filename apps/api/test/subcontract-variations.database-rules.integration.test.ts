@@ -109,10 +109,26 @@ describe('what a row may say', () => {
     expect(await refused('mainContractor', move)).toBe(DENIED);
   });
 
-  it('refuses_a_status_that_is_not_built', async () => {
+  it('refuses_a_status_that_does_not_exist', async () => {
     const id = await draft();
     const submit = sql`update subcontract_variations set status = 'submitted' where id = ${id}`;
 
     expect(await refused('mainContractor', submit)).toBe(CHECK);
+  });
+
+  it('is_not_sent_without_its_number', async () => {
+    const id = await draft();
+    const send = sql`update subcontract_variations set status = 'under_assessment' where id = ${id}`;
+
+    expect(await refused('mainContractor', send)).toBe(CHECK);
+  });
+
+  it('is_kept_as_it_was_once_approved', async () => {
+    const id = await draft();
+    const approve = sql`update subcontract_variations set status = 'approved', ref = ${`SVAR-${id}`}
+                        where id = ${id} returning id`;
+
+    expect(await rows('mainContractor', approve)).toEqual([{ id }]);
+    expect(await rows('mainContractor', rename(id))).toEqual([]);
   });
 });

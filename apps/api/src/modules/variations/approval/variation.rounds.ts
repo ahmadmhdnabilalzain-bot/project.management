@@ -2,44 +2,15 @@
 import type { VariationDetail } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ContractCaller } from '../../contracts/index.js';
-import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import * as repository from '../variation.repository.js';
 import type { StoredVariation } from '../variation.repository.js';
+import { actorOf, endRound, openRound, openStepOf, type RoundEngine } from './engine-rounds.js';
 import { ensureVariationChain, VARIATION_TEMPLATE_KEY } from './variation.chain.js';
 import { ASSESSOR_ROLES, type VariationReviewers } from './variation.reviewers.js';
 
+export { openStepOf, type RoundEngine };
+
 export const VARIATION_RECORD_TYPE = 'variation';
-
-export type RoundEngine = Pick<
-  WorkflowEngineService,
-  'get' | 'submit' | 'resubmit' | 'recall' | 'systemWithdraw'
->;
-
-const actorOf = ({ principal, participantId }: ContractCaller) => ({
-  userId: principal.userId,
-  organisationId: principal.orgId,
-  participantId,
-});
-
-/** The open step the caller may decide, by the people it opened for. */
-export async function openStepOf(
-  engine: Pick<RoundEngine, 'get'>,
-  tx: TenantTransaction,
-  { principal }: ContractCaller,
-  instanceId: string | null,
-): Promise<VariationDetail['openStep']> {
-  if (instanceId === null) return null;
-  const { state } = await engine.get(tx, instanceId);
-  const step = state.steps.find(
-    (one) =>
-      one.status === 'open' &&
-      one.candidates.some(
-        (candidate) =>
-          candidate.userId === principal.userId && candidate.organisationId === principal.orgId,
-      ),
-  );
-  return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
-}
 
 export class VariationRounds {
   constructor(
@@ -72,7 +43,17 @@ export class VariationRounds {
         ownerRequired: row.ownerApprovalRequired === true,
       },
     };
-    const instanceId = await this.open(tx, row, round);
+    const instanceId = await openRound(
+      this.engine,
+      tx,
+      {
+        record: { type: VARIATION_RECORD_TYPE, id: row.id },
+        templateKey: VARIATION_TEMPLATE_KEY,
+        instanceId: row.workflowInstanceId,
+        ensureChain: () => ensureVariationChain(tx, row.tenantId),
+      },
+      round,
+    );
     return repository.updateVariation(tx, row.id, { workflowInstanceId: instanceId });
   }
 
@@ -81,11 +62,8 @@ export class VariationRounds {
   }
 
   /** The record is given up, so its chain ends with it. */
-  async end(tx: TenantTransaction, row: StoredVariation): Promise<void> {
-    if (row.workflowInstanceId === null) return;
-    const { state } = await this.engine.get(tx, row.workflowInstanceId);
-    if (state.status === 'closed') return;
-    await this.engine.systemWithdraw(tx, { instanceId: state.id, reasonCode: 'cancelled' });
+  end(tx: TenantTransaction, row: StoredVariation): Promise<void> {
+    return endRound(this.engine, tx, row.workflowInstanceId);
   }
 
   openStep(
@@ -94,28 +72,6 @@ export class VariationRounds {
     row: StoredVariation,
   ): Promise<VariationDetail['openStep']> {
     return openStepOf(this.engine, tx, caller, row.workflowInstanceId);
-  }
-
-  private async open(
-    tx: TenantTransaction,
-    row: StoredVariation,
-    round: Pick<Parameters<RoundEngine['submit']>[1], 'actor' | 'factsPublic'>,
-  ): Promise<string> {
-    if (row.workflowInstanceId !== null) {
-      const { state } = await this.engine.get(tx, row.workflowInstanceId);
-      if (state.status === 'awaiting_resubmission') {
-        await this.engine.resubmit(tx, { ...round, instanceId: state.id });
-        return state.id;
-      }
-    }
-    await ensureVariationChain(tx, row.tenantId);
-    const snapshot = await this.engine.submit(tx, {
-      ...round,
-      record: { type: VARIATION_RECORD_TYPE, id: row.id },
-      templateKey: VARIATION_TEMPLATE_KEY,
-      ...(row.workflowInstanceId === null ? {} : { previousInstanceId: row.workflowInstanceId }),
-    });
-    return snapshot.state.id;
   }
 }
 

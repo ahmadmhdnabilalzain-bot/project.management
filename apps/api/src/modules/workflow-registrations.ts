@@ -24,6 +24,10 @@ import {
 } from './variations/deviation/deviation.registration.js';
 import { buildEotWorkflow, eotRegistration } from './variations/eot/eot.registration.js';
 import {
+  buildSubcontractVariationWorkflow,
+  subcontractVariationRegistration,
+} from './variations/subcontract/subcontract.registration.js';
+import {
   buildVariationWorkflow,
   variationRegistration,
 } from './variations/approval/variation.registration.js';
@@ -57,6 +61,7 @@ const registrations = (
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
   eotRegistration(buildEotWorkflow(new AuditWriter(), moneyGuardOf(logger))),
+  subcontractVariationRegistration(buildSubcontractVariationWorkflow(new AuditWriter())),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

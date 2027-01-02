@@ -8,7 +8,10 @@ import {
   type EditSubcontractVariation,
   getSubcontractVariationRoute,
   listSubcontractVariationsRoute,
+  recallSubcontractVariationRoute,
+  submitSubcontractVariationRoute,
   type SubcontractVariation,
+  type SubcontractVariationDetail,
   type SubcontractVariationList,
   subcontractVariationListQuerySchema,
   type SubcontractVariationListQuery,
@@ -75,7 +78,7 @@ export class SubcontractVariationController {
     @Param('projectId', idPipe) projectId: string,
     @Param('contractId', idPipe) contractId: string,
     @Param('subcontractVariationId', idPipe) id: string,
-  ): Promise<SubcontractVariation> {
+  ): Promise<SubcontractVariationDetail> {
     const { caller, scope } = variationRequest(request, projectId);
     const record = await this.database.withScope(scope, (tx) =>
       this.records.get(tx, caller, contractId, id),
@@ -156,9 +159,60 @@ export class SubcontractVariationController {
       ),
     );
   }
+
+  @Route(submitSubcontractVariationRoute)
+  @AuthorisedInService()
+  async submit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('contractId', idPipe) contractId: string,
+    @Param('subcontractVariationId', idPipe) id: string,
+  ): Promise<unknown> {
+    const { caller, scope } = variationRequest(request, projectId);
+    const route = {
+      template: submitSubcontractVariationRoute.path,
+      params: { contractId, subcontractVariationId: id },
+      status: 200,
+      permission: 'variation:submit',
+    } as const;
+    return send(
+      reply,
+      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
+        this.records.submit(tx, caller, contractId, id, parseIfMatch(request.headers['if-match'])),
+      ),
+    );
+  }
+
+  @Route(recallSubcontractVariationRoute)
+  @AuthorisedInService()
+  async recall(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('contractId', idPipe) contractId: string,
+    @Param('subcontractVariationId', idPipe) id: string,
+  ): Promise<unknown> {
+    const { caller, scope } = variationRequest(request, projectId);
+    const route = {
+      template: recallSubcontractVariationRoute.path,
+      params: { contractId, subcontractVariationId: id },
+      status: 200,
+      permission: 'variation:submit',
+    } as const;
+    return send(
+      reply,
+      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
+        this.records.recall(tx, caller, contractId, id, parseIfMatch(request.headers['if-match'])),
+      ),
+    );
+  }
 }
 
-function versioned(reply: FastifyReply, record: SubcontractVariation): SubcontractVariation {
+function versioned<Record extends SubcontractVariation>(
+  reply: FastifyReply,
+  record: Record,
+): Record {
   reply.header('cache-control', NO_STORE);
   reply.header('etag', formatRowVersionEtag(record.rowVersion));
   return record;

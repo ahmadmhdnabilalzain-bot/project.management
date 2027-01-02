@@ -44,6 +44,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [VARIATION_PROBLEM_CODES.deviationBaselineRequired]: 'Baseline Required',
   [VARIATION_PROBLEM_CODES.deviationReviewerMissing]: 'Deviation Reviewer Missing',
   [VARIATION_PROBLEM_CODES.approvalDelegationUnavailable]: 'Approval Delegation Unavailable',
+  [VARIATION_PROBLEM_CODES.subcontractDelayEventRequired]: 'Delay Event Required',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
   [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
   [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',

@@ -32,7 +32,10 @@ import { deviationRegistration } from './deviation/deviation.registration.js';
 import { DeviationAssessmentService } from './deviation/deviation-assessment.service.js';
 import { DeviationWorkflow } from './deviation/deviation.workflow.js';
 import { SubcontractVariationController } from './subcontract/subcontract.controller.js';
+import { subcontractVariationRegistration } from './subcontract/subcontract.registration.js';
+import { SubcontractRounds } from './subcontract/subcontract.rounds.js';
 import { SubcontractVariationService } from './subcontract/subcontract.service.js';
+import { SubcontractVariationWorkflow } from './subcontract/subcontract.workflow.js';
 import { variationRegistration } from './approval/variation.registration.js';
 import { VariationReviewers } from './approval/variation.reviewers.js';
 import { VariationRounds } from './approval/variation.rounds.js';
@@ -242,9 +245,25 @@ import { VariationService } from './variation.service.js';
     },
     {
       provide: SubcontractVariationService,
-      inject: [VariationDecisions, VariationRecords],
-      useFactory: (decisions: VariationDecisions, records: VariationRecords) =>
-        new SubcontractVariationService({ decisions, records }),
+      inject: [VariationDecisions, VariationRecords, NumberingService, WorkflowEngineService],
+      useFactory: (
+        decisions: VariationDecisions,
+        records: VariationRecords,
+        numbering: NumberingService,
+        engine: WorkflowEngineService,
+      ) =>
+        new SubcontractVariationService({
+          decisions,
+          records,
+          numbering,
+          rounds: new SubcontractRounds(engine),
+        }),
+    },
+    {
+      provide: SubcontractVariationWorkflow,
+      inject: [VariationReviewers, VariationRecords],
+      useFactory: (reviewers: VariationReviewers, records: VariationRecords) =>
+        new SubcontractVariationWorkflow(reviewers, records),
     },
     {
       provide: VariationReads,
@@ -262,6 +281,8 @@ import { VariationService } from './variation.service.js';
 export class VariationsModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(SubcontractVariationWorkflow)
+    private readonly subcontractVariations: SubcontractVariationWorkflow,
     @Inject(VariationWorkflow) private readonly variations: VariationWorkflow,
     @Inject(DeviationWorkflow) private readonly deviations: DeviationWorkflow,
     @Inject(EotWorkflow) private readonly claims: EotWorkflow,
@@ -269,6 +290,7 @@ export class VariationsModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.workflows.register(variationRegistration(this.variations));
+    this.workflows.register(subcontractVariationRegistration(this.subcontractVariations));
     this.workflows.register(deviationRegistration(this.deviations));
     this.workflows.register(eotRegistration(this.claims));
   }

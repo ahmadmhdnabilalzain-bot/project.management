@@ -32,7 +32,9 @@ export type VariationAuditAction =
   | 'deviation.cost_refused'
   | 'subcontract_variation.created'
   | 'subcontract_variation.updated'
-  | 'subcontract_variation.withdrawn';
+  | 'subcontract_variation.withdrawn'
+  | 'subcontract_variation.submitted'
+  | 'subcontract_variation.recalled';
 
 const recordTypeOf = (action: VariationAuditAction) => {
   if (action.startsWith('approval_policy')) return 'contract';
@@ -98,6 +100,23 @@ export class VariationRecords {
       recordType: 'deviation',
       recordId: row.id,
       after: { projectId: row.projectId, status: row.status },
+    });
+  }
+
+  /**
+   * The status of a subcontract variation that follows its step. It is announced to nobody: an
+   * event would reach readers who may not know that the record exists.
+   */
+  async subcontractFollowed(
+    tx: TenantTransaction,
+    row: RecordedChange & { readonly contractId: string },
+  ): Promise<void> {
+    await this.audit.record(tx, {
+      actorType: 'system',
+      action: 'subcontract_variation.status_changed',
+      recordType: 'subcontract_variation',
+      recordId: row.id,
+      after: { projectId: row.projectId, contractId: row.contractId, status: row.status },
     });
   }
 

@@ -6,8 +6,16 @@ import { z } from 'zod';
 import { typedLine } from '../typed-line.js';
 import { VARIATION_CAUSES } from './values.js';
 
-/** Submission and the chain are not built: a record is a draft until its contractor withdraws it. */
-export const SUBCONTRACT_VARIATION_STATUSES = ['draft', 'withdrawn'] as const;
+/** One step assesses it, so a submitted record is under assessment at once (design §5.3). */
+export const SUBCONTRACT_VARIATION_STATUSES = [
+  'draft',
+  'under_assessment',
+  'returned',
+  'approved',
+  'rejected',
+  'withdrawn',
+] as const;
+export type SubcontractVariationStatus = (typeof SUBCONTRACT_VARIATION_STATUSES)[number];
 export const SUBCONTRACT_VARIATION_ORIGINS = [
   'subcontractor_request',
   'contractor_instruction',
@@ -52,6 +60,10 @@ export const editSubcontractVariationSchema = z
 export const subcontractVariationSchema = z.strictObject({
   id: z.uuid(),
   contractId: z.uuid(),
+  /** The number, given at the first submission. It is unique within its subcontract only. */
+  ref: z.string().nullable(),
+  /** The subcontract's own reference, shown wherever the number is. */
+  contractReference: z.string(),
   titleEn: z.string().nullable(),
   titleAr: z.string().nullable(),
   description: z.string(),
@@ -62,6 +74,12 @@ export const subcontractVariationSchema = z.strictObject({
   timeEffectDaysClaimed: z.int().nullable(),
   createdAt: z.iso.datetime(),
   rowVersion: z.int(),
+});
+
+/** One record, with the step the reader may decide, if there is one for them. */
+export const subcontractVariationDetailSchema = z.strictObject({
+  ...subcontractVariationSchema.shape,
+  openStep: z.strictObject({ stepId: z.uuid(), rowVersion: z.int() }).nullable(),
 });
 
 export const subcontractVariationListQuerySchema = z.strictObject({
@@ -77,5 +95,6 @@ export const subcontractVariationListSchema = z.strictObject({
 export type CreateSubcontractVariation = z.infer<typeof createSubcontractVariationSchema>;
 export type EditSubcontractVariation = z.infer<typeof editSubcontractVariationSchema>;
 export type SubcontractVariation = z.infer<typeof subcontractVariationSchema>;
+export type SubcontractVariationDetail = z.infer<typeof subcontractVariationDetailSchema>;
 export type SubcontractVariationList = z.infer<typeof subcontractVariationListSchema>;
 export type SubcontractVariationListQuery = z.infer<typeof subcontractVariationListQuerySchema>;

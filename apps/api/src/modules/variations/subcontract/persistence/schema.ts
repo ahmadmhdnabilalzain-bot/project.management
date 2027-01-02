@@ -4,7 +4,11 @@
  * Subcontractors have no login (L-061): the main contractor, the employer of the subcontract,
  * records it. Column grants are in the migration.
  */
-import { SUBCONTRACT_VARIATION_ORIGINS, VARIATION_CAUSES } from '@pm/contracts';
+import {
+  SUBCONTRACT_VARIATION_ORIGINS,
+  SUBCONTRACT_VARIATION_STATUSES,
+  VARIATION_CAUSES,
+} from '@pm/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
@@ -15,6 +19,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -59,6 +64,8 @@ export const subcontractVariation = pgTable(
     cause: text('cause').notNull(),
     status: text('status').notNull().default('draft'),
     timeEffectDaysClaimed: integer('time_effect_days_claimed'),
+    ref: text('ref'),
+    workflowInstanceId: uuid('workflow_instance_id'),
     raisedByOrgId: uuid('raised_by_org_id').notNull(),
     raisedByParticipantId: uuid('raised_by_participant_id').notNull(),
     createdBy: uuid('created_by').notNull(),
@@ -84,7 +91,16 @@ export const subcontractVariation = pgTable(
       inList(table.origin, SUBCONTRACT_VARIATION_ORIGINS),
     ),
     check('subcontract_variations_cause_valid', inList(table.cause, VARIATION_CAUSES)),
-    check('subcontract_variations_status_valid', inList(table.status, ['draft', 'withdrawn'])),
+    check(
+      'subcontract_variations_status_valid',
+      inList(table.status, SUBCONTRACT_VARIATION_STATUSES),
+    ),
+    // A number is given at the first submission, and what was submitted keeps it.
+    check(
+      'subcontract_variations_sent_has_number',
+      sql`${table.status} in ('draft', 'withdrawn') or ${table.ref} is not null`,
+    ),
+    unique('subcontract_variations_ref_uq').on(table.tenantId, table.contractId, table.ref),
     check(
       'subcontract_variations_days_valid',
       sql`${table.timeEffectDaysClaimed} between 0 and 3650`,
@@ -114,12 +130,12 @@ export const subcontractVariation = pgTable(
       to: pmApp,
       withCheck: sql`${ownEmployer(table)} and ${table.status} = 'draft'`,
     }),
-    // A withdrawn record is kept as it was.
+    // A withdrawn record and an approved one are kept as they were.
     pgPolicy('subcontract_variation_update', {
       as: 'restrictive',
       for: 'update',
       to: pmApp,
-      using: sql`${ownEmployer(table)} and ${table.status} = 'draft'`,
+      using: sql`${ownEmployer(table)} and ${table.status} not in ('approved', 'withdrawn')`,
       withCheck: ownEmployer(table),
     }),
   ],
