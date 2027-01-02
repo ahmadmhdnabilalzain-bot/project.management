@@ -122,6 +122,20 @@ describe('inductions', () => {
     );
   });
 
+  it('drops a corrected pass, also when the correction is no pass or fail', async () => {
+    const session = await planInduction(officer);
+    await record(officer, session.id, second, 'passed');
+    await deliver();
+    expect(await inducted(second)).toBe(true);
+
+    const [entry] = await listed<Row>(officer, `${path(session.id)}/results`);
+    const body = { result: 'attended', reason: 'Did not sit the test.' };
+    await post(officer, `${path(session.id)}/results/${entry?.id ?? ''}/corrections`, body);
+    await deliver();
+
+    expect(await inducted(second)).toBe(false);
+  });
+
   it('counts an induction no longer once it has run out', async () => {
     expect(await inducted(first, '2027-01-05T08:00:00Z')).toBe(true);
     expect(await inducted(first, '2027-01-06T08:00:00Z')).toBe(false);
@@ -150,8 +164,17 @@ describe('inductions', () => {
       validForDays: 30,
       presenterUserId: foreman.userId,
     });
-    const own = await record(foreman, presented.json<{ id: string }>().id, first, 'attended');
+    const { id } = presented.json<{ id: string }>();
+    const own = await record(foreman, id, first, 'attended');
     expect(own.statusCode, own.body).toBe(OK);
+
+    // Correcting is not recording: not even in the presenter's own session.
+    const [entry] = await listed<Row>(officer, `${path(id)}/results`);
+    const correction = await post(foreman, `${path(id)}/results/${entry?.id ?? ''}/corrections`, {
+      result: 'passed',
+      reason: 'Because',
+    });
+    expect(correction.statusCode, correction.body).toBe(FORBIDDEN);
   });
 });
 

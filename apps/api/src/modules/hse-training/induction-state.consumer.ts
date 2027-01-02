@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { inductionStatusChangedV1 } from '@pm/contracts';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -125,13 +126,15 @@ export async function refreshState(
 
 /**
  * What the holder's latest pass or fail says: a later fail ends an earlier pass. "Latest" is by the
- * day of the session, then by when the session was planned, then by entry: so a correction counts
- * in place of its entry and never over a later session.
+ * day of the session, then by when the session was planned, then by entry. A corrected entry no
+ * longer counts, whatever replaced it, and a correction never outweighs a later session.
  */
 async function latestValidUntil(
   tx: TenantTransaction,
   { projectId, holderOrgId, workerId }: Pick<Input, 'projectId' | 'holderOrgId' | 'workerId'>,
 ): Promise<string | null> {
+  // Left out before passes and fails are picked: a pass corrected to "attended" must not stay.
+  const correction = alias(inductionResults, 'correction');
   const [latest] = await tx
     .select({ validUntil: inductionResults.validUntil })
     .from(inductionResults)
@@ -142,12 +145,17 @@ async function latestValidUntil(
         eq(inductionResults.workerId, workerId),
         eq(inductionResults.ownerOrgId, holderOrgId),
         inArray(inductionResults.result, ['passed', 'failed']),
+        notExists(
+          tx
+            .select({ id: correction.id })
+            .from(correction)
+            .where(eq(correction.correctsId, inductionResults.id)),
+        ),
       ),
     )
     .orderBy(
       desc(inductionSessions.heldOn),
       desc(inductionSessions.createdAt),
-      // Within a session a correction is newer than what it corrects.
       desc(inductionResults.recordedAt),
       desc(inductionResults.id),
     )

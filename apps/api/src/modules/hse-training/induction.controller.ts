@@ -103,8 +103,9 @@ export class InductionController {
     );
   }
 
+  // Changing what was recorded, after closing too, is the safety staff's act, not the presenter's.
   @Route(correctResultRoute)
-  @RequirePermission('tbt:record_attendance', inductionResource)
+  @RequirePermission('tbt:edit', inductionResource)
   correct(
     @CurrentPrincipal() principal: RequestPrincipal,
     @Req() request: FastifyRequest,
