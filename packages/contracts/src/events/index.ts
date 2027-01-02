@@ -1,5 +1,7 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { authorityVisitNoticeDueV1 } from './authority/inspection-visit-notice-due.v1.js';
+import { authorityInspectionTakenOverV1 } from './authority/inspection-taken-over.v1.js';
+import { authorityPenaltyRecordedV1 } from './authority/penalty-recorded.v1.js';
 import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
@@ -92,6 +94,8 @@ export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { authorityVisitNoticeDueV1 } from './authority/inspection-visit-notice-due.v1.js';
+export { authorityInspectionTakenOverV1 } from './authority/inspection-taken-over.v1.js';
+export { authorityPenaltyRecordedV1 } from './authority/penalty-recorded.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
@@ -132,6 +136,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressAlertRunRecordedV1,
   authorityRequirementRemovedFromGateV1,
   authorityVisitNoticeDueV1,
+  authorityPenaltyRecordedV1,
+  authorityInspectionTakenOverV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,

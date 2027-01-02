@@ -10,6 +10,7 @@ import { submittalConsumers } from '../../modules/document-control/submittals/su
 import { exportDatasets } from '../../modules/export-datasets.js';
 import { exportConsumers } from '../../modules/exports/register-consumers.js';
 import { progressConsumers } from '../../modules/progress/progress.consumers.js';
+import { authorityConsumers } from '../../modules/authority-approvals/register-consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
@@ -53,6 +54,7 @@ export function registeredConsumers(
     ...pinConsumers(logger, switches, documents, compositor),
     ...submittalConsumers(logger, switches, database),
     ...paymentClaimConsumers(switches, database),
+    ...authorityConsumers(switches, database),
     ...progressConsumers(switches),
   ];
 }

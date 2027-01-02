@@ -70,7 +70,14 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['authority_inspection', 'noc'],
-    recordTypes: ['authority_inspection', 'authority_inspection_action', 'authority_requirement'],
+    recordTypes: [
+      'authority_inspection',
+      'authority_inspection_action',
+      'authority_penalty',
+      'authority_penalty_amount',
+      'authority_penalty_notice',
+      'authority_requirement',
+    ],
   },
   chat: {
     kind: 'switchable',

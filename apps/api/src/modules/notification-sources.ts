@@ -11,6 +11,7 @@ import {
   describeAuthorityVisits,
 } from './authority-approvals/inspections/inspection.describe.js';
 import { authorityVisitNotifications } from './authority-approvals/inspections/visit.notifications.js';
+import { authorityPenaltyNotification } from './authority-approvals/penalties/penalty.notifications.js';
 import { authorityRemovedFromGateNotification } from './authority-approvals/register/authority.notifications.js';
 import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
@@ -79,6 +80,7 @@ export function notificationSources(
       workflowRecordWithdrawn,
       authorityRemovedFromGateNotification(logger),
       ...authorityVisitNotifications(logger),
+      authorityPenaltyNotification(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),

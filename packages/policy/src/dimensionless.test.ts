@@ -44,12 +44,17 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
-    // One register for the whole project: filing, answering, waiving and accepting.
+    // One register for the whole project: filing, answering, waiving, accepting and the visits.
     authority_requirement: [
       'noc:create',
       'noc:edit',
       'noc:approve',
       'noc:accept',
+      'authority_inspection:create',
+      'authority_inspection:edit',
+      'authority_inspection:record_result',
+      'authority_inspection:action_done',
+      'authority_inspection:close_action',
       'attachment:add',
     ],
     // The form's choices only; nothing is written through it.

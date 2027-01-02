@@ -127,6 +127,10 @@ export {
   authorityVisitNotices,
 } from '../../../modules/authority-approvals/inspections/inspections.schema.js';
 export {
+  authorityPenalties,
+  authorityPenaltyAmounts,
+} from '../../../modules/authority-approvals/penalties/penalties.schema.js';
+export {
   notificationPreferences,
   notifications,
   notificationUserSettings,

@@ -1,6 +1,8 @@
 import {
   authorityRequirementRemovedFromGateV1,
   authorityVisitNoticeDueV1,
+  authorityPenaltyRecordedV1,
+  authorityInspectionTakenOverV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
@@ -43,6 +45,7 @@ describe('registeredConsumers', () => {
       workflowClosedV1.type,
       authorityRequirementRemovedFromGateV1.type,
       authorityVisitNoticeDueV1.type,
+      authorityPenaltyRecordedV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
       meetingSeriesInvitedV1.type,
@@ -72,6 +75,22 @@ describe('registeredConsumers', () => {
     expect(names('quality', 'document-control', 'tendering')).not.toContain(
       'documents.canonical-copy',
     );
+  });
+
+  it('passes fine amounts to a company that joins or takes over, unless the module is off', () => {
+    const passer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'authority-approvals.amount-readers-on-activation');
+
+    expect(passer()?.subscribes).toEqual([
+      participantActivatedV1.type,
+      authorityInspectionTakenOverV1.type,
+    ]);
+    expect(passer('authority-approvals')).toBeUndefined();
   });
 
   it('issues drawings to a company that joins, unless document control is off', () => {
