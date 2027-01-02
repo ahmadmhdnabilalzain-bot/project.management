@@ -87,6 +87,17 @@ export class AuthorityPenaltyRepository {
     return row ?? null;
   }
 
+  /** The project's host, who receives the records a company leaves behind. */
+  async projectHost(tx: TenantTransaction, projectId: string): Promise<string | null> {
+    const t = participants;
+    const [row] = await tx
+      .select({ organisationId: t.organisationId })
+      .from(t)
+      .where(and(eq(t.projectId, projectId), eq(t.isHost, true), isNull(t.deletedAt)))
+      .limit(1);
+    return row?.organisationId ?? null;
+  }
+
   /** Which of these penalties have an amount the caller's company is shown. */
   async amountsSeen(
     tx: TenantTransaction,

@@ -821,3 +821,112 @@ describe('what guards a penalty', () => {
     expect(await holds(bystander)).toBe(0);
   });
 });
+
+describe('an amount typed by a company that is then removed', () => {
+  /** The host mark is set when a participation is made and never moved, so with triggers off. */
+  async function makeHost(person: Person, isHost: boolean): Promise<void> {
+    await run(
+      `do $$ begin
+         set local session_replication_role = replica;
+         update participants set is_host = ${isHost} where id = '${person.participantId}';
+       end $$`,
+    );
+  }
+
+  const holdersOf = async (penaltyId: string) =>
+    (
+      await run(
+        `select g.org_id, g.grant_role from record_party_grant g
+           join authority_penalty_amounts a on a.id = g.record_id
+          where a.penalty_id = $1`,
+        [penaltyId],
+      )
+    ).rows as { org_id: string; grant_role: string }[];
+
+  /** A fine on a visit of a contractor that typed its amount and is the only one to hold it. */
+  async function typedByOneThatLeaves() {
+    const leaving = await company('main_contractor', 'permits_liaison');
+    const visitId = await decidedVisit(leaving);
+    const notice = await noticeFor(visitId, 'clean', leaving);
+    const penalty = await penaltyOf(create(leaving, visitId, input(notice)));
+    await ok(record(leaving, penalty.id));
+    return { leaving, visitId, penaltyId: penalty.id };
+  }
+
+  /** The host hands the records over and removes the company, through the route of the platform. */
+  const removeWith = (director: Person, leaving: Person, receiver: Person) =>
+    send(director, 'POST', `/participants/${leaving.participantId}/removal`, {
+      reason: 'Left the project.',
+      handOverTo: receiver.organisationId,
+    });
+
+  it('moves to a developer host, who reads it, and on to the next contractor', async () => {
+    await makeHost(client, true);
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
+    await seatAs(director, 'project_director');
+    const { leaving, visitId, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, client);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(await holdersOf(penaltyId)).toContainEqual({
+      org_id: client.organisationId,
+      grant_role: 'originator',
+    });
+    expect(await status(amountOf(client, penaltyId))).toBe(200);
+    expect(await status(amountOf(consultant, penaltyId))).toBe(404);
+
+    await ok(
+      send(client, 'POST', `/authority-inspections/${visitId}/take-over`, {
+        orgId: rival.organisationId,
+      }),
+    );
+    const { rows } = await run(
+      `select payload from outbox_event
+        where event_type = 'authority_inspection.taken_over.v1' and aggregate_id = $1`,
+      [visitId],
+    );
+    await deliver({
+      eventType: authorityInspectionTakenOverV1.type,
+      aggregateType: 'authority_inspection',
+      aggregateId: visitId,
+      payload: (rows[0] as { payload: Record<string, unknown> }).payload,
+    });
+    expect(await status(amountOf(rival, penaltyId))).toBe(200);
+    await makeHost(client, false);
+  });
+
+  it('stays unmoved under a consultant host, and the company is still removed', async () => {
+    await makeHost(consultant, true);
+    const director = await seatsOn(run, TENANT).colleague(
+      PROJECT,
+      consultant,
+      'lead_consultant_design_manager',
+    );
+    await seatAs(director, 'lead_consultant_design_manager');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, consultant);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const holders = (await holdersOf(penaltyId)).map((holder) => holder.org_id);
+    expect(holders).not.toContain(consultant.organisationId);
+    expect(holders).not.toContain(leaving.organisationId);
+    expect(holders).toContain(client.organisationId);
+    await makeHost(consultant, false);
+  });
+
+  it('is not given to a contractor that is not the host', async () => {
+    await makeHost(client, true);
+    const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
+    await seatAs(director, 'project_director');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const removed = await removeWith(director, leaving, rival);
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect((await holdersOf(penaltyId)).map((holder) => holder.org_id)).not.toContain(
+      rival.organisationId,
+    );
+    expect(await status(amountOf(rival, penaltyId))).toBe(404);
+    expect(await status(amountOf(client, penaltyId))).toBe(200);
+    await makeHost(client, false);
+  });
+});
