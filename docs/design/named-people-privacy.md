@@ -158,8 +158,11 @@ D record-only and held by one main contractor, _other employers_ would show thei
 
 ## 6. What this slice enforces now
 
-M10-2a created `attendance_event` and the grant guard of section 3. The presence counts are
-still to come (the third slice of M10-2a).
+M10-2a created `attendance_event` and the grant guard of section 3. M10-3a added the presence
+counts: `attendance_presence_counts()` applies the rule of section 5 in the database, as of the
+last quarter hour. For presence, "one holding organisation" means one that holds people in the
+line, present or not: a second holder with nobody present would otherwise tell the first that it
+has nobody.
 
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
 tables of §1 marked "no" do not exist yet. M11-4b added the deployed counts and their route (section 4).

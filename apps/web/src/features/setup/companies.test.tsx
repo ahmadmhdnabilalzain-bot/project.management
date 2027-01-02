@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refusal, TEST_ORGANISATION_ID, testUser } from '../../test/fake-api';
@@ -203,5 +203,44 @@ describe('one company', () => {
     await open(guestPage, fakeSetup({ members: [member()], invitations: [invitation()] }));
     await screen.findByText('Sara Nasser');
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('a set-up page the server refuses', () => {
+  it.each([
+    ['the register', '/set-up/companies'],
+    ['a company', guestPage],
+  ])('is_not_found_on_%s', async (_page, path) => {
+    await open(path, fakeSetup({ readRefusal: refusal(404, 'NOT_FOUND', 'listCompanies') }));
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers_to_try_again_on_any_other_failure', async () => {
+    const failure = refusal(409, 'CONFLICT', 'listCompanies');
+    await open('/set-up/companies', fakeSetup({ readRefusal: failure }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('the tab of a refused page', () => {
+  it.each([
+    ['the register', '/set-up/companies'],
+    ['a company', guestPage],
+  ])('stays_not_found_on_%s_after_the_language_changes', async (_page, path) => {
+    await renderApp({
+      path,
+      user: HOST_ADMINISTRATOR,
+      apiClient: fakeSetup({ readRefusal: refusal(404, 'NOT_FOUND', 'listCompanies') }).client,
+    });
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Switch language to العربية' }));
+
+    await waitFor(() => {
+      expect(document.title).toContain('الصفحة غير موجودة');
+    });
   });
 });
