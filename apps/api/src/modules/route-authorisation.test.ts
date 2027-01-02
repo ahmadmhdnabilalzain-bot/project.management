@@ -79,6 +79,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ExportService.own: the job of the person who asked, 404 for anyone else.',
   'ExportController.download':
     "ExportService.download: the person's own job, then the list's right again, then an audit line.",
+  'AuthorityController.saveProfile':
+    'AuthorityProfileService.save: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.refresh':
+    'AuthorityProfileService.refresh: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.patch':
+    "AuthorityRegisterService.patch: the host's administrator sets the obtainer; the host or the obtaining company (noc:edit) answers applicability; 403 without noc:view.",
+  'AuthorityController.requestWaiver':
+    "AuthorityWaiverService.request: the host's administrator or the obtaining company (noc:edit); 403 without noc:view.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -86,6 +94,67 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and the party type that runs the kind.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'VariationController.list':
+    'VariationReads.list: variation:view; row security hides the drafts of other companies.',
+  'DeviationController.list': 'DeviationService.list: deviation:view; the register holds no money.',
+  'DeviationController.get': 'DeviationService.get: deviation:view.',
+  'DeviationController.create':
+    'DeviationService.create: deviation:create, and the kinds the company may raise.',
+  'DeviationController.edit':
+    'DeviationService.edit: deviation:edit, and the company that raised it.',
+  'DeviationController.withdraw':
+    'DeviationService.withdraw: deviation:edit, and the company that raised it.',
+  'DeviationController.supersede':
+    'DeviationService.supersede: deviation:review; the database asks for a reviewer on the contract.',
+  'DeviationController.startAssessment':
+    'DeviationService.lock: deviation:review, and a consultant of the main contract.',
+  'DeviationCostController.read':
+    'DeviationCostService.read: the money side of the contract, deviation:view.',
+  'DeviationCostController.put':
+    'DeviationCostService.put: the money side, deviation:edit and the contractor.',
+  'VariationController.get': 'VariationService.get: variation:view; 404 for a hidden draft.',
+  'VariationController.create':
+    'VariationService.create: variation:create, and the contractor of that main contract.',
+  'VariationController.edit':
+    'VariationService.edit: variation:edit, and the company that raised it.',
+  'VariationController.serveEarlyWarning':
+    'VariationService.serveEarlyWarning: variation:edit, and the company that raised it.',
+  'VariationController.submit':
+    'VariationService.submit: variation:submit, and the company that raised it.',
+  'VariationController.recall':
+    'VariationService.recall: variation:submit, and the company that raised it.',
+  'VariationController.withdraw':
+    'VariationService.withdraw: variation:edit, and the company that raised it.',
+  'VariationMoneyController.price':
+    'VariationMoneyService.mayOpenPrice: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.setPrice':
+    'VariationMoneyService.setPrice: the money side, variation:edit and the raising contractor.',
+  'VariationMoneyController.costEntries':
+    'VariationMoneyService.mayOpenPrice: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.policy':
+    'VariationMoneyService.mayOpenPolicy: the money side of the contract with contract:view_value.',
+  'VariationMoneyController.setPolicy':
+    'VariationMoneyService.setPolicy: the money side, the employer and contract:edit.',
+  'InvitationController.list':
+    'TenderService.requireReadable: 404 unless on the tender, then tender_invitation:view.',
+  'InvitationController.invite':
+    'InvitationService.assertMayInvite: 404 unless on the tender, then tender_invitation:create.',
+  'InvitationController.remove':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_invitation:edit.',
+  'IssueController.issue':
+    'IssueService.issue: 404 unless on the tender, then tender_package:issue.',
+  'PackageController.items':
+    'PackageService.documents: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.criteria':
+    'PackageService.criteria: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceCriteria':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
+  'PackageController.boqItems':
+    'PackageService.boqItems: 404 unless on the tender, then tender_package:view.',
+  'PackageController.replaceBoqItems':
+    'TenderService.requireEditable: 404 unless on the tender, then tender_package:edit.',
   'CloseoutItemController.list':
     'CloseoutItemService.list: closeout:view; the package is read by every company.',
   'CloseoutItemController.create':
@@ -411,6 +480,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // A note is written on a drawing: the same stages as the drawing.
+  'DrawingNotesController.remove',
+  'DrawingNotesController.save',
+  'DrawingNotesController.share',
+  'DrawingNotesController.start',
   // As the work package choices: a read under `submittal:create`.
   // Work inspections are site records: raising, answering, sending, booking and cancelling.
   'InspectionController.accept',
@@ -422,6 +496,19 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  // Non-conformance reports are site records, as inspections are.
+  'NcrController.acknowledge',
+  'NcrController.close',
+  'NcrController.create',
+  'NcrController.edit',
+  'NcrController.effectiveness',
+  'NcrController.issue',
+  'NcrController.rectified',
+  'NcrController.reinspection',
+  'NcrController.respond',
+  'NcrController.withdraw',
+  'NcrCostController.decide',
+  'NcrCostController.decideWithoutContract',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
@@ -449,6 +536,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.confirmContact',
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
+  'SubmittalController.confirmDrawing',
   'SubmittalController.create',
   'SubmittalController.recall',
   'SubmittalController.removeFile',

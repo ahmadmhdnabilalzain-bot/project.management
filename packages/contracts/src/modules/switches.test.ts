@@ -24,12 +24,29 @@ const fixture: Record<string, ProductModule> = {
 };
 
 describe('module switches', () => {
-  it('has everything on when the list is empty', () => {
+  it('has everything on when the list is empty, but the modules that are off by default', () => {
     const switches = createModuleSwitches(source());
-    expect(switches.disabled).toEqual([]);
+    expect(switches.disabled).toEqual(['regulations']);
     for (const id of Object.keys(PRODUCT_MODULES)) {
-      expect(switches.isEnabled(id as keyof typeof PRODUCT_MODULES)).toBe(true);
+      expect(switches.isEnabled(id as keyof typeof PRODUCT_MODULES)).toBe(id !== 'regulations');
     }
+    expect(switches.isResourceEnabled('code_basis')).toBe(false);
+  });
+
+  it('switches on a module that is off by default only when the installation names it', () => {
+    const on = createModuleSwitches({ ...source(), enabledModules: () => ['regulations'] });
+    expect(on.disabled).toEqual([]);
+    expect(on.isResourceEnabled('code_basis')).toBe(true);
+  });
+
+  it.each([
+    [['nope'], [], /"nope" is not a module that is off by default/],
+    [['quality'], [], /"quality" is not a module that is off by default/],
+    [['regulations', 'regulations'], [], /listed more than once/],
+    [['regulations'], ['regulations'], /both switched on and switched off/],
+  ])('refuses to switch on %s', (enabled, disabled, message) => {
+    const named = { ...source(...disabled), enabledModules: () => enabled };
+    expect(() => createModuleSwitches(named)).toThrow(message);
   });
 
   it('switches a module, its resources and its record types off', () => {
@@ -65,11 +82,12 @@ describe('module switches', () => {
     );
   });
 
-  it('refuses document control alone because quality needs it', () => {
+  it('refuses document control alone because quality and tendering need it', () => {
     expect(findSwitchProblems(['document-control'])).toEqual([
       expect.stringContaining('"quality" requires "document-control"'),
+      expect.stringContaining('"tendering" requires "document-control"'),
     ]);
-    expect(findSwitchProblems(['document-control', 'quality'])).toEqual([]);
+    expect(findSwitchProblems(['document-control', 'quality', 'tendering'])).toEqual([]);
   });
 
   it('keeps forms on while quality is on, for its checklists', () => {
@@ -85,6 +103,7 @@ describe('module switches', () => {
       'attachments',
       'auth-session',
       'contracts',
+      'dashboards',
       'exports',
       'health',
       'module-switches',
@@ -121,10 +140,13 @@ describe('module switches', () => {
     expect(findSwitchProblems(parseModuleList(value))).toEqual([expect.stringMatching(message)]);
   });
 
-  it('records that tendering cannot run without the contracts register', () => {
+  it('records that tendering cannot run without the contracts register and the drawings', () => {
     const { tendering } = PRODUCT_MODULES;
 
-    expect(tendering.requires.map(({ module }) => module)).toEqual(['contracts']);
+    expect(tendering.requires.map(({ module }) => module)).toEqual([
+      'contracts',
+      'document-control',
+    ]);
   });
 
   it('names only known modules in requirements', () => {
