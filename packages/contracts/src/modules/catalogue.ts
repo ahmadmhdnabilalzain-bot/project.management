@@ -107,6 +107,7 @@ export const PRODUCT_MODULES = {
       'rfi',
       'requirement_draft',
       'requirement_system',
+      'required_submittal',
       'rfi_answer',
       'site_memo',
       'subcontractor_contact',

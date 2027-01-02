@@ -142,4 +142,14 @@ describe('reading what a specification book asks to be submitted', () => {
 
     expect(performance.now() - started).toBeLessThan(5_000);
   });
+
+  // Each article ends where the next one starts, or the work grows with their square.
+  it('reads many articles that nothing else closes, each once', () => {
+    const repeated = page(1, 'SECTION 09 30 13 ' + '1.1 A SUBMITTALS '.repeat(100_000));
+    const started = performance.now();
+
+    readBook([repeated]);
+
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
 });

@@ -103,6 +103,8 @@ import { BaselineController } from './baselines/baseline.controller.js';
 import { BaselineService } from './baselines/baseline.service.js';
 import { RequirementController } from './requirements/requirement.controller.js';
 import { RequirementService } from './requirements/requirement.service.js';
+import { RequiredSubmittalController } from './required-submittals/required-submittal.controller.js';
+import { RequiredSubmittalService } from './required-submittals/required-submittal.service.js';
 import { RoutingRuleController } from './submittals/routing/routing-rule.controller.js';
 import { RoutingRuleService } from './submittals/routing/routing-rule.service.js';
 import { SHEET_READER } from './submittals/precheck/sheet-text.js';
@@ -153,6 +155,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     BaselineController,
     RoutingRuleController,
     RequirementController,
+    RequiredSubmittalController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -616,6 +619,12 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       inject: [Database, AuditWriter, Outbox],
       useFactory: (database: Database, audit: AuditWriter, outbox: Outbox) =>
         new RequirementService({ database, audit, outbox }),
+    },
+    {
+      provide: RequiredSubmittalService,
+      inject: [Database, AuditWriter, SubmittalRepository],
+      useFactory: (database: Database, audit: AuditWriter, submittals: SubmittalRepository) =>
+        new RequiredSubmittalService({ database, audit, submittals }),
     },
     {
       provide: BaselineService,

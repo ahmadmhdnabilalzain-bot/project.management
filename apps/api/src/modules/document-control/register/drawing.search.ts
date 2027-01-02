@@ -7,41 +7,11 @@ import {
   storedWords,
   SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
-import {
-  fileText,
-  fileTextWords,
-  type ReadableFiles,
-} from '../../../platform/documents/jobs/file-text.js';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { currentFilesOf, shownFilesOf } from './current-file.js';
+import { fileText, fileTextWords } from '../../../platform/documents/jobs/file-text.js';
 import * as repository from './drawing.repository.js';
+import { shownDrawingFiles } from './shown-files.js';
 import { registerContext } from './drawing.resource.js';
 import { DRAWING_REVISION_RECORD_TYPE, drawingRevisions, drawings } from './drawings.schema.js';
-
-/** Of each revision, only the file the drawing's page shows. */
-async function shownFiles(
-  tx: TenantTransaction,
-  revisions: readonly {
-    readonly id: string;
-    readonly revisionId: string;
-    readonly container: string;
-    readonly attachmentId: string | null;
-  }[],
-): Promise<ReadableFiles[]> {
-  const current = await currentFilesOf(
-    tx,
-    revisions.map(({ revisionId, container, attachmentId }) => ({
-      id: revisionId,
-      container,
-      attachmentId,
-    })),
-  );
-  const shownAs = await shownFilesOf(tx, [...current.values()]);
-  return revisions.flatMap(({ id, revisionId }) => {
-    const file = current.get(revisionId);
-    return file ? [{ recordId: revisionId, parentId: id, fileId: shownAs(file).id }] : [];
-  });
-}
 
 /**
  * Drawings in search, decided as on the register and the drawing's page: the register permission,
@@ -99,7 +69,7 @@ export function drawingSearchSource(): SearchSource {
           const pages = await fileText(
             tx,
             DRAWING_REVISION_RECORD_TYPE,
-            await shownFiles(tx, revisions),
+            await shownDrawingFiles(tx, revisions),
             match,
           );
           const sheets = Map.groupBy(revisions, (revision) => revision.id);

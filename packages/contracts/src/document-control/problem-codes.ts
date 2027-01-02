@@ -38,6 +38,7 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   specSectionDuplicate: 'SPEC_SECTION_DUPLICATE',
   requirementIncomplete: 'REQUIREMENT_INCOMPLETE',
   requirementSystemTaken: 'REQUIREMENT_SYSTEM_TAKEN',
+  requiredSubmittalAccepted: 'REQUIRED_SUBMITTAL_ACCEPTED',
   /** Nothing is sent to a subcontractor before the consultant's answer has come back. */
   answerNotReturned: 'ANSWER_NOT_RETURNED',
   answerSuperseded: 'ANSWER_SUPERSEDED',
@@ -85,6 +86,7 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SPEC_SECTION_DUPLICATE: 422,
   REQUIREMENT_INCOMPLETE: 422,
   REQUIREMENT_SYSTEM_TAKEN: 422,
+  REQUIRED_SUBMITTAL_ACCEPTED: 422,
   SUBMITTAL_COPY_REFUSED: 422,
   ANSWER_NOT_RETURNED: 422,
   ANSWER_SUPERSEDED: 422,

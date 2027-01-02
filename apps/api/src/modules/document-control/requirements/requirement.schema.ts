@@ -54,7 +54,7 @@ export const REQUIREMENT_AUTHOR_TYPES = [
 
 const restrictive = { as: 'restrictive', to: 'pm_app' } as const;
 
-const writesForAConsultant = sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.party_type in (${sql.raw(REQUIREMENT_AUTHOR_TYPES.map((type) => `'${type}'`).join(', '))}) and p.status <> 'removed' and p.deleted_at is null)`;
+export const writesForAConsultant = sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.party_type in (${sql.raw(REQUIREMENT_AUTHOR_TYPES.map((type) => `'${type}'`).join(', '))}) and p.status <> 'removed' and p.deleted_at is null)`;
 
 type Scoped = Record<'tenantId' | 'projectId', AnyPgColumn>;
 

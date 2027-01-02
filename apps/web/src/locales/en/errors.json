@@ -217,6 +217,7 @@
     "SPEC_SECTION_UNKNOWN": "This section is not in the project's specification index. Add it to the index, or choose another section.",
     "SPEC_SECTION_DUPLICATE": "The index already has a section with this number.",
     "REQUIREMENT_INCOMPLETE": "These requirements are not complete enough to issue.",
+    "REQUIRED_SUBMITTAL_ACCEPTED": "This line is already on the list of what must be submitted.",
     "REQUIREMENT_SYSTEM_TAKEN": "Another company has issued the requirements of this system.",
     "SUBMITTAL_COPY_REFUSED": "A file cannot be prepared for review. Replace it with another copy.",
     "LAST_ADMINISTRATOR": "This is the last administrator of the company who can sign in. Another one has to sign in first.",

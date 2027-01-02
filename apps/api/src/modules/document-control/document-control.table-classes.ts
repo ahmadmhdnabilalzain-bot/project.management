@@ -29,6 +29,7 @@ export const tableClasses: AreaTableClasses = {
   requirement_drafts: 'PRV',
   requirement_makers: 'WSH',
   requirement_revisions: 'WSH',
+  required_submittals: 'WSH',
   requirement_systems: 'WSH',
   submittal_files: 'GRT',
   submittal_point_answers: 'GRT',

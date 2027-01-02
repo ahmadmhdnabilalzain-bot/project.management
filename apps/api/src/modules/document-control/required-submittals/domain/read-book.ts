@@ -120,13 +120,19 @@ export function readBook(pages: readonly BookPage[]): BookReading {
   const found = new Map<string, BookLine>();
   let section = 0;
   let end = 0;
-  for (const article of text.matchAll(ARTICLE)) {
+  const articles = [...text.matchAll(ARTICLE)];
+  for (const [position, article] of articles.entries()) {
     while ((sections[section]?.index ?? Infinity) < article.index) section += 1;
     const sectionNo = sections[section - 1]?.[1];
     if (sectionNo === undefined) continue;
     const from = article.index + article[0].length;
     while ((ends[end] ?? Infinity) < from) end += 1;
-    const to = Math.min(ends[end] ?? text.length, sections[section]?.index ?? text.length);
+    // No article reaches into the next, so no word of the book is read twice.
+    const to = Math.min(
+      ends[end] ?? text.length,
+      sections[section]?.index ?? text.length,
+      articles[position + 1]?.index ?? text.length,
+    );
     const body = text.slice(from, to);
     for (const item of itemsOf(body)) {
       const words = body.slice(item.from, item.to).trim();

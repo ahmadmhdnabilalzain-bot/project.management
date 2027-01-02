@@ -15,4 +15,5 @@ export * from './precheck-api.js';
 export * from './routing-rules.js';
 export * from './baseline-sets.js';
 export * from './requirements.js';
+export * from './required-submittals.js';
 export * from './required-submittal-kinds.js';
