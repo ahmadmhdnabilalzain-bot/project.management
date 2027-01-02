@@ -101,7 +101,9 @@ export function useLatestDrawings(scope: ProjectScope, projectId: string, enable
 
 /** The latest drawings of which the reader holds at least one revision. */
 export function useOpenableDrawings(scope: ProjectScope, projectId: string, enabled: boolean) {
-  const query = { limit: '4', 'filter[container]': DRAWING_CONTAINERS.join(',') };
+  // Not the archived: the server gives no file for a withdrawn revision.
+  const containers = DRAWING_CONTAINERS.filter((container) => container !== 'archived');
+  const query = { limit: '4', 'filter[container]': containers.join(',') };
   return useDrawingPage(scope, projectId, 'openable', query, enabled);
 }
 

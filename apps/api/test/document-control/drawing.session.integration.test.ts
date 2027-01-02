@@ -230,7 +230,7 @@ describe('the drawings a reader can open', () => {
         .data.map((row) => row.id)
         .filter((id) => own.includes(id))
         .sort();
-    const openable = '&filter%5Bcontainer%5D=wip,shared,published,archived';
+    const openable = '&filter%5Bcontainer%5D=wip,shared,published';
 
     for (const [who, theirs] of [
       [contractor, own],
@@ -241,5 +241,40 @@ describe('the drawings a reader can open', () => {
       expect(await listed(who, '')).toEqual([...own].sort());
       expect(await listed(who, openable)).toEqual([...theirs].sort());
     }
+  });
+});
+
+describe('a withdrawn drawing', () => {
+  it('has no file to give, so the list of openable drawings leaves it out', async () => {
+    const author = await documentController();
+    const reviewer = await documentController(
+      { partyType: 'lead_consultant', role: 'consultant_document_controller' },
+      'consultant_document_controller',
+    );
+    const withdrawn = await drawingWithFile(author);
+    const shared = await post(
+      author,
+      `${withdrawn.at}/share`,
+      { recipientOrgIds: [reviewer.person.organisationId] },
+      { 'if-match': '"1"' },
+    );
+    expect(shared.statusCode, shared.body).toBe(200);
+    await publish(author, withdrawn.drawingId, withdrawn.revisionId);
+    const done = await post(
+      author,
+      `${withdrawn.at}/withdraw`,
+      { reason: 'Superseded on site' },
+      { 'if-match': '"3"' },
+    );
+    expect(done.statusCode, done.body).toBe(200);
+    const listed = async (query: string) =>
+      (await author.browser.request('GET', `${base}?limit=200${query}`))
+        .json<{ data: { id: string }[] }>()
+        .data.filter((row) => row.id === withdrawn.drawingId).length;
+
+    expect(await listed('')).toBe(1);
+    expect(await listed('&filter%5Bcontainer%5D=wip,shared,published')).toBe(0);
+    const file = await author.browser.request('GET', `${withdrawn.at}/file`);
+    expect(file.statusCode, file.body).toBe(404);
   });
 });

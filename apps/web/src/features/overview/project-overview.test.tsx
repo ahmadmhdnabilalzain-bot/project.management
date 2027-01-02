@@ -128,6 +128,8 @@ interface Answers {
   readonly submittals?: readonly SubmittalDetail[];
   readonly drawings?: DrawingPage;
   readonly openable?: DrawingPage;
+  /** The server fails on the list of openable drawings, and on no other. */
+  readonly openableFails?: boolean;
   readonly progress?: ProgressOverview;
   readonly refused?: string;
 }
@@ -154,10 +156,13 @@ function server({ refused, ...answers }: Answers = {}) {
     }
     if (operationId === listDrawingsRoute.operationId) {
       // The server narrows to revisions the caller was given when a container filter is asked.
-      const openable = options.query?.['filter[container]'] === undefined;
-      return ok(
-        openable ? (answers.drawings ?? drawings(null)) : (answers.openable ?? drawings(null)),
-      );
+      if (options.query?.['filter[container]'] === undefined) {
+        return ok(answers.drawings ?? drawings(null));
+      }
+      if (answers.openableFails) {
+        return Promise.reject(refusal(500, 'INTERNAL_ERROR', operationId));
+      }
+      return ok(answers.openable ?? drawings(null));
     }
     if (operationId === getProgressOverviewRoute.operationId) {
       return ok(answers.progress ?? progress(3500));
@@ -280,7 +285,15 @@ describe('project overview', () => {
     expect(await figure(/Drawings\s*1/)).toBeInTheDocument();
     expect(
       api.call.mock.calls.map(([, options]) => options?.query?.['filter[container]']),
-    ).toContain('wip,shared,published,archived');
+    ).toContain('wip,shared,published');
+  });
+
+  it('says_when_the_drawings_the_reader_may_open_could_not_be_loaded', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server({ openableFails: true }).client });
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Latest drawings' })).toBeNull();
+    expect(await figure(/Drawings\s*1/)).toBeInTheDocument();
   });
 
   it('leaves_out_a_count_it_could_only_know_in_part', async () => {
