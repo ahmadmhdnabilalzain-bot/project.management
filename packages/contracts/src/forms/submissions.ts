@@ -84,6 +84,10 @@ export const formSubmissionRevisionSchema = z.object({
   revisionNo: z.number().int(),
   submittedAt: instant,
   submittedByUserId: z.uuid(),
+  /** Who submitted, as a reader names them; null when the account is gone. */
+  signer: z
+    .object({ name: z.string(), companyEn: z.string(), companyAr: z.string().nullable() })
+    .nullable(),
   /** Why this revision replaces the one before; null on the first. */
   correctionReason: z.string().nullable(),
   values,
@@ -92,16 +96,47 @@ export const formSubmissionRevisionSchema = z.object({
 });
 export type FormSubmissionRevision = z.infer<typeof formSubmissionRevisionSchema>;
 
+/** A place of the project, as a form's location field offers and shows it. */
+export const formPlaceSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+});
+export type FormPlace = z.infer<typeof formPlaceSchema>;
+
 export const formSubmissionDetailSchema = formSubmissionSummarySchema.extend({
   /** The pinned version's definition document, which a client renders. */
   document: z.record(z.string(), z.unknown()),
   /** The draft's answers, or those of the latest revision once submitted. */
   values,
+  /** The places the form names and, while it is open, the first that can be chosen. */
+  places: z.array(formPlaceSchema),
+  /** There are places beyond these: `searchFormPlaces` finds them. */
+  morePlaces: z.boolean(),
   revisions: z.array(formSubmissionRevisionSchema),
   /** Whether the caller may change, submit or correct it. */
   isMine: z.boolean(),
 });
 export type FormSubmissionDetail = z.infer<typeof formSubmissionDetailSchema>;
+
+export const searchFormPlacesQuerySchema = z.strictObject({
+  /** Part of a code or of a name, in either language. */
+  q: z.string().trim().max(80).optional(),
+  /** A place chosen in the form and perhaps not saved: answered whatever `q` says. */
+  selected: z.uuid().optional(),
+});
+export type SearchFormPlacesQuery = z.infer<typeof searchFormPlacesQuerySchema>;
+
+export const formPlaceListSchema = z.object({
+  /** The places that match, in tree order. */
+  items: z.array(formPlaceSchema),
+  /** The one `selected` names, whether or not it matches; null if none may be chosen. */
+  selected: formPlaceSchema.nullable(),
+  /** Others match too: a longer search narrows them. */
+  more: z.boolean(),
+});
+export type FormPlaceList = z.infer<typeof formPlaceListSchema>;
 
 export const formChoiceListSchema = z.object({
   items: z.array(
@@ -183,6 +218,22 @@ export const getFormSubmissionRoute = defineRoute({
     200: { description: 'The form', schema: formSubmissionDetailSchema },
     403: problem('Not allowed'),
     404: hidden,
+  },
+});
+
+export const searchFormPlacesRoute = defineRoute({
+  operationId: 'searchFormPlaces',
+  method: 'get',
+  path: `${ONE}/places`,
+  summary: 'Places the caller may choose in this open form, by code or name.',
+  tags,
+  request: { query: searchFormPlacesQuerySchema },
+  responses: {
+    200: { description: 'The places', schema: formPlaceListSchema },
+    400: problem('Invalid query'),
+    403: problem('Not allowed'),
+    404: hidden,
+    422: written[422],
   },
 });
 
@@ -271,6 +322,7 @@ export const FORM_SUBMISSION_ROUTES = [
   listFormChoicesRoute,
   listFormSubmissionsRoute,
   getFormSubmissionRoute,
+  searchFormPlacesRoute,
   createFormSubmissionRoute,
   saveFormValuesRoute,
   createFormSignatureChallengeRoute,

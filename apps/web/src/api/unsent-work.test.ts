@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { forgetOthers, forgetUnsent, holdUnsent } from './unsent-work';
+import { forgetOthers, forgetUnsent, holdUnsent, sendUnsent } from './unsent-work';
 
 const ME = '0190c7a1-0000-7000-8000-000000000001';
 const THEM = '0190c7a1-0000-7000-8000-000000000002';
@@ -45,5 +45,13 @@ describe('unsent work on a shared computer', () => {
     sessionStorage.setItem('pm.signing.b', JSON.stringify({ identityId: ME }));
     forgetOthers(ME);
     expect(Object.keys(sessionStorage).sort()).toEqual([...mine, 'pm.signing.b'].sort());
+  });
+});
+
+describe('answers of a form that only this tab holds', () => {
+  it('are_counted_as_unsent_so_that_signing_out_asks_first', async () => {
+    await expect(sendUnsent()).resolves.toBe(true);
+    sessionStorage.setItem(`pm.form-draft.${ME}:a-form`, '{}');
+    await expect(sendUnsent()).resolves.toBe(false);
   });
 });

@@ -34,6 +34,7 @@ export {
   CloseIcon,
   ContractIcon,
   ExpandIcon,
+  FormIcon,
   HomeIcon,
   InboxIcon,
   MinusIcon,
