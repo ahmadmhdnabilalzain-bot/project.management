@@ -13,6 +13,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'The headcount is a count of the whole project: it has no discipline and no location.',
   'modules/dashboards/dashboard.resource.ts':
     'Opening the landing page shows nothing by itself: each widget reads through its own rights.',
+  'modules/authority-approvals/register/authority.access.ts':
+    'Every route of the register: a gate concerns the whole project, never one trade or place.',
   'modules/document-control/register/drawing.resource.ts':
     'Reading the drawing register: every drawing of the project is listed to everyone on it.',
   'modules/forms/form-template.resource.ts':

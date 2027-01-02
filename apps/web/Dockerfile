@@ -25,6 +25,8 @@ RUN pnpm install --frozen-lockfile --filter @pm/web...
 # (apps/web/src/config/env.ts), but a wrong value is cheaper to catch here.
 ARG VITE_API_BASE_PATH=/api
 ARG VITE_DEPLOYMENT_PROFILE
+# `true` only with a sign-in service that shows one card per person (the hosted demo).
+ARG VITE_SIGN_IN_CARDS=false
 
 RUN case "$VITE_DEPLOYMENT_PROFILE" in \
       local|demo|production) ;; \
