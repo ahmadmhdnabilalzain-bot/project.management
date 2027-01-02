@@ -79,6 +79,11 @@ export const ptwPermits = pgTable(
     /** The company that stopped the work: it decides who lifts the stop. */
     suspendedOrgId: uuid('suspended_org_id'),
     suspendedAt: instant('suspended_at'),
+    /**
+     * The stop is a consultant's or the client side's, so the permit's end does not lift it. Only
+     * the database writes it (`ptw_permit_stop_marks`).
+     */
+    stopStands: boolean('stop_stands').notNull().default(false),
     /** A period asked for and not yet approved. Approval, a stop and closing clear it. */
     renewalRequestedTo: instant('renewal_requested_to'),
     renewalRequestedBy: uuid('renewal_requested_by'),
@@ -160,6 +165,10 @@ export const ptwPermits = pgTable(
     check(
       'ptw_permits_authoriser_is_third',
       sql`${table.authoriserUserId} is null or (${table.authoriserUserId} is distinct from ${table.holderUserId} and ${table.authoriserUserId} is distinct from ${table.issuerUserId} and ${table.authoriserUserId} <> ${table.createdBy})`,
+    ),
+    check(
+      'ptw_permits_standing_is_suspended',
+      sql`not ${table.stopStands} or ${table.status} = 'suspended'`,
     ),
     check(
       'ptw_permits_suspension_whole',

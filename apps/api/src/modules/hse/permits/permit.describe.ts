@@ -1,4 +1,4 @@
-import { PTW_TYPES, type PtwStatus, type PtwTypeKey } from '@pm/contracts';
+import { PTW_TYPES, type PtwTypeKey } from '@pm/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import { locationNodes, projects, ptwPermits } from '../../../platform/database/schema/index.js';
@@ -6,7 +6,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
-import { effectiveStatus } from './domain/lifecycle.js';
+import { statusOf } from './permit.status.js';
 import { canSee } from './permit.access.js';
 
 /**
@@ -46,7 +46,7 @@ export function describePermits(
             projectName: row.projectName,
             title: locale === 'ar' ? (row.placeAr ?? row.place) : row.place,
             // As the reads show it: the sweep may not have written the end down yet.
-            status: effectiveStatus(row.permit.status as PtwStatus, row.permit.validTo, new Date()),
+            status: statusOf(row.permit, new Date()),
             dueDate: null,
             deepLink: `/projects/${projectId}/safety/permits/${row.permit.id}`,
           };

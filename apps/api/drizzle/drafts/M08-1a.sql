@@ -70,6 +70,7 @@ CREATE TABLE "ptw_permits" (
 	"suspended_by" uuid,
 	"suspended_org_id" uuid,
 	"suspended_at" timestamp with time zone,
+	"stop_stands" boolean DEFAULT false NOT NULL,
 	"renewal_requested_to" timestamp with time zone,
 	"renewal_requested_by" uuid,
 	"renewal_requested_at" timestamp with time zone,
@@ -91,6 +92,7 @@ CREATE TABLE "ptw_permits" (
 	CONSTRAINT "ptw_permits_window_ordered" CHECK ("ptw_permits"."valid_to" > "ptw_permits"."valid_from"),
 	CONSTRAINT "ptw_permits_issuer_is_not_holder" CHECK ("ptw_permits"."issuer_user_id" is null or ("ptw_permits"."issuer_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."issuer_user_id" <> "ptw_permits"."created_by")),
 	CONSTRAINT "ptw_permits_authoriser_is_third" CHECK ("ptw_permits"."authoriser_user_id" is null or ("ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."holder_user_id" and "ptw_permits"."authoriser_user_id" is distinct from "ptw_permits"."issuer_user_id" and "ptw_permits"."authoriser_user_id" <> "ptw_permits"."created_by")),
+	CONSTRAINT "ptw_permits_standing_is_suspended" CHECK (not "ptw_permits"."stop_stands" or "ptw_permits"."status" = 'suspended'),
 	CONSTRAINT "ptw_permits_suspension_whole" CHECK (num_nonnulls("ptw_permits"."suspended_reason", "ptw_permits"."suspended_by", "ptw_permits"."suspended_org_id", "ptw_permits"."suspended_at") in (0, 4)),
 	CONSTRAINT "ptw_permits_renewal_request_whole" CHECK (num_nonnulls("ptw_permits"."renewal_requested_to", "ptw_permits"."renewal_requested_by", "ptw_permits"."renewal_requested_at") in (0, 3)),
 	CONSTRAINT "ptw_permits_closed_has_record" CHECK (("ptw_permits"."status" = 'closed') = (num_nonnulls("ptw_permits"."handback_note", "ptw_permits"."closed_by", "ptw_permits"."closed_at") = 3))
@@ -221,8 +223,8 @@ ALTER TABLE "ptw_status_history" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "project_hse_limits" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 -- A permit cannot be used after it ended, whoever writes the row. Past its end the only change is
--- to `expired`, with the window as it was; it is not made active past its end; an expired or closed
--- permit does not change again. `clock_timestamp`, so a wait on a lock does not carry a change past
+-- to `expired`, with the window as it was (a standing stop may stay where it is until it is
+-- lifted); it is not made active past its end; an expired or closed permit does not change again. `clock_timestamp`, so a wait on a lock does not carry a change past
 -- the end.
 CREATE FUNCTION "ptw_permit_ends"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -231,7 +233,8 @@ BEGIN
 		RAISE EXCEPTION 'a permit that ended cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	IF OLD.valid_to <= clock_timestamp()
-		AND (NEW.status <> 'expired' OR NEW.valid_to <> OLD.valid_to) THEN
+		AND (NEW.valid_to <> OLD.valid_to
+			OR (NEW.status <> 'expired' AND NOT (OLD.stop_stands AND NEW.status = 'suspended'))) THEN
 		RAISE EXCEPTION 'a permit past its end can only expire' USING ERRCODE = 'check_violation';
 	END IF;
 	IF NEW.status = 'active' AND NEW.valid_to <= clock_timestamp() THEN
@@ -248,7 +251,8 @@ CREATE TRIGGER "ptw_permits_ends" BEFORE UPDATE ON "ptw_permits"
 -- stopped the work, or a consultant when the stop is a contractor's or its company is no longer
 -- active. A contractor never lifts the stop of a consultant or of the client side. A stop is in
 -- the name of the company that writes it; only the client side or a consultant takes over a
--- contractor's. A stopped permit is not closed.
+-- contractor's. A stopped permit is not closed. A standing stop (`stop_stands`) is also not ended
+-- by expiring the permit, and its permit keeps its place and its window.
 CREATE FUNCTION "ptw_permit_stop_lifts"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -278,7 +282,7 @@ BEGIN
 		END IF;
 	ELSIF OLD.status = 'suspended' AND NEW.status = 'closed' THEN
 		RAISE EXCEPTION 'a stopped permit is not closed' USING ERRCODE = 'check_violation';
-	ELSIF OLD.status = 'suspended' AND NEW.status NOT IN ('expired', 'closed') THEN
+	ELSIF OLD.status = 'suspended' AND (NEW.status <> 'expired' OR OLD.stop_stands) THEN
 		IF acting IS DISTINCT FROM OLD.suspended_org_id AND NOT (
 			EXISTS (
 				SELECT 1 FROM public.participants p
@@ -303,6 +307,29 @@ $$;
 CREATE TRIGGER "ptw_permits_stop_lifts" BEFORE UPDATE ON "ptw_permits"
 	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_stop_lifts"();
 --> statement-breakpoint
+-- Marks a stop of the client side or a consultant, by any appointment the company has held; the
+-- mark is the database's own, so no writer can clear it while the permit stays suspended. A
+-- standing permit keeps its place, its window and its kind.
+CREATE FUNCTION "ptw_permit_stop_marks"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF TG_OP = 'UPDATE' AND OLD.stop_stands AND (NEW.location_node_id <> OLD.location_node_id
+		OR NEW.valid_from <> OLD.valid_from OR NEW.valid_to <> OLD.valid_to) THEN
+		RAISE EXCEPTION 'a stopped permit is not moved' USING ERRCODE = 'check_violation';
+	END IF;
+	NEW.stop_stands := NEW.status = 'suspended' AND EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = NEW.tenant_id AND p.project_id = NEW.project_id
+			AND p.organisation_id = NEW.suspended_org_id
+			AND p.party_class IN ('developer', 'consultant')
+	);
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "ptw_permits_stop_marks" BEFORE INSERT OR UPDATE ON "ptw_permits"
+	FOR EACH ROW EXECUTE FUNCTION "ptw_permit_stop_marks"();
+--> statement-breakpoint
 -- While a stop of the client side or a consultant stands, no other permit of its type is sent or
 -- goes to work in an overlapping place, whoever holds it (leader's ruling on M08). Lifting such a
 -- stop is not held back by another one, or two stops could never be lifted.
@@ -318,12 +345,7 @@ BEGIN
 		IF OLD.status = NEW.status THEN
 			RETURN NEW;
 		END IF;
-		IF OLD.status = 'suspended' AND EXISTS (
-			SELECT 1 FROM public.participants p
-			WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
-				AND p.organisation_id = OLD.suspended_org_id
-				AND p.party_class IN ('developer', 'consultant')
-		) THEN
+		IF OLD.stop_stands THEN
 			RETURN NEW;
 		END IF;
 	END IF;
@@ -333,14 +355,8 @@ BEGIN
 		SELECT 1 FROM public.ptw_permits s
 		JOIN public.location_nodes l ON l.tenant_id = s.tenant_id AND l.id = s.location_node_id
 		WHERE s.tenant_id = NEW.tenant_id AND s.project_id = NEW.project_id AND s.id <> NEW.id
-			AND s.type_key = NEW.type_key AND s.status = 'suspended' AND s.valid_to > clock_timestamp()
+			AND s.type_key = NEW.type_key AND s.stop_stands
 			AND (starts_with(here, rtrim(l.path, '/') || '/') OR starts_with(rtrim(l.path, '/') || '/', here))
-			AND EXISTS (
-				SELECT 1 FROM public.participants p
-				WHERE p.tenant_id = s.tenant_id AND p.project_id = s.project_id
-					AND p.organisation_id = s.suspended_org_id
-					AND p.party_class IN ('developer', 'consultant')
-			)
 	) THEN
 		RAISE EXCEPTION 'work of this kind is stopped at this place' USING ERRCODE = 'check_violation';
 	END IF;
@@ -359,7 +375,7 @@ GRANT SELECT, INSERT ON "ptw_permits" TO "pm_app";
 GRANT UPDATE ("location_node_id", "wbs_node_id", "description", "lang", "valid_from", "valid_to", "status", "holder_user_id", "issuer_user_id", "authoriser_user_id", "files", "team_roles", "induction_attested", "rejected_reason", "suspended_reason", "suspended_by", "suspended_org_id", "suspended_at", "renewal_requested_to", "renewal_requested_by", "renewal_requested_at", "handback_note", "closed_by", "closed_at", "workflow_instance_id", "updated_by", "updated_at", "row_version") ON "ptw_permits" TO "pm_app";
 --> statement-breakpoint
 -- The expiry sweep reads ids and the end, never what the permit says.
-GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to") ON "ptw_permits" TO "pm_timer";
+GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "status", "valid_to", "stop_stands") ON "ptw_permits" TO "pm_timer";
 --> statement-breakpoint
 -- The team list is replaced as a whole.
 GRANT SELECT, INSERT, DELETE ON "ptw_team_members" TO "pm_app";
