@@ -1,5 +1,6 @@
 import { DOCUMENT_CONTROL_PERMISSIONS, QUALITY_PERMISSIONS } from '@pm/contracts';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/render-app';
 import { TEST_PROJECT, testUser } from '../test/fake-api';
@@ -26,6 +27,8 @@ describe('menu registry', () => {
     });
     const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
     await within(nav).findByRole('link', { name: 'Quality' });
+    // A group of the menu starts closed.
+    await userEvent.click(within(nav).getByRole('button', { name: 'Company and staff' }));
 
     const icons = within(nav)
       .getAllByRole('link')

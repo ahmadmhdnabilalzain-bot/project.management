@@ -41,6 +41,8 @@ export const PROBLEM_CODES = {
   documentNumberRequired: 'DOCUMENT_NUMBER_REQUIRED',
   /** 422: nothing is added or changed for an offboarded person. */
   personOffboarded: 'PERSON_OFFBOARDED',
+  /** 422: a last day of service in the future, before the first day on record or over a year back. */
+  personLastDayNotAllowed: 'PERSON_LAST_DAY_NOT_ALLOWED',
   /** 422: a locked field of a document type, or deactivating a type a requirement still uses. */
   documentTypeLocked: 'DOCUMENT_TYPE_LOCKED',
   /** 422: the tenant already has a document type with this code. */
@@ -116,6 +118,8 @@ export const PROBLEM_CODES = {
   forbidden: 'FORBIDDEN',
   /** 409: a request names its writer in `X-PM-Acting-As`, and the session is somebody else's. */
   actingAsChanged: 'ACTING_AS_CHANGED',
+  /** 403: a setting of the whole project is the client's or the host company's to change here. */
+  siteSettingsReserved: 'SITE_SETTINGS_RESERVED',
   /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
   noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
@@ -305,6 +309,8 @@ export const PROBLEM_CODES = {
   baselineReasonRequired: 'BASELINE_REASON_REQUIRED',
   /** 422: receipt is recorded of a locked baseline only. */
   baselineNotLocked: 'BASELINE_NOT_LOCKED',
+  /** 422: the project has a milestone with this code, or already has its handover milestone. */
+  milestoneDuplicate: 'MILESTONE_DUPLICATE',
   /** 422: the company has already recorded its receipt. */
   baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
