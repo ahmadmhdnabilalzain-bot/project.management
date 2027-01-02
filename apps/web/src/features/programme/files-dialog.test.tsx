@@ -27,11 +27,14 @@ const UNKNOWN_ENCODING: ProgrammeImport = {
   },
 };
 
-async function openFiles(server: FakeProgramme) {
+async function openFiles(
+  server: FakeProgramme,
+  permissions = ['schedule:view', 'schedule:import'],
+) {
   const fake = fakeProgramme(server);
   await renderApp({
     path: `/projects/${TEST_PROJECT.projectId}/programme`,
-    permissions: ['schedule:view', 'schedule:import'],
+    permissions,
     apiClient: fake.client,
   });
   await userEvent.click(await screen.findByRole('button', { name: 'Files' }));
@@ -104,6 +107,15 @@ describe('the files of a programme', () => {
     await waitFor(() => {
       expect(saved).toEqual(['baseline-programme.csv']);
     });
+  });
+
+  it('offers_no_baseline_file_to_who_may_not_load_files', async () => {
+    const { dialog } = await openFiles({}, ['schedule:view']);
+
+    expect(dialog.getByRole('button', { name: 'Primavera (XER)' })).toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: 'Download the baseline file' }),
+    ).not.toBeInTheDocument();
   });
 
   it('names_the_activities_whose_second_limit_a_file_left_out', async () => {
