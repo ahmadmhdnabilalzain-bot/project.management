@@ -128,7 +128,7 @@ join of step 3.
 | 1    | The print route writes the transmittal, as today (section 7), and in the same transaction asks for the pack: a document job with the cover sheet's data and the ids and hashes of the chosen files |
 | 2    | The worker prints the cover sheet from a new template: transmittal number, project, subcontractor, list of files, English or Arabic                                                                |
 | 3    | The worker joins the cover sheet, the review sheet and the stamped files, in that order, into one PDF (`joinPdfs`, confined qpdf)                                                                  |
-| 4    | The pack is filed with the transmittal, not with the submittal revision, whose files the client and the consultants see (section 7); the sender opens it from the list of what was handed over                                                                   |
+| 4    | The pack is filed with the transmittal, not with the submittal revision, whose files the client and the consultants see (section 7); the sender opens it from the list of what was handed over     |
 
 - **Comment list.** The review sheet prints every comment under its number, so the pack holds no
   second list. A separate list would repeat it.
