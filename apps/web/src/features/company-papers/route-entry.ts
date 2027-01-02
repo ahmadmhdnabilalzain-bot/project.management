@@ -1,33 +1,21 @@
 import type { RouteEntry } from '../../app/route-entries';
+import type { CompanyPage } from './page-loaders';
 
-const entry = (id: string, path: string, load: RouteEntry['load']): RouteEntry => ({
+const entry = (id: string, path: string, page: CompanyPage): RouteEntry => ({
   id,
   moduleId: 'staff-documents',
   scope: 'app',
   path,
-  load,
+  load: async () => {
+    const { pageLoaders } = await import('./page-loaders');
+    return (await pageLoaders[page]()).lazyRoute;
+  },
 });
 
 /** The pages load on demand. The paths are those of `paths.ts`; an entry imports types only. */
 export const routeEntry: readonly RouteEntry[] = [
-  entry(
-    'company-people',
-    '/company/people',
-    async () => (await import('./people-route.lazy')).lazyRoute,
-  ),
-  entry(
-    'company-person',
-    '/company/people/$personId',
-    async () => (await import('./person-route.lazy')).lazyRoute,
-  ),
-  entry(
-    'company-papers',
-    '/company/papers',
-    async () => (await import('./papers-route.lazy')).lazyRoute,
-  ),
-  entry(
-    'company-expiry',
-    '/company/expiry',
-    async () => (await import('./expiry-route.lazy')).lazyRoute,
-  ),
+  entry('company-people', '/company/people', 'people'),
+  entry('company-person', '/company/people/$personId', 'person'),
+  entry('company-papers', '/company/papers', 'papers'),
+  entry('company-expiry', '/company/expiry', 'expiry'),
 ];
