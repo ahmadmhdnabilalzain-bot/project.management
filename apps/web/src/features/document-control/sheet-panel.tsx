@@ -12,7 +12,7 @@ import { Statement } from './sheet-statement';
 /** The PDF library is its own chunk, fetched only when a sheet is shown. */
 const SheetViewer = lazy(async () => ({ default: (await import('./sheet-viewer')).SheetViewer }));
 
-interface SheetPanelProps {
+export interface SheetPanelProps {
   readonly projectId: string;
   readonly drawing: DrawingDetail;
   readonly revision: DrawingRevision;
