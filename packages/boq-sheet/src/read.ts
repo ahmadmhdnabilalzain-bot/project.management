@@ -2,27 +2,19 @@
  * The first sheet of an Excel workbook, or a CSV file, as rows of text. Nothing is evaluated: a
  * formula cell gives its stored result, and a text that looks like a formula stays text.
  */
-import { strFromU8, unzipSync } from 'fflate';
 import { SaxesParser } from 'saxes';
+import { SheetError } from './errors.js';
+import { openZip, type Parts } from './zip.js';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 20_000;
-const MAX_PART_BYTES = 16 * 1024 * 1024;
+/** The longest cell of a spreadsheet. */
+export const MAX_CELL_CHARS = 32_767;
 const MAX_COLUMNS = 64;
-
-export type SheetReadCode =
-  'TOO_LARGE' | 'TOO_MANY_ROWS' | 'ENCODING' | 'QUOTING' | 'EMPTY' | 'NOT_A_WORKBOOK';
-
-export class SheetError extends Error {
-  constructor(
-    readonly code: SheetReadCode,
-    readonly line?: number,
-    options?: ErrorOptions,
-  ) {
-    super(`The file was refused: ${code}.`, options);
-    this.name = 'SheetError';
-  }
-}
+/** Across the file: 20 filled columns in every row. */
+const MAX_CELLS = 400_000;
+/** Across the file. A text that many cells share counts each time. */
+const MAX_TEXT_CHARS = 16 * 1024 * 1024;
 
 export interface SheetRow {
   /** The row of the file as the person sees it, from 1. */
@@ -36,6 +28,22 @@ export function readSheet(bytes: Uint8Array): SheetRow[] {
   const rows = bytes[0] === 0x50 && bytes[1] === 0x4b ? readWorkbook(bytes) : readCsv(bytes);
   if (rows.length === 0) throw new SheetError('EMPTY');
   return rows;
+}
+
+/** What the cells of one file may come to, counted before a cell is looked at again. */
+class CellBudget {
+  private cells = 0;
+  private chars = 0;
+
+  take(cell: string, line: number): string {
+    if (cell.length > MAX_CELL_CHARS) throw new SheetError('CELL_TOO_LONG', line);
+    this.cells += 1;
+    this.chars += cell.length;
+    if (this.cells > MAX_CELLS || this.chars > MAX_TEXT_CHARS) {
+      throw new SheetError('TOO_LARGE', line);
+    }
+    return cell;
+  }
 }
 
 function collect(rows: SheetRow[], line: number, cells: string[]): void {
@@ -54,7 +62,8 @@ function readCsv(bytes: Uint8Array): SheetRow[] {
     throw new SheetError('ENCODING', undefined, { cause });
   }
   const rows: SheetRow[] = [];
-  const token = /"((?:[^"]|"")*)"|([^",\r\n]*)/y;
+  const token = /"([^"]*(?:""[^"]*)*)"|([^",\r\n]*)/y;
+  const budget = new CellBudget();
   let cells: string[] = [];
   let line = 1;
   let started = 1;
@@ -63,13 +72,14 @@ function readCsv(bytes: Uint8Array): SheetRow[] {
     token.lastIndex = at;
     const match = token.exec(text);
     const quoted = match?.[1];
-    cells.push(quoted === undefined ? (match?.[2] ?? '') : quoted.replaceAll('""', '"'));
+    const cell = quoted === undefined ? (match?.[2] ?? '') : quoted.replaceAll('""', '"');
+    if (cells.length < MAX_COLUMNS) cells.push(budget.take(cell, started));
     line += quoted === undefined ? 0 : quoted.split('\n').length - 1;
     at = token.lastIndex;
     const after = text[at];
     if (after === ',') {
       at += 1;
-      if (at === text.length) cells.push('');
+      if (at === text.length && cells.length < MAX_COLUMNS) cells.push('');
       continue;
     }
     // Anything else here is a quote that opens no cell or never closes.
@@ -100,26 +110,6 @@ function walk(xml: string, on: XmlEvents): void {
   parser.on('closetag', (tag) => on.close?.(tag.name));
   parser.on('text', (text) => on.text?.(text));
   parser.write(xml).close();
-}
-
-type Parts = (name: string) => string | undefined;
-
-function unpack(bytes: Uint8Array): Parts {
-  const wanted =
-    /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/;
-  let total = 0;
-  const files = unzipSync(bytes, {
-    filter: (file) => {
-      if (!wanted.test(file.name)) return false;
-      total += file.originalSize;
-      if (total > MAX_PART_BYTES) throw new SheetError('TOO_LARGE');
-      return true;
-    },
-  });
-  return (name) => {
-    const part = files[name];
-    return part === undefined ? undefined : strFromU8(part);
-  };
 }
 
 function firstSheet(part: Parts): string {
@@ -161,14 +151,16 @@ function sharedStrings(xml: string): string[] {
   return strings;
 }
 
+const PLAIN_NUMBER = new Intl.NumberFormat('en-US', {
+  useGrouping: false,
+  maximumFractionDigits: 20,
+});
+
 /** A stored number as a spreadsheet shows it: 15 significant digits, no exponent. */
 function shownNumber(stored: string): string {
   const number = Number(stored);
   if (!Number.isFinite(number)) return stored;
-  return Number(number.toPrecision(15)).toLocaleString('en-US', {
-    useGrouping: false,
-    maximumFractionDigits: 20,
-  });
+  return PLAIN_NUMBER.format(Number(number.toPrecision(15)));
 }
 
 /** `B3` is the second column. */
@@ -188,10 +180,12 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
   let type = '';
   let value = '';
   let isValue = false;
+  const budget = new CellBudget();
   walk(xml, {
     open: (name, attributes) => {
       if (name === 'row') {
         line = Number(attributes['r'] ?? line + 1);
+        if (!Number.isSafeInteger(line) || line < 1) throw new SheetError('NOT_A_WORKBOOK');
         cells = [];
       }
       if (name === 'c') {
@@ -209,8 +203,8 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
       if (name === 'v' || name === 't') isValue = false;
       if (name === 'c' && value !== '' && column < MAX_COLUMNS) {
         while (cells.length < column) cells.push('');
-        if (type === 's') cells[column] = strings[Number(value)] ?? '';
-        else cells[column] = type === 'n' ? shownNumber(value) : value;
+        const stored = type === 's' ? (strings[Number(value)] ?? '') : value;
+        cells[column] = budget.take(type === 'n' ? shownNumber(stored) : stored, line);
       }
       if (name === 'row') collect(rows, line, cells);
     },
@@ -220,7 +214,7 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
 
 function readWorkbook(bytes: Uint8Array): SheetRow[] {
   try {
-    const part = unpack(bytes);
+    const part = openZip(bytes);
     return sheetRows(firstSheet(part), sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>'));
   } catch (cause) {
     if (cause instanceof SheetError) throw cause;

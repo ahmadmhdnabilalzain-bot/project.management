@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { readSheet, SheetError } from './read.js';
+import { SheetError } from './errors.js';
+import { readSheet } from './read.js';
 import { workbook } from './test-workbook.js';
 
 const code = (run: () => unknown) => {
@@ -48,7 +49,14 @@ describe('readSheet', () => {
   });
 
   it('refuses a part that unpacks past the bound', () => {
-    const bomb = zipSync({ 'xl/sharedStrings.xml': new Uint8Array(17 * 1024 * 1024) });
+    const bomb = zipSync({
+      'xl/workbook.xml': strToU8('<workbook><sheet r:id="rId1"/></workbook>'),
+      'xl/_rels/workbook.xml.rels': strToU8(
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      ),
+      'xl/worksheets/sheet1.xml': strToU8('<worksheet/>'),
+      'xl/sharedStrings.xml': new Uint8Array(17 * 1024 * 1024),
+    });
     expect(code(() => readSheet(bomb))).toBe('TOO_LARGE');
   });
 
