@@ -5,6 +5,8 @@ export interface ModuleSwitchSource {
   /** Named in error messages so an operator knows what to fix, e.g. `MODULES_DISABLED`. */
   readonly name: string;
   disabledModules(): readonly string[];
+  /** Modules that are off by default and switched on for this installation. */
+  enabledModules?(): readonly string[];
 }
 
 /** The one question every part of the product asks about a module. */
@@ -76,6 +78,26 @@ export function findSwitchProblems(
   return problems;
 }
 
+const offByDefault = (module: ProductModule | undefined): boolean =>
+  module?.kind === 'switchable' && module.offByDefault !== undefined;
+
+/** Every reason the modules to switch on cannot be; empty when they can. */
+export function findEnableProblems(
+  enabled: readonly string[],
+  disabled: readonly string[] = [],
+  catalogue: Catalogue = PRODUCT_MODULES,
+): string[] {
+  const problems = findListProblems(enabled);
+  for (const id of new Set(enabled.filter((name) => name !== ''))) {
+    if (!Object.hasOwn(catalogue, id) || !offByDefault(catalogue[id])) {
+      problems.push(`"${id}" is not a module that is off by default`);
+    } else if (disabled.includes(id)) {
+      problems.push(`"${id}" is both switched on and switched off`);
+    }
+  }
+  return problems;
+}
+
 /** A shared resource or record type stays on while any owner is on; an unowned one is always on. */
 function offWithAllOwners(
   catalogue: Catalogue,
@@ -95,11 +117,23 @@ export function createModuleSwitches(
   catalogue: Catalogue = PRODUCT_MODULES,
 ): ModuleSwitches {
   const listed = source.disabledModules();
-  const problems = findSwitchProblems(listed, catalogue);
+  const enabled = source.enabledModules?.() ?? [];
+  const problems = [
+    ...findSwitchProblems(listed, catalogue),
+    ...findEnableProblems(enabled, listed, catalogue),
+  ];
   if (problems.length > 0) {
     throw new ModuleSwitchError(problems.map((problem) => `${source.name}: ${problem}`));
   }
-  const off = new Set(listed);
+  const byDefault = Object.entries(catalogue)
+    .filter(([id, module]) => offByDefault(module) && !enabled.includes(id))
+    .map(([id]) => id);
+  const off = new Set([...listed, ...byDefault]);
+  // A module that needs one which is off by default is refused like any other.
+  const unmet = findSwitchProblems([...off], catalogue);
+  if (unmet.length > 0) {
+    throw new ModuleSwitchError(unmet.map((problem) => `${source.name}: ${problem}`));
+  }
   const resources = offWithAllOwners(catalogue, off, (module) => module.resources);
   const recordTypes = offWithAllOwners(catalogue, off, (module) => module.recordTypes);
   return Object.freeze({
