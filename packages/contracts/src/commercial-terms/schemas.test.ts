@@ -36,6 +36,20 @@ describe('contract terms', () => {
     'استقطاع ١٠٪',
     'خمسة بالمئة',
     'عشرة في المائة',
+    'عشرة بالمئه',
+    'عشرة بالمِئة',
+    'عشرة بالمـئة',
+    'خمسة في  المية',
+    'five per  cent',
+    'five per\u200ccent',
+    'five per\u200ecent',
+    'five\u200bpercent',
+    '5pct',
+    '5percent',
+    '250bps',
+    '3 ‰',
+    '3 ؉',
+    'ｐｅｒｃｅｎｔ of value',
   ])('refuses the rate in %j wherever every party reads', (text) => {
     expect(createTermSchema.safeParse({ ...term, key: 'governing_law', text }).success).toBe(false);
     expect(
@@ -47,6 +61,15 @@ describe('contract terms', () => {
         .success,
     ).toBe(false);
   });
+
+  it.each(['DIAC, Dubai', 'clause 20.1 (b)', 'the bp station', 'the supercentre', 'بالمائدة'])(
+    'takes %j, which says no rate',
+    (text) => {
+      expect(createTermSchema.safeParse({ ...term, key: 'dispute_forum', text }).success).toBe(
+        true,
+      );
+    },
+  );
 
   it('takes a clause number and a plain wording', () => {
     const body = { ...term, key: 'dispute_forum', text: 'DIAC, Dubai', clause: '20.1 (b)' };

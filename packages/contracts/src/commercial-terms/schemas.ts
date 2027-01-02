@@ -9,6 +9,7 @@ import {
   MONEY_IN_TEXT_MESSAGE,
   moneyFreeText,
 } from '../money-guard/zod.js';
+import { INVISIBLE_MARK, letterFormsIn, normaliseForMoneyScan } from '../money-guard/normalize.js';
 import { typedTitle } from '../typed-text.js';
 import {
   CONTRACT_EVENT_KINDS,
@@ -34,11 +35,20 @@ const FULL_RATE_BASIS_POINTS = 10_000;
 const AMOUNT_MAX = 9_000_000_000_000_000;
 
 /**
- * A percentage said as a sign or a word, in English or Arabic. Matches "10%", "5 per cent",
- * "250 bps" and "٥٪"; rejects "clause 20.1" and "bp station".
+ * A rate said as a sign or a word, in English or Arabic. Matches "10%", "5pct", "5 per  cent",
+ * "250 bps" and "عشرة بالمئه"; rejects "clause 20.1", "bp station" and "supercentre".
  */
 const RATE_IN_TEXT =
-  /[%٪]|\bper[\s-]?cent(?:age)?\b|\bbasis points?\b|\bbps\b|\d\s*bps?\b|(?:بال|في ال)(?:مئة|مائة|ماية|مية)/iu;
+  /[%٪‰؉]|(?<!\p{L})(?:per[\s-]*cent(?:age)?|pct|bps|basis[\s-]*points?)(?!\p{L})|\d\s*bp(?!\p{L})|(?:بال|في[\s]*ال)[\s]*(?:م[ئا]?[ئي]?[هة])/iu;
+
+/**
+ * Read as the money guard reads it, so invisible marks, Arabic diacritics and styled letters hide
+ * nothing. A mark between two letters may stand inside a word or for a space: both are tried.
+ */
+const saysARate = (value: string): boolean => {
+  const { text } = normaliseForMoneyScan(value, new Set(letterFormsIn(value)));
+  return ['', ' '].some((as) => RATE_IN_TEXT.test(text.replaceAll(INVISIBLE_MARK, as)));
+};
 
 /**
  * Text every party reads: no amount in it and, unlike other free text, no rate either, because a
@@ -46,7 +56,7 @@ const RATE_IN_TEXT =
  */
 const shared = (max: number) =>
   moneyFreeText(typedTitle(max)).superRefine((value, context) => {
-    if (RATE_IN_TEXT.test(value.normalize('NFKC'))) {
+    if (saysARate(value)) {
       context.addIssue({
         code: 'custom',
         message: MONEY_IN_TEXT_MESSAGE,

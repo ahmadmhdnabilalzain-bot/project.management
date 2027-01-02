@@ -4,6 +4,8 @@ export const COMMERCIAL_TERMS_PROBLEM_CODES = {
   noticeClosed: 'CONTRACT_NOTICE_CLOSED',
   /** The reply or the withdrawal is dated before the notice was served. */
   noticeClosedBeforeServed: 'CONTRACT_NOTICE_CLOSED_BEFORE_SERVED',
+  /** A notice is served on other companies of the same contract only. */
+  noticeRecipient: 'CONTRACT_NOTICE_RECIPIENT',
   /** The named period has no term in force on the day the notice was served. */
   noticeTermMissing: 'CONTRACT_NOTICE_TERM_MISSING',
 } as const;
