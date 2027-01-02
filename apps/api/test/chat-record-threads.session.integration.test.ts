@@ -202,6 +202,25 @@ describe('the internal thread of a company', () => {
   });
 });
 
+describe('money', () => {
+  const AMOUNT = 'We will charge AED 12,500 for the delay.';
+
+  it('is refused in the shared thread, which the client reads, and nothing is kept', async () => {
+    const id = await raised();
+
+    const refused = await post(contractor, id, 'shared', AMOUNT);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(await bodies(client, id, 'shared')).toEqual([]);
+  });
+
+  it("is taken in a company's own thread", async () => {
+    const id = await raised();
+
+    expect((await post(contractor, id, 'internal', AMOUNT)).statusCode).toBe(201);
+  });
+});
+
 const everyRoute = async (who: Signed, id: string) =>
   Promise.all(
     [

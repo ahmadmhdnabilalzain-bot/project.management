@@ -17,6 +17,7 @@ import {
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { chatNotFound } from './chat.errors.js';
 import type { ChatKeys } from './chat.keys.js';
 import { sealEntry } from './chat.ledger.js';
@@ -35,12 +36,13 @@ import {
   type ThreadMessageRow,
   type ThreadOfRecord,
 } from './chat.thread.repository.js';
-import type { DiscussableRecords } from './discussable-records.js';
+import type { DiscussableRecords } from '../../platform/discussions/discussable-records.js';
 
 export interface ThreadDeps {
   readonly records: DiscussableRecords;
   readonly keys: ChatKeys;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly clock: () => Date;
 }
 
@@ -130,6 +132,8 @@ export class ChatThreads {
     input: NewMessage,
   ): Promise<ChatThreadMessage> {
     await this.assertSees(tx, viewer, ref);
+    // The client and the consultants read the shared thread: no amount goes into it (L-062).
+    if (ref.scope === 'shared') this.deps.moneyGuard.checkAll({ body: input.body });
     const of = threadOf(ref);
     const { thread, created } = await lockThread(tx, viewer, of);
     const now = this.deps.clock();

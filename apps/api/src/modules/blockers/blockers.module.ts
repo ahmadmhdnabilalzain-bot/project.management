@@ -2,8 +2,8 @@ import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs
 import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
-import { ChatModule } from '../chat/chat.module.js';
-import { DiscussableRecords } from '../chat/discussable-records.js';
+import { DiscussableRecords } from '../../platform/discussions/discussable-records.js';
+import { DiscussionsModule } from '../../platform/discussions/discussions.module.js';
 import { blockerDiscussion } from './blocker.discussion.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
@@ -39,7 +39,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
 @Module({
   imports: [
     AttachmentsModule,
-    ChatModule,
+    DiscussionsModule,
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,

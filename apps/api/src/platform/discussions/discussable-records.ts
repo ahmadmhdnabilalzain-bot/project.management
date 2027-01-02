@@ -6,7 +6,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ChatRecordType } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { TenantTransaction } from '../database/tenant-transaction.js';
 
 export interface RecordViewer {
   readonly principal: Principal;

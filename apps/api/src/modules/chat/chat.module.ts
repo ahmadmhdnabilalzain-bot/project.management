@@ -3,7 +3,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { KEY_PORT } from '../../platform/crypto/crypto.tokens.js';
 import type { KeyPort } from '../../platform/crypto/key-port.js';
+import { DiscussableRecords } from '../../platform/discussions/discussable-records.js';
+import { DiscussionsModule } from '../../platform/discussions/discussions.module.js';
 import { Outbox } from '../../platform/events/outbox.js';
+import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
 import { ChatCommands } from './chat.commands.js';
 import { ChatChannelController } from './chat.channel.controller.js';
@@ -15,12 +18,11 @@ import { ChatMessages } from './chat.messages.js';
 import { ChatThreadCommands } from './chat.thread.commands.js';
 import { ChatThreadController } from './chat.thread.controller.js';
 import { ChatThreads } from './chat.threads.js';
-import { DiscussableRecords } from './discussable-records.js';
 
 const clock = (): Date => new Date();
 
 @Module({
-  imports: [IdempotencyModule],
+  imports: [DiscussionsModule, IdempotencyModule],
   controllers: [ChatController, ChatChannelController, ChatThreadController],
   providers: [
     {
@@ -58,12 +60,15 @@ const clock = (): Date => new Date();
       useFactory: (messages: ChatMessages, idempotency: IdempotencyService): ChatCommands =>
         new ChatCommands(messages, idempotency),
     },
-    DiscussableRecords,
     {
       provide: ChatThreads,
-      inject: [DiscussableRecords, ChatKeys, AuditWriter],
-      useFactory: (records: DiscussableRecords, keys: ChatKeys, audit: AuditWriter): ChatThreads =>
-        new ChatThreads({ records, keys, audit, clock }),
+      inject: [DiscussableRecords, ChatKeys, AuditWriter, MoneyGuard],
+      useFactory: (
+        records: DiscussableRecords,
+        keys: ChatKeys,
+        audit: AuditWriter,
+        moneyGuard: MoneyGuard,
+      ): ChatThreads => new ChatThreads({ records, keys, audit, moneyGuard, clock }),
     },
     {
       provide: ChatThreadCommands,
@@ -72,6 +77,5 @@ const clock = (): Date => new Date();
         new ChatThreadCommands(threads, idempotency),
     },
   ],
-  exports: [DiscussableRecords],
 })
 export class ChatModule {}
