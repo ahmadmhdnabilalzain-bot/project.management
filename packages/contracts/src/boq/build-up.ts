@@ -35,7 +35,7 @@ export const boqComponentSchema = z
   })
   .refine((part) => part.upliftBp === 0 || BOQ_COMPONENTS_WITH_UPLIFT.includes(part.kind), {
     path: ['upliftBp'],
-    message: 'Only labour and material carry an addition.',
+    error: 'Only labour and material carry an addition.',
   });
 export type BoqComponent = z.infer<typeof boqComponentSchema>;
 
@@ -91,5 +91,8 @@ export const applyBoqBuildUpRoute = defineRoute({
   path: `${BUILD_UP}/rate`,
   summary: 'Price the item at its built-up rate (`If-Match` of the build-up)',
   tags: boqTags,
-  responses: { 200: { description: 'The price.', schema: boqItemPriceSchema }, ...boqProblems.write },
+  responses: {
+    200: { description: 'The price.', schema: boqItemPriceSchema },
+    ...boqProblems.write,
+  },
 });
