@@ -943,6 +943,21 @@ describe('the transmittal of what leaves', () => {
       call('closeOut', 'GET', `${BASE}/attachments/${file ?? ''}/download`);
     expect((await download(sheetAttachmentId)).statusCode).toBe(200);
     expect((await download(packAttachmentId)).statusCode).toBe(404);
+
+    // A pack the worker gave up is said to be so, and why, to those who may read it.
+    const second = (await print(id, [stamp.attachmentId])).json<Print>().transmittalId;
+    const failureFor = async (who: 'checker' | 'closeOut') =>
+      (await call(who, 'GET', `${BASE}/transmittals/${second}`)).json<TransmittalDetail>()
+        .packFailure;
+    expect(await failureFor('checker')).toBeNull();
+    const giveUp = (failureCode: string) =>
+      run(`update grt_document_render_jobs set status = 'failed', failure_code = '${failureCode}'
+            where record_id = '${second}' and template = 'send-pack'`);
+    await giveUp('TOO_MANY_PAGES');
+    expect(await failureFor('checker')).toBe('too_large');
+    expect(await failureFor('closeOut')).toBeNull();
+    await giveUp('SOURCE_GONE');
+    expect(await failureFor('checker')).toBe('not_made');
   });
 
   it('is not written where the rules of a send do not hold', async () => {

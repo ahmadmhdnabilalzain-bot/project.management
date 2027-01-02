@@ -4,7 +4,7 @@
  * template: the job waits for the sheet, reads every file again and checks it against its hash.
  */
 import { createHash } from 'node:crypto';
-import { SEND_FILES_MAX } from '@pm/contracts';
+import { SEND_FILES_MAX, type PackFailure } from '@pm/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -56,6 +56,12 @@ export interface PackSource {
   /** The sheet first. */
   readonly files: readonly PackFile[];
 }
+
+/** What a reader is told of a pack the worker gave up; the job keeps the exact code. */
+export const packFailureOf = (failureCode: string | null): PackFailure =>
+  ['TOO_MANY_PAGES', 'TOO_LARGE', 'TOO_MANY_FILES'].includes(failureCode ?? '')
+    ? 'too_large'
+    : 'not_made';
 
 const refuse = (code: string, retryable = false, cause?: unknown): EffectFailure =>
   new EffectFailure(code, { retryable, cause });

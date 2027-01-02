@@ -67,7 +67,15 @@ function Pack({ projectId, print }: { readonly projectId: string; readonly print
   const user = useSignedInUser();
   const pack = usePrintPack(user, projectId, print.transmittalId);
   const save = useSaveAttachment(projectId);
-  const attachmentId = pack.data;
+  const attachmentId = pack.data?.packAttachmentId;
+  const failure = pack.data?.packFailure;
+  if (failure) {
+    return (
+      <p role="alert" className="max-w-72 text-sm text-danger">
+        {t(`submittals.print.failed.${failure}`, { ref: print.transmittalRef })}
+      </p>
+    );
+  }
   return (
     <div className="flex max-w-72 flex-col items-start gap-2">
       <p role="status" className="text-sm">

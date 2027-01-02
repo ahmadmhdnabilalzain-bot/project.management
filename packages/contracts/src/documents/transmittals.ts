@@ -64,6 +64,10 @@ export const transmittalItemSchema = z.object({
   fileSha256: z.string(),
 });
 
+/** Why the one file of a hand-over was not made: too much to join, or anything else. */
+export const PACK_FAILURES = ['too_large', 'not_made'] as const;
+export type PackFailure = (typeof PACK_FAILURES)[number];
+
 export const transmittalDetailSchema = transmittalSchema.extend({
   items: z.array(transmittalItemSchema),
   /** Whether the caller may acknowledge it now. */
@@ -72,6 +76,8 @@ export const transmittalDetailSchema = transmittalSchema.extend({
   sheetAttachmentId: z.uuid().nullable(),
   /** The one file of a hand-over on paper; null for any other, and until it is made. */
   packAttachmentId: z.uuid().nullable(),
+  /** Set once the worker has given that file up; no later look will find it. */
+  packFailure: z.enum(PACK_FAILURES).nullable(),
 });
 export type TransmittalDetail = z.infer<typeof transmittalDetailSchema>;
 

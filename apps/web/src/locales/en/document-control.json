@@ -649,7 +649,11 @@
       "making": "Recorded as {{ref}}. The file is being made.",
       "ready": "Recorded as {{ref}}. The file is ready.",
       "download": "Download the file to print",
-      "checkAgain": "Check again"
+      "checkAgain": "Check again",
+      "failed": {
+        "too_large": "Recorded as {{ref}}, but the file could not be made: the documents are too large to print as one (500 pages or 100 MB at most). Print with fewer documents, or save each one.",
+        "not_made": "Recorded as {{ref}}, but the file could not be made. Save each document and print it."
+      }
     }
   },
   "points": {

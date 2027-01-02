@@ -32,8 +32,13 @@ export function FileChoice({
           />
           <span className="min-w-0">
             {t(`submittals.answer.document.${file.kind}`)}
-            <bdi className="block text-sm">{file.organisationName}</bdi>
-            <bdi className="block text-sm break-all text-text-muted">{file.filename}</bdi>
+            {/* The line follows the page's direction; only the words inside keep their own. */}
+            <span className="block text-sm">
+              <bdi>{file.organisationName}</bdi>
+            </span>
+            <span className="block text-sm break-all text-text-muted">
+              <bdi>{file.filename}</bdi>
+            </span>
           </span>
         </label>
       ))}

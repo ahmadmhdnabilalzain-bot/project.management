@@ -1,4 +1,9 @@
-import { createPrintRoute, getTransmittalRoute, type Print } from '@pm/contracts';
+import {
+  createPrintRoute,
+  getTransmittalRoute,
+  type Print,
+  type TransmittalDetail,
+} from '@pm/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { unexpectedAnswer } from '../../../api/answers';
@@ -31,13 +36,19 @@ export function useCreatePrint(projectId: string, submittalId: string) {
 const ASK_MS = 4_000;
 const ASKS = 15;
 
-/** The file of one hand-over, `null` while the server has not made it. */
+type Pack = Pick<TransmittalDetail, 'packAttachmentId' | 'packFailure'>;
+
+/** Still being made: neither filed nor given up. */
+const isPending = (pack: Pack | undefined) =>
+  pack?.packAttachmentId === null && pack.packFailure === null;
+
+/** The file of one hand-over: its attachment once made, or why it never will be. */
 export function usePrintPack(scope: ProjectScope, projectId: string, transmittalId: string) {
   const client = useApiClient();
   const [asked, setAsked] = useState(0);
   const query = useQuery({
     queryKey: [...submittalsKey(scope, projectId), 'printPack', transmittalId],
-    queryFn: async ({ signal }): Promise<string | null> => {
+    queryFn: async ({ signal }): Promise<Pack> => {
       const { data, status } = await client.call(getTransmittalRoute, {
         signal,
         params: { projectId, transmittalId },
@@ -48,9 +59,9 @@ export function usePrintPack(scope: ProjectScope, projectId: string, transmittal
         throw unexpectedAnswer(getTransmittalRoute.operationId, status);
       }
       setAsked((count) => count + 1);
-      return data.packAttachmentId;
+      return { packAttachmentId: data.packAttachmentId, packFailure: data.packFailure };
     },
-    refetchInterval: (state) => (state.state.data === null && asked < ASKS ? ASK_MS : false),
+    refetchInterval: (state) => (isPending(state.state.data) && asked < ASKS ? ASK_MS : false),
   });
   return { ...query, isGivenUp: asked >= ASKS };
 }

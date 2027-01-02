@@ -106,11 +106,13 @@ export class TransmittalService {
     const own = recipients.find((entry) => entry.organisationId === reader.orgId);
     const records = (await scopesOf(tx, repository, [row]))(id);
     const made = await repository.madeFilesOf(tx, id);
+    const maySeePack = reader.access.mayViewPack(records);
     return {
       ...toTransmittal(row, recipients),
       items: await repository.items(tx, id),
       sheetAttachmentId: made.sheetAttachmentId,
-      packAttachmentId: reader.access.mayViewPack(records) ? made.packAttachmentId : null,
+      packAttachmentId: maySeePack ? made.packAttachmentId : null,
+      packFailure: maySeePack ? made.packFailure : null,
       canAcknowledge: own?.acknowledgedAt === null && reader.access.mayAcknowledge(records),
     };
   }

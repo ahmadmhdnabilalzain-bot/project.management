@@ -8,6 +8,7 @@ import {
   listSendsRoute,
   retireContactRoute,
   type Contact,
+  type PackFailure,
   type RouteContract,
   type Send,
   type SubmittalDetail,
@@ -103,6 +104,7 @@ async function open({
   sends = [] as Send[],
   permissions = MAY_SEND,
   pack = null as string | null,
+  packFailure = null as PackFailure | null,
 } = {}) {
   const base = fakeSubmittals({ records: [record], files: [SHEET] });
   const made: { route: string; options: CallOptions }[] = [];
@@ -119,7 +121,7 @@ async function open({
       case createPrintRoute.operationId:
         return answer(201, { transmittalId: id('0a007'), transmittalRef: 'TRS-0007' });
       case getTransmittalRoute.operationId:
-        return answer(200, { packAttachmentId: pack });
+        return answer(200, { packAttachmentId: pack, packFailure });
       case createSendRoute.operationId:
         return answer(202, sent({ state: 'waiting', finishedAt: null }));
       case createContactRoute.operationId:
@@ -408,5 +410,15 @@ describe('handed over on paper', () => {
     expect(
       screen.queryByRole('button', { name: 'Download the file to print' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('says_why_there_will_be_no_file_and_stops_asking', async () => {
+    const { user, asked } = await open({ packFailure: 'too_large' });
+    await user.click(await screen.findByRole('button', { name: 'Print for the subcontractor' }));
+    await user.click(within(step()).getByRole('button', { name: 'Record and make the file' }));
+    expect(await screen.findByText(/TRS-0007, but .* too large/)).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(/The file is being made/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+    expect(asked(getTransmittalRoute)).toHaveLength(1);
   });
 });
