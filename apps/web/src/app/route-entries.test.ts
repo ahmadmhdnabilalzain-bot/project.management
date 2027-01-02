@@ -95,6 +95,8 @@ describe('route entries', () => {
       'company-papers',
       'company-people',
       'company-person',
+      'company-pro-case',
+      'company-pro-cases',
       'contract',
       'contracts',
       'dashboard',

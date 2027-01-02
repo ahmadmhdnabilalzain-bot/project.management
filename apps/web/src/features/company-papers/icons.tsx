@@ -27,6 +27,9 @@ export const StaffPapersIcon = (props: IconProps) => (
 export const CompanyPapersIcon = (props: IconProps) => (
   <Drawing {...props} d="M5 21V4h9v17M14 9h5v12H3M8 8h3M8 12h3M8 16h3" />
 );
+export const CasesIcon = (props: IconProps) => (
+  <Drawing {...props} d="M4 8h16v12H4zM9 8V5h6v3M4 13h16" />
+);
 export const ExpiryIcon = (props: IconProps) => (
   <Drawing {...props} d="M12 7v5l3 2M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
 );

@@ -132,7 +132,7 @@ export function describeProCases(database: ScopedDatabase): DescribeRecords {
         title: LABEL[locale],
         status: row.status,
         dueDate: null,
-        deepLink: '/company/pro-cases',
+        deepLink: `/company/pro-cases/${row.id}`,
       });
     }
     return shown;

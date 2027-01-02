@@ -17,5 +17,7 @@ export const routeEntry: readonly RouteEntry[] = [
   entry('company-people', '/company/people', 'people'),
   entry('company-person', '/company/people/$personId', 'person'),
   entry('company-papers', '/company/papers', 'papers'),
+  entry('company-pro-cases', '/company/pro-cases', 'cases'),
+  entry('company-pro-case', '/company/pro-cases/$caseId', 'case'),
   entry('company-expiry', '/company/expiry', 'expiry'),
 ];

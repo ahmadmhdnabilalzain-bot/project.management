@@ -1,6 +1,7 @@
 import {
   companyScanRoutes,
   personScanRoutes,
+  proCaseScanRoutes,
   type PersonScanLinkRequest,
   type ScanResponse,
 } from '@pm/contracts';
@@ -13,18 +14,31 @@ import { attemptFor, isSpent, type UploadAttempt } from '../../api/upload-record
 import { contentTypeOf, sendFile, sha256Of } from '../../api/upload-transfer';
 import { useCompany, type PaperOwner } from './queries';
 
+/** Through what a paper's files are reached: its owner, or a PRO case that names it. */
+export type ScanSource = PaperOwner | { readonly caseId: string };
+
+export const isPersonSource = (source: ScanSource) => source !== 'company' && 'personId' in source;
+
+/** For a case, `documentId` is the case's item. */
+function reach(source: ScanSource, documentId: string) {
+  if (source === 'company') return { routes: companyScanRoutes, params: { documentId } };
+  if ('personId' in source) return { routes: personScanRoutes, params: { ...source, documentId } };
+  return { routes: proCaseScanRoutes, params: { ...source, itemId: documentId } };
+}
+
 /** A file being checked changes by itself, so the list is read again until it has. */
 const CHECK_POLL_MS = 4_000;
 /** The server reads the whole file back before it answers. */
 const COMPLETE_TIMEOUT_MS = 120_000;
 
 /** The files of one document: read, add, open and remove. */
-export function useScans(owner: PaperOwner, documentId: string) {
+export function useScans(source: ScanSource, documentId: string) {
   const client = useApiClient();
   const queries = useQueryClient();
   const { organisationId, key } = useCompany();
-  const routes = owner === 'company' ? companyScanRoutes : personScanRoutes;
-  const params = { organisationId, ...(owner === 'company' ? {} : owner), documentId };
+  const reached = reach(source, documentId);
+  const { routes } = reached;
+  const params = { organisationId, ...reached.params };
   const queryKey = [...key, 'scans', documentId];
   const reread = () => queries.invalidateQueries({ queryKey });
 

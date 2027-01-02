@@ -132,6 +132,7 @@ const type = (
   hasNumber: true,
   numberRequired: subjectKind === 'person',
   hasExpiry: true,
+  health: false,
 });
 
 const LATER = '2030-01-01T00:00:00.000Z';

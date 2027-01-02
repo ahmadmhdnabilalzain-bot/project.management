@@ -1,6 +1,6 @@
 import { NAV_ORDER, type NavEntry, type NavGroup } from '../../shell/nav-registry';
-import { CompanyPapersIcon, ExpiryIcon, StaffPapersIcon } from './icons';
-import { EXPIRY_PATH, PAPERS_PATH, PEOPLE_PATH } from './paths';
+import { CasesIcon, CompanyPapersIcon, ExpiryIcon, StaffPapersIcon } from './icons';
+import { CASES_PATH, EXPIRY_PATH, PAPERS_PATH, PEOPLE_PATH } from './paths';
 
 const GROUP: NavGroup = {
   id: 'company-papers',
@@ -40,6 +40,13 @@ export const navEntry: readonly NavEntry[] = [
     { en: 'Company papers', ar: 'وثائق الشركات' },
     CompanyPapersIcon,
     'company_document:view',
+  ),
+  entry(
+    'company-pro-cases',
+    CASES_PATH,
+    { en: 'PRO cases', ar: 'معاملات المندوب' },
+    CasesIcon,
+    'pro_case:view',
   ),
   entry(
     'company-expiry',

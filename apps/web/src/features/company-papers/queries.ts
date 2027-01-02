@@ -38,15 +38,15 @@ export function useCompany() {
 }
 
 /** One call that answers with `expected`, or fails. The client has checked the body against it. */
-function useAsk() {
+export function useAsk() {
   const client = useApiClient();
   return async <Answer>(
     route: RouteContract,
-    expected: number,
+    expected: number | readonly number[],
     options: CallOptions,
   ): Promise<Answer> => {
     const { data, status } = await client.call(route, options);
-    if (status !== expected) throw unexpectedAnswer(route.operationId, status);
+    if (![expected].flat().includes(status)) throw unexpectedAnswer(route.operationId, status);
     return data as Answer;
   };
 }
@@ -57,7 +57,7 @@ interface Page<Item> {
 }
 
 /** A keyset list, read page by page on demand. */
-function usePages<Item>(
+export function usePages<Item>(
   queryKey: readonly unknown[],
   ask: (cursor: string | undefined, signal: AbortSignal) => Promise<Page<Item>>,
   isEnabled = true,
@@ -191,7 +191,7 @@ export function useStaffRoles() {
 }
 
 /** A change of the company's papers: everything read of them is read again afterwards. */
-function useChange<Input>(run: (input: Input) => Promise<unknown>) {
+export function useChange<Input, Answer = unknown>(run: (input: Input) => Promise<Answer>) {
   const { key } = useCompany();
   const queryClient = useQueryClient();
   return useMutation({

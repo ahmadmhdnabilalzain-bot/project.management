@@ -1,4 +1,4 @@
-import type { ProCaseAction, ProCaseCommand, ProCaseStatus } from '@pm/contracts';
+import { LIVE_PRO_CASE_STATUSES, PRO_CASE_MOVES, type ProCaseAction } from '@pm/contracts';
 import { addDays, civilDate } from '../../../platform/calendar/civil-date.js';
 
 /** The rules of a PRO case that need no database (staff documents design sections 6.2 and 6.3). */
@@ -6,37 +6,10 @@ import { addDays, civilDate } from '../../../platform/calendar/civil-date.js';
 /** Days before a paper expires by which its renewal should be done. A planning default. */
 export const CASE_BUFFER_DAYS = 14;
 
-export const LIVE_STATUSES = [
-  'open',
-  'in_progress',
-  'submitted_to_authority',
-  'blocked',
-] as const satisfies readonly ProCaseStatus[];
+export { LIVE_PRO_CASE_STATUSES as LIVE_STATUSES, PRO_CASE_MOVES as TRANSITIONS };
 
 export const isLive = (status: string): boolean =>
-  (LIVE_STATUSES as readonly string[]).includes(status);
-
-interface Transition {
-  /** Who may: the PRO working the case, or the company's people who asked for it. */
-  readonly by: 'pro' | 'company';
-  readonly from: readonly ProCaseStatus[];
-  readonly to: ProCaseStatus;
-  readonly needsNote?: true;
-}
-
-export const TRANSITIONS: Readonly<Record<ProCaseCommand, Transition>> = {
-  start: { by: 'pro', from: ['open'], to: 'in_progress' },
-  'submit-to-authority': { by: 'pro', from: ['in_progress'], to: 'submitted_to_authority' },
-  block: {
-    by: 'pro',
-    from: ['open', 'in_progress', 'submitted_to_authority'],
-    to: 'blocked',
-    needsNote: true,
-  },
-  resume: { by: 'pro', from: ['blocked'], to: 'in_progress' },
-  complete: { by: 'pro', from: ['in_progress', 'submitted_to_authority'], to: 'completed' },
-  cancel: { by: 'company', from: LIVE_STATUSES, to: 'cancelled', needsNote: true },
-};
+  (LIVE_PRO_CASE_STATUSES as readonly string[]).includes(status);
 
 const ACTION_BY_TYPE: Readonly<Record<string, ProCaseAction>> = {
   'P-RESVISA': 'renew_residence_visa',

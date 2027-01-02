@@ -13,9 +13,8 @@ import {
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { saveFile } from '../document-control/file-access';
-import { useCompany, type Paper, type PaperOwner } from './queries';
-import { useScans } from './scan-queries';
-import { usePaperWords } from './words';
+import { useCompany } from './queries';
+import { isPersonSource, useScans, type ScanSource } from './scan-queries';
 
 const TONE: Readonly<Record<ScanResponse['status'], BadgeTone>> = {
   pending_upload: 'neutral',
@@ -29,26 +28,31 @@ const TONE: Readonly<Record<ScanResponse['status'], BadgeTone>> = {
 
 /** The scanned copies of one paper. A current or draft paper takes and loses files. */
 export function ScanDialog({
-  owner,
-  paper,
+  source,
+  documentId,
+  typeName,
+  isCurrent,
   mayAdd,
   mayRemove,
   onClose,
 }: {
-  readonly owner: PaperOwner;
-  readonly paper: Paper;
+  readonly source: ScanSource;
+  /** The paper, or the item of a case that names it. */
+  readonly documentId: string;
+  readonly typeName: string;
+  /** A draft or submitted paper: one whose files still change. */
+  readonly isCurrent: boolean;
   readonly mayAdd: boolean;
   readonly mayRemove: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation('company-papers');
-  const words = usePaperWords();
   const { may } = useCompany();
   const format = useFormatters();
-  const scans = useScans(owner, paper.id);
-  const isPerson = owner !== 'company';
+  const scans = useScans(source, documentId);
+  // A case is reason enough; a person's paper asks for one and for the right to see identity.
+  const isPerson = isPersonSource(source);
   const mayOpen = !isPerson || may('worker:view_identity');
-  const isCurrent = paper.state === 'draft' || paper.state === 'submitted';
   const [reason, setReason] = useState<RevealReason>();
   const [isReasonMissing, setReasonMissing] = useState(false);
   const [removing, setRemoving] = useState<string>();
@@ -70,7 +74,7 @@ export function ScanDialog({
     <Dialog
       isOpen
       onClose={onClose}
-      title={t('scan.title', { type: words.typeName(paper.documentTypeId) })}
+      title={t('scan.title', { type: typeName })}
       description={t('scan.description')}
       footer={
         <Button variant="secondary" onClick={onClose}>
