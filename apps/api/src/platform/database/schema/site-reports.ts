@@ -575,6 +575,7 @@ export const dsrNotes = pgTable(
       .where(sql`${table.clientId} is not null`),
     index('dsr_notes_section_idx').on(table.tenantId, table.sectionId, table.id),
     check('dsr_notes_kind_valid', inList(table.kind, DSR_NOTE_KINDS)),
+    check('dsr_notes_text_text', textWithin(table.text)),
     check('dsr_notes_lang_valid', inList(table.lang, ['en', 'ar'])),
     tenantProjectScope(table.tenantId, table.projectId),
     pgPolicy('dsr_notes_own_insert', {

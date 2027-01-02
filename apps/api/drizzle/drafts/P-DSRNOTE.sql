@@ -16,6 +16,7 @@ CREATE TABLE "dsr_notes" (
 	"created_by" uuid,
 	"updated_by" uuid,
 	CONSTRAINT "dsr_notes_kind_valid" CHECK ("dsr_notes"."kind" in ('safety', 'quality', 'access', 'general')),
+	CONSTRAINT "dsr_notes_text_text" CHECK ("dsr_notes"."text" is null or (length("dsr_notes"."text") between 1 and 4000 and "dsr_notes"."text" ~ '[^[:space:]]')),
 	CONSTRAINT "dsr_notes_lang_valid" CHECK ("dsr_notes"."lang" in ('en', 'ar'))
 );
 --> statement-breakpoint

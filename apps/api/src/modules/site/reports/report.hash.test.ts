@@ -99,6 +99,30 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
   });
 
+  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes'])(
+    'does not cover its %s',
+    (family) => {
+      const holding = (rows: readonly object[]) =>
+        reportHash(
+          {
+            report: { id: 'r' },
+            weather: null,
+            sections: [without],
+            workLines: [],
+            equipmentLines: [],
+            hindrances: [],
+            notes: [],
+            evidence: [],
+            manpower: [],
+            [family]: rows,
+          } as unknown as ReportFamily,
+          new Map(),
+        );
+
+      expect(holding([{ id: 'x', sectionId: 's' }])).toBe(holding([]));
+    },
+  );
+
   it('covers that the company is missing and why', () => {
     expect(hash(without)).not.toBe(hash(section('not_reporting', 'Did not hand in.')));
   });
