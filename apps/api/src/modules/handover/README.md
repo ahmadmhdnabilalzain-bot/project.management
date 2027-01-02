@@ -55,6 +55,9 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   With none or several, it is refused until the consultant or the host chooses one.
 - Only the host changes the settings, whoever else holds `closeout:admin`. A consultant that hosts
   does the host's tasks without the employer role.
+- What a decider writes (on a return, a waiver or a due date) is told to the provider, the client
+  side and the consultants only. Another contractor sees the outcome and no comment.
+- A reviewer that left the project is shown as not appointed.
 
 - Nobody chosen means the lead consultant, else the supervision consultant, by an appointment
   that stands. A stand-in is one of those two, or the MEP consultant for a services item.
