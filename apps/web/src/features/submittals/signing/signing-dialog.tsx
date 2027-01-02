@@ -1,6 +1,7 @@
 import type { SignatureChallengeResponse } from '@pm/contracts';
-import { SUBMITTAL_FILE_ROLES, type SubmittalFileRole } from '@pm/contracts';
+import { SUBMITTAL_FILE_ROLES, type SubmittalFileRole, type SubmittalKind } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import { fileRoleKey } from '../file-roles';
 import { problemTextKey } from '../../../api/problem-text';
 import { Button, Dialog } from '../../../components/ui';
 import { GoingOut } from '../markup/going-out';
@@ -19,6 +20,7 @@ const isFileRole = (role: string): role is SubmittalFileRole =>
  */
 export function SigningDialog({
   shown,
+  kind,
   outcomeLabel,
   mark,
   markError,
@@ -31,6 +33,8 @@ export function SigningDialog({
   onAskAgain,
 }: {
   readonly shown: SignatureChallengeResponse;
+  /** The kind of the record, which names its files. */
+  readonly kind: SubmittalKind;
   readonly outcomeLabel: string;
   readonly mark: MarkDraft;
   readonly markError: string | undefined;
@@ -122,7 +126,7 @@ export function SigningDialog({
                   )}
                   {isFileRole(file.role) && (
                     <span className="text-sm text-text-muted">
-                      {t(`submittals.files.roles.${file.role}`)}
+                      {t(fileRoleKey(kind, file.role))}
                     </span>
                   )}
                 </li>
