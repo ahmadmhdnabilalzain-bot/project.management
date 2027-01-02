@@ -41,6 +41,14 @@ export const getEmergencyPlanRoute = defineRoute({
   tags,
   responses: { 200: tree, ...readProblems },
 });
+export const getEmergencyPosterRoute = defineRoute({
+  operationId: 'getEmergencyPoster',
+  method: 'get',
+  path: `${PLAN}/poster`,
+  summary: 'The tree as it is printed now; refused while no list has a line',
+  tags,
+  responses: { 200: tree, ...readProblems, 422: problem('EMERGENCY_PLAN_EMPTY.') },
+});
 export const setUpEmergencyPlanRoute = defineRoute({
   operationId: 'setUpEmergencyPlan',
   method: 'post',
@@ -124,6 +132,7 @@ export const retireEmergencyExternalRoute = defineRoute({
 
 export const EMERGENCY_ROUTES = [
   getEmergencyPlanRoute,
+  getEmergencyPosterRoute,
   setUpEmergencyPlanRoute,
   updateEmergencyPlanRoute,
   confirmEmergencyPlanRoute,

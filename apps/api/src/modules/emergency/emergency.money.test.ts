@@ -22,13 +22,20 @@ const viewer = {
 const tx = null as unknown as TenantTransaction;
 const PRICE = 'Call out costs AED 500';
 const row = { id: randomUUID(), rowVersion: 1 };
+const PARTICIPANT = randomUUID();
 
 const wrote = vi.fn();
 const deps = {
   repository: {
     companies: () =>
       Promise.resolve([
-        { organisationId: ORG, partyType: 'main_contractor', status: 'active', accessMode: 'user' },
+        {
+          organisationId: ORG,
+          participantId: PARTICIPANT,
+          partyType: 'main_contractor',
+          status: 'active',
+          accessMode: 'user',
+        },
       ]),
     plan: () => Promise.resolve({ id: randomUUID(), status: 'draft', rowVersion: 1 }),
     entries: () => Promise.resolve([row]),
@@ -36,6 +43,8 @@ const deps = {
     insertExternals: wrote,
     changeExternal: wrote,
     changeEntry: wrote,
+    changePlan: wrote,
+    insertEntries: wrote,
   },
   moneyGuard: new MoneyGuard({ warn: vi.fn() }),
 } as unknown as EmergencyServiceDependencies;
@@ -46,7 +55,20 @@ describe('a price in the free text of the tree', () => {
   const services = new EmergencyExternalService(deps);
   const lines = new EmergencyService(deps);
 
+  const newContact = {
+    emergencyKind: 'fire',
+    labelEn: 'Warden',
+    labelAr: null,
+    instructionEn: null,
+    instructionAr: null,
+    showNameOnKiosk: false,
+    target: { entryKind: 'named_contact', participantId: PARTICIPANT, contactName: PRICE },
+  } as const;
+
   it.each([
+    ['the site address', () => lines.updatePlan(tx, viewer, 1, { siteAddressEn: PRICE } as never)],
+    ['the gate note', () => lines.updatePlan(tx, viewer, 1, { siteGateNote: PRICE } as never)],
+    ['the name of a contact', () => lines.createEntry(tx, viewer, newContact as never)],
     ['a new service', () => services.createExternal(tx, viewer, words as never)],
     ['a changed service', () => services.updateExternal(tx, viewer, row.id, 1, words as never)],
     ['the reason for retiring a service', () => services.retireExternal(tx, viewer, row.id, PRICE)],

@@ -22,7 +22,7 @@ export const planEmpty = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.emergencyPlanEmpty,
     422,
-    'The plan has no line in any list. Add one before confirming.',
+    'No list has a line yet. Add or confirm one first.',
   );
 
 export const listFull = (): DomainError =>

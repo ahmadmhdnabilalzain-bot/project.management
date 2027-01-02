@@ -6,6 +6,8 @@ import {
   type EmergencyKind,
   type EmergencyPlanView,
 } from '@pm/contracts';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createFormatters } from '../../i18n/format';
 import { emergencyStrings } from './namespace';
 
@@ -15,6 +17,23 @@ const { en, ar } = emergencyStrings;
 const dates = createFormatters({ language: 'en' });
 
 type Plan = NonNullable<EmergencyPlanView['plan']>;
+
+/** The moment of printing, also when the page has been open since yesterday. */
+function usePrintedOn(): Date {
+  const [printedOn, setPrintedOn] = useState(() => new Date());
+  useEffect(() => {
+    const stamp = () => {
+      flushSync(() => {
+        setPrintedOn(new Date());
+      });
+    };
+    window.addEventListener('beforeprint', stamp);
+    return () => {
+      window.removeEventListener('beforeprint', stamp);
+    };
+  }, []);
+  return printedOn;
+}
 
 /** The words of the poster are in both languages whoever prints it. */
 function Both({ english, arabic }: { readonly english: string; readonly arabic: string }) {
@@ -131,14 +150,24 @@ function PosterList({
   );
 }
 
-/** The title, the DRAFT band, where the site is and when the plan was confirmed: on every page. */
-function PosterHeader({ plan }: { readonly plan: Plan }) {
+/** Title, project, DRAFT band, where the site is, confirmed and printed when: on every page. */
+function PosterHeader({
+  plan,
+  projectName,
+}: {
+  readonly plan: Plan;
+  readonly projectName: string;
+}) {
+  const printedOn = usePrintedOn();
   const isDraft = plan.status === 'draft' || plan.changedSinceConfirmation || plan.overdue;
   return (
     <div className="pb-2">
       <h1 className="text-3xl font-bold">
         <Both english={en.title} arabic={ar.title} />
       </h1>
+      <p className="break-words text-xl font-semibold">
+        <bdi>{projectName}</bdi>
+      </p>
       {isDraft && (
         <p className="my-1 border-4 border-current p-1 text-center text-2xl font-bold">
           {en.poster.draft} / {ar.poster.draft}
@@ -154,12 +183,23 @@ function PosterHeader({ plan }: { readonly plan: Plan }) {
           <bdi>{dates.date(new Date(plan.confirmedAt))}</bdi>
         </p>
       )}
+      <p>
+        {en.poster.printedOn} / {ar.poster.printedOn}: <bdi>{dates.date(printedOn)}</bdi>
+      </p>
     </div>
   );
 }
 
 /** What the browser prints from this page: the five lists on one wall sheet. */
-export function Poster({ view, plan }: { readonly view: EmergencyPlanView; readonly plan: Plan }) {
+export function Poster({
+  view,
+  plan,
+  projectName,
+}: {
+  readonly view: EmergencyPlanView;
+  readonly plan: Plan;
+  readonly projectName: string;
+}) {
   // Left to right whoever prints it: one wall sheet, the same in every hand.
   return (
     <div
@@ -172,7 +212,7 @@ export function Poster({ view, plan }: { readonly view: EmergencyPlanView; reado
         <thead>
           <tr>
             <td>
-              <PosterHeader plan={plan} />
+              <PosterHeader plan={plan} projectName={projectName} />
             </td>
           </tr>
         </thead>

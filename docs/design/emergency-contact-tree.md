@@ -201,6 +201,8 @@ The poster is an ADR-0017 document job.
 | Permission | `emergency_plan:view` and `report:export` |
 | Route | `POST /v1/projects/{projectId}/document-templates/hse.emergency_poster/jobs`, result at `/v1/projects/{projectId}/document-jobs/{jobId}` (ADR-0017, R5) |
 
+**As built (M08-5a).** The poster is a print page of the browser, not a document job. The print button reads `GET /emergency-plan/poster` first (`emergency_plan:view`): it answers `422 EMERGENCY_PLAN_EMPTY` while no list has an active line, and records `emergency.poster_printed`. It does not ask for `report:export`, which the HSE manager who keeps the plan does not hold, and the sheet carries nothing the page does not show. Printing from the browser menu records nothing.
+
 A draft plan prints with a "DRAFT, not confirmed" band across the page, so a poster is never mistaken for the confirmed one. A plan with no active entry in any kind is `422 EMERGENCY_PLAN_EMPTY` and no job is created. The poster carries the numbers as they were at job time, and the job's snapshot follows ADR-0017 D7.
 
 ## 7. The site kiosk

@@ -36,6 +36,7 @@ describe('a stored answer', () => {
       null as unknown as EmergencyExternalService,
       null as unknown as Database,
       idempotency,
+      null as never,
     );
     const request = {
       headers: { 'idempotency-key': `"${randomUUID()}"` },

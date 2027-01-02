@@ -9,7 +9,8 @@ export type EmergencyAction =
   | 'emergency.reordered'
   | 'emergency.external_changed'
   | 'emergency.plan_changed'
-  | 'emergency.plan_confirmed';
+  | 'emergency.plan_confirmed'
+  | 'emergency.poster_printed';
 
 /**
  * The log holds no number and no name, and no digest of one: a phone number is short enough to be

@@ -3,6 +3,7 @@ import {
   type EmergencyEntryView,
   type EmergencyPlanView,
   getEmergencyPlanRoute,
+  getEmergencyPosterRoute,
   confirmEmergencyPlanRoute,
   type EmergencyExternalView,
   reorderEmergencyEntriesRoute,
@@ -426,5 +427,71 @@ describe('changing the tree', () => {
     await waitFor(() => {
       expect(sent(call, updateEmergencyPlanRoute)[1]?.ifMatch).toBe(4);
     });
+  });
+});
+
+describe('printing', () => {
+  const printButton = () => screen.findByRole('button', { name: 'Print poster' });
+
+  it('reads the tree for the sheet and then opens the print dialog', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const { call } = await open(tree(false));
+
+    await userEvent.click(await printButton());
+
+    await waitFor(() => {
+      expect(print).toHaveBeenCalledOnce();
+    });
+    expect(sent(call, getEmergencyPosterRoute)).toHaveLength(1);
+    print.mockRestore();
+  });
+
+  it('says why and prints nothing when the server refuses an empty sheet', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const { call } = await open(tree(false));
+    call.mockImplementation(() =>
+      Promise.reject(
+        new ApiError({
+          code: 'EMERGENCY_PLAN_EMPTY',
+          operation: 'getEmergencyPoster',
+          status: 422,
+          message: 'Refused.',
+        }),
+      ),
+    );
+
+    await userEvent.click(await printButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Add or confirm at least one line first.',
+    );
+    expect(print).not.toHaveBeenCalled();
+    print.mockRestore();
+  });
+
+  it('carries the project and the day of printing', async () => {
+    const { container } = await open(tree(false));
+    await screen.findByRole('list', { name: 'Fire' });
+
+    // The page was opened earlier; the sheet says when it was printed, by the site’s clock.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-05T21:00:00.000Z'));
+    window.dispatchEvent(new Event('beforeprint'));
+    vi.useRealTimers();
+
+    const header = container.querySelector('.print-sheet thead');
+    expect(header).toHaveTextContent(TEST_PROJECT.name);
+    expect(header).toHaveTextContent(/Printed on.*6.Mar.2027/);
+  });
+
+  it('has no sheet while every number is only suggested', async () => {
+    const view = tree(false);
+    const { container } = await open({
+      ...view,
+      entries: [entry(1, { status: 'suggested' })],
+    });
+    await screen.findByRole('list', { name: 'Fire' });
+
+    expect(container.querySelector('.print-sheet')).toBeNull();
   });
 });

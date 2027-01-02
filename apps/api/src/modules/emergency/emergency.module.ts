@@ -8,6 +8,7 @@ import { OrgChartRepository } from '../platform/org-chart/org-chart.repository.j
 import { EmergencyController } from './emergency.controller.js';
 import { EmergencyRepository } from './emergency.repository.js';
 import { EmergencyExternalService } from './emergency-external.service.js';
+import { EmergencyPosterService } from './emergency-poster.service.js';
 import { EmergencyService } from './emergency.service.js';
 import type { EmergencyServiceDependencies } from './emergency.writes.js';
 
@@ -50,6 +51,11 @@ const EMERGENCY_DEPENDENCIES = Symbol('EMERGENCY_DEPENDENCIES');
       provide: EmergencyExternalService,
       inject: [EMERGENCY_DEPENDENCIES],
       useFactory: (deps: EmergencyServiceDependencies) => new EmergencyExternalService(deps),
+    },
+    {
+      provide: EmergencyPosterService,
+      inject: [EMERGENCY_DEPENDENCIES],
+      useFactory: (deps: EmergencyServiceDependencies) => new EmergencyPosterService(deps),
     },
   ],
 })

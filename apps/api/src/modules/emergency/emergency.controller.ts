@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, Inject, Param, Req } from '@nestjs/common';
+import { Body, Controller, Header, Headers, HttpCode, Inject, Param, Req } from '@nestjs/common';
 import {
   confirmEmergencyPlanRoute,
   createEmergencyEntryRoute,
@@ -11,6 +11,7 @@ import {
   emergencyExternalBodySchema,
   type EmergencyPlanView,
   getEmergencyPlanRoute,
+  getEmergencyPosterRoute,
   idParamSchema,
   reorderEmergencyEntriesRoute,
   reorderEmergencyEntriesSchema,
@@ -44,6 +45,7 @@ import type { EmergencyViewer } from './emergency.access.js';
 import { emergencyForbidden } from './emergency.errors.js';
 import { EDIT, emergencyResource, VIEW } from './emergency.resource.js';
 import { EmergencyExternalService } from './emergency-external.service.js';
+import { EmergencyPosterService } from './emergency-poster.service.js';
 import { EmergencyService } from './emergency.service.js';
 
 const idPipe = new ZodValidationPipe(idParamSchema);
@@ -58,6 +60,7 @@ export class EmergencyController {
     @Inject(EmergencyExternalService) private readonly externals: EmergencyExternalService,
     @Inject(Database) private readonly database: Database,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(EmergencyPosterService) private readonly posters: EmergencyPosterService,
   ) {}
 
   @Route(getEmergencyPlanRoute)
@@ -67,6 +70,16 @@ export class EmergencyController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<EmergencyPlanView> {
     return this.scoped(request, projectId, (tx, viewer) => this.service.view(tx, viewer));
+  }
+
+  @Route(getEmergencyPosterRoute)
+  @Header('cache-control', 'no-store')
+  @RequirePermission(VIEW, emergencyResource)
+  poster(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<EmergencyPlanView> {
+    return this.scoped(request, projectId, (tx, viewer) => this.posters.print(tx, viewer));
   }
 
   @Route(setUpEmergencyPlanRoute)
@@ -224,7 +237,10 @@ export class EmergencyController {
     return this.database.withScope(scope, (tx) => work(tx, viewer));
   }
 
-  /** A `POST` carries a key, so a repeat answers as the first time and writes nothing. */
+  /**
+   * A `POST` carries a key, so a repeat writes nothing. The tree names people and their numbers, so
+   * no answer is stored: a repeat is answered with the tree as it stands then.
+   */
   private async once(
     request: FastifyRequest,
     projectId: string,
@@ -235,7 +251,8 @@ export class EmergencyController {
     const { scope, viewer } = this.caller(request, projectId);
     const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
     if (key === undefined) throw new Error('A required idempotency key is never undefined.');
-    const { response } = await this.idempotency.execute(
+    let answer: EmergencyPlanView | undefined;
+    await this.idempotency.execute(
       {
         tenantId: viewer.principal.tenantId,
         userId: viewer.principal.userId,
@@ -248,13 +265,12 @@ export class EmergencyController {
           body: sent.body ?? {},
         }),
       },
-      async (tx) => ({
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-        body: await work(tx, viewer),
-      }),
+      async (tx) => {
+        answer = await work(tx, viewer);
+        return { status: 200, headers: {}, body: null };
+      },
       (tx) => this.service.assertEditor(tx, viewer),
     );
-    return response.body as EmergencyPlanView;
+    return answer ?? this.scoped(request, projectId, (tx) => this.service.view(tx, viewer));
   }
 }

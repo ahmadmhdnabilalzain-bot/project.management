@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
+import { useCurrentProject } from '../../app/current-project';
 import { useSignedInUser } from '../auth/session-context';
 import { ApiError } from '../../api/errors';
 import { type Asked, refreshed } from './asked';
@@ -12,7 +13,7 @@ import { EmergencyList } from './emergency-list';
 import { PlanSummary } from './plan-summary';
 import { Poster } from './poster';
 import { ProblemText } from './problem-text';
-import { useEmergencyPlan, useTreeChange } from './queries';
+import { useEmergencyPlan, usePosterPrint, useTreeChange } from './queries';
 import { Services } from './services';
 import { TreeDialog } from './tree-dialog';
 
@@ -23,6 +24,8 @@ export function EmergencyPage() {
   const projectId = useProjectId() ?? '';
   const tree = useEmergencyPlan(user, projectId);
   const change = useTreeChange(user, projectId);
+  const print = usePosterPrint(user, projectId);
+  const projectName = useCurrentProject().project?.name ?? '';
   const [asked, setAsked] = useState<Asked>();
   const isArabic = i18n.resolvedLanguage === 'ar';
   useDocumentTitle(t('title'));
@@ -37,8 +40,9 @@ export function EmergencyPage() {
         plan && (
           <Button
             variant="secondary"
+            disabled={print.isPending}
             onClick={() => {
-              window.print();
+              print.mutate();
             }}
           >
             {t('print')}
@@ -70,6 +74,7 @@ export function EmergencyPage() {
     <>
       {header}
       {failure}
+      <ProblemText error={print.error} />
       {!plan ? (
         <>
           <EmptyState title={t('notSetUp')} description={t('notSetUpHint')} />
@@ -117,7 +122,10 @@ export function EmergencyPage() {
           </div>
         </div>
       )}
-      {plan && <Poster view={view} plan={plan} />}
+      {/* Without one line there is nothing for a wall, however the page is printed. */}
+      {plan && view.entries.some(({ status }) => status === 'active') && (
+        <Poster view={view} plan={plan} projectName={projectName} />
+      )}
       {asked && (
         <TreeDialog
           asked={asked}

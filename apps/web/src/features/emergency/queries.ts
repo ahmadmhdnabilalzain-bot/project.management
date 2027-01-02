@@ -8,6 +8,7 @@ import {
   type EmergencyKind,
   type EmergencyPlanView,
   getEmergencyPlanRoute,
+  getEmergencyPosterRoute,
   reorderEmergencyEntriesRoute,
   retireEmergencyEntryRoute,
   retireEmergencyExternalRoute,
@@ -18,6 +19,7 @@ import {
   type UpdateEmergencyPlan,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { flushSync } from 'react-dom';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { RouteResult } from '../../api/client';
@@ -168,5 +170,34 @@ export function useTreeChange(scope: ProjectScope, projectId: string) {
       queryClient.setQueryData(queryKey, tree);
     },
     onError: () => queryClient.invalidateQueries({ queryKey }),
+  });
+}
+
+/**
+ * Prints the poster. The tree is read again first, so the sheet carries the numbers as they are
+ * now; the server refuses an empty one and records that it was printed.
+ */
+export function usePosterPrint(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const queryKey = planKey(scope, projectId);
+  return useMutation({
+    mutationFn: async (): Promise<EmergencyPlanView> => {
+      const answer: RouteResult<typeof getEmergencyPosterRoute> = await client.call(
+        getEmergencyPosterRoute,
+        { params: { projectId } },
+      );
+      if (answer.status !== 200) {
+        throw unexpectedAnswer(getEmergencyPosterRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
+    onSuccess: (tree) => {
+      // The page shows what was read before the print dialog opens.
+      flushSync(() => {
+        queryClient.setQueryData(queryKey, tree);
+      });
+      window.print();
+    },
   });
 }
