@@ -5,24 +5,22 @@ import {
   MAX_MINUTE_ITEMS,
   minuteItemInputSchema,
 } from '@pm/contracts';
-import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { MinutesIncompleteError } from '../site.errors.js';
 import { siteDate } from '../weather/weather-days.js';
-import type { MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { itemAudience } from './domain/audience.js';
 import { checkForIssue } from './domain/issue-rules.js';
 import { issueFacts } from './issue-facts.js';
-import { type AskedItem, LiveActions } from './live-actions.js';
+import { type AskedItem, LiveActions, type Writing } from './live-actions.js';
 import type { MinutesDependencies } from './minutes.service.js';
 
 export async function assignNow(
   deps: MinutesDependencies,
   tx: TenantTransaction,
-  principal: Principal,
-  { meeting, series }: { meeting: MeetingRow; series: SeriesRow },
-  line: AssignActionNowRequest,
+  writing: Writing,
+  { line, ref }: { line: AssignActionNowRequest; ref: string },
 ): Promise<void> {
+  const { principal, meeting } = writing;
   const draft = await deps.minutes.draft(tx, meeting.id, { lock: true });
   if (draft === undefined) throw new Error('Assign now needs the draft it has just started.');
   if (draft.items.length >= MAX_MINUTE_ITEMS) {
@@ -40,11 +38,7 @@ export async function assignNow(
   const [checked] = checkForIssue([item], facts);
   const asked = checked as AskedItem;
 
-  const live = new LiveActions(deps);
-  const writing = { principal, meeting, series };
-  const [ref] = await live.numbers(tx, writing, 1);
-  if (ref === undefined) throw new Error('An action has no number.');
-  const id = await live.insert(tx, writing, asked, ref);
+  const id = await new LiveActions(deps).insert(tx, writing, asked, ref);
   // The two companies that act on it; the readers of the minutes get it when they are issued.
   const parties = itemAudience(
     {

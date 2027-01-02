@@ -30,6 +30,8 @@ export interface CheckedAction {
   readonly checker: string;
   readonly checkerUserId: string | null;
   readonly checkOn: string;
+  /** What the line itself names; the rest is filled in, and a live action keeps its own. */
+  readonly named: { readonly checker: boolean; readonly checkOn: boolean };
 }
 
 export interface CheckedItem extends Omit<MinuteItemInput, 'action'> {
@@ -115,7 +117,16 @@ function checkedAction(item: MinuteItemInput, at: number, facts: IssueFacts): Ch
   const check = checkOn ?? dueOn;
   if (check < dueOn) throw refuse('the day of the check is before the date it is due.');
   const checkerUserId = checkingPerson(named, { checker, assignee }, facts, refuse);
-  return { assignee, forCompany, personId: userId, dueOn, checker, checkerUserId, checkOn: check };
+  return {
+    assignee,
+    forCompany,
+    personId: userId,
+    dueOn,
+    checker,
+    checkerUserId,
+    checkOn: check,
+    named: { checker: named !== null, checkOn: checkOn !== null },
+  };
 }
 
 /** The items as they will be issued, or the first thing that is missing. */

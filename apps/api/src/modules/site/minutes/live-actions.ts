@@ -25,7 +25,7 @@ export type AskedItem = CheckedItem & { readonly action: CheckedAction };
 
 export interface Writing {
   readonly principal: Principal;
-  readonly meeting: Pick<MeetingRow, 'id' | 'tenantId' | 'projectId'>;
+  readonly meeting: Pick<MeetingRow, 'id' | 'tenantId' | 'projectId' | 'heldAt'>;
   readonly series: SeriesRow;
 }
 
@@ -91,7 +91,12 @@ export class LiveActions {
 
   /** The minutes' wording wins. Says nothing and writes nothing when they agree. */
   async confirm(tx: TenantTransaction, writing: Writing, live: ActionRow, item: AskedItem) {
-    const { personId, dueOn, checkerUserId, checkOn } = item.action;
+    const { personId, dueOn, named } = item.action;
+    // What the line leaves open stays as it stands: whoever issues does not become the checker, and
+    // a day that a check moved is not moved back. The checking company is the same, or the line
+    // would be another action (`reconcile`).
+    const checkerUserId = named.checker ? item.action.checkerUserId : live.checkerUserId;
+    const checkOn = named.checkOn || dueOn !== live.dueOn ? item.action.checkOn : live.checkOn;
     const names = await this.names(tx, [live.checkerUserId, personId, checkerUserId]);
     const person = (id: string | null, name = names(id)): FieldValue => ({
       value: id,

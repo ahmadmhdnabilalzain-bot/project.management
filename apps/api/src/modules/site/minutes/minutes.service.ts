@@ -29,6 +29,7 @@ import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { assignNow } from './assign-now.js';
+import { LiveActions } from './live-actions.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
@@ -119,16 +120,25 @@ export class MinutesService {
     const writable = await this.assertMayChange(tx, target);
     const { meeting } = writable;
     await this.assertNotIssued(tx, target);
-    if ((await this.deps.minutes.draft(tx, meeting.id, { lock: true })) === undefined) {
-      // Refuses a meeting that has not begun; a draft exists only for one that has.
-      await this.start(tx, target);
-    }
+    const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
+    // Refuses a meeting that has not begun; a draft exists only for one that has.
+    const opened = draft === undefined ? await this.openDraft(tx, target) : undefined;
     // Read again after the lock: a line assigned while the minutes were issued is refused.
     await this.assertNotIssued(tx, target);
-    await assignNow(this.deps, tx, target.principal, writable, line);
+    // Draft, number, audit: the order every writer keeps, so no two of them deadlock.
+    const writing = { principal: target.principal, ...writable };
+    const [ref] = await new LiveActions(this.deps).numbers(tx, writing, 1);
+    if (ref === undefined) throw new Error('An action has no number.');
+    if (opened !== undefined) await this.auditStarted(tx, target, opened);
+    await assignNow(this.deps, tx, writing, { line, ref });
   }
 
   async start(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
+    await this.auditStarted(tx, target, await this.openDraft(tx, target));
+  }
+
+  /** The empty draft. It audits nothing, so that a number can still be taken after it. */
+  private async openDraft(tx: TenantTransaction, target: MinutesTarget): Promise<string> {
     const { meeting } = await this.assertMayChange(tx, target);
     if (!isWritableIn(meeting.status)) {
       throw new MeetingStateError(`The meeting is ${meeting.status}.`);
@@ -147,13 +157,21 @@ export class MinutesService {
       updatedBy: principal.userId,
     });
     if (!started) throw new MeetingConflictError('The minutes are already started.');
+    return id;
+  }
+
+  private async auditStarted(
+    tx: TenantTransaction,
+    { principal, meetingId }: MinutesTarget,
+    draftId: string,
+  ): Promise<void> {
     await this.deps.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
       action: 'minutes.started',
       recordType: 'meeting',
-      recordId: meeting.id,
-      after: { draftId: id },
+      recordId: meetingId,
+      after: { draftId },
     });
   }
 
