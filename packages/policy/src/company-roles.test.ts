@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMPANY_APPOINTED_ROLE_IDS,
   COMPANY_ROLE_IDS,
   companyRoleFitsParty,
   companyRolesFor,
@@ -19,6 +20,7 @@ import { PARTY_TYPE_CLASSES } from './party-narrowing.js';
 const contractor = { id: 'main_contractor', class: 'contractor' } as const;
 const laboratory = { id: 'testing_lab', class: 'verifier' } as const;
 const developer = { id: 'developer', class: 'developer' } as const;
+const consultant = { id: 'lead_consultant', class: 'consultant' } as const;
 
 const seat = (extra: Partial<CompanySeat> = {}): CompanySeat => ({
   userId: 'user-1',
@@ -44,14 +46,14 @@ const NEVER: readonly Permission[] = [
 ];
 
 describe('company roles (RULINGS 15)', () => {
-  it('are a closed list: three of the company alone, and two that a seat can also hold', () => {
+  it('are a closed list: three of the company alone, and those a seat can also hold', () => {
     expect(COMPANY_ONLY_ROLE_IDS).toEqual([
       'tenant_admin',
       'read_only_auditor',
       'organisation_admin',
     ]);
     expect(COMPANY_STAFF_ROLE_IDS).toEqual(['hr_officer', 'timekeeper_hr']);
-    expect(COMPANY_ROLE_IDS).toEqual([...COMPANY_ONLY_ROLE_IDS, ...COMPANY_STAFF_ROLE_IDS]);
+    expect(COMPANY_ROLE_IDS).toEqual([...COMPANY_ONLY_ROLE_IDS, ...COMPANY_APPOINTED_ROLE_IDS]);
     expect(HOST_ONLY_COMPANY_ROLES).toEqual(['tenant_admin', 'read_only_auditor']);
     expect(COMPANY_ROLE_IDS.filter(isCompanyOnlyRole)).toEqual(COMPANY_ONLY_ROLE_IDS);
   });
@@ -98,7 +100,15 @@ describe('company roles (RULINGS 15)', () => {
 
   // A project is decided by the seat alone, whatever else the resource says.
   it.each(COMPANY_ROLE_IDS)('gives %s nothing on a record of a project', (role) => {
-    const holder = seat({ hostTenant: true, roles: [role] });
+    // A finance role holds something only in a company of its own kind.
+    const partyTypes = [contractor, developer, consultant].filter((type) =>
+      companyRoleFitsParty(role, [type]),
+    );
+    const holder = seat({
+      hostTenant: true,
+      roles: [role],
+      partyTypes: [partyTypes[0] ?? contractor],
+    });
     const ofProject = resource({ ownerOrgId: ORG });
 
     for (const permission of heldCompanyPermissions(holder)) {
