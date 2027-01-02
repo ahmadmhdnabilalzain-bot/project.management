@@ -102,7 +102,11 @@ describe('signing a record every party reads', () => {
       return new ColumnEncryption(personKeys, logger).decryptText(tx, {
         subjectId: event.signerUserId,
         envelope: detail.signerSnapshotEncrypted,
-        binding: { table: 'prv_wsh_signature_detail', column: 'signer_snapshot_enc', rowId: detail.id },
+        binding: {
+          table: 'prv_wsh_signature_detail',
+          column: 'signer_snapshot_enc',
+          rowId: detail.id,
+        },
       });
     });
     expect(Object.keys(JSON.parse(opened) as object).length).toBeGreaterThan(0);
