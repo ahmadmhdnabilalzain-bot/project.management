@@ -6,7 +6,6 @@ import {
   PROGRAMME_CODE_PAGES,
   type Programme,
   type ProgrammeCodePage,
-  type ProgrammeImport,
 } from '@pm/contracts';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +15,8 @@ import { useSignedInUser } from '../auth/session-context';
 import { useName } from './names';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgrammeImports, useProgrammeNodes } from './queries';
-import { reasonKey, warningKey } from './report-reason';
+import { ImportReport } from './import-report';
+import { warningKey } from './report-reason';
 import { useDownload } from './use-download';
 import { ScanFailedError, useImportFile } from './use-import';
 
@@ -212,7 +212,7 @@ function Import({ programme }: { readonly programme: Programme }) {
           />
         )
       )}
-      {run.data && <Report result={run.data} />}
+      {run.data && <ImportReport result={run.data} />}
       {run.data?.report?.refusal === 'PROGRAMME_IMPORT_WOULD_LOSE' && (
         <Button
           variant="secondary"
@@ -226,70 +226,6 @@ function Import({ programme }: { readonly programme: Programme }) {
         </Button>
       )}
     </section>
-  );
-}
-
-function Report({ result }: { readonly result: ProgrammeImport }) {
-  const { t } = useTranslation(['programme', 'errors']);
-  const report = result.report;
-  if (report === null) return null;
-  const isApplied = result.status === 'applied';
-  return (
-    <div className="mt-3 rounded-card border border-divider p-3 text-sm" role="status">
-      <p className="font-medium">
-        {isApplied
-          ? t('report.applied', { activities: report.activities, links: report.links })
-          : t('report.invalid')}
-      </p>
-      {report.refusal !== null && <Reason refusal={report.refusal} />}
-      {(report.faults.length > 0 || report.warnings.length > 0) && <Lines report={report} />}
-    </div>
-  );
-}
-
-/** Every fault and warning: nobody accepts a loss that was not shown to them. */
-function Lines({ report }: { readonly report: NonNullable<ProgrammeImport['report']> }) {
-  const { t } = useTranslation('programme');
-  return (
-    <>
-      {report.warnings.length > 0 && (
-        <p className="mt-2">{t('report.warnings', { count: report.warnings.length })}</p>
-      )}
-      <div
-        role="region"
-        aria-label={t('report.lines')}
-        // The list scrolls, so the keyboard has to reach it.
-        tabIndex={0}
-        className="mt-1 max-h-64 overflow-y-auto rounded-control border border-divider p-2"
-      >
-        <ul className="list-disc ps-5">
-          {report.faults.map((fault, index) => (
-            <li key={`fault-${index}`}>
-              <bdi dir="ltr">{`${fault.table} ${fault.ref} ${fault.field}`}</bdi>
-            </li>
-          ))}
-          {report.warnings.map((warning, index) => {
-            const key = warningKey(warning.code);
-            return (
-              <li key={index}>
-                {key === undefined ? <bdi dir="ltr">{warning.code}</bdi> : t(key)}{' '}
-                <bdi dir="ltr">{warning.ref}</bdi>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </>
-  );
-}
-
-function Reason({ refusal }: { readonly refusal: string }) {
-  const { t } = useTranslation('programme');
-  const key = reasonKey(refusal);
-  return (
-    <p>
-      {t('report.refusal')} {key === undefined ? <bdi dir="ltr">{refusal}</bdi> : t(key)}
-    </p>
   );
 }
 

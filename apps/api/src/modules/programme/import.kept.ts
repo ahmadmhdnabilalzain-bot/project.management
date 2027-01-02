@@ -27,7 +27,7 @@ export function keeping(current: readonly KeptActivity[], format: 'xer' | 'xml')
   };
 }
 
-/** One warning for each value whose activity is not among those the import keeps. */
+/** Each activity the import removes, and each value that goes with it. */
 export function lossesOf(
   current: readonly KeptActivity[],
   incoming: readonly { readonly id: string }[],
@@ -36,6 +36,7 @@ export function lossesOf(
   return current
     .filter((activity) => !kept.has(activity.id))
     .flatMap(({ code, nameAr, responsibleOrgId }) => [
+      { code: 'ACTIVITY_REMOVED', ref: code },
       ...(nameAr === null ? [] : [{ code: 'ARABIC_NAME_LOST', ref: code }]),
       ...(responsibleOrgId === null ? [] : [{ code: 'RESPONSIBLE_COMPANY_LOST', ref: code }]),
     ]);
