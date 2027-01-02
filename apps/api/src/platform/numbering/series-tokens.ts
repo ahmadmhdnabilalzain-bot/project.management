@@ -28,6 +28,7 @@ export const SERIES_TOKENS: Readonly<Record<string, readonly ValueToken[]>> = {
   DEL: [],
   PRM: [],
   PIN: [],
+  VAR: [],
 };
 
 /** Supplied by the database for every series. */

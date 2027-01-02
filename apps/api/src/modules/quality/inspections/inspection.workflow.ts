@@ -19,6 +19,7 @@ import {
   checklistIncomplete,
   inspectionForbidden,
   inspectionNotFound,
+  materialApprovalEnded,
   materialMismatch,
   noInspector,
   notBookable,
@@ -128,6 +129,10 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
       if (request.kind === 'material' && (await this.isOtherMaterial(tx, attempt.id))) {
         throw materialMismatch();
       }
+      // A later rejection ends an approval, also one named before it (ruling).
+      if (request.kind === 'material' && (await this.namesEndedApproval(tx, request))) {
+        throw materialApprovalEnded();
+      }
     }
     const drafted = await this.repository.actions(tx, attempt.id);
     if (status === 'approved_with_comments') {
@@ -164,6 +169,15 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
   private async isOtherMaterial(tx: TenantTransaction, attemptId: string): Promise<boolean> {
     const items = await this.repository.items(tx, attemptId);
     return items.some((item) => isMatchItem(item.itemKey) && item.inspectorAnswer === 'no');
+  }
+
+  private async namesEndedApproval(
+    tx: TenantTransaction,
+    request: { readonly id: string; readonly projectId: string },
+  ): Promise<boolean> {
+    const named = (await this.repository.material(tx, request.id))?.materialSubmittalId;
+    if (named == null) return false;
+    return this.repository.approvalHasEnded(tx, request.projectId, named);
   }
 
   private async current(tx: TenantTransaction, id: string) {

@@ -2,8 +2,9 @@ import type { InspectionDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import { Badge, Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { CancelDialog } from './cancel-dialog';
@@ -28,6 +29,7 @@ import { BookingCard, EarlierAttempts, FollowUps, ResultWords } from './record-p
 import { ResultForm } from './result-form';
 import { SlotDialog } from './slot-dialog';
 import { useSlotTime } from './slot-time';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 type Asking = 'edit' | 'submit' | 'propose' | 'request' | 'cancel';
 
@@ -39,9 +41,10 @@ export function InspectionPage() {
   const user = useSignedInUser();
   const { words } = useInspectionKind();
   const query = useInspection(user, projectId, inspectionId);
-  useDocumentTitle(query.data?.ref ?? t(`${words}.title`));
+  useRefusableTitle(query.data?.ref ?? t(`${words}.title`), query.error);
 
   if (query.isPending) return <Skeleton />;
+  if (isRefusal(query.error)) return <NotFoundPage />;
   if (!query.data) {
     return (
       <ErrorState
