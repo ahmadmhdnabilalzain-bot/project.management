@@ -26,8 +26,6 @@ const UNHELD_ON_PURPOSE: Readonly<Record<string, string>> = {
   'tender_bid:withdraw': 'bidder class only (tender design 4.2), class lands with the tender slice',
   'tender_clarification:create': 'the bidder asks the question (tender design 4.2)',
   'tender_addendum:edit': 'the bidder acknowledges the addendum (tender design 4.2)',
-  'tender_package:issue':
-    'Tender slice S-2 gives it to the subcontract tender runner together with the issue route.',
   'tender_package:cancel':
     'Tender slice S-2 gives it to the subcontract tender runner together with the cancel route.',
 };
