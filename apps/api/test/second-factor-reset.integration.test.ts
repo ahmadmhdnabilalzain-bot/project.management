@@ -54,6 +54,7 @@ const OTHER_PROJECT = randomUUID();
 const POOL_SIZE = 6;
 const ROOT_KEY_BYTES = 32;
 const SHORT_DEADLINE_MS = 50;
+const LAST = MAX_DELIVERY_ATTEMPTS;
 const OLDER_THAN_STEP_UP_MS = 301_000;
 const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
@@ -134,6 +135,7 @@ async function deliver(
   resetId: string,
   answer?: FactorAdmin['resetSecondFactor'],
   providerDeadlineMs?: number,
+  attempt = 1,
 ): Promise<void> {
   const holder = deferredFactorAdmin();
   if (answer !== undefined) {
@@ -168,6 +170,7 @@ async function deliver(
     },
     consumer,
     envelope,
+    { attempt },
   );
 }
 
@@ -471,15 +474,16 @@ describe('the worker', () => {
         .reset;
 
     // One after another: each delivery is the next attempt on the same row.
-    await Array.from({ length: MAX_DELIVERY_ATTEMPTS - 1 }).reduce<Promise<void>>(
-      (earlier) =>
+    await Array.from({ length: MAX_DELIVERY_ATTEMPTS - 1 }, (_, i) => i + 1).reduce(
+      (earlier, attempt) =>
         earlier.then(async () => {
-          await expect(deliver(resetId, unavailable)).rejects.toThrow();
+          await expect(deliver(resetId, unavailable, undefined, attempt)).rejects.toThrow();
           expect((await status()).status).toBe('queued');
         }),
       Promise.resolve(),
     );
-    await expect(deliver(resetId, unavailable)).rejects.toThrow();
+    // The last delivery, even where an earlier one failed before it could write anything.
+    await expect(deliver(resetId, unavailable, undefined, LAST)).rejects.toThrow();
 
     expect(await status()).toMatchObject({
       status: 'failed',
@@ -491,10 +495,6 @@ describe('the worker', () => {
 
   it('ends as failed when the provider never answers the last try', async () => {
     const { url, resetId } = await requested(await colleague());
-    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
-      resetId,
-      MAX_DELIVERY_ATTEMPTS - 1,
-    ]);
     // As the real client does: it gives up when told to, and says the provider did not answer.
     const silent = (_subject: string, signal: AbortSignal) =>
       new Promise<void>((_resolve, reject) => {
@@ -503,7 +503,7 @@ describe('the worker', () => {
         });
       });
 
-    await expect(deliver(resetId, silent, SHORT_DEADLINE_MS)).rejects.toThrow();
+    await expect(deliver(resetId, silent, SHORT_DEADLINE_MS, LAST)).rejects.toThrow();
 
     expect((await look(admin, url)).json()).toMatchObject({
       reset: { status: 'failed', failureCode: 'RESET_PROVIDER_UNAVAILABLE' },
@@ -514,12 +514,8 @@ describe('the worker', () => {
   it('audits a reset that failed after a removal was started, and tells the person', async () => {
     const target = await colleague();
     const { url, resetId } = await requested(target);
-    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
-      resetId,
-      MAX_DELIVERY_ATTEMPTS - 1,
-    ]);
 
-    await expect(deliver(resetId, unansweredAfter('removal'))).rejects.toThrow();
+    await expect(deliver(resetId, unansweredAfter('removal'), undefined, LAST)).rejects.toThrow();
 
     expect((await look(admin, url)).json()).toMatchObject({
       reset: { status: 'failed', removalStarted: true },
@@ -533,11 +529,7 @@ describe('the worker', () => {
   it('remembers a removal from an earlier try when the last one fails before reaching it', async () => {
     const { url, resetId } = await requested(await colleague());
     await expect(deliver(resetId, unansweredAfter('removal'))).rejects.toThrow();
-    await run(`update second_factor_reset set attempts = $2 where id = $1`, [
-      resetId,
-      MAX_DELIVERY_ATTEMPTS - 1,
-    ]);
-    await expect(deliver(resetId, unansweredAfter('nothing'))).rejects.toThrow();
+    await expect(deliver(resetId, unansweredAfter('nothing'), undefined, LAST)).rejects.toThrow();
 
     expect((await look(admin, url)).json()).toMatchObject({
       reset: { status: 'failed', removalStarted: true },

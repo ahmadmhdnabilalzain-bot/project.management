@@ -23,6 +23,14 @@ export interface JobContext {
   readonly jobId: string;
 }
 
+export interface PrepareContext extends JobContext {
+  /**
+   * Which delivery of the queue's this is, from 1. A job's own count misses a delivery that failed
+   * before it could write, so only this says that no delivery follows.
+   */
+  readonly attempt: number;
+}
+
 export interface EffectContext<TInput> {
   readonly input: TInput;
   /**
@@ -58,7 +66,7 @@ export interface OutsideEffect<TInput, TResult> {
   /** Which job the event is about. The producer writes the job in the event's own transaction. */
   jobId(event: ConsumedEvent): string;
   /** A short transaction that reads what the effect needs. No network calls. */
-  prepare(context: JobContext): Promise<TInput>;
+  prepare(context: PrepareContext): Promise<TInput>;
   /** The network work. It runs with no transaction open and no pooled connection held. */
   effect(context: EffectContext<TInput>): Promise<TResult>;
   /**

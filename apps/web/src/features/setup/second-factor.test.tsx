@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { API_CLIENT_ERROR, ApiError } from '../../api/errors';
 import { describe, expect, it } from 'vitest';
 import { refusal, testUser } from '../../test/fake-api';
 import {
@@ -88,6 +89,21 @@ describe("resetting a person's second factor", () => {
 
     expect(await within(dialog).findByText('The change was not made')).toBeInTheDocument();
     expect(confirmIn(dialog)).toBeEnabled();
+  });
+
+  it('does not call a reset unmade when its answer never arrived', async () => {
+    const lost = new ApiError({
+      code: API_CLIENT_ERROR.network,
+      message: 'requestSecondFactorReset could not reach the API.',
+      operation: 'requestSecondFactorReset',
+    });
+    await open(withPerson({ refusal: lost }));
+    const dialog = await openDialog();
+
+    await userEvent.click(confirmIn(dialog));
+
+    expect(await within(dialog).findByText(/it is not known whether/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('The change was not made')).not.toBeInTheDocument();
   });
 
   it('does not call a reset unmade when only its status could not be read', async () => {

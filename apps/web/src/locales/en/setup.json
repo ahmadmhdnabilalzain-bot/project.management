@@ -257,6 +257,7 @@
     "done": "Last reset on {{date}}. They set it up again the next time the second factor is asked for.",
     "statusUnread": "How the reset went could not be read",
     "partlyDone": "The reset of {{date}} did not finish, and the factor may already be gone: their sessions may still be open. Reset again, or tell whoever runs the installation ({{code}}).",
+    "requestUnknown": "The answer did not arrive, so it is not known whether the reset was asked for. The state above says what is recorded.",
     "notDone": "The reset of {{date}} did not happen. Try again, or tell whoever runs the installation ({{code}})."
   }
 }

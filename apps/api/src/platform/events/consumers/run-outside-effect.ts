@@ -27,6 +27,7 @@ type EffectOutcome = 'applied' | 'duplicate' | 'tenant_gone';
 
 export interface OutsideEffectDelivery {
   readonly event: ConsumedEvent;
+  readonly attempt: number;
   /** A short transaction in the event's tenant (and project, when the consumer is bound to it). */
   readonly transaction: <T>(fn: (tx: TenantTransaction) => Promise<T>) => Promise<T>;
   readonly emitIn: (tx: TenantTransaction) => HandlerContext['emit'];
@@ -116,9 +117,9 @@ async function runClaimed(
   delivery: OutsideEffectDelivery,
   lease: JobLease,
 ): Promise<EffectOutcome> {
-  const { event, transaction, emitIn } = delivery;
+  const { event, attempt, transaction, emitIn } = delivery;
   const { jobId } = lease;
-  const input = await transaction((tx) => consumer.prepare({ tx, event, jobId }));
+  const input = await transaction((tx) => consumer.prepare({ tx, event, jobId, attempt }));
   const effectId = `${consumer.name}:${jobId}`;
   const result = await withTimeout(consumer.timeoutMs, (signal) =>
     consumer.effect({ input, effectId, signal }),

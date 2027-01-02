@@ -47,16 +47,6 @@ export class SecondFactorResetRepository {
     return row;
   }
 
-  /** Which delivery this is. */
-  async countAttempt(tx: TenantTransaction, id: string): Promise<number> {
-    const [row] = await tx
-      .update(secondFactorResets)
-      .set({ attempts: sql`${secondFactorResets.attempts} + 1` })
-      .where(eq(secondFactorResets.id, id))
-      .returning({ attempts: secondFactorResets.attempts });
-    return row?.attempts ?? 1;
-  }
-
   async markRemovalStarted(tx: TenantTransaction, id: string): Promise<void> {
     await tx
       .update(secondFactorResets)

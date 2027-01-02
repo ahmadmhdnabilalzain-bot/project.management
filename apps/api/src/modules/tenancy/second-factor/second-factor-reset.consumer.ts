@@ -10,6 +10,7 @@ import {
 } from '../../../platform/events/consumers/leased-job-store.js';
 import {
   defineOutsideEffectConsumer,
+  type PrepareContext,
   type OutsideEffectConsumerDefinition,
 } from '../../../platform/events/consumers/outside-effect.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -125,20 +126,22 @@ export function secondFactorResetConsumer(
 ): OutsideEffectConsumerDefinition {
   const repository = new SecondFactorResetRepository();
 
-  const prepare = async (
-    tx: TenantTransaction,
-    tenantId: string,
-    resetId: string,
-  ): Promise<Input> => {
+  const prepare = async ({
+    tx,
+    event,
+    jobId: resetId,
+    attempt,
+  }: PrepareContext): Promise<Input> => {
     const row = await repository.find(tx, resetId);
     const admin = deps.admin.current();
     const subject =
       row === undefined || admin === null
         ? null
         : await repository.signInSubject(tx, row.userId, admin.issuer);
-    const attempt = await repository.countAttempt(tx, resetId);
     const noteRemovalStarted = () =>
-      deps.database.withTenant(tenantId, (own) => repository.markRemovalStarted(own, resetId));
+      deps.database.withTenant(event.envelope.tenantId, (own) =>
+        repository.markRemovalStarted(own, resetId),
+      );
     return { attempt, admin, subject, noteRemovalStarted };
   };
 
@@ -154,7 +157,7 @@ export function secondFactorResetConsumer(
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
-    prepare: ({ tx, event, jobId }) => prepare(tx, event.envelope.tenantId, jobId),
+    prepare,
     effect: ({ input, signal }) =>
       reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS),
     record: async ({ tx, jobId }) => {

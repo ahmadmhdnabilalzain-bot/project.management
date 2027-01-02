@@ -1,5 +1,6 @@
 import type { Member, SecondFactorReset } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import { API_CLIENT_ERROR, ApiError } from '../../api/errors';
 import { Button, Dialog, ErrorState, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
@@ -17,6 +18,11 @@ function LastReset({ reset }: { readonly reset: SecondFactorReset }) {
 }
 
 /** For somebody who lost their phone and recovery codes: says what it does, then how it went. */
+/** No answer came back: the request may still have been taken. */
+const isAnswerLost = (error: Error) =>
+  error instanceof ApiError &&
+  (error.code === API_CLIENT_ERROR.network || error.code === API_CLIENT_ERROR.timeout);
+
 export function SecondFactorDialog({
   companyId,
   member,
@@ -66,7 +72,11 @@ export function SecondFactorDialog({
         {latest.isPending ? <Skeleton /> : latest.data && <LastReset reset={latest.data} />}
       </div>
       {request.error !== null && (
-        <ErrorState title={t('failed')} error={request.error} headingLevel={3} />
+        <ErrorState
+          title={t(isAnswerLost(request.error) ? 'secondFactor.requestUnknown' : 'failed')}
+          error={request.error}
+          headingLevel={3}
+        />
       )}
       {latest.error !== null && (
         <ErrorState
