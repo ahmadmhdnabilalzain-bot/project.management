@@ -182,7 +182,12 @@
       "ARABIC_NAME_LOST": "The Arabic name would be lost:",
       "RESPONSIBLE_COMPANY_LOST": "The responsible company would be lost:"
     },
-    "lines": "Faults and warnings"
+    "lines": "Faults and warnings",
+    "done": {
+      "ACTIVITY_REMOVED": "The activity was not in the file and was removed:",
+      "ARABIC_NAME_LOST": "The Arabic name was not kept:",
+      "RESPONSIBLE_COMPANY_LOST": "The responsible company was not kept:"
+    }
   },
   "saveFailedBody": "Check the programme as it now stands, then try again.",
   "noAccess": {

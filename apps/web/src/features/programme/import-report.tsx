@@ -18,7 +18,9 @@ export function ImportReport({ result }: { readonly result: ProgrammeImport }) {
           : t('report.invalid')}
       </p>
       {report.refusal !== null && <Reason refusal={report.refusal} />}
-      {(report.faults.length > 0 || report.warnings.length > 0) && <Lines report={report} />}
+      {(report.faults.length > 0 || report.warnings.length > 0) && (
+        <Lines report={report} isApplied={isApplied} />
+      )}
     </div>
   );
 }
@@ -27,7 +29,13 @@ export function ImportReport({ result }: { readonly result: ProgrammeImport }) {
 const WARNINGS_PER_STEP = 500;
 
 /** Every fault and warning: nobody accepts a loss that was not shown to them. */
-function Lines({ report }: { readonly report: NonNullable<ProgrammeImport['report']> }) {
+function Lines({
+  report,
+  isApplied,
+}: {
+  readonly report: NonNullable<ProgrammeImport['report']>;
+  readonly isApplied: boolean;
+}) {
   const { t } = useTranslation('programme');
   const [limit, setLimit] = useState(WARNINGS_PER_STEP);
   const shown = report.warnings.slice(0, limit);
@@ -50,7 +58,7 @@ function Lines({ report }: { readonly report: NonNullable<ProgrammeImport['repor
             </li>
           ))}
           {shown.map((warning, index) => {
-            const key = warningKey(warning.code);
+            const key = warningKey(warning.code, isApplied);
             return (
               <li key={index}>
                 {key === undefined ? <bdi dir="ltr">{warning.code}</bdi> : t(key)}{' '}
