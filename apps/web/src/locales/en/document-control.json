@@ -1026,5 +1026,153 @@
     "blockersFailed": "The blockers could not be loaded",
     "cut": "There are more pins than this list shows.",
     "selected": "Chosen pin"
+  },
+  "requirements": {
+    "title": "Specified requirements",
+    "new": "New system",
+    "create": "Create draft",
+    "drafts": "Drafts of your company",
+    "issued": "Issued",
+    "noneIssued": "No requirements are issued yet",
+    "draftOf": "Draft: {{code}}",
+    "revisionOn": "Revision {{number}}, issued {{date}}",
+    "notFound": "This system was not found",
+    "openDraft": "Open the draft",
+    "clauses": "Clauses",
+    "makers": "Accepted makers",
+    "certificates": "Certificates asked for",
+    "orEqual": "An approved equal is accepted",
+    "remove": "Remove",
+    "save": "Save draft",
+    "saved": "Draft saved",
+    "unsaved": "Not saved yet. Save before issuing.",
+    "reload": "Load the saved draft again (your changes are dropped)",
+    "column": {
+      "code": "System",
+      "name": "Name",
+      "clauses": "Clauses",
+      "makers": "Makers",
+      "revision": "Revision",
+      "issued": "Issued on"
+    },
+    "field": {
+      "code": "System code",
+      "codeHint": "Letters, digits, dot, dash or underscore. It cannot be changed later.",
+      "nameEn": "Name in English",
+      "nameAr": "Name in Arabic",
+      "discipline": "Discipline",
+      "section": "Specification section",
+      "noSections": "Add the section to the specification index first.",
+      "choose": "Choose"
+    },
+    "clause": {
+      "add": "Add a clause",
+      "number": "Clause {{number}}",
+      "clause": "Clause number",
+      "kind": "What is compared",
+      "textEn": "Text in English",
+      "textAr": "Text in Arabic",
+      "value": "Value",
+      "min": "From",
+      "max": "To",
+      "unit": "Unit",
+      "options": "Accepted answers",
+      "standards": "Standards",
+      "onePerLine": "One per line",
+      "match": "Which must be met",
+      "expected": "The offer must answer",
+      "mandatory": "Mandatory",
+      "optional": "Not mandatory"
+    },
+    "kind": {
+      "at_least": "At least a value",
+      "at_most": "At most a value",
+      "equal": "Exactly a value",
+      "between": "Within a range",
+      "one_of": "One of several answers",
+      "yes_no": "Yes or no",
+      "standard": "Conforms to standards",
+      "judged": "Judged by the reviewer"
+    },
+    "match": {
+      "all": "All of them",
+      "any": "Any one of them"
+    },
+    "criterion": {
+      "at_least": "At least {{value}} {{unit}}",
+      "at_most": "At most {{value}} {{unit}}",
+      "equal": "{{value}} {{unit}}",
+      "between": "From {{min}} to {{max}} {{unit}}",
+      "one_of": "One of: {{list}}",
+      "yes": "Yes",
+      "no": "No",
+      "standard_all": "All of: {{list}}",
+      "standard_any": "Any of: {{list}}",
+      "judged": "Judged by the reviewer"
+    },
+    "maker": {
+      "add": "Add a maker",
+      "number": "Maker {{number}}",
+      "name": "Maker",
+      "origin": "Country of origin",
+      "note": "Note"
+    },
+    "certificate": {
+      "add": "Add a certificate",
+      "number": "Certificate {{number}}",
+      "kind": "Issued by",
+      "civil_defence": "Civil Defence",
+      "municipality_product": "Municipality product certificate",
+      "other": "Other",
+      "labelEn": "Certificate in English",
+      "labelAr": "Certificate in Arabic"
+    },
+    "error": {
+      "required": "Fill this in",
+      "invalid": "Check this value",
+      "money": "Amounts and prices are not written here",
+      "twice": "This is there twice",
+      "clausesTwice": "A clause number is there twice.",
+      "makersTwice": "A maker is there twice.",
+      "codeTaken": "This code is already used",
+      "summary": "The draft was not saved. Check the marked fields."
+    },
+    "issue": {
+      "open": "Issue",
+      "confirm": "Issue now",
+      "final": "An issued revision is read by the other parties and never changes. A later change is a new revision.",
+      "reason": "Reason for the change"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "discard": "Discard changes",
+      "stay": "Stay here"
+    },
+    "change": {
+      "start": "Start a change",
+      "added": "Added",
+      "changed": "Changed",
+      "clauseRemoved": "Clause {{number}} was removed",
+      "makerRemoved": "Maker {{name}} was removed",
+      "certificates": "The certificates changed",
+      "orEqual": "Whether an equal is accepted changed"
+    },
+    "import": {
+      "open": "Load files",
+      "hint": "CSV files saved as UTF-8. Every system named in them needs a draft first; the files replace its clauses, and its makers when that file is sent.",
+      "clauses": "Clauses file",
+      "makers": "Makers file (optional)",
+      "load": "Load",
+      "done": "Done",
+      "result": "{{code}}: clauses {{clauses}}, makers {{makers}}",
+      "ignored": "Columns not read: {{list}}",
+      "failed": "The files were not loaded",
+      "nothingWritten": "No draft was changed.",
+      "clausesLine": "Clauses file, line {{line}}",
+      "makersLine": "Makers file, line {{line}}",
+      "noFile": "Choose the clauses file.",
+      "tooLarge": "The file is too large.",
+      "notUtf8": "The file is not UTF-8. Save it as CSV UTF-8 and choose it again."
+    }
   }
 }

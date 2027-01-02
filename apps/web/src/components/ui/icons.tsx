@@ -100,6 +100,16 @@ export function RfiIcon({ className = small }: IconProps) {
   );
 }
 
+/** A list of things that must be met. */
+export function RequirementIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M11 6h9M11 12h9M11 18h9" />
+      <path d="m3.5 6 1.5 1.5L7.5 5M3.5 12 5 13.5 7.5 11M3.5 18 5 19.5 7.5 17" />
+    </Svg>
+  );
+}
+
 export function BellIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

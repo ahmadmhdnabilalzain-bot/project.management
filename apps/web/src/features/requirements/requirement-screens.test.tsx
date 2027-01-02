@@ -1,0 +1,277 @@
+import {
+  importRequirementsRoute,
+  issueRequirementRoute,
+  saveRequirementDraftRoute,
+  type RouteContract,
+} from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
+import {
+  draft,
+  fakeRequirements,
+  SYSTEM,
+  type FakeRequirements,
+} from '../../test/fake-requirements';
+import { renderApp } from '../../test/render-app';
+
+const REGISTER = `/projects/${TEST_PROJECT.projectId}/document-control/requirements`;
+const DRAFT = `${REGISTER}/drafts/FA-1`;
+const ISSUED = `${REGISTER}/${SYSTEM.id}`;
+const READER = ['requirement:view'];
+const AUTHOR = [...READER, 'requirement:manage'];
+const ISSUER = [...AUTHOR, 'requirement:issue'];
+
+async function open(path: string, server: FakeRequirements = {}, permissions = ISSUER) {
+  const fake = fakeRequirements(server);
+  const app = await renderApp({ path, permissions, apiClient: fake.client });
+  const sent = (route: RouteContract) =>
+    fake.call.mock.calls
+      .filter(([called]) => called.operationId === route.operationId)
+      .map(([, options]) => options);
+  return { ...app, sent };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the register of specified requirements', () => {
+  it('shows a reader what is issued, without drafts or actions', async () => {
+    await open(REGISTER, {}, READER);
+
+    const table = await screen.findByRole('table', { name: 'Issued' });
+    expect(await within(table).findByRole('row', { name: /CHW-1/ })).toHaveTextContent(
+      'Chilled water pumps',
+    );
+    expect(screen.queryByRole('table', { name: /Drafts/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New system' })).not.toBeInTheDocument();
+  });
+
+  it('starts a draft only with a code that is free and a whole heading', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'New system' }));
+    const dialog = screen.getByRole('dialog', { name: 'New system' });
+    await screen.findByRole('row', { name: /FA-1/ });
+
+    await userEvent.type(within(dialog).getByLabelText(/^System code/), 'fa-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+    expect(within(dialog).getByText('This code is already used')).toBeInTheDocument();
+    expect(sent(saveRequirementDraftRoute)).toEqual([]);
+
+    await userEvent.clear(within(dialog).getByLabelText(/^System code/));
+    await userEvent.type(within(dialog).getByLabelText(/^System code/), 'fa-2');
+    await userEvent.type(within(dialog).getByLabelText(/^Name in English/), 'Voice alarm');
+    await userEvent.type(within(dialog).getByLabelText(/^Name in Arabic/), 'الإنذار الصوتي');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Discipline/), 'ELE');
+    await within(dialog).findByRole('option', { name: '28 31 00 Fire detection' });
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(/^Specification section/),
+      '28 31 00 Fire detection',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create draft' }));
+
+    expect(await screen.findByRole('heading', { name: 'Draft: FA-2' })).toBeInTheDocument();
+    expect(sent(saveRequirementDraftRoute)).toHaveLength(1);
+    expect(sent(saveRequirementDraftRoute)[0]).not.toHaveProperty('ifMatch');
+  });
+
+  it('loads the two files and says what was read', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'Load files' }));
+    const dialog = screen.getByRole('dialog', { name: 'Load files' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Load' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose the clauses file.');
+    await userEvent.upload(
+      within(dialog).getByLabelText('Clauses file'),
+      new File(['system_code,clause\nFA-1,1'], 'clauses.csv', { type: 'text/csv' }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Load' }));
+
+    expect(await within(dialog).findByText('FA-1: clauses 2, makers 1')).toBeInTheDocument();
+    expect(sent(importRequirementsRoute)[0]?.body).toEqual({
+      clausesCsv: 'system_code,clause\nFA-1,1',
+    });
+  });
+
+  it('names the bad lines of a file', async () => {
+    const wrong = new ApiError({
+      code: 'VALIDATION_FAILED',
+      status: 400,
+      operation: 'importRequirements',
+      message: 'x',
+      problem: {
+        type: 'about:blank',
+        title: 'x',
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        errors: [{ path: 'clausesCsv.line.4.value', message: 'x' }],
+      },
+    } as ConstructorParameters<typeof ApiError>[0]);
+    await open(REGISTER, { refuseChanges: wrong });
+    await userEvent.click(await screen.findByRole('button', { name: 'Load files' }));
+    const dialog = screen.getByRole('dialog', { name: 'Load files' });
+    await userEvent.upload(
+      within(dialog).getByLabelText('Clauses file'),
+      new File(['x'], 'clauses.csv', { type: 'text/csv' }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Load' }));
+
+    expect(await within(dialog).findByText(/Clauses file, line 4/)).toHaveTextContent('value');
+  });
+});
+
+describe('the editor of a draft', () => {
+  it('saves what was changed with the version that was read', async () => {
+    const { sent } = await open(DRAFT);
+    const value = await screen.findByLabelText(/^Value/);
+
+    await userEvent.clear(value);
+    await userEvent.type(value, '90');
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+    const [request] = sent(saveRequirementDraftRoute);
+    expect(request?.ifMatch).toBe(3);
+    expect(request?.body).toMatchObject({ body: { clauses: [{ value: 90 }] } });
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeEnabled();
+  });
+
+  it('adds a clause of another kind and marks what is missing', async () => {
+    const { sent } = await open(DRAFT);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a clause' }));
+    const second = screen.getByRole('group', { name: 'Clause 2' });
+    await userEvent.selectOptions(
+      within(second).getByLabelText(/^What is compared/),
+      'Conforms to standards',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    expect(sent(saveRequirementDraftRoute)).toEqual([]);
+    expect(within(second).getByLabelText(/^Standards/)).toHaveAccessibleDescription(/Fill this in/);
+    await userEvent.click(within(second).getByRole('button', { name: 'Remove: Clause 2' }));
+    expect(screen.queryByRole('group', { name: 'Clause 2' })).not.toBeInTheDocument();
+  });
+
+  it('asks before unsaved changes are left behind', async () => {
+    await open(DRAFT);
+    await userEvent.type(await screen.findByLabelText(/^Name in English/), ' panel');
+
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    await userEvent.click(within(crumbs).getByRole('link', { name: 'Specified requirements' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stay here' }));
+
+    expect(screen.getByLabelText(/^Name in English/)).toHaveValue('Fire alarm panel');
+  });
+
+  it('issues a new system without a reason, and shows the revision', async () => {
+    const { sent } = await open(DRAFT, { systems: [SYSTEM] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Issue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Issue' });
+    expect(within(dialog).queryByLabelText(/^Reason/)).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue now' }));
+
+    await waitFor(() => {
+      expect(sent(issueRequirementRoute)).toHaveLength(1);
+    });
+    expect(sent(issueRequirementRoute)[0]?.body).toEqual({});
+    expect(await screen.findByRole('heading', { name: 'Chilled water pumps' })).toBeInTheDocument();
+  });
+
+  it('asks the reason of a change to issued requirements', async () => {
+    const { sent } = await open(`${REGISTER}/drafts/CHW-1`, {
+      drafts: [draft({ systemCode: 'CHW-1' })],
+    });
+    const button = await screen.findByRole('button', { name: 'Issue' });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Issue' });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue now' }));
+    expect(sent(issueRequirementRoute)).toEqual([]);
+    await userEvent.type(within(dialog).getByLabelText(/^Reason/), 'Wrong head');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue now' }));
+
+    await waitFor(() => {
+      expect(sent(issueRequirementRoute)[0]?.body).toEqual({ reason: 'Wrong head' });
+    });
+  });
+
+  it('is not offered the issue without the permission', async () => {
+    await open(DRAFT, {}, AUTHOR);
+
+    await screen.findByRole('button', { name: 'Save draft' });
+    expect(screen.queryByRole('button', { name: 'Issue' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what was typed when the draft changed meanwhile, until it is loaded again', async () => {
+    await open(DRAFT, {
+      refuseChanges: refusal(409, 'STALE_VERSION', 'saveRequirementDraft'),
+    });
+    const name = await screen.findByLabelText(/^Name in English/);
+    await userEvent.type(name, ' panel');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    const reload = await screen.findByRole('button', { name: /Load the saved draft again/ });
+    expect(name).toHaveValue('Fire alarm panel');
+    await userEvent.click(reload);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Name in English/)).toHaveValue('Fire alarm');
+    });
+  });
+});
+
+describe('an issued revision', () => {
+  it('shows what an offer must meet and what changed', async () => {
+    await open(ISSUED, {}, READER);
+
+    expect(await screen.findByText('At least 85 dB')).toBeInTheDocument();
+    expect(screen.getByText('Changed')).toBeInTheDocument();
+    expect(screen.getByText('Added')).toBeInTheDocument();
+    expect(screen.getByText('Clause 9.9 was removed')).toBeInTheDocument();
+    expect(screen.getByText('The head was wrong')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a change' })).not.toBeInTheDocument();
+  });
+
+  it('opens an earlier revision', async () => {
+    await open(ISSUED, {}, READER);
+
+    await userEvent.selectOptions(await screen.findByLabelText('Revision'), '1');
+
+    await waitFor(() => {
+      expect(screen.queryByText('The head was wrong')).not.toBeInTheDocument();
+    });
+  });
+
+  it('starts a change from the latest revision', async () => {
+    const { sent } = await open(ISSUED, { drafts: [] });
+    const start = await screen.findByRole('button', { name: 'Start a change' });
+    await waitFor(() => {
+      expect(start).toBeEnabled();
+    });
+    await userEvent.click(start);
+
+    expect(await screen.findByRole('heading', { name: 'Draft: CHW-1' })).toBeInTheDocument();
+    expect(sent(saveRequirementDraftRoute)[0]?.body).toMatchObject({
+      nameEn: 'Chilled water pumps',
+      disciplineCode: 'MEC',
+    });
+    expect(sent(saveRequirementDraftRoute)[0]).not.toHaveProperty('ifMatch');
+  });
+
+  it('opens the draft already started instead of starting another', async () => {
+    await open(ISSUED, { drafts: [draft({ systemCode: 'CHW-1' })] });
+
+    expect(await screen.findByRole('link', { name: 'Open the draft' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a change' })).not.toBeInTheDocument();
+  });
+});
