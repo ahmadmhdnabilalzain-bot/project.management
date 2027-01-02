@@ -17,6 +17,8 @@ import {
   approvedSampleQuerySchema,
   type ApprovedSampleQuery,
   getApprovedSampleRoute,
+  getApprovedSampleChoicesRoute,
+  type ApprovedSampleChoices,
   listApprovedSamplesRoute,
   saveApprovedSampleAreasRoute,
   withdrawApprovedSampleRequestSchema,
@@ -43,6 +45,15 @@ const etagged = (reply: FastifyReply, sample: ApprovedSampleDetail): ApprovedSam
 @Controller()
 export class RegisterController {
   constructor(@Inject(RegisterService) private readonly register: RegisterService) {}
+
+  @Route(getApprovedSampleChoicesRoute)
+  @RequirePermission('approved_sample:view', registerRouteResource('approved_sample:view'))
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', id) projectId: string,
+  ): Promise<ApprovedSampleChoices> {
+    return this.register.choices(requestOf(request, projectId));
+  }
 
   @Route(listApprovedSamplesRoute)
   @RequirePermission('approved_sample:view', registerRouteResource('approved_sample:view'))

@@ -185,3 +185,14 @@ describe('the places an approval applies to', () => {
     });
   });
 });
+
+describe('the submittal behind an entry', () => {
+  it('is offered only to a company that can read it', async () => {
+    const { id } = await entry(await answered());
+
+    for (const who of ['engineer', 'resident', 'developer'] as const) {
+      expect((await read(who, id)).canOpenSubmittal, who).toBe(true);
+    }
+    expect((await read('stranger', id)).canOpenSubmittal).toBe(false);
+  });
+});

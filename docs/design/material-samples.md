@@ -772,6 +772,5 @@ MS-3 and MS-4 can run in parallel after MS-2. MS-5 cannot ship before the deviat
 ### 12.5 Owed after the register slice
 
 - **An ended approval that had replaced another.** The replaced entry stays `superseded`; the rejection does not bring it back.
-- **Saying so on the screen.** The register screens show the withdrawal without the words "a later revision was rejected" until they read `endedByRejection`.
 - **Overlap warning** (section 3.3). Submit does not yet name the current approvals that overlap.
 - **A narrower later replacement.** Two replacements of one approval, approved one after the other, leave only the later one current. If the later one applies to fewer places than the one then standing, both stay current, because no place may lose its approval.

@@ -62,6 +62,16 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+/** A fan of sample cards, for the register of approved materials. */
+export function SwatchIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 4h6v13a3 3 0 0 1-6 0z" />
+      <path d="m10 8 4-4 4 4-9 11M13 13h7v7H7M7 17v.01" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (

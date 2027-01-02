@@ -85,6 +85,7 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
   const name = useLocalName();
   const category = CATEGORY_CODES.find((code) => code === sample.categoryCode);
   const isArabic = i18n.resolvedLanguage === 'ar';
+  const format = useFormatters();
   const rows: readonly (readonly [term: string, value: string | null])[] = [
     [
       t('sample.material'),
@@ -96,7 +97,10 @@ function Details({ sample: { sample, names } }: { readonly sample: MaterialSampl
     [t('sample.field.model'), sample.model],
     [t('sample.field.colourFinish'), sample.colourFinish],
     [t('sample.field.supplierName'), sample.supplierName],
-    [t('sample.field.countryOfOrigin'), sample.countryOfOrigin],
+    [
+      t('sample.term.countryOfOrigin'),
+      sample.countryOfOrigin && format.country(sample.countryOfOrigin),
+    ],
     [t('sample.field.boqItemRef'), sample.boqItemRef],
     [
       t('sample.field.categoryCode'),

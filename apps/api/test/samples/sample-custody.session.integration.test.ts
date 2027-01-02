@@ -2,7 +2,7 @@
  * Where an approved sample is kept, and the filters of the register (M16-3a), over the real
  * application and real sessions.
  */
-import type { ApprovedSampleDetail, CustodyLog } from '@pm/contracts';
+import type { ApprovedSampleChoices, ApprovedSampleDetail, CustodyLog } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -343,5 +343,20 @@ describe('the register’s filters', () => {
 
     expect(await found('')).not.toContain(id);
     expect(await found('?status=withdrawn')).toContain(id);
+  });
+});
+
+describe('what the register’s screens offer', () => {
+  it('is every company and place of the project, to whoever reads the register', async () => {
+    for (const who of ['engineer', 'resident', 'developer', 'stranger'] as const) {
+      const response = await call(who, 'GET', '/approved-sample-choices');
+      expect(response.statusCode, `${who}: ${response.body}`).toBe(200);
+      const { companies, locations, truncated } = response.json<ApprovedSampleChoices>();
+      expect(companies.map((company) => company.id)).toEqual(
+        expect.arrayContaining([IDS.contractor, IDS.consultant, IDS.client]),
+      );
+      expect(locations.map((place) => place.code)).toEqual(['TA', 'TB']);
+      expect(truncated).toBe(false);
+    }
   });
 });

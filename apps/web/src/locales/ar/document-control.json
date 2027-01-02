@@ -1122,7 +1122,8 @@
     "term": {
       "replaces": "يحل محل الاعتماد",
       "certificate": "شهادة الفحص",
-      "prices": "الملفات"
+      "prices": "الملفات",
+      "countryOfOrigin": "بلد المنشأ"
     },
     "certificate": {
       "follows": "ستقدم لاحقا",
@@ -1131,6 +1132,78 @@
     "prices": {
       "confirmed": "مؤكد خلوها من الأسعار",
       "open": "لم يؤكد بعد"
+    }
+  },
+  "approved": {
+    "title": "العينات المعتمدة",
+    "description": "ما اعتمده الاستشاري، وأين يسري، وأين تُحفظ العينة.",
+    "errorTitle": "تعذّر تحميل السجل",
+    "emptyTitle": "لا توجد عينات معتمدة بعد",
+    "emptyBody": "تظهر العينة هنا عندما يعتمدها الاستشاري.",
+    "noneFound": "لا يوجد ما يطابق",
+    "loadMore": "عرض المزيد",
+    "search": "بحث",
+    "searchButton": "ابحثوا",
+    "place": "المكان",
+    "anyPlace": "أي مكان",
+    "specSection": "بند المواصفات",
+    "column": {
+      "ref": "المرجع",
+      "custody": "مكان العينة",
+      "status": "الحالة",
+      "approval": "الاعتماد"
+    },
+    "status": {
+      "current": "سارية",
+      "superseded": "حلّ محلها غيرها",
+      "withdrawn": "مسحوبة"
+    },
+    "replacedBy": "حلّ محلها",
+    "endedByRejection": "رُفض إصدار لاحق.",
+    "withdrawnBecause": "سُحبت للسبب التالي:",
+    "versions": "الاعتمادات",
+    "version": "الرمز {{letter}}، المراجعة {{revision}}",
+    "action": {
+      "places": "تغيير الأماكن",
+      "withdraw": "سحب الاعتماد"
+    },
+    "confirmWithdraw": "لن يعود بالإمكان الاعتماد على هذه العينة. لا يمكن التراجع عن ذلك.",
+    "reason": "السبب",
+    "reasonHint": "عشرة أحرف على الأقل. دون أسعار أو مبالغ.",
+    "choosePlace": "اختاروا مكانًا واحدًا على الأقل، أو المشروع كله.",
+    "custody": {
+      "title": "العينة الفعلية",
+      "record": "تسجيل نقل",
+      "none": "لم يُسجَّل شيء بعد.",
+      "what": "ماذا حدث",
+      "placeKind": "نوع المكان",
+      "placeText": "المكان بالتحديد",
+      "holder": "في عهدة",
+      "note": "ملاحظة"
+    },
+    "event": {
+      "recorded": "سُجّلت",
+      "moved": "نُقلت",
+      "loaned": "أُعيرت",
+      "returned": "أُعيدت",
+      "consumed_in_works": "استُخدمت في الأعمال",
+      "disposed": "أُتلفت",
+      "lost": "فُقدت"
+    },
+    "placeKind": {
+      "sample_room": "غرفة العينات",
+      "sample_board": "لوحة العينات",
+      "site_office": "مكتب الموقع",
+      "consultant_office": "مكتب الاستشاري",
+      "client_office": "مكتب المالك",
+      "supplier": "المورّد",
+      "other": "مكان آخر"
+    },
+    "codeOf": "الرمز {{letter}}",
+    "openSubmittal": "فتح التقديم",
+    "outcome": {
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات"
     }
   },
   "pins": {

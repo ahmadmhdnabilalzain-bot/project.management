@@ -1,5 +1,6 @@
 import {
   type ApprovedSample,
+  type ApprovedSampleChoices,
   APPROVED_SAMPLE_PAGE_SIZE,
   type ApprovedSampleAreasRequest,
   type ApprovedSampleDetail,
@@ -18,6 +19,7 @@ import { recordOnlyAmong } from '../record-only.js';
 import { badSampleReference } from '../sample.errors.js';
 import { isGone } from './custody/custody.rules.js';
 import type { EntryAttributes, RegisterAccess } from './register.access.js';
+import { readChoices } from './register.choices.js';
 import {
   approvedSampleNotAllowed,
   approvedSampleNotCurrent,
@@ -151,6 +153,10 @@ export class RegisterService {
     return path;
   }
 
+  choices(request: RegisterRequest): Promise<ApprovedSampleChoices> {
+    return this.inScope(request, (tx) => readChoices(tx, request.projectId));
+  }
+
   /** One change of a current entry: locked, permitted, at the version read, and audited. */
   private change(
     request: RegisterRequest,
@@ -205,7 +211,14 @@ export class RegisterService {
     // The physical sample outlives the approval's standing, but not its own end.
     const custody =
       !isGone(entry) && access.mayRecordCustody(attributes) ? (['custody'] as const) : [];
-    return { ...summary, versions, actions: [...actions, ...custody] };
+    // A link that would end in "not found" is not offered: the review is private to its parties.
+    const review = await this.dependencies.register.approvedRevision(tx, entry.submittalId);
+    return {
+      ...summary,
+      versions,
+      actions: [...actions, ...custody],
+      canOpenSubmittal: review !== null,
+    };
   }
 
   /** Entries with their versions, places and names, in the order given. */
