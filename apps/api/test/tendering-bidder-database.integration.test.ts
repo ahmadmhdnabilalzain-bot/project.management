@@ -48,6 +48,8 @@ afterAll(async () => {
 
 /** The tables a bidder reads. Every other table of the schema must give it nothing. */
 const BIDDER_TABLES = [
+  'bid_envelopes',
+  'bids',
   'tender_boq_items',
   'tender_criteria',
   'tender_invitations',
