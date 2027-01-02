@@ -25,7 +25,7 @@ export interface CompanyCommand {
  * `authorise` runs before a stored answer is looked at, so it is never replayed to a caller who
  * has lost the right.
  */
-export async function runOnce<T extends { readonly rowVersion: number }>(
+export async function runOnce<T extends object>(
   idempotency: IdempotencyService,
   actor: CompanyActor,
   request: FastifyRequest,
@@ -55,7 +55,10 @@ export async function runOnce<T extends { readonly rowVersion: number }>(
         return {
           status: typeof command.status === 'function' ? command.status() : command.status,
           headers: {
-            etag: formatRowVersionEtag(body.rowVersion),
+            // A versioned record answers with its version, for the next If-Match.
+            ...('rowVersion' in body && typeof body.rowVersion === 'number'
+              ? { etag: formatRowVersionEtag(body.rowVersion) }
+              : {}),
             'content-type': 'application/json',
           },
           body,

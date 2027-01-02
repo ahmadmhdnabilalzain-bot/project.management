@@ -16,6 +16,10 @@ describe('columns that hold object storage keys', () => {
 
     // Adding one? Teach the sweep about it first: `findByStorageKey` for a readable table,
     // `findProtectedStatusByStorageKey` for a grant-protected one.
-    expect(found).toEqual(['attachments.storage_key', 'grt_attachments.storage_key']);
+    expect(found).toEqual([
+      'attachments.storage_key',
+      'grt_attachments.storage_key',
+      'prv_attachments.storage_key',
+    ]);
   });
 });

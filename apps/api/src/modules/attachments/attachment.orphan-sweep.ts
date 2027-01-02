@@ -29,7 +29,7 @@ import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentStatus } from './attachment-status.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
-import type { AttachmentRepository } from './attachment.repository.js';
+import { type AttachmentRepository, rowAddress } from './attachment.repository.js';
 import {
   type AttachmentLogger,
   isProtectedKey,
@@ -159,9 +159,12 @@ export function sweepProtectedOrphans(
   return sweepBatch(dependencies, options, {
     prefixes: [TENANT_PREFIX],
     known: dependencies.tenants,
-    judgeKey: async (scope, key) =>
-      isProtectedKey(key)
-        ? judgeUnreadable(key, await dependencies.protectedFiles.statusOfKey(scope, key))
+    judgeKey: async ({ tenantId, projectId }, key) =>
+      isProtectedKey(key) && projectId !== undefined
+        ? judgeUnreadable(
+            key,
+            await dependencies.protectedFiles.statusOfKey({ tenantId, projectId }, key),
+          )
         : KEEP,
   });
 }
@@ -300,11 +303,15 @@ async function judgeByRow(
     if (!isProtectedKey(key)) {
       return REMOVE;
     }
-    return protectedFiles === undefined
+    // Only files of a project carry the mark.
+    const { tenantId, projectId } = scope;
+    return protectedFiles === undefined || projectId === undefined
       ? KEEP
-      : judgeUnreadable(key, await protectedFiles.statusOfKey(scope, key));
+      : judgeUnreadable(key, await protectedFiles.statusOfKey({ tenantId, projectId }, key));
   }
   if (row.status === 'rejected' || row.status === 'deleted') {
+    // A private file that was removed is gone altogether: it holds a person's data.
+    if (row.ownerOrgId !== undefined) return REMOVE;
     // A closed row's stored copy is its record; only what was never checked may go.
     return key.includes('/stored/') ? KEEP : REMOVE;
   }
@@ -359,8 +366,7 @@ async function closeAbandoned(
 ): Promise<boolean> {
   const now = runtime.now();
   const claimed = await repository.claimCompletion({
-    tenantId: row.tenantId,
-    projectId: row.projectId,
+    ...rowAddress(row),
     id: row.id,
     expectedRowVersion: row.rowVersion,
     now,

@@ -42,7 +42,7 @@ export class CanonicalCopyOnClean {
         : type === DXF_CONTENT_TYPE && wants?.drawingConversion === true && this.converts
           ? requestDrawingConversion
           : undefined;
-    if (request === undefined || protectedFor === undefined) {
+    if (request === undefined || protectedFor === undefined || projectId === undefined) {
       return undefined;
     }
     if (sha256 === undefined || sha256 === null) {

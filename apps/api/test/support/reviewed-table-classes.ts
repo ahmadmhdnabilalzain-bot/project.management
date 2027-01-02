@@ -26,6 +26,8 @@ export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
   'public.pro_case': 'A company’s PRO work is the same on every project.',
   'public.pro_case_event': 'Follows its case.',
   'public.pro_case_item': 'Follows its case.',
+  'public.prv_attachments':
+    'A file is as private as its record, and these records have no project.',
   'public.person_record': 'A person belongs to an organisation and works on several projects.',
   'public.worker': 'A person belongs to an organisation and works on several projects.',
 };

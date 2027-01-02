@@ -1,3 +1,4 @@
+import { UploadPipeline } from './upload-pipeline.js';
 import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
@@ -49,15 +50,22 @@ describe('attachment logging', () => {
       new StubPolicy(),
       runtime,
       config,
-      new AttachmentScanService(
-        storage,
-        new ScriptedScanner(),
-        transitions,
-        runtime,
-        config,
+      new UploadPipeline(
         repository,
-        NO_CANONICAL_COPIES,
+        storage,
+        runtime,
+        new AttachmentScanService(
+          storage,
+          new ScriptedScanner(),
+          transitions,
+          runtime,
+          config,
+          repository,
+          NO_CANONICAL_COPIES,
+          logger,
+        ),
         logger,
+        config,
       ),
       logger,
       ALL_MODULES_ON,
