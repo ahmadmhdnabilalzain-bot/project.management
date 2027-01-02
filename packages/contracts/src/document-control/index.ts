@@ -10,6 +10,7 @@ export * from './markup-api.js';
 export * from './points-api.js';
 export * from './rfis.js';
 export * from './pins.js';
+export * from './drawing-notes.js';
 export * from './precheck-rules.js';
 export * from './precheck-api.js';
 export * from './routing-rules.js';

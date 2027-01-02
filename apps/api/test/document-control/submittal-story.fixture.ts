@@ -113,10 +113,13 @@ export async function join(name: Person): Promise<void> {
   browsers.set(name, browser);
 }
 
+/** Takes no argument: `beforeAll(startStory)` would pass it the suite's context. */
 export const startStory = (): Promise<void> => startStoryWith();
 
-/** The same story with providers of the session's own standing in. */
-export async function startStoryWith(override?: Parameters<typeof startAuthApp>[4]): Promise<void> {
+export async function startStoryWith(
+  /** Providers a test stands in for. */
+  override?: Parameters<typeof startAuthApp>[4],
+): Promise<void> {
   fixture = await startGrantsFixture({ poolMax: 6 });
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)
