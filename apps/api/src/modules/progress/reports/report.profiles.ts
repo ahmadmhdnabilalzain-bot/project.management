@@ -46,6 +46,23 @@ const ALWAYS_REQUIRED: readonly ReportField[] = [
   'packages',
 ];
 
+// Circular 11-6-1 of 2021 names the duty, not the form: the fields are the usual identification.
+const DUBAI_1: ReportProfile = {
+  key: 'dxb.dm.periodic_inspection',
+  version: 1,
+  verificationStatus: 'template_pending',
+  fields: [
+    ...IDENTIFICATION,
+    'project.plot_number',
+    'project.area',
+    'project.permit_reference',
+    'project.registration_reference',
+    ...PROGRESS,
+    ...SITE,
+  ],
+  requiredFields: ALWAYS_REQUIRED,
+};
+
 const PROFILES: readonly ReportProfile[] = [
   {
     key: 'generic.developer_monthly',
@@ -54,22 +71,12 @@ const PROFILES: readonly ReportProfile[] = [
     fields: [...IDENTIFICATION, ...PROGRESS, ...SITE],
     requiredFields: ALWAYS_REQUIRED,
   },
+  DUBAI_1,
   {
-    // Circular 11-6-1 of 2021 names the duty, not the form: the fields are the usual identification.
-    key: 'dxb.dm.periodic_inspection',
-    version: 1,
-    verificationStatus: 'template_pending',
-    fields: [
-      ...IDENTIFICATION,
-      'project.plot_number',
-      'project.area',
-      'project.permit_reference',
-      'project.registration_reference',
-      ...PROGRESS,
-      ...SITE,
-    ],
-    // Plot number and permit reference join when a project can hold them (M04-9a).
-    requiredFields: ALWAYS_REQUIRED,
+    // Since a project can hold them (M04-9a). Reports sealed under version 1 keep its rules.
+    ...DUBAI_1,
+    version: 2,
+    requiredFields: [...ALWAYS_REQUIRED, 'project.plot_number', 'project.permit_reference'],
   },
 ];
 
@@ -84,6 +91,13 @@ export function profileOf(key: ReportProfile['key'], version?: number): ReportPr
   return found;
 }
 
+type Reference = 'plotNumber' | 'area' | 'permitReference' | 'registrationReference';
+
+const referenceHeld =
+  (reference: Reference) =>
+  ({ sections }: ProgressSnapshot): boolean =>
+    (sections.identity?.project[reference] ?? null) !== null;
+
 /** Whether the sealed snapshot holds a value. A field added to the union has to be answered here. */
 const HELD: Readonly<Record<ReportField, (snapshot: ProgressSnapshot) => boolean>> = {
   'project.name': ({ sections }) => sections.identity !== undefined,
@@ -93,11 +107,10 @@ const HELD: Readonly<Record<ReportField, (snapshot: ProgressSnapshot) => boolean
     const parties = sections.identity?.parties ?? [];
     return parties.length > 0 && parties.every((party) => party.tradeLicenceNo !== null);
   },
-  // The platform records none of these about a project yet.
-  'project.plot_number': () => false,
-  'project.area': () => false,
-  'project.permit_reference': () => false,
-  'project.registration_reference': () => false,
+  'project.plot_number': referenceHeld('plotNumber'),
+  'project.area': referenceHeld('area'),
+  'project.permit_reference': referenceHeld('permitReference'),
+  'project.registration_reference': referenceHeld('registrationReference'),
   // Written with the report itself.
   'report.number': () => true,
   'report.period': () => true,

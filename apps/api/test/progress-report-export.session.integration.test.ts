@@ -77,6 +77,10 @@ beforeAll(async () => {
     );
   }
   await planTheWorld(world, { start: addDays(today, -60), finish: addDays(today, 60) });
+  await world.run(
+    `update projects set plot_number = '613-123', permit_reference = 'BP-1' where id = $1`,
+    [PROJECT],
+  );
   const frozen = await post('planner', 'progress-reports', {
     profileKeys: ['dxb.dm.periodic_inspection'],
     periodStart: addDays(today, -13),
@@ -122,7 +126,11 @@ describe('a frozen report as a spreadsheet', () => {
     // A share is a number of the file, shown as a percentage by its format.
     expect(body.every((row) => /^(0(\.\d+)?|1)$/.test(row[5] ?? ''))).toBe(true);
     const notes = cellsOf(rows.slice(0, header)).join('\n');
-    expect(notes).toContain('Plot number');
+    expect(notes).toContain('Plot number: 613-123');
+    expect(notes).toContain('Permit reference: BP-1');
+    const missing = notes.split('\n').find((line) => line.startsWith('Not in this report'));
+    expect(missing).toContain('Registration reference');
+    expect(missing).not.toContain('Plot number');
     expect(notes).toContain('Daily report');
     expect([...sheets.keys()]).toEqual(['Progress report', 'Weekly curve', 'Milestones']);
     expect(sheets.get('Weekly curve')?.length).toBeGreaterThan(1);

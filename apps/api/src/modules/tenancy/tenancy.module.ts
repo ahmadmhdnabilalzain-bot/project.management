@@ -4,6 +4,8 @@ import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { APP_CONFIG, type AppConfig } from '../../config/index.js';
 import { CompanyController } from './company.controller.js';
+import { ProjectReferencesController } from './project-references.controller.js';
+import { ProjectReferencesService } from './services/project-references.service.js';
 import { SecondFactorResetController } from './second-factor/second-factor-reset.controller.js';
 import {
   SECOND_FACTOR_RESET_ENABLED,
@@ -46,12 +48,14 @@ import { UserService } from './services/user.service.js';
     CompanyController,
     CompanyRoleController,
     ProjectSetupController,
+    ProjectReferencesController,
     SecondFactorResetController,
   ],
   providers: [
     CompanyPeopleRepository,
     ProjectSetupRepository,
     ProjectSetupService,
+    ProjectReferencesService,
     CompanyRegisterService,
     CompanyInvitationService,
     CompanyMemberService,

@@ -33,7 +33,7 @@ union is a contract type, so a profile cannot name a field the loader does not k
 | Profile | Due | Falls on | Required before issue |
 | --- | --- | --- | --- |
 | `generic.developer_monthly` | `P1M` | The last day of the month | Project name, report number and period, overall progress, work packages |
-| `dxb.dm.periodic_inspection` | `P14D` (circular 11-6-1 of 2021) | Friday of every second week, counted from the first report | The same. Plot number and permit reference join with M04-9a |
+| `dxb.dm.periodic_inspection` | `P14D` (circular 11-6-1 of 2021) | Friday of every second week, counted from the first report | The same. Plot number and permit reference are required since version 2 (M04-9a) |
 
 A weekly format is `P7D` with its weekday. `period` and `signers` enter the code with the slices that
 read them (the reminder of §6.1, M04-8c).

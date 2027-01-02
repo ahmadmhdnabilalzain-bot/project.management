@@ -735,3 +735,130 @@ describe('who seats whom (RULINGS 32)', () => {
     expect(byOther.statusCode, byOther.body).toBe(200);
   });
 });
+
+describe('the official references of a project', () => {
+  const path = () => `/project-register/${projectId}/references`;
+  const references = {
+    plotNumber: '613-123',
+    area: 'Al Barsha South',
+    permitReference: 'BP-2026-00123',
+    registrationReference: null,
+  };
+  const put = (who: Signed, version: number | undefined, body: object = references) =>
+    who.browser.request(
+      'PUT',
+      `/api/v1${path()}`,
+      {
+        ...headers(),
+        ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
+      },
+      undefined,
+      body,
+    );
+  let auditor: Signed;
+
+  it('are empty until the host writes them', async () => {
+    const response = await get(hostAdmin, path());
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers.etag).toBe('"1"');
+    expect(response.json()).toEqual({
+      plotNumber: null,
+      area: null,
+      permitReference: null,
+      registrationReference: null,
+      rowVersion: 1,
+    });
+  });
+
+  it('are written by the host administrator, trimmed, versioned and audited', async () => {
+    const response = await put(hostAdmin, 1, { ...references, area: '  Al Barsha South ' });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ ...references, rowVersion: 2 });
+    expect(response.headers.etag).toBe('"2"');
+    const events = await rows(
+      "select 1 from audit_event where action = 'project.references_changed' and record_id = $1",
+      [projectId],
+    );
+    expect(events).toHaveLength(1);
+  });
+
+  it('refuses a change made on an older version, or on none', async () => {
+    const stale = await put(hostAdmin, 1, { ...references, area: 'Elsewhere' });
+    const unversioned = await put(hostAdmin, undefined);
+
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(unversioned.statusCode, unversioned.body).toBe(428);
+    expect((await get(hostAdmin, path())).json()).toMatchObject({ area: references.area });
+  });
+
+  it('refuses an amount', async () => {
+    const response = await put(hostAdmin, 2, { ...references, area: 'Bought for AED 4,500,000' });
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+  });
+
+  it.each([
+    ['a blank value', { ...references, plotNumber: '  ' }],
+    ['a field left out', { plotNumber: '1' }],
+    ['a hidden direction mark', { ...references, permitReference: 'BP‮123' }],
+    ['more than 100 characters', { ...references, registrationReference: 'x'.repeat(101) }],
+  ])('refuses %s', async (_what, body) => {
+    const response = await put(hostAdmin, 2, body);
+
+    expect(response.statusCode, response.body).toBe(400);
+  });
+
+  it('are read, and never written, by an auditor and by a company on the project', async () => {
+    auditor = await invited(hostAdmin, hostCompany);
+    await rows(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, 'read_only_auditor' from memberships
+        where user_id = $1 and organisation_id = $2`,
+      [auditor.userId, hostCompany],
+    );
+
+    for (const who of [auditor, contractorAdmin]) {
+      const read = await get(who, path());
+      expect(read.statusCode, read.body).toBe(200);
+      expect(read.json()).toMatchObject({ plotNumber: references.plotNumber });
+    }
+    expect((await put(auditor, 2)).statusCode).toBe(403);
+    expect((await put(contractorAdmin, 2)).statusCode).toBe(404);
+  });
+
+  it('are closed to a person without a company role, and to the host company’s own', async () => {
+    expect((await get(keeper, path())).statusCode).toBe(404);
+    expect((await put(keeper, 2)).statusCode).toBe(404);
+    // An earlier step made `colleague` an administrator of the installation: this one is not.
+    const ofTheCompany = await invited(hostAdmin, hostCompany, 'organisation_admin');
+    expect((await get(ofTheCompany, path())).statusCode).toBe(404);
+    expect((await put(ofTheCompany, 2)).statusCode).toBe(404);
+    expect((await get(hostAdmin, path())).json()).toMatchObject({ rowVersion: 2 });
+  });
+
+  it('are closed to a company with no appointment, and hidden from another project’s', async () => {
+    const farBuild = (
+      await made<{ id: string }>(hostAdmin, '/companies', {
+        legalNameEn: 'Far Build',
+        partyTypes: ['main_contractor'],
+      })
+    ).id;
+    const outsider = await invited(hostAdmin, farBuild, 'organisation_admin');
+    expect((await get(outsider, path())).statusCode).toBe(403);
+
+    const other = await made<{ id: string }>(hostAdmin, '/project-register', {
+      name: 'Creek Tower',
+      code: 'CT01',
+    });
+    await made(hostAdmin, `/project-register/${other.id}/participants`, {
+      organisationId: farBuild,
+      partyType: 'main_contractor',
+    });
+
+    expect((await get(outsider, path())).statusCode).toBe(404);
+    expect((await put(outsider, 2)).statusCode).toBe(404);
+  });
+});

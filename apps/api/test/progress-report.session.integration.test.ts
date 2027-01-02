@@ -544,4 +544,25 @@ describe('who and what a report is about (M04-8a)', () => {
 
     expect((await read(id)).snapshot.sections.identity).toEqual(before);
   });
+
+  it('seals the official references, which a later change does not move (M04-9a)', async () => {
+    await world.run(
+      `update projects set plot_number = '613-123', permit_reference = 'BP-1' where id = $1`,
+      [PROJECT],
+    );
+    const response = await freeze('planner', { periodStart: addDays(today, -28) });
+    expect(response.statusCode, response.body).toBe(201);
+    const id = frozenReportsSchema.parse(response.json()).data[0]?.id ?? '';
+    await world.run(`update projects set plot_number = '999' where id = $1`, [PROJECT]);
+
+    const report = await read(id);
+
+    expect(report.snapshot.sections.identity?.project).toMatchObject({
+      plotNumber: '613-123',
+      area: null,
+      permitReference: 'BP-1',
+      registrationReference: null,
+    });
+    expect(snapshotHash(report.snapshot)).toBe(report.snapshotHash);
+  });
 });

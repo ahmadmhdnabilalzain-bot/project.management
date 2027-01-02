@@ -250,6 +250,18 @@
     "landscape": "Landscape",
     "interiors": "Interiors"
   },
+  "references": {
+    "title": "Official references",
+    "edit": "Edit references",
+    "none": "Not written yet",
+    "hint": "Printed on progress reports frozen from now on. Reports already frozen keep what they were sealed with.",
+    "plotNumber": "Plot number",
+    "area": "Area",
+    "areaHint": "The district or community the plot lies in.",
+    "permitReference": "Permit reference",
+    "registrationReference": "Registration reference",
+    "errorTitle": "The references could not be loaded"
+  },
   "secondFactor": {
     "title": "Reset the second factor of {{name}}?",
     "body": "Only for a person who lost their phone and their recovery codes, after you checked that it is really them. Their sessions are ended, though an app already open may stay open for a few minutes. They set it up again the next time the second factor is asked for.",
