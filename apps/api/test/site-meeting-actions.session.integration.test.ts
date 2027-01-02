@@ -415,6 +415,31 @@ describe('a company that asks itself', () => {
     expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: false });
   });
 
+  it('does_not_let_one_person_report_send_back_and_then_accept', async () => {
+    const id = await own('ROUND');
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    await taken(consultant, id, 'report-done', { note: 'Issued' });
+    await taken(consultant, id, 'send-back', { note: 'Again' });
+
+    expect((await seen(consultant, id)).actions).not.toContain('accept');
+    expect((await step(consultant, id, 'accept', {})).statusCode).toBe(422);
+    // A second person was not the one who reported it: they may.
+    expect((await seen(second, id)).actions).toContain('accept');
+  });
+
+  it('asks_for_a_report_before_a_company_with_two_people_accepts_its_own_work', async () => {
+    const id = await own('BARE');
+    const second = await colleagueOf(consultant, 'resident_engineer');
+
+    for (const who of [consultant, second]) {
+      expect((await seen(who, id)).actions).not.toContain('accept');
+      expect((await step(who, id, 'accept', {})).statusCode).toBe(422);
+    }
+    await taken(second, id, 'report-done', { note: 'Issued' });
+    const closed = await taken(consultant, id, 'accept');
+    expect(closed.history.at(-1)).toMatchObject({ kind: 'accepted', selfChecked: false });
+  });
+
   it('writes_it_as_self_checked_when_nobody_else_may_accept', async () => {
     const id = await own('ONE');
     // The chair is now the only person of the company who may accept.

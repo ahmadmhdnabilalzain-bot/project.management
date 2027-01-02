@@ -1,7 +1,8 @@
 /**
- * A company that checks its own action (decision of the leader on the review of M06-4a): the person
- * who reported it does not accept it, as soon as a colleague may; otherwise the acceptance is
- * written as self-checked.
+ * A company that checks its own action (decision of the leader on the review of M06-4a): the same
+ * person does not report and accept, as soon as a colleague may accept; otherwise the acceptance is
+ * written as self-checked. Accepting without any report would be both in one step, so a company
+ * with a colleague reports first.
  */
 import { type Permission, type Principal, ROLE_GRANTS, ROLE_IDS } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -14,7 +15,7 @@ const acceptingRoles = ROLE_IDS.filter((role) => ROLE_GRANTS[role].permissions.i
 export interface SelfCheck {
   /** Accepting now would be the company accepting its own work with nobody else's report. */
   readonly selfChecked: boolean;
-  /** The person reported it and a colleague may accept: it is not theirs to accept. */
+  /** No report by somebody else, and a colleague may accept: not theirs to accept. */
   readonly leftToAColleague: boolean;
 }
 
@@ -27,9 +28,10 @@ export async function selfCheckOf(
   action: Pick<ActionRow, 'id' | 'projectId' | 'status' | 'assigneeOrgId' | 'checkOrgId'>,
 ): Promise<SelfCheck> {
   if (action.checkOrgId !== orgId || action.assigneeOrgId !== orgId) return NOT_ITS_OWN;
-  const reporter =
-    action.status === 'reported_done' ? await actions.reporter(tx, action.id) : undefined;
-  if (reporter !== userId) return { ...NOT_ITS_OWN, selfChecked: reporter === undefined };
+  // The last report counts, also after it was sent back: otherwise one person could report,
+  // send back and then accept their own work.
+  const reporter = await actions.reporter(tx, action.id);
+  if (reporter !== undefined && reporter !== userId) return NOT_ITS_OWN;
   const colleague = await actions.hasOtherSeated(tx, action.projectId, {
     orgId,
     userId,

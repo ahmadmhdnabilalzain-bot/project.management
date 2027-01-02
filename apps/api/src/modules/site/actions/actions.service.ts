@@ -63,7 +63,7 @@ export interface ActionStep {
 export interface ActionsDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly actions: ActionsRepository;
-  readonly minutes: Pick<MinutesRepository, 'companyNames' | 'issued'>;
+  readonly names: Pick<MinutesRepository, 'companyNames'>;
   readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
@@ -146,7 +146,9 @@ export class ActionsService {
     const today = await this.today(tx, projectId);
     const own = await selfCheckOf(tx, this.deps.actions, principal, action);
     if (command === 'accept' && own.leftToAColleague) {
-      throw new ActionStateError('A colleague accepts what you reported done.');
+      throw new ActionStateError(
+        'Somebody reports it done and a colleague accepts it: not one person.',
+      );
     }
     if (!this.commandsOf(principal, projectId, action, { today, ...own }).includes(command)) {
       throw new ActionStateError(`The action is ${action.status.replace('_', ' ')}.`);
@@ -226,10 +228,8 @@ export class ActionsService {
       events.map((event) => event.byOrgId),
     );
     const today = await this.today(tx, projectId);
-    const minutes = await this.deps.minutes.issued(tx, projectId, { meetingId: action.meetingId });
     return {
       ...toAction(action, names, today),
-      minutesId: minutes?.id ?? null,
       history: events.map((event) => ({
         kind: event.kind as MeetingActionEventKind,
         note: event.note,
@@ -251,7 +251,7 @@ export class ActionsService {
     rows: readonly ActionRow[],
     also: readonly string[] = [],
   ) {
-    return this.deps.minutes.companyNames(tx, [
+    return this.deps.names.companyNames(tx, [
       ...also,
       ...rows.flatMap((row) => [
         row.assigneeOrgId,
