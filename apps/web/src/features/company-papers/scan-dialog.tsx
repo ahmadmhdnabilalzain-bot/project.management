@@ -210,6 +210,12 @@ function CheckNote({
   readonly isPerson: boolean;
 }) {
   const { t } = useTranslation('company-papers');
+  // Of a sealed number only the ending is compared, and the words say so.
+  const sentence = {
+    pending: 'pending',
+    not_run: 'notRun',
+    done: isPerson ? 'doneEnding' : 'done',
+  };
   return (
     <div role="status" className="rounded-md border border-divider p-3 text-sm">
       {check.differs.length > 0 ? (
@@ -218,16 +224,13 @@ function CheckNote({
           <ul className="list-inside list-disc">
             {check.differs.map((field) => (
               <li key={field}>
-                {/* Of a sealed number only the ending is compared, and the words say so. */}
                 {t(`scan.check.fields.${field === 'number' && isPerson ? 'numberEnding' : field}`)}
               </li>
             ))}
           </ul>
         </>
       ) : (
-        <p className="text-text-muted">
-          {t(`scan.check.${check.state === 'not_run' ? 'notRun' : check.state}`)}
-        </p>
+        <p className="text-text-muted">{t(`scan.check.${sentence[check.state]}`)}</p>
       )}
     </div>
   );

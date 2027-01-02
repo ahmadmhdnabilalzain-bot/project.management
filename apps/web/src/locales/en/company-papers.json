@@ -162,7 +162,8 @@
     "close": "Close",
     "check": {
       "pending": "Comparing the files with what was entered…",
-      "done": "The files show what was entered. This is an automatic reading, not a verification.",
+      "done": "The files show what was entered. This is an automatic check, not a verification.",
+      "doneEnding": "The files show what was entered; of the number, only the last four characters were compared. This is an automatic check, not a verification.",
       "notRun": "The files could not be compared with what was entered. Please look at them.",
       "differs": "These were entered but not found in the files. Please check them:",
       "fields": {

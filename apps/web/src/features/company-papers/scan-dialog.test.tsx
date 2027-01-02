@@ -9,6 +9,7 @@ import { testUser } from '../../test/fake-api';
 import {
   fakePapers,
   HOLDER_PERMISSIONS,
+  licence,
   paperId,
   passport,
   person,
@@ -25,15 +26,19 @@ vi.mock('../../api/upload-transfer', async (load) => ({
 
 const PERSON = `/company/people/${person().id}`;
 
-async function openFiles(server: FakePapers = {}, permissions = [...HOLDER_PERMISSIONS]) {
+async function openFiles(
+  server: FakePapers = {},
+  permissions = [...HOLDER_PERMISSIONS],
+  { path = PERSON, paper = 'Passport' } = {},
+) {
   const papers = fakePapers(server);
   await renderApp({
-    path: PERSON,
+    path,
     language: 'en',
     apiClient: papers.client,
     user: testUser({ companyPermissions: permissions }),
   });
-  await userEvent.click(await screen.findByRole('button', { name: 'Files of Passport' }));
+  await userEvent.click(await screen.findByRole('button', { name: `Files of ${paper}` }));
   return { ...papers, dialog: within(screen.getByRole('dialog')) };
 }
 
@@ -155,6 +160,23 @@ describe('the automatic check of a paper', () => {
 
     expect(await dialog.findByText(words, { exact: false })).toBeVisible();
   });
+
+  it.each([
+    ['company', { path: '/company/papers', paper: 'Trade licence' }, false],
+    ['person', { path: PERSON, paper: 'Passport' }, true],
+  ])(
+    'claims_no_more_than_the_last_four_characters_of_a_%s_number',
+    async (_name, where, isEnding) => {
+      const { dialog } = await openFiles(
+        { company: [licence()], scans: [ready], check: { state: 'done', differs: [] } },
+        holder,
+        where,
+      );
+
+      expect(await dialog.findByText('automatic check', { exact: false })).toBeVisible();
+      expect(dialog.queryByText('last four characters', { exact: false }) !== null).toBe(isEnding);
+    },
+  );
 
   it('names_each_field_the_files_do_not_show_and_blocks_nothing', async () => {
     const check: DocumentCheck = { state: 'done', differs: ['number', 'expiry_date'] };
