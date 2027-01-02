@@ -13,6 +13,7 @@ import type { Draft, Outbox } from './offline/outbox';
 import { draftsChanged, type BlockerDraft } from './offline/session';
 import { REGISTER_PATH } from './paths';
 import { BLOCKER_PERMISSIONS } from './permissions';
+import { SentList } from './sent-list';
 import { startSending } from './sender';
 import { useBlockerChoices, useDrafts } from './use-drafts';
 import { WaitingList } from './waiting-list';
@@ -107,6 +108,8 @@ function Workspace({ projectId, directory, outbox, drafts }: WorkspaceProps) {
           setFresh(crypto.randomUUID());
         }}
       />
+      {/* Below the form, where the person is when they send and where the draft was listed. */}
+      <SentList projectId={projectId} />
       <WaitingList
         // One that can no longer be read is listed too, or it could never be removed.
         drafts={drafts.filter((draft) => draft.state !== 'writing' || draft.content === null)}

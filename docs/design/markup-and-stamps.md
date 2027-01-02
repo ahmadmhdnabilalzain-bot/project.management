@@ -126,6 +126,18 @@ are those of §3, without a step.
 - **Words** pass the money guard.
 - **Pages** are bounded at 2,000 by the schema.
 
+**The screen** is the drawing page. It draws with the tools of a review, through `MarkHost`, so a
+fix to drawing reaches both.
+
+- The sheet shows the shared copies and the company's private layers. The card beside it lists them
+  and holds share and delete, each after a question.
+- Notes save by themselves. A kept copy holds the layer it came from, so marks of a layer that was
+  shared or deleted elsewhere are never saved into its successor without a question.
+- The words of the screen say who will see a note before it is shared, and that a shared copy
+  stays.
+- The markup engine still lives in `features/submittals/markup`. Moving it to a shared folder is
+  open.
+
 Next steps, not built:
 
 - **Notice on share**, to people of the author's own company and to the companies that hold the
