@@ -133,6 +133,12 @@ describe('what each party is refused', () => {
       422,
       'employerOrgId',
     );
+    // Nor with the company that person really belongs to.
+    await refused(
+      act(holder, id, '/team', { members: [member(rival, 'fire_watch')] }, 'PUT'),
+      422,
+      'employerOrgId',
+    );
     await refused(act(holder, id, '', { description: 'Welding for AED 500.' }, 'PATCH'), 422);
   });
 

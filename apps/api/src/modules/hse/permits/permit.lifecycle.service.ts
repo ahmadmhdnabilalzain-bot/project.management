@@ -56,15 +56,16 @@ export class PermitLifecycle {
   constructor(private readonly deps: LifecycleDependencies) {}
 
   async submit(tx: TenantTransaction, change: ActingChange, input: SubmitPermit): Promise<void> {
-    const { permit, now } = await ownPermit(this.deps, tx, change, 'ptw:submit');
+    const { permit } = await ownPermit(this.deps, tx, change, 'ptw:submit');
     if (permit.status !== 'requested' && permit.status !== 'rejected') throw notEditable();
     const type = PTW_TYPES[permit.typeKey as PtwTypeKey];
-    if (!leadTimeMet(type.leadDays, permit.validFrom, now)) throw leadTimeNotMet();
-    const sent: StoredPermit = { ...permit, inductionAttested: input.teamInducted };
-    await this.deps.evaluation.require(tx, sent, 'request', now);
-    // The times of a sent permit count from under the place lock, as an overlap's do.
+    // The times of a sent permit count from under the place lock, as an overlap's do: a wait for
+    // it must not send a request after its last day for notice.
     await this.deps.repository.lockPlaces(tx, permit.projectId);
     const sentAt = this.deps.clock.now();
+    if (!leadTimeMet(type.leadDays, permit.validFrom, sentAt)) throw leadTimeNotMet();
+    const sent: StoredPermit = { ...permit, inductionAttested: input.teamInducted };
+    await this.deps.evaluation.require(tx, sent, 'request', sentAt);
     const { userId } = change.caller.principal;
     // Before the engine: it asks who may issue, which reads the holder and the state.
     await this.deps.transitions.move(tx, permit, {

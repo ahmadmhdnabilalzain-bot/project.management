@@ -160,7 +160,12 @@ export class PermitService {
         member.workerId === undefined
           ? users.get(member.userId ?? '')
           : workers.get(member.workerId);
-      if (employer !== member.employerOrgId) throw referenceInvalid(`${field}.employerOrgId`);
+      // A person with a login is on the team of their own company's permit only: a subcontractor
+      // has none (L-061), and naming another company's user with their company is not a way in.
+      const isForeign = member.workerId === undefined && employer !== permit.ownerOrgId;
+      if (isForeign || employer !== member.employerOrgId) {
+        throw referenceInvalid(`${field}.employerOrgId`);
+      }
       const key = `${member.workerId ?? member.userId ?? ''}:${member.role}`;
       if (seen.has(key)) {
         throw new RequestValidationError([
