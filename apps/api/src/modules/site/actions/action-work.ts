@@ -10,10 +10,13 @@ import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-wor
 import type { WorkCandidate, WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
 import { siteDate } from '../weather/weather-days.js';
 import { checksFor, mayDecideActions, mayReportActions, reportsFor } from './actions.access.js';
+import { ActionsRepository } from './actions.repository.js';
+import { selfCheckOf } from './self-check.js';
 
 /** A suspension takes the right to act, not to read: what waits stays in sight (RULINGS §31). */
 const asActive = ({ suspended: _suspended, ...principal }: Principal): Principal => principal;
 
+const actions = new ActionsRepository();
 const WITH_RESPONSIBLE = ['open', 'sent_back'];
 
 type Side = 'do' | 'check';
@@ -78,8 +81,13 @@ export const meetingActionWork: WorkSource = {
         )
         .orderBy(sql`${day} asc`, meetingActions.id)
         .limit(query.limit);
-      found.push(
-        ...rows.map((row) => ({
+      // In turn: the reader holds one connection.
+      for (const row of rows) {
+        const own =
+          side === 'check'
+            ? await selfCheckOf(tx, actions, principal, row)
+            : { leftToAColleague: false };
+        found.push({
           id: row.id,
           projectId,
           recordType: 'meeting_action',
@@ -87,9 +95,11 @@ export const meetingActionWork: WorkSource = {
           kind: side === 'do' ? ('actionDo' as const) : ('actionCheck' as const),
           dueAt: dueAtEndOfDay(side === 'do' ? row.dueOn : row.checkOn),
           createdAt: row.since,
-          actionable: (side === 'do' ? reportsFor : checksFor)(person, projectId, row),
-        })),
-      );
+          actionable:
+            !own.leftToAColleague &&
+            (side === 'do' ? reportsFor : checksFor)(person, projectId, row),
+        });
+      }
     }
     return found
       .sort((a, b) => `${a.dueAt} ${a.id}`.localeCompare(`${b.dueAt} ${b.id}`))

@@ -1,3 +1,4 @@
+import type { Principal } from '@pm/policy';
 import type { SubmittalFileRole } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -73,7 +74,9 @@ const files = () => submittalRevisionFiles(fixture.database);
 const admit = (partyOrgId: string, recordId: string) =>
   fixture.asParty(partyOrgId, async (tx) => {
     const { admitFile } = files();
-    return admitFile?.(tx, { ...scope(partyOrgId), recordId, userId: randomUUID() });
+    // A revision's files are the company's as a whole: the person is not looked at.
+    const principal = { orgId: partyOrgId } as Principal;
+    return admitFile?.(tx, { ...scope(partyOrgId), recordId, userId: randomUUID(), principal });
   });
 
 describe('files on a submittal revision', () => {

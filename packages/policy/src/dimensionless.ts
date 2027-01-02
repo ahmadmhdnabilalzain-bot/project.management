@@ -37,6 +37,15 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
   },
+  meeting_action_file: {
+    permissions: [
+      'meeting_action:view',
+      'meeting_action:edit',
+      'attachment:view',
+      'attachment:add',
+    ],
+    reason: 'The evidence of an action of a meeting: reached by the action grant, not by a trade.',
+  },
   weather_entry: {
     permissions: ['dsr:view', 'dsr:edit'],
     reason: 'Weather a reporting organisation types for the whole site: no trade and no area.',

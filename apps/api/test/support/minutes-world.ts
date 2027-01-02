@@ -66,6 +66,18 @@ export const setStanding = async (who: Party, status: 'active' | 'suspended' | '
   ]);
 };
 
+/** Another signed-in person of a company that is already on the project. */
+export let colleagueOf: (who: Party, role: string) => Promise<Party>;
+
+/** Gives the person another role, held to one discipline. */
+export const limitTo = async (who: Party, role: string, discipline: string): Promise<void> => {
+  await fixtureRun(
+    `update project_member_roles set role_key = $2, abac_conditions = $3
+      where project_member_id = (select id from project_members where user_id = $1)`,
+    [who.person.userId, role, JSON.stringify({ disciplines: [discipline], locations: 'all' })],
+  );
+};
+
 /** A further place of a company on the project, beside the one it signs in with. */
 export const alsoSeat = async (
   organisationId: string,
@@ -128,6 +140,12 @@ beforeAll(async () => {
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
   party = async (partyType, role) => {
     const person = await people.seat(PROJECT, { partyType, role });
+    const browser = new Browser(app);
+    await browser.signIn(person.subject);
+    return { person, browser };
+  };
+  colleagueOf = async (who, role) => {
+    const person = await people.colleague(PROJECT, who.person, role);
     const browser = new Browser(app);
     await browser.signIn(person.subject);
     return { person, browser };

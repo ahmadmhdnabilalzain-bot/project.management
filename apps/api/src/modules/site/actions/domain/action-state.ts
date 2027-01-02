@@ -12,6 +12,8 @@ export interface ActionPosition {
   readonly mayReport: boolean;
   /** The person's company checks it, and the person may decide. */
   readonly mayCheck: boolean;
+  /** The person reported it for a company that checks itself, and a colleague may accept. */
+  readonly leftToAColleague: boolean;
 }
 
 /** Still with the company that acts. */
@@ -40,7 +42,7 @@ export function actionCommands(position: ActionPosition): MeetingActionCommand[]
   const commands: MeetingActionCommand[] = [];
   if (mayReport && isWithResponsible(status)) commands.push('reportDone');
   // A checker may accept what they found done although nobody reported it.
-  if (mayCheck && status !== 'accepted') commands.push('accept');
+  if (mayCheck && status !== 'accepted' && !position.leftToAColleague) commands.push('accept');
   if (mayCheck && status === 'reported_done') commands.push('sendBack');
   if (mayCheck && isWithResponsible(status) && today >= checkOn && !flagged) commands.push('flag');
   return commands;

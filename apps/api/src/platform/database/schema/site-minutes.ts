@@ -318,6 +318,8 @@ export const meetingActionEvents = pgTable(
     byOrgId: uuid('by_org_id').notNull(),
     byUserId: uuid('by_user_id').notNull(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    /** Accepted by a company of its own work, with nobody else of it to report or to accept. */
+    selfChecked: boolean('self_checked').notNull().default(false),
   },
   (table) => [
     foreignKey({
@@ -336,6 +338,10 @@ export const meetingActionEvents = pgTable(
       foreignColumns: [meetingActions.tenantId, meetingActions.projectId, meetingActions.id],
     }).onDelete('restrict'),
     check('meeting_action_events_kind_valid', inList(table.kind, MEETING_ACTION_EVENT_KINDS)),
+    check(
+      'meeting_action_events_self_checked_only_accepted',
+      sql`not ${table.selfChecked} or ${table.kind} = 'accepted'`,
+    ),
     check('meeting_action_events_note_length', sql`length(${table.note}) <= ${textLimit}`),
     index('meeting_action_events_record_idx').on(table.tenantId, table.actionId, table.at),
     ...grtChildPolicies({ ...table, parentId: table.actionId }, 'meeting_action'),

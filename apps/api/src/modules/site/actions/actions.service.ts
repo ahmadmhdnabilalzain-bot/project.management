@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   meetingActionFlaggedV1,
+  meetingActionSentBackV1,
   type ListMeetingActionsQuery,
   type MeetingActionCommand,
   type MeetingActionDetailResponse,
@@ -25,6 +26,7 @@ import { assertProject } from '../meetings/meeting-reader.js';
 import { companyOf, toAction } from './action.view.js';
 import { checksFor, reportsFor } from './actions.access.js';
 import type { ActionsRepository } from './actions.repository.js';
+import { selfCheckOf } from './self-check.js';
 import { actionCommands, STATUS_AFTER } from './domain/action-state.js';
 
 const ACTIONS_CURSOR: CursorList<{ dueOn: string; id: string }> = {
@@ -39,6 +41,12 @@ const EVENT_OF = {
   sendBack: 'sent_back',
   flag: 'flagged',
 } as const satisfies Record<MeetingActionCommand, MeetingActionEventKind>;
+
+/** The steps the company that acts is told of. */
+const NOTICE_OF: Partial<Record<MeetingActionCommand, typeof meetingActionFlaggedV1>> = {
+  flag: meetingActionFlaggedV1,
+  sendBack: meetingActionSentBackV1,
+};
 
 export interface ActionTarget {
   readonly principal: Principal;
@@ -136,7 +144,11 @@ export class ActionsService {
     if (action === undefined) throw new ProjectNotFoundError();
     assertRowVersionMatches(expectedVersion, action.rowVersion);
     const today = await this.today(tx, projectId);
-    if (!this.commandsOf(principal, projectId, action, today).includes(command)) {
+    const own = await selfCheckOf(tx, this.deps.actions, principal, action);
+    if (command === 'accept' && own.leftToAColleague) {
+      throw new ActionStateError('A colleague accepts what you reported done.');
+    }
+    if (!this.commandsOf(principal, projectId, action, { today, ...own }).includes(command)) {
       throw new ActionStateError(`The action is ${action.status.replace('_', ' ')}.`);
     }
     const values =
@@ -158,6 +170,7 @@ export class ActionsService {
       note,
       byOrgId: principal.orgId,
       byUserId: principal.userId,
+      selfChecked: command === 'accept' && own.selfChecked,
     });
     await this.deps.audit.record(tx, {
       actorType: 'user',
@@ -168,8 +181,9 @@ export class ActionsService {
       before: { status: action.status, flaggedAt: action.flaggedAt },
       after: { ...values, note },
     });
-    if (command === 'flag') {
-      await this.deps.outbox.emit(tx, meetingActionFlaggedV1, {
+    const told = NOTICE_OF[command];
+    if (told !== undefined) {
+      await this.deps.outbox.emit(tx, told, {
         aggregateId: action.id,
         aggregateVersion: action.rowVersion + 1,
         projectId,
@@ -184,13 +198,14 @@ export class ActionsService {
     principal: Principal,
     projectId: string,
     action: ActionRow,
-    today: string,
+    on: { readonly today: string; readonly leftToAColleague: boolean },
   ): MeetingActionCommand[] {
     return actionCommands({
       status: action.status as MeetingActionStatus,
       dueOn: action.dueOn,
       checkOn: action.checkOn,
-      today,
+      today: on.today,
+      leftToAColleague: on.leftToAColleague,
       flagged: action.flaggedAt !== null,
       mayReport: reportsFor(principal, projectId, action),
       mayCheck: checksFor(principal, projectId, action),
@@ -218,8 +233,14 @@ export class ActionsService {
         note: event.note,
         organisationName: companyOf(names, event.byOrgId),
         at: event.at.toISOString(),
+        selfChecked: event.selfChecked,
       })),
-      actions: taking.active ? this.commandsOf(principal, projectId, action, today) : [],
+      actions: taking.active
+        ? this.commandsOf(principal, projectId, action, {
+            today,
+            ...(await selfCheckOf(tx, this.deps.actions, principal, action)),
+          })
+        : [],
     };
   }
 

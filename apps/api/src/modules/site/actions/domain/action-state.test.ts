@@ -9,6 +9,7 @@ const open: ActionPosition = {
   flagged: false,
   mayReport: true,
   mayCheck: true,
+  leftToAColleague: false,
 };
 const at = (change: Partial<ActionPosition>) => ({ ...open, ...change });
 
@@ -41,5 +42,13 @@ describe('an action of a meeting', () => {
     expect(isToCheck(at({ today: '2026-12-22' }))).toBe(true);
     expect(isToCheck(at({ status: 'reported_done' }))).toBe(true);
     expect(isToCheck(at({ status: 'accepted', today: '2026-12-25' }))).toBe(false);
+  });
+});
+
+describe('a company that checks its own action', () => {
+  it('does_not_offer_acceptance_to_the_one_who_leaves_it_to_a_colleague', () => {
+    const commands = actionCommands(at({ status: 'reported_done', leftToAColleague: true }));
+
+    expect(commands).toEqual(['sendBack']);
   });
 });

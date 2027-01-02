@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { companiesOf, type Place } from './standing.js';
+import { companiesOf, mayTakeCopy, type Place } from './standing.js';
 
 const place = (more: Partial<Place> = {}): Place => ({
   organisationId: 'org',
@@ -57,5 +57,14 @@ describe('how a company with several places stands', () => {
 
   it('has_no_login_when_it_never_had_one', () => {
     expect(of(record)).toMatchObject({ standing: 'active', hasLogin: false });
+  });
+});
+
+describe('whether a held-back copy can be given', () => {
+  it('asks_for_a_login_as_well_as_an_active_company', () => {
+    expect(mayTakeCopy(of(place()))).toBe(true);
+    expect(mayTakeCopy(of(record))).toBe(false);
+    expect(mayTakeCopy(of(place({ status: 'suspended' })))).toBe(false);
+    expect(mayTakeCopy(undefined)).toBe(false);
   });
 });
