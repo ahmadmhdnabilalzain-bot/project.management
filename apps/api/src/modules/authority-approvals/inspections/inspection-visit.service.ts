@@ -45,6 +45,36 @@ type VisitDraft = Omit<NewVisit, 'id' | 'ref' | 'seq' | 'tenantId' | 'chainRootI
 export class AuthorityVisitService {
   constructor(private readonly deps: VisitDependencies) {}
 
+  /**
+   * Every new visit is filed here. It stays above the other writers: a number is allocated before
+   * the audit entry (`test/numbering-series.test.ts` reads the file top to bottom).
+   */
+  private async file(tx: TenantTransaction, caller: Caller, draft: VisitDraft): Promise<string> {
+    const { visits, numbering, audit } = this.deps;
+    const id = randomUUID();
+    const number = await numbering.allocateNumber(tx, {
+      projectId: caller.projectId,
+      series: VISIT_SERIES,
+    });
+    await visits.insert(tx, {
+      ...draft,
+      id,
+      tenantId: caller.principal.tenantId,
+      ref: number.formatted,
+      seq: number.value,
+      chainRootId: draft.chainRootId ?? id,
+    });
+    await audit.record(tx, {
+      actorType: 'user',
+      actorId: caller.principal.userId,
+      action: 'authority_inspection.requested',
+      recordType: VISIT_RECORD_TYPE,
+      recordId: id,
+      after: { status: draft.status, attemptNo: draft.attemptNo ?? 1 },
+    });
+    return id;
+  }
+
   assertMayRequest(caller: Caller): void {
     if (!mayRequest(caller)) throw forbidden();
   }
@@ -244,31 +274,5 @@ export class AuthorityVisitService {
       recordId: id,
       after: { status: changes.status ?? null },
     });
-  }
-
-  private async file(tx: TenantTransaction, caller: Caller, draft: VisitDraft): Promise<string> {
-    const { visits, numbering, audit } = this.deps;
-    const id = randomUUID();
-    const number = await numbering.allocateNumber(tx, {
-      projectId: caller.projectId,
-      series: VISIT_SERIES,
-    });
-    await visits.insert(tx, {
-      ...draft,
-      id,
-      tenantId: caller.principal.tenantId,
-      ref: number.formatted,
-      seq: number.value,
-      chainRootId: draft.chainRootId ?? id,
-    });
-    await audit.record(tx, {
-      actorType: 'user',
-      actorId: caller.principal.userId,
-      action: 'authority_inspection.requested',
-      recordType: VISIT_RECORD_TYPE,
-      recordId: id,
-      after: { status: draft.status, attemptNo: draft.attemptNo ?? 1 },
-    });
-    return id;
   }
 }
