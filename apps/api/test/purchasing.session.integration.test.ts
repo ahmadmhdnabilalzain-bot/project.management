@@ -1,0 +1,818 @@
+/**
+ * Purchasing as signed-in people use it: the buying company's requisition and order from draft to
+ * issue, the second person, prices, and what another company sees (nothing). Real application,
+ * sessions, tables and row-level security; only the identity provider is a stand-in.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type {
+  OrderDetail,
+  RequisitionDetail,
+  Supplier,
+} from '../src/modules/purchasing/purchasing.contract.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from './support/auth-session-harness.js';
+import { type Person, seatsOn } from './support/seats.js';
+import { startWorkflowPostgres } from './support/workflow-postgres.js';
+import { whileHeld } from './support/lock-race.js';
+
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const BASE = `/api/v1/projects/${PROJECT}/purchasing`;
+const REQUISITIONS = `${BASE}/requisitions`;
+const ORDERS = `${BASE}/orders`;
+const SUPPLIERS = `${BASE}/suppliers`;
+
+type Fixture = Awaited<ReturnType<typeof startWorkflowPostgres>>;
+let fixture: Fixture;
+let app: StartedAuthApp;
+
+const who = {} as Record<
+  'officer' | 'engineer' | 'surveyor' | 'manager' | 'keeper' | 'rival' | 'consultant' | 'client',
+  Person
+>;
+const browsers = new Map<Person, Browser>();
+
+const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+
+async function call(
+  person: Person,
+  method: 'GET' | 'POST' | 'PATCH',
+  url: string,
+  options: { body?: object; version?: number; key?: string } = {},
+) {
+  let browser = browsers.get(person);
+  if (browser === undefined) {
+    browser = new Browser(app);
+    await browser.signIn(person.subject);
+    browsers.set(person, browser);
+  }
+  const headers = {
+    'x-pm-csrf': '1',
+    origin: ORIGIN,
+    ...(method === 'POST' ? { 'idempotency-key': `"${options.key ?? randomUUID()}"` } : {}),
+    ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
+  };
+  return browser.request(method, url, method === 'GET' ? {} : headers, undefined, options.body);
+}
+
+async function ok<T>(response: ReturnType<typeof call>, status = 200): Promise<T> {
+  const answer = await response;
+  expect(answer.statusCode, answer.body).toBe(status);
+  return answer.json<T>();
+}
+
+async function refused(response: ReturnType<typeof call>, status: number, code: string) {
+  const answer = await response;
+  expect(answer.statusCode, answer.body).toBe(status);
+  expect(answer.json<{ code: string }>().code).toBe(code);
+}
+
+const REQUISITION = {
+  neededBy: '2027-03-01',
+  purpose: 'Level 3 slab',
+  lines: [{ description: 'Rebar 16 mm', unit: 't', quantity: '10' }],
+};
+
+const orderFor = (requisition: RequisitionDetail, supplierId: string, quantity = '4') => ({
+  supplierId,
+  paymentTerms: '30 days after delivery',
+  deliveryDate: '2027-02-20',
+  deliveryPlace: 'Gate 2',
+  lines: [{ requisitionLineId: requisition.lines[0]?.id, quantity, unitPriceMinor: 250_000 }],
+});
+
+const move = <T>(
+  person: Person,
+  url: string,
+  step: string,
+  row: { rowVersion: number },
+  body?: object,
+) =>
+  call(person, 'POST', `${url}/${step}`, {
+    version: row.rowVersion,
+    ...(body === undefined ? {} : { body }),
+  }).then((response) => {
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<T>();
+  });
+
+async function approvedRequisition(): Promise<RequisitionDetail> {
+  const draft = await ok<RequisitionDetail>(
+    call(who.engineer, 'POST', REQUISITIONS, { body: REQUISITION }),
+    201,
+  );
+  const url = `${REQUISITIONS}/${draft.id}`;
+  const sent = await move<RequisitionDetail>(who.engineer, url, 'submit', draft);
+  return move<RequisitionDetail>(who.surveyor, url, 'approve', sent);
+}
+
+const proposed = (body: object = {}) =>
+  ok<Supplier>(
+    call(who.officer, 'POST', SUPPLIERS, { body: { name: 'Gulf Steel', ...body } }),
+    201,
+  );
+
+const approve = (party: Supplier, body: object = {}) =>
+  move<Supplier>(who.manager, `${SUPPLIERS}/${party.id}`, 'approve', party, body);
+
+/** A supplier a second person has approved. */
+const supplier = async (body: object = {}) => approve(await proposed(body));
+
+beforeAll(async () => {
+  fixture = await startWorkflowPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR')`, [
+    PROJECT,
+    TENANT,
+  ]);
+  await run(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'construction', 'opening', 'Work', 'contract', $3)`,
+    [TENANT, PROJECT, randomUUID()],
+  );
+  const people = seatsOn(run, TENANT);
+  who.officer = await people.seat(PROJECT, { role: 'procurement_officer' });
+  who.engineer = await people.colleague(PROJECT, who.officer, 'site_engineer');
+  who.surveyor = await people.colleague(PROJECT, who.officer, 'quantity_surveyor');
+  who.manager = await people.colleague(PROJECT, who.officer, 'project_manager');
+  who.keeper = await people.colleague(PROJECT, who.officer, 'storekeeper');
+  who.rival = await people.seat(PROJECT, { role: 'procurement_officer' });
+  who.consultant = await people.seat(PROJECT, {
+    partyType: 'lead_consultant',
+    role: 'project_manager',
+  });
+  who.client = await people.seat(PROJECT, { partyType: 'developer', role: 'developer_finance' });
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+  );
+  app = await startAuthApp({}, undefined, fixture.createAppDatabase(6));
+}, 180_000);
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+describe('from a requisition to an issued order', () => {
+  it('is raised, approved by a second person, ordered, approved and issued', async () => {
+    const requisition = await approvedRequisition();
+    expect(requisition).toMatchObject({ ref: 'MR-TWR-0001', status: 'approved' });
+    const { id: supplierId } = await supplier();
+
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId) }),
+      201,
+    );
+    expect(draft).toMatchObject({ ref: 'PO-TWR-0001', totalMinor: 1_000_000, currency: 'AED' });
+    // Nothing has checked the materials yet (PU-9), and the order says so.
+    expect(draft.materialApproval).toBe('not_checked');
+    const url = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
+    const approved = await move<OrderDetail>(who.manager, url, 'approve', pending);
+    const issued = await move<OrderDetail>(who.officer, url, 'issue', approved);
+    expect(issued).toMatchObject({ status: 'issued', approvedBy: who.manager.userId });
+
+    const after = await ok<RequisitionDetail>(
+      call(who.engineer, 'GET', `${REQUISITIONS}/${requisition.id}`),
+    );
+    expect(after.lines[0]?.ordered).toBe('4.000');
+    const { rows } = await run(`select action from audit_event where record_id = $1 order by seq`, [
+      draft.id,
+    ]);
+    expect(rows.map((row: { action: string }) => row.action)).toEqual([
+      'purchase_order.created',
+      'purchase_order.submitted',
+      'purchase_order.approved',
+      'purchase_order.issued',
+    ]);
+  });
+
+  it('takes no approval from the person who raised or sent it', async () => {
+    // A company's project manager may raise no order and a site engineer approves nothing, so the
+    // one person who can do both here holds both roles.
+    const both = await seatsOn(run, TENANT).colleague(PROJECT, who.officer, 'site_engineer');
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'quantity_surveyor', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [both.userId],
+    );
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+    );
+    const draft = await ok<RequisitionDetail>(
+      call(both, 'POST', REQUISITIONS, { body: REQUISITION }),
+      201,
+    );
+    const url = `${REQUISITIONS}/${draft.id}`;
+    const sent = await move<RequisitionDetail>(both, url, 'submit', draft);
+    await refused(
+      call(both, 'POST', `${url}/approve`, { version: sent.rowVersion }),
+      422,
+      'PURCHASE_SECOND_PERSON_REQUIRED',
+    );
+    // And the database holds it when no service is in the way.
+    await expect(
+      run(`update purchase_requisition set status = 'approved', approved_by = $2 where id = $1`, [
+        draft.id,
+        both.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_requisition_second_person' });
+  });
+
+  it('never takes more than was asked for, until an order is cancelled', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const order = (quantity: string) =>
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId, quantity) });
+
+    const first = await ok<OrderDetail>(order('7'), 201);
+    await refused(order('3.001'), 422, 'PURCHASE_ORDER_EXCEEDS_REQUISITION');
+    await move(who.officer, `${ORDERS}/${first.id}`, 'cancel', first, { reason: 'Wrong grade' });
+    await ok(order('10'), 201);
+  });
+
+  it('orders nothing from a requisition that is not approved', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, { body: REQUISITION }),
+      201,
+    );
+    const { id: supplierId } = await supplier();
+    await refused(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(draft, supplierId) }),
+      422,
+      'PURCHASE_ORDER_EXCEEDS_REQUISITION',
+    );
+  });
+
+  it('issues to no supplier who is lapsed, unapproved, suspended or without a condition', async () => {
+    const requisition = await approvedRequisition();
+    let party = await supplier({ licenceExpiresOn: '2020-01-01' });
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    const url = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
+    const approved = await move<OrderDetail>(who.manager, url, 'approve', pending);
+    const issue = () => call(who.officer, 'POST', `${url}/issue`, { version: approved.rowVersion });
+    const refusedIssue = () => refused(issue(), 422, 'PURCHASE_SUPPLIER_NOT_ALLOWED');
+    const partyUrl = () => `${SUPPLIERS}/${party.id}`;
+    await refusedIssue();
+
+    // New details take the approval away; the one who records them cannot give it back.
+    party = await ok<Supplier>(
+      call(who.officer, 'PATCH', partyUrl(), {
+        body: { licenceExpiresOn: '2030-01-01' },
+        version: party.rowVersion,
+      }),
+    );
+    expect(party.status).toBe('proposed');
+    await refusedIssue();
+    const own = await call(who.officer, 'POST', `${partyUrl()}/approve`, {
+      body: {},
+      version: party.rowVersion,
+    });
+    expect(own.statusCode, own.body).toBe(403);
+
+    party = await approve(party);
+    party = await move<Supplier>(who.officer, partyUrl(), 'suspend', party);
+    await refusedIssue();
+    await approve(party);
+    expect((await issue()).statusCode).toBe(200);
+  });
+
+  it('shows the approver’s note when an order is raised, and no author writes it', async () => {
+    const note = 'Up to 20 tonnes a month';
+    const party = await approve(await proposed(), { note });
+    expect(party).toMatchObject({ status: 'approved', approvalNote: note });
+    const order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, {
+        body: orderFor(await approvedRequisition(), party.id),
+      }),
+      201,
+    );
+    expect(order.supplierNote).toBe(note);
+    // A storekeeper sees the order and may not see suppliers.
+    const seen = await ok<OrderDetail>(call(who.keeper, 'GET', `${ORDERS}/${order.id}`));
+    expect(seen.supplierNote).toBeNull();
+
+    // A note is an approval: absent keeps it, and the database lets no author change it.
+    expect((await approve(party)).approvalNote).toBe(note);
+    await expect(
+      run(`update purchase_supplier set approval_note = null, updated_by = $2 where id = $1`, [
+        party.id,
+        who.officer.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_supplier_second_person' });
+  });
+
+  it('lets nobody approve a supplier whose details they wrote', async () => {
+    const both = await seatsOn(run, TENANT).colleague(PROJECT, who.officer, 'procurement_officer');
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'project_manager', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [both.userId],
+    );
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+    );
+    const party = await ok<Supplier>(
+      call(both, 'POST', SUPPLIERS, { body: { name: 'My own supplier' } }),
+      201,
+    );
+    await refused(
+      call(both, 'POST', `${SUPPLIERS}/${party.id}/approve`, {
+        body: {},
+        version: party.rowVersion,
+      }),
+      422,
+      'PURCHASE_SECOND_PERSON_REQUIRED',
+    );
+  });
+
+  it('lets a suspension be lifted by neither the proposer nor the one who suspended', async () => {
+    const both = await seatsOn(run, TENANT).colleague(PROJECT, who.officer, 'procurement_officer');
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'project_manager', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [both.userId],
+    );
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+    );
+    let party = await supplier();
+    const url = `${SUPPLIERS}/${party.id}`;
+    party = await move<Supplier>(both, url, 'suspend', party);
+    // A later write by somebody else does not hand the suspension over.
+    party = await move<Supplier>(who.officer, url, 'suspend', party);
+    const lift = (person: Person) =>
+      call(person, 'POST', `${url}/approve`, {
+        body: {},
+        version: party.rowVersion,
+      });
+    await refused(lift(both), 422, 'PURCHASE_SECOND_PERSON_REQUIRED');
+    expect(await ok<Supplier>(lift(who.manager))).toMatchObject({ status: 'approved' });
+  });
+
+  it('keeps an ended supplier ended, and issues nothing to it', async () => {
+    const requisition = await approvedRequisition();
+    let party = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    const order = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, order, 'submit', draft);
+    const approved = await move<OrderDetail>(who.manager, order, 'approve', pending);
+    const url = `${SUPPLIERS}/${party.id}`;
+    party = await move<Supplier>(who.officer, url, 'end', party);
+    expect(party.status).toBe('ended');
+    const version = party.rowVersion;
+
+    await refused(
+      call(who.officer, 'POST', `${order}/issue`, { version: approved.rowVersion }),
+      422,
+      'PURCHASE_SUPPLIER_NOT_ALLOWED',
+    );
+    await refused(
+      call(who.manager, 'POST', `${url}/approve`, { body: {}, version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    await refused(
+      call(who.officer, 'PATCH', url, { body: { taxNumber: '1' }, version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    await refused(
+      call(who.officer, 'POST', `${url}/suspend`, { version }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    // Another company does not even learn that it exists.
+    const theirs = await call(who.rival, 'POST', `${url}/end`, { version });
+    expect(theirs.statusCode, theirs.body).toBe(404);
+  });
+
+  it('keeps who a supplier is once an order has left draft', async () => {
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    await move<OrderDetail>(who.officer, `${ORDERS}/${draft.id}`, 'submit', draft);
+    await refused(
+      call(who.officer, 'PATCH', `${SUPPLIERS}/${party.id}`, {
+        body: { name: 'Another company' },
+        version: party.rowVersion,
+      }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+  });
+
+  it('remembers everyone who wrote a record, whoever wrote it last', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, { body: REQUISITION }),
+      201,
+    );
+    const second = await seatsOn(run, TENANT).colleague(PROJECT, who.officer, 'site_engineer');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
+    );
+    await ok<RequisitionDetail>(
+      call(second, 'PATCH', `${REQUISITIONS}/${draft.id}`, {
+        body: REQUISITION,
+        version: draft.rowVersion,
+      }),
+    );
+    // The first author writes last and sends it: the one in between must not be forgotten.
+    const again = await ok<RequisitionDetail>(
+      call(who.engineer, 'GET', `${REQUISITIONS}/${draft.id}`),
+    );
+    await ok<RequisitionDetail>(
+      call(who.engineer, 'PATCH', `${REQUISITIONS}/${draft.id}`, {
+        body: REQUISITION,
+        version: again.rowVersion,
+      }),
+    );
+    await run(
+      `update purchase_requisition set status = 'submitted', updated_by = $2 where id = $1`,
+      [draft.id, second.userId],
+    );
+    await expect(
+      run(`update purchase_requisition set status = 'approved', approved_by = $2 where id = $1`, [
+        draft.id,
+        second.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_requisition_second_person' });
+    await expect(
+      run(`update purchase_requisition set purpose = 'Other' where id = $1`, [draft.id]),
+    ).rejects.toMatchObject({ constraint: 'purchase_content_frozen' });
+  });
+
+  it('changes only a draft, and only at the version that was read', async () => {
+    const requisition = await approvedRequisition();
+    const url = `${REQUISITIONS}/${requisition.id}`;
+    await refused(
+      call(who.engineer, 'PATCH', url, { body: REQUISITION, version: requisition.rowVersion }),
+      422,
+      'PURCHASE_STATE_INVALID',
+    );
+    await refused(
+      call(who.engineer, 'PATCH', url, { body: REQUISITION, version: 1 }),
+      409,
+      'STALE_VERSION',
+    );
+  });
+});
+
+describe('what stays inside the buying company', () => {
+  it('shows prices to those who prepare or approve orders only', async () => {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId) }),
+      201,
+    );
+    const seen = await call(who.keeper, 'GET', `${ORDERS}/${draft.id}`);
+    expect(seen.statusCode, seen.body).toBe(200);
+    expect(seen.body).not.toMatch(/Minor|250000|1000000/);
+    const priced = await ok<OrderDetail>(call(who.manager, 'GET', `${ORDERS}/${draft.id}`));
+    expect(priced.lines[0]?.amountMinor).toBe(1_000_000);
+  });
+
+  it.each(['rival', 'consultant', 'client'] as const)(
+    'shows the %s no record, by list or by id',
+    async (other) => {
+      const requisition = await approvedRequisition();
+      const party = await supplier();
+      const draft = await ok<OrderDetail>(
+        call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+        201,
+      );
+      for (const url of [
+        `${REQUISITIONS}/${requisition.id}`,
+        `${ORDERS}/${draft.id}`,
+        REQUISITIONS,
+        ORDERS,
+        SUPPLIERS,
+      ]) {
+        const answer = await call(who[other], 'GET', url);
+        // Refused outright, not found, or an empty page of the caller's own: never this record.
+        expect([200, 403, 404]).toContain(answer.statusCode);
+        if (answer.statusCode === 200) expect(answer.json<{ data: unknown[] }>().data).toEqual([]);
+      }
+    },
+  );
+
+  it('is kept by row security from another company that asks the database itself', async () => {
+    await approvedRequisition();
+    const visibleTo = async (organisationId: string) => {
+      const client = await fixture.adminPool.connect();
+      try {
+        await client.query('begin');
+        await client.query('set local role pm_app');
+        await client.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+             set_config('app.party_org_id', $3, true)`,
+          [TENANT, PROJECT, organisationId],
+        );
+        const { rows } = await client.query<{ n: string }>(
+          `select (select count(*) from purchase_requisition)
+             + (select count(*) from purchase_requisition_line) as n`,
+        );
+        return Number(rows[0]?.n);
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    };
+    expect(await visibleTo(who.officer.organisationId)).toBeGreaterThan(0);
+    expect(await visibleTo(who.rival.organisationId)).toBe(0);
+  });
+
+  it("takes no other company's supplier or requisition line", async () => {
+    const requisition = await approvedRequisition();
+    const theirs = await ok<Supplier>(
+      call(who.rival, 'POST', SUPPLIERS, { body: { name: 'Rival supplier' } }),
+      201,
+    );
+    const own = await supplier();
+    await refused(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, theirs.id) }),
+      422,
+      'REFERENCE_INVALID',
+    );
+    const stolen = await call(who.rival, 'POST', ORDERS, {
+      body: orderFor(requisition, theirs.id),
+    });
+    expect(stolen.statusCode, stolen.body).toBe(422);
+    expect(own.id).not.toBe(theirs.id);
+  });
+
+  it('pages a list with a cursor that works for the company it was made for only', async () => {
+    await supplier({ name: 'One' });
+    await supplier({ name: 'Two' });
+    const first = await ok<{ data: Supplier[]; page: { nextCursor: string } }>(
+      call(who.officer, 'GET', `${SUPPLIERS}?limit=1`),
+    );
+    const next = `${SUPPLIERS}?limit=1&cursor=${first.page.nextCursor}`;
+    const second = await ok<{ data: Supplier[] }>(call(who.officer, 'GET', next));
+    expect(second.data[0]?.id).not.toBe(first.data[0]?.id);
+    await refused(call(who.rival, 'GET', next), 400, 'VALIDATION_FAILED');
+  });
+
+  /** An order in the given status, for four tonnes of a fresh requisition. */
+  async function orderAt(status: 'draft' | 'approved', party: Supplier, quantity = '4') {
+    const requisition = await approvedRequisition();
+    let order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id, quantity) }),
+      201,
+    );
+    if (status === 'approved') {
+      const url = `${ORDERS}/${order.id}`;
+      order = await move<OrderDetail>(who.officer, url, 'submit', order);
+      order = await move<OrderDetail>(who.manager, url, 'approve', order);
+    }
+    return { requisition, order };
+  }
+
+  it.each([
+    ['suspended', `status = 'suspended'`],
+    ['given a new licence date', `licence_expires_on = '2030-01-01'`],
+  ])('issues nothing to a supplier %s at the same moment', async (_, change) => {
+    const party = await supplier();
+    const { order } = await orderAt('approved', party);
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) =>
+        holder.query(`update purchase_supplier set ${change}, updated_by = $2 where id = $1`, [
+          party.id,
+          who.officer.userId,
+        ]),
+      () => call(who.officer, 'POST', `${ORDERS}/${order.id}/issue`, { version: order.rowVersion }),
+    );
+    expect(race.waited).toBe(true);
+    await refused(race.second, 422, 'PURCHASE_SUPPLIER_NOT_ALLOWED');
+  });
+
+  it('holds the supplier still while an order leaves draft', async () => {
+    const party = await supplier();
+    const { order } = await orderAt('draft', party);
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) =>
+        holder.query(
+          `update purchase_order set status = 'pending', submitted_by = $2 where id = $1`,
+          [order.id, who.officer.userId],
+        ),
+      () =>
+        run(`update purchase_supplier set name = 'Another', updated_by = $2 where id = $1`, [
+          party.id,
+          who.officer.userId,
+        ]),
+    );
+    expect(race.waited).toBe(true);
+    await expect(race.second).rejects.toMatchObject({ code: '23514' });
+  });
+
+  it('gives the last of a requisition line to one of two orders taking it at once', async () => {
+    const party = await supplier();
+    const { requisition, order } = await orderAt('draft', party, '1');
+    const other = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id, '1') }),
+      201,
+    );
+    // Ten were asked for: six and six are more than that.
+    const takeSix = 'update purchase_order_line set quantity = 6 where order_id = $1';
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(takeSix, [order.id]),
+      () => run(takeSix, [other.id]),
+    );
+    expect(race.waited).toBe(true);
+    await expect(race.second).rejects.toMatchObject({
+      constraint: 'purchase_order_line_within_requisition',
+    });
+  });
+
+  it('locks requisitions in one order, so crosswise orders wait and do not deadlock', async () => {
+    const party = await supplier();
+    const pair = [await approvedRequisition(), await approvedRequisition()].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    );
+    const [low, high] = pair as [RequisitionDetail, RequisitionDetail];
+    const lock = 'select 1 from purchase_requisition where id = $1 for update';
+    const body = orderFor(high, party.id, '1');
+    const race = await whileHeld(
+      fixture.adminPool,
+      (holder) => holder.query(lock, [low.id]),
+      () =>
+        call(who.officer, 'POST', ORDERS, {
+          body: { ...body, lines: [...body.lines, ...orderFor(low, party.id, '1').lines] },
+        }),
+      // The waiting order holds nothing of the later requisition yet.
+      (holder) => holder.query(`${lock} nowait`, [high.id]),
+    );
+    expect(race.waited).toBe(true);
+    const created = await race.second;
+    expect(created.statusCode, created.body).toBe(201);
+  });
+
+  it('refuses a line that comes to more than a line may, in the service and the database', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, {
+        body: {
+          ...REQUISITION,
+          lines: [{ description: 'Cement', unit: 'bag', quantity: '1000' }],
+        },
+      }),
+      201,
+    );
+    const url = `${REQUISITIONS}/${draft.id}`;
+    const sent = await move<RequisitionDetail>(who.engineer, url, 'submit', draft);
+    const requisition = await move<RequisitionDetail>(who.surveyor, url, 'approve', sent);
+    const party = await supplier();
+    const body = orderFor(requisition, party.id, '1000');
+    const priced = (unitPriceMinor: number) => ({
+      ...body,
+      lines: body.lines.map((line) => ({ ...line, unitPriceMinor })),
+    });
+    for (const quantity of ['1000', '999999999']) {
+      const lines = priced(100_000_000_000).lines.map((line) => ({ ...line, quantity }));
+      await refused(
+        call(who.officer, 'POST', ORDERS, { body: { ...body, lines } }),
+        422,
+        'PURCHASE_AMOUNT_TOO_LARGE',
+      );
+    }
+    const order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: priced(1) }),
+      201,
+    );
+    await expect(
+      run('update purchase_order_line set unit_price_minor = 100000000000 where order_id = $1', [
+        order.id,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_order_line_amount_valid' });
+  });
+});
+
+describe('what each role may not do', () => {
+  const noted = { reason: 'Not mine to decide' };
+
+  /** An order at a step, so that only the person's role can be what refuses them. */
+  async function orderAt(step: 'pending' | 'approved'): Promise<OrderDetail> {
+    const requisition = await approvedRequisition();
+    const { id: supplierId } = await supplier();
+    const draft = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, supplierId) }),
+      201,
+    );
+    const url = `${ORDERS}/${draft.id}`;
+    const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
+    return step === 'pending' ? pending : move<OrderDetail>(who.manager, url, 'approve', pending);
+  }
+
+  const forbidden = (
+    person: Person,
+    url: string,
+    step: string,
+    row: { rowVersion: number },
+    body?: object,
+  ) =>
+    refused(
+      call(person, 'POST', `${url}/${step}`, {
+        version: row.rowVersion,
+        ...(body === undefined ? {} : { body }),
+      }),
+      403,
+      'FORBIDDEN',
+    );
+
+  it('lets the buyer who orders neither approve the order nor send it back', async () => {
+    const order = await orderAt('pending');
+    await forbidden(who.officer, `${ORDERS}/${order.id}`, 'approve', order);
+    await forbidden(who.officer, `${ORDERS}/${order.id}`, 'return', order, noted);
+  });
+
+  it('lets the person who approves an order neither issue nor cancel it', async () => {
+    const order = await orderAt('approved');
+    await forbidden(who.manager, `${ORDERS}/${order.id}`, 'issue', order);
+    await forbidden(who.manager, `${ORDERS}/${order.id}`, 'cancel', order, noted);
+  });
+
+  it('lets whoever raises a requisition neither approve it nor send it back', async () => {
+    const draft = await ok<RequisitionDetail>(
+      call(who.engineer, 'POST', REQUISITIONS, { body: REQUISITION }),
+      201,
+    );
+    const url = `${REQUISITIONS}/${draft.id}`;
+    const sent = await move<RequisitionDetail>(who.engineer, url, 'submit', draft);
+    await forbidden(who.engineer, url, 'approve', sent);
+    await forbidden(who.engineer, url, 'return', sent, noted);
+  });
+
+  it('lets whoever only sees suppliers neither suspend nor end one', async () => {
+    const party = await supplier();
+    await forbidden(who.engineer, `${SUPPLIERS}/${party.id}`, 'suspend', party);
+    await forbidden(who.engineer, `${SUPPLIERS}/${party.id}`, 'end', party);
+  });
+});
+
+describe('what a supplier and a requisition keep', () => {
+  it('changes a supplier only at the version that was read', async () => {
+    const party = await supplier();
+    const stale = { version: party.rowVersion - 1 };
+    const url = `${SUPPLIERS}/${party.id}`;
+    await refused(
+      call(who.officer, 'PATCH', url, { ...stale, body: { taxNumber: '9' } }),
+      409,
+      'STALE_VERSION',
+    );
+    await refused(call(who.officer, 'POST', `${url}/suspend`, stale), 409, 'STALE_VERSION');
+  });
+
+  it('keeps no approval note from an earlier approval', async () => {
+    const first = await approve(await proposed(), { note: 'Rebar only' });
+    const url = `${SUPPLIERS}/${first.id}`;
+    const suspended = await move<Supplier>(who.officer, url, 'suspend', first);
+    const again = await move<Supplier>(who.manager, url, 'approve', suspended, {});
+    expect(again).toMatchObject({ status: 'approved', approvalNote: null });
+  });
+
+  it('holds the lines of a requisition still once it has left draft', async () => {
+    const requisition = await approvedRequisition();
+    const line = requisition.lines[0]?.id;
+    const frozen = { constraint: 'purchase_content_frozen' };
+    await expect(
+      run(`update purchase_requisition_line set quantity = 99 where id = $1`, [line]),
+    ).rejects.toMatchObject(frozen);
+    await expect(
+      run(`delete from purchase_requisition_line where id = $1`, [line]),
+    ).rejects.toMatchObject(frozen);
+  });
+
+  it('lets only the approval name who approved', async () => {
+    const requisition = await approvedRequisition();
+    await expect(
+      run(`update purchase_requisition set approved_by = $2 where id = $1`, [
+        requisition.id,
+        who.officer.userId,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'purchase_step_allowed' });
+  });
+});

@@ -13,6 +13,8 @@ const MONEY_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
   'ipc:view_amount',
   'payment:view',
   'payroll:view',
+  'po:approve',
+  'po:create',
   'rate_buildup:view',
   'subcontract:view',
   'subcontract_payment:view',

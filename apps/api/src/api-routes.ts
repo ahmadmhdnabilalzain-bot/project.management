@@ -307,6 +307,7 @@ import {
   previewSchemeRoute,
   setSchemeRoute,
 } from './platform/numbering/numbering-scheme.contract.js';
+import { PURCHASING_ROUTES } from './modules/purchasing/purchasing.contract.js';
 
 /**
  * The routes that act for the chosen company (`@CompanyRoute`) and not for a seat, one by one.
@@ -590,6 +591,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProjectFormsRoute,
   getProjectFormRoute,
   ...PAYMENT_CLAIM_ROUTES,
+  ...PURCHASING_ROUTES,
   getHandoverSettingsRoute,
   updateHandoverSettingsRoute,
   listCloseoutItemsRoute,

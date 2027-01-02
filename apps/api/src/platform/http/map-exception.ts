@@ -10,6 +10,7 @@ import {
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  PURCHASING_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -45,6 +46,11 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [PURCHASING_PROBLEM_CODES.purchaseStateInvalid]: 'Purchase Status Invalid',
+  [PURCHASING_PROBLEM_CODES.purchaseSecondPersonRequired]: 'Second Person Required',
+  [PURCHASING_PROBLEM_CODES.purchaseOrderExceedsRequisition]: 'Order Exceeds Requisition',
+  [PURCHASING_PROBLEM_CODES.purchaseSupplierNotAllowed]: 'Supplier Not Allowed',
+  [PURCHASING_PROBLEM_CODES.purchaseAmountTooLarge]: 'Amount Too Large',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

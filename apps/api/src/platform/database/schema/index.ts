@@ -288,3 +288,10 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  purchaseOrderLines,
+  purchaseOrders,
+  purchaseRequisitionLines,
+  purchaseRequisitions,
+  purchaseSuppliers,
+} from '../../../modules/purchasing/purchasing.schema.js';

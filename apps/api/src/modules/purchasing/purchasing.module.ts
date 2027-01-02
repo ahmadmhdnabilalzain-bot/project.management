@@ -1,0 +1,55 @@
+import { Module } from '@nestjs/common';
+import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
+import { NumberingService } from '../../platform/numbering/index.js';
+import { ApprovalFlow } from './approval-flow.js';
+import { OrderController } from './order.controller.js';
+import { OrderRepository } from './order.repository.js';
+import { OrderService } from './order.service.js';
+import { PurchasingGateway } from './purchasing.http.js';
+import { RequisitionController } from './requisition.controller.js';
+import { RequisitionRepository } from './requisition.repository.js';
+import { RequisitionService } from './requisition.service.js';
+import { SupplierController } from './supplier.controller.js';
+import { SupplierRepository } from './supplier.repository.js';
+import { SupplierService } from './supplier.service.js';
+
+const clock: Clock = systemClock;
+
+/**
+ * Requisitions, suppliers and purchase orders, private to the buying company (design
+ * `docs/design/purchasing.md`, slice P-PURCH1). Registered in `modules/registry.ts`.
+ */
+@Module({
+  imports: [IdempotencyModule],
+  controllers: [RequisitionController, OrderController, SupplierController],
+  providers: [
+    PurchasingGateway,
+    {
+      provide: RequisitionService,
+      inject: [NumberingService, AuditWriter],
+      useFactory: (numbering: NumberingService, audit: AuditWriter): RequisitionService => {
+        const repository = new RequisitionRepository();
+        const flow = new ApprovalFlow('purchase_requisition', repository, audit, clock);
+        return new RequisitionService(repository, flow, numbering, clock);
+      },
+    },
+    {
+      provide: OrderService,
+      inject: [NumberingService, AuditWriter],
+      useFactory: (numbering: NumberingService, audit: AuditWriter): OrderService => {
+        const repository = new OrderRepository();
+        const flow = new ApprovalFlow('purchase_order', repository, audit, clock);
+        return new OrderService(repository, new SupplierRepository(), flow, numbering, clock);
+      },
+    },
+    {
+      provide: SupplierService,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter): SupplierService =>
+        new SupplierService(new SupplierRepository(), audit, clock),
+    },
+  ],
+})
+export class PurchasingModule {}
