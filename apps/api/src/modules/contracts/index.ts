@@ -20,7 +20,6 @@ export {
   CONTRACT_FORMS,
   CONTRACT_KINDS,
   CONTRACT_ROLES,
-  MONEY_SIDE_ROLES,
   type ContractForm,
   type ContractKind,
   type ContractRole,

@@ -110,6 +110,20 @@ describe('man-hours', () => {
     );
   });
 
+  it('are not entered for a company with a login, whatever else it is appointed as', async () => {
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+       values (gen_random_uuid(), $1, $2, $3, 'supplier', 'record_only', 'active')`,
+      [TENANT, PROJECT, otherContractor.organisationId],
+    );
+    const theirs = entry(otherContractor.organisationId, '2026-04');
+    await refused(send(manager, 'POST', '/man-hours', theirs), 422, 'organisationId');
+    // The other tests judge that company as a contractor and nothing else.
+    await run(`delete from participants where organisation_id = $1 and party_type = 'supplier'`, [
+      otherContractor.organisationId,
+    ]);
+  });
+
   it('are confirmed by another person, and again after a correction', async () => {
     const own = await entered(manager, entry(holder.organisationId, '2026-03'));
     const url = `/man-hours/${own.id}`;

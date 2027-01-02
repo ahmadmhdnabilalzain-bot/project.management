@@ -29,9 +29,15 @@ export function hoursOf(
 ): ReadonlySet<string> {
   const own = companies.filter((company) => company.organisationId === organisationId);
   if (own.length === 0) return new Set();
+  // A company with a login under any appointment enters its own hours under every one.
+  const withLogin = new Set(
+    companies
+      .filter((company) => company.accessMode !== 'record_only')
+      .map((company) => company.organisationId),
+  );
   const others =
     siteContractor(companies) === organisationId
-      ? companies.filter((company) => company.accessMode === 'record_only')
+      ? companies.filter((company) => !withLogin.has(company.organisationId))
       : [];
   return new Set([...own, ...others].map((company) => company.organisationId));
 }
