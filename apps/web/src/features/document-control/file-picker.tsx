@@ -1,7 +1,14 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonStyles } from '../../components/ui';
-import type { Grouped } from './drawing-files';
+import type { Grouped, Refusal } from './drawing-files';
+import { useFileDrop } from './use-file-drop';
+
+const REFUSALS = {
+  type: 'add.wrongType',
+  'dxf-off': 'add.dxfOff',
+  dwg: 'add.dwg',
+} as const satisfies Record<Refusal, string>;
 
 /** Chooses files, one or many, and names the ones this place does not take. */
 export function FilePicker({
@@ -19,8 +26,14 @@ export function FilePicker({
 }) {
   const { t } = useTranslation('document-control');
   const inputId = useId();
+  const { isOver, dropHandlers } = useFileDrop(onChoose, isDisabled);
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div
+      {...dropHandlers}
+      className={`flex flex-col items-start gap-2 rounded-card border border-dashed p-4 ${
+        isOver ? 'border-accent bg-info-tint' : 'border-card-line'
+      }`}
+    >
       {/* The browser words its own file control in its own language, so it is drawn here. */}
       <input
         id={inputId}
@@ -48,8 +61,7 @@ export function FilePicker({
           <ul>
             {refused.map(({ file, why }) => (
               <li key={file.name}>
-                <bdi dir="ltr">{file.name}</bdi>{' '}
-                {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}{' '}
+                <bdi dir="ltr">{file.name}</bdi> {t(REFUSALS[why])}{' '}
                 <Remove file={file} isDisabled={isDisabled} onRemove={onRemove} />
               </li>
             ))}
