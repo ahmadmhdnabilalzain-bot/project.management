@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 30 of the 174 slices of release 1.**
+**Proven: 31 of the 174 slices of release 1.**
 
-**Rows:** 32 passed, 0 failed, 30 not proven.
+**Rows:** 33 passed, 0 failed, 29 not proven.
 
 ## How the product is run
 
@@ -106,7 +106,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-SEARCH | API only. Five kinds of record, as contractor (two people), consultant, client, host administrator, a company not on the project and signed out: a record is named exactly when the person can open it. Text inside documents and reading of scans are not built | not proven | `2b20d87c` | - |
 | M19-1a | API only. The assistant is off; only the host administrator reads or changes it; on a government client it cannot be switched on. Gate, budget and the model adapter have no route to walk | not proven | `2b20d87c` | - |
 | M21-1a | Tables and rules only: `main` has no chat route and no screen, so nothing can be walked | not proven | `2b20d87c` | - |
-| M15-1a | API only. A project manager creates the 8 standard items; consultant and client read them and cannot change them; others are refused. Submitting files, "does not apply" by its approver and attestations were not walked | not proven | `2b20d87c` | - |
+| M15-1a | Through the routes, no screen: the contractor's project manager creates the 8 standard items, uploads a file and submits it (refused without the price-free declaration, without files, and to consultant, client and another contractor); consultant and client read the round. A project director of the client marks an item as not applying with a reason, restores it, records and revokes an attestation and changes the settings; everyone else is refused, and weights not adding to 100% are refused. The review of a submission is M15-2a, not on main | passed | 2b20d87c | yes |
 
 ## Screen sweep
 
