@@ -11,6 +11,7 @@ import {
   lte,
   not,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
@@ -29,6 +30,7 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Decision, DecisionAttributes } from './decision.model.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+import { UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** One parameter whatever the number of combinations, matched by a hashed sub-query. */
 function hasFactsOf(readable: readonly DecisionAttributes[]) {
@@ -50,11 +52,32 @@ function hasFactsOf(readable: readonly DecisionAttributes[]) {
 }
 
 /**
+ * The columns the list filters and sorts by, as the company reads them: the value last sent where
+ * the record holds changes that have not gone to this company.
+ */
+function shownTo(orgId: string) {
+  const states = sql.join(
+    UNSENT_CHANGE_STATES.map((state) => sql`${state}`),
+    sql`, `,
+  );
+  const behind = sql`(${clientDecisions.sentContent} is not null
+    and ${clientDecisions.ownerOrgId} <> ${orgId}::uuid
+    and ${clientDecisions.status} in (${states}))`;
+  const read = (key: string) => sql`(${clientDecisions.sentContent}->'fields'->>${key})`;
+  return {
+    category: sql<string>`case when ${behind} then ${read('category')} else ${clientDecisions.category} end`,
+    sourceKind: sql<string>`case when ${behind} then ${read('sourceKind')} else ${clientDecisions.sourceKind} end`,
+    dueOn: sql<string>`case when ${behind} then ${read('dueOn')}::date else ${clientDecisions.dueOn} end`,
+    critical: sql<boolean>`case when ${behind} then ${read('criticalToHandover')}::boolean else ${clientDecisions.criticalToHandover} end`,
+  };
+}
+
+/**
  * Undecided with at least one working day behind it: exactly the rows the register marks overdue.
  * `before` is the latest working day up to today.
  */
-const late = (before: string) =>
-  sql`(${clientDecisions.status} in ('open', 'returned') and ${clientDecisions.dueOn} < ${before}::date)`;
+const late = (dueOn: SQL, before: string) =>
+  sql`(${clientDecisions.status} in ('open', 'returned') and ${dueOn} < ${before}::date)`;
 
 export interface DecisionPosition {
   readonly dueOn: string;
@@ -141,32 +164,31 @@ export class DecisionRepository {
   ): Promise<readonly Decision[]> {
     const when = <T>(value: T | undefined, condition: (value: T) => ReturnType<typeof eq>) =>
       value === undefined ? undefined : condition(value);
+    const shown = shownTo(callerOrgId);
     return this.rows(tx)
       .where(
         and(
           eq(clientDecisions.projectId, projectId),
           when(query.status, (status) => eq(clientDecisions.status, status)),
-          when(query.category, (category) => eq(clientDecisions.category, category)),
-          when(query.sourceKind, (kind) => eq(clientDecisions.sourceKind, kind)),
+          when(query.category, (category) => eq(shown.category, category)),
+          when(query.sourceKind, (kind) => eq(shown.sourceKind, kind)),
           when(query.addressedOrgId, (id) => eq(clientDecisions.addressedOrgId, id)),
           when(query.affectedOrgId, (id) => eq(clientDecisions.affectedOrgId, id)),
           when(query.raisedByOrgId, (id) => eq(clientDecisions.ownerOrgId, id)),
-          when(query.dueBefore, (day) => lte(clientDecisions.dueOn, day)),
-          when(query.dueAfter, (day) => gte(clientDecisions.dueOn, day)),
+          when(query.dueBefore, (day) => lte(shown.dueOn, day)),
+          when(query.dueAfter, (day) => gte(shown.dueOn, day)),
           when(query.overdue, (flag) =>
-            flag === 'true' ? late(lateBefore) : not(late(lateBefore)),
+            flag === 'true' ? late(shown.dueOn, lateBefore) : not(late(shown.dueOn, lateBefore)),
           ),
-          when(query.criticalToHandover, (flag) =>
-            eq(clientDecisions.criticalToHandover, flag === 'true'),
-          ),
+          when(query.criticalToHandover, (flag) => eq(shown.critical, flag === 'true')),
           readable === undefined ? undefined : hasFactsOf(readable),
           query.mine === undefined ? undefined : eq(clientDecisions.addressedOrgId, callerOrgId),
           after === undefined
             ? undefined
-            : sql`(${clientDecisions.dueOn}, ${clientDecisions.id}) > (${after.dueOn}::date, ${after.id}::uuid)`,
+            : sql`(${shown.dueOn}, ${clientDecisions.id}) > (${after.dueOn}::date, ${after.id}::uuid)`,
         ),
       )
-      .orderBy(asc(clientDecisions.dueOn), asc(clientDecisions.id))
+      .orderBy(asc(shown.dueOn), asc(clientDecisions.id))
       .limit(limit);
   }
 

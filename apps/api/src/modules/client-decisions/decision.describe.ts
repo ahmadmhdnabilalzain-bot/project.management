@@ -6,6 +6,7 @@ import type { SeatPrincipal } from '../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../platform/notifications/ports.js';
 import { seatReader } from '../platform/notifications/seat-reader.js';
 import { decisionAccess } from './decision.access.js';
+import { asSentTo } from './decision.sent-version.js';
 
 const TYPE_LABELS = { en: 'Client decision', ar: 'قرار العميل' } as const;
 
@@ -39,7 +40,17 @@ export function describeDecisions(
       return rows
         .filter((row) => access.mayView({ ...row.decision, locationPath: row.locationPath }))
         .map((row) => {
-          const { decision } = row;
+          // The reader is shown what has gone to their company, as on the screen.
+          const decision = asSentTo(
+            {
+              ...row.decision,
+              locationPath: row.locationPath,
+              raisedByOrgName: '',
+              affectedOrgName: '',
+              addressedOrgName: '',
+            },
+            access.organisationId,
+          );
           const first = locale === 'ar' ? decision.titleAr : decision.titleEn;
           const presentation: RecordPresentation = {
             typeLabel: TYPE_LABELS[locale],

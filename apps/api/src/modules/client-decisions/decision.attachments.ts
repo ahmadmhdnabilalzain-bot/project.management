@@ -1,4 +1,4 @@
-import { and, eq, exists, gte, inArray, or } from 'drizzle-orm';
+import { and, eq, exists, gte, inArray, or, sql } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import {
   clientDecisionFiles,
@@ -13,6 +13,7 @@ import type {
   RecordScope,
 } from '../attachments/attachable-record-registry.js';
 import { DECISION_RECORD_TYPE, SENDING_UPDATE_KINDS } from './decision.schema.js';
+import { UNSENT_CHANGE_STATES } from './decision.sent-version.js';
 
 /** The decision a file hangs on, as far as row security lets the bound company see it. */
 async function fileParent(
@@ -35,6 +36,16 @@ async function fileParent(
   const [row] = lock ? await query.for('update', { of: clientDecisions }) : await query;
   return row;
 }
+
+/**
+ * A role taken away after the decision came back does not take the file from those who read the
+ * version that was sent.
+ */
+const inSentVersion = (fileId: string) =>
+  and(
+    inArray(clientDecisions.status, [...UNSENT_CHANGE_STATES]),
+    sql`${clientDecisions.sentContent}->'files' @> ${JSON.stringify([{ attachmentId: fileId }])}::jsonb`,
+  );
 
 /**
  * The company that asks reads every file of its decision. Another company reads the ones that went
@@ -60,7 +71,10 @@ async function hasGoneTo(tx: TenantTransaction, orgId: string, fileId: string) {
     .from(grtAttachments)
     .innerJoin(clientDecisions, eq(clientDecisions.id, grtAttachments.recordId))
     .where(
-      and(eq(grtAttachments.id, fileId), or(eq(clientDecisions.ownerOrgId, orgId), exists(placed))),
+      and(
+        eq(grtAttachments.id, fileId),
+        or(eq(clientDecisions.ownerOrgId, orgId), exists(placed), inSentVersion(fileId)),
+      ),
     );
   return row !== undefined;
 }
