@@ -63,7 +63,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   lbs
   lesson
   lift_plan
-  look_ahead
   man_hours
   margin
   material_check

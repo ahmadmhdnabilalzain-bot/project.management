@@ -185,7 +185,7 @@ export const PRODUCT_MODULES = {
         because: 'it uses the schedule rights and feeds the baseline kept there (design programme)',
       },
     ],
-    resources: [],
+    resources: ['look_ahead'],
     recordTypes: ['programme', 'programme_import'],
   },
   progress: {

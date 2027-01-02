@@ -58,6 +58,12 @@ describe('module switches', () => {
     expect(switches.isResourceEnabled('never_listed')).toBe(true);
   });
 
+  it('runs the programme on an installation without the register of blockers', () => {
+    const switches = createModuleSwitches(source('blockers'));
+    expect(switches.isEnabled('programme')).toBe(true);
+    expect(switches.isEnabled('blockers')).toBe(false);
+  });
+
   it('keeps a shared resource on until every owner is off', () => {
     const one = createModuleSwitches(source('guest'), fixture);
     expect(one.isResourceEnabled('shared')).toBe(true);

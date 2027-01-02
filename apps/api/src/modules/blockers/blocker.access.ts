@@ -31,6 +31,12 @@ export class BlockerAccess {
     return standing;
   }
 
+  /** What the caller may see, or null for one with no part in the project. */
+  async reachOf(tx: TenantTransaction, viewer: BlockerViewer): Promise<BlockerVisibility | null> {
+    const standing = await this.standing(tx, viewer);
+    return standing === null ? null : this.visibilityFor(tx, viewer, standing);
+  }
+
   async visibilityFor(
     tx: TenantTransaction,
     viewer: BlockerViewer,

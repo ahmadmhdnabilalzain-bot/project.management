@@ -1,5 +1,5 @@
 import { distinctDisciplines } from '@pm/policy';
-import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import {

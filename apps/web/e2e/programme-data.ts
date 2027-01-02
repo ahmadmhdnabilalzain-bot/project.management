@@ -102,6 +102,38 @@ const COMPARISON = {
   })),
 };
 
+const LOOK_AHEAD = {
+  from: '2027-02-15',
+  to: '2027-03-14',
+  activities: ACTIVITIES.slice(0, 2).map((item, index) => ({
+    activityId: item.id,
+    code: item.code,
+    nameEn: item.nameEn,
+    nameAr: item.nameAr,
+    start: item.earlyStart,
+    finish: item.earlyFinish,
+    isStarted: index === 0,
+    isOverdue: index === 0,
+    isCritical: true,
+    waitingOn:
+      index === 1
+        ? [
+            {
+              activityId: ACTIVITIES[0]?.id,
+              code: ACTIVITIES[0]?.code,
+              nameEn: ACTIVITIES[0]?.nameEn,
+              nameAr: ACTIVITIES[0]?.nameAr,
+              type: 'FS',
+            },
+          ]
+        : [],
+    blockers:
+      index === 1
+        ? [{ id: id('0f001'), ref: 'BLK-7', titleEn: 'No access to the basement', titleAr: null }]
+        : [],
+  })),
+};
+
 export async function programmeServer(page: Page) {
   const state = { changes: [] as unknown[] };
   const base = `/api/v1/projects/${PROJECT.projectId}/programme`;
@@ -120,6 +152,7 @@ export async function programmeServer(page: Page) {
         return route.fulfill({ json: { nodes: [{ ...NODE, nameAr: 'الأساسات' }] } });
       }
       if (path === '/imports') return route.fulfill({ json: { imports: [] } });
+      if (path === '/look-ahead') return route.fulfill({ json: LOOK_AHEAD });
       if (path === '/versions') return route.fulfill({ json: { versions: [VERSION] } });
       if (path.endsWith('/comparison')) return route.fulfill({ json: COMPARISON });
       return route.fulfill({ json: PROGRAMME });

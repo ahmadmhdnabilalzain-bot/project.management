@@ -231,6 +231,27 @@
     "unmoved_one": "{{count}} activity has not moved.",
     "unmoved_other": "{{count}} activities have not moved."
   },
+  "lookAhead": {
+    "title": "Look-ahead",
+    "weeks": "Weeks ahead",
+    "week_one": "{{count}} week",
+    "week_other": "{{count}} weeks",
+    "loadFailed": "The look-ahead could not be loaded.",
+    "window": "{{from}} to {{to}}",
+    "none": "Nothing starts or is still open in these weeks.",
+    "dates": "{{start}} to {{finish}}",
+    "overdue": "Past its finish date",
+    "critical": "Critical",
+    "started": "Started",
+    "holds": {
+      "FS": "{{activity}} has to finish first",
+      "SS": "{{activity}} has to start first",
+      "FF": "{{activity}} has to finish before this can finish",
+      "SF": "{{activity}} has to start before this can finish"
+    },
+    "blocker": "{{ref}}: {{title}}",
+    "blocked": "Blocked"
+  },
   "anothers": {
     "title": "Another contractor keeps the programme",
     "body": "One programme is kept per project, by the main contractor that started it. Yours does not read it."

@@ -1,12 +1,12 @@
 import { BLOCKER_SOURCE_TYPES, type BlockerSourceType } from '@pm/contracts';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { BlockerViewer, RaiseBlocker, RaisedBlocker } from './blocker.model.js';
+import type { BlockerViewer, OpenBlocker, RaiseBlocker, RaisedBlocker } from './blocker.model.js';
 
 /**
  * The one way another module reaches the register (leader ruling R8, design section 5). Every
  * method runs in the caller's transaction, opened with `withScope` for the viewer's project, and
  * applies the viewer's permission and the visibility contract. `resolve`, `listForActivity` and
- * `summary` arrive with their slice (M05-1a ships `raise` and `canView`).
+ * `summary` arrive with their slice.
  */
 export abstract class Blockers {
   abstract raise(
@@ -14,6 +14,13 @@ export abstract class Blockers {
     viewer: BlockerViewer,
     input: RaiseBlocker,
   ): Promise<RaisedBlocker>;
+
+  /** The open blockers on any of these WBS nodes that the viewer may see, by reference. */
+  abstract openOnWork(
+    tx: TenantTransaction,
+    viewer: BlockerViewer,
+    wbsNodeIds: readonly string[],
+  ): Promise<readonly OpenBlocker[]>;
 
   /** The subset of `blockerIds` the viewer may see. */
   abstract canView(
