@@ -1,10 +1,12 @@
 /**
  * The files of a transmittal: its sheet and, for a hand-over on paper, the print pack, both made by
- * the worker. Nobody adds a file, and they are read by whoever may read the transmittal.
+ * the worker. Nobody adds a file. The sheet is read by whoever may read the transmittal; the pack
+ * holds the documents themselves, so its reader may also view the submittals listed.
  */
 import { and, eq } from 'drizzle-orm';
+import { SEND_PACK } from '../../../platform/documents/jobs/send-pack.js';
 import type { Database } from '../../../platform/database/database.js';
-import { transmittals } from '../../../platform/database/schema/index.js';
+import { grtDocumentRenderJobs, transmittals } from '../../../platform/database/schema/index.js';
 import type { AttachableRecordType } from '../../attachments/attachable-record-registry.js';
 import { transmittalAccess } from './transmittal.access.js';
 import { TransmittalRepository } from './transmittal.repository.js';
@@ -43,5 +45,22 @@ export function transmittalSheetFiles(database: Database): AttachableRecordType 
       });
     },
     admitFile: () => Promise.resolve(undefined),
+    mayReadFile: async ({ tenantId, projectId, partyOrgId, principal }, fileId) => {
+      if (partyOrgId === undefined || principal === undefined) return false;
+      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        const [pack] = await tx
+          .select({ transmittalId: grtDocumentRenderJobs.recordId })
+          .from(grtDocumentRenderJobs)
+          .where(
+            and(
+              eq(grtDocumentRenderJobs.resultAttachmentId, fileId),
+              eq(grtDocumentRenderJobs.template, SEND_PACK.manifest.id),
+            ),
+          );
+        if (pack === undefined) return true;
+        const records = await repository.itemScopes(tx, [pack.transmittalId]);
+        return transmittalAccess(principal, projectId).mayViewPack(records);
+      });
+    },
   };
 }

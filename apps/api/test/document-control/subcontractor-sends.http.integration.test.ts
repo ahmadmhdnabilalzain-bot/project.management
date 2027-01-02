@@ -881,10 +881,30 @@ describe('the transmittal of what leaves', () => {
     const pages = (await PDFDocument.load(pack)).getPages().map((page) => page.getWidth());
     // The transmittal sheet, then the review sheet, then the stamped document.
     expect(pages).toEqual([101, 202, 303]);
-    for (const who of ['developer', 'engineer'] as const) {
-      const read = await call(who, 'GET', `/attachments/${packAttachmentId ?? ''}/download`);
+    for (const who of ['developer', 'resident'] as const) {
+      const read = await call(who, 'GET', `${BASE}/attachments/${packAttachmentId ?? ''}/download`);
       expect([403, 404], who).toContain(read.statusCode);
     }
+
+    const saved = await call(
+      'checker',
+      'GET',
+      `${BASE}/attachments/${packAttachmentId ?? ''}/download`,
+    );
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    // The sheet lists the documents; only the pack holds them.
+    await join('closeOut');
+    const listed = await call('closeOut', 'GET', `${BASE}/transmittals/${transmittalId}`);
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.json<TransmittalDetail>()).toMatchObject({
+      sheetAttachmentId,
+      packAttachmentId: null,
+    });
+    const download = (file: string | null) =>
+      call('closeOut', 'GET', `${BASE}/attachments/${file ?? ''}/download`);
+    expect((await download(sheetAttachmentId)).statusCode).toBe(200);
+    expect((await download(packAttachmentId)).statusCode).toBe(404);
   });
 
   it('is not written where the rules of a send do not hold', async () => {
