@@ -251,6 +251,21 @@ describe('a company submits its bid', () => {
   );
 });
 
+describe('what evaluators of the method must never read', () => {
+  it.each([
+    ['technical.keyPeople', { keyPeople: 'Sara, paid AED 500 a day' }],
+    ['commercial.qualifications.0', { qualification: 'Add AED 500 for night work' }],
+  ])('nor in %s', async (field, words) => {
+    const version = (await desert.read(world.tenderId)).json<{ bid: { version: number } }>().bid
+      .version;
+    await desert.save(world.tenderId, version, { rate: RATE, method: METHOD, ...words });
+
+    const body = await refused(desert.submit(world.tenderId, version + 1), 422, 'MONEY_IN_TEXT');
+
+    expect(body).toContain(field);
+  });
+});
+
 describe('who works on a company’s bid', () => {
   it('is the administrator alone, for reading as for writing', async () => {
     const { gulfColleague } = world;

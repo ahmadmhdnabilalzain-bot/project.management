@@ -57,9 +57,8 @@ interface Latest {
   readonly commercial: OwnEnvelope;
 }
 
-function latestOf(envelopes: readonly OwnEnvelope[]): Latest | undefined {
-  const version = envelopes[0]?.versionNo;
-  const newest = envelopes.filter((envelope) => envelope.versionNo === version);
+function latestOf(newest: readonly OwnEnvelope[]): Latest | undefined {
+  const version = newest[0]?.versionNo;
   const technical = newest.find((envelope) => envelope.kind === 'technical');
   const commercial = newest.find((envelope) => envelope.kind === 'commercial');
   return version === undefined || technical === undefined || commercial === undefined
@@ -78,14 +77,13 @@ export class BidService {
 
   async read(caller: BidderCaller) {
     return this.asBidder(caller, async (tx, tender) => {
-      const { bid, envelopes, latest } = await this.stored(tx, caller.scope);
+      const { bid, latest } = await this.stored(tx, caller.scope);
       if (bid === undefined || latest === undefined) throw tenderNotFound();
       const content = await this.open(bid.id, latest);
-      const submitted = envelopes.find((envelope) => envelope.state === 'submitted');
       return {
         ...bid,
         version: latest.version,
-        submittedVersion: submitted?.versionNo ?? null,
+        submittedVersion: await this.deps.repository.submittedVersion(tx, bid.id),
         ...content,
         totalMinor: totalMinor(content, tender.boqItems),
       };
@@ -99,7 +97,7 @@ export class BidService {
       if (unknown.length > 0) throw documentInvalid();
       const { bid, latest } = await this.stored(tx, caller.scope);
       if ((latest?.version ?? 0) !== version) throw bidChanged();
-      const row = await this.sealVersion(tx, caller.scope, {
+      const row = await this.sealVersion(tx, caller.scope, tender, {
         action: 'save_draft',
         bidId: bid?.id ?? randomUUID(),
         versionNo: version + 1,
@@ -124,7 +122,7 @@ export class BidService {
       }
       const content = await this.open(bid.id, latest);
       this.assertSubmittable(content, tender);
-      const row = await this.sealVersion(tx, caller.scope, {
+      const row = await this.sealVersion(tx, caller.scope, tender, {
         action: 'submit',
         bidId: bid.id,
         versionNo: version + 1,
@@ -171,8 +169,9 @@ export class BidService {
 
   private async stored(tx: TenantTransaction, scope: BidderScope) {
     const bid = await this.deps.repository.own(tx, scope.tenderId);
-    const envelopes = bid === undefined ? [] : await this.deps.repository.envelopes(tx, bid.id);
-    return { bid, envelopes, latest: latestOf(envelopes) };
+    const envelopes =
+      bid === undefined ? [] : await this.deps.repository.latestEnvelopes(tx, bid.id);
+    return { bid, latest: latestOf(envelopes) };
   }
 
   private assertSubmittable(content: BidContent, tender: Package): void {
@@ -220,6 +219,7 @@ export class BidService {
   private async sealVersion(
     tx: TenantTransaction,
     scope: BidderScope,
+    tender: Package,
     command: {
       readonly action: 'save_draft' | 'submit';
       readonly bidId: string;
@@ -228,7 +228,8 @@ export class BidService {
     },
   ): Promise<SealRow> {
     const { action, bidId, versionNo, content } = command;
-    const issueNo = await this.deps.repository.currentIssueNo(tx, scope.tenderId);
+    // The issue of the package that was read, never a newer one: `seal_bid` answers that "stale".
+    const issueNo = tender.issues.at(-1)?.issueNo ?? 0;
     const place = { tenderId: scope.tenderId, bidId, versionNo, issueNo };
     const row = await this.deps.repository.seal(tx, {
       action,
