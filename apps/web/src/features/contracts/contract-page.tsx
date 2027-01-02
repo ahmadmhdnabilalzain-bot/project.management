@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Badge, Button, Card, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { NotFoundPage } from '../../routes/not-found-page';
+import { useIsModuleEnabled } from '../../shell/module-switches';
 import { useCan } from '../../shell/permissions';
 import { useShownProject } from '../../shell/projects';
 import { useDocumentTitle } from '../../shell/use-document-title';
@@ -18,6 +19,9 @@ import { PartiesCard } from './parties-card';
 import { CONTRACT_PATH, REGISTER_PATH } from './paths';
 import { CONTRACT_PERMISSIONS } from './permissions';
 import { ValueCard } from './value-card';
+
+/** The page of the `commercial-terms` module; linked, never imported, so its chunk stays its own. */
+const TERMS_PATH = '/projects/$projectId/contracts/$contractId/terms';
 
 /** One contract: what it is, who is on it, what it is worth to its parties and when it ends. */
 export function ContractPage() {
@@ -50,6 +54,7 @@ function ContractRecord({
   const { t } = useTranslation('contracts');
   const user = useSignedInUser();
   const can = useCan();
+  const isEnabled = useIsModuleEnabled();
   const project = useShownProject();
   const parties = useContractParties(user, projectId, contract.id);
   const register = useContractRegister(user, projectId);
@@ -61,6 +66,9 @@ function ContractRecord({
     parties.data?.some(
       (party) => party.role === role && party.organisationId === project?.organisationId,
     ) ?? false;
+  const isOnContract = parties.data?.some(
+    (party) => party.organisationId === project?.organisationId,
+  );
   // The server decides; this only keeps the buttons from those it would refuse.
   const canWrite =
     can(CONTRACT_PERMISSIONS.edit) && isOwn('employer') && project?.suspended !== true;
@@ -157,6 +165,15 @@ function ContractRecord({
               ))}
             </dl>
           </Card>
+          {isEnabled('commercial-terms') && project && (isOnContract ?? false) && (
+            <Link
+              to={TERMS_PATH}
+              params={{ projectId, contractId: contract.id }}
+              className="inline-flex min-h-11 items-center text-accent-text underline"
+            >
+              {t('detail.terms')}
+            </Link>
+          )}
           {can(CONTRACT_PERMISSIONS.viewValue) && (isOwn('employer') || isOwn('contractor')) && (
             <ValueCard projectId={projectId} contractId={contract.id} canWrite={canWrite} />
           )}
