@@ -14,7 +14,13 @@ export type PinMode =
       readonly reference: string;
       readonly at?: SheetPlace;
     }
-  | { readonly kind: 'moving'; readonly pinId: string; readonly at?: SheetPlace };
+  | {
+      readonly kind: 'moving';
+      readonly pinId: string;
+      /** The version the move began on: a save made on a newer one would undo somebody's change. */
+      readonly rowVersion: number;
+      readonly at?: SheetPlace;
+    };
 
 export const IDLE: PinMode = { kind: 'idle' };
 

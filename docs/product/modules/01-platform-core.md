@@ -461,7 +461,7 @@ These roles come from the "roles by party" tables and default-role columns of sp
 | Testing laboratory user | Third-party organisation | 04 (R1) | `labtest:view`, `labtest:create`, `document:view`, `document:create` | A1, A2. Only tests assigned to the laboratory |
 | Verifier lead | Verifier | 01 (R1) | `position:create`, `position:edit`, `position:remove` | A1, A2. Own organisation only |
 | Subcontractor HSE representative | Subcontractor | 04 (R1) | `hse_observation:view`, `hse_observation:create`, `hse_observation:edit`, `ptw:view`, `ptw:create`, `ptw:edit`, `ptw:submit`, `tbt:view`, `tbt:create`, `tbt:edit`, `tbt:record_attendance`, `incident:view`, `incident:create`, `heat_log:create`, `man_hours:create`, `document:view`, `document:create`, `site_certified_item:create`, `site_certified_item:edit`, `incident:view_person`, `incident:view_medical`, `incident_action:complete`, `lift_plan:view`, `weather_hold:view`, `weather_observation:create`, `chat_dm:view`, `chat_dm:create`, `chat_channel:view`, `chat_message:create`, `chat_message:edit`, `chat_message:delete` | A1, A2, A4 |
-| Consultant HSE adviser | Consultant | 04 (R1) | `hse_observation:view`, `hse_observation:create`, `ptw:view`, `ptw:suspend`, `incident:view`, `incident:investigate`, `incident:view_person`, `tbt:view`, `hsekpi:view`, `heat_log:view`, `document:view`, `document:download`, `plant:view`, `plant_certificate:view`, `lift_plan:view`, `weather_rule:view`, `weather_hold:view`, `compliance_status:view_counts`, `chat_dm:view`, `chat_dm:create`, `chat_channel:view`, `chat_message:create`, `chat_message:edit`, `chat_message:delete`, `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject` | A1, A4. S3 clearance on that project |
+| Consultant HSE adviser | Consultant | 04 (R1) | `hse_observation:view`, `hse_observation:create`, `ptw:view`, `ptw:suspend`, `incident:view`, `incident:investigate`, `incident:view_person`, `tbt:view`, `hsekpi:view`, `heat_log:view`, `document:view`, `document:download`, `plant:view`, `plant_certificate:view`, `lift_plan:view`, `weather_rule:view`, `weather_hold:view`, `compliance_status:view_counts`, `chat_dm:view`, `chat_dm:create`, `chat_channel:view`, `chat_message:create`, `chat_message:edit`, `chat_message:delete`, `submittal:view`, `submittal:review`, `submittal:approve`, `submittal:reject`, `form_submission:view`, `form_submission:create`, `form_submission:edit`, `form_submission:submit`, `form_submission:export`, `form_submission:withdraw` | A1, A4. S3 clearance on that project |
 | Commissioning engineer | Consultant | 04 (R4) | `tc:view`, `tc:witness`, `snag:view`, `snag:create`, `snag:verify`, `document:view`, `document:download` | A1, A3 |
 | Close-out coordinator | Contractor | 04 (R1 for `closeout` and `toc`; R4 for the rest) | `closeout:view`, `closeout:create`, `closeout:edit`, `warranty:view`, `warranty:create`, `warranty:edit`, `cobie:export`, `toc:view`, `facility_asset:view`, `facility_asset:create`, `facility_asset:edit`, `document:view`, `document:create`, `document:download`, `closeout:submit`, `transmittal:view`, `transmittal:create`, `transmittal:send`, `chat_dm:view`, `chat_dm:create`, `chat_channel:view`, `chat_message:create`, `chat_message:edit`, `chat_message:delete` | A1 |
 | Contractor estimator | Contractor | 05 (R2) | `boq:view`, `boq:create`, `boq:edit`, `rate_buildup:view`, `rate_buildup:create`, `rate_buildup:edit`, `tender:view`, `tender:create`, `tender:edit`, `rfq:view`, `rfq:create`, `rfq:edit`, `rfq:submit`, `rfq:close` | A1, A2. Own organisation only (S1) |
@@ -571,9 +571,17 @@ Each row adds the listed strings to the role of the same name in 3.4.2. The rele
 | Tenant admin | R1 | `user:invite_batch`, `invitation:view`, `invitation:revoke`, `tenant:export`, `tenant:offboard`, `operator_access:view`, `operator_access:consent`, `user_session:revoke`, `signature:revoke` |
 | Read-only auditor | R1 | `blocker:view`, `operator_access:view` |
 | Developer representative | R1 | `delivery:view`, `site_stock:view` |
+| Project director, Developer | R1 | `signature:verify` |
+| Developer representative | R1 | `signature:verify` |
 | Project director, Developer | R1 | `delivery:view`, `site_stock:view` |
 | Lead consultant / design manager | R1 | `delivery:view`, `site_stock:view` |
 | Inspector, Consultant | R1 | `delivery:view`, `site_stock:view` |
+| Developer representative | R1 | `form_submission:view` |
+| Project director, Developer | R1 | `form_submission:view` |
+| Resident engineer (RE), Consultant | R1 | `form_submission:view`, `form_submission:create`, `form_submission:edit`, `form_submission:submit`, `form_submission:export`, `form_submission:withdraw` |
+| Inspector, Consultant | R1 | `form_submission:view`, `form_submission:create`, `form_submission:edit`, `form_submission:submit`, `form_submission:export`, `form_submission:withdraw` |
+| Lead consultant / design manager | R1 | `form_submission:view` |
+| Consultant document controller | R1 | `form_submission:view` |
 | Resident engineer (RE), Consultant | R1 | `delivery:view`, `site_stock:view` |
 | QA/QC engineer | R1 | `delivery:view`, `site_stock:view` |
 | Planner | R1 | `delivery:view` |
