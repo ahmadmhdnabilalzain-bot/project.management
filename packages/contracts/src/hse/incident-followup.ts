@@ -94,7 +94,10 @@ export const addActionSchema = z.strictObject({
   type: z.enum(ACTION_TYPES),
   /** Read by the companies that handle the incident and by the owner of the action. */
   description: text,
-  /** What every other company reads. */
+  /**
+   * What other companies read, the client side among them, so no name belongs here: the form says
+   * so beside the field.
+   */
   sharedDescription: text,
   language: lang,
   ownerOrgId: z.uuid(),

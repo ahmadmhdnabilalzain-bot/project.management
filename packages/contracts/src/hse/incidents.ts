@@ -26,7 +26,10 @@ export const reportIncidentSchema = z.strictObject({
   wbsNodeId: z.uuid().optional(),
   /** What happened, without names. Only the reporting company reads it. */
   summary: visibleTextSchema(INCIDENT_LIMITS.summary),
-  /** What other companies on the project read: the form marks it as shared. */
+  /**
+   * What other companies on the project read, the client side among them, so no name belongs here:
+   * the form says so beside the field.
+   */
   sharedSummary: visibleTextSchema(INCIDENT_LIMITS.summary),
   summaryLanguage: lang,
   /** A crew or work-group label, never a person's name. */
