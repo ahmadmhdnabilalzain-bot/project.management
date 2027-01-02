@@ -29,7 +29,8 @@ let app: StartedAuthApp;
 export const who = {} as Record<
   | 'manager' // plant manager of the main contractor
   | 'site' // site engineer of the main contractor: reads
-  | 'rival' // plant manager of another main contractor
+  | 'rival' // plant manager of an enabling contractor
+  | 'second' // plant manager of a second main contractor
   | 'resident' // consultant who confirms certificates
   | 'director' // the developer: no plant permission
   | 'stranger', // of another project
@@ -40,6 +41,7 @@ export let place: string;
 export let secondPlace: string;
 const browsers = new Map<Person, Browser>();
 
+export const database = () => fixture.createAppDatabase(2);
 export const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
 async function browserOf(person: Person): Promise<Browser> {
@@ -188,6 +190,7 @@ export function usePlantProject(): void {
     const people = seatsOn(run, TENANT);
     who.manager = await people.seat(PROJECT);
     who.rival = await people.seat(PROJECT);
+    who.second = await people.seat(PROJECT);
     who.resident = await people.seat(PROJECT);
     who.director = await people.seat(PROJECT);
     who.stranger = await people.seat(OTHER_PROJECT);
@@ -195,6 +198,7 @@ export function usePlantProject(): void {
     // The site engineer works for the same company as the plant manager.
     who.site = await people.colleague(PROJECT, who.manager, 'site_engineer');
     await company(who.rival, 'enabling_contractor', 'plant_manager', 'Rival');
+    await company(who.second, 'main_contractor', 'plant_manager', 'Second Build');
     await company(who.resident, 'lead_consultant', 'resident_engineer', 'Keystone');
     await company(who.director, 'developer', 'project_director', 'Cedar Developments');
     await run(`update organisations set tenant_owned = true where id = $1`, [

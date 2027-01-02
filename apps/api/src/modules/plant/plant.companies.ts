@@ -1,7 +1,7 @@
 /**
  * The companies of a project as the register needs them. A company records its own machines; a
  * main contractor also records those of a company without a login (L-061). Nobody records for
- * another company that signs in.
+ * another company that signs in. What was recorded stays with the company that recorded it.
  */
 import type { PlantCompany } from '@pm/contracts';
 import { and, eq, isNull, ne } from 'drizzle-orm';
@@ -65,7 +65,16 @@ export class PlantCompanies {
     return this.names.has(organisationId);
   }
 
-  /** Whether `actor` records machines that `userOrgId` works with. */
+  /**
+   * Whether `actor` may change a machine on the register: only the company that registered it, and
+   * only while it is on the project. Two main contractors may each record for the same
+   * subcontractor; neither touches the other's entry.
+   */
+  keeps(actor: string, asset: { readonly recordedOrgId: string }): boolean {
+    return asset.recordedOrgId === actor && this.onProject(actor);
+  }
+
+  /** Whether `actor` may record a machine that `userOrgId` works with. */
   mayActFor(actor: string, userOrgId: string): boolean {
     if (actor === userOrgId) return this.onProject(userOrgId);
     const of = (organisationId: string) =>

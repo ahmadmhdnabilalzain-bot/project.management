@@ -84,7 +84,7 @@ export class PlantCertificateService {
     await this.deps.access.require(tx, caller, 'plant_certificate:create');
     const asset = await this.lockAsset(tx, assetId);
     const { companies } = await this.deps.reader.context(tx, caller);
-    if (!companies.mayActFor(caller.principal.orgId, asset.userOrgId)) throw plantForbidden();
+    if (!companies.keeps(caller.principal.orgId, asset)) throw plantForbidden();
     if (!mayCertify(asset.category, input.certificateType)) throw typeMismatch();
     if (asset.certRequired && input.serialNoOnCertificate !== asset.serialNo) {
       throw serialMismatch();

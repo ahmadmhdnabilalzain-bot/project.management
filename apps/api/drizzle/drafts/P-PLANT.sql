@@ -26,6 +26,7 @@ CREATE TABLE "plant_assets" (
 	"owner_org_id" uuid NOT NULL,
 	"supplier_org_id" uuid,
 	"user_org_id" uuid NOT NULL,
+	"recorded_org_id" uuid NOT NULL,
 	"location_node_id" uuid,
 	"on_site_from" date,
 	"expected_release_on" date,
@@ -92,6 +93,7 @@ ALTER TABLE "plant_assets" ADD CONSTRAINT "plant_assets_location_fk" FOREIGN KEY
 ALTER TABLE "plant_assets" ADD CONSTRAINT "plant_assets_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "plant_assets" ADD CONSTRAINT "plant_assets_supplier_fk" FOREIGN KEY ("tenant_id","supplier_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "plant_assets" ADD CONSTRAINT "plant_assets_user_fk" FOREIGN KEY ("tenant_id","user_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "plant_assets" ADD CONSTRAINT "plant_assets_recorder_fk" FOREIGN KEY ("tenant_id","recorded_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "plant_certificates" ADD CONSTRAINT "plant_certificates_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "plant_certificates" ADD CONSTRAINT "plant_certificates_asset_fk" FOREIGN KEY ("tenant_id","project_id","asset_id") REFERENCES "public"."plant_assets"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "plant_certificates" ADD CONSTRAINT "plant_certificates_company_fk" FOREIGN KEY ("tenant_id","recorded_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -126,7 +128,8 @@ ALTER TABLE "plant_asset_moves" FORCE ROW LEVEL SECURITY;--> statement-breakpoin
 ALTER TABLE "plant_assets" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "plant_certificates" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Nothing is deleted. A move is history. Of a certificate only its decision is written after it is
--- recorded; of a machine, its owner, category, ownership and certificate requirement never change.
+-- recorded; of a machine, its owner, category, ownership, recording company and certificate requirement never
+-- change.
 GRANT SELECT, INSERT ON "plant_asset_moves", "plant_assets", "plant_certificates" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("make_model", "serial_no", "plate_no", "year_of_manufacture", "capacity_value", "capacity_unit", "user_org_id", "location_node_id", "on_site_from", "expected_release_on", "demobilised_on", "updated_by", "updated_at") ON "plant_assets" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status", "decided_by", "decided_at", "rejection_reason", "verified_file_ids") ON "plant_certificates" TO "pm_app";

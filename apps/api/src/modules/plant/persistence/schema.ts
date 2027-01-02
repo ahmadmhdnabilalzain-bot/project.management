@@ -85,6 +85,8 @@ export const plantAssets = pgTable(
     supplierOrgId: uuid('supplier_org_id'),
     /** Whose work uses the machine. */
     userOrgId: uuid('user_org_id').notNull(),
+    /** The company that registered the machine, and the only one that changes it. */
+    recordedOrgId: uuid('recorded_org_id').notNull(),
     locationNodeId: uuid('location_node_id'),
     onSiteFrom: date('on_site_from'),
     expectedReleaseOn: date('expected_release_on'),
@@ -119,6 +121,7 @@ export const plantAssets = pgTable(
     companyKey(table.tenantId, table.ownerOrgId, 'plant_assets_owner_fk'),
     companyKey(table.tenantId, table.supplierOrgId, 'plant_assets_supplier_fk'),
     companyKey(table.tenantId, table.userOrgId, 'plant_assets_user_fk'),
+    companyKey(table.tenantId, table.recordedOrgId, 'plant_assets_recorder_fk'),
     check('plant_assets_ownership_valid', inList(table.ownership, PLANT_OWNERSHIP)),
     check('plant_assets_category_valid', inList(table.category, PLANT_CATEGORIES)),
     check('plant_assets_make_model_present', sql`btrim(${table.makeModel}) <> ''`),

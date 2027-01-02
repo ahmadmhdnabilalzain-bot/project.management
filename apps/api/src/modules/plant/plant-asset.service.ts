@@ -149,6 +149,7 @@ export class PlantAssetService {
         // A hired machine is its supplier's; an intermediary is not recorded yet.
         supplierOrgId: input.ownership === 'hired' ? input.ownerOrgId : null,
         userOrgId: input.userOrgId,
+        recordedOrgId: caller.principal.orgId,
         expectedReleaseOn: input.expectedReleaseOn ?? null,
         certRequired,
         createdBy: caller.principal.userId,
@@ -251,7 +252,7 @@ export class PlantAssetService {
     const asset = await repository.findAsset(tx, assetId, { lock: true });
     if (asset === undefined) throw plantNotFound();
     const { companies } = await this.deps.reader.context(tx, caller);
-    if (!companies.mayActFor(caller.principal.orgId, asset.userOrgId)) throw plantForbidden();
+    if (!companies.keeps(caller.principal.orgId, asset)) throw plantForbidden();
     if (asset.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion, asset.rowVersion);
     }

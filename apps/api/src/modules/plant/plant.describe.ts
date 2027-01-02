@@ -28,7 +28,7 @@ const statusOf = (asset: StoredAsset): PlantStatus => {
 
 /** Whether the caller's company records this machine at all. */
 export const keeps = (context: DescribeContext, asset: StoredAsset): boolean =>
-  context.companies.mayActFor(context.caller.principal.orgId, asset.userOrgId);
+  context.companies.keeps(context.caller.principal.orgId, asset);
 
 export function describeAsset(
   asset: StoredAsset,
