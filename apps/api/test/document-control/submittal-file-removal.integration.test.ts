@@ -103,6 +103,7 @@ beforeAll(async () => {
     ),
     new SubmittalFileRepository(),
     new RetiredObjects(storage, silent),
+    new AuditWriter(),
   );
 });
 
