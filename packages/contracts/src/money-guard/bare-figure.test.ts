@@ -5,6 +5,20 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // The Arabic plurals of the price words.
+  'الأسعار 45000',
+  'وأسعارها 125000',
+  'المبالغ المطلوبة 45000',
+  'التكاليف ٤٥٬٠٠٠',
+  'تكاليفهم 987654',
+  'القيم المتفق عليها 45000',
+  // A year after "valid for", "dated" or "revision" is a date; another figure is not.
+  'price valid for 45000',
+  'Quote dated 45000',
+  'Price revision 45000',
+  // A level excuses the value it names, no other price word.
+  'The level cost 45000',
+  'Contract value 1200 as agreed',
   // Each excuse holds only in the shape it was made for.
   'Block G: value 450,000',
   'Block G value 450,000',
@@ -94,6 +108,26 @@ const REFUSED = [
 ];
 
 const PASSED = [
+  // Ordinary site texts: engineering units, levels, setting out and dated papers.
+  'torque value 1200 Nm',
+  'Insulation value 1000 volts',
+  'The air flow rate is 4500 CMH',
+  'قيمة الضغط 1500 بار',
+  'Level value 1,025.500 mDMD',
+  'price valid for 2026',
+  'The quote dated 2026 stands',
+  'Price schedule revision 2026',
+  'Level value 12500 on the drawing',
+  'Easting value 495123.456',
+  'Northing value 2,785,431.250',
+  'Coordinate values 495123 and onwards',
+  'Invert value 9850',
+  'Setting-out value 12500',
+  'The reading value is 1200 volt',
+  'Breaking value 2500 kNm',
+  'Current rate 1600 amps',
+  'قيمة الجهد 1000 فولت',
+  'قيمة العزم 1200 نيوتن',
   'The price of May 2027 stands',
   'Your quote dated 3 May 2026 applies',
   'as per your quotation of 12 Jan 2026',

@@ -16,7 +16,7 @@ const WINDOW = 4;
 const ENGLISH_PRICE_WORD = /^(?:(?:quotation|quote|price|cost|amount|value|rate|fee)s?|priced)$/i;
 /** With the one-letter prefixes, the article and a possessive ending. Alefs are already bare. */
 const ARABIC_PRICE_WORD =
-  /^[وفبكل]{0,2}(?:ال|لل)?(?:سعر|مبلغ|(?:تكلف|قيم)(?:[هة]|ت(?=[هكن])))(?:ها|هم|كم|نا|ه|ك)?$/;
+  /^[وفبكل]{0,2}(?:ال|لل)?(?:سعر|اسعار|مبلغ|مبالغ|تكاليف|قيم|(?:تكلف|قيم)(?:[هة]|ت(?=[هكن])|ات))(?:ها|هم|كم|نا|ه|ك)?$/;
 
 /** Four digits or more, or groups of three, with or without decimals. */
 const FIGURE = /^(?:\d{4,}|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
@@ -28,7 +28,11 @@ const UNITS = words(
   'm m2 m3 mm mm2 cm km sq sqm sq.m cum l.m lm rm l lt ltr litre litres liter liters ml ' +
     'r.m l/s cfm gpm kg t ton tons tonne tonnes n kn mpa kpa pa psi bar w kw kva mw v kv ma hz ' +
     'rpm lx lux db ohm ω °c % ٪ day days hour hours hrs week weeks month months year years ' +
-    'btu mah gsm kwh pcs nos م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
+    'btu mah gsm kwh pcs nos nm n.m knm kn.m kn/m volt volts amp amps ampere amperes watt watts ' +
+    'kilowatt khz ghz hertz dba lumen lumens mbar bars cmh cms newton newtons kj mj ppm micron ' +
+    'microns degree degrees deg ohms metre metres meter meters mdmd dmd msl amsl ' +
+    'بار باسكال فولت امبير واط كيلوواط هرتز لوكس نيوتن ديسيبل ملم سنتيمتر كيلومتر درجة درجه ' +
+    'م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
     'اشهر سنة سنه',
 );
 
@@ -55,7 +59,7 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in since year عام سنة');
+const BEFORE_YEAR = words('in since year dated revision rev عام سنة');
 /** A year after a month is a date: "your quotation of 12 Jan 2026". */
 const MONTHS = words(
   'january february march april may june july august september october november december ' +
@@ -194,11 +198,17 @@ function isYearOfDate(figure: string, before: string, earlier: Token | undefined
   if (MONTHS.has(before)) return before !== 'may' || BEFORE_MAY.test(previous);
   if (UNTIL.has(before)) return VALIDITY.has(previous);
   if (ORDINALS.has(before) && MONTH_PAIRS.has(unmarked(earlier?.core ?? ''))) return true;
-  return before === 'for' && DATED_FOR.has(previous);
+  return before === 'for' && (DATED_FOR.has(previous) || VALIDITY.has(previous));
 }
 
-/** "R value", "pH value": the name of a measure, not a price word. */
-const MEASURES = words('r u k g ph');
+/**
+ * "R value", "pH value", "level value", "easting value": the name of a measure or of a setting-out
+ * figure, not a price word.
+ */
+const MEASURES = words(
+  'r u k g ph level elevation invert chainage offset easting northing coordinate setting-out ' +
+    'benchmark ffl fgl sfl rl',
+);
 const isMeasure = (tokens: readonly Token[], at: number, word: Token, text: string): boolean => {
   const letter = tokens[at - 1];
   return (
