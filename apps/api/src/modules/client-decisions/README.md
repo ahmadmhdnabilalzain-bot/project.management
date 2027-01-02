@@ -39,13 +39,13 @@ their options, links and files, and their way to an answer through the approval 
 - The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
   the job that will raise the blocker, and nothing writes it yet.
 
-| Symptom                                  | Where to look                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `404` for a colleague of another company | Expected: they hold no grant on it.                                                                            |
-| `422 SIGNATURE_REQUIRED` on an answer    | Expected until a decision can be signed.                                                                       |
-| `422 DECISION_NOT_OPEN`                  | The decision is not in a state that allows this step.                                                          |
-| `422 DECISION_NO_ANSWERER`               | Nobody of the company asked signs in with a role that decides.                                                 |
-| `409` on a step                          | The row version is old: read the decision again.                                                               |
-| `422 REFERENCE_INVALID` on a link        | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet. |
+| Symptom                                     | Where to look                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `404` for a colleague of another company    | Expected: they hold no grant on it.                                                                                      |
+| `422 SIGNATURE_REQUIRED` on an answer       | Expected until a decision can be signed.                                                                                 |
+| `422 DECISION_NOT_OPEN`                     | The decision is not in a state that allows this step.                                                                    |
+| `422 DECISION_NO_ANSWERER`                  | Nobody of the company asked signs in with a role that decides.                                                           |
+| `409` on a step                             | The row version is old: read the decision again.                                                                         |
+| `422 REFERENCE_INVALID` on a link           | The record is missing or not viewable by this person; minutes, variations and deviations cannot be linked yet.           |
 | A company that joined sees no sent decision | Its participant must be `active` with a login. Then the failed jobs of `client-decisions.share-decisions-on-activation`. |
-| Others do not see a change to a decision | Expected while it is returned: send it again. |
+| Others do not see a change to a decision    | Expected while it is returned: send it again.                                                                            |
