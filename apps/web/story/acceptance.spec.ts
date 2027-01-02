@@ -31,6 +31,7 @@ const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const FIRST = '20000000-0000-4000-8000-000000000001';
 const SECOND = '20000000-0000-4000-8000-000000000002';
 const PROJECTS = [FIRST, SECOND];
+const UNAUTHORIZED = 401;
 const SERVER_ERROR = 500;
 const OK = 200;
 const FORBIDDEN = 403;
@@ -129,7 +130,7 @@ const forbidden = ({ sees }: Person) =>
   );
 
 interface Walk {
-  /** Addresses that answered 500 or above. */
+  /** Addresses that answered 401, or 500 and above. */
   readonly failed: string[];
   /** Address and contract of every amount answered to somebody who may not read it. */
   readonly leaked: string[];
@@ -141,7 +142,10 @@ interface Walk {
 async function ask(page: Page, person: Person, template: string, address: string, found: Walk) {
   const answer = await read(page, `/api${address}${QUERIES[template] ?? ''}`);
   const body = await answer.text();
-  if (answer.status() >= SERVER_ERROR) found.failed.push(`${answer.status()} ${address}`);
+  // 401 is a lost sign-in: every read after it would pass while checking nothing.
+  if (answer.status() === UNAUTHORIZED || answer.status() >= SERVER_ERROR) {
+    found.failed.push(`${answer.status()} ${address}`);
+  }
   for (const name of tracesIn(body, forbidden(person))) found.leaked.push(`${name} ${address}`);
   for (const name of tracesIn(body, SUMS)) found.seen.add(name);
   if (!answer.ok()) return;
@@ -213,7 +217,7 @@ test('every_record_anybody_is_answered_is_known', async ({ browser }) => {
   // What goes wrong or out here counts too: the second pass may not meet it again.
   for (const person of PEOPLE) {
     const { failed, leaked } = await walk(await signIn(browser, person), person);
-    expect.soft(failed, `${person.login}: answers of 500 or above`).toEqual([]);
+    expect.soft(failed, `${person.login}: answers of 401, or 500 and above`).toEqual([]);
     expect.soft(leaked, `${person.login}: amounts they may not read`).toEqual([]);
   }
 });
@@ -267,7 +271,7 @@ for (const person of PEOPLE) {
 
   test(`is_answered_no_amount_but_their_own: ${person.login}`, async ({ browser }) => {
     const { failed, leaked, seen } = await walk(await signIn(browser, person), person);
-    expect.soft(failed, 'answers of 500 or above').toEqual([]);
+    expect.soft(failed, 'answers of 401, or 500 and above').toEqual([]);
     expect(leaked, 'amounts answered to somebody who may not read them').toEqual([]);
     // Who may read an amount is answered it: the walk does reach the money.
     for (const name of person.sees) expect(seen).toContain(name);
