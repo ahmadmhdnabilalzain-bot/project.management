@@ -650,7 +650,10 @@ describe('pins on a drawing', () => {
     await user.click(await screen.findByRole('button', { name: 'Add a pin' }));
     expect(await screen.findByText(/Only the first 1,000 open blockers/)).toBeVisible();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search the blockers' }), 'ceiling');
+    const box = screen.getByRole('searchbox', { name: 'Search the blockers' });
+    // The register takes no more than 100 characters and refuses the request above that.
+    expect(box).toHaveAttribute('maxlength', '100');
+    await user.type(box, 'ceiling');
     await user.click(screen.getByRole('button', { name: 'Search' }));
 
     await waitFor(() => {

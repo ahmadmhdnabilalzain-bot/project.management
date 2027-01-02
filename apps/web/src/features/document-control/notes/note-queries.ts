@@ -72,6 +72,30 @@ export function useNotes(scope: ProjectScope, revision: NotedRevision, isEnabled
 }
 
 /**
+ * Takes a layer that was shared or deleted out of the cache as the caller's private one. An answer
+ * asked for before that is not let put it back.
+ */
+export async function forgetOwnLayer(
+  queries: QueryClient,
+  queryKey: ReturnType<typeof notesKey>,
+  layerId: string | null | undefined,
+) {
+  await queries.cancelQueries({ queryKey });
+  queries.setQueryData<DrawingNotesResponse>(
+    queryKey,
+    (old) =>
+      old &&
+      (old.myDraftLayerId === layerId
+        ? {
+            ...old,
+            myDraftLayerId: null,
+            data: old.data.filter((layer) => layer.layerId !== layerId),
+          }
+        : old),
+  );
+}
+
+/**
  * How the private layer is read and replaced. A later save names the layer its marks were read
  * from, because a new layer starts at version 1 again (drawing-notes contract).
  */

@@ -29,7 +29,7 @@ export function useNoteLayer(): SheetLayer | undefined {
     },
     aside: <NoteList notes={notes} />,
     isPanning: notes.host.tool === 'pan',
-    focus: undefined,
+    focus: notes.focus,
     onKeyDown: (event, centre: SheetPlace) =>
       markKeys(notes.host, fileId, () => aspect.current)(event, centre),
   };

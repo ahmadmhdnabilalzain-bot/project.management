@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Dialog, ErrorState, Heading } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { useCan } from '../../../shell/permissions';
+import { WaitingNote } from '../../submittals/markup/notes';
 import { COLOUR } from '../../submittals/markup/shapes';
 import { useNotesOfSheet, type Notes } from './notes-provider';
 
@@ -14,6 +15,15 @@ const wordsOf = (marks: readonly MarkupAnnotation[]): readonly string[] =>
   marks.flatMap((mark) => ('text' in mark && mark.text ? [mark.text] : []));
 
 export function NoteList({ notes }: { readonly notes: Notes }) {
+  return (
+    <>
+      <WaitingNote typed={notes.host.note} />
+      <Layers notes={notes} />
+    </>
+  );
+}
+
+function Layers({ notes }: { readonly notes: Notes }) {
   const { t } = useTranslation('document-control');
   const can = useCan();
   const [doomed, setDoomed] = useState<DrawingNoteLayer>();

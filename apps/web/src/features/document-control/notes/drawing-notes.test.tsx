@@ -181,6 +181,39 @@ describe('notes on a drawing', () => {
     );
   }, 20_000);
 
+  it('starts a new layer after a share even when the notes cannot be read again', async () => {
+    const server: FakeNotes = {};
+    const { user, sent } = await open(server);
+    await drawRectangle(user);
+    await waitFor(
+      () => {
+        expect(savedState()).toBe('saved');
+      },
+      { timeout: 5000 },
+    );
+
+    server.listFailure = refusal(503, 'UNAVAILABLE', listDrawingNotesRoute.operationId);
+    await user.click(screen.getByRole('button', { name: 'Share' }));
+    await user.click(screen.getByRole('button', { name: 'Share for good' }));
+    await waitFor(
+      () => {
+        expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
+    // The tools are put away with the failed read; the keys of the sheet still draw.
+    sheet().focus();
+    await user.keyboard('r{Enter}');
+
+    await waitFor(
+      () => {
+        expect(sent(putDrawingNoteRoute.operationId)).toHaveLength(2);
+      },
+      { timeout: 5000 },
+    );
+    expect(sent(putDrawingNoteLayerRoute.operationId)).toHaveLength(0);
+  }, 20_000);
+
   // Another tab shared the layer and began a new one, whose version is the one this screen holds.
   it('never shares a layer other than the one whose marks are on the screen', async () => {
     const server: FakeNotes = {};
@@ -425,6 +458,28 @@ describe('notes on a drawing', () => {
 
     await show(router);
     expect(await screen.findByDisplayValue('Core drill at grid C4')).toBeVisible();
+  }, 20_000);
+
+  it('says where typed words wait on another page, and takes the reader there', async () => {
+    const first = await open();
+    await tools();
+    sheet().focus();
+    await first.user.keyboard('{PageDown}');
+    await screen.findAllByText(/Page 2 of 2/);
+    sheet().focus();
+    await first.user.keyboard('t{Enter}');
+    await first.user.keyboard('Core drill at grid C4');
+
+    // Away and back: the sheet opens on its first page, where the words are not.
+    await show(first.router, SUPERSEDED.id);
+    await show(first.router);
+    const waiting = await screen.findByRole('group', { name: 'Not sent yet' });
+    expect(waiting).toHaveTextContent('Core drill at grid C4');
+
+    await first.user.click(within(waiting).getByRole('button', { name: 'Go to it' }));
+
+    expect(await screen.findByDisplayValue('Core drill at grid C4')).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Not sent yet' })).not.toBeInTheDocument();
   }, 20_000);
 
   it('asks no question about one revision’s layer over another', async () => {

@@ -11,6 +11,7 @@ import { centreOf } from './geometry';
 import { usePlace } from './use-place';
 import { TOOL_ICONS, TrashIcon } from './icons';
 import { markActions } from './mark-actions';
+import type { MarkHost } from './host';
 import { useMarkup, type FileMarks } from './provider';
 import { COLOUR } from './shapes';
 
@@ -78,7 +79,7 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
       <Heading level={2} className="text-lg">
         {t('markup.title')}
       </Heading>
-      <WaitingNote />
+      <WaitingNote typed={markup.note} />
       {markup.commentsFailed && (
         <p role="alert" className="text-sm font-medium text-critical">
           {t('markup.commentsFailed')}
@@ -163,11 +164,10 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
 }
 
 /** Typed words whose place is not on the screen: said, with the way to them. */
-function WaitingNote() {
-  const markup = useMarkup();
+export function WaitingNote({ typed }: { readonly typed: MarkHost['note'] }) {
   const { t } = useTranslation('document-control');
-  const note = markup?.note.elsewhere;
-  if (!markup || !note) return null;
+  const note = typed.elsewhere;
+  if (!note) return null;
   const page = note.kind === 'comment' ? note.anchor.page : note.page;
   return (
     <div
@@ -180,10 +180,10 @@ function WaitingNote() {
         {note.value}
       </p>
       <div className="flex gap-1">
-        <Button variant="secondary" size="sm" onClick={markup.note.goTo}>
+        <Button variant="secondary" size="sm" onClick={typed.goTo}>
           {t('markup.waiting.goTo')}
         </Button>
-        <Button variant="ghost" size="sm" onClick={markup.note.discard}>
+        <Button variant="ghost" size="sm" onClick={typed.discard}>
           {t('markup.discard')}
         </Button>
       </div>
