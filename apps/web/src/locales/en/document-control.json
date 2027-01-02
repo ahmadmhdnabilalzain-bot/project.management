@@ -300,7 +300,7 @@
     },
     "confirm": {
       "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
-      "recall": "It comes back to you to change. This works only while no other company has been given the record.",
+      "recall": "It comes back to you to change. If another company has already been given it, that revision is withdrawn and you get a new one, with its files to upload again.",
       "withdraw": "It is closed without a result. This cannot be undone.",
       "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
     },
