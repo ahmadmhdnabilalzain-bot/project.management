@@ -52,6 +52,33 @@ const PROBLEMS = {
   ALREADY_CORRECTED: conflict('This entry has been corrected already: correct the newer one.'),
   ALREADY_RECORDED: conflict('One of these people is already recorded for this session.'),
   TOPIC_EXISTS: conflict('This version of the topic is already in the library.'),
+  OBSERVATION_NOT_FOUND: {
+    code: PROBLEM_CODES.notFound,
+    status: 404,
+    detail: 'The requested resource was not found.',
+  },
+  OBSERVATION_NOT_OPEN: {
+    code: PROBLEM_CODES.observationNotOpen,
+    status: 422,
+    detail: 'The observation is past the step this changes.',
+  },
+  OBSERVATION_NOT_ASSIGNED: {
+    code: PROBLEM_CODES.observationNotAssigned,
+    status: 422,
+    detail: 'No action is waiting to be reported on this observation.',
+  },
+  OBSERVATION_NOT_DONE: {
+    code: PROBLEM_CODES.observationNotDone,
+    status: 422,
+    detail: 'The action has not been reported done.',
+  },
+  OBSERVATION_PHOTO_REQUIRED: {
+    code: PROBLEM_CODES.observationPhotoRequired,
+    status: 422,
+    detail: 'Add a photo of the corrected condition, and wait for its virus check.',
+  },
+  ASSIGNEE_UNKNOWN: referenceInvalid('There is no such company or person working on this project.'),
+  RISK_REQUIRED: referenceInvalid('Rate the risk of an unsafe condition.'),
 } as const satisfies Record<string, Problem>;
 
 export type TrainingReason = keyof typeof PROBLEMS;
@@ -74,6 +101,7 @@ const CONSTRAINT_REASONS: Readonly<Record<string, TrainingReason>> = {
   tbt_topics_version_uq: 'TOPIC_EXISTS',
   tbt_sessions_location_fk: 'LOCATION_UNKNOWN',
   induction_sessions_location_fk: 'LOCATION_UNKNOWN',
+  observations_condition_rated: 'RISK_REQUIRED',
 };
 
 export async function refusedAsTrainingError<T>(write: () => Promise<T>): Promise<T> {

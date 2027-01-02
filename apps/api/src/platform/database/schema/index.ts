@@ -129,6 +129,10 @@ export {
   tbtSessions,
   tbtTopics,
 } from '../../../modules/hse-training/training.schema.js';
+export {
+  observationReporters,
+  observations,
+} from '../../../modules/hse-training/observation.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,

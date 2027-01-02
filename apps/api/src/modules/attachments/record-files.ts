@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, like } from 'drizzle-orm';
 import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentStatus } from './attachment-status.js';
@@ -109,4 +109,28 @@ export async function findSharedRecordFiles(
     .from(attachments)
     .where(and(eq(attachments.recordType, recordType), eq(attachments.recordId, recordId)))
     .orderBy(attachments.createdAt, attachments.id);
+}
+
+/** The images of a shared (`WSH`) record, with who added each and when. */
+export async function findSharedRecordPhotos(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<
+  { readonly status: AttachmentStatus; readonly uploadedBy: string; readonly createdAt: Date }[]
+> {
+  return tx
+    .select({
+      status: attachments.status,
+      uploadedBy: attachments.uploadedBy,
+      createdAt: attachments.createdAt,
+    })
+    .from(attachments)
+    .where(
+      and(
+        eq(attachments.recordType, recordType),
+        eq(attachments.recordId, recordId),
+        like(attachments.declaredContentType, 'image/%'),
+      ),
+    );
 }
