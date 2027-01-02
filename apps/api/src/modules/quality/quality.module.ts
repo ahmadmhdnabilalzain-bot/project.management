@@ -22,14 +22,17 @@ import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { inspectionSearchSource } from './inspections/inspection.search.js';
 
 /**
  * Quality: inspections (WIR and MIR), NCRs and snags (spec 04, design `docs/design/04-quality.md`).
- * Work inspection requests with booking and result are built (`inspections/`). References come from the platform `NumberingService` through the `QualityNumbering`
+ * Work inspection requests with booking and result (`inspections/`) and non-conformance reports
+ * (`ncr/`, its own module) are built. References come from the platform `NumberingService` through the `QualityNumbering`
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule, WorkflowModule],
+  imports: [IdempotencyModule, MoneyGuardModule, SearchSourcesModule, WorkflowModule],
   controllers: [InspectionController],
   providers: [
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
@@ -136,9 +139,12 @@ export class QualityModule implements OnModuleInit {
   constructor(
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(InspectionWorkflow) private readonly inspections: InspectionWorkflow,
+    @Inject(InspectionRepository) private readonly repository: InspectionRepository,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
     this.workflows.register(inspectionRegistration(this.inspections));
+    this.search.register(inspectionSearchSource(this.repository));
   }
 }

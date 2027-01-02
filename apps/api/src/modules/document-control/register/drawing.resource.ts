@@ -1,4 +1,4 @@
-import type { ResourceContext } from '@pm/policy';
+import type { Principal, ResourceContext } from '@pm/policy';
 import type { ResourceResolver } from '../../../platform/authz/require-permission.decorator.js';
 import {
   getRequestPrincipal,
@@ -66,16 +66,17 @@ function target(request: Parameters<ResourceResolver>[0]) {
 }
 
 /** The register as a whole: decision of the leader, on the list `TYPES_WITHOUT_DIMENSIONS`. */
+export const registerContext = (principal: Principal, projectId: string): ResourceContext => ({
+  tenantId: principal.tenantId,
+  projectId,
+  ownerOrgId: principal.orgId,
+  dimensions: 'none',
+  resourceType: 'drawing_register',
+});
+
 export const registerResource: ResourceResolver = (request) => {
   const at = target(request);
-  if (at === null) return undefined;
-  return {
-    tenantId: at.principal.tenantId,
-    projectId: at.projectId,
-    ownerOrgId: at.principal.orgId,
-    dimensions: 'none',
-    resourceType: 'drawing_register',
-  };
+  return at === null ? undefined : registerContext(at.principal, at.projectId);
 };
 
 /** The choices of the form that adds or sends a drawing: they belong to no trade and no area. */
@@ -144,5 +145,42 @@ export const drawingResource: ResourceResolver = async (request) => {
       ownerOrgId: drawing.ownerOrgId,
       ...(await drawingDimensions(tx, at.projectId, drawing)),
     };
+  });
+};
+
+/**
+ * A drawing somebody else may own, as the place where the caller's company writes its own notes:
+ * the drawing's discipline and location, the caller's company. Which revision the company holds is
+ * row security.
+ */
+export async function noteContext(
+  tx: TenantTransaction,
+  principal: { tenantId: string; orgId: string },
+  projectId: string,
+  drawing: {
+    id: string;
+    disciplineCode: string;
+    locationNodeId: string | null;
+  },
+): Promise<ResourceContext> {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    id: drawing.id,
+    ownerOrgId: principal.orgId,
+    ...(await drawingDimensions(tx, projectId, drawing)),
+  };
+}
+
+export const noteResource: ResourceResolver = async (request) => {
+  const at = target(request);
+  const drawingId = idParamSchema.safeParse(at?.drawingId);
+  const revisionId = idParamSchema.safeParse(at?.revisionId);
+  if (at === null || !drawingId.success || !revisionId.success) return undefined;
+  return inScope(at.principal, at.projectId, async (tx) => {
+    // A company that does not hold the revision gets a 404, whatever its person may do.
+    const [found] = await repository.selectRevisionWithDrawing(tx, revisionId.data);
+    if (found?.drawing.id !== drawingId.data) return undefined;
+    return noteContext(tx, at.principal, at.projectId, found.drawing);
   });
 };
