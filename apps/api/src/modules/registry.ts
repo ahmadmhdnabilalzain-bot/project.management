@@ -7,8 +7,11 @@ import { AttendanceDevicesModule } from './attendance-devices/attendance-devices
 import { AttendanceDevicesOffModule } from './attendance-devices/attendance-devices.off-module.js';
 import { AuthorityApprovalsModule } from './authority-approvals/authority-approvals.module.js';
 import { BlockersModule } from './blockers/blockers.module.js';
+import { ChatModule } from './chat/chat.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
+import { DashboardsModule } from './dashboards/dashboards.module.js';
 import { DocumentControlModule } from './document-control/document-control.module.js';
+import { ExportsModule } from './exports/index.js';
 import { FormsModule } from './forms/forms.module.js';
 import { HandoverModule } from './handover/handover.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -25,6 +28,7 @@ import { TenderingModule } from './tendering/tendering.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
+import { RegulationsModule } from './regulations/regulations.module.js';
 import { RosterModule } from './roster/roster.module.js';
 import { SearchModule } from './search/search.module.js';
 import { SignaturesModule } from './signatures/signatures.module.js';
@@ -32,6 +36,7 @@ import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
+import { VariationsModule } from './variations/variations.module.js';
 
 export interface RegisteredModule {
   /** The product module this Nest module belongs to (`PRODUCT_MODULES` in `@pm/contracts`). */
@@ -60,8 +65,11 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'attendance', module: AttendanceDevicesModule, whenOff: AttendanceDevicesOffModule },
   { id: 'authority-approvals', module: AuthorityApprovalsModule },
   { id: 'blockers', module: BlockersModule },
+  { id: 'chat', module: ChatModule },
   { id: 'contracts', module: ContractsModule },
+  { id: 'dashboards', module: DashboardsModule },
   { id: 'document-control', module: DocumentControlModule },
+  { id: 'exports', module: ExportsModule },
   { id: 'forms', module: FormsModule },
   { id: 'handover', module: HandoverModule },
   { id: 'health', module: HealthModule },
@@ -74,6 +82,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },
   { id: 'quality', module: QualityModule },
+  { id: 'regulations', module: RegulationsModule },
   { id: 'responsibility', module: ResponsibilityModule },
   { id: 'roster', module: RosterModule },
   { id: 'search', module: SearchModule },
@@ -84,6 +93,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
   { id: 'tendering', module: TenderingModule },
+  { id: 'variations', module: VariationsModule },
   { id: 'workflow', module: WorkflowModule },
 ];
 
