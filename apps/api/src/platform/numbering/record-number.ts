@@ -38,6 +38,10 @@ export interface AllocateNumberInput {
   readonly values?: TokenValues;
 }
 
+export interface AllocateContractNumberInput extends AllocateNumberInput {
+  readonly contractId: string;
+}
+
 /** An allocated record number. `value` is stored as `seq`, `formatted` as `ref`. */
 export interface RecordNumber {
   readonly value: number;
