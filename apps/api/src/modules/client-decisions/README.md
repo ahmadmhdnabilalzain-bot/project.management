@@ -50,3 +50,11 @@ same `summary`. A record link is only ever added to a draft, so `forRecord` also
 decision was raised from.
 
 Not built: the dashboard widget (waits for M09-3a), search (waits for P-SEARCH) and metrics.
+
+## The dashboard card (W48)
+
+`decision.widget.ts` answers the card from `ClientDecisions.board`, so it counts and lists only
+what the caller's company holds and may read. It is wired in `modules/widget-sources.ts`, which
+builds the reads itself: importing this Nest module there would bring its routes back on an
+installation that has switched it off. Checked by `decision-widget.session.integration.test.ts`.
+

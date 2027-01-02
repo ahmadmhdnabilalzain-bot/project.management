@@ -1,4 +1,5 @@
 import { widget } from './catalogue-builder.js';
+import { decisionWidgetSchema } from './decision-widget.js';
 import type { WidgetDefinition } from './widget-definition.js';
 
 /** W19 to W45 without commercial scope: site, documents, meetings, issues, delays and organisation (WSH and USER). See `catalogue.ts` for the reading rules. */
@@ -242,5 +243,17 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['approved_sample:view'] },
     { module: 'material-samples', port: 'ApprovedSamples' },
     { en: 'Approved samples gallery', ar: 'معرض العينات المعتمدة' },
+  ),
+  widget(
+    'W48',
+    'list',
+    'L',
+    'WSH',
+    'per_user',
+    'R1',
+    { allOf: ['client_decision:view'] },
+    { module: 'client-decisions', port: 'ClientDecisions' },
+    { en: 'Client decisions', ar: 'قرارات العميل' },
+    { version: 1, schema: decisionWidgetSchema },
   ),
 ];

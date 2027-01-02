@@ -11,11 +11,12 @@ import type {
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
+import { CalendarService, DrizzleCalendarSettings } from '../../platform/calendar/index.js';
 import { workingDayOnOrBefore } from '../../platform/calendar/working-calendar.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { decisionAccess } from './decision.access.js';
 import { daysLate, declaredSlipDays } from './decision.mapper.js';
-import type { Decision, DecisionAccess } from './decision.model.js';
+import type { Decision, DecisionAccess, DecisionAttributes } from './decision.model.js';
 import type { DecisionRepository } from './decision.repository.js';
 import type { DecisionDependencies } from './decision.service.js';
 import { type Moment, recentlySince, summarise } from './decision.summary.js';
@@ -46,6 +47,14 @@ export interface WaitingDecision {
   readonly raisedByOrgId: string;
 }
 
+/** The figures of the log and the undecided decisions due first, from one reading. */
+export interface DecisionBoard {
+  readonly summary: DecisionSummary;
+  readonly rows: readonly WaitingDecision[];
+  /** More open decisions may be seen than `rows` holds. */
+  readonly hasMore: boolean;
+}
+
 export interface RecordRef {
   readonly projectId: string;
   readonly kind: DecisionLinkKind;
@@ -63,6 +72,12 @@ export interface RecordDecision {
 type Dependencies = Pick<DecisionDependencies, 'database' | 'calendar' | 'clock'> & {
   readonly repository: DecisionRepository;
 };
+
+/** What the viewer may read; `all` means nothing of the project is held back from them. */
+interface Among {
+  readonly readable: readonly DecisionAttributes[];
+  readonly all: boolean;
+}
 
 interface Read extends Moment {
   readonly tx: TenantTransaction;
@@ -89,21 +104,44 @@ function toWaiting(decision: Decision, at: Moment): WaitingDecision {
   };
 }
 
+export function buildClientDecisions(
+  database: Dependencies['database'],
+  repository: DecisionRepository,
+  clock: Dependencies['clock'],
+): ClientDecisions {
+  const calendars = new CalendarService(new DrizzleCalendarSettings());
+  return new ClientDecisions({
+    database,
+    repository,
+    calendar: (tx) => calendars.forTenant(tx),
+    clock,
+  });
+}
+
 export class ClientDecisions {
   constructor(private readonly dependencies: Dependencies) {}
 
   summary(viewer: Principal, projectId: string): Promise<DecisionSummary> {
-    const { repository } = this.dependencies;
     return this.reading(viewer, projectId, async (read) => {
-      const facts = await repository.readingFacts(read.tx, projectId);
+      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId);
       const readable = facts.filter((fact) => read.access.mayView(fact));
-      const standing = await repository.standing(
-        read.tx,
-        projectId,
-        recentlySince(read.now),
-        readable.length === facts.length ? undefined : readable,
-      );
-      return summarise(standing, read);
+      return this.figures(read, projectId, { readable, all: readable.length === facts.length });
+    });
+  }
+
+  /** Every open decision the viewer may read, whoever has to take it, with the figures. */
+  board(viewer: Principal, projectId: string, limit: number): Promise<DecisionBoard> {
+    return this.reading(viewer, projectId, async (read) => {
+      const facts = await this.dependencies.repository.readingFacts(read.tx, projectId);
+      const readable = facts.filter((fact) => read.access.mayView(fact));
+      const among = { readable, all: readable.length === facts.length };
+      // One row more than is listed says whether another waits.
+      const rows = await this.openRows(read, projectId, viewer.orgId, among, limit + 1);
+      return {
+        summary: await this.figures(read, projectId, among),
+        rows: rows.slice(0, limit).map((decision) => toWaiting(decision, read)),
+        hasMore: rows.length > limit,
+      };
     });
   }
 
@@ -115,15 +153,13 @@ export class ClientDecisions {
         (fact) =>
           read.access.mayView(fact) && (query.scope !== 'mine' || read.access.mayAnswer(fact)),
       );
-      const rows = await repository.page(
-        read.tx,
+      const rows = await this.openRows(
+        read,
         query.projectId,
-        { status: 'open', mine: 'true' },
         viewer.orgId,
-        undefined,
+        { readable: usable, all: usable.length === facts.length },
         Math.min(query.limit, MAX_WAITING_ROWS),
-        workingDayOnOrBefore(read.calendar, dubaiDateOf(read.now)),
-        usable.length === facts.length ? undefined : usable,
+        { mine: 'true' },
       );
       return rows.map((decision) => toWaiting(decision, read));
     });
@@ -143,6 +179,37 @@ export class ClientDecisions {
           overdue: decision.status !== 'decided' && daysLate(decision, read) > 0,
         }));
     });
+  }
+
+  private async figures(read: Read, projectId: string, among: Among): Promise<DecisionSummary> {
+    const standing = await this.dependencies.repository.standing(
+      read.tx,
+      projectId,
+      recentlySince(read.now),
+      among.all ? undefined : among.readable,
+    );
+    return summarise(standing, read);
+  }
+
+  /** The open decisions among those named, the earliest due date first. */
+  private openRows(
+    read: Read,
+    projectId: string,
+    callerOrgId: string,
+    among: Among,
+    limit: number,
+    narrow: { readonly mine?: 'true' } = {},
+  ): Promise<readonly Decision[]> {
+    return this.dependencies.repository.page(
+      read.tx,
+      projectId,
+      { status: 'open', ...narrow },
+      callerOrgId,
+      undefined,
+      limit,
+      workingDayOnOrBefore(read.calendar, dubaiDateOf(read.now)),
+      among.all ? undefined : among.readable,
+    );
   }
 
   private reading<T>(
