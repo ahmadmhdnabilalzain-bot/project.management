@@ -63,7 +63,7 @@ export function CommitmentsDialog({
         );
       }}
     >
-      <p className="text-text-muted">{t('commitments.hint')}</p>
+      <p className="text-text-muted">{t('commitments.hint', { currency })}</p>
       {rows.length === 0 && <p>{t('commitments.noContracts')}</p>}
       {isTooMany && (
         <p role="alert">{t('commitments.tooMany', { count: BUDGET_ALLOCATIONS_MAX })}</p>

@@ -405,6 +405,13 @@ describe('the amounts', () => {
   });
 });
 
+const waitingOnALock = async () => {
+  const { rows } = await run(
+    `select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`,
+  );
+  return (rows[0] as { waiting: number }).waiting;
+};
+
 // Last in the file: these fill the accountant's and the foreman's budgets and move roles.
 describe('writes that meet each other or fail', () => {
   const change = (person: Person, id: string, name: string, version: number) =>
@@ -420,6 +427,23 @@ describe('writes that meet each other or fail', () => {
       change(who.rival, id, 'Second', 1),
     ]);
     expect(answers.map((answer) => answer.statusCode).sort()).toEqual([204, 409]);
+  });
+
+  it('waits for a change in progress and then answers that its version is old', async () => {
+    const id = (await read(who.rival)).items[0]?.id ?? '';
+    const other = await fixture.adminPool.connect();
+    try {
+      await other.query('begin');
+      await other.query(`update cost_code set name = 'Elsewhere' where id = $1`, [id]);
+      const answer = change(who.rival, id, 'Late', 2);
+      // Committed only once the request stands behind the row, or the two never meet.
+      await expect.poll(waitingOnALock, { timeout: 10_000 }).toBeGreaterThan(0);
+      await other.query('commit');
+      expect((await answer).statusCode).toBe(409);
+    } finally {
+      other.release();
+    }
+    expect((await read(who.rival)).items[0]?.name).toBe('Elsewhere');
   });
 
   it('logs no amount when the database refuses a write', async () => {
@@ -438,7 +462,7 @@ describe('writes that meet each other or fail', () => {
     };
 
     const id = (await read(who.rival)).items[0]?.id ?? '';
-    await refusedLog('cost_code', `name <> 'Third'`, () => change(who.rival, id, 'Third', 2));
+    await refusedLog('cost_code', `name <> 'Third'`, () => change(who.rival, id, 'Third', 3));
     await refusedLog('cost_code', `code <> 'R-9'`, () =>
       call(who.rival, 'POST', CODES, { body: codeBody('R-9') }),
     );

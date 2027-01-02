@@ -39,7 +39,7 @@
     "title": "Commitments on {{code}}",
     "short": "Commitments",
     "of": "Commitments on {{code}}",
-    "hint": "Enter what of each contract falls on this cost code. Leave a contract empty to take it off.",
+    "hint": "Enter, in {{currency}}, what of each contract falls on this cost code, also for a contract in another currency. Leave a contract empty to take it off.",
     "noContracts": "Your company is not the employer of any contract in the register.",
     "tooMany": "A cost code takes {{count}} contracts at most."
   },
