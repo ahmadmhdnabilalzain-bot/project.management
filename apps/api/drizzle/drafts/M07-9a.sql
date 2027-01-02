@@ -40,9 +40,14 @@ BEGIN
 		SELECT 1 FROM public.inspection_requests r
 		JOIN public.inspection_attempts a ON a.tenant_id = r.tenant_id AND a.request_id = r.id
 		JOIN public.itp_points p ON p.tenant_id = r.tenant_id AND p.id = r.itp_point_id
+		JOIN public.itp i ON i.tenant_id = p.tenant_id AND i.id = p.itp_id
+		JOIN public.wbs_nodes planned ON planned.tenant_id = i.tenant_id AND planned.id = i.wbs_node_id
+		JOIN public.wbs_nodes done ON done.tenant_id = r.tenant_id AND done.id = r.wbs_node_id
 		WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.request_id AND a.id = NEW.attempt_id
 			AND r.itp_point_id = NEW.itp_point_id AND p.point_type = 'hold'
 			AND a.result IN ('approved', 'approved_with_comments')
+			AND NEW.wbs_node_id = r.wbs_node_id
+			AND (done.path = planned.path OR starts_with(done.path, planned.path || '/'))
 			AND NEW.released_by <> r.created_by AND NEW.released_by IS DISTINCT FROM a.submitted_by
 	) THEN
 		RAISE EXCEPTION 'this release does not follow from an approved inspection by another person'

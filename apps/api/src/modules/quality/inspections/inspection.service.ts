@@ -89,7 +89,7 @@ export class InspectionService {
     const point =
       input.itpPointId === undefined
         ? null
-        : await this.usablePoint(tx, caller, input.itpPointId, disciplineCode);
+        : await this.usablePoint(tx, caller, input.itpPointId, input);
     const id = randomUUID();
     const { formatted: ref } = await numbering.allocate(tx, projectId, 'wir');
     const at = clock.now();
@@ -109,7 +109,8 @@ export class InspectionService {
       createdAt: at,
       updatedAt: at,
     });
-    const template = point?.checklist ?? (await checklists.genericFor(tx, projectId, disciplineCode));
+    const template =
+      point?.checklist ?? (await checklists.genericFor(tx, projectId, disciplineCode));
     const attemptId = randomUUID();
     await repository.insertAttempt(
       tx,
@@ -132,7 +133,7 @@ export class InspectionService {
     tx: TenantTransaction,
     { principal, projectId }: Caller,
     pointId: string,
-    disciplineCode: string,
+    { disciplineCode, wbsNodeId }: { disciplineCode: string; wbsNodeId: string },
   ): Promise<PlanPoint> {
     const point = await this.deps.holdPoints.point(tx, projectId, pointId, { lock: true });
     if (
@@ -141,6 +142,9 @@ export class InspectionService {
       point.disciplineCode !== disciplineCode
     ) {
       throw referenceInvalid('itpPointId');
+    }
+    if (!(await this.deps.holdPoints.covers(tx, point, wbsNodeId))) {
+      throw referenceInvalid('wbsNodeId');
     }
     return point;
   }
@@ -158,6 +162,12 @@ export class InspectionService {
       throw referenceInvalid('noItpReason');
     }
     moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes ?? undefined });
+    if (request.itpPointId !== null && patch.wbsNodeId !== undefined) {
+      await this.usablePoint(tx, change.caller, request.itpPointId, {
+        disciplineCode: request.disciplineCode,
+        wbsNodeId: patch.wbsNodeId,
+      });
+    }
     if (patch.locationNodeId !== undefined) {
       const locationPath = await repository.locationPath(tx, projectId, patch.locationNodeId);
       if (locationPath === null) throw referenceInvalid('locationNodeId');

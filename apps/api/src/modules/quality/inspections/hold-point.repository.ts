@@ -1,12 +1,14 @@
 /** What a work inspection needs of the plan point it names (design 04-itp §4 and §5). */
 import type { ItpChecklistItem, ItpPointType, ItpStatus } from '@pm/contracts';
-import { and, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   holdPointReleases,
   inspectionAttempts,
   inspectionRequests,
   itp,
   itpPoints,
+  wbsNodes,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -17,6 +19,7 @@ export interface PlanPoint {
   readonly planStatus: ItpStatus;
   readonly ownerOrgId: string;
   readonly disciplineCode: string;
+  readonly wbsNodeId: string;
   readonly stepNo: number;
   readonly pointType: ItpPointType;
   readonly title: string;
@@ -48,6 +51,7 @@ export class HoldPointRepository {
       planStatus: plan.status as ItpStatus,
       ownerOrgId: plan.ownerOrgId,
       disciplineCode: plan.disciplineCode,
+      wbsNodeId: plan.wbsNodeId,
       stepNo: point.stepNo,
       pointType: point.pointType as ItpPointType,
       title: point.title,
@@ -55,6 +59,23 @@ export class HoldPointRepository {
       noticeHours: point.noticeHours,
       checklist: point.checklist,
     };
+  }
+
+  /** A plan speaks for its work package and what lies under it, and for no other. */
+  async covers(tx: TenantTransaction, point: PlanPoint, wbsNodeId: string): Promise<boolean> {
+    const planNode = alias(wbsNodes, 'plan_node');
+    const [row] = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .innerJoin(
+        planNode,
+        or(
+          eq(wbsNodes.path, planNode.path),
+          sql`starts_with(${wbsNodes.path}, ${planNode.path} || '/')`,
+        ),
+      )
+      .where(and(eq(wbsNodes.id, wbsNodeId), eq(planNode.id, point.wbsNodeId)));
+    return row !== undefined;
   }
 
   /** R-5 and R-6: an earlier hold point not released, or an earlier point last found rejected. */

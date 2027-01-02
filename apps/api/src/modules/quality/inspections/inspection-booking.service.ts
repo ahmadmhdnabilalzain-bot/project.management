@@ -87,6 +87,10 @@ export class InspectionBookingService {
     const point = await this.planPoint(tx, projectId, request);
     if (point !== null) {
       if (point.planStatus !== 'active') throw referenceInvalid('itpPointId');
+      // A work package can be moved in the tree while the request is a draft.
+      if (!(await this.deps.holdPoints.covers(tx, point, request.wbsNodeId))) {
+        throw referenceInvalid('wbsNodeId');
+      }
       if (await this.deps.holdPoints.blockedBefore(tx, point)) throw predecessorUnreleased();
       this.assertNotice(point, startsAt);
     }

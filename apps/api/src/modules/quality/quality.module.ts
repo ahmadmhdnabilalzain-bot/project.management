@@ -65,18 +65,22 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         engine: WorkflowEngineService,
         points: HoldPointRepository,
       ) =>
-        new InspectionReads(repository, async (tx, instanceId, organisationId, userId) => {
-          const { state } = await engine.get(tx, instanceId);
-          const step = state.steps.find(
-            (one) =>
-              one.status === 'open' &&
-              one.candidates.some(
-                (candidate) =>
-                  candidate.userId === userId && candidate.organisationId === organisationId,
-              ),
-          );
-          return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
-        }, points),
+        new InspectionReads(
+          repository,
+          async (tx, instanceId, organisationId, userId) => {
+            const { state } = await engine.get(tx, instanceId);
+            const step = state.steps.find(
+              (one) =>
+                one.status === 'open' &&
+                one.candidates.some(
+                  (candidate) =>
+                    candidate.userId === userId && candidate.organisationId === organisationId,
+                ),
+            );
+            return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
+          },
+          points,
+        ),
     },
     {
       provide: InspectionService,
@@ -154,7 +158,12 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         reviewers: InspectionReviewers,
         points: HoldPointRepository,
       ) =>
-        new InspectionWorkflow(repository, reviewers, { points, outbox: new Outbox() }, systemClock),
+        new InspectionWorkflow(
+          repository,
+          reviewers,
+          { points, outbox: new Outbox() },
+          systemClock,
+        ),
     },
     {
       provide: QualityNumbering,
@@ -182,6 +191,8 @@ export class QualityModule implements OnModuleInit {
     this.tools.register(inspectionListTool(this.reads, this.database));
     this.workflows.register(inspectionRegistration(this.inspections));
     this.search.register(inspectionSearchSource(this.repository));
-    this.signable.register(engineRecordSigning(inspectionSigningSource(this.repository, this.holds)));
+    this.signable.register(
+      engineRecordSigning(inspectionSigningSource(this.repository, this.holds)),
+    );
   }
 }

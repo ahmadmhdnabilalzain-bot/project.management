@@ -20,7 +20,7 @@ import {
   headersOf,
   manager,
   ok,
-  openStage,
+  openStageWith,
   place,
   BASE,
   refused,
@@ -39,7 +39,7 @@ import {
 import type { Person } from './support/seats.js';
 
 beforeAll(() =>
-  openStage({
+  openStageWith({
     CRYPTO_KEY_PROVIDER: 'development',
     CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
   }),
@@ -47,8 +47,9 @@ beforeAll(() =>
 afterAll(closeStage);
 
 /** A plan in use: a hold point first, a witness point after it. */
-async function activePlan(first: object = { pointType: 'hold' }) {
+async function activePlan(first: object = { pointType: 'hold' }, on: string = activity) {
   const id = await planDraft({
+    wbsNodeId: on,
     points: [point(1, first), point(2, { title: 'Cover before the pour' })],
   });
   await ok(planAct(contractorQa, id, 'submit'));
@@ -57,6 +58,18 @@ async function activePlan(first: object = { pointType: 'hold' }) {
   const { rows } = await run(`select id from itp_points where itp_id = $1 order by step_no`, [id]);
   const [one, two] = (rows as { id: string }[]).map((row) => row.id) as [string, string];
   return { id, first: one, second: two };
+}
+
+/** A work package under another one, as the tree writes its path. */
+async function under(parentId: string, code: string): Promise<string> {
+  const { rows } = await run(
+    `insert into wbs_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+       parent_id, created_by, updated_by)
+     select tenant_id, project_id, 'activity', $2, $2, path || '/' || $2, depth + 1, id,
+       created_by, updated_by from wbs_nodes where id = $1 returning id`,
+    [parentId, code],
+  );
+  return (rows[0] as { id: string }).id;
 }
 
 const request = (extra: object) => ({
@@ -89,9 +102,14 @@ const act = async (
 
 const ANSWERS = { items: [{ itemKey: 'cover', answer: 'yes' }] };
 
-async function draftOn(pointId: string): Promise<string> {
+async function draftOn(pointId: string, on: string = activity): Promise<string> {
   const response = await ok(
-    send(contractorQa, 'POST', '/inspection-requests', request({ itpPointId: pointId })),
+    send(
+      contractorQa,
+      'POST',
+      '/inspection-requests',
+      request({ itpPointId: pointId, wbsNodeId: on }),
+    ),
     201,
   );
   const id = (response.json() as InspectionDetail).id;
@@ -100,8 +118,8 @@ async function draftOn(pointId: string): Promise<string> {
 }
 
 /** Sent, its time agreed and the inspector's own answers written. */
-async function readyToDecide(pointId: string): Promise<string> {
-  const id = await draftOn(pointId);
+async function readyToDecide(pointId: string, on: string = activity): Promise<string> {
+  const id = await draftOn(pointId, on);
   await ok(act(contractorQa, id, '/submit', SLOT));
   await ok(act(resident, id, '/slots', { action: 'accept' }));
   await ok(act(resident, id, '/checklist', ANSWERS, 'PUT'));
@@ -182,11 +200,23 @@ async function release(id: string): Promise<void> {
   );
 }
 
+type ReleaseRow = Record<
+  | 'tenant_id'
+  | 'project_id'
+  | 'request_id'
+  | 'attempt_id'
+  | 'itp_point_id'
+  | 'wbs_node_id'
+  | 'released_by'
+  | 'signature_event_id',
+  string
+>;
+
 const releasesOf = async (pointId: string) => {
   const { rows } = await run(`select * from hold_point_releases where itp_point_id = $1`, [
     pointId,
   ]);
-  return rows as Record<string, unknown>[];
+  return rows as ReleaseRow[];
 };
 
 const inHours = (hours: number) => {
@@ -260,6 +290,62 @@ describe('a request on a plan point', () => {
       422,
       'NOTICE_PERIOD_NOT_MET',
     );
+  });
+});
+
+describe('the work package of a plan', () => {
+  it('takes requests for itself and what lies under it, and for no other package', async () => {
+    const planned = await under(activity, 'COL');
+    const other = await under(activity, 'COLD');
+    const inside = await under(planned, 'L1');
+    const plan = await activePlan({ pointType: 'hold' }, planned);
+    const elsewhere = request({ itpPointId: plan.first, wbsNodeId: other });
+    await refused(send(contractorQa, 'POST', '/inspection-requests', elsewhere), 422);
+
+    const id = await draftOn(plan.first, planned);
+    const moveTo = async (wbsNodeId: string) =>
+      send(
+        contractorQa,
+        'PATCH' as 'PUT',
+        `/inspection-requests/${id}`,
+        { wbsNodeId },
+        (await read(contractorQa, id)).rowVersion,
+      );
+    await refused(moveTo(other), 422);
+    await refused(moveTo(activity), 422);
+    await ok(moveTo(inside));
+
+    // The tree moves the package away while the request waits.
+    await run(`update inspection_requests set wbs_node_id = $2 where id = $1`, [id, other]);
+    await refused(act(contractorQa, id, '/submit', SLOT), 422);
+  });
+
+  it('is what the database asks of a release', async () => {
+    const planned = await under(activity, 'WALL');
+    const other = await under(activity, 'ROOF');
+    const plan = await activePlan({ pointType: 'hold' }, planned);
+    const id = await readyToDecide(plan.first, planned);
+    await release(id);
+    const [row] = await releasesOf(plan.first);
+    await run(`delete from hold_point_releases where itp_point_id = $1`, [plan.first]);
+    await run(`update inspection_requests set wbs_node_id = $2 where id = $1`, [id, other]);
+    await expect(
+      run(
+        `insert into hold_point_releases (tenant_id, project_id, request_id, attempt_id,
+           itp_point_id, wbs_node_id, released_by, released_at, signature_event_id)
+         values ($1, $2, $3, $4, $5, $6, $7, now(), $8)`,
+        [
+          row?.tenant_id,
+          row?.project_id,
+          id,
+          row?.attempt_id,
+          row?.itp_point_id,
+          other,
+          resident.userId,
+          row?.signature_event_id,
+        ],
+      ),
+    ).rejects.toThrow(/does not follow/);
   });
 });
 

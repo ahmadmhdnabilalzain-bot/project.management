@@ -295,7 +295,10 @@ export async function result(id: string, outcome: Outcome): Promise<void> {
 }
 
 /** One host, one project on site, and the companies of the story. */
-export async function openStage(env: Record<string, string> = {}): Promise<void> {
+export const openStage = (): Promise<void> => openStageWith({});
+
+/** The same stage on a server with further settings, such as signing keys. */
+export async function openStageWith(env: Record<string, string>): Promise<void> {
   fixture = await startMigratedPostgres();
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);

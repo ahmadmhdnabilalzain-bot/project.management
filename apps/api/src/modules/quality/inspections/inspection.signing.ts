@@ -15,7 +15,7 @@ export function inspectionSigningSource(
     async load(tx, { recordId, forUpdate }) {
       const request = await repository.find(tx, recordId, { lock: forUpdate });
       // Only a hold point asks for a signature, and a draft holds nothing to sign.
-      if (request === null || request.itpPointId === null || request.status === 'draft') {
+      if (!request?.itpPointId || request.status === 'draft') {
         return undefined;
       }
       const point = await holdPoints.point(tx, request.projectId, request.itpPointId);
