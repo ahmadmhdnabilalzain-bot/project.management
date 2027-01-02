@@ -45,6 +45,7 @@ export function SettingsPage() {
   const mayChange = can(SITE_PERMISSIONS.configure);
   const settings = useSettings(user, projectId, mayChange);
   const companies = useCompanies(user, projectId);
+  const offersChange = mayChange && settings.data?.mayChange === true;
   const [isEditing, setEditing] = useState(false);
 
   return (
@@ -53,8 +54,7 @@ export function SettingsPage() {
         title={t('settings.title')}
         description={t('settings.zone')}
         actions={
-          mayChange &&
-          settings.data &&
+          offersChange &&
           !isEditing && (
             <Button
               onClick={() => {
@@ -74,6 +74,9 @@ export function SettingsPage() {
         />
       )}
       {settings.isPending && <Skeleton />}
+      {settings.data?.severalMainContractors === true && !settings.data.mayChange && (
+        <p className="mb-4 text-sm">{t('settings.severalContractors')}</p>
+      )}
       {settings.data &&
         (isEditing ? (
           <SettingsForm
