@@ -1,8 +1,10 @@
 import {
   getDrawingRevisionFileRoute,
   getDrawingRoute,
+  listAttachmentsRoute,
   listDrawingsRoute,
   type DrawingDetail,
+  type DrawingRevision,
   type DrawingFile,
   type DrawingFileQuery,
   type DrawingPage,
@@ -22,6 +24,8 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { DISCIPLINE_CODES, disciplineOf } from './disciplines';
 import { MIN_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
+import { REVISION_RECORD_TYPE } from './use-upload-drawings';
+import { refusedFile, type RefusedFile } from './refused-file';
 
 /**
  * How the server is to hand over a revision's file. `inline` needs `drawing:view`, so whoever may
@@ -164,4 +168,40 @@ export function useSheetLink(
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/** The most the list gives: refused uploads may pile up over the one file that passed. */
+const FILES_ASKED = '200';
+
+/**
+ * The newest upload of a work-in-progress revision, when it was refused. Asked only by the company
+ * that uploads the revision's files: nobody else is told of another company's upload.
+ */
+export function useRefusedFile(
+  user: ProjectScope & { readonly organisationId: string | null },
+  projectId: string,
+  drawing: DrawingDetail,
+  revision: DrawingRevision | undefined,
+): RefusedFile | undefined {
+  const client = useApiClient();
+  const asked =
+    drawing.originatorOrgId === user.organisationId &&
+    drawing.status !== 'void' &&
+    revision?.container === 'wip'
+      ? revision.id
+      : undefined;
+  const query = useQuery({
+    queryKey: [...drawingsKey(user, projectId), 'files', asked],
+    enabled: asked !== undefined,
+    queryFn: async ({ signal }) => {
+      const { data, status } = await client.call(listAttachmentsRoute, {
+        signal,
+        params: { projectId },
+        query: { recordType: REVISION_RECORD_TYPE, recordId: asked ?? '', limit: FILES_ASKED },
+      });
+      if (!('items' in data)) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
+      return refusedFile(data.items);
+    },
+  });
+  return query.data ?? undefined;
 }
