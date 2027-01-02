@@ -1,8 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { fromRepository, processModuleSwitches } from './client-folder-config.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { processModuleSwitches } from './client-folder-config.js';
+import { fromRepository } from './repository-paths.js';
+import type * as repositoryPaths from './repository-paths.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
 
 const environment = {
@@ -23,8 +25,12 @@ function clientDir(files: Record<string, string>): string {
 }
 
 describe('the client folder at startup', () => {
-  it("reads the repository's own folder by default", () => {
-    expect(loadConfig(environment).clientFolder).toEqual(
+  // The one test that reads `client/` itself, which the set-up file redirects for every other: a
+  // copy whose `modules.json` breaks a module rule has to fail here, before it is installed.
+  it("reads the repository's own folder, and accepts it", async () => {
+    const actual = await vi.importActual<typeof repositoryPaths>('./repository-paths.js');
+    const own = { ...environment, CLIENT_DIR: actual.fromRepository('client') };
+    expect(loadConfig(own).clientFolder).toEqual(
       expect.objectContaining({ disabledModules: expect.any(Array) as unknown }),
     );
   });
@@ -41,7 +47,7 @@ describe('the client folder at startup', () => {
 
   it("switches off the modules of the client's list", () => {
     const config = loadConfig({ ...environment, CLIENT_DIR: clientDir(modules('attendance')) });
-    expect(config.moduleSwitches.disabled).toEqual(['attendance']);
+    expect(config.moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
   });
 
   it('refuses a list in both the folder and MODULES_DISABLED, rather than pick one', () => {
@@ -67,13 +73,16 @@ describe('the client folder at startup', () => {
 
   it('gives the relay and the worker the same list as the API', () => {
     const CLIENT_DIR = clientDir(modules('attendance'));
-    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['attendance']);
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual([
+      'attendance',
+      'regulations',
+    ]);
     expect(() => processModuleSwitches({ CLIENT_DIR }, 'quality')).toThrow(ConfigValidationError);
   });
 
   it('accepts the module list of the example folder', () => {
     const CLIENT_DIR = fromRepository('packages/client-config/example');
-    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['quality']);
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['quality', 'regulations']);
   });
 
   it('checks colours and logo too, so a mistake does not show only in the web build', () => {

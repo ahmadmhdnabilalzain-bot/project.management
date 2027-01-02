@@ -112,6 +112,7 @@ class PrivacyTests(unittest.TestCase):
 
     def test_a_token_in_an_address_is_never_shown(self) -> None:
         self.assertEqual(redact("https://user:abc123@github.com/o/r"), "https://***@github.com/o/r")
+        self.assertEqual(redact("https://u:pa@zz@host/x.git"), "https://***@host/x.git")
 
 
 class UpgradeTests(Copies):
