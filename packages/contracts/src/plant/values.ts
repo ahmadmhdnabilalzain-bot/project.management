@@ -26,7 +26,6 @@ export type PlantCapacityUnit = (typeof PLANT_CAPACITY_UNITS)[number];
 export const PLANT_CERTIFICATE_TYPES = [
   'third_party_examination',
   'load_test',
-  'rigging_examination',
   'scaffold_inspection',
   'pressure_vessel',
   'registration',
@@ -34,14 +33,31 @@ export const PLANT_CERTIFICATE_TYPES = [
 ] as const;
 export type PlantCertificateType = (typeof PLANT_CERTIFICATE_TYPES)[number];
 
-/** The certificates that show a machine was examined. Insurance or registration alone does not. */
-export const PLANT_EXAMINATION_TYPES: readonly PlantCertificateType[] = [
-  'third_party_examination',
-  'load_test',
-  'rigging_examination',
-  'scaffold_inspection',
-  'pressure_vessel',
-];
+const LIFTING = ['third_party_examination', 'load_test'] as const;
+
+/**
+ * The examinations that certify each category that needs one (R-36). A category not listed needs
+ * none, and no other type of certificate puts a listed machine to work: insurance and registration
+ * are kept on record only.
+ */
+export const PLANT_EXAMINATIONS: Readonly<
+  Partial<Record<PlantCategory, readonly PlantCertificateType[]>>
+> = {
+  tower_crane: LIFTING,
+  mobile_crane: LIFTING,
+  crawler_crane: LIFTING,
+  hoist: LIFTING,
+  mewp: LIFTING,
+  forklift: LIFTING,
+  pressure_vessel: ['pressure_vessel'],
+  scaffold: ['scaffold_inspection'],
+};
+
+const RECORD_ONLY: readonly PlantCertificateType[] = ['registration', 'insurance'];
+
+/** Whether a certificate of this type may be recorded on a machine of this category. */
+export const mayCertify = (category: PlantCategory, type: PlantCertificateType): boolean =>
+  RECORD_ONLY.includes(type) || (PLANT_EXAMINATIONS[category]?.includes(type) ?? false);
 
 /** What is stored. `expiring` and `expired` are read from the dates, never typed. */
 export const PLANT_CERTIFICATE_STORED_STATUSES = [

@@ -4,6 +4,8 @@ export const PLANT_PROBLEM_CODES = {
   plantCertificateRequired: 'PLANT_CERTIFICATE_REQUIRED',
   /** The certificate names another machine's serial number. */
   plantCertificateSerialMismatch: 'PLANT_CERTIFICATE_SERIAL_MISMATCH',
+  /** An examination of another kind of machine, for example a scaffold inspection on a crane. */
+  plantCertificateTypeMismatch: 'PLANT_CERTIFICATE_TYPE_MISMATCH',
   /** A certificate past its last day cannot be verified. */
   plantCertificateExpired: 'PLANT_CERTIFICATE_EXPIRED',
   /** A certificate that was already verified, rejected or replaced. */

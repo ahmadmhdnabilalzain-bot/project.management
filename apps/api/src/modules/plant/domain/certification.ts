@@ -3,7 +3,7 @@
  * implementation of the rule; everything that asks calls this. Pure: no database, no clock.
  */
 import {
-  PLANT_EXAMINATION_TYPES,
+  PLANT_EXAMINATIONS,
   type PlantCategory,
   type PlantCertificateState,
   type PlantCertificateStoredStatus,
@@ -14,20 +14,8 @@ import {
 /** The first expiry alert of design 3.3. */
 export const EXPIRY_NOTICE_DAYS = 60;
 
-/** Lifting machines, scaffolds and pressure vessels (Dubai Municipality safety guide 2-15). */
-const CERTIFIED_CATEGORIES: readonly PlantCategory[] = [
-  'tower_crane',
-  'mobile_crane',
-  'crawler_crane',
-  'hoist',
-  'mewp',
-  'forklift',
-  'pressure_vessel',
-  'scaffold',
-];
-
-export const needsCertificate = (category: string): boolean =>
-  CERTIFIED_CATEGORIES.includes(category as PlantCategory);
+export const needsCertificate = (category: PlantCategory): boolean =>
+  PLANT_EXAMINATIONS[category] !== undefined;
 
 export interface CertificateFacts {
   readonly certificateType: PlantCertificateType;
@@ -63,16 +51,20 @@ const latest = (certificates: readonly CertificateFacts[]) =>
   );
 
 export function certificationOf(
-  asset: { readonly certRequired: boolean; readonly serialNo: string | null },
+  asset: {
+    readonly category: PlantCategory;
+    readonly certRequired: boolean;
+    readonly serialNo: string | null;
+  },
   certificates: readonly CertificateFacts[],
   today: string,
 ): Certification {
   if (!asset.certRequired) return { state: 'not_required', validTo: null };
-  // A certificate of another serial number is another machine's (design 2.5).
+  // A certificate of another serial number is another machine's (design 2.5), and one of another
+  // kind of examination says nothing about this machine.
+  const accepted = PLANT_EXAMINATIONS[asset.category] ?? [];
   const own = certificates.filter(
-    (one) =>
-      one.serialNoOnCertificate === asset.serialNo &&
-      PLANT_EXAMINATION_TYPES.includes(one.certificateType),
+    (one) => one.serialNoOnCertificate === asset.serialNo && accepted.includes(one.certificateType),
   );
   const verified = own.filter((one) => one.status === 'verified' && one.validFrom <= today);
   const until = latest(verified);

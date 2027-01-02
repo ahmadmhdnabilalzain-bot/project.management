@@ -12,19 +12,16 @@ const certificate = (
   validTo: '2027-12-31',
   ...over,
 });
-const crane = { certRequired: true, serialNo: 'SN-1' };
+const crane = { category: 'tower_crane', certRequired: true, serialNo: 'SN-1' } as const;
 const of = (...certificates: ReturnType<typeof certificate>[]) =>
   certificationOf(crane, certificates, TODAY);
 
 describe('needsCertificate', () => {
   it('asks it of lifting machines, pressure vessels and scaffolds only', () => {
-    expect(['tower_crane', 'hoist', 'scaffold', 'pressure_vessel'].map(needsCertificate)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
-    expect(['excavator', 'truck', 'generator', 'other'].map(needsCertificate)).toEqual([
+    expect(
+      (['tower_crane', 'hoist', 'scaffold', 'pressure_vessel'] as const).map(needsCertificate),
+    ).toEqual([true, true, true, true]);
+    expect((['excavator', 'truck', 'generator', 'other'] as const).map(needsCertificate)).toEqual([
       false,
       false,
       false,
@@ -55,7 +52,9 @@ describe('certificateState', () => {
 
 describe('certificationOf', () => {
   it('asks nothing of a machine that needs no certificate', () => {
-    expect(certificationOf({ certRequired: false, serialNo: null }, [], TODAY)).toEqual({
+    expect(
+      certificationOf({ category: 'truck', certRequired: false, serialNo: null }, [], TODAY),
+    ).toEqual({
       state: 'not_required',
       validTo: null,
     });
@@ -78,6 +77,8 @@ describe('certificationOf', () => {
   it.each([
     ['insurance', { certificateType: 'insurance' as const }],
     ['a registration', { certificateType: 'registration' as const }],
+    ['a scaffold inspection', { certificateType: 'scaffold_inspection' as const }],
+    ['a pressure vessel certificate', { certificateType: 'pressure_vessel' as const }],
     ['another serial number', { serialNoOnCertificate: 'SN-2' }],
     ['a rejected one', { status: 'rejected' as const }],
     ['a replaced one', { status: 'superseded' as const }],
@@ -86,13 +87,28 @@ describe('certificationOf', () => {
     expect(of(certificate(over)).state).toBe('missing');
   });
 
+  it.each([
+    ['scaffold', 'scaffold_inspection'],
+    ['pressure_vessel', 'pressure_vessel'],
+    ['hoist', 'load_test'],
+    ['forklift', 'third_party_examination'],
+  ] as const)('certifies a %s by its own kind of examination, %s', (category, certificateType) => {
+    const asset = { ...crane, category };
+    expect(certificationOf(asset, [certificate({ certificateType })], TODAY).state).toBe(
+      'certified',
+    );
+  });
+
+  it('does not certify a scaffold by a crane examination', () => {
+    const scaffold = { ...crane, category: 'scaffold' as const };
+    expect(certificationOf(scaffold, [certificate()], TODAY).state).toBe('missing');
+  });
+
   it('says a recorded certificate still waits for its verification', () => {
     expect(of(certificate({ status: 'pending_verification' })).state).toBe('unverified');
     expect(
-      of(
-        certificate({ validTo: '2027-02-01' }),
-        certificate({ status: 'pending_verification' }),
-      ).state,
+      of(certificate({ validTo: '2027-02-01' }), certificate({ status: 'pending_verification' }))
+        .state,
     ).toBe('unverified');
   });
 
