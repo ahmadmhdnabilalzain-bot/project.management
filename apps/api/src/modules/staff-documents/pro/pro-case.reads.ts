@@ -1,5 +1,6 @@
 import type { ProCaseDetailResponse, ProCaseItemResponse, ProCaseResponse } from '@pm/contracts';
 import { and, asc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { organisations, users } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type CompanyActor, mayCompany } from '../company-actor.js';
 import { companyDocuments } from '../company-document.schema.js';
@@ -26,6 +27,31 @@ export const reachableBy = (actor: CompanyActor): SQL | undefined =>
         and(isNull(proCases.assignedPro), inArray(proCases.status, [...LIVE_STATUSES])),
       );
 
+async function userNames(
+  tx: TenantTransaction,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const found = await tx
+    .select({ id: users.id, name: users.displayName })
+    .from(users)
+    .where(inArray(users.id, [...new Set(ids)]));
+  return new Map(found.map((user) => [user.id, user.name]));
+}
+
+async function companyNames(tx: TenantTransaction, ids: readonly string[]) {
+  if (ids.length === 0) return new Map<string, { name: string; nameAr: string | null }>();
+  const found = await tx
+    .select({
+      id: organisations.id,
+      name: organisations.legalNameEn,
+      nameAr: organisations.legalNameAr,
+    })
+    .from(organisations)
+    .where(inArray(organisations.id, [...new Set(ids)]));
+  return new Map(found.map(({ id, ...names }) => [id, names]));
+}
+
 export async function caseResponses(
   tx: TenantTransaction,
   rows: readonly ProCaseRow[],
@@ -37,16 +63,27 @@ export async function caseResponses(
       : await tx.select().from(personRecords).where(inArray(personRecords.id, ids));
   const nameOf = await personNames(tx, people);
   const names = new Map(people.map((person) => [person.id, nameOf(person)]));
+  const companies = await companyNames(
+    tx,
+    rows.map((row) => row.companyOrgId),
+  );
+  const pros = await userNames(
+    tx,
+    rows.flatMap((row) => row.assignedPro ?? []),
+  );
   return rows.map((row) => ({
     id: row.id,
     subjectKind: row.subjectKind as ProCaseResponse['subjectKind'],
     personId: row.personId,
     personName: row.personId === null ? null : (names.get(row.personId) ?? null),
     companyOrganisationId: row.companyOrgId,
+    companyName: companies.get(row.companyOrgId)?.name ?? '',
+    companyNameAr: companies.get(row.companyOrgId)?.nameAr ?? null,
     requestedAction: row.requestedAction as ProCaseResponse['requestedAction'],
     status: row.status as ProCaseResponse['status'],
     targetDate: row.targetDate,
     assignedProUserId: row.assignedPro,
+    assignedProName: row.assignedPro === null ? null : (pros.get(row.assignedPro) ?? null),
     initiatedByUserId: row.initiatedBy,
     createdAt: row.createdAt.toISOString(),
     closedAt: row.closedAt?.toISOString() ?? null,
@@ -117,6 +154,10 @@ export async function caseDetail(
     .from(proCaseEvents)
     .where(eq(proCaseEvents.caseId, row.id))
     .orderBy(asc(proCaseEvents.createdAt), asc(proCaseEvents.id));
+  const actors = await userNames(
+    tx,
+    events.map((event) => event.actorUserId),
+  );
   return {
     ...(await caseResponse(tx, row)),
     items: withItems ? await itemsOf(tx, row.id) : [],
@@ -124,6 +165,7 @@ export async function caseDetail(
       kind: event.kind,
       toStatus: event.toStatus as ProCaseDetailResponse['status'] | null,
       actorUserId: event.actorUserId,
+      actorName: actors.get(event.actorUserId) ?? '',
       note: event.note,
       createdAt: event.createdAt.toISOString(),
     })),

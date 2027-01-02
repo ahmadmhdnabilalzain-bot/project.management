@@ -127,7 +127,12 @@ describe('with a PRO in the company', () => {
       requestedAction: 'renew_emirates_id',
       targetDate: '2031-03-01',
       personName: NAME,
+      companyName: await world.scalar(
+        'select legal_name_en as value from organisations where id = $1',
+        [hr.who.organisationId],
+      ),
       assignedProUserId: null,
+      assignedProName: null,
     });
 
     const again = await share(paper);
@@ -223,6 +228,15 @@ describe('with a PRO in the company', () => {
       expect(row.status).toBe(status);
     }
     expect(row.assignedProUserId).toBe(pro.who.userId);
+    const proName = await world.scalar('select display_name as value from users where id = $1', [
+      pro.who.userId,
+    ]);
+    const seen = (await read(hr, row.id)) as unknown as {
+      assignedProName: string;
+      timeline: { actorName: string }[];
+    };
+    expect(seen.assignedProName).toBe(proName);
+    expect(seen.timeline.at(-1)?.actorName).toBe(proName);
     const taken = await otherPro.get(`pro-cases/${row.id}`);
     expect(taken.status).toBe(404);
 
