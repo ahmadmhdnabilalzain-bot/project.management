@@ -1,5 +1,5 @@
 import type { MeetingActionCommand, MeetingActionDetailResponse } from '@pm/contracts';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
@@ -18,13 +18,14 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { ActionFiles } from './action-files';
-import { ActionFacts, ActionState } from './action-row';
+import { ActionDetails } from './action-details';
+import { ActionState } from './action-row';
 import { useAction, useActionCommand } from './actions-queries';
 import { CommandError, isOvertaken } from './command-error';
 import { textOf } from './item-text';
 import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
-import { ACTIONS_PATH, ISSUED_MINUTES_PATH } from './paths';
+import { ACTIONS_PATH } from './paths';
 
 /** Steps that do not go without words: what was done, or why it is not accepted. */
 const NEEDS_NOTE: readonly MeetingActionCommand[] = ['reportDone', 'sendBack'];
@@ -85,51 +86,44 @@ function Action({
           </Button>
         ))}
       />
-      <div className="flex max-w-3xl flex-col gap-4">
-        <ActionFacts action={action} />
-        {action.minutesId && (
-          <p>
-            <Link
-              to={ISSUED_MINUTES_PATH}
-              params={{ projectId, minutesId: action.minutesId }}
-              className="inline-flex min-h-11 items-center text-accent-text underline"
-            >
-              {t('actions.fromMinutes')}
-            </Link>
-          </p>
-        )}
-        <ActionFiles
-          projectId={projectId}
-          actionId={action.id}
-          mayAdd={action.actions.includes('reportDone')}
-        />
-        <Card title={t('actions.history')}>
-          {action.history.length === 0 && (
-            <p className="text-text-muted">{t('actions.noHistory')}</p>
-          )}
-          <ol>
-            {action.history.map((entry) => (
-              <li
-                key={`${entry.at}-${entry.kind}`}
-                className="border-b border-divider py-2 last:border-b-0"
-              >
-                <p className="font-medium">
-                  {t(`actions.event.${entry.kind}`)}
-                  <span className="text-sm font-normal text-text-muted">
-                    {' · '}
-                    <bdi>{companyName(entry.organisationName)}</bdi>
-                    {' · '}
-                    {format.date(new Date(entry.at))}
-                  </span>
-                </p>
-                {entry.selfChecked && (
-                  <p className="text-sm text-text-muted">{t('actions.selfChecked')}</p>
-                )}
-                {entry.note && <p dir="auto">{entry.note}</p>}
-              </li>
-            ))}
-          </ol>
-        </Card>
+      <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="xl:order-2">
+          <ActionDetails projectId={projectId} action={action} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <ActionFiles
+            projectId={projectId}
+            actionId={action.id}
+            mayAdd={action.actions.includes('reportDone')}
+          />
+          <Card title={t('actions.history')}>
+            {action.history.length === 0 && (
+              <p className="text-text-muted">{t('actions.noHistory')}</p>
+            )}
+            <ol>
+              {action.history.map((entry) => (
+                <li
+                  key={`${entry.at}-${entry.kind}`}
+                  className="border-b border-divider py-2 last:border-b-0"
+                >
+                  <p className="font-medium">
+                    {t(`actions.event.${entry.kind}`)}
+                    <span className="text-sm font-normal text-text-muted">
+                      {' · '}
+                      <bdi>{companyName(entry.organisationName)}</bdi>
+                      {' · '}
+                      {format.date(new Date(entry.at))}
+                    </span>
+                  </p>
+                  {entry.selfChecked && (
+                    <p className="text-sm text-text-muted">{t('actions.selfChecked')}</p>
+                  )}
+                  {entry.note && <p dir="auto">{entry.note}</p>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
       </div>
       {asking && (
         <StepDialog

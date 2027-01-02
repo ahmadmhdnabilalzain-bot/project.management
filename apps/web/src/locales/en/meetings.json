@@ -243,7 +243,8 @@
       "accepted": "Accepted",
       "sent_back": "Sent back",
       "flagged": "Flagged as not done"
-    }
+    },
+    "details": "Details"
   },
   "actionStatus": {
     "open": "Open",

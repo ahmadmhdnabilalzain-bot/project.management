@@ -247,7 +247,8 @@
       "accepted": "قُبل",
       "sent_back": "أُعيد",
       "flagged": "أُشير إلى أنه لم يُنجز"
-    }
+    },
+    "details": "التفاصيل"
   },
   "actionStatus": {
     "open": "مفتوح",
