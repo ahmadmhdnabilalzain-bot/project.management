@@ -1,4 +1,5 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
+import { blockerLateV1 } from './blockers/blocker-late.v1.js';
 import { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
@@ -94,6 +95,7 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+export { blockerLateV1 } from './blockers/blocker-late.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
@@ -129,6 +131,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressEntryRecordedV1,
   progressWeightSetActivatedV1,
   progressNodeCertifiedV1,
+  blockerLateV1,
   progressAlertClearedV1,
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,

@@ -115,7 +115,7 @@ export class WorkflowEngineService {
     const projectId = await boundSetting(tx, 'app.project_id');
     const transition = await startWorkflow(
       {
-        id: this.newId(),
+        id: command.instanceId ?? this.newId(),
         tenantId,
         projectId,
         recordType: command.record.type,

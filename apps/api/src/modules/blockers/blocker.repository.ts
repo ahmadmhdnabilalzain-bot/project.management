@@ -339,6 +339,35 @@ export class BlockerRepository extends BlockerProjectReads {
     return toBlocker(rows[0]);
   }
 
+  /** The blocker the engine runs on, locked; `null` when there is none in this scope. */
+  async lockById(
+    tx: TenantTransaction,
+    id: string,
+  ): Promise<{ readonly projectId: string; readonly tenantId: string } | null> {
+    const [row] = await tx
+      .select({ projectId: blockers.projectId, tenantId: blockers.tenantId })
+      .from(blockers)
+      .where(eq(blockers.id, id))
+      .for('update');
+    return row ?? null;
+  }
+
+  /** What the engine needs and no response carries. */
+  async engineRef(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<{ readonly instanceId: string | null; readonly raisedBy: string }> {
+    const [row] = await tx
+      .select({ instanceId: blockers.workflowInstanceId, raisedBy: blockers.createdBy })
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    if (row === undefined) throw new Error('A blocker disappeared inside its transaction.');
+    const { instanceId, raisedBy } = row;
+    if (raisedBy === null) throw new Error('A blocker without a raiser.');
+    return { instanceId, raisedBy };
+  }
+
   /** The visible blocker, locked until the transaction ends, so two changes take turns. */
   async lockVisible(
     tx: TenantTransaction,

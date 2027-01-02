@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import type { BlockerSummary } from '@pm/contracts';
 import { disciplineKey } from '@pm/policy';
+import type { BlockerFlow } from './blocker.flow.js';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -9,6 +12,13 @@ import type { Outbox } from '../../platform/events/outbox.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { BlockerAccess } from './blocker.access.js';
+import { BlockerOverviewRepository } from './blocker.overview.repository.js';
+import {
+  type ActivityBlocker,
+  type ActivityQuery,
+  MAX_ACTIVITY_ROWS,
+  summarise,
+} from './blocker.overview.js';
 import {
   blockerForbidden,
   blockerNotFound,
@@ -47,6 +57,7 @@ export interface BlockerServiceDependencies {
   readonly moneyGuard: MoneyGuard;
   readonly audit: AuditWriter;
   readonly outbox: Outbox;
+  readonly flow: Pick<BlockerFlow, 'start'>;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
 }
@@ -55,8 +66,14 @@ export interface BlockerServiceDependencies {
  * The blocker register (design `docs/design/blocker-register.md`). Every method runs in the
  * caller's scoped transaction and applies the viewer's permission and party reach.
  */
+/** What a count is asked about: the register's filters, on one date (today when not given). */
+export type SummaryQuestion = Omit<BlockerFilter, 'limit' | 'after' | 'status' | 'lateOn'> & {
+  readonly asOf?: string | undefined;
+};
+
 export class BlockerService extends Blockers {
   private readonly access: BlockerAccess;
+  private readonly overview = new BlockerOverviewRepository();
 
   constructor(private readonly deps: BlockerServiceDependencies) {
     super();
@@ -145,6 +162,34 @@ export class BlockerService extends Blockers {
     const blocker = await this.deps.repository.findById(tx, viewer.projectId, visibility, id);
     if (blocker === null) throw blockerNotFound();
     return blocker;
+  }
+
+  async summary(
+    tx: TenantTransaction,
+    viewer: BlockerViewer,
+    { asOf, ...filter }: SummaryQuestion,
+  ): Promise<BlockerSummary> {
+    const { visibility } = await this.access.authorise(tx, viewer);
+    const on = asOf ?? dubaiDate(this.deps.clock.now());
+    const rows = await this.overview.openRows(tx, viewer.projectId, visibility, filter);
+    return summarise(rows, on);
+  }
+
+  async listForActivity(
+    tx: TenantTransaction,
+    viewer: BlockerViewer,
+    query: ActivityQuery,
+  ): Promise<readonly ActivityBlocker[]> {
+    if (query.wbsNodeId === undefined && query.locationId === undefined) {
+      throw new RequestValidationError([
+        { path: 'locationId', message: 'Name a place or an activity.' },
+      ]);
+    }
+    const standing = await this.access.standing(tx, viewer);
+    if (standing === null) return [];
+    const visibility = await this.access.visibilityFor(tx, viewer, standing);
+    const limit = Math.min(query.limit, MAX_ACTIVITY_ROWS);
+    return this.overview.activityRows(tx, viewer.projectId, visibility, { ...query, limit });
   }
 
   private async checkPermissionToRaise(
@@ -275,9 +320,11 @@ export class BlockerService extends Blockers {
       series: BLOCKER_SERIES,
     });
     const now = clock.now();
+    const workflowInstanceId = randomUUID();
     const blockerId = await insertGuarded(() =>
       repository.insert(tx, {
         ...newRow(input, holder.blockingOrgId),
+        workflowInstanceId,
         discipline,
         tenantId: principal.tenantId,
         projectId,
@@ -311,6 +358,7 @@ export class BlockerService extends Blockers {
     });
     const stored = await repository.findStored(tx, projectId, blockerId);
     await emitRaised(outbox, tx, viewer, stored);
+    await this.deps.flow.start(tx, viewer, stored, { instanceId: workflowInstanceId });
     // The audit chain keeps hashes, so support reads the routing from this line.
     this.deps.logger.info(
       {

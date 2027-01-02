@@ -231,6 +231,8 @@ describe('guards of a step', () => {
       'title_en',
       'updated_at',
       'updated_by',
+      // A hand-over names the engine instance that takes the old one's place.
+      'workflow_instance_id',
     ]);
   });
 });

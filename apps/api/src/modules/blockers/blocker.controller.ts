@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import {
   getRequestPrincipal,
+  getRequestScope,
   RequirePermission,
   type RequestPrincipal,
 } from '../../platform/authz/index.js';
@@ -35,7 +36,11 @@ import {
   stepRequestSchema,
   type BlockerListResponse,
   type BlockerResponse,
+  blockerSummaryQuerySchema,
+  type BlockerSummary,
+  type BlockerSummaryQuery,
   getBlockerRoute,
+  getBlockerSummaryRoute,
   idParamSchema,
   listBlockersQuerySchema,
   listBlockersRoute,
@@ -117,6 +122,16 @@ export class BlockerController {
     return this.scoped(request, projectId, (tx, viewer) =>
       this.reading.directory(tx, viewer, { forRaising: true }),
     );
+  }
+
+  @Route(getBlockerSummaryRoute)
+  @RequirePermission('blocker:view', readResource)
+  summary(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Query(new ZodValidationPipe(blockerSummaryQuerySchema)) query: BlockerSummaryQuery,
+  ): Promise<BlockerSummary> {
+    return this.scoped(request, projectId, (tx, viewer) => this.service.summary(tx, viewer, query));
   }
 
   @Route(getBlockerRoute)
@@ -289,7 +304,8 @@ export class BlockerController {
     // The guard answers 401 first; this only protects a route wired without it.
     if (principal === undefined) throw blockerForbidden();
     const { tenantId, orgId: partyOrgId } = principal;
-    const scope = { tenantId, projectId, partyOrgId };
+    // The participant too: the engine's clocks belong to the person who started them.
+    const scope = { ...getRequestScope(request), tenantId, projectId, partyOrgId };
     return {
       viewer: { principal, projectId },
       scope,

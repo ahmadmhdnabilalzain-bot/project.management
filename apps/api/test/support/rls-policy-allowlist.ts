@@ -360,6 +360,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the tick orders its queue by retry time. The row holds ids, counts and a code, no deadline and no record or instance id; pm_timer cannot write.',
   },
+  'public.blockers.late_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Blocker design section 7: the lateness job lists open blockers across companies. The role holds SELECT on the id, tenant, project, date needed, state and deletion columns only, never a word or a company, and writes nothing. Tested in blockers.late.session.integration.test.ts.',
+  },
+  'public.blocker_late_notices.late_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The lateness job leaves out what it has reported. SELECT on tenant and blocker only, and no write. Tested in blockers.late.session.integration.test.ts.',
+  },
   'public.payment_claim.claim_due_for_tick': {
     roles: ['pm_timer'],
     command: 'SELECT',

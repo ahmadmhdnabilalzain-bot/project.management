@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
@@ -9,17 +10,13 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { BlockerAccess } from './blocker.access.js';
 import { blockerForbidden, blockerNotFound, notOpen, stateConflict } from './blocker.errors.js';
 import { emitStatusChanged } from './blocker.events.js';
-import {
-  type BlockerStep,
-  changesOf,
-  isTheirs,
-  stateAllows,
-  STEP_RULES,
-} from './blocker.lifecycle.rules.js';
+import type { BlockerFlow } from './blocker.flow.js';
+import { type BlockerStep, isTheirs, stateAllows, STEP_RULES } from './blocker.lifecycle.rules.js';
 import type { Blocker, BlockerViewer } from './blocker.model.js';
 import { reassignmentOf } from './blocker.reassignment.js';
 import type { BlockerRepository } from './blocker.repository.js';
 import { dubaiDate } from './blocker.rules.js';
+import { writeStep } from './blocker.transitions.js';
 import type { BlockerVisibility } from './blocker.visibility.js';
 
 export interface StepInput {
@@ -43,6 +40,7 @@ export interface BlockerLifecycleDependencies {
   readonly outbox: Outbox;
   readonly clock: Clock;
   readonly logger: Pick<PinoLogger, 'info'>;
+  readonly flow: Pick<BlockerFlow, 'decide' | 'follow'>;
 }
 
 /** The history kinds the event names, because its status does not tell them apart. */
@@ -86,9 +84,23 @@ export class BlockerLifecycleService {
       input.blockingOrgId === undefined
         ? undefined
         : await reassignmentOf(this.deps.repository, tx, visibility, blocker, input.blockingOrgId);
-    await this.write(tx, viewer, step, blocker, input, moved);
+    const decided = await this.deps.flow.decide(tx, viewer, step, blocker, input);
+    if (!decided) {
+      const { userId, tenantId } = viewer.principal;
+      const actor = { userId, tenantId, projectId: viewer.projectId };
+      const withdraws = step === 'cancel' || step === 'reassign';
+      const previous = withdraws
+        ? (await this.deps.repository.engineRef(tx, viewer.projectId, blocker.id)).instanceId
+        : null;
+      const next = step === 'reassign' ? randomUUID() : undefined;
+      const changes =
+        next === undefined || moved === undefined ? moved : { ...moved, workflowInstanceId: next };
+      await writeStep(this.deps, tx, actor, step, blocker, input, changes);
+      const written = await this.deps.repository.findStored(tx, viewer.projectId, blocker.id);
+      await emitStatusChanged(this.deps.outbox, tx, viewer, written, changeOf(rule.kind));
+      if (withdraws) await this.deps.flow.follow(tx, viewer, written, { previous, next });
+    }
     const changed = await this.deps.repository.findStored(tx, viewer.projectId, blocker.id);
-    await emitStatusChanged(this.deps.outbox, tx, viewer, changed, changeOf(rule.kind));
     this.deps.logger.info(
       { projectId: viewer.projectId, blockerId: blocker.id, step, status: changed.status },
       'Blocker moved',
@@ -140,70 +152,5 @@ export class BlockerLifecycleService {
       throw new RequestValidationError([{ path: 'expectedClearDate', message: 'Today or later.' }]);
     }
     this.deps.moneyGuard.checkAll({ note, reason });
-  }
-
-  private async write(
-    tx: TenantTransaction,
-    { principal, projectId }: BlockerViewer,
-    step: BlockerStep,
-    blocker: Blocker,
-    { note, reason, lang, expectedClearDate }: StepInput,
-    moved: Awaited<ReturnType<typeof reassignmentOf>> | undefined,
-  ): Promise<void> {
-    const { repository, audit, clock } = this.deps;
-    const rule = STEP_RULES[step];
-    const at = clock.now();
-    const { userId, tenantId } = principal;
-    const changes = {
-      ...changesOf(step, blocker, { userId, at, expectedClearDate, reason }),
-      ...moved,
-    };
-    await repository.change(tx, projectId, blocker, {
-      ...changes,
-      status: rule.to,
-      updatedBy: userId,
-      updatedAt: at,
-    });
-    await repository.recordUpdate(tx, {
-      tenantId,
-      projectId,
-      blockerId: blocker.id,
-      kind: rule.kind,
-      note: note ?? reason ?? null,
-      lang: lang ?? null,
-      statusBefore: blocker.status,
-      statusAfter: rule.to,
-      clearDateBefore: blocker.expectedClearDate,
-      clearDateAfter:
-        'expectedClearDate' in changes
-          ? (changes.expectedClearDate ?? null)
-          : blocker.expectedClearDate,
-      ...(moved === undefined
-        ? {}
-        : { blockingOrgBefore: blocker.blockingOrgId, blockingOrgAfter: moved.blockingOrgId }),
-      byUserId: userId,
-      at,
-    });
-    await audit.record(tx, {
-      actorType: 'user',
-      actorId: userId,
-      action: `blocker.${rule.kind}`,
-      recordType: 'blocker',
-      recordId: blocker.id,
-      before: {
-        status: blocker.status,
-        rowVersion: blocker.rowVersion,
-        expectedClearDate: blocker.expectedClearDate,
-        blockingOrgId: blocker.blockingOrgId,
-        proxyOrgId: blocker.proxyOrgId,
-        causeClass: blocker.causeClass,
-        acknowledgedAt: blocker.acknowledgedAt?.toISOString() ?? null,
-      },
-      after: {
-        status: rule.to,
-        ...(step === 'redate' ? { expectedClearDate } : {}),
-        ...moved,
-      },
-    });
   }
 }

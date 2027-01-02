@@ -33,6 +33,7 @@ describe('a cursor of the blocker list', () => {
       partyType: 'contractor',
       assignments: [],
     }),
+    scope: { tenantId: 't' },
   });
   const read = (projectId: string, query: Partial<Query>) =>
     controller.list(request, projectId, { limit: 2, ...query });

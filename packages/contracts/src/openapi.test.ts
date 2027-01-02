@@ -61,6 +61,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/blocker-choices',
       '/v1/projects/{projectId}/blocker-directory',
       '/v1/projects/{projectId}/blockers',
+      '/v1/projects/{projectId}/blockers/summary',
       '/v1/projects/{projectId}/blockers/{blockerId}',
       '/v1/projects/{projectId}/blockers/{blockerId}/acknowledge',
       '/v1/projects/{projectId}/blockers/{blockerId}/cancel',

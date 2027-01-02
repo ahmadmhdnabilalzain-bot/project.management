@@ -11,6 +11,7 @@ import { describeAuthorityRequirements } from './authority-approvals/register/au
 import { describeBlockers } from './blockers/blocker.describe.js';
 import {
   blockerChangeNotifications,
+  blockerLateNotifications,
   blockerRaisedNotification,
 } from './blockers/blocker.notifications.js';
 import {
@@ -80,6 +81,7 @@ export function notificationSources(
       authorityRemovedFromGateNotification(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
+      ...blockerLateNotifications(logger),
       ...meetingNotifications(database, logger),
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,

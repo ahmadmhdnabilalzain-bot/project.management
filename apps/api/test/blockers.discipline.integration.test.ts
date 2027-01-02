@@ -236,7 +236,9 @@ describe('a discipline typed in another case', () => {
     const found = await idsOf('Mep', roles);
     expect(found).toContain(blockerId);
     await expect(idsOf('MEP', roles)).resolves.toEqual(found);
-    const reading = new BlockerReading(new BlockerRepository());
+    const reading = new BlockerReading(new BlockerRepository(), {
+      clearDeclined: () => Promise.resolve(false),
+    });
     const { disciplines } = await f.as(main, (tx, viewer) => reading.directory(tx, viewer), {
       roles,
     });

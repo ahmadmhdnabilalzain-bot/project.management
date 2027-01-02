@@ -14,6 +14,12 @@ import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
+import { WorkflowEngineService } from '../platform/workflow/index.js';
+import { WorkflowModule } from '../platform/workflow/workflow.module.js';
+import { WorkflowRegistry } from '../platform/workflow/workflow-registry.js';
+import { BlockerFlow } from './blocker.flow.js';
+import { blockerRegistration, buildBlockerWorkflow } from './blocker.registration.js';
+import { BlockerWorkflow } from './blocker.workflow.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
@@ -41,6 +47,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     IdempotencyModule,
     PinSourcesModule,
     ResponsibilityModule,
+    WorkflowModule,
     SearchSourcesModule,
   ],
   controllers: [BlockerController],
@@ -49,12 +56,28 @@ import { Blockers, BlockerSources } from './blockers.port.js';
     { provide: BlockerSources, useFactory: () => new BlockerSources() },
     {
       provide: BlockerReading,
-      inject: [BlockerRepository],
-      useFactory: (repository: BlockerRepository): BlockerReading => new BlockerReading(repository),
+      inject: [BlockerRepository, BlockerFlow],
+      useFactory: (repository: BlockerRepository, flow: BlockerFlow): BlockerReading =>
+        new BlockerReading(repository, flow),
+    },
+    {
+      provide: BlockerWorkflow,
+      inject: [AuditWriter],
+      useFactory: (audit: AuditWriter): BlockerWorkflow => buildBlockerWorkflow(audit),
+    },
+    {
+      provide: BlockerFlow,
+      inject: [WorkflowEngineService, BlockerWorkflow, BlockerRepository],
+      useFactory: (
+        engine: WorkflowEngineService,
+        workflow: BlockerWorkflow,
+        repository: BlockerRepository,
+      ): BlockerFlow => new BlockerFlow(engine, workflow, repository),
     },
     {
       provide: BlockerService,
       inject: [
+        BlockerFlow,
         BlockerRepository,
         BlockerSources,
         ResponsibilityResolver,
@@ -64,6 +87,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
         PinoLogger,
       ],
       useFactory: (
+        flow: BlockerFlow,
         repository: BlockerRepository,
         sources: BlockerSources,
         holders: ResponsibilityResolver,
@@ -83,13 +107,15 @@ import { Blockers, BlockerSources } from './blockers.port.js';
           outbox: new Outbox(),
           clock: systemClock,
           logger,
+          flow,
         });
       },
     },
     {
       provide: BlockerLifecycleService,
-      inject: [BlockerRepository, MoneyGuard, AuditWriter, PinoLogger],
+      inject: [BlockerFlow, BlockerRepository, MoneyGuard, AuditWriter, PinoLogger],
       useFactory: (
+        flow: BlockerFlow,
         repository: BlockerRepository,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
@@ -97,6 +123,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
       ): BlockerLifecycleService => {
         logger.setContext(BlockerLifecycleService.name);
         return new BlockerLifecycleService({
+          flow,
           repository,
           moneyGuard,
           audit,
@@ -138,12 +165,15 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(BlockerWorkflow) private readonly workflow: BlockerWorkflow,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(BlockerService) private readonly blockers: BlockerService,
   ) {}
 
   onModuleInit(): void {
+    this.workflows.register(blockerRegistration(this.workflow));
     this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));

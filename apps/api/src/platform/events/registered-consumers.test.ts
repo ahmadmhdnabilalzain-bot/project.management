@@ -1,4 +1,5 @@
 import {
+  blockerLateV1,
   authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
@@ -44,6 +45,7 @@ describe('registeredConsumers', () => {
       authorityRequirementRemovedFromGateV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
+      blockerLateV1.type,
       meetingSeriesInvitedV1.type,
       meetingSeriesEndedV1.type,
       meetingChangedV1.type,
