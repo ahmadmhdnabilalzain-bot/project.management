@@ -257,6 +257,7 @@ export {
   wirCommentActions,
 } from './inspections.js';
 export { ncrResponses, ncrs } from './ncrs.js';
+export { itp, itpPoints } from './itps.js';
 export {
   paymentClaim,
   paymentClaimAmount,
