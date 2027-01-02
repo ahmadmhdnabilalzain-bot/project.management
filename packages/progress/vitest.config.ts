@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // The comparison with the slow reference takes 0.5 s here and over 5 s measured for coverage on
+    // a busy machine of GitHub. The same limit as the API.
+    testTimeout: 30_000,
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
