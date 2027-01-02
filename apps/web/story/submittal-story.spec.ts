@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   openFromRegisterAll,
+  pickParty,
   passTheCheck,
   pdf,
   picture,
@@ -56,6 +57,7 @@ async function signIn(browser: Browser, person: Person): Promise<Page> {
   });
   page.on('pageerror', (error) => faults.push(`${person}: ${error.message}`));
   await page.goto(REGISTER);
+  await pickParty(page, person === 'story.engineer' ? 'Consultant' : 'Main contractor');
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
   // One place in the menu is the current one.
