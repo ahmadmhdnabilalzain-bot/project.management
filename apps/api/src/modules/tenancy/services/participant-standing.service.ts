@@ -138,16 +138,19 @@ export class ParticipantStandingService {
     // One after the other: the first is the one asked about, and refuses the act if it cannot move.
     const moved = [];
     for (const { id } of parts) {
-      const part = await this.participants.transitionIn(tx, context, id, step, standing);
+      moved.push(await this.participants.transitionIn(tx, context, id, step, standing));
+    }
+    // Audited once every part has moved: the lead consultant's move locks the project row, which
+    // comes before the tenant's audit lock, as in a stage move.
+    for (const part of moved) {
       await this.audit.record(tx, {
         actorType: 'user',
         actorId: actor.userId,
         action: STEPS[step].audit,
         recordType: 'participant',
-        recordId: id,
+        recordId: part.id,
         after: { projectId, status: part.status, reason },
       });
-      moved.push(part);
     }
     const [asked] = moved;
     const row = await this.setup.participation(tx, projectId, participantId);

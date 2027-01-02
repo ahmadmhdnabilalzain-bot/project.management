@@ -157,12 +157,13 @@ describe('a company that holds several parts', () => {
     change: (holder: pg.PoolClient) => Promise<unknown>,
   ): Promise<T> {
     const holder = await admin.connect();
+    let pending: Promise<T> | undefined;
     try {
       await holder.query('begin');
       await holder.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
         `project_participants:${projectId}`,
       ]);
-      const pending = request();
+      pending = request();
       await expect
         .poll(
           async () =>
@@ -174,6 +175,11 @@ describe('a company that holds several parts', () => {
       await change(holder);
       await holder.query('commit');
       return await pending;
+    } catch (error) {
+      // Free the lock, so that the request ends and the connection goes back clean.
+      await holder.query('rollback');
+      await pending?.catch(() => undefined);
+      throw error;
     } finally {
       holder.release();
     }

@@ -6,11 +6,7 @@
  * own company's other people, and sees their own company only.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  partyClassOf,
-  type PartyType,
-  projectSeatRemovedByHostV1,
-} from '@pm/contracts';
+import { partyClassOf, type PartyType, projectSeatRemovedByHostV1 } from '@pm/contracts';
 import { isMoneyRole, ROLE_IDS, roleConditions, type RoleId } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
