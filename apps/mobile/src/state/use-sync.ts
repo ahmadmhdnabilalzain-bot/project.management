@@ -55,9 +55,12 @@ export function useSync(): void {
 }
 
 /** The writer's unsent work, kept current. */
-export function useUnsent(): { entries: Entry[]; reload: () => void } {
+export function useUnsent(): { entries: Entry[]; unreadable: string[]; reload: () => void } {
   const signedIn = useSignedIn();
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [kept, setKept] = useState<{ entries: Entry[]; unreadable: string[] }>({
+    entries: [],
+    unreadable: [],
+  });
   const outbox = signedIn?.services.outbox;
   const writer = signedIn?.writer;
   const reads = useRef(latest()).current;
@@ -65,9 +68,9 @@ export function useUnsent(): { entries: Entry[]; reload: () => void } {
   const reload = useCallback(() => {
     if (outbox === undefined || writer == null) return;
     const wanted = reads.begin();
-    void outbox.list(writer).then((next) => {
+    void Promise.all([outbox.list(writer), outbox.unreadable()]).then(([entries, unreadable]) => {
       // An older, slower read would show an entry that has gone since.
-      if (wanted()) setEntries(next);
+      if (wanted()) setKept({ entries, unreadable });
     });
   }, [outbox, writer, reads]);
 
@@ -79,5 +82,5 @@ export function useUnsent(): { entries: Entry[]; reload: () => void } {
     };
   }, [reload]);
 
-  return { entries, reload };
+  return { ...kept, reload };
 }

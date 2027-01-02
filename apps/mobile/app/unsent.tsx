@@ -10,7 +10,7 @@ import { time } from '../src/ui/stale';
 export default function Unsent() {
   const signedIn = useSignedIn();
   const { t, language } = useWords();
-  const { entries, reload } = useUnsent();
+  const { entries, unreadable, reload } = useUnsent();
   /** Discarding loses work, so it takes a second press. */
   const [chosen, setChosen] = useState<string | null>(null);
   const title = ({ titleEn, titleAr }: Record<string, unknown>) =>
@@ -25,10 +25,41 @@ export default function Unsent() {
     void signedIn.services.outbox.discard(signedIn.writer, id).then(reload);
   };
 
+  const discardUnreadable = (id: string) => {
+    void signedIn?.services.outbox.discardUnreadable(id).then(reload);
+  };
+  /** One more press on the same row takes the choice back. */
+  const choose = (id: string) => {
+    setChosen((current) => (current === id ? null : id));
+  };
+
   return (
     <Screen>
       <Stack.Screen options={{ title: t('unsent') }} />
-      {entries.length === 0 ? <Words tone="textMuted">{t('unsentNone')}</Words> : null}
+      {entries.length + unreadable.length === 0 ? (
+        <Words tone="textMuted">{t('unsentNone')}</Words>
+      ) : null}
+      {unreadable.map((id) => (
+        <Fragment key={id}>
+          <Row
+            title={t('unreadable')}
+            note={t('unreadableNote')}
+            mark="critical"
+            onPress={() => {
+              choose(id);
+            }}
+          />
+          {chosen === id ? (
+            <Button
+              quiet
+              label={t('discard')}
+              onPress={() => {
+                discardUnreadable(id);
+              }}
+            />
+          ) : null}
+        </Fragment>
+      ))}
       {entries.map((entry) => (
         <Fragment key={entry.id}>
           <Row
@@ -40,7 +71,7 @@ export default function Unsent() {
             }
             mark={entry.refused === null ? 'now' : 'critical'}
             onPress={() => {
-              setChosen((current) => (current === entry.id ? null : entry.id));
+              choose(entry.id);
             }}
           />
           {chosen === entry.id ? (

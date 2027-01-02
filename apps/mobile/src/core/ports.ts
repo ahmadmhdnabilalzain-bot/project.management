@@ -23,7 +23,11 @@ export async function readJson<T>(
   parse: (value: unknown) => T | null,
 ): Promise<T | null> {
   const text = await store.read(key);
-  if (text === null) return null;
+  return text === null ? null : parseJson(text, parse);
+}
+
+/** Null when the text is not JSON, or not what `parse` accepts. */
+export function parseJson<T>(text: string, parse: (value: unknown) => T | null): T | null {
   try {
     return parse(JSON.parse(text));
   } catch {

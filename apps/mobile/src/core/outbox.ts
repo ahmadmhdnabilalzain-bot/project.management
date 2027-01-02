@@ -7,7 +7,7 @@ import {
 } from '@pm/contracts';
 import { z } from 'zod';
 import { type Api, ApiError } from './api';
-import { type Clock, type Fetch, readJson, type Store } from './ports';
+import { type Clock, type Fetch, parseJson, type Store } from './ports';
 import { serial } from './serial';
 import { OfflineError, SignedOutError } from './session';
 
@@ -45,6 +45,14 @@ const entrySchema = z.object({
 });
 export type Entry = z.infer<typeof entrySchema>;
 
+/** Kept work that no longer parses: nobody can say whose it is, or send it. */
+export interface Unreadable {
+  readonly id: string;
+  readonly text: string;
+}
+
+const PHOTO_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
 export class OutboxFullError extends Error {
   constructor(readonly limit: keyof typeof LIMITS) {
     super(`Too much unsent work: ${limit}`);
@@ -81,21 +89,31 @@ export class Outbox {
     },
   ) {}
 
-  /** Everything kept, oldest first, whoever wrote it. */
-  private async all(): Promise<Entry[]> {
+  /** Everything kept, whoever wrote it: what can be read, oldest first, and what cannot. */
+  private async all(): Promise<{ entries: Entry[]; unreadable: Unreadable[] }> {
     const { store } = this.deps;
     const keys = await store.keys('outbox:');
-    const entries = await Promise.all(
-      keys.map((key) => readJson(store, key, (raw) => entrySchema.parse(raw))),
-    );
-    return entries
-      .filter((entry): entry is Entry => entry !== null)
-      .sort((a, b) => a.writtenAt - b.writtenAt);
+    const kept = await Promise.all(keys.map(async (key) => ({ key, text: await store.read(key) })));
+    const entries: Entry[] = [];
+    const unreadable: Unreadable[] = [];
+    for (const { key, text } of kept) {
+      // Removed since its key was listed.
+      if (text === null) continue;
+      const entry = parseJson(text, (raw) => entrySchema.parse(raw));
+      if (entry === null) unreadable.push({ id: key.slice(entryKey('').length), text });
+      else entries.push(entry);
+    }
+    return { entries: entries.sort((a, b) => a.writtenAt - b.writtenAt), unreadable };
   }
 
   /** Only the writer sees their own; another person's is not shown to anybody. */
   async list(writer: string): Promise<Entry[]> {
-    return (await this.all()).filter((entry) => entry.writer === writer);
+    return (await this.all()).entries.filter((entry) => entry.writer === writer);
+  }
+
+  /** Shown to whoever is signed in, without anything that was written in it. */
+  async unreadable(): Promise<string[]> {
+    return (await this.all()).unreadable.map((one) => one.id);
   }
 
   async add(
@@ -140,12 +158,41 @@ export class Outbox {
 
   /**
    * What must stay when this person signs out: what others wrote is never removed by them. With no
-   * person signed in, nobody has said whose work may go, so everything unsent stays.
+   * person signed in, nobody has said whose work may go, so everything unsent stays. What cannot be
+   * read stays too, and with it every photo that is not the leaving person's: one may be its own.
    */
   async keysToKeep(writer: string | null): Promise<string[]> {
-    return (await this.all())
-      .filter((entry) => entry.writer !== writer)
-      .flatMap((entry) => [entryKey(entry.id), ...entry.photos.map((photo) => photoKey(photo.id))]);
+    const { entries, unreadable } = await this.all();
+    const others = entries.filter((entry) => entry.writer !== writer);
+    const kept = [
+      ...others.map((entry) => entryKey(entry.id)),
+      ...others.flatMap((entry) => entry.photos.map((photo) => photoKey(photo.id))),
+    ];
+    if (unreadable.length === 0) return kept;
+    const leaving = new Set(
+      entries
+        .filter((entry) => entry.writer === writer)
+        .flatMap((entry) => entry.photos.map((photo) => photoKey(photo.id))),
+    );
+    const photos = (await this.deps.store.keys(photoKey(''))).filter((key) => !leaving.has(key));
+    return [...new Set([...kept, ...unreadable.map((one) => entryKey(one.id)), ...photos])];
+  }
+
+  /**
+   * Only by a person's own choice. The photos it names go with it, unless a readable entry uses
+   * them; a new entry's photos cannot be named in it.
+   */
+  discardUnreadable(id: string): Promise<void> {
+    return this.turn(async () => {
+      const { entries, unreadable } = await this.all();
+      const chosen = unreadable.find((one) => one.id === id);
+      if (chosen === undefined) return;
+      const used = new Set(entries.flatMap((entry) => entry.photos.map((photo) => photo.id)));
+      for (const photo of chosen.text.match(PHOTO_ID) ?? []) {
+        if (!used.has(photo)) await this.deps.store.remove(photoKey(photo));
+      }
+      await this.deps.store.remove(entryKey(id));
+    });
   }
 
   discard(writer: string, id: string): Promise<void> {
