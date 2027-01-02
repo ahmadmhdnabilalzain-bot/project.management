@@ -33,6 +33,7 @@ import { actorColumns, inList, tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
 import { organisations } from './organisations.js';
+import { users } from './users.js';
 import { locationNodes, wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
 import { users } from './users.js';
@@ -231,9 +232,16 @@ export const dsrSections = pgTable(
     lang: text('lang').notNull().default('en'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     submittedBy: uuid('submitted_by'),
+    notReportingReason: text('not_reporting_reason'),
+    notReportingBy: uuid('not_reporting_by'),
     ...stamps(),
   },
   (table) => [
+    foreignKey({
+      name: 'dsr_sections_not_reporting_by_fk',
+      columns: [table.tenantId, table.notReportingBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
     foreignKey({
       name: 'dsr_sections_report_fk',
       columns: [table.tenantId, table.projectId, table.reportId],
@@ -258,6 +266,11 @@ export const dsrSections = pgTable(
     check('dsr_sections_status_valid', inList(table.status, DSR_SECTION_STATUSES)),
     check('dsr_sections_summary_text', textWithin(table.summaryText)),
     check('dsr_sections_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    check('dsr_sections_not_reporting_reason_text', textWithin(table.notReportingReason)),
+    check(
+      'dsr_sections_not_reporting',
+      sql`(${table.status} = 'not_reporting') = (${table.notReportingReason} is not null) and (${table.status} = 'not_reporting') = (${table.notReportingBy} is not null)`,
+    ),
     tenantProjectScope(table.tenantId, table.projectId),
     pgPolicy('dsr_sections_writer_insert', {
       as: 'restrictive',

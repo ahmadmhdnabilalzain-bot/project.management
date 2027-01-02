@@ -133,6 +133,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     notFreeText: "a trade code the service found in the tenant's list",
   },
   'dsr_sections.lang': { notFreeText: 'CHECK list' },
+  'dsr_sections.not_reporting_reason': {
+    guardedBy: 'markDsrNotReportingRequestSchema.reason (moneyFreeText)',
+  },
   'dsr_sections.status': { notFreeText: 'CHECK list' },
   'dsr_sections.summary_text': {
     guardedBy: 'updateDsrSectionRequestSchema.summaryText (moneyFreeText)',

@@ -67,42 +67,51 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
             overrideReason: weather.overrideReason,
             capturedAt: weather.capturedAt.toISOString(),
           },
-    sections: sections.map((section) => ({
-      id: section.id,
-      organisationId: section.ownerOrgId,
-      isCompilerSection: section.isCompilerSection,
-      status: section.status as Dsr['sections'][number]['status'],
-      noActivity: section.noActivity,
-      summaryText: section.summaryText,
-      lang: section.lang as 'en',
-      submittedAt: iso(section.submittedAt),
-      rowVersion: section.rowVersion,
-      workLines: workLines
-        .filter((line) => line.sectionId === section.id)
-        .map((line) => ({
-          id: line.id,
-          clientId: line.clientId,
-          wbsNodeId: line.wbsNodeId,
-          workTypeText: line.workTypeText,
-          locationId: line.locationId,
-          disciplineCode: line.disciplineCode,
-          description: line.description,
-          lang: line.lang as 'en',
-          quantityDone: line.quantityDone,
-          uom: line.uom,
-          rowVersion: line.rowVersion,
-        })),
-      evidence: evidence
-        .filter((item) => item.sectionId === section.id)
-        .map((item) => ({
-          id: item.id,
-          attachmentId: item.attachmentId,
-          workLineId: item.workLineId,
-          capturedAtDevice: iso(item.capturedAtDevice),
-          queuedOffline: item.queuedOffline,
-          createdAt: item.createdAt.toISOString(),
-        })),
-    })),
+    sections: sections.map((stored) => {
+      // What a company wrote and the report goes without is read by that company only.
+      const kept = stored.status === 'not_reporting' && stored.ownerOrgId !== viewerOrgId;
+      const section = kept ? { ...stored, summaryText: null, noActivity: false } : stored;
+      return {
+        id: section.id,
+        organisationId: section.ownerOrgId,
+        isCompilerSection: section.isCompilerSection,
+        status: section.status as Dsr['sections'][number]['status'],
+        noActivity: section.noActivity,
+        notReporting:
+          section.notReportingReason === null || section.notReportingBy === null
+            ? null
+            : { reason: section.notReportingReason, markedBy: section.notReportingBy },
+        summaryText: section.summaryText,
+        lang: section.lang as 'en',
+        submittedAt: iso(section.submittedAt),
+        rowVersion: section.rowVersion,
+        workLines: workLines
+          .filter((line) => !kept && line.sectionId === section.id)
+          .map((line) => ({
+            id: line.id,
+            clientId: line.clientId,
+            wbsNodeId: line.wbsNodeId,
+            workTypeText: line.workTypeText,
+            locationId: line.locationId,
+            disciplineCode: line.disciplineCode,
+            description: line.description,
+            lang: line.lang as 'en',
+            quantityDone: line.quantityDone,
+            uom: line.uom,
+            rowVersion: line.rowVersion,
+          })),
+        evidence: evidence
+          .filter((item) => !kept && item.sectionId === section.id)
+          .map((item) => ({
+            id: item.id,
+            attachmentId: item.attachmentId,
+            workLineId: item.workLineId,
+            capturedAtDevice: iso(item.capturedAtDevice),
+            queuedOffline: item.queuedOffline,
+            createdAt: item.createdAt.toISOString(),
+          })),
+      };
+    }),
     manpower: manpower.map((line) => ({
       organisationId: line.organisationId,
       tradeCode: line.tradeCode,

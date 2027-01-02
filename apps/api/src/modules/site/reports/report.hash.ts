@@ -35,6 +35,8 @@ const content = (row: object) =>
 const byId = <Row extends { readonly id: string }>(rows: readonly Row[]): Row[] =>
   [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
 
+const withoutWords = (section: object) => ({ ...section, summaryText: null, noActivity: false });
+
 /** What the database records of a file. It holds no hash of the bytes of a `WSH` record's file. */
 export interface EvidenceFile {
   readonly name: string;
@@ -48,14 +50,21 @@ export interface EvidenceFile {
  */
 export function reportHash(family: ReportFamily, files: ReadonlyMap<string, EvidenceFile>): string {
   const { report, weather, sections, workLines, evidence, manpower } = family;
+  // A section the report goes without is named with its reason; what is in it was not sent.
+  const without = new Set(
+    sections.filter((one) => one.status === 'not_reporting').map((one) => one.id),
+  );
+  const sent = <Row extends { readonly id: string; readonly sectionId: string }>(
+    rows: readonly Row[],
+  ) => byId(rows.filter((row) => !without.has(row.sectionId)));
   const body = {
     report: content(report),
     weather: weather === null ? null : content(weather),
     sections: [...sections]
       .sort((a, b) => (a.ownerOrgId < b.ownerOrgId ? -1 : 1))
-      .map((section) => content(section)),
-    workLines: byId(workLines).map((line) => content(line)),
-    evidence: byId(evidence).map((item) => ({
+      .map((section) => content(without.has(section.id) ? withoutWords(section) : section)),
+    workLines: sent(workLines).map((line) => content(line)),
+    evidence: sent(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
       file: plain(files.get(item.attachmentId)),
     })),
