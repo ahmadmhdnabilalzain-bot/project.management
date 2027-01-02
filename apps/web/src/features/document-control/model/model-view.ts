@@ -74,9 +74,19 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   let isFramed = false;
   let chosen: Viewpoint = 'corner';
 
+  // The depth that is drawn follows the camera: a zoom, a move or a narrow picture takes it far.
+  const clip = () => {
+    if (everything.isEmpty()) return;
+    const size = everything.getSize(new Vector3()).length() || 1;
+    camera.far = camera.position.distanceTo(everything.getCenter(new Vector3())) + size;
+    camera.near = camera.far / 10_000;
+    camera.updateProjectionMatrix();
+  };
+
   const draw = () => {
     frame ||= requestAnimationFrame(() => {
       frame = 0;
+      clip();
       renderer.render(scene, camera);
     });
   };
@@ -103,9 +113,6 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     camera.position.copy(
       new Vector3(...DIRECTIONS[from]).normalize().multiplyScalar(distance).add(centre),
     );
-    camera.near = distance / 1000;
-    camera.far = distance * 10;
-    camera.updateProjectionMatrix();
     controls.target.copy(centre);
     controls.update();
     isFramed = true;

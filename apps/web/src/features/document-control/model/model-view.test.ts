@@ -4,6 +4,7 @@ import { createModelView } from './model-view';
 
 interface Eye {
   position: { x: number; y: number; z: number; length(): number };
+  far: number;
 }
 const made = vi.hoisted(() => ({ cameras: [] as Eye[] }));
 // jsdom has no graphics card: the renderer is replaced, and the camera it is given is kept.
@@ -93,6 +94,24 @@ describe('the drawing of a model', () => {
     view.resize(800, 400);
 
     expect(distance()).toBeCloseTo(wide);
+    view.dispose();
+  });
+
+  it('never cuts the model off behind, however far the camera has gone', async () => {
+    const view = createModelView(document.createElement('canvas'));
+    view.resize(800, 400);
+    await view.add(0, bytes(50));
+    // The far corner of the model (50 across) is half its diagonal behind the centre.
+    const beyond = () => {
+      const { x, y, z } = made.cameras.at(-1)?.position ?? { x: 0, y: 0, z: 0 };
+      return (made.cameras.at(-1)?.far ?? 0) - Math.hypot(x - 25, y - 25, z - 25);
+    };
+
+    view.resize(32, 400);
+    expect(beyond()).toBeGreaterThan(44);
+    view.zoom(0.01);
+
+    expect(beyond()).toBeGreaterThan(44);
     view.dispose();
   });
 
