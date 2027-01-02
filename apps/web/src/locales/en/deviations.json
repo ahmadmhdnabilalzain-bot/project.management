@@ -1,0 +1,109 @@
+{
+  "title": "Deviations",
+  "new": "New deviation",
+  "noRef": "Not numbered",
+  "loadMore": "Show more",
+  "errorTitle": "Deviations could not be loaded",
+  "emptyTitle": "No deviations yet",
+  "emptyBody": "A departure from the specification appears here once it is recorded.",
+  "noMoney": "Every company on the project reads this. Write no amount.",
+  "details": "Details",
+  "column": {
+    "ref": "Number",
+    "title": "Title",
+    "status": "Status",
+    "severity": "Severity",
+    "source": "Found by"
+  },
+  "status": {
+    "raised": "Recorded",
+    "under_assessment": "With the consultant",
+    "awaiting_owner": "With the owner",
+    "accepted": "Accepted",
+    "rejected": "Rejected",
+    "ratified_as_variation": "Made a variation",
+    "closed": "Closed",
+    "withdrawn": "Withdrawn",
+    "superseded": "Replaced"
+  },
+  "severity": {
+    "minor": "Minor",
+    "major": "Major",
+    "critical": "Critical"
+  },
+  "source": {
+    "submittal_review": "Submittal review",
+    "substitution_request": "Substitution request",
+    "value_engineering": "Value engineering",
+    "technical_query": "Technical query",
+    "sample_mismatch": "Differs from the approved sample",
+    "unapproved_site": "Found on site without approval"
+  },
+  "category": {
+    "material_substitution": "Material substitution",
+    "dimension_or_tolerance": "Dimension or tolerance",
+    "method": "Method",
+    "performance": "Performance",
+    "finish_or_appearance": "Finish or appearance",
+    "quality_grade": "Quality grade",
+    "other": "Other"
+  },
+  "field": {
+    "contract": "Contract",
+    "titleEn": "Title in English",
+    "titleAr": "Title in Arabic",
+    "description": "Description",
+    "category": "Category",
+    "clause": "Specification clause",
+    "discipline": "Discipline code",
+    "affects": "Affects an authority approval",
+    "reason": "Reason",
+    "choose": "Choose"
+  },
+  "formError": {
+    "title": "Give a title in English or in Arabic.",
+    "required": "Fill in this field.",
+    "discipline": "Letters, digits, a hyphen or an underscore, up to 32.",
+    "amount": "Enter an amount such as 125000.00.",
+    "currency": "Enter a three-letter currency code."
+  },
+  "action": {
+    "edit": "Change",
+    "start_assessment": "Start assessment",
+    "withdraw": "Withdraw",
+    "supersede": "Mark as duplicate"
+  },
+  "confirm": {
+    "start_assessment": "It goes for approval. The owner decides too where the contract asks for it.",
+    "withdraw": "A withdrawn deviation cannot be used again.",
+    "supersede": "Use this for a finding that is already recorded elsewhere."
+  },
+  "owner": {
+    "title": "Owner approval",
+    "yes": "Needed",
+    "no": "Not needed"
+  },
+  "decide": {
+    "title": "Your decision",
+    "comment": "Comment",
+    "accept": "Accept",
+    "reject": "Reject",
+    "ownerWaits": "The owner approves with a signature. Deviations cannot be signed yet, so this one waits."
+  },
+  "cost": {
+    "title": "Cost effect",
+    "hidden": "This deviation has a cost effect. Only the two contracting parties see it.",
+    "none": "No cost effect has been entered.",
+    "impact": "Change in cost",
+    "saving": "A saving is written with a minus sign.",
+    "share": "Contractor’s share",
+    "notes": "Notes",
+    "currency": "Currency",
+    "record": "Record the cost effect",
+    "change": "Change the cost effect",
+    "errorTitle": "The cost effect could not be loaded",
+    "shownToBoth": "Read by the employer and the contractor only."
+  },
+  "save": "Save",
+  "cancel": "Cancel"
+}

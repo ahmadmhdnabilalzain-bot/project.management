@@ -99,6 +99,15 @@ export function VariationIcon({ className = small }: IconProps) {
   );
 }
 
+/** A line that leaves the straight course. */
+export function DeviationIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 16h16M4 16c6 0 5-9 12-9h4m-3-3 3 3-3 3" />
+    </Svg>
+  );
+}
+
 export function RfiIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

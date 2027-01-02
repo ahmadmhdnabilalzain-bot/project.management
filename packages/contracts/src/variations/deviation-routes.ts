@@ -6,11 +6,12 @@ import {
   deviationListSchema,
 } from './deviation-schemas.js';
 
-const problem = (description: string): ResponseContract => ({
-  description,
-  schema: problemDetailsSchema,
-  contentType: PROBLEM_CONTENT_TYPE,
-});
+const problem = (description: string) =>
+  ({
+    description,
+    schema: problemDetailsSchema,
+    contentType: PROBLEM_CONTENT_TYPE,
+  }) satisfies ResponseContract;
 
 const readProblems = {
   401: problem('Authentication required.'),

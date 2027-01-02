@@ -1,0 +1,109 @@
+{
+  "title": "الانحرافات",
+  "new": "انحراف جديد",
+  "noRef": "بلا رقم",
+  "loadMore": "عرض المزيد",
+  "errorTitle": "تعذّر تحميل الانحرافات",
+  "emptyTitle": "لا توجد انحرافات بعد",
+  "emptyBody": "يظهر الخروج عن المواصفة هنا بعد تسجيله.",
+  "noMoney": "تقرأ هذا كل شركة في المشروع. لا تكتب أي مبلغ.",
+  "details": "التفاصيل",
+  "column": {
+    "ref": "الرقم",
+    "title": "العنوان",
+    "status": "الحالة",
+    "severity": "الخطورة",
+    "source": "مصدره"
+  },
+  "status": {
+    "raised": "مسجّل",
+    "under_assessment": "لدى الاستشاري",
+    "awaiting_owner": "لدى المالك",
+    "accepted": "مقبول",
+    "rejected": "مرفوض",
+    "ratified_as_variation": "صار أمراً تغييرياً",
+    "closed": "مغلق",
+    "withdrawn": "مسحوب",
+    "superseded": "مستبدَل"
+  },
+  "severity": {
+    "minor": "بسيط",
+    "major": "كبير",
+    "critical": "حرج"
+  },
+  "source": {
+    "submittal_review": "مراجعة تقديم",
+    "substitution_request": "طلب استبدال",
+    "value_engineering": "هندسة القيمة",
+    "technical_query": "استفسار فني",
+    "sample_mismatch": "يختلف عن العينة المعتمدة",
+    "unapproved_site": "وُجد في الموقع دون اعتماد"
+  },
+  "category": {
+    "material_substitution": "استبدال مادة",
+    "dimension_or_tolerance": "أبعاد أو تفاوتات",
+    "method": "طريقة التنفيذ",
+    "performance": "الأداء",
+    "finish_or_appearance": "التشطيب أو المظهر",
+    "quality_grade": "درجة الجودة",
+    "other": "أخرى"
+  },
+  "field": {
+    "contract": "العقد",
+    "titleEn": "العنوان بالإنجليزية",
+    "titleAr": "العنوان بالعربية",
+    "description": "الوصف",
+    "category": "الفئة",
+    "clause": "بند المواصفة",
+    "discipline": "رمز التخصص",
+    "affects": "يؤثر على اعتماد جهة حكومية",
+    "reason": "السبب",
+    "choose": "اختر"
+  },
+  "formError": {
+    "title": "اكتب عنواناً بالإنجليزية أو بالعربية.",
+    "required": "املأ هذا الحقل.",
+    "discipline": "حروف أو أرقام أو شرطة أو شرطة سفلية، حتى 32.",
+    "amount": "أدخل مبلغاً مثل 125000.00.",
+    "currency": "أدخل رمز عملة من ثلاثة أحرف."
+  },
+  "action": {
+    "edit": "تعديل",
+    "start_assessment": "بدء التقييم",
+    "withdraw": "سحب",
+    "supersede": "وسمه كمكرر"
+  },
+  "confirm": {
+    "start_assessment": "ينتقل إلى الاعتماد، ويقرر المالك أيضاً حيث يطلب العقد ذلك.",
+    "withdraw": "الانحراف المسحوب لا يُستخدم مرة أخرى.",
+    "supersede": "استخدم هذا لملاحظة مسجلة في مكان آخر."
+  },
+  "owner": {
+    "title": "اعتماد المالك",
+    "yes": "مطلوب",
+    "no": "غير مطلوب"
+  },
+  "decide": {
+    "title": "قرارك",
+    "comment": "تعليق",
+    "accept": "قبول",
+    "reject": "رفض",
+    "ownerWaits": "يعتمد المالك بتوقيع. لا يمكن توقيع الانحرافات بعد، لذا ينتظر هذا."
+  },
+  "cost": {
+    "title": "الأثر المالي",
+    "hidden": "لهذا الانحراف أثر مالي، ولا يراه إلا طرفا العقد.",
+    "none": "لم يُدخل أثر مالي.",
+    "impact": "التغير في التكلفة",
+    "saving": "يُكتب التوفير بإشارة سالبة.",
+    "share": "حصة المقاول",
+    "notes": "ملاحظات",
+    "currency": "العملة",
+    "record": "تسجيل الأثر المالي",
+    "change": "تعديل الأثر المالي",
+    "errorTitle": "تعذّر تحميل الأثر المالي",
+    "shownToBoth": "يقرؤه صاحب العمل والمقاول فقط."
+  },
+  "save": "حفظ",
+  "cancel": "إلغاء"
+}

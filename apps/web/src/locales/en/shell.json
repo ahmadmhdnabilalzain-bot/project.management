@@ -31,7 +31,8 @@
     "rfis": "Requests for information",
     "variations": "Variations",
     "orgChart": "Organisation",
-    "setUp": "Set-up"
+    "setUp": "Set-up",
+    "deviations": "Deviations"
   },
   "projects": {
     "none": "No project selected",
@@ -67,7 +68,8 @@
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "variations": "Changes to the contract, and where each one stands.",
-    "orgChart": "Companies, seats and who holds them."
+    "orgChart": "Companies, seats and who holds them.",
+    "deviations": "Departures from the specification, and who accepted them."
   },
   "partyType": {
     "developer": "Developer",
