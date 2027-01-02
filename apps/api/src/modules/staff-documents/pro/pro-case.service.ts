@@ -23,6 +23,7 @@ import { personDocuments } from '../person.schema.js';
 import { notFound, proCaseStateInvalid, proRenewalMissing } from '../staff-documents.errors.js';
 import { isLive, needsRenewal, TRANSITIONS } from './pro-case-rules.js';
 import { ProCaseLog } from './pro-case-log.js';
+import { ProCaseNotices } from './pro-case-notices.js';
 import {
   caseDetail,
   caseResponse,
@@ -42,6 +43,7 @@ export class ProCaseService {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(ProCaseLog) private readonly log: ProCaseLog,
+    @Inject(ProCaseNotices) private readonly notices: ProCaseNotices,
   ) {}
 
   /** Soonest target first; those without a date last. */
@@ -135,7 +137,10 @@ export class ProCaseService {
       .where(eq(proCases.id, caseId))
       .returning();
     if (after === undefined) throw notFound();
-    await this.log.changed(tx, actor, after, 'status_changed', note);
+    const lineId = await this.log.changed(tx, actor, after, 'status_changed', note);
+    if (after.status === 'blocked' || after.status === 'completed') {
+      await this.notices.tell(tx, actor, after.status, { caseId, lineId });
+    }
     return caseResponse(tx, after);
   }
 

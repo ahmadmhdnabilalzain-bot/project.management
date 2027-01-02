@@ -29,6 +29,10 @@ import {
   describeDocuments,
   expiryNotifications,
 } from './staff-documents/expiry/expiry.notifications.js';
+import {
+  describeProCases,
+  proCaseNotifications,
+} from './staff-documents/pro/pro-case.notifications.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
@@ -78,6 +82,7 @@ export function notificationSources(
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...expiryNotifications,
+      ...proCaseNotifications(database),
     ]),
     describers: createRecordDescribers(
       [
@@ -89,6 +94,7 @@ export function notificationSources(
           'organisation',
           'payment_claim',
           'person_document',
+          'pro_case',
           'rfi',
           ...onEngine,
         ]),
@@ -97,6 +103,7 @@ export function notificationSources(
         ['blocker', describeBlockers(database, logger)],
         ['person_document', describeDocuments(database, 'person')],
         ['company_document', describeDocuments(database, 'company')],
+        ['pro_case', describeProCases(database)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],

@@ -87,6 +87,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/staff-documents/pro/pro-case.service.ts',
   // The files of a document: the company of the signed-in person, as its document services.
   'modules/staff-documents/scan-commands.ts',
+  // Who works a PRO case, and the papers reached through one: the company of the signed-in person.
+  'modules/staff-documents/pro/pro-case-assignment.service.ts',
+  'modules/staff-documents/pro/pro-case-papers.service.ts',
+  // Who hears of a case and what they see: the case is read in the scope of the company.
+  'modules/staff-documents/pro/pro-case.notifications.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant
   // rows, never anything from a request.
   'modules/staff-documents/demo-seed.ts',
@@ -348,6 +353,7 @@ const PARTY_BINDING_FILES = [
   'modules/staff-documents/expiry/expiry-warning.ts',
   // A notification reader's papers: the company of the membership the notice was made for.
   'modules/staff-documents/expiry/expiry.notifications.ts',
+  'modules/staff-documents/pro/pro-case.notifications.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',

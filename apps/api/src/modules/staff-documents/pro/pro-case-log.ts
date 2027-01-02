@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -23,8 +24,10 @@ export class ProCaseLog {
     row: ProCaseRow,
     kind: string,
     note?: string,
-  ): Promise<void> {
+  ): Promise<string> {
+    const id = randomUUID();
     await tx.insert(proCaseEvents).values({
+      id,
       tenantId: actor.tenantId,
       ownerOrgId: actor.orgId,
       caseId: row.id,
@@ -36,6 +39,7 @@ export class ProCaseLog {
       createdAt: this.audit.now(),
     });
     await this.seen(tx, actor, row, `pro_case.${kind}`);
+    return id;
   }
 
   async seen(

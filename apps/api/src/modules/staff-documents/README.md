@@ -100,6 +100,21 @@ To find out why nobody was warned: the run's log line (`companies`, `warnings`, 
 `EXPIRY_WARNING_FAILED` with the company, then the company's `expiry_notice` rows. A company with
 no one in those two roles is warned of nothing.
 
+## PRO cases
+
+A company's head-office PRO files renewals by hand; nothing is sent to an authority (design
+section 6). Code in `pro/`.
+
+- The case is the PRO's only permission on a document. It covers the papers the case names while
+  it is live, for the PRO it is assigned to, or any PRO while nobody has it.
+- The PRO reads the files of those papers (each opening counts as a reveal) and uploads the
+  renewed one as a draft with its scan. HR or the timekeeper submits it; only then can the case be
+  completed. Health papers are never shared.
+- HR or the timekeeper hands a case to another PRO or back to the pool, also when the first has
+  left, and cancels it.
+- Notices (`compliance.pro_case_changed.v1`): assigned, blocked, completed, renewal waiting. Nobody
+  is told of their own change, or of a case they cannot see.
+
 ## What "blocking" means
 
 `severity` is about eligibility for work only. A missing document never blocks an upload: it gives

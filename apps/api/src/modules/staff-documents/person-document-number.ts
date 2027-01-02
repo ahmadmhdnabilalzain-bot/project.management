@@ -10,6 +10,13 @@ const VISIBLE_AT_MOST = 4;
 const HIDDEN = '••••';
 
 /** Four dots and the last characters: at most four, and never more than half of the number. */
+/**
+ * The idempotency fingerprint is a stored hash of the body. A document number beside guessable
+ * dates could be found from it, so the hash covers the mask only.
+ */
+export const withMaskedNumber = <T extends { number?: string | null | undefined }>(body: T) =>
+  typeof body.number === 'string' ? { ...body, number: maskDocumentNumber(body.number) } : body;
+
 export function maskDocumentNumber(number: string): string {
   const characters = Array.from(number);
   const visible = Math.min(VISIBLE_AT_MOST, Math.floor(characters.length / 2));

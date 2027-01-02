@@ -1,3 +1,9 @@
+import { Outbox } from '../../platform/events/outbox.js';
+import { ProCaseAssignmentService } from './pro/pro-case-assignment.service.js';
+import { ProCaseNotices } from './pro/pro-case-notices.js';
+import { ProCasePapersService } from './pro/pro-case-papers.service.js';
+import { ProCaseScanController } from './pro/pro-case-scan.controller.js';
+import { ProCaseWorkController } from './pro/pro-case-work.controller.js';
 import { Module } from '@nestjs/common';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -45,6 +51,8 @@ import { StaffRoleService } from './staff-role.service.js';
     PersonDocumentScanController,
     CompanyWatchController,
     ProCaseController,
+    ProCaseWorkController,
+    ProCaseScanController,
   ],
   providers: [
     ComplianceSettingsService,
@@ -60,6 +68,10 @@ import { StaffRoleService } from './staff-role.service.js';
     ProCaseLog,
     ProCaseShareService,
     ProCaseService,
+    ProCaseAssignmentService,
+    ProCasePapersService,
+    ProCaseNotices,
+    { provide: Outbox, useValue: new Outbox() },
     ScanCommands,
     ScanDocuments,
   ],

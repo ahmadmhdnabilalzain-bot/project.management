@@ -64,7 +64,10 @@ export async function caseResponse(
 }
 
 /** The papers a case names, as the PRO may read them: a mask or a reference, never a number. */
-async function itemsOf(tx: TenantTransaction, caseId: string): Promise<ProCaseItemResponse[]> {
+export async function itemsOf(
+  tx: TenantTransaction,
+  caseId: string,
+): Promise<ProCaseItemResponse[]> {
   const ofPeople = await tx
     .select({
       id: proCaseItems.id,
@@ -79,7 +82,8 @@ async function itemsOf(tx: TenantTransaction, caseId: string): Promise<ProCaseIt
     .from(proCaseItems)
     .innerJoin(personDocuments, eq(personDocuments.id, proCaseItems.personDocumentId))
     .innerJoin(documentTypes, eq(documentTypes.id, personDocuments.documentTypeId))
-    .where(eq(proCaseItems.caseId, caseId))
+    // A draft renewal that HR removed is gone from the case as well.
+    .where(and(eq(proCaseItems.caseId, caseId), isNull(personDocuments.deletedAt)))
     .orderBy(asc(proCaseItems.createdAt), asc(proCaseItems.id));
   const ofCompany = await tx
     .select({
@@ -95,7 +99,7 @@ async function itemsOf(tx: TenantTransaction, caseId: string): Promise<ProCaseIt
     .from(proCaseItems)
     .innerJoin(companyDocuments, eq(companyDocuments.id, proCaseItems.companyDocumentId))
     .innerJoin(documentTypes, eq(documentTypes.id, companyDocuments.documentTypeId))
-    .where(eq(proCaseItems.caseId, caseId))
+    .where(and(eq(proCaseItems.caseId, caseId), isNull(companyDocuments.deletedAt)))
     .orderBy(asc(proCaseItems.createdAt), asc(proCaseItems.id));
   return [...ofPeople, ...ofCompany].map((item) => ({
     ...item,

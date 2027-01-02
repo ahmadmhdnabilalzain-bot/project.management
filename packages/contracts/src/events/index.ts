@@ -1,5 +1,6 @@
 import { complianceExpiryAlertDueV1 } from './compliance/expiry-alert-due.v1.js';
 import { compliancePapersUnkeptV1 } from './compliance/papers-unkept.v1.js';
+import { complianceProCaseChangedV1 } from './compliance/pro-case-changed.v1.js';
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
@@ -70,6 +71,7 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { complianceExpiryAlertDueV1 } from './compliance/expiry-alert-due.v1.js';
 export { compliancePapersUnkeptV1 } from './compliance/papers-unkept.v1.js';
+export { complianceProCaseChangedV1 } from './compliance/pro-case-changed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
@@ -94,6 +96,7 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
 export const EVENT_CONTRACTS: readonly EventContract[] = [
   complianceExpiryAlertDueV1,
   compliancePapersUnkeptV1,
+  complianceProCaseChangedV1,
   contractCommercialChangedV1,
   contractCreatedV1,
   contractDateAdjustedV1,

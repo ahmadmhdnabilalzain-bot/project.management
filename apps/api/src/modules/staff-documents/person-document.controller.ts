@@ -41,19 +41,12 @@ import {
   type RevealNumber,
   revealNumberSchema,
 } from '@pm/contracts';
-import { maskDocumentNumber } from './person-document-number.js';
+import { withMaskedNumber } from './person-document-number.js';
 import { PersonDocumentRevealService, RevealLimitError } from './person-document-reveal.js';
 import { PersonDocumentService } from './person-document.service.js';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
 const record = new ZodValidationPipe(recordParamSchema);
-
-/**
- * The idempotency fingerprint is a stored hash of the body. A document number beside guessable
- * dates could be found from it, so the hash covers the mask only.
- */
-const masked = <T extends { number?: string | null | undefined }>(body: T) =>
-  typeof body.number === 'string' ? { ...body, number: maskDocumentNumber(body.number) } : body;
 
 /**
  * HTTP transport for the documents of a person. `worker:view` opens the door; the permission of the
@@ -113,7 +106,7 @@ export class PersonDocumentController {
       actor,
       request,
       reply,
-      { route: routes.create, pathParams, body: masked(body), status: 201 },
+      { route: routes.create, pathParams, body: withMaskedNumber(body), status: 201 },
       (tx) => this.service.authoriseCreate(tx, actor, personId, body.documentTypeId),
       (tx) => this.service.createIn(tx, actor, personId, body),
     );
@@ -253,7 +246,7 @@ export class PersonDocumentController {
       actor,
       request,
       reply,
-      { route: routes.renew, pathParams, body: masked(body), status: 201 },
+      { route: routes.renew, pathParams, body: withMaskedNumber(body), status: 201 },
       (tx) => this.service.authorise(tx, actor, personId, documentId, 'create'),
       (tx) => this.service.renewIn(tx, actor, personId, documentId, body),
     );
