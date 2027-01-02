@@ -32,6 +32,15 @@
     "ownAdminsNote": "This company has its own administrators. They invite further people.",
     "notFound": "There is no such company, or you cannot see it."
   },
+  "memberRoles": {
+    "button": "Roles",
+    "open": "Roles of {{name}}",
+    "title": "Roles of {{name}}",
+    "body": "A role opens its part of the company, on every project.",
+    "give": "Give",
+    "take": "Take away",
+    "done": "Close"
+  },
   "roles": {
     "tenant_admin": "Administrator of the installation",
     "read_only_auditor": "Auditor, read only",
