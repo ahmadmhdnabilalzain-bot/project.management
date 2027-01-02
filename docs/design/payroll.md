@@ -241,7 +241,7 @@ All PRV to the employer unless said.
 | `work_day`, `work_day_correction`, `time_allocation` | section 3                                                                                                                |
 | `leave_record`                                       | section 6                                                                                                                |
 | `pay_deduction`                                      | basis, amount, evidence, months                                                                                          |
-| `pay_run`, `pay_line`                                | section 9; the parts, totals, blockers and warnings of a line are one value sealed under the person's key               |
+| `pay_run`, `pay_line`                                | section 9; the parts, totals, blockers and warnings of a line are one value sealed under the person's key                |
 | `pay_salary_file`                                    | template version, hash, who made it, acknowledgement                                                                     |
 | `pay_slip_issue`                                     | line, who handed over, when                                                                                              |
 | `pay_setting`                                        | company: longest shift, unpaid break, warning days, three-person rule                                                    |
