@@ -195,4 +195,3 @@ element (place and work node); a newer pass supersedes the open one. The dates a
   jurisdiction (production loads no pack), or the inspection type is not in the rule.
 - **Who records the pour:** the company that hosts the visit now, with `authority_inspection:edit`.
 - Audit: `casting_window.opened`, `casting_window.cast_recorded`.
-
