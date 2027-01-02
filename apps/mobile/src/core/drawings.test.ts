@@ -328,6 +328,27 @@ describe('a kept sheet and the phone around it', () => {
     expect(kept.map((one) => one.superseded)).toEqual([true, true]);
   });
 
+  it('locks a copy that has not been checked for 7 days, until it is checked again', async () => {
+    const { drawings, api, clock } = await setUp();
+
+    clock.now += 7 * DAY_MS;
+    expect((await drawings.open(DRAWING))?.base64).not.toBeNull();
+    clock.now += 1;
+    expect(await drawings.open(DRAWING)).toMatchObject({ base64: null, kept: { ref: 'A-101' } });
+
+    await drawings.refresh(api);
+    expect((await drawings.open(DRAWING))?.base64).not.toBeNull();
+  });
+
+  it('locks a copy when the clock stands before its last check', async () => {
+    const { drawings, clock } = await setUp();
+
+    clock.now -= 5 * 60_000;
+    expect((await drawings.open(DRAWING))?.base64).not.toBeNull();
+    clock.now -= 1;
+    expect((await drawings.open(DRAWING))?.base64).toBeNull();
+  });
+
   it('removes a withdrawn drawing although storage refused the one before it', async () => {
     const { drawings, api, server, store, clock } = await setUp();
     const second = randomUUID();

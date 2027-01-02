@@ -6,7 +6,11 @@ import { SignedOutError } from './session';
  * out must not put anything back, so `destroy` refuses new writes, waits for those under way and
  * only then clears.
  */
-export function sealable(inner: Store): { store: Store; destroy: () => Promise<void> } {
+export function sealable(inner: Store): {
+  store: Store;
+  /** Clears all but the keys `keep` names, which is asked once nothing more can be written. */
+  destroy: (keep?: () => Promise<readonly string[]>) => Promise<void>;
+} {
   let sealed = false;
   const underWay = new Set<Promise<void>>();
   const write = (operation: () => Promise<void>): Promise<void> => {
@@ -25,10 +29,17 @@ export function sealable(inner: Store): { store: Store; destroy: () => Promise<v
       keys: (prefix) => inner.keys(prefix),
       clear: () => write(() => inner.clear()),
     },
-    async destroy() {
+    async destroy(keep) {
       sealed = true;
       await Promise.allSettled(underWay);
-      await inner.clear();
+      const kept = new Set(await keep?.());
+      if (kept.size === 0) {
+        await inner.clear();
+        return;
+      }
+      for (const key of await inner.keys('')) {
+        if (!kept.has(key)) await inner.remove(key);
+      }
     },
   };
 }

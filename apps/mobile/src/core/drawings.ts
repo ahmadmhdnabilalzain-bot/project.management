@@ -11,6 +11,11 @@ import { OfflineError, SignedOutError } from './session';
 /** A sheet nobody has opened for this long is removed. */
 const UNOPENED_MS = 30 * DAY_MS;
 
+/** A copy not confirmed as current for this long is kept but not shown. */
+const UNCHECKED_MS = 7 * DAY_MS;
+/** How far the phone's clock may be set back by itself without counting as turned back. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
 /** The server answers, but storage would not hand over this one file. */
 export class StorageRefusedError extends Error {
   constructor(readonly status: number) {
@@ -45,6 +50,12 @@ export interface Sheet {
   readonly base64: string;
 }
 
+/** What is on the phone of one drawing. `base64` is null while the copy is locked. */
+export interface HeldSheet {
+  readonly kept: KeptDrawing;
+  readonly base64: string | null;
+}
+
 export class Drawings {
   /** Changes to what is kept take turns: none works on a label another is rewriting. */
   private readonly turn = serial();
@@ -76,10 +87,12 @@ export class Drawings {
       .sort((a, b) => a.ref.localeCompare(b.ref));
   }
 
-  open(drawingId: string): Promise<Sheet | null> {
+  open(drawingId: string): Promise<HeldSheet | null> {
     return this.turn(async () => {
       const kept = await this.read(drawingId);
       if (kept === null) return null;
+      const unchecked = this.deps.now() - kept.checkedAt;
+      if (unchecked > UNCHECKED_MS || unchecked < -CLOCK_SLACK_MS) return { kept, base64: null };
       const base64 = await this.deps.store.read(sheetKey(kept));
       if (base64 === null) return null;
       await this.write({ ...kept, openedAt: this.deps.now() });

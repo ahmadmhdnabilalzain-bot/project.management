@@ -57,9 +57,15 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
   person on to a true one gets nothing. The provider must send `iss` (Keycloak does by default).
 - The sign-in needs the `offline_access` role. People made in the realm have it by default; an
   installation must not take it from the default roles.
-- The phone must have a screen lock. Reopening after 15 minutes asks for it (biometric or code); a
-  reopening within 15 minutes does not ask. On a phone without one, nothing signed in is shown, and
-  the notice also offers to sign out and remove what is held.
+- The phone must have a screen lock. On a phone without one, nothing signed in is shown, and
+  the notice also offers to sign out and remove what is held. The app asks for it
+  (biometric or code) when it starts and when it returns after 15 minutes away; a return within 15
+  minutes does not ask. The screen underneath stays as it was, so nothing half-written is lost. Where the app
+  cannot tell how long it was away (a crash, a clock turned back, a keystore that refuses), it asks.
+  The lock covers the screen only: unsent work goes on being sent. The app is also covered while
+  it is not in front. No lock is asked right after a sign-in, which always takes the password. **Limits:** the time away is read from the phone's clock, so a
+  person holding the unlocked phone who turns it back gets no prompt; Android may picture the app
+  for its switcher before the cover is drawn.
 - Every API request carries `Authorization: Bearer`. A person with more than one company also names
   one (`X-PM-Company`); the server checks it every time.
 - Signing steps that ask for a second proof (step-up) are not done on the phone: it says to use the web.
@@ -79,6 +85,7 @@ OpenID Connect authorization code with PKCE (S256) in the system browser (RFC 82
 | Lists (Home, My Work, bell, projects, register) | 7 days without a refresh; shown as old without a signal or when the server answers `429` or `5xx` | So the app opens usefully                   |
 | Unsent work and its photos                      | Sent, or discarded by its writer (two presses)                                                    | Nothing is lost                             |
 | Another person's unsent work                    | Until its writer signs in again; unreadable to anybody else                                       | Never removed silently                      |
+| Unsent work that can no longer be read          | Discarded by its writer, if readable, else anybody (two presses)                                  | Nothing is lost                             |
 | Kept drawings                                   | Removed by the person; 30 days unopened; access lost; another person signs in                     | Space, and stale sheets are dangerous       |
 
 Nothing is put in the photo gallery, shared with another app or included in a cloud backup. No amount
@@ -200,10 +207,10 @@ a start without the server after the first sign-in, Arabic, dark and sign-out.
 **Built, covered by tests of the logic only:** a lost right or a withdrawn sheet removes the copy;
 another person on the same phone is shown nothing; sign-out removes everything.
 
-**Not built yet:** the screen lock and its 15 minutes; scanning a QR code; the client's name and
+**Not built yet:** scanning a QR code; the client's name and
 colours; removing what is held when a person is confirmed gone (today it stays encrypted until
 sign-out or another person signs in); restarting the app by itself when the language changes (on a
 phone the new direction shows after a restart); audit entries that name the bearer path.
 
-**Not proven:** anything on a device or emulator: the keystore, SQLCipher, the camera, the photo
+**Not proven:** anything on a device or emulator: the screen lock, the keystore, SQLCipher, the camera, the photo
 re-encoding there, the system browser sign-in, the sheet viewer in its web view, right to left.

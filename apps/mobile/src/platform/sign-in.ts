@@ -26,8 +26,9 @@ export async function askForCode(
     redirectUri: uri,
     scopes: ['openid', 'offline_access'],
     usePKCE: true,
-    // The password is asked every time: a browser that is still signed in must not sign the next
-    // person in as the previous one.
+    // The password is asked every time: a browser that is still signed in must neither sign the
+    // next person in as the previous one nor, since a sign-in opens the app without the phone's
+    // lock, open it for whoever holds the phone.
     prompt: AuthSession.Prompt.Login,
   });
   const result = await request.promptAsync({

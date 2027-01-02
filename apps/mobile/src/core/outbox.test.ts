@@ -190,19 +190,38 @@ describe('unsent work', () => {
     expect(posts()).toHaveLength(1);
   });
 
-  it('shows and sends only the writer’s own, and removes another’s after 14 days', async () => {
-    const { outbox, api, add, posts, clock, store } = await setUp();
-    await add(1, OTHER);
+  it('shows and sends only the writer’s own, and keeps another’s through their sign-out', async () => {
+    const { outbox, api, add, posts } = await setUp();
+    const theirs = await add(1, OTHER);
+    const mine = await add(1);
 
+    await outbox.discard(OTHER, mine);
+    const keep = await outbox.keysToKeep(ME);
+
+    expect(keep).toHaveLength(2);
+    expect(keep[0]).toBe(`outbox:${theirs}`);
+    expect(keep[1]).toMatch(/^photo:/);
+    await outbox.discard(ME, mine);
     await outbox.send(api, ME);
     expect(posts()).toHaveLength(0);
-    expect(await outbox.list(ME)).toEqual([]);
-
-    await outbox.purgeOthers(ME);
     expect(await outbox.list(OTHER)).toHaveLength(1);
-    clock.now += 14 * DAY_MS;
-    await outbox.purgeOthers(ME);
-    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('keeps everything unsent when nobody is signed in', async () => {
+    const { outbox, add } = await setUp();
+    await add();
+    await add(0, OTHER);
+
+    expect(await outbox.keysToKeep(null)).toHaveLength(2);
+  });
+
+  it('does not let what another person left count against the limits', async () => {
+    const { outbox, add } = await setUp();
+    for (let count = 0; count < LIMITS.entries; count += 1) await add(0, OTHER);
+
+    await add();
+
+    expect(await outbox.list(ME)).toHaveLength(1);
   });
 
   it('refuses more than the limits, and writes nothing then', async () => {
@@ -339,12 +358,83 @@ describe('unsent work when something goes wrong half way', () => {
 
     expect(await store.keys('')).toEqual([]);
   });
+});
 
-  it('counts everything kept, whoever wrote it', async () => {
-    const { outbox, add } = await setUp();
-    await add();
-    await add(0, OTHER);
+describe('unsent work that can no longer be read', () => {
+  const broken = async () => {
+    const world = await setUp();
+    const id = await world.add(1);
+    const theirs = await world.add(1, OTHER);
+    const key = `outbox:${id}`;
+    const [photo] = await world.outbox.list(ME).then((own) => own.flatMap((entry) => entry.photos));
+    if (photo === undefined) throw new Error('no photo was kept');
+    // As after an update that wants another shape.
+    await world.store.write(key, JSON.stringify({ id, photos: [{ id: photo.id }] }));
+    return { ...world, id, theirs, key, photoKey: `photo:${photo.id}` };
+  };
 
-    await expect(outbox.waiting()).resolves.toBe(2);
+  it.each([
+    ['the person who wrote it', ME],
+    ['another person', OTHER],
+    ['nobody in particular', null],
+  ])('stays, with its photo, when %s signs out', async (_name, leaving) => {
+    const { outbox, key, photoKey } = await broken();
+
+    const keep = await outbox.keysToKeep(leaving);
+
+    expect(keep).toEqual(expect.arrayContaining([key, photoKey]));
+    expect(new Set(keep).size).toBe(keep.length);
+  });
+
+  it('does not keep the leaving person’s readable work with it', async () => {
+    const { outbox, add, key } = await broken();
+    const readable = await add(1);
+
+    const keep = await outbox.keysToKeep(ME);
+
+    expect(keep).toContain(key);
+    expect(keep).not.toContain(`outbox:${readable}`);
+    // The broken entry's photo and the other person's; not the readable one's.
+    expect(keep.filter((one) => one.startsWith('photo:'))).toHaveLength(2);
+  });
+
+  it('is listed as unreadable, and is never sent', async () => {
+    const { outbox, api, id, posts, store, key } = await broken();
+
+    await outbox.send(api, ME);
+
+    expect(await outbox.unreadable(ME)).toEqual([id]);
+    expect(await outbox.list(ME)).toEqual([]);
+    expect(posts()).toHaveLength(0);
+    expect(await store.read(key)).not.toBeNull();
+  });
+
+  it('goes, with the photo it names, only when it is discarded', async () => {
+    const { outbox, id, store, theirs } = await broken();
+
+    await outbox.discardUnreadable(ME, id);
+
+    expect(await outbox.unreadable(ME)).toEqual([]);
+    expect((await store.keys('outbox:')).sort()).toEqual([`outbox:${theirs}`]);
+    expect(await store.keys('photo:')).toHaveLength(1);
+  });
+
+  it('is another person’s alone to see and discard when its writer can still be read', async () => {
+    const { outbox, id, key, store } = await broken();
+    await store.write(key, JSON.stringify({ id, writer: OTHER }));
+
+    await outbox.discardUnreadable(ME, id);
+
+    expect(await outbox.unreadable(ME)).toEqual([]);
+    expect(await outbox.unreadable(OTHER)).toEqual([id]);
+    expect(await store.read(key)).not.toBeNull();
+  });
+
+  it('cannot be used to discard work that can be read', async () => {
+    const { outbox, theirs } = await broken();
+
+    await outbox.discardUnreadable(ME, theirs);
+
+    expect(await outbox.list(OTHER)).toHaveLength(1);
   });
 });

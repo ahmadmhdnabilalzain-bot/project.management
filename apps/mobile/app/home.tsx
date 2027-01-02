@@ -14,7 +14,7 @@ export default function Home() {
   const signedIn = useSignedIn();
   const { chooseCompany } = useApp();
   const { t, language } = useWords();
-  const { entries } = useUnsent();
+  const { entries, unreadable } = useUnsent();
   const work = useList(`/v1/me/work-items?limit=20&language=${language}`, workItemListSchema);
   if (signedIn === null) return null;
   const { me } = signedIn;
@@ -73,11 +73,15 @@ export default function Home() {
         />
       </Section>
 
-      {entries.length === 0 ? null : (
+      {entries.length + unreadable.length === 0 ? null : (
         <Section title={t('unsent')}>
           <Row
-            title={`${t('waitingToSend')} · ${String(entries.length)}`}
-            mark={entries.some((entry) => entry.refused !== null) ? 'critical' : 'now'}
+            title={`${t('unsent')} · ${String(entries.length + unreadable.length)}`}
+            mark={
+              unreadable.length > 0 || entries.some((entry) => entry.refused !== null)
+                ? 'critical'
+                : 'now'
+            }
             onPress={() => {
               router.push('/unsent');
             }}

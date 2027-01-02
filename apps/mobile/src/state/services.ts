@@ -5,11 +5,13 @@ import { Drawings } from '../core/drawings';
 import type { Installation } from '../core/installation';
 import { namespaced } from '../core/namespaced';
 import { Outbox } from '../core/outbox';
+import { ScreenLock } from '../core/screen-lock';
 import { sealable } from '../core/sealable';
 import type { Fetch, Store } from '../core/ports';
 import { Session } from '../core/session';
 import type { SignOuts } from '../core/sign-outs';
 import { codec, toBase64 } from '../platform/codec';
+import { deviceLock } from '../platform/device-lock';
 import { warn } from '../platform/log';
 import { openStore, secrets } from '../platform/store';
 
@@ -24,8 +26,12 @@ export interface Services {
   readonly api: Api;
   readonly outbox: Outbox;
   readonly drawings: Drawings;
-  /** Empties the store for good, whatever is still on its way (sign-out). */
-  readonly destroy: () => Promise<void>;
+  readonly lock: ScreenLock;
+  /**
+   * Empties the store for good, whatever is still on its way (sign-out). Unsent work that the person
+   * leaving did not write stays.
+   */
+  readonly destroy: (writer: string | null) => Promise<void>;
 }
 
 export async function createServices(
@@ -41,9 +47,10 @@ export async function createServices(
   const site = `site-${digest.slice(0, 16)}`;
   const { store, destroy } = sealable(await openStore(site));
   const now = Date.now;
+  const keystore = namespaced(secrets, site);
   const session = new Session({
     installation,
-    secrets: namespaced(secrets, site),
+    secrets: keystore,
     fetch: appFetch,
     now,
     ended,
@@ -51,13 +58,15 @@ export async function createServices(
       signOuts.add({ issuer: installation.issuer, clientId: installation.clientId, token }),
     report: warn,
   });
+  const outbox = new Outbox({ store, now, fetch: appFetch, codec });
   return {
     installation,
     store,
     session,
     api: new Api({ installation, session, fetch: appFetch }),
-    outbox: new Outbox({ store, now, fetch: appFetch, codec }),
+    outbox,
     drawings: new Drawings({ store, now, fetch: appFetch, base64: toBase64 }),
-    destroy,
+    lock: new ScreenLock({ store: keystore, device: deviceLock, now, report: warn }),
+    destroy: (writer) => destroy(() => outbox.keysToKeep(writer)),
   };
 }
