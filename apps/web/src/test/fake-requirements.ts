@@ -142,6 +142,7 @@ export function fakeRequirements(server: FakeRequirements = {}) {
           return answer(200, saved);
         }
         if (route.operationId === issueRequirementRoute.operationId) {
+          drafts.delete(code);
           return answer(201, revision(2));
         }
         if (route.operationId === importRequirementsRoute.operationId) {

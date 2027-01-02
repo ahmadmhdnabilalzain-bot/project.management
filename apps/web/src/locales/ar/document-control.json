@@ -1167,10 +1167,10 @@
       "any": "أي واحد منها"
     },
     "criterion": {
-      "at_least": "لا يقل عن {{value}} {{unit}}",
-      "at_most": "لا يزيد على {{value}} {{unit}}",
-      "equal": "{{value}} {{unit}}",
-      "between": "من {{min}} إلى {{max}} {{unit}}",
+      "at_least": "لا يقل عن ⁦{{value}} {{unit}}⁩",
+      "at_most": "لا يزيد على ⁦{{value}} {{unit}}⁩",
+      "equal": "⁦{{value}} {{unit}}⁩",
+      "between": "من ⁦{{min}}⁩ إلى ⁦{{max}}⁩ ⁦{{unit}}⁩",
       "one_of": "واحد من: {{list}}",
       "yes": "نعم",
       "no": "لا",

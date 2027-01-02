@@ -3,7 +3,7 @@ import { ErrorState, Select, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import type { FieldErrors } from './model';
 import { useSpecSections } from './queries';
-import { useDisciplineOptions, usePick } from './requirement-text';
+import { ltr, useDisciplineOptions, usePick } from './requirement-text';
 
 export interface HeaderValues {
   readonly nameEn: string;
@@ -82,7 +82,7 @@ export function HeaderFields({
         hint={sections.data?.length === 0 ? t('requirements.field.noSections') : undefined}
         options={offered.map((section) => ({
           value: section.id,
-          label: `${section.sectionNo} ${pick({
+          label: `${ltr(section.sectionNo)} ${pick({
             en: section.titleEn,
             ar: section.titleAr ?? section.titleEn,
           })}`,

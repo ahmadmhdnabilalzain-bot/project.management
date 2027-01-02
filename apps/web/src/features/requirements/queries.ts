@@ -71,6 +71,8 @@ export function useDraft(scope: ProjectScope, projectId: string, systemCode: str
     queryKey: [...requirementsKey(scope, projectId), 'draft', systemCode],
     // The editor keeps what was typed; a new answer in the background would not reach it.
     refetchOnWindowFocus: false,
+    // Nothing is kept once the editor closes: a draft issued or changed since would open stale.
+    gcTime: 0,
     queryFn: async ({ signal }): Promise<RequirementDraft> => {
       const { data, status } = await client.call(readRequirementDraftRoute, {
         signal,

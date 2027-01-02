@@ -66,10 +66,10 @@ describe('the register of specified requirements', () => {
     await userEvent.type(within(dialog).getByLabelText(/^Name in English/), 'Voice alarm');
     await userEvent.type(within(dialog).getByLabelText(/^Name in Arabic/), 'الإنذار الصوتي');
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Discipline/), 'ELE');
-    await within(dialog).findByRole('option', { name: '28 31 00 Fire detection' });
+    await within(dialog).findByRole('option', { name: '\u206628 31 00\u2069 Fire detection' });
     await userEvent.selectOptions(
       within(dialog).getByLabelText(/^Specification section/),
-      '28 31 00 Fire detection',
+      '\u206628 31 00\u2069 Fire detection',
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create draft' }));
 
@@ -203,6 +203,34 @@ describe('the editor of a draft', () => {
     await waitFor(() => {
       expect(sent(issueRequirementRoute)[0]?.body).toEqual({ reason: 'Wrong head' });
     });
+  });
+
+  it('edits the draft started after an issue, not the one that was issued', async () => {
+    const { sent } = await open(`${REGISTER}/drafts/CHW-1`, {
+      drafts: [draft({ systemCode: 'CHW-1' })],
+    });
+    const button = await screen.findByRole('button', { name: 'Issue' });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Issue' });
+    await userEvent.type(within(dialog).getByLabelText(/^Reason/), 'Wrong head');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Issue now' }));
+    const start = await screen.findByRole('button', { name: 'Start a change' });
+    await waitFor(() => {
+      expect(start).toBeEnabled();
+    });
+    await userEvent.click(start);
+
+    await userEvent.type(await screen.findByLabelText(/^Name in English/), ' again');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => {
+      expect(sent(saveRequirementDraftRoute)).toHaveLength(2);
+    });
+    // The new draft is at its first version; the issued one was at its third.
+    expect(sent(saveRequirementDraftRoute)[1]?.ifMatch).toBe(1);
   });
 
   it('is not offered the issue without the permission', async () => {

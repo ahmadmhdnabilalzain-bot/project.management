@@ -1,6 +1,8 @@
 import type { RequirementBody } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import ar from '../../locales/ar/document-control.json';
 import { emptyClause, formOf, saveOf, type DraftForm } from './model';
+import { ltr } from './requirement-text';
 
 const SECTION = '5ec5ec00-0000-4000-8000-000000000001';
 const text = { en: 'Head', ar: 'الضغط' };
@@ -77,5 +79,15 @@ describe('the form of a draft', () => {
       ['body.clauses', 'twice'],
       ['body.makers', 'twice'],
     ]);
+  });
+});
+
+describe('left-to-right runs inside Arabic text', () => {
+  it('keeps a section number and a value with its unit in their written order', () => {
+    expect(ltr('28 31 00')).toBe('\u206628 31 00\u2069');
+    for (const key of ['at_least', 'at_most', 'equal'] as const) {
+      expect(ar.requirements.criterion[key]).toContain('\u2066{{value}} {{unit}}\u2069');
+    }
+    expect(ar.requirements.criterion.between).toContain('\u2066{{unit}}\u2069');
   });
 });
