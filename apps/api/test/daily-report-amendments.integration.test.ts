@@ -209,6 +209,28 @@ describe('amending a locked report', () => {
     expect(response.statusCode, response.body).toBe(404);
   });
 
+  it('is refused by the command itself to a company suspended on the project', async () => {
+    // A real session is stopped before this, by the guard on every write.
+    const status = (value: string) =>
+      w.f.db.postgres.adminPool.query(
+        `update participants set status = $2 where organisation_id = $1`,
+        [w.engineer.orgId, value],
+      );
+    w.as(w.engineer);
+    await status('suspended');
+    try {
+      const response = await amend(report, {
+        sectionId: mine(report).id,
+        reason: 'Too late.',
+        workLines: [{ lineId: line(report).id, description: 'Changed.' }],
+      });
+
+      expect(response.statusCode, response.body).toBe(403);
+    } finally {
+      await status('active');
+    }
+  });
+
   it('is refused to the consultant, who reads it', async () => {
     w.as(w.consultant);
     const response = await amend(report, {
