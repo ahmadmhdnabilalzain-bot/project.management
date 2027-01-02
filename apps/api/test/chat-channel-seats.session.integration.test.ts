@@ -236,9 +236,9 @@ describe('the list of a company that was away for a while', () => {
 describe('the seats of a person, as ending a membership reads them', () => {
   it('come in the order of their projects, whichever was taken first', async () => {
     // One order for the locks of all of them, for everybody who ends a membership.
-    const [first, second] = [PROJECT, OTHER_PROJECT].sort();
-    const person = await people.seat(second!);
-    await people.alsoSeat(person, first!);
+    const [first, second] = [PROJECT, OTHER_PROJECT].sort() as [string, string];
+    const person = await people.seat(second);
+    await people.alsoSeat(person, first);
 
     const seats = await database.withTenant(TENANT, async (tx) => {
       // An index would give this order by itself; read the table as it was written instead.
