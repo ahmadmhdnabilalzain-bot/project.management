@@ -26,7 +26,7 @@ export interface CertificateFacts {
 }
 
 const MS_PER_DAY = 86_400_000;
-const daysBetween = (from: string, to: string) =>
+export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
 
 export function certificateState(

@@ -3,7 +3,13 @@
  * once the file is attached and has passed its check. A certificate is never edited.
  */
 import { randomUUID } from 'node:crypto';
-import { type CreatePlantCertificate, mayCertify, type PlantAssetDetail } from '@pm/contracts';
+import {
+  type CreatePlantCertificate,
+  mayCertify,
+  type PlantAssetDetail,
+  PLANT_LIST_MAX,
+  type PlantCertificateBoard,
+} from '@pm/contracts';
 import { and, eq, lte, ne } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { dubaiDateOf } from '../../platform/calendar/civil-date.js';
@@ -30,6 +36,7 @@ import {
   serialMismatch,
   typeMismatch,
 } from './plant.errors.js';
+import { describeBoardEntry } from './plant.describe.js';
 import type { PlantReader } from './plant.reader.js';
 import * as repository from './plant.repository.js';
 import type { StoredAsset, StoredCertificate } from './plant.repository.js';
@@ -52,6 +59,17 @@ export type CertificateDecision =
 
 export class PlantCertificateService {
   constructor(private readonly deps: PlantCertificateDependencies) {}
+
+  async board(tx: TenantTransaction, caller: PlantCaller): Promise<PlantCertificateBoard> {
+    await this.deps.access.require(tx, caller, 'plant_certificate:view');
+    // One more than the board holds, to say when it is cut.
+    const found = await repository.boardCertificates(tx, PLANT_LIST_MAX + 1);
+    const context = await this.deps.reader.context(tx, caller);
+    return {
+      items: found.slice(0, PLANT_LIST_MAX).map((one) => describeBoardEntry(one, context)),
+      truncated: found.length > PLANT_LIST_MAX,
+    };
+  }
 
   async record(
     tx: TenantTransaction,

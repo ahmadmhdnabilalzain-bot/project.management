@@ -98,6 +98,24 @@ export const plantAssetDetailSchema = plantAssetSchema.extend({
 });
 export type PlantAssetDetail = z.infer<typeof plantAssetDetailSchema>;
 
+/** A certificate that counts or waits, with the machine it is of. Soonest to run out first. */
+export const plantBoardEntrySchema = z.strictObject({
+  assetId: z.uuid(),
+  assetRef: z.string(),
+  category: z.enum(PLANT_CATEGORIES),
+  makeModel: z.string(),
+  certificate: plantCertificateSchema,
+  /** Days from today to its last day; negative once it has run out. */
+  daysLeft: z.int(),
+});
+export type PlantBoardEntry = z.infer<typeof plantBoardEntrySchema>;
+
+export const plantCertificateBoardSchema = z.strictObject({
+  items: z.array(plantBoardEntrySchema),
+  truncated: z.boolean(),
+});
+export type PlantCertificateBoard = z.infer<typeof plantCertificateBoardSchema>;
+
 export const plantAssetListSchema = z.strictObject({
   items: z.array(plantAssetSchema),
   truncated: z.boolean(),

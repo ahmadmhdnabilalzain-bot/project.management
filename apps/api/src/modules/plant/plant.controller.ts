@@ -8,12 +8,14 @@ import {
   type CreatePlantCertificate,
   demobilisePlantAssetRoute,
   getPlantAssetRoute,
+  getPlantCertificateBoardRoute,
   listPlantAssetsRoute,
   movePlantAssetRoute,
   movePlantAssetSchema,
   type MovePlantAsset,
   type PlantAssetDetail,
   type PlantAssetList,
+  type PlantCertificateBoard,
   rejectPlantCertificateRoute,
   rejectPlantCertificateSchema,
   type RejectPlantCertificate,
@@ -59,6 +61,15 @@ export class PlantController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<PlantAssetList> {
     return this.within(request, projectId, (tx, caller) => this.assets.list(tx, caller));
+  }
+
+  @Route(getPlantCertificateBoardRoute)
+  @AuthorisedInService()
+  board(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<PlantCertificateBoard> {
+    return this.within(request, projectId, (tx, caller) => this.certificates.board(tx, caller));
   }
 
   @Route(getPlantAssetRoute)
