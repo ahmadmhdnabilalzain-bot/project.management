@@ -1,10 +1,32 @@
 /** The hourly allowance of runs per person, consumed before anything is spent or written. */
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import { HintRateLimitedError } from '../hints.errors.js';
 import { aiHintRateWindows } from '../hints.schema.js';
 
 export const RUNS_PER_USER_PER_HOUR = 20;
+
+const hourOf = (now: Date): Date => new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
+
+/** Gives back a place that no run was made with. `now` is the time it was taken at. */
+export async function returnRunAllowance(
+  database: Pick<Database, 'withTenant'>,
+  person: { readonly tenantId: string; readonly userId: string },
+  now: Date,
+): Promise<void> {
+  await database.withTenant(person.tenantId, (tx) =>
+    tx
+      .update(aiHintRateWindows)
+      .set({ runs: sql`${aiHintRateWindows.runs} - 1` })
+      .where(
+        and(
+          eq(aiHintRateWindows.tenantId, person.tenantId),
+          eq(aiHintRateWindows.userId, person.userId),
+          eq(aiHintRateWindows.windowStart, hourOf(now)),
+        ),
+      ),
+  );
+}
 
 /** Takes `runs` places of this hour, all of them or none. Counts across projects. */
 export async function takeRunAllowance(
@@ -15,7 +37,7 @@ export async function takeRunAllowance(
 ): Promise<void> {
   if (runs === 0) return;
   if (runs > RUNS_PER_USER_PER_HOUR) throw new HintRateLimitedError();
-  const windowStart = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
+  const windowStart = hourOf(now);
   const taken = await database.withTenant(person.tenantId, (tx) =>
     tx
       .insert(aiHintRateWindows)

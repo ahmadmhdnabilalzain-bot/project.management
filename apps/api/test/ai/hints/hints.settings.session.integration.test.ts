@@ -181,6 +181,21 @@ describe('the hint switches, through a real session', () => {
     expect(response.json()).toMatchObject({ code: 'AI_GOVERNMENT_APPROVAL_REQUIRED' });
   });
 
+  it('are not turned on for a project of a government client either', async () => {
+    const url = projectUrl(PROJECT);
+
+    const response = await put(
+      'administrator',
+      url,
+      1,
+      { enabled: true, guestTermsConfirmed: true },
+      government,
+    );
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'AI_GOVERNMENT_APPROVAL_REQUIRED' });
+  });
+
   it('are turned on with a budget and the statement, and leave the assistant alone', async () => {
     const response = await put('administrator', TENANT_URL, 1, {
       ...ENABLE,
