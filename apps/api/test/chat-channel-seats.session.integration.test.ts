@@ -97,6 +97,17 @@ describe('a person who moved to another company', () => {
     expect((await namesIn(channel)).filter((name) => name === 'Mover')).toHaveLength(1);
     expect(await rowsOf(channel, mover)).toEqual([false, true]);
     await say(mover, channel, 'from the second company');
+    // Writing and reading move the mark of the seat in use only. The one that ended read nothing.
+    const marked = await call(mover, 'PUT', `/conversations/${channel}/read`, {
+      lastReadSeq: 4,
+    });
+    expect(marked.statusCode, marked.body).toBe(200);
+    const marks = await run<{ seq: number }>(
+      `select last_read_seq::int as seq from chat_member
+        where conversation_id = $1 and user_id = $2 order by joined_at`,
+      [channel, mover.person.userId],
+    );
+    expect(marks.rows.map((row) => row.seq)).toEqual([0, 4]);
     const dropped = await call(
       resident,
       'DELETE',
