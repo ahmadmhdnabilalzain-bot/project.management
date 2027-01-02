@@ -1,3 +1,5 @@
+import { AssistantTools } from '../../platform/assistant-tools/registry.js';
+import { blockerListTool } from './blocker.assistant-tool.js';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
@@ -144,9 +146,12 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(BlockerVisibility) private readonly visibility: BlockerVisibility,
     @Inject(BlockerService) private readonly blockers: BlockerService,
     @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
+    @Inject(AssistantTools) private readonly tools: AssistantTools,
+    @Inject(BlockerService) private readonly blockers: BlockerService,
   ) {}
 
   onModuleInit(): void {
+    this.tools.register(blockerListTool(this.blockers, this.database));
     this.attachable.register(blockerAttachments(this.database, this.repository));
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     this.search.register(blockerSearchSource(this.repository));
