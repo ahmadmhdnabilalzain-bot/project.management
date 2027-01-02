@@ -49,6 +49,13 @@ class DraftTests(unittest.TestCase):
         )
         self.assertIn("github.sha", self.flow["concurrency"]["group"])
 
+    def test_a_late_event_of_a_draft_push_cannot_cancel_the_run_of_the_ready_pull_request(self) -> None:
+        # A push and "ready for review" right after it arrive in either order, and the push still
+        # says "draft". In one group it then cancelled the only full run (seen on #683).
+        self.assertIn(
+            "${{ github.event.pull_request.draft && '-draft' || '' }}", self.flow["concurrency"]["group"]
+        )
+
     def test_no_job_skipped_on_a_draft_bears_the_name_of_a_required_check(self) -> None:
         for job in REQUIRED:
             with self.subTest(job):
