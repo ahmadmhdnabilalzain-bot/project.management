@@ -14,7 +14,29 @@ export type RenderRequest = RenderLimits & {
   readonly pageNo: number;
   /** Where the picture is written (PNG). */
   readonly target: string;
+  /** Ask whether anything is drawn in this box instead; no picture is then written. */
+  readonly inkIn?: SheetBox;
 };
+
+/**
+ * A box on a page as the reader sees it: its top left corner as fractions of the page, its size in
+ * points, so that it prints the same on every sheet.
+ */
+export interface SheetBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type InkAnswer =
+  /** The page does not exist, or the box leaves it. */
+  | { readonly found: 'outside' }
+  | {
+      readonly found: 'clear' | 'marked';
+      /** The page as the reader sees it, in points. */
+      readonly page: { readonly width: number; readonly height: number };
+    };
 
 export type RecogniseErrorCode =
   | 'UNREADABLE'
@@ -27,4 +49,5 @@ export type RecogniseErrorCode =
 
 /** A code only: a library's message can quote the file it was reading. */
 export type RenderResponse =
-  { readonly ok: true } | { readonly ok: false; readonly code: RecogniseErrorCode };
+  | { readonly ok: true; readonly ink?: InkAnswer }
+  | { readonly ok: false; readonly code: RecogniseErrorCode };

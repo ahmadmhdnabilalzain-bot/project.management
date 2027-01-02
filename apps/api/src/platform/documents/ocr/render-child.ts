@@ -1,7 +1,7 @@
 /** Entry of the renderer process: one page, one answer, then it ends. */
 import { armWatchdog } from '../overlay/watchdog.js';
 import type { RecogniseErrorCode, RenderRequest, RenderResponse } from './protocol.js';
-import { renderPage } from './render-page.js';
+import { inkIn, renderPage } from './render-page.js';
 
 /** What the PDF library's refusals mean for us. Anything else is `FAILED`. */
 const REFUSALS: Readonly<Record<string, RecogniseErrorCode>> = {
@@ -12,6 +12,9 @@ const REFUSALS: Readonly<Record<string, RecogniseErrorCode>> = {
 
 async function answer(request: RenderRequest): Promise<RenderResponse> {
   try {
+    if (request.inkIn !== undefined) {
+      return { ok: true, ink: await inkIn(request, request.inkIn) };
+    }
     await renderPage(request);
     return { ok: true };
   } catch (error) {

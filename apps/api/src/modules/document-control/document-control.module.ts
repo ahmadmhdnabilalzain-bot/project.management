@@ -67,6 +67,10 @@ import {
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { DrawingPrintService } from './register/drawing-print.service.js';
 import { PRINT_COMPOSITOR } from './register/print-compositor.js';
+import { createInkProbe, type InkProbe } from '../../platform/documents/ocr/index.js';
+import { DrawingStampController } from './stamps/drawing-stamps.controller.js';
+import { DrawingStampService } from './stamps/drawing-stamps.service.js';
+import { INK_PROBE } from './stamps/ink-probe.token.js';
 import { printFonts } from './register/print-fonts.js';
 import { printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
@@ -150,6 +154,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     CloseoutController,
     DrawingController,
     DrawingNotesController,
+    DrawingStampController,
     LocationController,
     MarkupController,
     PinController,
@@ -255,6 +260,18 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         createOverlayCompositor({
           limits: { timeoutMs: 30_000, maxMemoryBytes: 384 * 1024 * 1024 },
         }),
+    },
+    { provide: INK_PROBE, useFactory: () => createInkProbe() },
+    {
+      provide: DrawingStampService,
+      inject: [Database, ObjectStorage, INK_PROBE, AuditWriter, Outbox],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        inkProbe: InkProbe,
+        audit: AuditWriter,
+        outbox: Outbox,
+      ) => new DrawingStampService({ database, storage, inkProbe, audit, outbox }),
     },
     {
       provide: DrawingPrintService,

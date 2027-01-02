@@ -268,6 +268,7 @@ export {
   drawingNoteDrafts,
   drawingNotes,
 } from '../../../modules/document-control/notes/drawing-notes.schema.js';
+export { drawingStamps } from '../../../modules/document-control/stamps/drawing-stamps.schema.js';
 export { ncrCostDeciders, ncrCosts } from '../../../modules/quality/ncr/persistence/schema.js';
 export {
   contractApprovalPolicy,

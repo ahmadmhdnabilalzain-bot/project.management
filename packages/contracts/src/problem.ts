@@ -327,6 +327,10 @@ export const PROBLEM_CODES = {
   stampStateInvalid: 'STAMP_STATE_INVALID',
   /** 422: a stamp is put into use only when somebody may apply it. */
   stampNeedsSignatory: 'STAMP_NEEDS_SIGNATORY',
+  /** 422: something is drawn where the stamp would stand, another stamp is there, or it leaves the sheet. */
+  stampPlaceTaken: 'STAMP_PLACE_TAKEN',
+  /** 409: this stamp already stands on this page of this revision. */
+  stampAlreadyPlaced: 'STAMP_ALREADY_PLACED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
