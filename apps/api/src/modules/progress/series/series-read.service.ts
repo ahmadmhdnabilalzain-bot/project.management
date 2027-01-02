@@ -80,6 +80,7 @@ export class SeriesReadService {
     tree: WbsTree,
     scopeIds: readonly string[],
     dataDate: string,
+    decidedBy: string,
   ): Promise<SealedCurves> {
     const certifiedAfterDataDate: string[] = [];
     const curves = await this.rolled(tx, projectId, tree, scopeIds, dataDate, async (ids) => {
@@ -87,7 +88,7 @@ export class SeriesReadService {
       const computedAt = this.deps.clock.now();
       return new Map(
         [...ledgers].map(([id, ledger]) => {
-          const { certifiedLater, ...changes } = sealedChangesOf(ledger, dataDate);
+          const { certifiedLater, ...changes } = sealedChangesOf(ledger, dataDate, decidedBy);
           if (certifiedLater) certifiedAfterDataDate.push(id);
           return [id, { ...changes, computedAt }];
         }),
