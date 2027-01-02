@@ -73,6 +73,16 @@ export function PackageIcon({ className = small }: IconProps) {
 }
 
 /** A drawing sheet with its title block. */
+export function TruckIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" />
+      <circle cx="7" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </Svg>
+  );
+}
+
 export function SheetIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

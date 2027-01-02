@@ -31,7 +31,8 @@
     "rfis": "Requests for information",
     "orgChart": "Organisation",
     "setUp": "Set-up",
-    "materialInspections": "Material inspections"
+    "materialInspections": "Material inspections",
+    "deliveries": "Deliveries"
   },
   "projects": {
     "none": "No project selected",
@@ -67,7 +68,8 @@
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "orgChart": "Companies, seats and who holds them.",
-    "materialInspections": "Delivered material and its inspection results."
+    "materialInspections": "Delivered material and its inspection results.",
+    "deliveries": "What is expected on site and what arrived."
   },
   "partyType": {
     "developer": "Developer",

@@ -457,6 +457,44 @@ describe('a delivery', () => {
     expect(code(await send(rival, 'POST', '/deliveries', theirs))).toBe('REFERENCE_INVALID');
   });
 
+  it('keeps a link on a change that its editor cannot pick again', async () => {
+    const made = await record();
+    const other = await record();
+    // A link made earlier, to a submittal that is no longer offered or not this editor's to view.
+    const hidden = randomUUID();
+    await run('update delivery_lines set material_submittal_id = $2 where delivery_id = $1', [
+      made.id,
+      hidden,
+    ]);
+    const line = { description: 'Rebar 16 mm', uom: 'kg', expectedQty: 900 };
+    const put = (extra: object, version: number) =>
+      send(
+        storekeeper,
+        'PUT',
+        `/deliveries/${made.id}`,
+        note({ lines: [{ ...line, ...extra }] }),
+        version,
+      );
+
+    const theirs = await put({ keepMaterialOf: other.lines[0]?.id }, made.rowVersion);
+    expect(code(theirs)).toBe('REFERENCE_INVALID');
+    const both = await put(
+      { keepMaterialOf: made.lines[0]?.id, materialSubmittalId: hidden },
+      made.rowVersion,
+    );
+    expect(both.statusCode).toBe(400);
+
+    const kept = await put({ keepMaterialOf: made.lines[0]?.id }, made.rowVersion);
+    expect(kept.statusCode, kept.body).toBe(200);
+    const after = await read(storekeeper, made.id);
+    expect(after.lines[0]).toMatchObject({ expectedQty: 900, material: { submittal: null } });
+    expect(after.unlinkedCount).toBe(0);
+
+    const dropped = await put({}, after.rowVersion);
+    expect(dropped.statusCode, dropped.body).toBe(200);
+    expect((await read(storekeeper, made.id)).unlinkedCount).toBe(1);
+  });
+
   it('gives its files to those who read it, and to no other contractor', async () => {
     const made = await record();
     await attachNote(made);

@@ -1,11 +1,13 @@
 /** The shapes a screen reads and the rows a request becomes. No rule of who may do what. */
 import {
   type Delivery,
+  type DeliveryLineChange,
   type DeliveryLineInput,
   type DeliverySummary,
   OVER_DELIVERY_TOLERANCE,
   type PutDeliveryRequest,
 } from '@pm/contracts';
+import { deliveryReferenceInvalid } from './delivery.errors.js';
 import type { DeliveryCaller } from './delivery.access.js';
 import type { DeliveryLineRow, DeliveryRow } from './delivery.repository.js';
 
@@ -37,6 +39,20 @@ export const headerOf = (input: PutDeliveryRequest) => ({
   poRef: input.poRef ?? null,
   expectedOn: input.expectedOn,
 });
+
+/** The lines of a change, each kept link taken from the line of this delivery that carries it. */
+export function keptLinks(
+  lines: readonly DeliveryLineChange[],
+  stored: readonly DeliveryLineRow[],
+): DeliveryLineInput[] {
+  const linkOf = new Map(stored.map((line) => [line.id, line.materialSubmittalId]));
+  return lines.map(({ keepMaterialOf, ...line }) => {
+    if (keepMaterialOf === undefined) return line;
+    const link = linkOf.get(keepMaterialOf);
+    if (link === undefined) throw deliveryReferenceInvalid('keepMaterialOf');
+    return link === null ? line : { ...line, materialSubmittalId: link };
+  });
+}
 
 export const linesOf = (
   { principal, projectId }: DeliveryCaller,
