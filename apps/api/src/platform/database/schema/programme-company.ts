@@ -42,6 +42,23 @@ export const companyRowsPolicy = (company: AnyPgColumn) =>
     withCheck: admitted(company),
   });
 
+/**
+ * A row names the company that wrote it down, truthfully, and a company does not remove what another
+ * recorded for it. The programme's owner removes any row of its own.
+ */
+export const recorderPolicies = (company: AnyPgColumn, recorder: AnyPgColumn) => [
+  pgPolicy('programme_recorder_insert', {
+    ...restrictive,
+    for: 'insert',
+    withCheck: sql`${recorder} = ${currentPartyOrgId}`,
+  }),
+  pgPolicy('programme_recorder_delete', {
+    ...restrictive,
+    for: 'delete',
+    using: sql`case when ${recorder} = ${currentPartyOrgId} then true when ${company} <> ${currentPartyOrgId} then true else ${isOwner} end`,
+  }),
+];
+
 /** Rows a company may read of the programme another one writes. */
 export const companyReadPolicy = (company: AnyPgColumn) =>
   pgPolicy('programme_company', { ...restrictive, for: 'select', using: admitted(company) });

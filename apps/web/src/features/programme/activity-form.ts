@@ -52,6 +52,7 @@ export type Values = Record<
   | 'remainingDays'
   | 'wbsNodeId'
   | 'calendarId'
+  | 'responsibleOrgId'
   | 'constraintType'
   | 'constraint2Type'
   | DateField,
@@ -76,6 +77,7 @@ export const valuesOf = (
   remainingDays: activity?.remainingDays?.toString() ?? '',
   wbsNodeId: activity?.wbsNodeId ?? defaults.wbsNodeId,
   calendarId: activity?.calendarId ?? defaults.calendarId,
+  responsibleOrgId: activity?.responsibleOrgId ?? '',
   constraintType: activity?.constraintType ?? '',
   constraintDate: activity?.constraintDate ?? '',
   constraint2Type: activity?.constraint2Type ?? '',
@@ -128,11 +130,7 @@ export const badLagsOf = (predecessors: readonly Predecessor[]): ReadonlySet<num
 
 const orNull = (text: string) => (text.trim() === '' ? null : text.trim());
 
-function activityOf(
-  values: Values,
-  id: string,
-  responsibleOrgId: string | null,
-): ProgrammeActivityInput {
+function activityOf(values: Values, id: string): ProgrammeActivityInput {
   return {
     id,
     wbsNodeId: values.wbsNodeId,
@@ -146,7 +144,7 @@ function activityOf(
     actualStart: orNull(values.actualStart),
     actualFinish: orNull(values.actualFinish),
     remainingDays: values.remainingDays === '' ? null : Number(values.remainingDays),
-    responsibleOrgId,
+    responsibleOrgId: orNull(values.responsibleOrgId),
   };
 }
 
@@ -156,7 +154,6 @@ const keyOf = (link: Pick<ProgrammeLink, 'predecessorId' | 'type'>) =>
 /** The activity as the form has it, and the links to add, change and remove. */
 export function changeOf(
   programme: Programme,
-  activity: ProgrammeActivity | undefined,
   id: string,
   values: Values,
   predecessors: readonly Predecessor[],
@@ -174,7 +171,7 @@ export function changeOf(
     .filter((link) => link.successorId === id && !kept.has(keyOf(link)))
     .map(({ predecessorId, successorId, type }) => ({ predecessorId, successorId, type }));
   return {
-    upsertActivities: [activityOf(values, id, activity?.responsibleOrgId ?? null)],
+    upsertActivities: [activityOf(values, id)],
     ...(wanted.length === 0 ? {} : { upsertLinks: wanted }),
     ...(removed.length === 0 ? {} : { removeLinks: removed }),
   };

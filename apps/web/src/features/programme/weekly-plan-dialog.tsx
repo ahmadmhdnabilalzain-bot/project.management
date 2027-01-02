@@ -137,7 +137,8 @@ function Item({
   const { id, isDone } = commitment;
   const about = { activity: commitment.code, company: name(commitment.company) };
   const mayAnswer = mayEdit && plan.isOpenForResults;
-  const mayRemove = mayEdit && plan.isOpenForCommitments && isDone === null;
+  const mayRemove =
+    mayEdit && plan.isOpenForCommitments && isDone === null && commitment.isRemovable;
   const failed = record.error ?? remove.error;
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();

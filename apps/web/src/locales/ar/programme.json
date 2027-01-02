@@ -12,7 +12,8 @@
   },
   "empty": {
     "title": "لا توجد أنشطة بعد",
-    "body": "أضف نشاطاً، أو استورد ملف بريمافيرا أو مايكروسوفت بروجكت."
+    "body": "أضف نشاطاً، أو استورد ملف بريمافيرا أو مايكروسوفت بروجكت.",
+    "bodyReader": "لا يوجد ما يُعرض بعد."
   },
   "summary": {
     "finish": "ينتهي في {{date}}.",
@@ -50,7 +51,8 @@
     "constraintType": "قيد التاريخ",
     "constraintDate": "تاريخ القيد",
     "constraint2Type": "قيد التاريخ الثاني",
-    "constraint2Date": "تاريخ القيد الثاني"
+    "constraint2Date": "تاريخ القيد الثاني",
+    "responsible": "الشركة المسؤولة"
   },
   "kind": {
     "task": "مهمة",
@@ -78,7 +80,11 @@
     "removeLink": "إزالة النشاط السابق {{number}}",
     "addPredecessor": "إضافة نشاط سابق",
     "find": "بحث: {{label}}",
-    "found": "يظهر {{shown}} من {{count}}"
+    "found": "يظهر {{shown}} من {{count}}",
+    "noCompany": "غير محددة",
+    "otherCompany": "شركة لم تعد في القائمة",
+    "companiesUnavailable": "تعذّر عرض الشركات. تبقى الشركة المحددة كما هي.",
+    "companyLoading": "جارٍ تحميل الشركة"
   },
   "invalid": {
     "required": "هذا الحقل مطلوب.",

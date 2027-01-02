@@ -317,11 +317,16 @@ describe('row security of the programme, written past the application', () => {
     expect(await attempt(null, owner(other))).toBe(REFUSED);
   });
 
-  it('keeps_the_owner_and_the_client_able_to_write_the_programme', async () => {
-    expect(await attempt(orgOf('main'), `update programme set row_version = row_version`)).toBe(1);
-    expect(
-      await attempt(orgOf('developer'), `update programme set row_version = row_version`),
-    ).toBe(1);
+  it('lets_the_owner_write_the_programme_and_no_party_that_only_reads_it', async () => {
+    const touch = `update programme set row_version = row_version`;
+
+    expect(await attempt(orgOf('main'), touch)).toBe(1);
+    for (const party of ['developer', 'consultant'] as const) {
+      expect(await attempt(orgOf(party), touch)).toBe(REFUSED);
+      expect(await attempt(orgOf(party), `update programme set project_start = '2027-02-01'`)).toBe(
+        REFUSED,
+      );
+    }
   });
 
   it('lets_a_main_contractor_take_over_only_once_the_owner_is_none', async () => {
@@ -433,6 +438,77 @@ describe('row security of the programme, written past the application', () => {
     } finally {
       await party(back);
     }
+  });
+});
+
+describe('a commitment the owner recorded for another contractor', () => {
+  let recorded: Commitment;
+  beforeAll(async () => {
+    const made = await commit('main', MINE_AFTER, 'secondMain');
+    expect(made.statusCode, made.body).toBe(201);
+    recorded = made.json<Commitment>();
+  });
+
+  const answer = async (id: string) =>
+    send(await signedIn('secondMain'), `${BASE}/commitments/${id}/result`, { isDone: true });
+  const remove = async (party: Party, id: string) =>
+    (await signedIn(party)).csrf('DELETE', `${BASE}/commitments/${id}`);
+  const removable = async () => {
+    const plan = await second<WeeklyPlan>('/weekly-plan');
+    return Object.fromEntries(plan.commitments.map((c) => [c.code, c.isRemovable]));
+  };
+
+  it('is_marked_as_not_for_it_to_remove_unlike_its_own', async () => {
+    expect(await removable()).toEqual({ B10: true, B20: false });
+  });
+
+  it('is_not_removed_by_it_through_the_application_or_past_it', async () => {
+    const response = await remove('secondMain', recorded.id);
+
+    expect(response.statusCode, response.body).toBe(403);
+    const past = `delete from programme_commitment where id = '${recorded.id}'`;
+    expect(await attempt(orgOf('secondMain'), past)).toBe(0);
+    expect(await attempt(orgOf('main'), past)).toBe(1);
+  });
+
+  it('cannot_be_recorded_in_the_name_of_the_owner_past_the_application', async () => {
+    const forged = `insert into programme_commitment
+      (tenant_id, project_id, id, week_start, activity_id, code, name_en, company_org_id,
+       created_by, recorded_by_org_id)
+      select tenant_id, project_id, gen_random_uuid(), week_start + 7, activity_id, code,
+        name_en, company_org_id, created_by, '${orgOf('main')}'
+      from programme_commitment where id = '${recorded.id}'`;
+
+    expect(await attempt(orgOf('secondMain'), forged)).toBe(REFUSED);
+  });
+
+  it('is_answered_by_it', async () => {
+    const response = await answer(recorded.id);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<Commitment>()).toMatchObject({ isDone: true, isRemovable: false });
+  });
+
+  it('takes_no_commitment_answer_or_removal_from_it_while_suspended', async () => {
+    const own = (await second<WeeklyPlan>('/weekly-plan')).commitments.find((c) => c.isRemovable);
+    const set = (status: string) =>
+      run(`update participants set status = $2 where id = $1`, [
+        people.secondMain.participantId,
+        status,
+      ]);
+    await set('suspended');
+    try {
+      const refused = [
+        await commit('secondMain', MINE_AFTER, 'secondMain'),
+        await answer(own?.id ?? ''),
+        await remove('secondMain', own?.id ?? ''),
+      ];
+
+      expect(refused.map((r) => r.statusCode)).toEqual([403, 403, 403]);
+    } finally {
+      await set('active');
+    }
+    expect(await removable()).toEqual({ B10: true, B20: false });
   });
 });
 

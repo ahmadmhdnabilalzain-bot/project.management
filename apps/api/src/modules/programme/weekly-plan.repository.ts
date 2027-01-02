@@ -29,6 +29,11 @@ export type NewCommitment = Omit<
   'isDone' | 'reason' | 'markedBy' | 'markedAt' | 'createdAt' | 'earlierAnswers'
 >;
 
+/** A commitment as stored: what the caller may do with it is the service's to say. */
+export type StoredCommitment = Omit<Commitment, 'isRemovable'> & {
+  readonly recordedByOrgId: string;
+};
+
 const company = {
   orgId: organisations.id,
   nameEn: organisations.legalNameEn,
@@ -37,7 +42,7 @@ const company = {
 
 export class WeeklyPlanRepository {
   /** The commitments that match, by activity code and company. */
-  private async read(tx: TenantTransaction, where: SQL | undefined): Promise<Commitment[]> {
+  private async read(tx: TenantTransaction, where: SQL | undefined): Promise<StoredCommitment[]> {
     const rows = await tx
       .select({
         id: programmeCommitment.id,
@@ -49,6 +54,7 @@ export class WeeklyPlanRepository {
         note: programmeCommitment.note,
         isDone: programmeCommitment.isDone,
         reason: programmeCommitment.reason,
+        recordedByOrgId: programmeCommitment.recordedByOrgId,
       })
       .from(programmeCommitment)
       .innerJoin(organisations, eq(organisations.id, programmeCommitment.companyOrgId))
@@ -57,7 +63,7 @@ export class WeeklyPlanRepository {
     return rows;
   }
 
-  ofWeek(tx: TenantTransaction, projectId: string, weekStart: string): Promise<Commitment[]> {
+  ofWeek(tx: TenantTransaction, projectId: string, weekStart: string): Promise<StoredCommitment[]> {
     return this.read(
       tx,
       and(
@@ -71,7 +77,7 @@ export class WeeklyPlanRepository {
     tx: TenantTransaction,
     projectId: string,
     id: string,
-  ): Promise<(Commitment & { readonly weekStart: string }) | null> {
+  ): Promise<(StoredCommitment & { readonly weekStart: string }) | null> {
     const [row] = await tx
       .select({ weekStart: programmeCommitment.weekStart })
       .from(programmeCommitment)

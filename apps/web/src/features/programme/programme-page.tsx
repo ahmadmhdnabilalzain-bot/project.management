@@ -188,7 +188,13 @@ function Activities({
   const format = useFormatters();
   const { activities, projectFinish } = programme;
   if (activities.length === 0) {
-    return <EmptyState headingLevel={2} title={t('empty.title')} description={t('empty.body')} />;
+    return (
+      <EmptyState
+        headingLevel={2}
+        title={t('empty.title')}
+        description={t(onOpen === undefined ? 'empty.bodyReader' : 'empty.body')}
+      />
+    );
   }
   const critical = activities.filter((activity) => activity.critical).length;
   return (
