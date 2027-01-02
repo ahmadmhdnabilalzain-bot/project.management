@@ -8,12 +8,17 @@ import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import { dsrAmendmentSchema } from './report-amendments.js';
 import {
+  DSR_EQUIPMENT_STATUSES,
   DSR_MANPOWER_SOURCES,
   DSR_SECTION_STATUSES,
   DSR_SITE_STATUSES,
   DSR_STATUSES,
   DSR_WEATHER_BASES,
+  HOURS_OVER_DAY,
+  isWithinDay,
+  MAX_DSR_EQUIPMENT_QUANTITY,
   MAX_DSR_TEXT_LENGTH,
+  PLANT_CATEGORIES,
 } from './report-values.js';
 
 const words = moneyFreeText(z.string().trim().min(1).max(MAX_DSR_TEXT_LENGTH));
@@ -52,6 +57,18 @@ export const dsrWorkLineSchema = z.object({
   rowVersion: z.number().int(),
 });
 
+export const dsrEquipmentLineSchema = z.object({
+  id: z.uuid(),
+  clientId: z.uuid().nullable(),
+  plantCategory: z.enum(PLANT_CATEGORIES),
+  quantity: z.number().int(),
+  status: z.enum(DSR_EQUIPMENT_STATUSES),
+  hoursWorking: z.number(),
+  hoursIdle: z.number(),
+  hoursBreakdown: z.number(),
+  rowVersion: z.number().int(),
+});
+
 export const dsrEvidenceSchema = z.object({
   id: z.uuid(),
   attachmentId: z.uuid(),
@@ -75,6 +92,7 @@ export const dsrSectionSchema = z.object({
   submittedAt: stamp.nullable(),
   rowVersion: z.number().int(),
   workLines: z.array(dsrWorkLineSchema),
+  equipmentLines: z.array(dsrEquipmentLineSchema),
   evidence: z.array(dsrEvidenceSchema),
 });
 
@@ -143,7 +161,7 @@ export const ensureDsrRequestSchema = z.strictObject({
 });
 
 /** Most of each that one report takes, over all its sections. */
-export const DSR_LIMITS = { workLines: 1_000, files: 500 } as const;
+export const DSR_LIMITS = { workLines: 1_000, equipmentLines: 200, files: 500 } as const;
 
 /** Most reports one page holds. */
 export const DSR_LIST_PAGE = 200;
@@ -239,6 +257,36 @@ export const addDsrWorkLineRequestSchema = z
 
 export const updateDsrWorkLineRequestSchema = z.strictObject(workLineFields).superRefine(isNoPrice);
 
+/** Hours of all the machines of the line together, to one decimal. */
+const hours = z.number().min(0).max(24_000).multipleOf(0.1).default(0);
+
+const equipmentLineFields = {
+  plantCategory: z.enum(PLANT_CATEGORIES),
+  quantity: z.number().int().min(1).max(MAX_DSR_EQUIPMENT_QUANTITY),
+  status: z.enum(DSR_EQUIPMENT_STATUSES),
+  hoursWorking: hours,
+  hoursIdle: hours,
+  hoursBreakdown: hours,
+};
+
+/** A machine has no more than the 24 hours of the day. */
+const hasRealHours = (
+  line: { quantity: number; hoursWorking: number; hoursIdle: number; hoursBreakdown: number },
+  context: z.RefinementCtx,
+): void => {
+  if (!isWithinDay(line)) {
+    context.addIssue({ code: 'custom', path: ['quantity'], message: HOURS_OVER_DAY });
+  }
+};
+
+export const addDsrEquipmentLineRequestSchema = z
+  .strictObject({ clientId: z.uuid().optional(), ...equipmentLineFields })
+  .superRefine(hasRealHours);
+
+export const updateDsrEquipmentLineRequestSchema = z
+  .strictObject(equipmentLineFields)
+  .superRefine(hasRealHours);
+
 export const addDsrEvidenceRequestSchema = z.strictObject({
   attachmentId: z.uuid(),
   workLineId: z.uuid().nullish(),
@@ -257,6 +305,8 @@ export type OpenDsrSectionRequest = z.infer<typeof openDsrSectionRequestSchema>;
 export type UpdateDsrSectionRequest = z.infer<typeof updateDsrSectionRequestSchema>;
 export type AddDsrWorkLineRequest = z.infer<typeof addDsrWorkLineRequestSchema>;
 export type UpdateDsrWorkLineRequest = z.infer<typeof updateDsrWorkLineRequestSchema>;
+export type AddDsrEquipmentLineRequest = z.infer<typeof addDsrEquipmentLineRequestSchema>;
+export type UpdateDsrEquipmentLineRequest = z.infer<typeof updateDsrEquipmentLineRequestSchema>;
 export type AddDsrEvidenceRequest = z.infer<typeof addDsrEvidenceRequestSchema>;
 
 const REPORTS = '/v1/projects/{projectId}/daily-reports';
@@ -400,6 +450,33 @@ export const removeDsrWorkLineRoute = defineRoute({
   responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
+export const addDsrEquipmentLineRoute = defineRoute({
+  operationId: 'addDailyReportEquipmentLine',
+  method: 'post',
+  path: `${SECTIONS}/equipment-lines`,
+  summary: "Add a line of equipment to one's own open section; the same clientId adds it once",
+  tags,
+  responses: { 200: report('The line was there.'), 201: report('The line is added.') },
+});
+
+export const updateDsrEquipmentLineRoute = defineRoute({
+  operationId: 'updateDailyReportEquipmentLine',
+  method: 'put',
+  path: `${SECTIONS}/equipment-lines/{lineId}`,
+  summary: 'Rewrite a line of equipment (If-Match of the line)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const removeDsrEquipmentLineRoute = defineRoute({
+  operationId: 'removeDailyReportEquipmentLine',
+  method: 'delete',
+  path: `${SECTIONS}/equipment-lines/{lineId}`,
+  summary: 'Remove a line of equipment from an open section (If-Match of the line)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
 export const addDsrEvidenceRoute = defineRoute({
   operationId: 'addDailyReportEvidence',
   method: 'post',
@@ -433,6 +510,9 @@ export const DSR_ROUTES = [
   addDsrWorkLineRoute,
   updateDsrWorkLineRoute,
   removeDsrWorkLineRoute,
+  addDsrEquipmentLineRoute,
+  updateDsrEquipmentLineRoute,
+  removeDsrEquipmentLineRoute,
   addDsrEvidenceRoute,
   submitDsrRoute,
 ] as const;

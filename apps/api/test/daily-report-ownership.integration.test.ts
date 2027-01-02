@@ -21,6 +21,12 @@ const line = (description: string) => ({
   lang: 'en',
 });
 
+const machine = (quantity: number) => ({
+  plantCategory: 'excavator',
+  quantity,
+  status: 'working',
+});
+
 let w: SessionWorld;
 /** Limited to their own records; opens the report of the day. */
 let foreman: Caller;
@@ -47,6 +53,21 @@ const onLine = async (who: Caller, method: 'PUT' | 'DELETE', description: string
   return (await who(method, path, body, target.rowVersion)).statusCode;
 };
 
+/** The machine of the line with this many, which tells the two lines apart. */
+const equipment = async (quantity: number) => {
+  const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+  const found = sent.sections[0]?.equipmentLines.find((one) => one.quantity === quantity);
+  if (found === undefined) throw new Error(`No equipment line of ${String(quantity)}.`);
+  return found;
+};
+
+const onEquipment = async (method: 'PUT' | 'DELETE', quantity: number) => {
+  const target = await equipment(quantity);
+  const body = method === 'PUT' ? machine(quantity) : undefined;
+  const path = `dsr-sections/${own}/equipment-lines/${target.id}`;
+  return (await foreman(method, path, body, target.rowVersion)).statusCode;
+};
+
 beforeAll(async () => {
   w = await startSessionWorld({ bucket: 'pm-report-ownership' });
   foreman = await w.join('manager', 'foreman');
@@ -55,6 +76,8 @@ beforeAll(async () => {
   own = report.sections[0]?.id ?? '';
   dsr(await foreman('POST', `dsr-sections/${own}/work-lines`, line('Theirs to change.')));
   dsr(await manager('POST', `dsr-sections/${own}/work-lines`, line('Written by another.')));
+  dsr(await foreman('POST', `dsr-sections/${own}/equipment-lines`, machine(1)));
+  dsr(await manager('POST', `dsr-sections/${own}/equipment-lines`, machine(2)));
 }, 300_000);
 
 afterAll(async () => {
@@ -78,6 +101,12 @@ describe('a person limited to their own records', () => {
       workLineId: (await written('Written by another.')).id,
     });
     expect(evidence.statusCode, evidence.body).toBe(403);
+  });
+
+  it('changes and removes no machine another person wrote, and their own', async () => {
+    expect(await onEquipment('PUT', 2)).toBe(403);
+    expect(await onEquipment('DELETE', 2)).toBe(403);
+    expect(await onEquipment('PUT', 1)).toBe(200);
   });
 
   it('changes their own line', async () => {
@@ -154,5 +183,20 @@ describe('a person limited to their own records, once the report is locked', () 
 
     expect(await correct('Written by another.')).toBe(403);
     expect(await correct('Theirs to change.')).toBe(201);
+  });
+
+  it('corrects their own machine and no machine another person wrote', async () => {
+    const correct = async (quantity: number) => {
+      const lineId = (await equipment(quantity)).id;
+      const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+        sectionId: own,
+        reason: 'Wrong',
+        equipmentLines: [{ lineId, status: 'idle' }],
+      });
+      return response.statusCode;
+    };
+
+    expect(await correct(2)).toBe(403);
+    expect(await correct(1)).toBe(201);
   });
 });

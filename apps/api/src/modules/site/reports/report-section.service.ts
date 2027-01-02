@@ -1,7 +1,9 @@
 import {
+  type AddDsrEquipmentLineRequest,
   type AddDsrEvidenceRequest,
   type AddDsrWorkLineRequest,
   DSR_LIMITS,
+  type UpdateDsrEquipmentLineRequest,
   type MarkDsrNotReportingRequest,
   type UpdateDsrSectionRequest,
   type UpdateDsrWorkLineRequest,
@@ -45,6 +47,10 @@ interface Found {
 }
 
 export const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
+
+/** A section says what was done when it holds a line of work or of equipment (design 03, 4.3). */
+export const hasLines = ({ workLines, equipmentLines }: ReportFamily, sectionId: string): boolean =>
+  [...workLines, ...equipmentLines].some((line) => line.sectionId === sectionId);
 
 /** A company reported without may still hand in while the report is open. */
 export const isOpenSection = (status: string): boolean =>
@@ -157,9 +163,9 @@ export class ReportSectionService extends ReportCommandBase {
   ): Promise<ReportFamily> {
     return this.ownOpenSection(target, 'dsr:edit', async (tx, { section, family }) => {
       this.assertVersion(expectedRowVersion, section.rowVersion);
-      if (patch.noActivity && family.workLines.some((line) => line.sectionId === section.id)) {
+      if (patch.noActivity && hasLines(family, section.id)) {
         throw new RequestValidationError([
-          { path: 'body.noActivity', message: 'the section holds lines of work' },
+          { path: 'body.noActivity', message: 'the section holds lines of work or equipment' },
         ]);
       }
       await this.reports.updateSection(tx, section.id, {
@@ -174,7 +180,7 @@ export class ReportSectionService extends ReportCommandBase {
   submit(target: SectionTarget, expectedRowVersion: number): Promise<ReportFamily> {
     return this.ownOpenSection(target, 'dsr:submit', async (tx, { section, family }) => {
       this.assertVersion(expectedRowVersion, section.rowVersion);
-      if (!section.noActivity && !family.workLines.some((line) => line.sectionId === section.id)) {
+      if (!section.noActivity && !hasLines(family, section.id)) {
         throw new SectionEmptyError();
       }
       await this.reports.updateSection(tx, section.id, {
@@ -291,6 +297,72 @@ export class ReportSectionService extends ReportCommandBase {
     });
   }
 
+  async addEquipmentLine(
+    target: SectionTarget,
+    line: AddDsrEquipmentLineRequest,
+  ): Promise<{ created: boolean; family: ReportFamily }> {
+    let created = true;
+    const family = await this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
+      const { section } = found;
+      if (line.clientId !== undefined) {
+        const before = await this.reports.equipmentLineByClientId(tx, section.id, line.clientId);
+        if (before !== undefined) {
+          created = false;
+          return undefined;
+        }
+      }
+      if (section.noActivity) {
+        throw new RequestValidationError([
+          { path: 'body', message: 'the section says there was no activity' },
+        ]);
+      }
+      const held = found.family.equipmentLines.length;
+      assertRoom('body', held, DSR_LIMITS.equipmentLines, 'lines of equipment');
+      const { tenantId, projectId, ownerOrgId, id: sectionId } = section;
+      await this.reports.insertEquipmentLine(tx, {
+        ...line,
+        tenantId,
+        projectId,
+        sectionId,
+        ownerOrgId,
+        createdBy: target.principal.userId,
+      });
+      return 'daily_report.equipment_add';
+    });
+    return { created, family };
+  }
+
+  updateEquipmentLine(
+    target: SectionTarget,
+    lineId: string,
+    expectedRowVersion: number,
+    line: UpdateDsrEquipmentLineRequest,
+  ): Promise<ReportFamily> {
+    return this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
+      this.assertEquipmentLine(target, found, lineId, expectedRowVersion);
+      await this.reports.updateEquipmentLine(tx, lineId, {
+        ...line,
+        updatedBy: target.principal.userId,
+      });
+      return 'daily_report.equipment_update';
+    });
+  }
+
+  removeEquipmentLine(
+    target: SectionTarget,
+    lineId: string,
+    expectedRowVersion: number,
+  ): Promise<ReportFamily> {
+    return this.ownOpenSection(target, 'dsr:edit', async (tx, found) => {
+      this.assertEquipmentLine(target, found, lineId, expectedRowVersion);
+      await this.reports.updateEquipmentLine(tx, lineId, {
+        deletedAt: new Date(),
+        updatedBy: target.principal.userId,
+      });
+      return 'daily_report.equipment_remove';
+    });
+  }
+
   async addEvidence(
     target: SectionTarget,
     body: AddDsrEvidenceRequest,
@@ -399,6 +471,24 @@ export class ReportSectionService extends ReportCommandBase {
     if (line === undefined) throw new ReportNotFoundError();
     this.assertVersion(expected, line.rowVersion);
     return line;
+  }
+
+  /**
+   * The caller's own line of equipment, on the version read. It has no trade and no place of its
+   * own, so it stands where its report does; a role limited to its own records keeps to them.
+   */
+  private assertEquipmentLine(
+    { principal, projectId }: SectionTarget,
+    { family, section, open }: Found,
+    lineId: string,
+    expected: number,
+  ): void {
+    const line = family.equipmentLines.find(
+      (one) => one.id === lineId && one.sectionId === section.id,
+    );
+    if (line === undefined) throw new ReportNotFoundError();
+    if (!this.mayOnEntry(principal, projectId, open, line)) throw new ReportForbiddenError();
+    this.assertVersion(expected, line.rowVersion);
   }
 
   /** The limits of the person by discipline and place, for a line as it is or as it would be. */

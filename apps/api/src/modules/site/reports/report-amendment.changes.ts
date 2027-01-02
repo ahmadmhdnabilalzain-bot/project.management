@@ -1,7 +1,12 @@
 import type { AmendDsrRequest, DsrAmendmentChange } from '@pm/contracts';
-import { scanForMoney } from '@pm/contracts';
+import { HOURS_OVER_DAY, isWithinDay, scanForMoney } from '@pm/contracts';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
-import type { ReportFamily, SectionRow, WorkLineRow } from './report.repository.js';
+import type {
+  EquipmentLineRow,
+  ReportFamily,
+  SectionRow,
+  WorkLineRow,
+} from './report.repository.js';
 import { ReportNotFoundError } from './report.errors.js';
 
 type Value = DsrAmendmentChange['after'];
@@ -82,6 +87,34 @@ function lineChanges(
   return changes;
 }
 
+function equipmentChanges(
+  family: ReportFamily,
+  line: EquipmentLineRow,
+  { lineId: _line, ...given }: NonNullable<AmendDsrRequest['equipmentLines']>[number],
+) {
+  const changes = differing(family, 'equipment_line', line, given);
+  const now = standing(family, 'equipment_line', line, changes);
+  const within = isWithinDay({
+    quantity: Number(now('quantity')),
+    hoursWorking: Number(now('hoursWorking')),
+    hoursIdle: Number(now('hoursIdle')),
+    hoursBreakdown: Number(now('hoursBreakdown')),
+  });
+  if (!within) refuse('body.equipmentLines', HOURS_OVER_DAY);
+  return changes;
+}
+
+/** The line of this section the amendment names. */
+function lineOf<L extends { id: string; sectionId: string }>(
+  lines: readonly L[],
+  section: SectionRow,
+  lineId: string,
+): L {
+  const line = lines.find((one) => one.id === lineId && one.sectionId === section.id);
+  if (line === undefined) throw new ReportNotFoundError();
+  return line;
+}
+
 /**
  * What an amendment would record, against what stands now. The section is the caller's own; only
  * the compiling company's section speaks for the header.
@@ -89,18 +122,17 @@ function lineChanges(
 export function amendmentChanges(
   family: ReportFamily,
   section: SectionRow,
-  { header, section: ofSection, workLines = [] }: AmendDsrRequest,
+  { header, section: ofSection, workLines = [], equipmentLines = [] }: AmendDsrRequest,
 ): DsrAmendmentChange[] {
   const changes = [
     ...(header === undefined ? [] : headerChanges(family, header)),
     ...(ofSection === undefined ? [] : differing(family, 'section', section, ofSection)),
-    ...workLines.flatMap((given) => {
-      const line = family.workLines.find(
-        (one) => one.id === given.lineId && one.sectionId === section.id,
-      );
-      if (line === undefined) throw new ReportNotFoundError();
-      return lineChanges(family, line, given);
-    }),
+    ...workLines.flatMap((given) =>
+      lineChanges(family, lineOf(family.workLines, section, given.lineId), given),
+    ),
+    ...equipmentLines.flatMap((given) =>
+      equipmentChanges(family, lineOf(family.equipmentLines, section, given.lineId), given),
+    ),
   ];
   if (changes.length === 0) refuse('body', 'nothing differs from what stands');
   return changes;

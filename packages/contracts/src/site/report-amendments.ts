@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
-import { DSR_SITE_STATUSES, MAX_DSR_TEXT_LENGTH } from './report-values.js';
+import {
+  DSR_EQUIPMENT_STATUSES,
+  DSR_SITE_STATUSES,
+  MAX_DSR_EQUIPMENT_QUANTITY,
+  MAX_DSR_TEXT_LENGTH,
+} from './report-values.js';
 
 const words = moneyFreeText(z.string().trim().min(1).max(MAX_DSR_TEXT_LENGTH));
 const some = (fields: object): boolean => Object.values(fields).some((one) => one !== undefined);
@@ -42,10 +47,31 @@ export const amendDsrRequestSchema = z
         error: 'Name each line once.',
       })
       .optional(),
+    equipmentLines: z
+      .array(
+        z
+          .strictObject({
+            lineId: z.uuid(),
+            quantity: z.number().int().min(1).max(MAX_DSR_EQUIPMENT_QUANTITY).optional(),
+            status: z.enum(DSR_EQUIPMENT_STATUSES).optional(),
+            hoursWorking: z.number().min(0).max(24_000).multipleOf(0.1).optional(),
+            hoursIdle: z.number().min(0).max(24_000).multipleOf(0.1).optional(),
+            hoursBreakdown: z.number().min(0).max(24_000).multipleOf(0.1).optional(),
+          })
+          .refine(({ lineId: _line, ...fields }) => some(fields), { error: 'Correct something.' }),
+      )
+      .max(200)
+      .refine((lines) => new Set(lines.map((line) => line.lineId)).size === lines.length, {
+        error: 'Name each line once.',
+      })
+      .optional(),
   })
   .refine(
-    ({ header, section, workLines }) =>
-      some(header ?? {}) || section !== undefined || (workLines?.length ?? 0) > 0,
+    ({ header, section, workLines, equipmentLines }) =>
+      some(header ?? {}) ||
+      section !== undefined ||
+      (workLines?.length ?? 0) > 0 ||
+      (equipmentLines?.length ?? 0) > 0,
     { error: 'Correct something.' },
   );
 export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
@@ -53,7 +79,7 @@ export type AmendDsrRequest = z.infer<typeof amendDsrRequestSchema>;
 const amendedValue = z.union([z.string(), z.number(), z.null()]);
 
 export const dsrAmendmentChangeSchema = z.object({
-  target: z.enum(['report', 'section', 'work_line']),
+  target: z.enum(['report', 'section', 'work_line', 'equipment_line']),
   id: z.uuid(),
   field: z.string(),
   before: amendedValue,

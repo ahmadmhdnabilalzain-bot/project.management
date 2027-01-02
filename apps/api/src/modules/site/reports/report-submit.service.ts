@@ -6,6 +6,7 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { InstanceRepository, WorkflowEngineService } from '../../platform/workflow/index.js';
+import { hasLines } from './report-section.service.js';
 import { readAttendedHeadcount } from '../../roster/index.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import type { WeatherEntryRepository } from '../weather/weather-entry.repository.js';
@@ -112,13 +113,13 @@ export class ReportSubmitService extends ReportCommandBase {
   /** The compiler's own section goes with the report; every other one must have been handed over. */
   private async handOverSections(
     tx: TenantTransaction,
-    { sections, workLines }: ReportFamily,
+    family: ReportFamily,
     { userId }: Principal,
   ): Promise<void> {
-    for (const section of sections) {
+    for (const section of family.sections) {
       if (section.status === 'submitted' || section.status === 'not_reporting') continue;
       if (!section.isCompilerSection) throw new SectionOpenError();
-      if (!section.noActivity && !workLines.some((line) => line.sectionId === section.id)) {
+      if (!section.noActivity && !hasLines(family, section.id)) {
         throw new SectionEmptyError();
       }
       await this.reports.updateSection(tx, section.id, {

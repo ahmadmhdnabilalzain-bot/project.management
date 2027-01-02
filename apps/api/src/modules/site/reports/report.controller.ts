@@ -3,6 +3,8 @@ import {
   addDsrEvidenceRequestSchema,
   addDsrEvidenceRoute,
   addDsrWorkLineRequestSchema,
+  addDsrEquipmentLineRequestSchema,
+  addDsrEquipmentLineRoute,
   addDsrWorkLineRoute,
   amendDsrRequestSchema,
   amendDsrRoute,
@@ -28,8 +30,12 @@ import {
   updateDsrSectionRoute,
   updateDsrWorkLineRequestSchema,
   updateDsrWorkLineRoute,
+  updateDsrEquipmentLineRequestSchema,
+  updateDsrEquipmentLineRoute,
+  removeDsrEquipmentLineRoute,
   type AddDsrEvidenceRequest,
   type AddDsrWorkLineRequest,
+  type AddDsrEquipmentLineRequest,
   type AmendDsrRequest,
   type Dsr,
   type DsrSummary,
@@ -40,6 +46,7 @@ import {
   type UpdateDsrRequest,
   type UpdateDsrSectionRequest,
   type UpdateDsrWorkLineRequest,
+  type UpdateDsrEquipmentLineRequest,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -296,6 +303,61 @@ export class ReportController {
       request,
       reply,
       await this.sections.removeLine(target, lineId, parseIfMatch(ifMatch)),
+    );
+  }
+
+  @Route(addDsrEquipmentLineRoute)
+  @RequirePermission('dsr:edit', dailyReportResource)
+  async addEquipmentLine(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('sectionId', id) sectionId: string,
+    @Body(new ZodValidationPipe(addDsrEquipmentLineRequestSchema)) body: AddDsrEquipmentLineRequest,
+  ): Promise<Dsr> {
+    const made = await this.sections.addEquipmentLine(
+      sectionOf(request, projectId, sectionId),
+      body,
+    );
+    return answer(request, reply, made.family, made.created);
+  }
+
+  @Route(updateDsrEquipmentLineRoute)
+  @RequirePermission('dsr:edit', dailyReportResource)
+  async updateEquipmentLine(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('sectionId', id) sectionId: string,
+    @Param('lineId', id) lineId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(updateDsrEquipmentLineRequestSchema))
+    body: UpdateDsrEquipmentLineRequest,
+  ): Promise<Dsr> {
+    const target = sectionOf(request, projectId, sectionId);
+    const version = parseIfMatch(ifMatch);
+    return answer(
+      request,
+      reply,
+      await this.sections.updateEquipmentLine(target, lineId, version, body),
+    );
+  }
+
+  @Route(removeDsrEquipmentLineRoute)
+  @RequirePermission('dsr:edit', dailyReportResource)
+  async removeEquipmentLine(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('sectionId', id) sectionId: string,
+    @Param('lineId', id) lineId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<Dsr> {
+    const target = sectionOf(request, projectId, sectionId);
+    return answer(
+      request,
+      reply,
+      await this.sections.removeEquipmentLine(target, lineId, parseIfMatch(ifMatch)),
     );
   }
 

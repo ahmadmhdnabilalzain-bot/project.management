@@ -21,6 +21,7 @@ const LINE = {
   workTypeText: 'Blockwork',
   description: 'Partitions',
 };
+const CRANE = { plantCategory: 'tower_crane', quantity: 1, status: 'idle' };
 const TYPED = {
   minTempC: 20,
   maxTempC: 28,
@@ -463,10 +464,70 @@ describe('a section that says there was no activity', () => {
   });
 });
 
+describe('machines and a section without activity', () => {
+  let report: Dsr;
+  beforeAll(async () => {
+    report = await withWords(await draft(11));
+  });
+
+  const path = () => `dsr-sections/${sectionOf(report).id}`;
+  const idle = async (section: Dsr['sections'][number]) =>
+    w.call(
+      'sectionWriter',
+      'PATCH',
+      `dsr-sections/${section.id}`,
+      { noActivity: true },
+      section.rowVersion,
+    );
+
+  it('is not said of a section that holds a machine, and such a section takes none', async () => {
+    const held = sectionOf(report).workLines[0];
+    dsr(await w.call('sectionWriter', 'POST', `${path()}/equipment-lines`, CRANE));
+    const cleared = dsr(
+      await w.call(
+        'sectionWriter',
+        'DELETE',
+        `${path()}/work-lines/${held?.id ?? ''}`,
+        undefined,
+        held?.rowVersion,
+      ),
+    );
+
+    const refused = await idle(sectionOf(cleared));
+    const machine = sectionOf(cleared).equipmentLines[0];
+    const emptied = dsr(
+      await w.call(
+        'sectionWriter',
+        'DELETE',
+        `${path()}/equipment-lines/${machine?.id ?? ''}`,
+        undefined,
+        machine?.rowVersion,
+      ),
+    );
+    dsr(await idle(sectionOf(emptied)));
+    const added = await w.call('sectionWriter', 'POST', `${path()}/equipment-lines`, CRANE);
+
+    expect([refused.statusCode, added.statusCode], added.body).toEqual([400, 400]);
+  });
+
+  it('keeps the machines of a section the report goes without from others', async () => {
+    const other = await withWords(await draft(12));
+    const ownPath = `dsr-sections/${sectionOf(other).id}/equipment-lines`;
+    dsr(await w.call('sectionWriter', 'POST', ownPath, CRANE));
+
+    const marked = dsr(await mark(other.id));
+
+    expect(sectionOf(marked).equipmentLines).toEqual([]);
+    expect(sectionOf(await read('sectionWriter', other.id)).equipmentLines).toHaveLength(1);
+  });
+});
+
 describe('a person limited to one discipline', () => {
   it('names a file that belongs to no line', async () => {
     const report = await draft(8);
     const recordId = sectionOf(report, w.members.manager.organisationId).id;
+    // A machine has no discipline either.
+    dsr(await w.call('engineer', 'POST', `dsr-sections/${recordId}/equipment-lines`, CRANE));
     const attachmentId = await uploaded('engineer', recordId);
 
     const named = await w.call('engineer', 'POST', `dsr-sections/${recordId}/evidence`, {

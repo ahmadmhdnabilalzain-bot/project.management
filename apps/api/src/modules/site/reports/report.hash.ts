@@ -45,11 +45,19 @@ export interface EvidenceFile {
 }
 
 /**
+ * A kind of line added after reports could be locked is hashed only where a report holds some, so
+ * that the hash of a report locked before then stays what it was.
+ */
+const held = (name: string, rows: readonly Value[]): Record<string, Value> =>
+  rows.length === 0 ? {} : { [name]: [...rows] };
+
+/**
  * The hash of a report as it was locked: the header, the weather, every section, line and published
  * count, and what is recorded of every evidence file. A verifier gets the same value from the rows.
  */
 export function reportHash(family: ReportFamily, files: ReadonlyMap<string, EvidenceFile>): string {
-  const { report, weather, sections, workLines, evidence, manpower } = family;
+  const { report, weather, sections, workLines, equipmentLines } = family;
+  const { evidence, manpower } = family;
   // A section the report goes without is named with its reason; what is in it was not sent.
   const without = new Set(
     sections.filter((one) => one.status === 'not_reporting').map((one) => one.id),
@@ -64,6 +72,14 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
       .sort((a, b) => (a.ownerOrgId < b.ownerOrgId ? -1 : 1))
       .map((section) => content(without.has(section.id) ? withoutWords(section) : section)),
     workLines: sent(workLines).map((line) => content(line)),
+    // A machine's `status` is what was seen on site, not a workflow state.
+    ...held(
+      'equipmentLines',
+      sent(equipmentLines).map((line) => ({
+        ...(content(line) as Record<string, Value>),
+        status: line.status,
+      })),
+    ),
     evidence: sent(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
       file: plain(files.get(item.attachmentId)),

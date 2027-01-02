@@ -5,6 +5,7 @@ export const tableClasses: AreaTableClasses = {
   agenda_items: 'GRT',
   daily_site_reports: 'WSH',
   dsr_amendments: 'WSH',
+  dsr_equipment_lines: 'WSH',
   dsr_evidence: 'WSH',
   dsr_manpower_lines: 'WSH',
   dsr_sections: 'WSH',

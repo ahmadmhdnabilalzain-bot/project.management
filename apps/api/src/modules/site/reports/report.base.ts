@@ -93,6 +93,21 @@ export class ReportCommandBase {
     });
   }
 
+  /** A line with no trade and no place of its own: judged by its report's place and its author. */
+  protected mayOnEntry(
+    principal: Principal,
+    projectId: string,
+    { locationPath }: ListedReport,
+    { ownerOrgId, createdBy }: { ownerOrgId: string; createdBy: string | null },
+  ): boolean {
+    return mayOnReport(principal, 'dsr:edit', projectId, {
+      ownerOrgId,
+      // A line whose author is gone is nobody's own.
+      createdBy: createdBy ?? '',
+      ...(locationPath === null ? {} : { locationPath }),
+    });
+  }
+
   /** Locks the report and refuses unless the caller may write to it and it is still open. */
   protected async writable(
     tx: TenantTransaction,

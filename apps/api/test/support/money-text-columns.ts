@@ -205,6 +205,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'dsr_amendments.lang': { notFreeText: 'CHECK list' },
   'dsr_amendments.reason': { guardedBy: 'amendDsrRequestSchema.reason (moneyFreeText)' },
+  'dsr_equipment_lines.plant_category': { notFreeText: 'CHECK list' },
+  'dsr_equipment_lines.status': { notFreeText: 'CHECK list' },
   'dsr_manpower_lines.trade_code': {
     notFreeText: "a trade code the service found in the tenant's list",
   },

@@ -47,7 +47,7 @@ export class ReportAmendmentService extends ReportCommandBase {
       // The report went without this section, so there is nothing of it to correct.
       if (section.status === 'not_reporting') throw new ReportNotEditableError();
       const changes = amendmentChanges(family, section, body);
-      await this.assertMayCorrect(tx, principal, projectId, family, changes);
+      await this.assertMayCorrect(tx, principal, found, family, changes);
       await this.reports.insertAmendment(tx, {
         tenantId: found.report.tenantId,
         projectId,
@@ -90,10 +90,18 @@ export class ReportAmendmentService extends ReportCommandBase {
   private async assertMayCorrect(
     tx: TenantTransaction,
     principal: Principal,
-    projectId: string,
+    found: ListedReport,
     family: ReportFamily,
     changes: ReturnType<typeof amendmentChanges>,
   ): Promise<void> {
+    const { projectId } = found.report;
+    const equipment = new Set(
+      changes.filter((one) => one.target === 'equipment_line').map((one) => one.id),
+    );
+    const own = family.equipmentLines.filter((one) => equipment.has(one.id));
+    if (own.some((line) => !this.mayOnEntry(principal, projectId, found, line))) {
+      throw new ReportForbiddenError();
+    }
     const corrected = new Set(
       changes.filter((one) => one.target === 'work_line').map((one) => one.id),
     );
