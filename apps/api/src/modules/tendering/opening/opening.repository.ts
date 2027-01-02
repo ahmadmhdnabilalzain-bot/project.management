@@ -3,9 +3,14 @@ import {
   tenderOpeningConfirmations as confirmations,
   tenderOpenings as openings,
   tenderParty,
+  tenders,
+  type ENVELOPE_KINDS,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { OPENING_KINDS } from '../../../platform/database/schema/tendering/openings.js';
+import { MAX_BOQ_ITEMS } from '../package/package.contract.js';
+import { PackageRepository } from '../package/package.repository.js';
+import type { OpeningBasis } from './opening-rules.js';
 
 export interface TenderPlace {
   readonly tenantId: string;
@@ -17,8 +22,87 @@ export type OpeningRow = typeof openings.$inferSelect;
 export type ConfirmationRow = typeof confirmations.$inferSelect;
 type Kind = (typeof OPENING_KINDS)[number];
 
+/** What the database answers when the opening may not happen now. */
+export type OpeningRefusal =
+  'missing' | 'already' | 'not_qualified' | 'too_early' | 'quorum' | 'blocked';
+export type WriteOutcome = OpeningRefusal | 'changed' | 'opened';
+
+/** A sealed envelope that counts, with where it belongs. */
+export interface SealedRow {
+  readonly id: string;
+  readonly bidId: string;
+  readonly kind: (typeof ENVELOPE_KINDS)[number];
+  readonly versionNo: number;
+  readonly issueNo: number;
+  readonly ciphertext: Buffer;
+  readonly wrappedDek: Buffer;
+  readonly wrappingKeyId: string;
+  readonly sha: string;
+}
+
 /** Openings and their confirmations. Row security narrows every read to the caller's tenders. */
 export class OpeningRepository {
+  constructor(private readonly packages = new PackageRepository()) {}
+
+  async sealedEnvelopes(
+    tx: TenantTransaction,
+    tenderId: string,
+    openingId: string,
+  ): Promise<{ outcome: OpeningRefusal } | { outcome: 'ready'; envelopes: SealedRow[] }> {
+    const { rows } = await tx.execute<
+      Omit<SealedRow, 'id'> & { outcome: OpeningRefusal | 'ready'; id: string | null }
+    >(sql`
+      select outcome, envelope_id as id, bid_id as "bidId", kind, version_no as "versionNo",
+             issue_no as "issueNo", ciphertext, wrapped_dek as "wrappedDek",
+             wrapping_key_id as "wrappingKeyId", sha
+        from public.sealed_envelopes_for_opening(${tenderId}, ${openingId})`);
+    const outcome = rows[0]?.outcome ?? 'missing';
+    if (outcome !== 'ready') return { outcome };
+    return {
+      outcome,
+      envelopes: rows.flatMap(({ id, ...row }) => (id === null ? [] : [{ ...row, id }])),
+    };
+  }
+
+  /** What the opening record is worked out from. */
+  async basis(tx: TenantTransaction, tenderId: string): Promise<OpeningBasis> {
+    const [tender] = await tx
+      .select({
+        bidDeadline: tenders.bidDeadline,
+        bidSecurityRequired: tenders.bidSecurityRequired,
+        bidSecurityValidityDays: tenders.bidSecurityValidityDays,
+      })
+      .from(tenders)
+      .where(eq(tenders.id, tenderId));
+    if (tender === undefined) throw new Error('The tender of an opening cannot be read.');
+    return {
+      ...tender,
+      bill: await this.packages.boqItems(tx, tenderId, { limit: MAX_BOQ_ITEMS }),
+    };
+  }
+
+  async write(
+    tx: TenantTransaction,
+    tenderId: string,
+    openingId: string,
+    opened: object,
+  ): Promise<WriteOutcome> {
+    const { rows } = await tx.execute<{ outcome: WriteOutcome }>(sql`
+      select public.write_opened_rows(${tenderId}, ${openingId}, ${JSON.stringify(opened)}::jsonb)
+             as outcome`);
+    const [row] = rows;
+    if (row === undefined) throw new Error('The opening answered nothing.');
+    return row.outcome;
+  }
+
+  /** Why fewer bids than the tender asks for are enough. Only while the opening waits. */
+  async setReason(tx: TenantTransaction, openingId: string, reason: string): Promise<void> {
+    await tx
+      .update(openings)
+      .set({ reason })
+      .where(and(eq(openings.id, openingId), eq(openings.status, 'awaiting')));
+  }
+
   /** The new opening, or nothing when this kind was started before. */
   async start(
     tx: TenantTransaction,

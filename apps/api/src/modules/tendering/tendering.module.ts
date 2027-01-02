@@ -38,6 +38,7 @@ import {
 import { OpeningController } from './opening/opening.controller.js';
 import { OpeningRepository } from './opening/opening.repository.js';
 import { OpeningService } from './opening/opening.service.js';
+import { TenderSeal } from './opening/tender-seal.js';
 import { PackageController } from './package/package.controller.js';
 import { PackageRepository } from './package/package.repository.js';
 import { PackageService } from './package/package.service.js';
@@ -145,15 +146,31 @@ const NO_STEP_UP: StepUpCheck = {
     },
     {
       provide: OpeningService,
-      inject: [TenderService, AuditWriter, { token: STEP_UP_CHECK, optional: true }],
-      useFactory: (tenders: TenderService, audit: AuditWriter, stepUp?: StepUpCheck) =>
-        new OpeningService({
+      inject: [
+        TenderService,
+        AuditWriter,
+        KEY_PORT,
+        MoneyGuard,
+        { token: STEP_UP_CHECK, optional: true },
+      ],
+      useFactory: (
+        tenders: TenderService,
+        audit: AuditWriter,
+        keys: KeyPort,
+        moneyGuard: MoneyGuard,
+        stepUp?: StepUpCheck,
+      ) => {
+        const repository = new OpeningRepository();
+        return new OpeningService({
           tenders,
-          repository: new OpeningRepository(),
+          repository,
           // Wired only with browser sessions: without them every confirmation asks for a sign-in.
           stepUp: stepUp ?? NO_STEP_UP,
           audit,
-        }),
+          tenderSeal: new TenderSeal({ repository, seal: new BidSeal(keys), audit }),
+          moneyGuard,
+        });
+      },
     },
     { provide: TENDER_BASELINES, useFactory: () => new NoBaselineSets() },
     {

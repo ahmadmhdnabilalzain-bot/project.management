@@ -4,11 +4,20 @@ import type { PrincipalRequest } from '../../../platform/authz/request-principal
 import type { AuthenticationLevel, StepUpCheck } from '../../../platform/authz/step-up.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { TenderCaller } from '../tendering.model.js';
-import { openingTooEarly, tenderForbidden, tenderNotFound } from '../tendering.errors.js';
+import {
+  openingAlreadyDone,
+  openingNeedsReason,
+  openingSetChanged,
+  openingTooEarly,
+  tenderForbidden,
+  tenderNotFound,
+} from '../tendering.errors.js';
 import type { TenderService } from '../tendering.service.js';
 import type { OpeningResponse, StartOpeningRequest } from './opening.contract.js';
 import type { OpeningRepository, OpeningRow } from './opening.repository.js';
+import type { TenderSeal } from './tender-seal.js';
 
 /** Opening bids is a signature-grade act: a second factor, given in the last five minutes. */
 const CONFIRMING: AuthenticationLevel = { minAcr: 'pm-mfa', maxAgeSeconds: 300 };
@@ -19,11 +28,13 @@ export interface OpeningServiceDependencies {
   readonly repository: OpeningRepository;
   readonly stepUp: StepUpCheck;
   readonly audit: AuditWriter;
+  readonly tenderSeal: TenderSeal;
+  readonly moneyGuard: MoneyGuard;
 }
 
 /**
- * Starting and confirming the opening of a closed tender (design `tender.md` 4.6 steps 2 and 3).
- * Nothing here unwraps a key or reads a bid.
+ * Starting and confirming the opening of a closed tender (design `tender.md` 4.6 steps 2 to 4).
+ * The confirmation that completes the quorum opens the bids, through `TenderSeal`.
  */
 export class OpeningService {
   constructor(private readonly deps: OpeningServiceDependencies) {}
@@ -36,9 +47,12 @@ export class OpeningService {
     tx: TenantTransaction,
     caller: TenderCaller,
     tenderId: string,
-    { envelopeKind }: StartOpeningRequest,
+    { envelopeKind, reason }: StartOpeningRequest,
   ): Promise<OpeningResponse> {
     const tender = await this.assertMayOpen(tx, caller, tenderId);
+    const before = await this.deps.repository.find(tx, tenderId, { envelopeKind });
+    if (before?.status === 'opened') throw openingAlreadyDone();
+    if (reason !== undefined) this.deps.moneyGuard.checkAll({ reason });
     // The database refuses both too; these give the caller an answer it can act on.
     if (tender.status !== 'closed') throw openingTooEarly();
     if ((tender.envelopeMode === 'single') !== (envelopeKind === 'single')) {
@@ -56,7 +70,13 @@ export class OpeningService {
     if (started) {
       await this.record(tx, caller, 'tender.opening_started', id, { tenderId, envelopeKind });
     }
-    return this.view(tx, await this.require(tx, tenderId, { envelopeKind }));
+    const opening = await this.require(tx, tenderId, { envelopeKind });
+    if (reason !== undefined) {
+      await this.deps.repository.setReason(tx, opening.id, reason);
+      // The words stay on the opening; the audit row says who gave them.
+      await this.record(tx, caller, 'tender.opening_reason_recorded', opening.id, { tenderId });
+    }
+    return this.view(tx, opening);
   }
 
   async get(
@@ -78,6 +98,7 @@ export class OpeningService {
   ): Promise<OpeningResponse> {
     await this.assertMayOpen(tx, caller, tenderId);
     const opening = await this.require(tx, tenderId, { id: openingId });
+    if (opening.status === 'opened') throw openingAlreadyDone();
     await this.deps.stepUp.require(request, CONFIRMING);
     const { principal, participantId } = caller;
     const [role] = await this.deps.repository.rolesOf(tx, tenderId, participantId);
@@ -91,7 +112,27 @@ export class OpeningService {
     if (added) {
       await this.record(tx, caller, 'tender.opening_confirmed', openingId, { tenderId, role });
     }
-    return this.view(tx, opening);
+    await this.openIfComplete(tx, caller, { tenderId, openingId });
+    return this.view(tx, await this.require(tx, tenderId, { id: openingId }));
+  }
+
+  /** A refusal that more confirmations cannot cure throws, and takes this confirmation with it. */
+  private async openIfComplete(
+    tx: TenantTransaction,
+    caller: TenderCaller,
+    ids: { tenderId: string; openingId: string },
+  ): Promise<void> {
+    const outcome = await this.deps.tenderSeal.open(tx, caller.principal.userId, ids);
+    if (outcome === 'opened') {
+      await this.record(tx, caller, 'tender.opened', ids.openingId, { tenderId: ids.tenderId });
+      return;
+    }
+    if (outcome === 'quorum') return;
+    if (outcome === 'blocked') throw openingNeedsReason();
+    if (outcome === 'changed') throw openingSetChanged();
+    if (outcome === 'already') throw openingAlreadyDone();
+    // `missing`, `too_early` and `not_qualified` were ruled out above: the database disagrees.
+    throw new Error(`The opening was refused as "${outcome}".`);
   }
 
   private place({ principal, projectId }: TenderCaller, tenderId: string) {

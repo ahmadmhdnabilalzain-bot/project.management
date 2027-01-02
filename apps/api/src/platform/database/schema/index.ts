@@ -259,3 +259,12 @@ export {
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
 export { tenderOpeningConfirmations, tenderOpenings } from './tendering/openings.js';
+export {
+  BOND_STATUSES,
+  bidBoqLines,
+  bidQualifications,
+  bidSecurities,
+  bidTechnicalAnswers,
+  tenderOpeningEntries,
+  tenderOpeningEntriesCommercial,
+} from './tendering/opened.js';

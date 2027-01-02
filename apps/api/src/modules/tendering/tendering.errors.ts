@@ -124,3 +124,24 @@ export const openingTooEarly = (): DomainError =>
     422,
     'The bids cannot be opened before the deadline has passed.',
   );
+
+export const openingAlreadyDone = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.openingAlreadyDone,
+    422,
+    'These envelopes have already been opened.',
+  );
+
+export const openingNeedsReason = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.openingQuorumNotMet,
+    422,
+    'Fewer bids than the tender asks for were received. Give a reason before opening them.',
+  );
+
+export const openingSetChanged = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.openingSetChanged,
+    422,
+    'The bids changed while they were being opened. Confirm again.',
+  );

@@ -28,7 +28,7 @@ import { bidderReadsTender } from './bidder-policies.js';
 /** The kinds the owner tenders (L-045, L-049). The employer is the developer. */
 export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
 export const TENDER_KINDS = [...OWNER_TENDER_KINDS, 'subcontract'] as const;
-export const TENDER_STATUSES = ['draft', 'issued', 'closed'] as const;
+export const TENDER_STATUSES = ['draft', 'issued', 'closed', 'technical_opened', 'opened'] as const;
 export const ENVELOPE_MODES = ['single', 'two_envelope'] as const;
 export const EVALUATION_METHODS = ['lowest_compliant', 'weighted'] as const;
 export const CONTRACT_FORMS = ['fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke'] as const;
@@ -184,8 +184,8 @@ export const tenders = pgTable(
       for: 'update',
       to: pmSeal,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.id} = nullif(current_setting('app.tender_id', true), '')::uuid`,
-      // The one change they may make: `close_due_tender()` closing it.
-      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.status} = 'closed'`,
+      // The changes they may make: `close_due_tender()` closing it, `write_opened_rows()` opening it.
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.status} in ('closed', 'technical_opened', 'opened')`,
     }),
     // The closing job lists the tenders whose time has come, across projects, ids only.
     pgPolicy('tender_due_for_tick', {
@@ -246,6 +246,12 @@ export const tenderParty = pgTable(
       to: 'pm_app',
       using: sql`is_tender_member(${table.tenderId}) and ${participantIn(`'active', 'suspended'`)}`,
       withCheck: sql`is_tender_member(${table.tenderId}) and ${participantIn(`'active'`)}`,
+    }),
+    // The opening checks who confirmed against who is on the tender.
+    pgPolicy('seal_read', {
+      for: 'select',
+      to: pmSeal,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.tenderId} = nullif(current_setting('app.tender_id', true), '')::uuid`,
     }),
     pgPolicy('definer_scope', {
       for: 'all',

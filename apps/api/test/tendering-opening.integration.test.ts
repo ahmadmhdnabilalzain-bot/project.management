@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeAuthApps } from './support/auth-session-harness.js';
 import { type Bidders, bidders } from './support/tender-bidders.js';
+import { stepUp } from './support/tender-step-up.js';
 import {
   type CastKey,
   draft,
@@ -37,36 +38,13 @@ const start = (who: CastKey, envelopeKind = 'single') =>
 const confirm = (who: CastKey, openingId: string) =>
   post(world.members[who], url(`/${openingId}/confirmations`));
 
-/** Follows the step-up redirect through the fake provider, as the browser would. */
-async function stepUp(who: CastKey): Promise<void> {
-  const { browser, subject } = world.members[who];
-  const begun = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/');
-  expect(begun.statusCode, begun.body).toBe(302);
-  const target = new URL(String(begun.headers.location));
-  const code = world.app.idp.issueCode({
-    sub: subject,
-    nonce: target.searchParams.get('nonce') ?? '',
-    challenge: target.searchParams.get('code_challenge') ?? '',
-    acr: 'pm-mfa',
-  });
-  const back = await browser.request(
-    'GET',
-    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
+// As the closing job leaves it: closed, and past its deadline.
+const closeTender = () =>
+  world.alter(
+    `update tenders set status = 'closed', bid_deadline = now() - interval '1 second',
+            clarification_deadline = now() - interval '2 seconds'
+      where id = $1`,
   );
-  expect(back.statusCode, back.body).toBe(302);
-}
-
-const closeTender = async () => {
-  const client = await world.fixture.adminPool.connect();
-  try {
-    await client.query('begin');
-    await client.query('set local session_replication_role = replica');
-    await client.query(`update tenders set status = 'closed' where id = $1`, [world.tenderId]);
-    await client.query('commit');
-  } finally {
-    client.release();
-  }
-};
 
 describe('starting an opening', () => {
   it('is refused before the tender has closed', async () => {
@@ -116,25 +94,58 @@ describe('confirming an opening', () => {
     expect(await confirmations(id)).toBe(0);
   });
 
-  it('counts each person once, and opens nothing', async () => {
+  it('counts each person once', async () => {
     const id = await openingId();
-    await stepUp('developer');
-    await stepUp('consultant');
+    await stepUp(world, 'developer');
 
-    expect((await confirm('developer', id)).statusCode).toBe(200);
-    expect((await confirm('developer', id)).statusCode).toBe(200);
-    const both = await confirm('consultant', id);
+    const first = await confirm('developer', id);
+    expect(first.statusCode, first.body).toBe(200);
+    const again = await confirm('developer', id);
 
-    expect(both.statusCode, both.body).toBe(200);
-    expect(both.json()).toMatchObject({
+    expect(again.json()).toMatchObject({
       status: 'awaiting',
-      confirmations: [{ role: 'employer' }, { role: 'runner' }],
+      confirmations: [{ role: 'employer' }],
     });
     const audits = await world.run(
       `select 1 from audit_event where action = 'tender.opening_confirmed' and record_id = $1`,
       [id],
     );
-    expect(audits).toHaveLength(2);
+    expect(audits).toHaveLength(1);
+  });
+
+  it('answers a company that is not on the tender as if there were no opening', async () => {
+    const id = await openingId();
+
+    expect((await confirm('runner', id)).statusCode).toBe(404);
+  });
+
+  // No company submitted on this tender.
+  it('asks for a reason before opening fewer bids than the tender wants', async () => {
+    const id = await openingId();
+    await stepUp(world, 'consultant');
+
+    const refused = await confirm('consultant', id);
+
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'OPENING_QUORUM_NOT_MET' });
+    expect(await confirmations(id)).toBe(1);
+
+    const reasoned = await post(world.members.developer, url(), {
+      envelopeKind: 'single',
+      reason: 'No company submitted a bid.',
+    });
+    expect(reasoned.statusCode, reasoned.body).toBe(200);
+    const recorded = await world.run(
+      `select 1 from audit_event
+        where action = 'tender.opening_reason_recorded' and record_id = $1`,
+      [id],
+    );
+    expect(recorded).toHaveLength(1);
+    const opened = await confirm('consultant', id);
+    expect(opened.json(), opened.body).toMatchObject({
+      status: 'opened',
+      confirmations: [{ role: 'employer' }, { role: 'runner' }],
+    });
   });
 
   // The one role that reads a tender and may not open it: nobody enters subcontract bids yet.
@@ -148,11 +159,5 @@ describe('confirming an opening', () => {
     const read = await world.members.runner.browser.request('GET', `${openings}/${randomUUID()}`);
 
     expect([begun.statusCode, confirmed.statusCode, read.statusCode]).toEqual([403, 403, 403]);
-  });
-
-  it('answers a company that is not on the tender as if there were no opening', async () => {
-    const id = await openingId();
-
-    expect((await confirm('runner', id)).statusCode).toBe(404);
   });
 });

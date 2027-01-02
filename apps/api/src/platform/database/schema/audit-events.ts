@@ -17,6 +17,7 @@ import { currentPartyOrgId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
 
 const pmApp = pgRole('pm_app').existing();
+const pmSeal = pgRole('pm_seal').existing();
 
 /** Length of a SHA-256 digest in hex. */
 export const HASH_HEX_LENGTH = 64;
@@ -162,6 +163,12 @@ export const auditReleases = pgTable(
     pgPolicy('tenant_isolation_select', {
       for: 'select',
       using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+    // The opening of a tender releases its bidders' rows (`write_opened_rows`).
+    pgPolicy('definer_insert', {
+      for: 'insert',
+      to: pmSeal,
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
     }),
   ],
 ).enableRLS();

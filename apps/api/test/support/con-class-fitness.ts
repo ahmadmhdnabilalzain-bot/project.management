@@ -25,6 +25,18 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
  * claim is the raising contractor's alone). The exception holds only while the table is PRV.
  */
 const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
+/**
+ * Money of a tender, which has no contract yet (design tender.md 4.3, class `CON(tender)`): read by
+ * the companies on the tender's price side only. The exception holds only while the table carries
+ * the restrictive policy that says so.
+ */
+export const MONEY_OF_A_TENDER = new Set([
+  'public.bid_boq_lines',
+  'public.bid_securities',
+  'public.tender_opening_entries_commercial',
+]);
+const PRICE_SIDE_POLICY = 'tender_price_side';
+const PRICE_SIDE_TOKENS = ['tender_party', 'app.participant_id', 'tender_id', 'evaluator'];
 const CON_POLICY = 'con_contract_party';
 const REQUIRED_TOKENS = ['contract_party', 'app.participant_id', 'contract_id'];
 /** Columns a CON row is placed by: changing one would move the row to another contract or scope. */
@@ -62,6 +74,19 @@ export async function findConClassViolations(
     return tableClass !== 'CON' && PROJECT_SCOPED_CLASSES.has(tableClass ?? '');
   });
 
+  const guarded = await pool.query<{ table_name: string; qual: string | null }>(
+    `select schemaname || '.' || tablename as table_name, qual
+       from pg_policies
+      where policyname = $1 and permissive = 'RESTRICTIVE' and cmd in ('SELECT', 'ALL')
+        and 'pm_app' = any(roles) and schemaname || '.' || tablename = any($2)`,
+    [PRICE_SIDE_POLICY, [...MONEY_OF_A_TENDER]],
+  );
+  const priceSide = new Set(
+    guarded.rows
+      .filter(({ qual }) => PRICE_SIDE_TOKENS.every((token) => qual?.includes(token) === true))
+      .map((row) => row.table_name),
+  );
+
   const policies = await pool.query<{
     table_name: string;
     cmd: string;
@@ -87,7 +112,7 @@ export async function findConClassViolations(
        from information_schema.columns
       where (column_name like '%\\_minor' or column_name = 'currency')
         and table_schema || '.' || table_name = any($1)`,
-    [moneyFreeTables],
+    [moneyFreeTables.filter((table) => !priceSide.has(table))],
   );
   const membership = await pool.query<{ table_name: string }>(
     `select name as table_name from unnest($1::text[]) as name
