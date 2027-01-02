@@ -98,7 +98,12 @@ export class ParticipantRemovalService {
       participantId,
       organisationId: appointment.organisationId,
       records,
-      receivers: receiversOf(all, appointment.organisationId, records),
+      receivers: await this.withClaimsThatStay(
+        tx,
+        appointment.organisationId,
+        records,
+        receiversOf(all, appointment.organisationId, records),
+      ),
       notices: noticesFor(
         records.map((held) => held.recordType),
         { namedLater, openBlockers, rfisAwaitingAnswer, openInspections },
@@ -107,6 +112,24 @@ export class ParticipantRemovalService {
       openSteps,
       blockers,
     };
+  }
+
+  /** One after the other: each is a statement of the one transaction. */
+  private async withClaimsThatStay(
+    tx: TenantTransaction,
+    leaving: string,
+    records: readonly HeldRecords[],
+    receivers: ReturnType<typeof receiversOf>,
+  ): Promise<RemovalPreview['receivers']> {
+    const claims = records.some((held) => held.recordType === 'payment_claim');
+    const result: RemovalPreview['receivers'] = [];
+    for (const receiver of receivers) {
+      const claimsThatStay = claims
+        ? await this.grants.claimsStaying(tx, leaving, receiver.organisationId)
+        : 0;
+      result.push({ ...receiver, claimsThatStay });
+    }
+    return result;
   }
 
   async remove(
@@ -273,7 +296,7 @@ function receiversOf(
   all: readonly Appointment[],
   leaving: string,
   records: readonly HeldRecords[],
-): RemovalPreview['receivers'] {
+): Omit<RemovalPreview['receivers'][number], 'claimsThatStay'>[] {
   const named = records.some((held) => NAMED_PEOPLE_TYPES.includes(held.recordType));
   const eligible = all.filter(
     (each) =>

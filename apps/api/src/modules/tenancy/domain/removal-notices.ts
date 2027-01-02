@@ -23,7 +23,7 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
     code: 'CLAIMS_WITHOUT_AMOUNT',
     types: ['payment_claim'],
     message:
-      'The receiving company can read these payment claims but cannot act on them and is not shown their amounts, and companies that join later will not be given them.',
+      "A payment claim goes to the receiving company only if that company is a party of the claim's contract. Otherwise it stays with the record of this company and no other company takes it over; each receiver shows how many would stay. A claim that is received can be read, but not acted on, its amount is not shown, and companies that join later will not be given them.",
   },
 ];
 

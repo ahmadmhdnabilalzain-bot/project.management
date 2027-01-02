@@ -2,6 +2,7 @@
 -- (docs/design/party-hand-over.md). Two definers for the host organisation only:
 --
 --   pm_grants.records_held_alone(org)    what the company alone holds, per record type, as counts.
+--   pm_grants.claims_staying(from, to)   how many payment claims `to` could not be given.
 --   pm_grants.hand_over_records(from, to) makes `to` the originator of each of those and drops every
 --                                         grant of `from` on the project. Same counts.
 --
@@ -21,6 +22,9 @@
 -- The hand-over takes the project's grant lock EXCLUSIVE, as a removal does (RULINGS §20), so no
 -- grant is given or taken back while it runs.
 --
+-- A payment claim moves only to a company that is a party of its contract. To any other receiver it
+-- does not move: it stays with the record of the company that left, and no company is its originator.
+--
 -- Attendance events (RULINGS §27, §30): the guard of 0063 still decides each new grant, so a developer
 -- or consultant cannot receive them (GR018). A receiver gets the events; the names stay in the roster,
 -- private to the company that holds the workers.
@@ -33,7 +37,9 @@
 -- GR022 it holds a record type that is not on the list of types a hand-over moves.
 --
 -- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
--- hand_over_types(), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer;
+-- hand_over_types(), claims_staying(uuid, uuid), may_receive(text, uuid, uuid), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer;
+-- DROP POLICY hand_over_select ON contract_party; REVOKE SELECT (tenant_id, project_id, contract_id,
+-- participant_id) ON contract_party, SELECT (contract_id) ON payment_claim FROM pm_grant_definer;
 -- REVOKE SELECT (contract_id) ON payment_claim FROM pm_timer.
 -- The owner: recreate drawings_guard, drawing_revisions_guard, submittals_ref_write_once,
 -- submittal_revisions_evidence and rfis_course without WHEN; DROP POLICY hand_over_select ON drawings
@@ -74,6 +80,10 @@ CREATE OR REPLACE TRIGGER "submittal_revisions_evidence" BEFORE UPDATE ON "publi
 	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."submittal_revision_is_evidence"();--> statement-breakpoint
 CREATE OR REPLACE TRIGGER "rfis_course" BEFORE INSERT OR UPDATE ON "public"."rfis"
 	FOR EACH ROW WHEN (current_user <> 'pm_grant_definer') EXECUTE FUNCTION "public"."rfi_keeps_its_course"();--> statement-breakpoint
+-- Which companies are parties of a claim's contract: a claim goes to no other.
+GRANT SELECT ("contract_id") ON "payment_claim" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "contract_id", "participant_id") ON "contract_party" TO "pm_grant_definer";--> statement-breakpoint
+CREATE POLICY "hand_over_select" ON "contract_party" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("contract_party"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "contract_party"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 -- The calling company, when it is the active host of the transaction's project. Not a definer.
 CREATE FUNCTION "pm_grants"."require_host"() RETURNS uuid
@@ -125,6 +135,29 @@ $$;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."hand_over_types"() RETURNS text[]
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
 	SELECT ARRAY['attendance_event', 'drawing_revision', 'meeting', 'meeting_action', 'meeting_minutes', 'meeting_series', 'minutes_item', 'payment_claim', 'rfi', 'rfi_answer', 'submittal', 'submittal_revision']::text[]
+$$;--> statement-breakpoint
+-- Whether a hand-over may give this record to `p_org`. Every type but a payment claim may; a claim
+-- is tied to a contract and goes only to a party of it. Not a definer.
+CREATE FUNCTION "pm_grants"."may_receive"(p_record_type text, p_record_id uuid, p_org uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT p_record_type <> 'payment_claim' OR EXISTS (
+		SELECT 1 FROM public.payment_claim c
+		JOIN public.contract_party cp ON cp.tenant_id = c.tenant_id AND cp.contract_id = c.contract_id
+		JOIN public.participants p ON p.tenant_id = cp.tenant_id AND p.id = cp.participant_id
+		WHERE c.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+			AND c.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+			AND c.id = p_record_id AND p.organisation_id = p_org
+			AND p.status <> 'removed' AND p.deleted_at IS NULL
+	)
+$$;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."claims_staying"(p_from_org_id uuid, p_to_org_id uuid) RETURNS bigint
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	PERFORM pm_grants.require_host();
+	RETURN (SELECT count(*) FROM
+		pm_grants.held_alone(p_from_org_id) h
+		WHERE NOT pm_grants.may_receive(h.record_type, h.record_id, p_to_org_id));
+END;
 $$;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."records_held_alone"(p_org_id uuid)
 RETURNS TABLE(record_type text, records bigint)
@@ -184,16 +217,20 @@ BEGIN
 	-- Counted first: once the receiver is an originator nothing is held alone.
 	RETURN QUERY SELECT h.record_type, count(*) FROM
 		pm_grants.held_alone(p_from_org_id) h
+		WHERE pm_grants.may_receive(h.record_type, h.record_id, p_to_org_id)
 		GROUP BY h.record_type ORDER BY h.record_type;
 	-- A receiver that already reads a record holds one row on it: it is replaced by the originator one.
 	DELETE FROM public.record_party_grant g
 	USING pm_grants.held_alone(p_from_org_id) h
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_to_org_id
-		AND g.record_type = h.record_type AND g.record_id = h.record_id;
+		AND g.record_type = h.record_type AND g.record_id = h.record_id
+		AND pm_grants.may_receive(h.record_type, h.record_id, p_to_org_id);
 	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
 	SELECT v_tenant, v_project, h.record_type, h.record_id, p_to_org_id, 'originator', v_caller
 	FROM
-		pm_grants.held_alone(p_from_org_id) h;
+		pm_grants.held_alone(p_from_org_id) h
+	WHERE pm_grants.may_receive(h.record_type, h.record_id, p_to_org_id);
+	-- Every grant of the company that leaves: a claim that may not move is then held by nobody.
 	DELETE FROM public.record_party_grant g
 	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_from_org_id;
 	SET CONSTRAINTS public.drawing_revisions_drawing_fk, public.drawing_revisions_source_submittal_fk,
@@ -217,8 +254,11 @@ REVOKE ALL ON FUNCTION "pm_grants"."require_host"() FROM PUBLIC;--> statement-br
 REVOKE ALL ON FUNCTION "pm_grants"."held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."hand_over_types"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."records_held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."may_receive"(text, uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."claims_staying"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."records_held_alone"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."claims_staying"(uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
 RESET ROLE;--> statement-breakpoint
 

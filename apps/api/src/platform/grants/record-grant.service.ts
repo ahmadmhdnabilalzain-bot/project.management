@@ -146,6 +146,22 @@ export class RecordGrantService {
    * What `orgId` alone is responsible for on the project of the transaction, per record type. The
    * database answers the host organisation only.
    */
+  /**
+   * How many payment claims of `fromOrgId` the company `toOrgId` would not be given, because it is
+   * no party of their contract. The host alone may ask.
+   */
+  async claimsStaying(
+    transaction: TenantTransaction,
+    fromOrgId: string,
+    toOrgId: string,
+  ): Promise<number> {
+    const { claims } = await firstRow<{ claims: number }>(
+      transaction,
+      sql`select pm_grants.claims_staying(${fromOrgId}::uuid, ${toOrgId}::uuid)::int as claims`,
+    );
+    return claims;
+  }
+
   async heldAlone(transaction: TenantTransaction, orgId: string): Promise<HeldRecords[]> {
     return heldRows(
       transaction,

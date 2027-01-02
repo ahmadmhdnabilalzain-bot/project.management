@@ -31,6 +31,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "P-HANDOVER: tells the host of the transaction's project what a company alone holds, as counts per record type and never an id.",
   },
   {
+    signature: 'pm_grants.claims_staying(uuid, uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-HANDOVER: tells the host of the transaction's project how many payment claims a receiver could not be given. A count, never an id.",
+  },
+  {
     signature: 'pm_grants.hand_over_records(uuid, uuid)',
     owner: 'pm_grant_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

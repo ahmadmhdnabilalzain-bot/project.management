@@ -64,6 +64,8 @@ describe('the real schema, before any GRT table exists', () => {
       hand_over_records: true,
       hand_over_types: false,
       held_alone: false,
+      may_receive: false,
+      claims_staying: true,
       records_held_alone: true,
       require_host: false,
       // The named-person grant guard is a trigger; the event function is called by the ingest.
@@ -353,6 +355,7 @@ describe('the grant functions in the definer registry', () => {
         'uuid',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
       // Counts per record type, to the host of the project only; never an id.
+      'pm_grants.claims_staying(uuid, uuid)': 'bigint',
       'pm_grants.records_held_alone(uuid)': 'TABLE(record_type text, records bigint)',
       'pm_grants.hand_over_records(uuid, uuid)': 'TABLE(record_type text, records bigint)',
       // A trigger: nobody can call it, so it returns no row to anyone.
