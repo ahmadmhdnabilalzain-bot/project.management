@@ -33,7 +33,11 @@ const criterion = z
   .refine(
     (row) => row.labelEn !== undefined || row.labelAr !== undefined,
     inEitherLanguage('labelEn'),
-  );
+  )
+  .refine((row) => !row.isPassFail || row.weightPct === 0, {
+    error: 'nothing for a pass or fail criterion',
+    path: ['weightPct'],
+  });
 
 /** A quantity as text, so that no binary fraction rounds it: up to 14 digits and 4 decimals. */
 const quantity = z

@@ -251,6 +251,21 @@ describe('a company submits its bid', () => {
   );
 });
 
+describe('what evaluators of the method must never read', () => {
+  it.each([
+    ['technical.keyPeople', { keyPeople: 'Sara, paid AED 500 a day' }],
+    ['commercial.qualifications.0', { qualification: 'Add AED 500 for night work' }],
+  ])('nor in %s', async (field, words) => {
+    const version = (await desert.read(world.tenderId)).json<{ bid: { version: number } }>().bid
+      .version;
+    await desert.save(world.tenderId, version, { rate: RATE, method: METHOD, ...words });
+
+    const body = await refused(desert.submit(world.tenderId, version + 1), 422, 'MONEY_IN_TEXT');
+
+    expect(body).toContain(field);
+  });
+});
+
 describe('who works on a company’s bid', () => {
   it('is the administrator alone, for reading as for writing', async () => {
     const { gulfColleague } = world;
@@ -308,14 +323,18 @@ describe('a company withdraws its bid', () => {
 
 describe('what the tender asks of a submission', () => {
   it('includes an answer to every pass-or-fail criterion', async () => {
-    await world.alter(`update tender_criteria set is_pass_fail = true where tender_id = $1`);
+    await world.alter(
+      `update tender_criteria set is_pass_fail = true, weight_pct = 0 where tender_id = $1`,
+    );
 
     // The submission that stands is answered as it was; the next version is held to the rule.
     expect((await gulf.submit(world.tenderId, 8)).statusCode).toBe(200);
     await gulf.save(world.tenderId, 8, { rate: RATE });
     const held = await refused(gulf.submit(world.tenderId, 9), 422, 'BID_INCOMPLETE');
     expect(held).toContain('technical.passFail.');
-    await world.alter(`update tender_criteria set is_pass_fail = false where tender_id = $1`);
+    await world.alter(
+      `update tender_criteria set is_pass_fail = false, weight_pct = 100 where tender_id = $1`,
+    );
   });
 
   it('includes a bid security where one is required', async () => {

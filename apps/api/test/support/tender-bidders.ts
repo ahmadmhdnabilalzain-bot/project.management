@@ -15,6 +15,8 @@ export interface BidWords {
   /** Fils a unit for the one line of the bill; without it the line is left out. */
   readonly rate?: string;
   readonly method?: string;
+  readonly keyPeople?: string;
+  readonly qualification?: string;
   readonly itemId?: string;
 }
 
@@ -52,8 +54,12 @@ function competitor(
     save: async (tenderId: string, version: number, words: BidWords) =>
       browser.request('PUT', url(tenderId, 'bid/draft'), writeHeaders(), undefined, {
         version,
-        technical: words.method === undefined ? {} : { methodStatement: words.method },
+        technical: {
+          ...(words.method === undefined ? {} : { methodStatement: words.method }),
+          ...(words.keyPeople === undefined ? {} : { keyPeople: words.keyPeople }),
+        },
         commercial: {
+          qualifications: words.qualification === undefined ? [] : [words.qualification],
           lines:
             words.rate === undefined
               ? []
