@@ -1,6 +1,18 @@
 /** Reads and writes of the checks. Every call runs inside `withScope`. */
 import { type PrecheckKey, type PrecheckSetting, precheckSettingSchema } from '@pm/contracts';
-import { and, desc, eq, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { grtAttachments } from '../../../../platform/database/schema/attachments.js';
 import { participants } from '../../../../platform/database/schema/participants.js';
 import { projects } from '../../../../platform/database/schema/projects.js';
@@ -77,11 +89,26 @@ export const filesByIds = (
         .from(grtAttachments)
         .where(inArray(grtAttachments.id, [...ids]));
 
-/** What the register says of the drawing named: the marking of its latest sheet. */
+/** Sheets that were issued: the one in force, and those it or a closed project replaced. */
+const issuedSheet = or(
+  eq(drawingRevisions.container, 'published'),
+  and(
+    eq(drawingRevisions.container, 'archived'),
+    inArray(drawingRevisions.archiveReason, ['superseded', 'project_closed']),
+  ),
+);
+
+/**
+ * What the register says of the drawing named: the marking of its latest issued sheet. A sheet
+ * still under review or sent back says nothing, and neither does one of the revision being checked.
+ */
 export async function registeredMarking(
   tx: TenantTransaction,
-  projectId: string,
-  drawingRef: string,
+  {
+    projectId,
+    drawingRef,
+    ownRevisionId,
+  }: { projectId: string; drawingRef: string; ownRevisionId: string },
 ): Promise<string | null> {
   const [row] = await tx
     .select({ marking: drawingRevisions.sheetRevision })
@@ -92,6 +119,11 @@ export async function registeredMarking(
         eq(drawings.projectId, projectId),
         sql`upper(${drawings.ref}) = upper(${drawingRef.trim()})`,
         isNotNull(drawingRevisions.sheetRevision),
+        issuedSheet,
+        or(
+          isNull(drawingRevisions.sourceSubmittalRevisionId),
+          ne(drawingRevisions.sourceSubmittalRevisionId, ownRevisionId),
+        ),
       ),
     )
     .orderBy(desc(drawingRevisions.createdAt))
@@ -116,7 +148,8 @@ export async function previousMarking(
       and(
         eq(submittalRevisions.submittalId, submittalId),
         lt(submittalRevisions.revisionNo, revisionNo),
-        ne(submittalRevisions.state, 'draft'),
+        // A refused submit of a draft stores what it read; the draft may since be dropped.
+        notInArray(submittalRevisions.state, ['draft', 'discarded']),
         eq(submittalPrecheckResults.checkKey, 'revision_scheme' satisfies PrecheckKey),
         eq(submittalPrecheckResults.runKind, 'submit'),
         isNotNull(submittalPrecheckResults.foundValue),

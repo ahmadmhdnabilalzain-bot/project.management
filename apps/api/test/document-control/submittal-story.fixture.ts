@@ -228,13 +228,17 @@ export async function copyKeyOf(attachmentId: string): Promise<string> {
 }
 
 /** An upload and its clean scan; the copy only when `copied`. */
-export async function uploaded(revisionId: string, copied = true): Promise<string> {
+export async function uploaded(
+  revisionId: string,
+  copied = true,
+  contentType = 'application/pdf',
+): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
        uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
        storage_key)
-     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', 'application/pdf', 2048, $7)`,
+     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', $8, 2048, $7)`,
     [
       id,
       IDS.tenantA,
@@ -243,6 +247,7 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
       IDS.contractor,
       userOf('engineer'),
       `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
+      contentType,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
@@ -261,9 +266,14 @@ export async function uploaded(revisionId: string, copied = true): Promise<strin
   return id;
 }
 
-export async function addFile(id: string, role: string, copied = true): Promise<string> {
+export async function addFile(
+  id: string,
+  role: string,
+  copied = true,
+  contentType?: string,
+): Promise<string> {
   const { revisionId, rowVersion } = await read('engineer', id);
-  const file = await uploaded(revisionId, copied);
+  const file = await uploaded(revisionId, copied, contentType);
   const named = await call('engineer', 'PUT', `/submittals/${id}/files/${file}`, {
     body: { role },
     version: rowVersion,
