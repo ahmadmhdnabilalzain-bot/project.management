@@ -23,7 +23,7 @@ import {
   workItemListSchema,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -34,6 +34,7 @@ import {
 } from './support/auth-session-harness.js';
 import { startWorkflowPostgres } from './support/workflow-postgres.js';
 import { type Person, seatsOn } from './support/seats.js';
+import { AuthorityVisitRepository } from '../src/modules/authority-approvals/inspections/inspection.repository.js';
 
 type Delivery = Parameters<ReturnType<typeof authorityVisitNotifications>[number]['recipients']>[0];
 
@@ -1176,5 +1177,66 @@ describe('a chain whose host left the project', () => {
 
     expect(taken.hostOrgId).toBe(third.organisationId);
     await seat(third, 'removed');
+  });
+
+  it('stays with a host that is only suspended', async () => {
+    const failed = await failedWithComments();
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      liaison.participantId,
+    ]);
+
+    expect((await read(host, failed.id)).takeOverOrgIds).toEqual([]);
+    expect(await code(takeOver(host, failed, rival.organisationId))).toEqual([
+      422,
+      'AUTHORITY_INSPECTION_NOT_OPEN',
+    ]);
+
+    const after = await read(host, failed.id);
+    expect(after.hostOrgId).toBe(liaison.organisationId);
+    expect(after.actions.map((one) => one.assignedOrgId).sort()).toEqual(
+      [liaison.organisationId, sub.organisationId].sort(),
+    );
+  });
+
+  it('can only be offered to main contractors that sign in, as all of them do', async () => {
+    await expect(
+      run(`update participants set access_mode = 'record_only' where id = $1`, [
+        rival.participantId,
+      ]),
+    ).rejects.toThrow('participants_access_mode_by_type');
+  });
+
+  it('is taken once when asked from two of its visits at once', async () => {
+    const failed = await failedWithComments();
+    const again = await visitOf(
+      send(liaison, `/authority-inspections/${failed.id}/request-reinspection`),
+      201,
+    );
+    await seat(liaison, 'removed');
+    // Holds each take-over after its locks until both are there, or the other is kept out by one.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own instance below
+    const situationOf = AuthorityVisitRepository.prototype.situationOf;
+    let arrived = 0;
+    let release = (): void => undefined;
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi
+      .spyOn(AuthorityVisitRepository.prototype, 'situationOf')
+      .mockImplementation(async function (this: AuthorityVisitRepository, ...args) {
+        arrived += 1;
+        if (arrived === 2) release();
+        await Promise.race([both, new Promise((resolve) => setTimeout(resolve, 1_500))]);
+        return situationOf.apply(this, args);
+      });
+    try {
+      const answers = await Promise.all(
+        [failed, again].map((visit) => code(takeOver(host, visit, rival.organisationId))),
+      );
+      expect(answers.map(([status]) => status).sort()).toEqual([200, 422]);
+    } finally {
+      spy.mockRestore();
+    }
+    for (const visit of [failed, again]) {
+      expect((await read(host, visit.id)).hostOrgId).toBe(rival.organisationId);
+    }
   });
 });

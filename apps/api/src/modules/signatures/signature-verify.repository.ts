@@ -2,6 +2,7 @@ import type { StoredKey } from '@pm/signature-core';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { CRYPTO_ERROR_REASONS, CryptoError } from '../../platform/crypto/crypto.errors.js';
 import type { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
+import { organisations } from '../../platform/database/schema/organisations.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ColumnKey, StoredSignature } from './domain/verify-stored.js';
 import { prvSignatureDetail } from './signature-detail.schema.js';
@@ -32,8 +33,15 @@ export async function loadStoredSignature(
     .from(prvSignatureDetail)
     .where(eq(prvSignatureDetail.signatureEventId, signatureId));
   const earlier = await tx
-    .select({ envelope: grtSignatureEvent.envelope })
+    .select({
+      envelope: grtSignatureEvent.envelope,
+      organisationId: grtSignatureEvent.signerOrganisationId,
+      organisationName: organisations.legalNameEn,
+      evidenceSha256: grtSignatureEvent.evidenceSha256,
+      signedAt: grtSignatureEvent.signedAt,
+    })
     .from(grtSignatureEvent)
+    .innerJoin(organisations, eq(organisations.id, grtSignatureEvent.signerOrganisationId))
     .where(
       and(
         eq(grtSignatureEvent.recordType, event.recordType),
@@ -50,6 +58,7 @@ export async function loadStoredSignature(
     ...row,
     detail,
     earlierEnvelopes: earlier.map((link) => link.envelope),
+    earlierSigners: earlier.map(({ envelope: _envelope, ...signer }) => signer),
     supersededById: superseded?.by ?? null,
     key: await loadKey(tx, event.sealKid),
   };

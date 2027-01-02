@@ -88,6 +88,10 @@ export const authorityInspections = pgTable(
     windowEnd: date('window_end'),
     /** The company that receives the visit: the main contractor (L-061). */
     hostOrgId: uuid('host_org_id').notNull(),
+    /**
+     * Who asked for the visit. A record only: nothing is decided by it. A take-over changes
+     * `hostOrgId` and keeps this, so it may name a person of a former host.
+     */
     hostUserId: uuid('host_user_id').notNull(),
     status: text('status').notNull(),
     result: text('result'),

@@ -68,4 +68,7 @@ export const WORKFLOW_ENGINE_RECORD_TYPES: readonly string[] = [
   'wir',
   'authority_requirement',
   'authority_inspection_action',
+  'variation',
+  'wir',
+  'ncr',
 ];
