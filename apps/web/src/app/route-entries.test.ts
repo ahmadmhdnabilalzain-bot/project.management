@@ -94,6 +94,7 @@ describe('route entries', () => {
       'company-expiry',
       'company-papers',
       'company-pay-runs',
+      'company-pay-terms',
       'company-people',
       'company-person',
       'contract',

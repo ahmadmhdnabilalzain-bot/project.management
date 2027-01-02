@@ -1,4 +1,10 @@
-import { payRunRoutes, type PayRun, type PayRunPage, type RouteContract } from '@pm/contracts';
+import {
+  payRunRoutes,
+  type CalculatePayRun,
+  type PayRun,
+  type PayRunPage,
+  type RouteContract,
+} from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -15,13 +21,14 @@ function useRunKey(month: string) {
     params: { organisationId, month },
     key: ['company', user.identityId, organisationId, 'pay-run', month] as const,
     mayView: user.companyPermissions.includes('payroll:view'),
+    mayPrepare: user.companyPermissions.includes('payroll:prepare'),
   };
 }
 
 /** The run of `month`, its lines read page by page on demand. */
 export function usePayRun(month: string) {
   const client = useApiClient();
-  const { params, key, mayView } = useRunKey(month);
+  const { params, key, mayView, mayPrepare } = useRunKey(month);
   const query = useInfiniteQuery({
     queryKey: key,
     enabled: mayView && month !== '',
@@ -49,6 +56,7 @@ export function usePayRun(month: string) {
   return {
     ...query,
     mayView,
+    mayPrepare,
     run,
     isMixed,
     lines: data?.pages.flatMap((page) => page.lines) ?? [],
@@ -76,6 +84,22 @@ export function usePayRunStep(month: string) {
         ifMatch: rowVersion,
         ...(reason === undefined ? {} : { body: { reason } }),
       });
+      if (status !== 200) throw unexpectedAnswer(route.operationId, status);
+      return data as PayRun;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** Works the month out, or again. Whatever the answer, the run is read again. */
+export function usePayRunCalculation(month: string) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const { params, key } = useRunKey(month);
+  return useMutation({
+    mutationFn: async (body: CalculatePayRun) => {
+      const route: RouteContract = payRunRoutes.calculate;
+      const { data, status } = await client.call(route, { params, body });
       if (status !== 200) throw unexpectedAnswer(route.operationId, status);
       return data as PayRun;
     },

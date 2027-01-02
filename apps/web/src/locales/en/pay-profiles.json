@@ -1,0 +1,62 @@
+{
+  "title": "Pay terms",
+  "description": "What your company pays each of its own workers.",
+  "loadFailed": "The pay terms could not be loaded",
+  "saveFailed": "The terms were not saved",
+  "empty": "Your company has no workers yet.",
+  "emptyBody": "Add people under Company and staff first.",
+  "more": "Show more people",
+  "list": {
+    "name": "Name",
+    "basic": "Basic salary",
+    "allowances": "Allowances",
+    "since": "From month",
+    "actions": "Terms",
+    "none": "Not entered",
+    "unreadable": "No longer readable",
+    "add": "Add",
+    "change": "Change",
+    "addFor": "Add pay terms for {{name}}",
+    "changeFor": "Change pay terms of {{name}}"
+  },
+  "form": {
+    "title": "Pay terms of {{name}}",
+    "description": "Amounts are in dirhams a month. Earlier terms are kept.",
+    "effectiveMonth": "Applies from month",
+    "basic": "Basic salary",
+    "startDate": "First day of work",
+    "endDate": "Last day of work",
+    "dailyHours": "Normal hours a day",
+    "restDay": "Weekly rest day",
+    "breakMinutes": "Unpaid break not clocked, in minutes",
+    "shiftWorker": "Works in shifts",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "allowance": {
+    "housing": "Housing",
+    "conveyance": "Transport",
+    "medical": "Medical",
+    "passage": "Flight ticket",
+    "other": "Other allowance"
+  },
+  "weekday": {
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday",
+    "7": "Sunday"
+  },
+  "invalid": {
+    "effectiveMonth": "Choose the month.",
+    "startDate": "Enter the first day.",
+    "endDate": "The last day is not before the first.",
+    "dailyHours": "Between 1 and 12 hours.",
+    "restDay": "Choose a day.",
+    "breakMinutes": "A whole number from 0 to 180.",
+    "basic": "Enter an amount above zero.",
+    "amount": "Enter an amount, for example 1500 or 1500.50."
+  }
+}
