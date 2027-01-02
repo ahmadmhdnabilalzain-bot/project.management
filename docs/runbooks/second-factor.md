@@ -39,6 +39,10 @@ Then give the **worker** all four of `IDENTITY_ADMIN_URL`, `IDENTITY_ADMIN_ISSUE
 `IDENTITY_ADMIN_CLIENT_ID` (`pm-identity-admin`) and `IDENTITY_ADMIN_CLIENT_SECRET`, and the **API**
 `IDENTITY_ADMIN_CLIENT_ID` alone. With the chart: `identityAdmin.enabled`.
 
+A reset ends the person's open sessions at once only if the identity provider can reach
+`PM_BACKCHANNEL_LOGOUT_URL`. Where it cannot, an open session lasts until the app next renews its
+token. Check this after installing: reset a test person who is signed in, and reload their page.
+
 The reset client may manage the realm's users, which includes more than factors (their passwords,
 for one). Keep its secret with the worker only, and change it if the worker's environment leaked.
 
