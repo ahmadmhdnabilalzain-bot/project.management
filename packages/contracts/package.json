@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./title-block": {
+      "types": "./dist/title-block/find.d.ts",
+      "default": "./dist/title-block/find.js"
     }
   },
   "files": [

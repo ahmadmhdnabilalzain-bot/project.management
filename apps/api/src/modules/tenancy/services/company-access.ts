@@ -69,10 +69,11 @@ export async function requireMayRemove(
   tx: TenantTransaction,
   actor: PeopleActor,
   membershipId: string,
+  refusal = "Only the host's administrator removes this person.",
 ): Promise<CompanyRoleId[]> {
   const roles = await people.roles(tx, membershipId);
   if (!actor.isHostAdmin && roles.some((role) => HOST_ADMIN_MANAGED.includes(role))) {
-    throw refused("Only the host's administrator removes this person.");
+    throw refused(refusal);
   }
   return roles;
 }
