@@ -24,7 +24,7 @@ import {
   run,
   submitted,
   useVariationWorld,
-  WALLED,
+  WALLED_READERS,
   who,
 } from './support/variation-session.js';
 import { ORIGIN } from './support/auth-session-harness.js';
@@ -106,7 +106,7 @@ describe('a submitted variation', () => {
     const sent = await submitted();
     expect(sent).toMatchObject({ status: 'under_assessment', ownerApprovalRequired: true });
     expect((await read(who.consultantQs, sent.id)).openStep).not.toBeNull();
-    for (const person of [who.surveyor, who.manager, who.director, who.certifier, who.rival]) {
+    for (const person of [who.surveyor, who.manager, who.director, who.certifier]) {
       expect((await read(person, sent.id)).openStep).toBeNull();
     }
   });
@@ -138,7 +138,7 @@ describe('a submitted variation', () => {
     const sent = await assessed();
     expect(sent.status).toBe('awaiting_owner');
     expect((await read(who.director, sent.id)).openStep).not.toBeNull();
-    for (const name of WALLED) {
+    for (const name of WALLED_READERS) {
       const seen = await read(who[name], sent.id);
       expect(JSON.stringify(seen)).not.toContain(String(AMOUNT));
       expect(seen.openStep).toBeNull();
@@ -288,9 +288,10 @@ describe('taking it back', () => {
 
   it('is nobody else’s to take back', async () => {
     const sent = await submitted();
-    for (const person of [who.director, who.certifier, who.consultantQs, who.rival]) {
+    for (const person of [who.director, who.certifier, who.consultantQs]) {
       const answer = await command(person, sent.id, 'recall');
       expect(answer.statusCode, answer.body).toBe(403);
     }
+    expect((await command(who.rival, sent.id, 'recall')).statusCode).toBe(404);
   });
 });
