@@ -36,6 +36,12 @@ resubmits and closes, and a company that joins later is given what it would have
   function.
 - A returned submittal is resubmitted by the company that holds it now. The engine takes that
   company from the submittal's own row, never from the request.
+- On a draft the receiver may re-role or take off any file the draft names. Row security keeps an
+  upload its uploader's, so a file of the company that left is not retired when taken off: it is set
+  aside. It does not hold up the send and nobody lists or downloads it. A file the draft never named
+  is set aside from the start.
+- When a submittal comes back and its sender has left, the people of the company that holds it are
+  told, whether or not their role may send it again.
 - A request that was put to the receiver keeps its asker, because no company asks itself. The
   receiver answers it and nobody can close it.
 - An answer stays in the name of the company that gave it, so the answers of a company that has left

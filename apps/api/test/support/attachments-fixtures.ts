@@ -215,7 +215,7 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
   listByRecord(
     address: RowAddress,
     { recordType, recordId }: { recordType: string; recordId: string },
-    { limit, after }: RecordPage,
+    { limit, after, except }: RecordPage,
   ): Promise<ListedAttachment[]> {
     const from = after && new Date(after.at);
     const files = [...this.rows.values()]
@@ -227,6 +227,7 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
           row.recordId === recordId &&
           row.status !== 'rejected' &&
           row.status !== 'deleted' &&
+          !except?.includes(row.id) &&
           (from === undefined ||
             row.createdAt < from ||
             (row.createdAt.getTime() === from.getTime() && row.id > (after?.id ?? ''))),
@@ -281,6 +282,10 @@ export class FixedRuntime extends AttachmentRuntime {
 export const ALL_MODULES_ON = { isRecordTypeEnabled: (): boolean => true };
 
 export class StubPolicy extends AttachmentAccessPolicy {
+  override withheldFiles(): Promise<readonly string[]> {
+    return Promise.resolve([]);
+  }
+
   allowsGeneralDownload(): boolean {
     return true;
   }

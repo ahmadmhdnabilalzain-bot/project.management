@@ -8,6 +8,7 @@ import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { setAsideFiles } from './submittal-file.repository.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
@@ -124,6 +125,15 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
         const round = rounds.get(revisionId) ?? [];
         const ended = hasEnded(state as SubmittalState, round);
         return mayReadResult({ stepKey, organisationId, stageIndex }, partyOrgId, ended, round);
+      });
+    },
+    // A file taken off a handed-over draft is read by nobody (`domain/draft-files.ts`).
+    withheldFiles: async ({ tenantId, projectId, partyOrgId }: RecordScope, revisionId) => {
+      if (partyOrgId === undefined) return [];
+      return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        const row = await fileParent(tx, projectId, revisionId, { lock: false });
+        if (row === undefined) return [];
+        return setAsideFiles(tx, { id: revisionId, ownerOrgId: row.ownerOrgId });
       });
     },
     admitFile: async (tx, { projectId, recordId }) => {

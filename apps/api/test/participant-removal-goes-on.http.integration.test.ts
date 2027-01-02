@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryDocumentRenderer } from '../src/platform/documents/renderer/index.js';
 import { InMemoryObjectStorage } from '../src/platform/storage/index.js';
 import { backdate } from './support/backdate.js';
+import { hostedByTheConsultant } from './support/hosted-by.js';
 import { renderAsked } from './support/render-asked.js';
 import { seedWorkPackage } from './support/work-package.js';
 import { IDS } from './grants/grants-fixture.js';
@@ -26,20 +27,6 @@ import {
   uploaded,
   userOf,
 } from './support/submittal-world.js';
-
-/** The database never moves the host mark once set, so the test does with triggers off. */
-async function hostedByTheConsultant(): Promise<void> {
-  const client = await fixture.postgres.adminPool.connect();
-  try {
-    await client.query(`set session_replication_role = replica`);
-    await client.query(`update participants set is_host = (organisation_id = $1)`, [
-      IDS.consultant,
-    ]);
-  } finally {
-    await client.query(`set session_replication_role = origin`);
-    client.release();
-  }
-}
 
 async function question(): Promise<string> {
   const response = await call('engineer', 'POST', `${BASE}/rfis`, {
@@ -130,7 +117,7 @@ describe('a removal while the receiver is busy with the records', () => {
     await deliver();
     const asked = await question();
     const onSite = await drawingUnderReview();
-    await hostedByTheConsultant();
+    await hostedByTheConsultant(fixture.postgres.adminPool);
     const { rows } = await run<{ id: string }>(
       `select id from participants where organisation_id = $1 and project_id = $2`,
       [IDS.contractor, IDS.projectA1],
@@ -205,5 +192,12 @@ describe('a removal while the receiver is busy with the records', () => {
     });
     await deliver();
     expect((await read('resident', returned)).state).toBe('returned');
+    // The receiver is told, though as a consultant none of its people may send it again.
+    const { rows: told } = await run<{ id: string }>(
+      `select recipient_user_id as id from notification
+        where type_key = 'submittal.returned_to_holder' and record_id = $1`,
+      [returned],
+    );
+    expect(told.map((row) => row.id)).toContain(userOf('resident'));
   });
 });

@@ -94,6 +94,11 @@ interface AttachableRecordBase {
    */
   readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
   /**
+   * Set when a record can hold files that are no part of it any more. They are left out of the
+   * record's list and answered as missing.
+   */
+  readonly withheldFiles?: (scope: RecordScope, recordId: string) => Promise<readonly string[]>;
+  /**
    * Set when a record stops taking files, such as a closed one. Asked after the caller was found
    * allowed, when a slot is asked for and when the upload is confirmed; `false` answers
    * `ATTACHMENT_RECORD_CLOSED`. A grant-protected record says it in `admitFile` instead.

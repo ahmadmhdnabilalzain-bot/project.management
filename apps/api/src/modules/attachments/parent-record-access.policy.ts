@@ -40,6 +40,16 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
   }
 
+  async withheldFiles(
+    caller: AttachmentCaller,
+    record: RecordReference,
+  ): Promise<readonly string[]> {
+    const ask = this.registry.get(record.recordType)?.withheldFiles;
+    if (ask === undefined) return [];
+    const { tenantId, projectId, principal } = caller;
+    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, record.recordId);
+  }
+
   async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     const ask = this.registry.get(record.recordType)?.takesFiles;
     if (ask === undefined) return true;

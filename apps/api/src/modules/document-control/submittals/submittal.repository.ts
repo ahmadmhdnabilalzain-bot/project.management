@@ -493,3 +493,22 @@ export class SubmittalRepository {
     return rows.length > 0;
   }
 }
+
+/** Whether `organisationId` holds the submittal: it owns it, and `tx` is its own scope. */
+export async function isHeldBy(
+  tx: TenantTransaction,
+  submittalId: string,
+  organisationId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: submittals.id })
+    .from(submittals)
+    .where(
+      and(
+        eq(submittals.id, submittalId),
+        eq(submittals.ownerOrgId, organisationId),
+        isNull(submittals.deletedAt),
+      ),
+    );
+  return rows.length > 0;
+}

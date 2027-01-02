@@ -93,6 +93,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
+  // Who holds a returned submittal: tenant and project of the event, and each company that has a
+  // sign-in on that project in turn. It reads one existence check and answers nobody.
+  'modules/document-control/submittals/submittal.notifications.ts',
   // The work packages a submittal may name: tenant and project of the route, own organisation.
   'modules/document-control/submittals/work-package-choices.ts',
   // The signatures of one submittal: tenant, the route's project and the principal's company.
@@ -281,6 +284,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
+  // Each company on the event's project in turn, to find the holder of a returned submittal.
+  'modules/document-control/submittals/submittal.notifications.ts',
   // Reads with the organisation of the authenticated principal.
   'modules/document-control/submittals/work-package-choices.ts',
   // Passes on the company the attachment service took from the principal.

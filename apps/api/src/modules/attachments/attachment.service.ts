@@ -255,6 +255,7 @@ export class AttachmentService {
     // A record that serves its own files shows other companies none of its uploads.
     const ownOnly = !this.policy.allowsGeneralDownload(record.recordType);
     if (ownOnly && !protectedRecord) return { items: [], next: null };
+    const except = await this.policy.withheldFiles(caller, record);
     const rows = await this.repository.listByRecord(
       {
         tenantId: caller.tenantId,
@@ -262,7 +263,7 @@ export class AttachmentService {
         ...(protectedRecord ? { protectedFor: caller.principal.orgId } : {}),
       },
       record,
-      ownOnly ? { ...page, uploadedOrgId: caller.principal.orgId } : page,
+      { ...page, except, ...(ownOnly ? { uploadedOrgId: caller.principal.orgId } : {}) },
     );
     const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
     const last = rows[items.length - 1];
@@ -419,7 +420,9 @@ export class AttachmentService {
       resourceId: id,
     });
     const kept =
-      this.isKeptFrom(caller, attachment) || !(await this.policy.mayReadFile(caller, attachment));
+      this.isKeptFrom(caller, attachment) ||
+      (await this.policy.withheldFiles(caller, attachment)).includes(id) ||
+      !(await this.policy.mayReadFile(caller, attachment));
     if (kept) {
       this.logHidden(caller, id);
       throw new AttachmentNotFoundError();

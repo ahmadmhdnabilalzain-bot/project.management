@@ -50,6 +50,7 @@
 -- the pre-migration backup to undo one.
 -- The meeting policies are put back with ALTER POLICY to `owner_org_id` = the acting company, as
 -- 0041 and 0102 have them; a series handed over meanwhile is then run by nobody.
+-- submittal_file_follows_its_revision() is put back by re-running its body from 0058.
 
 GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 -- The reminder of a late claim finds the employer through the contract once the claimant has left.
@@ -384,4 +385,40 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 					OR (p.status = 'suspended'
 						AND coalesce(current_setting('app.system_writer', true), '') = 'participant_removal'))
 		)
+$$;--> statement-breakpoint
+
+-- The trigger of 0058, changed in one condition: the uploader is asked for when a file is named.
+CREATE OR REPLACE FUNCTION "submittal_file_follows_its_revision"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_row public.submittal_files;
+	v_state text;
+	v_owner uuid;
+BEGIN
+	IF TG_OP = 'DELETE' THEN
+		v_row := OLD;
+	ELSE
+		v_row := NEW;
+	END IF;
+	SELECT r.state, r.owner_org_id INTO v_state, v_owner FROM public.submittal_revisions r
+	WHERE r.tenant_id = v_row.tenant_id AND r.id = v_row.submittal_revision_id FOR SHARE;
+	IF v_state IS DISTINCT FROM 'draft' THEN
+		RAISE EXCEPTION 'the files of a submitted revision cannot change' USING ERRCODE = 'check_violation';
+	END IF;
+	IF TG_OP = 'UPDATE' AND NEW.attachment_id IS DISTINCT FROM OLD.attachment_id THEN
+		RAISE EXCEPTION 'a named file cannot be swapped for another' USING ERRCODE = 'check_violation';
+	END IF;
+	-- Asked when a file is named, not when its role changes: after a hand-over the draft names files
+	-- of the company that left, and whoever holds it may still re-role them.
+	IF (TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND NEW.submittal_revision_id IS DISTINCT FROM OLD.submittal_revision_id))
+		AND NOT EXISTS (
+		SELECT 1 FROM public.grt_attachments a
+		WHERE a.tenant_id = v_row.tenant_id AND a.id = v_row.attachment_id
+			AND a.record_type = 'submittal_revision' AND a.record_id = v_row.submittal_revision_id
+			AND a.uploaded_org_id = v_owner
+	) THEN
+		RAISE EXCEPTION 'a file is named on its own revision, uploaded by its company' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN v_row;
+END;
 $$;
