@@ -13,6 +13,8 @@ const WITH_SCOPE_CALLERS = [
   // Handover: both controllers bind the participant scope the session built, unchanged. The file
   // resolver binds tenant and project of the record scope; the provider is compared in code.
   'modules/handover/closeout-item.controller.ts',
+  // Notifications: each reader's own seat decides what of an item they are told.
+  'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
   'modules/handover/handover.controller.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and

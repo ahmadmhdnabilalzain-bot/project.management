@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { HandoverCaller } from './handover.access.js';
 import {
   closeoutItem,
   closeoutItemDueChange,
+  closeoutItemReopening,
   closeoutItemRound,
+  NO_REVIEW_INSTANCE,
   closeoutItemRoundFile,
 } from './persistence/schema.js';
 
@@ -63,6 +65,15 @@ export async function filesOfRounds(
     .orderBy(asc(closeoutItemRoundFile.name), asc(closeoutItemRoundFile.id));
 }
 
+/** Every item the meter counts: required, and not set aside. Bounded by what a project holds. */
+export function requiredItems(tx: TenantTransaction): Promise<StoredItem[]> {
+  return tx
+    .select()
+    .from(closeoutItem)
+    .where(and(eq(closeoutItem.required, true), ne(closeoutItem.status, 'not_applicable')))
+    .orderBy(sql`${closeoutItem.dueOn} asc nulls last`, asc(closeoutItem.ref));
+}
+
 export function dueChangesOf(tx: TenantTransaction, itemId: string) {
   return tx
     .select()
@@ -74,7 +85,13 @@ export function dueChangesOf(tx: TenantTransaction, itemId: string) {
 /** Keeps a move of an item's due date; `item` is the item as it was before the move. */
 export async function recordDueMove(
   tx: TenantTransaction,
-  { principal, projectId }: HandoverCaller,
+  {
+    principal,
+    projectId,
+  }: {
+    readonly principal: Pick<HandoverCaller['principal'], 'tenantId' | 'userId' | 'orgId'>;
+    readonly projectId: string;
+  },
   item: StoredItem,
   toOn: string | null,
   changedAt: Date,
@@ -90,4 +107,27 @@ export async function recordDueMove(
     changedOrgId: principal.orgId,
     changedAt,
   });
+}
+
+/** The instance that reviewed the latest round, or null before the first one. */
+export async function lastReviewInstance(
+  tx: TenantTransaction,
+  itemId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ instanceId: closeoutItemRound.reviewInstanceId })
+    .from(closeoutItemRound)
+    .where(eq(closeoutItemRound.itemId, itemId))
+    .orderBy(desc(closeoutItemRound.roundNo))
+    .limit(1);
+  const instanceId = row?.instanceId;
+  return instanceId === undefined || instanceId === NO_REVIEW_INSTANCE ? null : instanceId;
+}
+
+export function reopeningsOf(tx: TenantTransaction, itemId: string) {
+  return tx
+    .select()
+    .from(closeoutItemReopening)
+    .where(eq(closeoutItemReopening.itemId, itemId))
+    .orderBy(asc(closeoutItemReopening.reopenedAt), asc(closeoutItemReopening.id));
 }

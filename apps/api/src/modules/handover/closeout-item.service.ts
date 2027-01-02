@@ -16,14 +16,21 @@ import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { actingMainContractor } from '../../platform/parties/acting-main-contractor.js';
 import { itemContext } from './closeout-item.context.js';
-import { assertCompanies, assertNotItsOwnJudge, isRepair } from './closeout-item.guards.js';
+import {
+  assertCompanies,
+  assertNotItsOwnJudge,
+  isRepair,
+  titlesAfter,
+} from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
+import { type ReviewEngine, withdrawPendingReview } from './review/closeout-review.js';
+import { withdrawPendingDueRequest } from './review/closeout-due-request.js';
+import { withdrawPendingWaiver } from './review/closeout-waiver.js';
 import * as repository from './closeout-item.repository.js';
 import type { StoredItem } from './closeout-item.repository.js';
 import { STANDARD_ITEMS } from './domain/checklist.js';
@@ -45,6 +52,7 @@ export interface CloseoutItemDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly engine: ReviewEngine;
   readonly clock: Clock;
 }
 
@@ -71,7 +79,7 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:view');
     const item = await repository.findItem(tx, itemId);
     if (item === undefined) throw handoverNotFound();
-    return describeDetail(tx, item, await this.context(tx, caller));
+    return describeDetail(tx, item, await this.context(tx, caller), this.deps.engine);
   }
 
   async create(
@@ -159,7 +167,10 @@ export class CloseoutItemService {
       });
     }
     if (!mayWriteItem(context.viewer, item.ownerOrgId)) throw handoverForbidden();
-    if (!isEditable(item.status)) throw itemNotEditable();
+    // A reviewer that can no longer review leaves the item waiting for nobody: the host's change
+    // of reviewer takes it back to its provider, who submits it again.
+    const takenBack = repair && item.status === 'in_review' && fields.reviewerOrgId !== undefined;
+    if (!isEditable(item.status) && !takenBack) throw itemNotEditable();
     assertNotItsOwnJudge(context.viewer, fields, item);
     // Whether an item counts towards handover is the employer side's to say.
     if (required !== undefined && required !== item.required) {
@@ -170,34 +181,32 @@ export class CloseoutItemService {
       if (item.currentRoundNo > 0 && !repair) throw itemNotEditable();
       if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
     }
-    assertCompanies(context.companies, {
-      providerOrgId,
-      namedOrgId: fields.namedOrgId,
-      reviewerOrgId: fields.reviewerOrgId,
-    });
-    const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
-    const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
-    if ((titleEn ?? titleAr) === null) {
-      throw new RequestValidationError([
-        { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
-      ]);
-    }
+    assertCompanies(context.companies, { ...fields, providerOrgId });
+    const { titleEn, titleAr } = titlesAfter(item, fields);
     this.deps.moneyGuard.checkAll({
       titleEn: titleEn ?? undefined,
       titleAr: titleAr ?? undefined,
       systemLabel: fields.systemLabel ?? undefined,
     });
+    const at = this.deps.clock.now();
+    if (takenBack) await withdrawPendingReview(tx, this.deps.engine, item.id, at);
     await this.write(tx, caller, item.id, {
       ...fields,
+      ...(takenBack ? { status: 'draft' as const } : {}),
       ...(providerOrgId === undefined ? {} : { ownerOrgId: providerOrgId }),
       ...(required === undefined ? {} : { required }),
     });
     if (fields.dueOn !== undefined && fields.dueOn !== item.dueOn) {
-      await repository.recordDueMove(tx, caller, item, fields.dueOn, this.deps.clock.now());
+      await repository.recordDueMove(tx, caller, item, fields.dueOn, at);
+    }
+    // A date that was moved, or a provider that was changed, answers what was asked.
+    if (moves || (fields.dueOn !== undefined && fields.dueOn !== item.dueOn)) {
+      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, at);
     }
     await this.note(tx, caller, 'closeout_item.updated', item.id, {
       fields: Object.keys(input),
       ...(moves ? { provider: { from: item.ownerOrgId, to: providerOrgId } } : {}),
+      ...(takenBack ? { reviewWithdrawn: true } : {}),
     });
     return this.reread(tx, item.id, context);
   }
@@ -213,7 +222,12 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:approve', item);
     const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);
     if (!allowed) throw itemNotEditable();
-    if (!input.applies) this.deps.moneyGuard.checkAll({ reason: input.reason });
+    if (!input.applies) {
+      this.deps.moneyGuard.checkAll({ reason: input.reason });
+      const now = this.deps.clock.now();
+      await withdrawPendingWaiver(tx, this.deps.engine, item.id, now);
+      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, now);
+    }
     await this.write(
       tx,
       caller,
@@ -309,6 +323,6 @@ export class CloseoutItemService {
   ): Promise<CloseoutItemDetail> {
     const item = await repository.findItem(tx, itemId);
     if (item === undefined) throw new Error(`Item ${itemId} cannot be read back.`);
-    return describeDetail(tx, item, context);
+    return describeDetail(tx, item, context, this.deps.engine);
   }
 }

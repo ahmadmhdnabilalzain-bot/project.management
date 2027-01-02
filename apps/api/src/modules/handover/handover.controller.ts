@@ -1,6 +1,8 @@
 import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
 import {
+  getHandoverMeterRoute,
   getHandoverSettingsRoute,
+  type HandoverMeter,
   type HandoverAttestation,
   type HandoverAttestationList,
   type HandoverSettings,
@@ -20,6 +22,7 @@ import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverMeterService } from './handover-meter.service.js';
 import { HandoverSettingsService } from './handover-settings.service.js';
 import { handoverRequest, idPipe } from './handover.request.js';
 
@@ -29,14 +32,25 @@ const versioned = (reply: FastifyReply, settings: HandoverSettings): HandoverSet
   return settings;
 };
 
-/** The settings and the employer's attestations. */
+/** The meter, the settings and the employer's attestations. */
 @Controller()
 export class HandoverController {
   constructor(
+    @Inject(HandoverMeterService) private readonly meters: HandoverMeterService,
     @Inject(HandoverSettingsService) private readonly settings: HandoverSettingsService,
     @Inject(HandoverAttestationService) private readonly attestations: HandoverAttestationService,
     @Inject(Database) private readonly database: Database,
   ) {}
+
+  @Route(getHandoverMeterRoute)
+  @AuthorisedInService()
+  async meter(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<HandoverMeter> {
+    const { caller, scope } = handoverRequest(request, projectId);
+    return this.database.withScope(scope, (tx) => this.meters.read(tx, caller));
+  }
 
   @Route(getHandoverSettingsRoute)
   @AuthorisedInService()

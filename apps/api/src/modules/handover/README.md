@@ -9,13 +9,19 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 | -------------------------------------------- | ----------------------------------------------------------------- |
 | What may be done to an item, and by whom     | `domain/item-rules.ts`                                            |
 | The standard list                            | `domain/checklist.ts`                                             |
+| The percentage and what blocks               | `domain/meter.ts`, `handover-meter.service.ts`                    |
 | Adding, changing, setting aside              | `closeout-item.service.ts`                                        |
 | A submission and its evidence                | `closeout-submission.service.ts`                                  |
 | The employer's attestations and the settings | `handover-attestation.service.ts`, `handover-settings.service.ts` |
+| Waiving and reopening                        | `closeout-exception.service.ts`                                   |
+| Review and waiver: templates, deciders       | `review/`                                                         |
 | Tables, checks and row security              | `persistence/schema.ts`                                           |
 
 ## Rules that hold
 
+- A provider does not move its own due date: it asks (`due-date-requests`), and the item's
+  reviewer decides on the approval engine (`04.closeout_due_date`). A submission, a moved date, a
+  changed provider, an item set aside or a waiver request withdraws a request that waits.
 - Subcontractors and suppliers have no login (L-061). The main contractor provides their items and
   names them on the record.
 - A submission is history. The application login can write only its outcome, and cannot delete a
@@ -28,6 +34,17 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 - Every party reads the whole package: a discipline or place limit does not narrow
   `closeout:view` or `toc:view`. It narrows every write, by the item's discipline.
 - Nobody of the contractor's side reviews, also when the company holds a consultant appointment.
+- A review is a step of the approval engine (`04.closeout_review`), decided on
+  `recordWorkflowDecision` with the step the item's detail names for the caller. A returned item
+  goes round again on the same instance, and each round keeps its cycle.
+- An accepted item only becomes `reopened`, a waived item never changes, and a decided round or
+  waiver is history: database triggers.
+- A waiver is asked for on a required item that is still to be provided, and the employer approves
+  it (`04.closeout_waiver`), never the person who asked. It is a record of its own
+  (`closeout_waiver`), because the engine keeps one chain of one template per record. A submission
+  or setting the item aside withdraws a waiver that still waits.
+- Reopening is for an accepted item, by a consultant, with a reason. The next review starts with
+  the next submission, on an instance that follows the accepted one.
 - A contractor does not choose who reviews its evidence, nor move its own due date. Every move of a
   due date is kept on the item (`closeout_item_due_change`), because the audit log keeps digests.
 - The as-built drawings that count are the provider's own, which the reviewer holds a grant on.
@@ -37,6 +54,9 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   With none or several, it is refused until the consultant or the host chooses one.
 - Only the host changes the settings, whoever else holds `closeout:admin`. A consultant that hosts
   does the host's tasks without the employer role.
+- What a decider writes (on a return, a waiver or a due date) is told to the provider, the client
+  side and the consultants only. Another contractor sees the outcome and no comment.
+- A reviewer that left the project is shown as not appointed.
 
 ## When something is refused
 
