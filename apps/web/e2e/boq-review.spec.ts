@@ -37,6 +37,7 @@ const DETAIL = {
   itemCount: 1,
   sections: [],
   actions: ['comment'],
+  returned: null,
   openStep: {
     stepId: STEP,
     rowVersion: 1,
