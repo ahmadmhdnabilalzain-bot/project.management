@@ -1,4 +1,4 @@
-import { asc, eq, and, gt, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -73,6 +73,8 @@ export async function presenterOf(
         eq(projectMembers.userId, named),
         eq(participants.organisationId, caller.orgId),
         eq(participants.status, 'active'),
+        isNull(participants.deletedAt),
+        isNull(projectMembers.deletedAt),
       ),
     )
     .limit(1);

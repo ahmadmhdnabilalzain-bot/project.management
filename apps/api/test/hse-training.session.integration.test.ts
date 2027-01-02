@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { inductionStatusChangedV1 } from '@pm/contracts';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inductionStateConsumer } from '../src/modules/hse-training/induction-state.consumer.js';
+import { personInductionStates } from '../src/modules/hse-training/training.schema.js';
 import { inductionStandings } from '../src/modules/hse-training/induction.read-port.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
@@ -210,6 +212,20 @@ describe('toolbox talks', () => {
       presenterUserId: rival.userId,
     });
     expect(stranger.statusCode).toBe(INVALID);
+
+    // A colleague whose seat was removed is no presenter either.
+    const gone = await people().colleague(PROJECT_A1, officer, 'foreman');
+    await fixture.adminExec(`update project_members set deleted_at = now() where user_id = $1`, [
+      gone.userId,
+    ]);
+    const removed = await post(officer, '/induction-sessions', {
+      language: 'en',
+      heldOn: HELD,
+      contentVersion: 1,
+      validForDays: VALID_DAYS,
+      presenterUserId: gone.userId,
+    });
+    expect(removed.statusCode, removed.body).toBe(INVALID);
   });
 
   it('shows another company no row, and no count under five', async () => {
@@ -282,23 +298,33 @@ describe('inductions', () => {
     expect(byForeman.statusCode).toBe(FORBIDDEN);
   });
 
-  it('lets the database refuse a grant of a worker’s record to anybody but the holder', async () => {
+  it('shows a worker’s record to nobody but the holder, even with a grant on it', async () => {
     const { rows } = await fixture.postgres.adminPool.query<{ id: string }>(
-      `select id from person_induction_state limit 1`,
+      `select id from person_induction_state where owner_org_id = $1 limit 1`,
+      [officer.organisationId],
     );
     expect(rows).toHaveLength(1);
-    const grant = fixture.database.withScope(
+    const record = rows[0]?.id ?? '';
+    const grants = new RecordGrantService(new AuditWriter());
+    await fixture.database.withScope(
       { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: officer.organisationId },
       (tx) =>
-        new RecordGrantService(new AuditWriter()).grant(tx, officer, {
+        grants.grant(tx, officer, {
           recordType: 'person_induction_state',
-          recordId: rows[0]?.id ?? '',
-          orgId: developer.organisationId,
+          recordId: record,
+          orgId: rival.organisationId,
           grantRole: 'reviewer',
         }),
     );
-    await expect(grant).rejects.toMatchObject({
-      cause: { constraint: 'training_person_grant_holder_only' },
-    });
+
+    const seen = await fixture.database.withScope(
+      { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: rival.organisationId },
+      (tx) =>
+        tx
+          .select({ id: personInductionStates.id })
+          .from(personInductionStates)
+          .where(eq(personInductionStates.id, record)),
+    );
+    expect(seen).toEqual([]);
   });
 });

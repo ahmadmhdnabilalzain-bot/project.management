@@ -54,6 +54,18 @@ function holderWrites(name: string, ownerOrgId: AnyPgColumn) {
   ];
 }
 
+/**
+ * A row that names a worker is read by the company that holds the worker and by nobody else,
+ * whatever grants exist (named-people privacy): the grant rule of the class is not the only lock.
+ */
+const holderReads = (name: string, ownerOrgId: AnyPgColumn) =>
+  pgPolicy(`${name}_holder_read`, {
+    as: 'restrictive',
+    for: 'select',
+    to: appRole,
+    using: sql`${ownerOrgId} = ${currentPartyOrgId}`,
+  });
+
 const projectScope = (table: { tenantId: AnyPgColumn; projectId: AnyPgColumn }) => {
   const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
   return pgPolicy('tenant_project_scope', {
@@ -202,6 +214,7 @@ export const tbtAttendance = pgTable(
     check('tbt_attendance_assurance_valid', inList(table.assurance, ASSURANCES)),
     ...grtPolicies(table, TALK_RECORD_TYPE),
     ...holderWrites('tbt_attendance', table.ownerOrgId),
+    holderReads('tbt_attendance', table.ownerOrgId),
   ],
 ).enableRLS();
 
@@ -239,6 +252,7 @@ export const inductionResults = pgTable(
     ),
     ...grtPolicies(table, RESULT_RECORD_TYPE),
     ...holderWrites('induction_results', table.ownerOrgId),
+    holderReads('induction_results', table.ownerOrgId),
   ],
 ).enableRLS();
 
@@ -262,5 +276,6 @@ export const personInductionStates = pgTable(
     unique('person_induction_state_project_uq').on(table.tenantId, table.projectId, table.id),
     ...grtPolicies(table, STATE_RECORD_TYPE),
     ...holderWrites('person_induction_state', table.ownerOrgId),
+    holderReads('person_induction_state', table.ownerOrgId),
   ],
 ).enableRLS();

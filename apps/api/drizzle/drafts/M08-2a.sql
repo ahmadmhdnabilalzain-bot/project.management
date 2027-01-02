@@ -216,18 +216,7 @@ SELECT public.grt_declare_table('person_induction_state'::regclass, 'person_indu
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "person_induction_state" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("employer_org_id", "ok", "valid_until", "computed_at", "row_version") ON "person_induction_state" TO "pm_app";
---> statement-breakpoint
--- These rows name workers. Only the company that holds the worker reads them (named-people
--- privacy): no later grant, of any role, may hand one to a client, a consultant or anyone else.
-CREATE FUNCTION "public"."training_person_grant_holder_only"() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-	RAISE EXCEPTION 'a record about a worker is granted to its holder only'
-		USING ERRCODE = '23514', CONSTRAINT = 'training_person_grant_holder_only';
-END
-$$;
---> statement-breakpoint
-CREATE TRIGGER "record_party_grant_training_holder_only" BEFORE INSERT OR UPDATE ON "record_party_grant"
-FOR EACH ROW WHEN (NEW.record_type IN ('tbt_attendance', 'induction_result', 'person_induction_state') AND NEW.grant_role <> 'originator')
-EXECUTE FUNCTION "public"."training_person_grant_holder_only"();
+GRANT UPDATE ("employer_org_id", "ok", "valid_until", "computed_at", "row_version") ON "person_induction_state" TO "pm_app";--> statement-breakpoint
+CREATE POLICY "tbt_attendance_holder_read" ON "tbt_attendance" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("tbt_attendance"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "induction_results_holder_read" ON "induction_results" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("induction_results"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "person_induction_state_holder_read" ON "person_induction_state" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("person_induction_state"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
