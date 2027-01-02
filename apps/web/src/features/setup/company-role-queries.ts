@@ -9,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
-import { useOperationKeys } from '../../api/use-operation-key';
 import { setupKey } from './queries';
 
 /** The staff roles that work in a company of this one's type: the server decides. */
@@ -41,7 +40,6 @@ export interface RoleChange {
 export function useCompanyRoleChange(scope: ProjectScope, companyId: string) {
   const client = useApiClient();
   const queries = useQueryClient();
-  const { keyFor, forget } = useOperationKeys();
   return useMutation({
     mutationFn: async ({ member, give, take }: RoleChange): Promise<void> => {
       const params = { organisationId: companyId, membershipId: member.membershipId };
@@ -51,7 +49,7 @@ export function useCompanyRoleChange(scope: ProjectScope, companyId: string) {
           params,
           body: { roleKey },
           ifMatch: rowVersion,
-          idempotencyKey: keyFor(['company-role', member.membershipId, roleKey, rowVersion]),
+          idempotencyKey: crypto.randomUUID(),
         });
         if (!('rowVersion' in data)) {
           throw unexpectedAnswer(appointRoleRoute.operationId, status);
@@ -69,7 +67,6 @@ export function useCompanyRoleChange(scope: ProjectScope, companyId: string) {
         ({ rowVersion } = data);
       }
     },
-    onSuccess: forget,
     // Also after a failure: what was done before it is on the server.
     onSettled: () => queries.invalidateQueries({ queryKey: setupKey(scope) }),
   });
