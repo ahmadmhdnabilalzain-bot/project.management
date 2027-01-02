@@ -11,22 +11,22 @@ Design: [`docs/design/payroll.md`](../../../../../docs/design/payroll.md). The a
 | `pay-run.store.ts`      | Keeps a month's calculation and reads it back              |
 | `pay-run.repository.ts` | The queries                                                |
 | `line-figures.ts`       | What of a line is sealed, and in which form                |
-| `pay-run.errors.ts` | Every reason a run is refused |
-| `pay-run.controller.ts` | The company routes of a month's run |
-| `pay-run.service.ts` | Reading a run, and taking a step, both audited |
-| `pay-run.steps.ts` | Who may take which step, without a database |
-| `pay-run.actor.ts` | The person and company a request acts for |
-| `payroll.module.ts` | The switchable part `payroll`, which needs staff documents |
+| `pay-run.errors.ts`     | Every reason a run is refused                              |
+| `pay-run.controller.ts` | The company routes of a month's run                        |
+| `pay-run.service.ts`    | Reading a run, and taking a step, both audited             |
+| `pay-run.steps.ts`      | Who may take which step, without a database                |
+| `pay-run.actor.ts`      | The person and company a request acts for                  |
+| `payroll.module.ts`     | The switchable part `payroll`, which needs staff documents |
 
 ## Routes and who takes each step
 
 All are company routes under `/v1/organisations/{organisationId}/pay-runs/{month}`.
 
-| Route | Permission | Held by, in the company |
-| --- | --- | --- |
-| `GET` | `payroll:view` | Contractor HR (payroll), finance manager, WPS submitter |
-| `POST submit` | `payroll:prepare` | Contractor HR (payroll) |
-| `POST approve`, `POST return` | `payroll:approve` | Finance manager |
+| Route                         | Permission        | Held by, in the company                                 |
+| ----------------------------- | ----------------- | ------------------------------------------------------- |
+| `GET`                         | `payroll:view`    | Contractor HR (payroll), finance manager, WPS submitter |
+| `POST submit`                 | `payroll:prepare` | Contractor HR (payroll)                                 |
+| `POST approve`, `POST return` | `payroll:approve` | Finance manager                                         |
 
 Nothing creates a run yet: that needs the pay profiles and day records of later slices.
 
