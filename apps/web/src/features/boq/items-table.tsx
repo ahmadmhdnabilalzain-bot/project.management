@@ -14,12 +14,14 @@ export interface ItemsTableProps {
   readonly priced: Pick<BoqPriceList, 'basis' | 'agreedTotalMinor'> | undefined;
   readonly onEdit: ((item: BoqItem) => void) | undefined;
   readonly onPrice: ((item: BoqItem) => void) | undefined;
+  /** The owner's view of what a measured rate is built from. */
+  readonly onBuildUp?: ((item: BoqItem) => void) | undefined;
   /** What the caller's company measured, by item id; `undefined` when nothing of the bill is. */
   readonly measured?: MeasuredColumn | undefined;
 }
 
 export function ItemsTable(props: ItemsTableProps) {
-  const { caption, items, prices, priced, onEdit, onPrice, measured } = props;
+  const { caption, items, prices, priced, onEdit, onPrice, onBuildUp, measured } = props;
   const { t, i18n } = useTranslation('boq');
   const { locale } = useFormatters();
   const isArabic = i18n.language.startsWith('ar');
@@ -60,7 +62,14 @@ export function ItemsTable(props: ItemsTableProps) {
         key: 'rate',
         header: t(isAsSent ? 'price.sentColumn' : 'price.column'),
         align: 'end',
-        cell: (item) => money(prices.get(item.id)?.rateMinor ?? prices.get(item.id)?.lumpSumMinor),
+        cell: (item) => (
+          <>
+            {money(prices.get(item.id)?.rateMinor ?? prices.get(item.id)?.lumpSumMinor)}
+            {prices.get(item.id)?.fromBuildUp && (
+              <span className="block text-xs text-text-muted">{t('rates.mark')}</span>
+            )}
+          </>
+        ),
       },
       {
         key: 'amount',
@@ -87,7 +96,7 @@ export function ItemsTable(props: ItemsTableProps) {
       );
     }
   }
-  if (onEdit || onPrice) {
+  if (onEdit || onPrice || onBuildUp) {
     columns.push({
       key: 'actions',
       header: t('item.actions'),
@@ -113,6 +122,17 @@ export function ItemsTable(props: ItemsTableProps) {
               }}
             >
               {t('price.short')}
+            </Button>
+          )}
+          {onBuildUp && item.kind === 'measured' && (
+            <Button
+              variant="secondary"
+              aria-label={t('rates.title', { item: item.itemNo })}
+              onClick={() => {
+                onBuildUp(item);
+              }}
+            >
+              {t('rates.short')}
             </Button>
           )}
         </span>

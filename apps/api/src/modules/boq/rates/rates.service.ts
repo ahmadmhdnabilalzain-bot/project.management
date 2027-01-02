@@ -141,7 +141,7 @@ export class BoqRateService {
   }
 
   /** "Use this rate": the built-up rate becomes the price of the item. */
-  async use(
+  async apply(
     tx: TenantTransaction,
     caller: BoqCaller,
     billId: string,

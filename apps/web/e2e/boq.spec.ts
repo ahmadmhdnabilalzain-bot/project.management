@@ -60,6 +60,7 @@ const PRICES = {
       rateMinor: 38_500,
       lumpSumMinor: null,
       amountMinor: 4_831_750,
+      fromBuildUp: false,
       rowVersion: 1,
       agreed: { rateMinor: 40_000, lumpSumMinor: null, amountMinor: 5_020_000 },
     },

@@ -1,7 +1,8 @@
 /**
  * The demo bill of the main contractor: created, loaded from a file and priced through the
- * module's own services, in the scope of the company that owns it. A second run adds nothing.
+ * module's own services, one rate built from its components,, in the scope of the company that owns it. A second run adds nothing.
  */
+import type { PutBoqBuildUp } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import { and, eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -16,6 +17,8 @@ import type { BoqAccess, BoqCaller } from './boq.access.js';
 import { readQuantities, readRates } from './boq.import.js';
 import { BoqService } from './boq.service.js';
 import { boqBill } from './persistence/schema.js';
+import * as repository from './boq.repository.js';
+import { BoqRateService } from './rates/rates.service.js';
 
 export const DEMO_BILL_TITLE = 'Substructure and superstructure';
 
@@ -46,6 +49,35 @@ export interface DemoBoqContext {
   /** The main contractor, whose bill it is. */
   readonly organisationId: string;
 }
+
+/** What one cubic metre of the blinding takes. Together it is the rate of the file, 385.00. */
+export const DEMO_BUILD_UP = [
+  {
+    kind: 'material',
+    name: 'Ready-mix concrete C20',
+    unit: 'm3',
+    quantity: '1.05',
+    unitCostMinor: 30_000,
+    upliftBp: 500,
+  },
+  {
+    kind: 'labour',
+    name: 'Concrete gang',
+    unit: 'h',
+    quantity: '1.5',
+    unitCostMinor: 2_500,
+    upliftBp: 3_000,
+  },
+  {
+    kind: 'plant',
+    name: 'Concrete pump',
+    unit: 'h',
+    quantity: '0.1',
+    unitCostMinor: 5_500,
+    upliftBp: 0,
+  },
+] as const;
+const DEMO_BUILT_ITEM = 'B.1';
 
 /** The seeder holds no role: row security still keeps the bill to its company. */
 const SEEDER: Pick<BoqAccess, 'require' | 'may'> = {
@@ -95,6 +127,16 @@ export async function seedDemoBoq(
     await new BoqImportService(bills, audit).load(tx, caller, id, readQuantities(content));
     const prices = new BoqPriceService({ bills, audit, clock: systemClock });
     await prices.load(tx, caller, id, readRates(content));
+    const rates = new BoqRateService({ bills, prices, audit, clock: systemClock });
+    const { revision } = await bills.read(tx, caller, id, 'boq:view');
+    const built = (await repository.allItems(tx, revision.id)).find(
+      (item) => item.itemNo === DEMO_BUILT_ITEM,
+    );
+    if (built === undefined) throw new Error('Demo bill: the item with a build-up is not there.');
+    const body: PutBoqBuildUp = { currency: 'AED', components: [...DEMO_BUILD_UP] };
+    const { rowVersion } = await rates.put(tx, caller, id, built.id, body, undefined);
+    if (rowVersion === null) throw new Error('Demo bill: the build-up was not stored.');
+    await rates.apply(tx, caller, id, built.id, rowVersion);
   });
 }
 

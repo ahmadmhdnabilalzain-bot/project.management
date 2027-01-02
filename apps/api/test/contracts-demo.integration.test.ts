@@ -387,8 +387,11 @@ describe('the demo bill of quantities', () => {
       `select (select count(*) from boq_bill)::int as bills,
               (select count(*) from boq_section)::int as sections,
               (select count(*) from boq_item)::int as items,
-              (select count(*) from boq_item_price)::int as prices`,
+              (select count(*) from boq_item_price)::int as prices,
+              (select count(*) from boq_item_price where from_build_up and rate_minor = 38500)::int
+                as built,
+              (select count(*) from boq_rate_component)::int as components`,
     );
-    expect(count).toEqual({ bills: 1, sections: 2, items: 6, prices: 6 });
+    expect(count).toEqual({ bills: 1, sections: 2, items: 6, prices: 6, built: 1, components: 3 });
   });
 });

@@ -6,7 +6,7 @@ import {
   putBoqBuildUpRoute,
   putBoqBuildUpSchema,
   type PutBoqBuildUp,
-  useBoqBuildUpRoute,
+  applyBoqBuildUpRoute,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthorisedInService } from '../../../platform/authz/index.js';
@@ -63,9 +63,9 @@ export class BoqRateController {
     return tagged(reply, buildUp);
   }
 
-  @Route(useBoqBuildUpRoute)
+  @Route(applyBoqBuildUpRoute)
   @AuthorisedInService()
-  async use(
+  async apply(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
@@ -75,7 +75,7 @@ export class BoqRateController {
   ): Promise<BoqItemPrice> {
     const version = parseIfMatch(ifMatch);
     const price = await this.run(request, projectId, (tx, caller) =>
-      this.rates.use(tx, caller, billId, itemId, version),
+      this.rates.apply(tx, caller, billId, itemId, version),
     );
     reply.headers({ 'cache-control': NO_STORE, etag: formatRowVersionEtag(price.rowVersion) });
     return price;
