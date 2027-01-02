@@ -10,6 +10,7 @@ import {
 import { LoginFailedPage } from '../features/auth/login-failed-page';
 import { SessionGate } from '../features/auth/session-gate';
 import { SignedOutPage } from '../features/auth/signed-out-page';
+import { PortalNotice } from '../features/portals/portal-notice';
 import { NotFoundPage } from '../routes/not-found-page';
 import { AppShell } from '../shell/app-shell';
 import { ModuleSwitchGate } from '../shell/module-switch-gate';
@@ -34,8 +35,15 @@ const InvitationPage = lazyRouteComponent(
   'InvitationPage',
 );
 
+// The first page of a person without a session; a signed-in person never downloads it.
+const SignInPage = lazyRouteComponent(
+  () => import('../features/portals/sign-in-page'),
+  'SignInPage',
+);
+
 /** Pages a person without a session may see. Everything else is behind the gate. */
 const PUBLIC_PAGES = [
+  { path: '/sign-in', component: SignInPage },
   { path: '/signed-out', component: SignedOutPage },
   { path: '/login-failed', component: LoginFailedPage },
   { path: '/invitation', component: InvitationPage },
@@ -52,6 +60,7 @@ function RootLayout() {
         <NavRegistryProvider registry={navRegistry}>
           <CurrentProjectProvider>
             <AppShell>
+              <PortalNotice />
               <ModuleRouteGuard>
                 <Outlet />
               </ModuleRouteGuard>
