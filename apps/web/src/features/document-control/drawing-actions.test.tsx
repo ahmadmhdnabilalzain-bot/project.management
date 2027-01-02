@@ -457,6 +457,72 @@ describe('a published drawing some companies were not given', () => {
     });
   });
 
+  /** A server that holds its answer to giving until the test releases it. */
+  function heldServer() {
+    const server = fakeServer(own({ currentRevisionMissing: [LATE, OTHER] }));
+    const call = server.client.call.bind(server.client);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = {
+      call: async (route: RouteContract, options?: CallOptions) => {
+        const answer = call(route, options);
+        if (route.operationId === issueRevisionRoute.operationId) await held;
+        return answer;
+      },
+    } as ApiClient;
+    return {
+      ...server,
+      client,
+      release: () => {
+        release();
+      },
+    };
+  }
+
+  /** Returns the button pressed: while it waits it is named by what it does. */
+  const sendToLateJoiner = async () => {
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Late Joiner'));
+    const give = within(screen.getByRole('dialog')).getByRole('button', { name: 'Give' });
+    await userEvent.click(give);
+    return give;
+  };
+
+  it('takes no change of the choice while it is being sent', async () => {
+    const server = heldServer();
+    await open(server);
+    const give = await sendToLateJoiner();
+
+    await userEvent.click(checkbox('Other Joiner'));
+
+    expect(checkbox('Other Joiner')).toBeDisabled();
+    await userEvent.click(give);
+    expect(server.of(issueRevisionRoute)).toHaveLength(1);
+  });
+
+  it('leaves a dialog opened since then alone when an earlier one succeeds late', async () => {
+    const server = heldServer();
+    await open(server);
+    await sendToLateJoiner();
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    await userEvent.click(await button('Give it to them'));
+    await userEvent.click(checkbox('Other Joiner'));
+    const reads = server.of(getDrawingRoute).length;
+
+    server.release();
+
+    // The read after the success shows that the answer has been taken in.
+    await waitFor(() => {
+      expect(server.of(getDrawingRoute).length).toBeGreaterThan(reads);
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(checkbox('Other Joiner')).toBeChecked();
+  });
+
   it('lets no more be chosen than one request takes', async () => {
     const many = Array.from({ length: MAX_ISSUE_RECIPIENTS + 1 }, (_, n) => ({
       organisationId: `0190c7a1-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`,

@@ -7,15 +7,17 @@ export function CompanyChoice({
   chosen,
   onChange,
   limit = Infinity,
+  disabled = false,
 }: {
   readonly legend: string;
   readonly companies: DrawingOptions['recipients'];
   readonly chosen: readonly string[];
   readonly onChange: (chosen: readonly string[]) => void;
   readonly limit?: number;
+  readonly disabled?: boolean;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex flex-col gap-2" disabled={disabled}>
       <legend className="sr-only">{legend}</legend>
       {companies.map((company) => {
         const isChosen = chosen.includes(company.organisationId);

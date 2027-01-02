@@ -1,5 +1,5 @@
 import { type DrawingDetail, MAX_ISSUE_RECIPIENTS } from '@pm/contracts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
@@ -23,7 +23,9 @@ export function LateCompanies({
 }) {
   const { t } = useTranslation('document-control');
   const can = useCan();
-  const [isOpen, setOpen] = useState(false);
+  // Each opening has a number of its own, so that a late answer closes only the one that asked.
+  const openings = useRef(0);
+  const [opening, setOpening] = useState<number>();
   const current = drawing.currentRevision;
   if (!current || !drawing.currentRevisionMissing.length || !can('drawing:publish')) return null;
   return (
@@ -32,18 +34,20 @@ export function LateCompanies({
       <Button
         variant="secondary"
         onClick={() => {
-          setOpen(true);
+          openings.current += 1;
+          setOpening(openings.current);
         }}
       >
         {t('late.open')}
       </Button>
-      {isOpen && (
+      {opening !== undefined && (
         <GiveDialog
+          key={opening}
           projectId={projectId}
           drawing={drawing}
           current={current}
           onClose={() => {
-            setOpen(false);
+            setOpening((now) => (now === opening ? undefined : now));
           }}
         />
       )}
@@ -105,6 +109,7 @@ function GiveDialog({
           give.reset();
         }}
         limit={MAX_ISSUE_RECIPIENTS}
+        disabled={give.isPending}
       />
       {isTried && picked.length === 0 && (
         <p role="alert" className="text-sm text-critical">
