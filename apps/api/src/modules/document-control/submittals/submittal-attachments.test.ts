@@ -10,7 +10,7 @@ describe('files on a submittal revision, with the module switched off', () => {
     const switches = createModuleSwitches({
       name: 'test',
       // The modules that require document control go off with it.
-      disabledModules: () => ['document-control', 'quality', 'client-decisions'],
+      disabledModules: () => ['document-control', 'quality', 'client-decisions', 'tendering'],
     });
 
     expect(switches.isRecordTypeEnabled(SUBMITTAL_REVISION_RECORD_TYPE)).toBe(false);
