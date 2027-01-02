@@ -94,6 +94,8 @@ describe('route entries', () => {
       'contract',
       'contracts',
       'dashboard',
+      'deliveries',
+      'delivery',
       'document-control',
       'document-control-add',
       'document-control-drawing',

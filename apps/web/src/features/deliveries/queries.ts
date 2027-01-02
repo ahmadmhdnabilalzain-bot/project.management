@@ -1,0 +1,142 @@
+import {
+  cancelDeliveryRoute,
+  createDeliveryRoute,
+  type CreateDeliveryRequest,
+  type Delivery,
+  type DeliveryChoices,
+  type DeliveryList,
+  getDeliveryChoicesRoute,
+  getDeliveryRoute,
+  listDeliveriesRoute,
+  putDeliveryRoute,
+  receiveDeliveryRoute,
+  type ReceiveDeliveryRequest,
+} from '@pm/contracts';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { unexpectedAnswer, unlessRefused } from '../../api/answers';
+import { useApiClient } from '../../api/api-client-context';
+import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
+import { useOperationKey } from '../../api/use-operation-key';
+
+export const deliveriesKey = (scope: ProjectScope, projectId: string) =>
+  [...projectQueryKeys.detail(scope, projectId), 'deliveries'] as const;
+
+/** What the register is narrowed to: one status, or the expected ones whose day has passed. */
+export type RegisterFilter = 'all' | 'expected' | 'late' | 'received' | 'cancelled';
+
+const queryOf = (filter: RegisterFilter) => {
+  if (filter === 'all') return {};
+  return filter === 'late' ? { late: 'true' as const } : { status: filter };
+};
+
+export function useDeliveryList(scope: ProjectScope, projectId: string, filter: RegisterFilter) {
+  const client = useApiClient();
+  const query = useInfiniteQuery({
+    queryKey: [...deliveriesKey(scope, projectId), 'list', filter],
+    initialPageParam: '',
+    queryFn: async ({ signal, pageParam }): Promise<DeliveryList> => {
+      const answer = await client.call(listDeliveriesRoute, {
+        signal,
+        params: { projectId },
+        query: { ...queryOf(filter), cursor: pageParam === '' ? undefined : pageParam },
+      });
+      if (!('items' in answer.data)) {
+        throw unexpectedAnswer(listDeliveriesRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useDeliveryChoices(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...deliveriesKey(scope, projectId), 'choices'],
+    queryFn: async ({ signal }): Promise<DeliveryChoices> => {
+      const answer = await client.call(getDeliveryChoicesRoute, {
+        signal,
+        params: { projectId },
+      });
+      if (!('mayCreate' in answer.data)) {
+        throw unexpectedAnswer(getDeliveryChoicesRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
+  });
+}
+
+export function useDelivery(scope: ProjectScope, projectId: string, deliveryId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...deliveriesKey(scope, projectId), 'one', deliveryId],
+    queryFn: async ({ signal }): Promise<Delivery> => {
+      const answer = await client.call(getDeliveryRoute, {
+        signal,
+        params: { projectId, deliveryId },
+      });
+      if (!('lines' in answer.data)) {
+        throw unexpectedAnswer(getDeliveryRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useCreateDelivery(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (body: CreateDeliveryRequest): Promise<string> => {
+      const answer = await client.call(createDeliveryRoute, {
+        params: { projectId },
+        body,
+        idempotencyKey: keyFor([body]),
+      });
+      if (!('id' in answer.data)) {
+        throw unexpectedAnswer(createDeliveryRoute.operationId, answer.status);
+      }
+      return answer.data.id;
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: deliveriesKey(scope, projectId) }),
+  });
+}
+
+/** A change to one delivery, at the version the person saw. */
+export type Command =
+  | { readonly kind: 'edit'; readonly body: CreateDeliveryRequest }
+  | { readonly kind: 'receive'; readonly body: ReceiveDeliveryRequest }
+  | { readonly kind: 'cancel'; readonly reason: string };
+
+export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliveryId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      command,
+      rowVersion,
+    }: {
+      readonly command: Command;
+      readonly rowVersion: number;
+    }): Promise<void> => {
+      const versioned = { params: { projectId, deliveryId }, ifMatch: rowVersion };
+      switch (command.kind) {
+        case 'edit':
+          await client.call(putDeliveryRoute, { ...versioned, body: command.body });
+          return;
+        case 'receive':
+          await client.call(receiveDeliveryRoute, { ...versioned, body: command.body });
+          return;
+        case 'cancel':
+          await client.call(cancelDeliveryRoute, {
+            ...versioned,
+            body: { reason: command.reason },
+          });
+      }
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: deliveriesKey(scope, projectId) }),
+  });
+}

@@ -1,0 +1,107 @@
+import { deliveryChoicesSchema, deliverySchema } from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import {
+  delivery,
+  DELIVERY_CHOICES,
+  DELIVERY_ID,
+  deliveryServer,
+  LINE_ID,
+  PACKAGE_ID,
+  SUBMITTAL_ID,
+} from '../../test/delivery-server';
+import { TEST_PROJECT } from '../../test/fake-api';
+import { sent } from '../../test/inspection-server';
+import { renderApp } from '../../test/render-app';
+
+const LIST = `/projects/${TEST_PROJECT.projectId}/deliveries`;
+const ONE = `${LIST}/${DELIVERY_ID}`;
+
+describe('the fake delivery records', () => {
+  it('are_what_the_contract_says', () => {
+    deliverySchema.strict().parse(delivery());
+    deliveryChoicesSchema.strict().parse(DELIVERY_CHOICES);
+  });
+});
+
+describe('the delivery log', () => {
+  it('lists_a_late_delivery_with_a_link_to_its_page', async () => {
+    await renderApp({ path: LIST, apiClient: deliveryServer(delivery()).client });
+    expect(await screen.findByRole('link', { name: 'DEL-TWR-0001' })).toHaveAttribute('href', ONE);
+    const row = within(screen.getByRole('list', { name: 'Deliveries' }));
+    expect(row.getByText('Late')).toBeInTheDocument();
+    expect(row.getByText('1 without an approved material')).toBeInTheDocument();
+  });
+
+  it('offers_no_new_delivery_to_a_reader', async () => {
+    const reader = { ...DELIVERY_CHOICES, mayCreate: false };
+    await renderApp({ path: LIST, apiClient: deliveryServer(delivery(), reader).client });
+    await screen.findByRole('link', { name: 'DEL-TWR-0001' });
+    expect(screen.queryByRole('button', { name: 'New delivery' })).not.toBeInTheDocument();
+  });
+
+  it('records_a_delivery_with_the_chosen_material', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(delivery());
+    await renderApp({ path: LIST, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'New delivery' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(dialog.getAllByText('Fill this in correctly').length).toBeGreaterThan(0);
+    expect(sent(call, 'createDelivery')).toHaveLength(0);
+
+    await user.type(dialog.getByLabelText('Supplier'), 'Gulf Steel');
+    await user.selectOptions(dialog.getByLabelText('Work package'), PACKAGE_ID);
+    await user.type(dialog.getByLabelText('Expected on'), '2027-03-01');
+    await user.type(dialog.getByLabelText('Description'), 'Rebar');
+    await user.type(dialog.getByLabelText('Expected quantity'), '12.5');
+    await user.type(dialog.getByLabelText('Unit'), 't');
+    await user.selectOptions(dialog.getByLabelText('Approved material'), SUBMITTAL_ID);
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(call, 'createDelivery')).toHaveLength(1);
+    });
+    expect(sent(call, 'createDelivery')[0]).toMatchObject({
+      body: {
+        supplierName: 'Gulf Steel',
+        wbsNodeId: PACKAGE_ID,
+        expectedOn: '2027-03-01',
+        lines: [
+          { description: 'Rebar', uom: 't', expectedQty: 12.5, materialSubmittalId: SUBMITTAL_ID },
+        ],
+      },
+    });
+  });
+
+  it('receives_only_what_was_counted_at_the_version_read', async () => {
+    const user = userEvent.setup();
+    const { client, call } = deliveryServer(delivery());
+    await renderApp({ path: ONE, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'Receive' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const confirm = dialog.getByRole('button', { name: 'Confirm receipt' });
+    await user.click(confirm);
+    // An empty field is not a count of zero.
+    expect(dialog.getByText('Fill this in correctly')).toBeInTheDocument();
+    expect(sent(call, 'receiveDelivery')).toHaveLength(0);
+
+    await user.type(dialog.getByLabelText('Received quantity (kg)'), '980');
+    await user.click(confirm);
+    await waitFor(() => {
+      expect(sent(call, 'receiveDelivery')[0]).toMatchObject({
+        ifMatch: 3,
+        body: { lines: [{ lineId: LINE_ID, receivedQty: 980 }] },
+      });
+    });
+  });
+
+  it('shows_a_reader_the_delivery_and_no_command', async () => {
+    const record = delivery({ canEdit: false });
+    await renderApp({ path: ONE, apiClient: deliveryServer(record).client });
+    expect(await screen.findByText('Rebar 16 mm')).toBeInTheDocument();
+    for (const name of ['Receive', 'Change', 'Cancel delivery', 'Add file']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+});

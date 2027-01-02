@@ -31,7 +31,8 @@
     "rfis": "طلبات المعلومات",
     "orgChart": "الهيكل التنظيمي",
     "setUp": "الإعداد",
-    "materialInspections": "فحص المواد"
+    "materialInspections": "فحص المواد",
+    "deliveries": "التوريدات"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",
@@ -67,7 +68,8 @@
     "siteSettings": "مواعيد التقارير ومن يقدّمها.",
     "rfis": "الأسئلة على المخططات والمواصفات وإجاباتها.",
     "orgChart": "الشركات ومقاعدها ومن يشغلها.",
-    "materialInspections": "المواد المورَّدة ونتائج فحصها."
+    "materialInspections": "المواد المورَّدة ونتائج فحصها.",
+    "deliveries": "المنتظر وصوله إلى الموقع وما وصل."
   },
   "partyType": {
     "developer": "المطوّر",
