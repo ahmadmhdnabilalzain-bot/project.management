@@ -50,8 +50,13 @@ export class PermitEvaluation {
       changed.set(permit.id, requestedAt);
     }
     // An overlap was weighed as it stood: a permit sent again or renewed since is weighed again.
+    // Accepted in the same instant as a change does not say which came first, so it does not count.
     const stands = (at: Date | undefined, otherId: string) =>
-      at !== undefined && [permit.id, otherId].every((id) => at >= (changed.get(id) ?? at));
+      at !== undefined &&
+      [permit.id, otherId].every((id) => {
+        const last = changed.get(id);
+        return last === undefined || at > last;
+      });
     return others.map((other) => ({
       permit: other,
       acknowledged: stands(acknowledged.get(other.id), other.id),
