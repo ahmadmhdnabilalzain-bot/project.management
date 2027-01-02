@@ -108,7 +108,9 @@ export const programmeActivity = pgTable(
       columns: [table.tenantId, table.projectId, table.id],
     }),
     // Deferred in the migration: one change may swap two codes.
-    unique('programme_activity_code_uq').on(table.tenantId, table.projectId, table.code),
+    // The project comes last: the foreign key checks know only (tenant_id, project_id), and would
+    // scan these indexes for every link of a large import instead of the primary key.
+    unique('programme_activity_code_uq').on(table.tenantId, table.code, table.projectId),
     ofProgramme('programme_activity_programme_fk', table),
     foreignKey({
       name: 'programme_activity_node_fk',
@@ -120,7 +122,7 @@ export const programmeActivity = pgTable(
       columns: [table.tenantId, table.projectId, table.calendarRef],
       foreignColumns: [calendar.tenantId, calendar.projectId, calendar.id],
     }).onDelete('restrict'),
-    index('programme_activity_node_idx').on(table.tenantId, table.projectId, table.wbsNodeId),
+    index('programme_activity_node_idx').on(table.tenantId, table.wbsNodeId, table.projectId),
     check(
       'programme_activity_kind',
       sql`${table.kind} in ('task', 'start_milestone', 'finish_milestone')`,
