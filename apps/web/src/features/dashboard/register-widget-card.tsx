@@ -1,6 +1,7 @@
 import {
   drawingStatusWidgetSchema,
   inspectionStatusWidgetSchema,
+  ncrStatusWidgetSchema,
   rfiStatusWidgetSchema,
   submittalStatusWidgetSchema,
   type DashboardWidget,
@@ -38,6 +39,12 @@ const REGISTERS = {
     headline: 'register.awaitingInspection',
     empty: 'register.noInspections',
   },
+  W08: {
+    schema: ncrStatusWidgetSchema,
+    register: 'quality/ncrs',
+    headline: 'register.openNcrs',
+    empty: 'register.noNcrs',
+  },
   W27: {
     schema: drawingStatusWidgetSchema,
     register: 'document-control/drawings',
@@ -60,12 +67,18 @@ const FIGURES: Readonly<Record<string, Words>> = {
   sentBack: 'register.sentBack',
   approved: 'register.approved',
   reviewLate: 'register.reviewLate',
+  toAnswer: 'register.toAnswer',
+  answerLate: 'register.answerLate',
+  toAccept: 'register.toAccept',
+  toRectify: 'register.toRectify',
+  toClose: 'register.toClose',
+  critical: 'register.critical',
   published: 'register.published',
   inProgress: 'register.inProgress',
 };
 
 /** These are late: said in the colour of lateness, beside their own words. */
-const LATE = new Set(['overdue', 'reviewLate']);
+const LATE = new Set(['overdue', 'reviewLate', 'answerLate', 'critical']);
 
 export const isRegisterWidget = (id: string): id is RegisterWidgetId =>
   Object.hasOwn(REGISTERS, id);
