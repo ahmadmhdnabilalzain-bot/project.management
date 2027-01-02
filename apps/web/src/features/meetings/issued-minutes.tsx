@@ -5,6 +5,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { ActionRow } from './action-row';
 import { CommandError } from './command-error';
 import { textOf } from './item-text';
+import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
 import { useGiveCopy } from './minutes-queries';
 
@@ -17,6 +18,7 @@ export function IssuedMinutes({
   readonly minutes: IssuedMinutesResponse;
 }) {
   const { t } = useTranslation('meetings');
+  const language = useLanguage();
   const companyName = useCompanyName();
   const user = useSignedInUser();
   const give = useGiveCopy(user, projectId);
@@ -74,7 +76,7 @@ export function IssuedMinutes({
                 {item.visibility === 'restricted' && <Badge>{t('minutes.named')}</Badge>}
               </p>
               <p dir="auto" className="mt-1">
-                {textOf(item)}
+                {textOf(item, language)}
               </p>
             </li>
           ))}

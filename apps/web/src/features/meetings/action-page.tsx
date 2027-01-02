@@ -22,6 +22,7 @@ import { ActionFacts, ActionState } from './action-row';
 import { useAction, useActionCommand } from './actions-queries';
 import { CommandError, isOvertaken } from './command-error';
 import { textOf } from './item-text';
+import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
 import { ACTIONS_PATH, ISSUED_MINUTES_PATH } from './paths';
 
@@ -54,6 +55,7 @@ function Action({
   readonly action: MeetingActionDetailResponse;
 }) {
   const { t } = useTranslation('meetings');
+  const language = useLanguage();
   const format = useFormatters();
   const companyName = useCompanyName();
   // The action as it was when the person was asked: trying again is replayed, not repeated.
@@ -65,7 +67,7 @@ function Action({
   return (
     <>
       <PageHeader
-        title={textOf(action)}
+        title={textOf(action, language)}
         breadcrumbs={[
           { label: t('actions.title'), to: ACTIONS_PATH.replace('$projectId', projectId) },
           { label: action.ref },
@@ -120,6 +122,9 @@ function Action({
                     {format.date(new Date(entry.at))}
                   </span>
                 </p>
+                {entry.selfChecked && (
+                  <p className="text-sm text-text-muted">{t('actions.selfChecked')}</p>
+                )}
                 {entry.note && <p dir="auto">{entry.note}</p>}
               </li>
             ))}

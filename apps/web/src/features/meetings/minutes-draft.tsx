@@ -1,20 +1,17 @@
-import { MINUTE_ITEM_KINDS, PROBLEM_CODES, type MeetingMinutesResponse } from '@pm/contracts';
+import { MINUTE_ITEM_KINDS, type MeetingMinutesResponse } from '@pm/contracts';
 import { useState } from 'react';
+import { useBlocker } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../../api/errors';
 import { Button, Dialog } from '../../components/ui';
+import { DiscardQuestion } from '../../components/ui/discard-question';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError, isOvertaken } from './command-error';
 import { blankItem, type Draft, formOf, inputOf, type ItemForm, missingOf } from './draft-model';
 import { MinuteItemForm } from './minute-item-form';
+import { useRefusalSentence } from './refusal-sentence';
 import { useMinutesChange } from './minutes-queries';
 
 /** Refusals that name the item and what is wrong with it: the server's sentence is shown. */
-const NAMES_THE_ITEM: readonly string[] = [
-  PROBLEM_CODES.actionOwnerInvalid,
-  PROBLEM_CODES.minutesInvalid,
-];
-
 export function MinutesDraft({
   projectId,
   meetingId,
@@ -36,18 +33,28 @@ export function MinutesDraft({
   const items = typed?.items ?? draft.items.map(formOf);
   const version = typed?.version ?? draft.rowVersion;
   const edit = (next: ItemForm[]) => {
-    change.reset();
-    setTyped({ version, items: next });
+    // A change that is on its way keeps its answer.
+    if (!change.isPending) change.reset();
+    setTyped((held) => ({ version: held?.version ?? draft.rowVersion, items: next }));
   };
   const isComplete = items.every((item) => missingOf(item).length === 0);
   const send = (command: 'save' | 'issue') => {
     setChecked(true);
     if (!isComplete) return;
+    const sent = items;
     change.mutate(
-      { command, version, items: items.map(inputOf) },
+      {
+        command,
+        version,
+        items: sent.map(inputOf),
+        onSaved: (saved) => {
+          setTyped((held) => held && { ...held, version: saved });
+        },
+      },
       {
         onSuccess: () => {
-          setTyped(undefined);
+          // What was typed while it was on its way is still to be saved.
+          setTyped((held) => (held?.items === sent ? undefined : held));
           setChecked(false);
         },
         onSettled: () => {
@@ -56,10 +63,14 @@ export function MinutesDraft({
       },
     );
   };
-  const refusal =
-    change.error instanceof ApiError && NAMES_THE_ITEM.includes(change.error.code)
-      ? change.error.problem?.detail
-      : undefined;
+  // Leaving the page, or the browser, asks first while something is not saved.
+  const isUnsaved = typed !== undefined;
+  const leaving = useBlocker({
+    shouldBlockFn: () => isUnsaved,
+    enableBeforeUnload: () => isUnsaved,
+    withResolver: true,
+  });
+  const refusal = useRefusalSentence(change.error);
 
   return (
     <section aria-label={t('minutes.draft')} className="flex flex-col gap-3">
@@ -125,6 +136,11 @@ export function MinutesDraft({
           {t(typed ? 'minutes.unsaved' : 'minutes.saved')}
         </p>
       </div>
+      {leaving.status === 'blocked' && (
+        <Dialog isOpen title={t('minutes.unsaved')} onClose={leaving.reset}>
+          <DiscardQuestion onKeep={leaving.reset} onDiscard={leaving.proceed} />
+        </Dialog>
+      )}
       {isAsking && (
         <Dialog
           isOpen

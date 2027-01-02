@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, type BadgeTone } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { textOf } from './item-text';
+import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
 import { ACTION_PATH } from './paths';
 
@@ -56,6 +57,7 @@ export function ActionRow({
   readonly projectId: string;
   readonly action: MeetingActionResponse;
 }) {
+  const language = useLanguage();
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 last:border-b-0">
       <Link
@@ -63,7 +65,7 @@ export function ActionRow({
         params={{ projectId, actionId: action.id }}
         className="inline-flex min-h-11 flex-wrap items-center gap-2 font-medium text-accent-text underline-offset-4 hover:underline"
       >
-        <bdi>{textOf(action)}</bdi>
+        <bdi>{textOf(action, language)}</bdi>
         <span className="text-sm text-text-muted">
           <bdi>{action.ref}</bdi>
         </span>

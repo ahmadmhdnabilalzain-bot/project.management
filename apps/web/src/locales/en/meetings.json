@@ -201,7 +201,13 @@
     "open": "Minutes",
     "latest": "Latest minutes",
     "latestRead": "Read the minutes",
-    "held": "Held on {{date}}"
+    "held": "Held on {{date}}",
+    "textEn": "What was said (English)",
+    "textAr": "What was said (Arabic)",
+    "refusals": {
+      "actionOwner": "Choose another company or person for this action.",
+      "invalid": "This item cannot be kept as it is."
+    }
   },
   "actions": {
     "title": "Meeting actions",
@@ -217,6 +223,7 @@
     "checkedBy": "checked by {{company}} on {{date}}",
     "fromMinutes": "Open the minutes it comes from",
     "history": "History",
+    "selfChecked": "Checked by the company that did the work",
     "noHistory": "Nothing has happened yet.",
     "note": "Note",
     "command": {
@@ -248,8 +255,16 @@
     "title": "Files",
     "none": "No files",
     "open": "Open",
-    "checking": "Being checked",
     "add": "Add a file",
-    "sending": "Sending the file"
+    "sending": "Sending the file",
+    "status": {
+      "pending_upload": "Upload not finished",
+      "quarantined": "Being checked",
+      "clean": "Ready",
+      "infected": "Refused: unsafe",
+      "scan_failed": "Check failed",
+      "rejected": "Refused",
+      "deleted": "Removed"
+    }
   }
 }

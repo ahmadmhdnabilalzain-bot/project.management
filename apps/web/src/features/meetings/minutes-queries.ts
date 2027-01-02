@@ -81,9 +81,16 @@ export function useIssuedMinutes(scope: ProjectScope, projectId: string, minutes
 
 export type MinutesChange =
   | { readonly command: 'start' }
-  | { readonly command: 'save'; readonly version: number; readonly items: MinuteItemInput[] }
+  | ({ readonly command: 'save' } & Writing)
   /** Saves what is on screen, then issues exactly that. */
-  | { readonly command: 'issue'; readonly version: number; readonly items: MinuteItemInput[] };
+  | ({ readonly command: 'issue' } & Writing);
+
+interface Writing {
+  readonly version: number;
+  readonly items: MinuteItemInput[];
+  /** The version the save left: what is typed stays on it, also when the issue is refused. */
+  readonly onSaved: (version: number) => void;
+}
 
 export function useMinutesChange(scope: ProjectScope, projectId: string, meetingId: string) {
   const client = useApiClient();
@@ -111,6 +118,7 @@ export function useMinutesChange(scope: ProjectScope, projectId: string, meeting
         return;
       }
       const version = await save(change.version, change.items);
+      change.onSaved(version);
       if (change.command === 'save') return;
       await client.call(issueMinutesRoute, {
         params,

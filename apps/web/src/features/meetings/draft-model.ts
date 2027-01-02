@@ -1,6 +1,6 @@
 /** The draft as the editor holds it, and as the server takes it. */
 import type { MeetingMinutesResponse, MinuteItemInput } from '@pm/contracts';
-import { asText, textOf } from './item-text';
+import { asText } from './item-text';
 
 export type Draft = NonNullable<MeetingMinutesResponse['draft']>;
 export type ItemKind = MinuteItemInput['kind'];
@@ -11,6 +11,8 @@ export interface ItemForm {
   readonly key: string;
   readonly kind: ItemKind;
   readonly text: string;
+  /** The Arabic beside an English text, where an item was written in both; null where not. */
+  readonly arabic: string | null;
   readonly side: Side | '';
   readonly contractual: boolean;
   readonly restricted: boolean;
@@ -27,6 +29,7 @@ export const blankItem = (kind: ItemKind, key: string): ItemForm => ({
   key,
   kind,
   text: '',
+  arabic: null,
   side: '',
   contractual: false,
   restricted: false,
@@ -41,7 +44,8 @@ export const blankItem = (kind: ItemKind, key: string): ItemForm => ({
 
 export const formOf = (item: MinuteItemInput): ItemForm => ({
   ...blankItem(item.kind, item.itemKey),
-  text: textOf(item),
+  text: item.textEn ?? item.textAr ?? '',
+  arabic: item.textEn !== null && item.textAr !== null ? item.textAr : null,
   side: item.decidedByPartyClass ?? '',
   contractual: item.contractualFlag,
   restricted: item.visibility === 'restricted',
@@ -59,17 +63,22 @@ export type Missing = 'text' | 'side' | 'company' | 'dueOn';
 /** What an item still needs before the server can keep it. */
 export function missingOf(form: ItemForm): readonly Missing[] {
   return [
-    ...(form.text.trim() === '' ? (['text'] as const) : []),
+    ...(form.text.trim() === '' && (form.arabic?.trim() ?? '') === '' ? (['text'] as const) : []),
     ...(form.kind === 'decision' && form.side === '' ? (['side'] as const) : []),
     ...(form.kind === 'action' && form.company === '' ? (['company'] as const) : []),
     ...(form.kind === 'action' && form.dueOn === '' ? (['dueOn'] as const) : []),
   ];
 }
 
+const textsOf = ({ text, arabic }: ItemForm) =>
+  arabic === null
+    ? asText(text.trim())
+    : { textEn: text.trim() || null, textAr: arabic.trim() || null };
+
 export const inputOf = (form: ItemForm): MinuteItemInput => ({
   itemKey: form.key,
   kind: form.kind,
-  ...asText(form.text.trim()),
+  ...textsOf(form),
   decidedByPartyClass: form.kind === 'decision' && form.side !== '' ? form.side : null,
   contractualFlag: form.kind === 'decision' && form.contractual,
   visibility: form.restricted ? 'restricted' : 'attendees_and_tagged',

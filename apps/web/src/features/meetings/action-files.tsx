@@ -1,9 +1,21 @@
+import type { AttachmentStatus } from '@pm/contracts';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Skeleton } from '../../components/ui';
+import { Badge, type BadgeTone, Button, buttonStyles, Card, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { useSaveAttachment } from '../submittals/document-queries';
 import { useActionFiles, useAddActionFile } from './actions-queries';
 import { CommandError } from './command-error';
+
+const TONE: Readonly<Record<AttachmentStatus, BadgeTone>> = {
+  pending_upload: 'neutral',
+  quarantined: 'info',
+  clean: 'success',
+  infected: 'danger',
+  scan_failed: 'warning',
+  rejected: 'danger',
+  deleted: 'neutral',
+};
 
 /** The evidence: the company asked adds it while the action is with it, everyone given it reads. */
 export function ActionFiles({
@@ -20,6 +32,7 @@ export function ActionFiles({
   const files = useActionFiles(user, projectId, actionId);
   const add = useAddActionFile(user, projectId, actionId);
   const save = useSaveAttachment(projectId);
+  const inputId = useId();
 
   return (
     <Card title={t('files.title')}>
@@ -43,28 +56,35 @@ export function ActionFiles({
                 {t('files.open')}
               </Button>
             ) : (
-              <span className="text-sm text-text-muted">{t('files.checking')}</span>
+              <Badge tone={TONE[file.status]}>{t(`files.status.${file.status}`)}</Badge>
             )}
           </li>
         ))}
       </ul>
       {mayAdd && (
-        <label className="mt-3 flex flex-col gap-1">
-          <span className="font-medium">{t('files.add')}</span>
+        <div className="mt-3 flex flex-col items-start gap-1">
+          {/* The browser words its own file control in its own language, so it is drawn here. */}
           <input
+            id={inputId}
             type="file"
             disabled={add.isPending}
-            className="min-h-11 py-2"
+            className="peer sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (file) add.mutate(file);
             }}
           />
-          <span role="status" className="text-sm text-text-muted">
+          <label
+            htmlFor={inputId}
+            className={`${buttonStyles('secondary')} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--color-focus) peer-disabled:opacity-60`}
+          >
+            {t('files.add')}
+          </label>
+          <p role="status" className="text-sm text-text-muted">
             {add.isPending ? t('files.sending') : ''}
-          </span>
-        </label>
+          </p>
+        </div>
       )}
       {(add.error ?? save.error) && <CommandError error={add.error ?? save.error} />}
     </Card>

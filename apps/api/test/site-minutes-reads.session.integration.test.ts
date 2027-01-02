@@ -1,8 +1,4 @@
-import {
-  issuedMinutesSchema,
-  latestMinutesSchema,
-  meetingActionDetailSchema,
-} from '@pm/contracts';
+import { issuedMinutesSchema, latestMinutesSchema, meetingActionDetailSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   BASE,
@@ -10,6 +6,7 @@ import {
   consultant,
   contractor,
   drafted,
+  fixtureRun,
   issue,
   meeting,
   note,
@@ -81,6 +78,27 @@ describe('the latest issued minutes', () => {
   });
 });
 
+describe('a company that no longer takes part', () => {
+  it('is_told_nothing_of_the_latest_minutes_it_was_given', async () => {
+    const leaver = await party('main_contractor', 'project_manager');
+    await issuedOf('LEFT', [
+      note('For the one who leaves', {
+        visibility: 'restricted',
+        taggedOrganisationIds: [leaver.person.organisationId],
+      }),
+    ]);
+    expect(await latestOf(leaver)).not.toBeNull();
+    // Invited again and not yet joined: the person still holds the seat and its permissions.
+    await fixtureRun(`update participants set status = 'invited' where id = $1`, [
+      leaver.person.participantId,
+    ]);
+
+    const answer = await read(leaver, LATEST);
+
+    expect(answer.statusCode, answer.body).toBe(404);
+  });
+});
+
 describe('an action', () => {
   it('leads_to_its_minutes_also_for_a_company_that_was_not_invited', async () => {
     const issued = await issuedOf('LINK', [task('Send the method statement')]);
@@ -94,6 +112,14 @@ describe('an action', () => {
 });
 
 describe('the draft of the minutes', () => {
+  it('does_not_offer_a_person_who_was_absent', async () => {
+    const held = await meeting('AWAY', { attendance: 'absent' });
+
+    const { draft } = await drafted(held.id, [note('Progress')]);
+
+    expect(draft?.people).toEqual([]);
+  });
+
   it('names_who_can_be_asked_or_tagged_and_who_attended', async () => {
     const painters = await recordOnly('Painting works');
     const stopped = await party('main_contractor', 'project_manager');

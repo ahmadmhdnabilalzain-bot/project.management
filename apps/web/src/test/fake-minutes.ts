@@ -5,6 +5,7 @@ import type {
   MeetingMinutesResponse,
   RouteContract,
 } from '@pm/contracts';
+import type { AttachmentResponse } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
 import { refusal, TEST_ORGANISATION_ID } from './fake-api';
@@ -121,12 +122,13 @@ export function minutesPageData(
 
 export interface FakeMinutes {
   readonly page?: MeetingMinutesResponse;
-  readonly latest?: IssuedMinutesResponse | null;
+  readonly latest?: IssuedMinutesResponse | Error | null;
+  readonly files?: readonly AttachmentResponse[];
   readonly byId?: IssuedMinutesResponse | Error;
   readonly detail?: MeetingActionDetailResponse;
   readonly list?: readonly MeetingActionResponse[];
-  /** Answers commands, in the order they arrive. An error is thrown. */
-  readonly commands?: readonly (Error | 'ok')[];
+  /** Answers commands, in the order they arrive. An error is thrown; a promise is waited for. */
+  readonly commands?: readonly (Error | 'ok' | Promise<unknown>)[];
 }
 
 export function fakeMinutes({
@@ -136,19 +138,21 @@ export function fakeMinutes({
   detail = actionDetail(),
   list = [action()],
   commands = [],
+  files = [],
 }: FakeMinutes) {
   const answers = [...commands];
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     const command = (data: unknown) => {
       const answer = answers.shift() ?? 'ok';
+      if (answer instanceof Promise) return answer.then(() => ok(data));
       return answer === 'ok' ? ok(data) : Promise.reject(answer);
     };
     switch (route.operationId) {
       case 'getMeetingMinutes':
         return ok(page);
       case 'getLatestMinutes':
-        return ok({ latest });
+        return latest instanceof Error ? Promise.reject(latest) : ok({ latest });
       case 'getMinutes':
         return byId instanceof Error ? Promise.reject(byId) : ok(byId);
       case 'listMeetingActions':
@@ -156,7 +160,7 @@ export function fakeMinutes({
       case 'getMeetingAction':
         return ok(detail);
       case 'listAttachments':
-        return ok({ items: [], nextCursor: null });
+        return ok({ items: files, nextCursor: null });
       case 'listMeetings':
         return ok({ items: [], nextCursor: null, canCreate: false });
       case 'putMinutesDraft': {

@@ -53,7 +53,7 @@ export function MinuteItemForm({ number, item, draft, isChecked, onChange, onRem
         </Button>
       </div>
       <TextArea
-        label={t('minutes.text')}
+        label={t(item.arabic === null ? 'minutes.text' : 'minutes.textEn')}
         value={item.text}
         maxLength={500}
         required
@@ -63,6 +63,18 @@ export function MinuteItemForm({ number, item, draft, isChecked, onChange, onRem
           set({ text: event.target.value });
         }}
       />
+      {item.arabic !== null && (
+        <TextArea
+          label={t('minutes.textAr')}
+          value={item.arabic}
+          maxLength={500}
+          dir="rtl"
+          lang="ar"
+          onChange={(event) => {
+            set({ arabic: event.target.value });
+          }}
+        />
+      )}
       {item.kind === 'decision' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Select

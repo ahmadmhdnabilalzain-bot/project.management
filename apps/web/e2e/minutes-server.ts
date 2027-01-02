@@ -67,6 +67,7 @@ function actionOf(meeting: Meeting, side: Side): MeetingActionDetailResponse | n
             note: meeting.flaggedWith,
             organisationName: CONSULTANT,
             at: '2027-01-12T09:00:00.000Z',
+            selfChecked: false,
           },
         ]
       : [],

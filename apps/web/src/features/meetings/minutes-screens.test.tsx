@@ -249,3 +249,217 @@ describe('an action', () => {
     expect(row?.textContent).toContain('ACT-MT1-HC-PRG-0001');
   });
 });
+
+const refused = (code: string, status: number, detail = 'Refused.') =>
+  new ApiError({
+    code,
+    status,
+    operation: 'putMinutesDraft',
+    message: detail,
+    problem: {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      code,
+      detail,
+      requestId: 'req-test',
+    },
+  });
+
+const addNote = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
+  await user.click(await screen.findByRole('button', { name: 'Add a note' }));
+  await user.type(screen.getByRole('textbox', { name: /What was said/ }), text);
+};
+const saveButton = () => screen.getByRole('button', { name: 'Save draft' });
+
+describe('the draft while it is being saved or issued', () => {
+  it('keeps what is typed on the version the save left when the issue is refused', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(MINUTES, { commands: ['ok', refused('MINUTES_INVALID', 422)] });
+    await addNote(user, 'Progress');
+
+    await user.click(screen.getByRole('button', { name: 'Issue for comment' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Issue for comment' }));
+    await waitFor(() => {
+      expect(sent('issueMinutes')).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(sent('putMinutesDraft')).toHaveLength(2);
+    });
+    // The fake server answers the save with version 3.
+    expect(sent('putMinutesDraft')[1]).toMatchObject({ ifMatch: 3 });
+  });
+
+  it('does not throw away what is typed while a save is on its way', async () => {
+    const user = userEvent.setup();
+    let answer = (): void => undefined;
+    const slow = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const { sent } = await open(MINUTES, { commands: [slow] });
+    await addNote(user, 'Progress');
+    await user.click(saveButton());
+
+    await user.type(screen.getByRole('textbox', { name: /What was said/ }), ' on level 3');
+    answer();
+
+    await waitFor(() => {
+      expect(saveButton().getAttribute('aria-busy')).not.toBe('true');
+    });
+    expect(screen.getByRole('textbox', { name: /What was said/ })).toHaveProperty(
+      'value',
+      'Progress on level 3',
+    );
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(sent('putMinutesDraft')).toHaveLength(2);
+    });
+    expect(sent('putMinutesDraft')[1]).toMatchObject({
+      ifMatch: 3,
+      body: { items: [{ textEn: 'Progress on level 3' }] },
+    });
+  });
+
+  it('saves over the version that was typed on, not over a newer one read since', async () => {
+    const user = userEvent.setup();
+    const page = minutesPageData();
+    const { sent, queryClient } = await open(MINUTES, { page });
+    await addNote(user, 'Progress');
+
+    if (page.draft) page.draft.rowVersion = 7;
+    await queryClient.invalidateQueries();
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(sent('putMinutesDraft')).toHaveLength(1);
+    });
+    expect(sent('putMinutesDraft')[0]).toMatchObject({ ifMatch: 2 });
+  });
+
+  it('offers no second save once a colleague has saved over it', async () => {
+    const user = userEvent.setup();
+    await open(MINUTES, { commands: [refused('STALE_VERSION', 409)] });
+    await addNote(user, 'Progress');
+
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(saveButton()).toHaveProperty('disabled', true);
+    });
+  });
+
+  it('asks before the page is left with something unsaved', async () => {
+    const user = userEvent.setup();
+    const { router } = await open(MINUTES);
+    await addNote(user, 'Progress');
+
+    await user.click(screen.getByRole('link', { name: 'All meeting actions' }));
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Keep/ }));
+    expect(router.state.location.pathname).toBe(MINUTES);
+    expect(screen.getByRole('textbox', { name: /What was said/ })).toHaveProperty(
+      'value',
+      'Progress',
+    );
+  });
+
+  it('says a refusal in Arabic on an Arabic page, with the number of the item', async () => {
+    const user = userEvent.setup();
+    const english = 'Item 2: choose another company.';
+    await open(MINUTES, { commands: [refused('ACTION_OWNER_INVALID', 422, english)] }, 'ar');
+    await user.click(await screen.findByRole('button', { name: 'إضافة ملاحظة' }));
+    await user.type(screen.getByRole('textbox', { name: /ما قيل/ }), 'تقدم');
+
+    await user.click(screen.getByRole('button', { name: 'حفظ المسودة' }));
+
+    expect(await screen.findByText(/اختر شركة أخرى/)).toBeDefined();
+    expect(screen.queryByText(english)).toBeNull();
+  });
+
+  it('keeps the Arabic of an item written in both languages', async () => {
+    const user = userEvent.setup();
+    const page = minutesPageData();
+    if (page.draft) {
+      page.draft.items = [
+        {
+          itemKey: 'c3f0a8de-2c1b-4d5e-9a77-0d3f5b1e2a90',
+          kind: 'note',
+          textEn: 'Access is closed',
+          textAr: 'المدخل مغلق',
+          decidedByPartyClass: null,
+          contractualFlag: false,
+          visibility: 'attendees_and_tagged',
+          taggedOrganisationIds: [],
+          hasCost: false,
+          action: null,
+        },
+      ];
+    }
+    const { sent } = await open(MINUTES, { page });
+
+    await user.type(
+      await screen.findByRole('textbox', { name: /What was said \(English\)/ }),
+      ' today',
+    );
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(sent('putMinutesDraft')).toHaveLength(1);
+    });
+    expect(sent('putMinutesDraft')[0]).toMatchObject({
+      body: { items: [{ textEn: 'Access is closed today', textAr: 'المدخل مغلق' }] },
+    });
+  });
+});
+
+describe('the files of an action', () => {
+  const file = (status: 'clean' | 'infected') => ({
+    id: 'b7a1f3d2-9c4e-4f10-8a6b-5d2e7c9f1a34',
+    filename: 'evidence.pdf',
+    contentType: 'application/pdf',
+    projectId: TEST_PROJECT.projectId,
+    recordType: 'meeting_action',
+    recordId: action().id,
+    sizeBytes: 1000,
+    status,
+    refusalReason: null,
+    createdAt: '2027-01-12T09:00:00.000Z',
+  });
+
+  it('says that a refused file is refused, not that it is being checked', async () => {
+    await open(ONE_ACTION, { files: [file('infected')] });
+
+    expect(await screen.findByText('Refused: unsafe')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+  });
+
+  it('offers to add one only to who may report the action', async () => {
+    await open(ONE_ACTION, { detail: { ...actionDetail(), actions: ['flag'] } });
+    await screen.findByText('No files');
+    expect(screen.queryByLabelText('Add a file')).toBeNull();
+  });
+
+  it('offers to add one to who may report it', async () => {
+    await open(ONE_ACTION, { detail: { ...actionDetail(), actions: ['reportDone'] } });
+    expect(await screen.findByLabelText('Add a file')).toBeDefined();
+  });
+});
+
+describe('a role that may not read the latest minutes', () => {
+  it('is shown no error about them', async () => {
+    const { sent } = await open(`${PROJECT}/meetings`, { latest: refused('FORBIDDEN', 403) });
+
+    await waitFor(() => {
+      expect(sent('getLatestMinutes')).toHaveLength(1);
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
