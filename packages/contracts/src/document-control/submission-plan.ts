@@ -51,6 +51,7 @@ export const submissionPlanItemSchema = z.object({
   titleEn: z.string(),
   titleAr: z.string(),
   systemId: z.uuid().nullable(),
+  systemCode: z.string().nullable(),
   responsibleOrgId: z.uuid(),
   responsibleName: z.string(),
   subcontractorOrgId: z.uuid().nullable(),
@@ -77,6 +78,13 @@ export const submissionPlanSchema = z.object({
   mayAdd: z.boolean(),
 });
 export type SubmissionPlan = z.infer<typeof submissionPlanSchema>;
+
+/** What the form of the contractor may name. */
+export const submissionPlanChoicesSchema = z.object({
+  systems: z.array(z.object({ id: z.uuid(), code: z.string() })),
+  subcontractors: z.array(z.object({ organisationId: z.uuid(), name: z.string() })),
+});
+export type SubmissionPlanChoices = z.infer<typeof submissionPlanChoicesSchema>;
 
 export const submissionPlanImportSchema = z.object({
   added: z.number().int(),
@@ -110,6 +118,15 @@ export const listSubmissionPlanRoute = defineRoute({
   summary: 'The submission schedule: a contractor reads its own rows, the others read all.',
   tags,
   responses: { 200: { description: 'The schedule', schema: submissionPlanSchema }, ...refused },
+});
+
+export const getSubmissionPlanChoicesRoute = defineRoute({
+  operationId: 'getSubmissionPlanChoices',
+  method: 'get',
+  path: `${base}/choices`,
+  summary: 'The systems and subcontractors a planned submission may name.',
+  tags,
+  responses: { 200: { description: 'The choices', schema: submissionPlanChoicesSchema }, ...refused },
 });
 
 export const createSubmissionPlanItemRoute = defineRoute({

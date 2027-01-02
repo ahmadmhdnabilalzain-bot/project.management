@@ -4,7 +4,7 @@ import type { PlanCaller } from './submission-plan.access.js';
 import type { ReadPlanItem } from './submission-plan.repository.js';
 
 export function toPlanItem(
-  { item, responsibleName, subcontractorName, submitted, unseen }: ReadPlanItem,
+  { item, systemCode, responsibleName, subcontractorName, submitted, unseen }: ReadPlanItem,
   caller: PlanCaller,
   today: string,
 ): SubmissionPlanItem {
@@ -16,6 +16,7 @@ export function toPlanItem(
     titleAr: item.titleAr,
     systemId: item.systemId,
     responsibleOrgId: item.responsibleOrgId,
+    systemCode,
     responsibleName,
     subcontractorOrgId: item.subcontractorOrgId,
     subcontractorName,

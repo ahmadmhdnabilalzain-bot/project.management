@@ -89,6 +89,7 @@ describe('a planned submission', () => {
       latestSubmitDate: day(22),
       plannedTooLate: true,
       progress: null,
+      systemCode: 'FA-1',
       status: 'planned',
       mayEdit: true,
     });
@@ -98,6 +99,17 @@ describe('a planned submission', () => {
         mayEdit: false,
       });
       expect((await listed(who)).mayAdd, who).toBe(false);
+    }
+  });
+
+  it('offers the contractor, and no one else, the systems and subcontractors to name', async () => {
+    const choices = await call('checker', 'GET', `${PLAN}/choices`);
+
+    expect(choices.json(), choices.body).toMatchObject({
+      systems: [{ id: systemId, code: 'FA-1' }],
+    });
+    for (const who of ['resident', 'developer'] as const) {
+      expect((await call(who, 'GET', `${PLAN}/choices`)).statusCode, who).toBe(403);
     }
   });
 

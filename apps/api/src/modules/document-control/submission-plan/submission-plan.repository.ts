@@ -1,5 +1,5 @@
 import { PARTY_TYPE_CATALOGUE, type SubmittalKind } from '@pm/contracts';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { organisations, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -15,6 +15,7 @@ export type PlanItemValues = Omit<
 
 export interface ReadPlanItem {
   readonly item: PlanItemRow;
+  readonly systemCode: string | null;
   readonly responsibleName: string;
   readonly subcontractorName: string | null;
   readonly submitted: boolean;
@@ -51,12 +52,14 @@ export const readItems = (
   tx
     .select({
       item: items,
+      systemCode: requirementSystems.systemCode,
       responsibleName: responsible.legalNameEn,
       subcontractorName: subcontractor.legalNameEn,
       submitted,
       unseen,
     })
     .from(items)
+    .leftJoin(requirementSystems, eq(requirementSystems.id, items.systemId))
     .innerJoin(responsible, eq(responsible.id, items.responsibleOrgId))
     .leftJoin(subcontractor, eq(subcontractor.id, items.subcontractorOrgId))
     .where(
@@ -123,13 +126,13 @@ export async function systemIds(
   return new Map(rows.map(({ code, id }) => [code, id]));
 }
 
-/** The subcontractors and suppliers on the project, by their name in lower case. */
-export async function subcontractorIds(
+/** The subcontractors and suppliers on the project, by name. */
+export function subcontractors(
   tx: TenantTransaction,
   projectId: string,
-): Promise<ReadonlyMap<string, string>> {
-  const rows = await tx
-    .select({ id: organisations.id, name: organisations.legalNameEn })
+): Promise<{ organisationId: string; name: string }[]> {
+  return tx
+    .selectDistinct({ organisationId: organisations.id, name: organisations.legalNameEn })
     .from(participants)
     .innerJoin(organisations, eq(organisations.id, participants.organisationId))
     .where(
@@ -138,10 +141,9 @@ export async function subcontractorIds(
         inArray(participants.partyType, SUBCONTRACTOR_TYPES),
         ne(participants.status, 'removed'),
         isNull(participants.deletedAt),
-        isNotNull(organisations.legalNameEn),
       ),
-    );
-  return new Map(rows.map(({ name, id }) => [name.toLowerCase(), id]));
+    )
+    .orderBy(asc(organisations.legalNameEn));
 }
 
 export async function isOwnSubmittal(

@@ -2,6 +2,7 @@ import type {
   CreateSubmissionPlanItem,
   SaveSubmissionPlanItem,
   SubmissionPlan,
+  SubmissionPlanChoices,
   SubmissionPlanImport,
   SubmissionPlanItem,
 } from '@pm/contracts';
@@ -47,6 +48,18 @@ export class SubmissionPlanService {
       const rows = await repository.readItems(tx, projectId, { ownedBy });
       const today = this.today();
       return { data: rows.map((row) => toPlanItem(row, caller, today)), mayAdd: caller.mayPlan };
+    });
+  }
+
+  choices(target: PlanTarget): Promise<SubmissionPlanChoices> {
+    return this.scoped(target, async (tx) => {
+      const systems = await repository.systemIds(tx, target.projectId);
+      return {
+        systems: [...systems]
+          .map(([code, id]) => ({ id, code }))
+          .sort((a, b) => a.code.localeCompare(b.code)),
+        subcontractors: await repository.subcontractors(tx, target.projectId),
+      };
     });
   }
 
@@ -109,7 +122,12 @@ export class SubmissionPlanService {
     rows: readonly PlanRow[],
   ): Promise<{ line: number; item: CreateSubmissionPlanItem }[]> {
     const systems = await repository.systemIds(tx, projectId);
-    const subcontractors = await repository.subcontractorIds(tx, projectId);
+    const subcontractors = new Map(
+      (await repository.subcontractors(tx, projectId)).map((company) => [
+        company.name.toLowerCase(),
+        company.organisationId,
+      ]),
+    );
     const faults: Fault[] = [];
     const unknown = (line: number, column: string) =>
       faults.push({
@@ -157,8 +175,8 @@ export class SubmissionPlanService {
       if (![...systems.values()].includes(systemId)) throw unknownPlanReference('systemId');
     }
     if (subcontractorOrgId !== null) {
-      const known = await repository.subcontractorIds(tx, projectId);
-      if (![...known.values()].includes(subcontractorOrgId)) {
+      const known = await repository.subcontractors(tx, projectId);
+      if (!known.some((company) => company.organisationId === subcontractorOrgId)) {
         throw unknownPlanReference('subcontractorOrgId');
       }
     }

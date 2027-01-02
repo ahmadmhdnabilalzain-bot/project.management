@@ -3,6 +3,7 @@ import {
   createSubmissionPlanItemRoute,
   type CreateSubmissionPlanItem,
   createSubmissionPlanItemSchema,
+  getSubmissionPlanChoicesRoute,
   importSubmissionPlanRoute,
   type ImportSubmissionPlan,
   importSubmissionPlanSchema,
@@ -11,6 +12,7 @@ import {
   type SaveSubmissionPlanItem,
   saveSubmissionPlanItemSchema,
   type SubmissionPlan,
+  type SubmissionPlanChoices,
   type SubmissionPlanImport,
   type SubmissionPlanItem,
   withdrawSubmissionPlanItemRoute,
@@ -51,6 +53,15 @@ export class SubmissionPlanController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<SubmissionPlan> {
     return this.plan.list(targetOf(request, projectId));
+  }
+
+  @Route(getSubmissionPlanChoicesRoute)
+  @RequirePermission(edit, submittalRouteResource(edit))
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<SubmissionPlanChoices> {
+    return this.plan.choices(targetOf(request, projectId));
   }
 
   @Route(createSubmissionPlanItemRoute)

@@ -423,6 +423,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
   // The schedule is of the submittals of the stage.
+  'SubmissionPlanController.choices',
   'SubmissionPlanController.create',
   'SubmissionPlanController.import',
   'SubmissionPlanController.save',
