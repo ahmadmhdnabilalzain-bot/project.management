@@ -313,6 +313,44 @@ describe('the corrective action', () => {
   });
 });
 
+describe('who may move it on', () => {
+  it('keeps an overseeing company that is neither side from moving or closing it', async () => {
+    const raised = await raise(officer);
+    const path = `${PATH}/${raised.id}`;
+    expect((await assign(officer, raised.id, officer)).statusCode).toBe(OK);
+    // It oversees and holds both permissions, but neither raised it nor has to act.
+    expect((await assign(rival, raised.id, rival)).statusCode).toBe(FORBIDDEN);
+    await photo(raised.id, officer);
+    expect((await post(officer, `${path}/done`)).statusCode).toBe(OK);
+    expect((await post(rival, `${path}/close`)).statusCode).toBe(FORBIDDEN);
+    expect((await post(secondOfficer, `${path}/close`)).statusCode).toBe(OK);
+  });
+
+  it('decides a command on the place of the record, not on any place of the person', async () => {
+    const elsewhere = (await createNode(fixture.locations, ctxA, PROJECT_A1, null, 'plot', 'AWY'))
+      .id;
+    // Assigns elsewhere only, and reads everywhere as a site engineer.
+    const both = await browserFor(await people().colleague(PROJECT_A1, officer, 'hse_officer'));
+    await fixture.adminExec(
+      `update project_member_roles set abac_conditions = $1
+       where project_member_id in (select id from project_members where user_id = $2)`,
+      [JSON.stringify({ locations: [elsewhere], disciplines: 'all' }), both.userId],
+    );
+    await fixture.adminExec(
+      `insert into project_member_roles
+       select (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(),
+         'role_key', 'site_engineer',
+         'abac_conditions', '{"locations": "all", "disciplines": "all"}'::jsonb))).*
+       from project_member_roles r
+       where project_member_id in (select id from project_members where user_id = $1)`,
+      [both.userId],
+    );
+    const here = await raise(officer);
+    expect((await get(both, `${PATH}/${here.id}`)).statusCode).toBe(OK);
+    expect((await assign(both, here.id, rival)).statusCode).toBe(FORBIDDEN);
+  });
+});
+
 describe('the photos of an observation', () => {
   const FILES = '/attachments';
   const list = (who: Seat, id: string) =>
@@ -325,6 +363,23 @@ describe('the photos of an observation', () => {
       expect((await list(who, raised.id)).statusCode).toBe(OK);
     }
     expect((await list(enabling, raised.id)).statusCode).toBe(NOT_FOUND);
+  });
+
+  it('are no longer taken once it is closed', async () => {
+    const raised = await raise(officer);
+    const path = `${PATH}/${raised.id}`;
+    await assign(officer, raised.id, rival);
+    await photo(raised.id, rival);
+    await post(rival, `${path}/done`);
+    expect((await post(officer, `${path}/close`)).statusCode).toBe(OK);
+    const late = await post(officer, FILES, {
+      recordType: 'hse_observation',
+      recordId: raised.id,
+      filename: 'rail.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes: 12,
+    });
+    expect(refusal(late)).toBe('ATTACHMENT_RECORD_CLOSED');
   });
 
   it('are added only by the company that raised it or has to act on it', async () => {
