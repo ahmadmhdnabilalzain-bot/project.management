@@ -94,12 +94,37 @@ beforeAll(async () => {
   await upgrade.admin.query('update installation set multiple_tenants_allowed = true');
   await seedWorld(postgres);
   const harness = createHarness(postgres);
+  // The engine that seeds this old schema is today's, and it reads columns later slices added.
+  await upgrade.admin.query(
+    'alter table workflow_template_version add column scope_project_id uuid',
+  );
+  const stepTables = ['workflow_step', 'con_workflow_step'];
+  for (const table of stepTables) {
+    await upgrade.admin.query(
+      `alter table ${table} add column awaiting_since timestamptz,
+         add column remaining_business_ms bigint, add column clarifications jsonb`,
+    );
+  }
+  // No delegations exist in an old release; the engine asks for them at every step it opens.
+  await upgrade.admin.query(
+    `create function workflow_delegations_in_force(uuid, date)
+       returns table (delegator_user_id uuid, delegate_user_id uuid, template_key text)
+       language sql as 'select null::uuid, null::uuid, null::text where false'`,
+  );
   await publishSlaTemplate(harness);
   await instanceWithTimer(postgres, harness, 'wsh', randomUUID());
   const conRecord = randomUUID();
   harness.module.register(conRecord, { recordClass: 'con', contractId: IDS.contract });
   await joinContract(postgres, IDS.participantContractor);
   await instanceWithTimer(postgres, harness, 'con', conRecord);
+  await upgrade.admin.query('drop function workflow_delegations_in_force(uuid, date)');
+  await upgrade.admin.query('alter table workflow_template_version drop column scope_project_id');
+  for (const table of stepTables) {
+    await upgrade.admin.query(
+      `alter table ${table} drop column awaiting_since, drop column remaining_business_ms,
+         drop column clarifications`,
+    );
+  }
   const tenantB = { tenant_id: IDS.tenantB, project_id: IDS.projectB1 };
   for (const table of [
     'workflow_instance',

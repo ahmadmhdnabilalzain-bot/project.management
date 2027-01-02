@@ -4,6 +4,7 @@
  * submittal chain and record port. Stand-ins: the identity provider and the uploaded bytes and
  * their copies.
  */
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type {
   MarkupLayersResponse,
@@ -33,6 +34,7 @@ import {
   count,
   DUE,
   fixture,
+  joinLater,
   LATER,
   openStep,
   type Person,
@@ -610,4 +612,61 @@ describe('an old sign-in with one database connection', () => {
     // Far below the pool's ten second wait for a connection.
     expect(Date.now() - started).toBeLessThan(5_000);
   }, 60_000);
+});
+
+describe('a delegate signs for a colleague', () => {
+  it('seals and prints whom a delegate signs for', async () => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    await joinLater('deputy');
+    const today = dubaiDateOf(new Date());
+    const granted = await call('resident', 'POST', '/workflow/delegations', {
+      body: { delegateUserId: users.get('deputy'), startsOn: today, endsOn: today },
+    });
+    expect(granted.statusCode, granted.body).toBe(201);
+    await stepUp('deputy');
+    const asked = { outcome: 'approved_with_comments', comment: COMMENT };
+    const issued = await call('deputy', 'POST', '/signatures/challenges', {
+      body: {
+        ...asked,
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'approve_record',
+      },
+      version: (await read('deputy', id)).rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const { challengeId } = issued.json<SignatureChallengeResponse>();
+    const decided = await call('deputy', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+      body: { ...asked, signature: signatureBody(challengeId) },
+      version: open.rowVersion,
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+
+    const { rows } = await run(
+      `select s.acting_for_user_id as "actingFor", convert_from(s.statement_json, 'UTF8') as statement,
+              n.content->'data'->'signature'->>'signerName' as "signedName",
+              n.content->'data'->'review'->>'reviewerName' as reviewer
+         from grt_signature_event s
+         join grt_document_render_jobs j on j.requested_by = s.signer_user_id
+         join grt_document_render_snapshots n on n.job_id = j.id
+        where s.signer_user_id = $1 and j.template = 'review-sheet'`,
+      [users.get('deputy')],
+    );
+    expect(rows).toHaveLength(1);
+    const sealed = rows[0] as {
+      actingFor: string;
+      statement: string;
+      signedName: string;
+      reviewer: string;
+    };
+    expect(sealed.actingFor).toBe(users.get('resident'));
+    expect(JSON.parse(sealed.statement)).toMatchObject({
+      signer: { userId: users.get('deputy'), actingForUserId: users.get('resident') },
+    });
+    // The marks keep the delegate first in any script.
+    expect(sealed.signedName).toBe('\u200edeputy\u200e for resident');
+    expect(sealed.reviewer).toBe('\u200edeputy\u200e for resident');
+  });
 });

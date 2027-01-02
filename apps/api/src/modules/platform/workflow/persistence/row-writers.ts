@@ -34,6 +34,9 @@ export async function insertStep(
     breach_level: step.breachLevel,
     deemed_withheld_at: step.deemedWithheldAt,
     row_version: step.rowVersion,
+    awaiting_since: step.awaitingSince,
+    remaining_business_ms: step.remainingBusinessMs,
+    clarifications: jsonb(step.clarifications),
     ...classKeyColumns(key, state),
   });
 }
@@ -53,6 +56,7 @@ export async function insertDecision(
     step_key: decision.stepKey,
     cycle: decision.cycle,
     actor_id: decision.actorId,
+    acting_for_user_id: decision.actingForId,
     actor_organisation_id: decision.actorOrganisationId,
     outcome: decision.outcome,
     has_text: decision.hasText,

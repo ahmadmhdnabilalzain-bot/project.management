@@ -173,7 +173,8 @@ async function start(publishChain: boolean): Promise<void> {
     new SubmittalReviewSheets(new Outbox(), reviews),
   );
   const registry = new WorkflowRegistry(['submittal'], () => true);
-  registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
+  const record = { recordType: 'submittal', templateKeys: [] };
+  registry.register({ ...record, module: workflow, resolver: workflow });
   engine = new WorkflowEngineService({
     instances: new InstanceRepository(),
     templates,

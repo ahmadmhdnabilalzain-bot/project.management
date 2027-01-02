@@ -25,7 +25,8 @@ function tidy(text: string): string {
 function within(text: string, max: number): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '');
-  return `${cut.trimEnd()}…`;
+  // Tidied again: the cut may take the last Arabic letter and leave its direction mark behind.
+  return tidy(`${cut.trimEnd()}…`);
 }
 
 /** One line of at most `max` characters; `undefined` when nothing shows. */
@@ -37,6 +38,24 @@ export function sheetLine(text: string | null | undefined, max: number): string 
     max,
   );
   return line === '' ? undefined : line;
+}
+
+/**
+ * A mark that is read as a left-to-right letter. The document takes the direction of a name from its
+ * first letter, so an Arabic delegate would turn "A for B" around and name B as the signer.
+ */
+const LTR_MARK = '\u200e';
+
+/**
+ * "A for B" on one line of at most `max`, in that order in any script. When both do not fit, each is
+ * cut as little as leaves the other its half, so that neither person drops off the document.
+ */
+export function actingName(name: string, actingFor: string, max: number): string {
+  const joint = `${LTR_MARK} for `;
+  const room = max - LTR_MARK.length - joint.length;
+  const half = Math.floor(room / 2);
+  const first = within(name, Math.max(half, room - actingFor.length));
+  return `${LTR_MARK}${first}${joint}${within(actingFor, room - first.length)}`;
 }
 
 /** Text that keeps its line breaks; `undefined` when nothing shows. */

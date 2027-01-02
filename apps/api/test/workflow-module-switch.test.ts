@@ -57,6 +57,7 @@ class TestRecordModule implements OnModuleInit {
       recordType: 'rfi',
       module: {} as never,
       resolver: {} as never,
+      templateKeys: [],
     });
   }
 }

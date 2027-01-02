@@ -29,7 +29,9 @@ export const PEOPLE = {
   controller: { org: IDS.consultant, role: 'consultant_document_controller' },
   manager: { org: IDS.contractor, role: 'project_manager' },
 } as const;
-export type Person = keyof typeof PEOPLE;
+/** Seated only once a step is open, so that it is not theirs in their own name. */
+const LATECOMERS = { deputy: { org: IDS.consultant, role: 'resident_engineer' } } as const;
+export type Person = keyof typeof PEOPLE | keyof typeof LATECOMERS;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
 export const COMMENT = 'Add the slip resistance test report and resubmit.';
@@ -50,8 +52,7 @@ const browsers = new Map<Person, Browser>();
 export const run = (text: string, values: unknown[]) =>
   fixture.postgres.adminPool.query(text, values);
 
-async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
+async function seat(name: Person, org: string, role: string): Promise<void> {
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -122,14 +123,22 @@ export async function startSignedReviewWorld(): Promise<void> {
     undefined,
     fixture.database,
   );
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    // Signed in an hour ago: the signer must sign in again.
-    await browser.signIn(name, '/', Math.floor(Date.now() / 1000) - 3_600);
-    browsers.set(name, browser);
+  for (const name of Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]) {
+    await join(name, PEOPLE[name].org, PEOPLE[name].role);
   }
 }
+
+async function join(name: Person, org: string, role: string): Promise<void> {
+  await seat(name, org, role);
+  const browser = new Browser(app);
+  // Signed in an hour ago: the signer must sign in again.
+  await browser.signIn(name, '/', Math.floor(Date.now() / 1000) - 3_600);
+  browsers.set(name, browser);
+}
+
+/** Seats and signs in a colleague once records are already waiting. */
+export const joinLater = (who: keyof typeof LATECOMERS): Promise<void> =>
+  join(who, LATECOMERS[who].org, LATECOMERS[who].role);
 
 export async function stopSignedReviewWorld(): Promise<void> {
   await closeAuthApps();

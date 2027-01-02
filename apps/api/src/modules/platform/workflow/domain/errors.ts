@@ -13,6 +13,7 @@ export const WORKFLOW_RULES = {
   commentRequired: 'DECISION_COMMENT_REQUIRED',
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
   wouldStrandStep: 'DECISION_WOULD_STRAND_STEP',
+  clarificationLimit: 'CLARIFICATION_LIMIT_REACHED',
   noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
   assigneesUnchanged: 'ASSIGNEES_UNCHANGED',
   templateInvalid: 'TEMPLATE_INVALID',
@@ -68,6 +69,10 @@ const RULE_PROBLEMS = {
   },
   [WORKFLOW_RULES.wouldStrandStep]: {
     code: PROBLEM_CODES.decisionWouldStrandStep,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.clarificationLimit]: {
+    code: PROBLEM_CODES.clarificationLimitReached,
     status: HTTP_UNPROCESSABLE,
   },
   [WORKFLOW_RULES.noEligibleAssignee]: {

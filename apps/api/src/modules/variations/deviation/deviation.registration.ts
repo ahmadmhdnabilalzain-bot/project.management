@@ -6,12 +6,13 @@ import type { WorkflowRegistration } from '../../platform/workflow/workflow-regi
 import { VariationReviewers } from '../approval/variation.reviewers.js';
 import { allows } from '../variation.decisions.js';
 import { VariationRecords } from '../variation.records.js';
-import { DEVIATION_RECORD_TYPE } from './approval-chain.js';
+import { DEVIATION_RECORD_TYPE, DEVIATION_TEMPLATE_KEY } from './approval-chain.js';
 import { DeviationWorkflow } from './deviation.workflow.js';
 
 /** What the engine needs to run a deviation's approval. The API and the worker both use it. */
 export function deviationRegistration(workflow: DeviationWorkflow): WorkflowRegistration {
-  return { recordType: DEVIATION_RECORD_TYPE, module: workflow, resolver: workflow };
+  const record = { recordType: DEVIATION_RECORD_TYPE, templateKeys: [DEVIATION_TEMPLATE_KEY] };
+  return { ...record, module: workflow, resolver: workflow };
 }
 
 /** For the worker, which has no container. */

@@ -12,7 +12,7 @@ import {
   type WorkflowEffect,
   type WorkflowState,
 } from './state.js';
-import { cancelTimers, scheduleTimers } from './timers.js';
+import { cancelTimers, closeQuestion, scheduleTimers } from './timers.js';
 
 type MutableState = Mutable<WorkflowState>;
 type MutableStep = Mutable<StepState>;
@@ -60,6 +60,9 @@ export function createCycleSteps(run: Run, commercial: CommercialInput | undefin
     remindersFired: 0,
     breachLevel: 0,
     deemedWithheldAt: null,
+    awaitingSince: null,
+    remainingBusinessMs: null,
+    clarifications: [],
     rowVersion: 1,
   }));
   for (const step of state.steps) {
@@ -176,6 +179,9 @@ export function cancelOpenSteps(run: Run, stageIndex?: number): void {
     }
     step.status = 'cancelled';
     step.rowVersion += 1;
+    if (step.awaitingSince !== null) {
+      closeQuestion(step, entryFor(run, step.key).step, run.deps);
+    }
     cancelTimers(run.state, step.id);
     if (wasLive) {
       run.effects.push({ type: 'step_cancelled', stepId: step.id });

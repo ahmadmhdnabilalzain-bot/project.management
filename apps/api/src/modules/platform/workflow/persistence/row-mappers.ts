@@ -29,6 +29,10 @@ export function toStep(row: Row): StepState {
     breachLevel: asNumber(row['breach_level']),
     deemedWithheldAt: asDate(row['deemed_withheld_at']),
     rowVersion: asNumber(row['row_version']),
+    awaitingSince: asDate(row['awaiting_since']),
+    remainingBusinessMs:
+      row['remaining_business_ms'] === null ? null : asNumber(row['remaining_business_ms']),
+    clarifications: row['clarifications'] as StepState['clarifications'],
   };
 }
 
@@ -39,6 +43,7 @@ export function toDecision(row: Row): DecisionState {
     stepKey: row['step_key'] as string,
     cycle: asNumber(row['cycle']),
     actorId: row['actor_id'] as string | null,
+    actingForId: row['acting_for_user_id'] as string | null,
     actorOrganisationId: row['actor_organisation_id'] as string | null,
     outcome: row['outcome'] as DecisionState['outcome'],
     signatureEventId: row['signature_event_id'] as string | null,

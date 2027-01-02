@@ -723,6 +723,52 @@ describe('a work inspection, from draft to result', () => {
     });
   });
 
+  it('lets a stand-in record only what the inspector they stand in for still may', async () => {
+    const id = await scheduled();
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    // Joins once the step is open, so that only the delegation gives them a part in it.
+    const deputy = await seatsOn(run, TENANT).colleague(PROJECT, inspector, 'resident_engineer');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":"all","locations":"all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [deputy.userId],
+    );
+    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+    const granted = await send(inspector, 'POST', '/workflow/delegations', {
+      delegateUserId: deputy.userId,
+      startsOn: today,
+      endsOn: today,
+    });
+    expect(granted.statusCode, granted.body).toBe(201);
+    const roleOfInspector = (role: string) =>
+      run(
+        `update project_member_roles set role_key = $2 where project_member_id in
+           (select id from project_members where user_id = $1)`,
+        [inspector.userId, role],
+      );
+    await roleOfInspector('inspector');
+    try {
+      const { openStep } = await read(deputy, id);
+      const record = async (outcome: string, comment: string) =>
+        (await as(deputy)).request(
+          'POST',
+          `${BASE}/workflow/steps/${openStep?.stepId ?? ''}/decisions`,
+          headersOf(openStep?.rowVersion, randomUUID()),
+          undefined,
+          { outcome, comment },
+        );
+      await ok(record('approved', 'Passed.'), 403);
+      // Returning it needs no more than inspecting, which the inspector still may.
+      await ok(record('revise_and_resubmit', 'Rework the joint.'));
+    } finally {
+      await roleOfInspector('resident_engineer');
+      // Gone again: other tests rely on there being one inspector.
+      await run(`update project_members set deleted_at = now() where user_id = $1`, [
+        deputy.userId,
+      ]);
+    }
+  });
+
   it('never lets one person both make and judge, even where the records say they could', async () => {
     const rows = (column: 'created_by' | 'submitted_by', id: string) =>
       column === 'created_by'

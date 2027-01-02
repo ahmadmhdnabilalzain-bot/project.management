@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './review-sheet-text.js';
+import {
+  actingName,
+  dubaiDate,
+  dubaiTime,
+  sheetLine,
+  sheetParagraph,
+} from './review-sheet-text.js';
 
 describe('text of a review sheet', () => {
   it('takes out the characters that only steer the layout, and keeps Arabic marks', () => {
@@ -29,5 +35,37 @@ describe('text of a review sheet', () => {
 
   it('tells the time as the Emirates do', () => {
     expect(dubaiTime(new Date('2026-12-31T20:05:00Z'))).toBe('00:05');
+  });
+});
+
+describe('the name of a delegate on a sheet', () => {
+  // The left-to-right marks: without them a line that starts in Arabic reads right to left.
+  const line = (first: string, second: string) => `\u200e${first}\u200e for ${second}`;
+
+  it.each([
+    ['two Latin names', 'Sara Nasser', 'Omar Haddad'],
+    ['two Arabic names', 'أحمد علي', 'محمد حسن'],
+    ['an Arabic delegate', 'أحمد علي', 'Omar Haddad'],
+    ['an Arabic principal', 'Sara Nasser', 'محمد حسن'],
+  ])('keeps the delegate first with %s', (_why, name, other) => {
+    expect(actingName(name, other, 120)).toBe(line(name, other));
+  });
+
+  it('leaves no direction mark behind when the cut takes the last Arabic letter', () => {
+    const name = `\u200f${'a'.repeat(118)}\u0623`;
+
+    expect(actingName(name, 'Omar', 120)).not.toContain('\u200f');
+  });
+
+  it.each([
+    ['both long', 'a'.repeat(120), 'b'.repeat(120)],
+    ['the first long', 'a'.repeat(120), 'Omar'],
+    ['the second long', 'Sara', 'b'.repeat(120)],
+  ])('fits the limit and keeps both people with %s', (_why, name, other) => {
+    const both = actingName(name, other, 120);
+
+    // The marks count within the limit.
+    expect(both.length).toBeLessThanOrEqual(120);
+    expect(both).toMatch(new RegExp(`^\\u200e${name.slice(0, 4)}.* for ${other.slice(0, 4)}`));
   });
 });

@@ -1,5 +1,6 @@
 import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import {
   grtAttachments,
   grtDocumentJobs,
@@ -8,9 +9,11 @@ import {
 } from '../../../platform/database/schema/index.js';
 import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ParticipationRepository } from '../../auth-session/index.js';
 import {
   flattenSteps,
   stepOutcomePermissions,
+  StepStandIns,
   TemplateRepository,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
@@ -18,6 +21,7 @@ import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.j
 import type { SubmittalState } from './domain/submittal-state.js';
 import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
+import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 
 export interface OpenedReviewStep {
   readonly tenantId: string;
@@ -44,11 +48,16 @@ interface RoundRow extends Record<string, unknown> {
   readonly due_at: string | null;
   readonly decided_at: string | null;
   readonly row_version: string;
-  readonly candidates: readonly { readonly userId: string }[];
+  readonly candidates: readonly { readonly userId: string; readonly organisationId: string }[];
   readonly submitter_ids: readonly string[];
   readonly submitter_id: string;
   readonly template_key: string;
   readonly template_version: number;
+  readonly tenant_id: string;
+  readonly project_id: string;
+  readonly owner_org_id: string;
+  readonly discipline_code: string | null;
+  readonly location_path: string | null;
 }
 
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
@@ -70,6 +79,11 @@ export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: st
 export class SubmittalReviewRepository {
   constructor(
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
+    private readonly standIns: Pick<StepStandIns, 'lending'> = new StepStandIns(),
+    private readonly reviewers: Pick<
+      SubmittalReviewersRepository,
+      'eligible'
+    > = new SubmittalReviewersRepository(new ParticipationRepository()),
   ) {}
 
   async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<void> {
@@ -193,8 +207,10 @@ export class SubmittalReviewRepository {
              s.step_key, s.stage_index, s.status, o.id as organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
-             i.template_key, i.template_version
+             i.template_key, i.template_version, v.tenant_id, v.project_id, v.owner_org_id,
+             v.discipline_code, l.path as location_path
         from submittal_revisions v
+        left join location_nodes l on l.id = v.location_node_id
          -- A recalled revision is sent again on a new instance, whose cycles start over.
         join workflow_step_all s
           on s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
@@ -224,7 +240,7 @@ export class SubmittalReviewRepository {
         dueAt: dateOf(row.due_at),
         decidedAt: dateOf(row.decided_at),
         rowVersion: Number(row.row_version),
-        candidateUserIds: row.candidates.map((candidate) => candidate.userId),
+        ...(await this.peopleOf(tx, row, step)),
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
@@ -234,6 +250,38 @@ export class SubmittalReviewRepository {
       });
     }
     return rounds;
+  }
+
+  /**
+   * The step's people, and for an open step whoever stands in for one of them today, each stand-in
+   * with the permissions the person they stand in for still holds: nobody lends what they lost.
+   */
+  private async peopleOf(
+    tx: TenantTransaction,
+    row: RoundRow,
+    step: StepDefinition,
+  ): Promise<Pick<ReviewStepRecord, 'candidateUserIds' | 'standInMay'>> {
+    const named = row.candidates.map((candidate) => candidate.userId);
+    if (row.status !== 'open') return { candidateUserIds: named };
+    const standInMay = await this.standIns.lending(tx, {
+      templateKey: row.template_key,
+      candidates: row.candidates,
+      submitterIds: row.submitter_ids,
+      permissions: stepOutcomePermissions(step).values(),
+      eligibleNow: (organisationId, permission) =>
+        this.reviewers.eligible(tx, {
+          tenantId: row.tenant_id,
+          projectId: row.project_id,
+          organisationId,
+          permissions: [permission as Permission],
+          record: {
+            ownerOrgId: row.owner_org_id,
+            disciplineCode: row.discipline_code,
+            locationPath: row.location_path,
+          },
+        }),
+    });
+    return { candidateUserIds: [...new Set([...named, ...standInMay.keys()])], standInMay };
   }
 
   /** The step as the template version the instance is pinned to defines it; each version read once. */

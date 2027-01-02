@@ -240,6 +240,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.workflow_delegation.definer_scope': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'Leader ruling R10: `workflow_delegations_in_force` reads the delegations of the transaction tenant and project, for a step another company opens. It returns only those in force. Tested in workflow-delegation.integration.test.ts.',
+  },
   'public.assistant_conversations.purge_read': {
     roles: ['pm_assistant_purge'],
     command: 'SELECT',

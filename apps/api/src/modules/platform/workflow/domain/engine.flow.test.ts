@@ -81,6 +81,17 @@ describe('startWorkflow', () => {
       ),
     ).rejects.toThrow(/unknown step/);
   });
+
+  it('refuses a template that lacks a constrained step as TEMPLATE_INVALID, not as a crash', async () => {
+    // The definition is data a tenant or a project published: sending a record must answer 422.
+    await expect(
+      startWorkflow(
+        startInput({ extraConstraints: [{ stepKey: 'gone', actorNot: ['instance.submitter'] }] }),
+        definition(serial(step('a'))),
+        makeDeps(),
+      ),
+    ).rejects.toMatchObject({ rule: 'TEMPLATE_INVALID' });
+  });
 });
 
 describe('decideStep in a serial chain', () => {

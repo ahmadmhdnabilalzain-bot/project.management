@@ -86,6 +86,7 @@ describe('resubmission and signatures', () => {
         stepId: firstStepId(state),
         cycle: 1,
         actorOrganisationId: reviewer.organisationId,
+        actingForId: null,
         outcome: 'approved',
       },
     ]);

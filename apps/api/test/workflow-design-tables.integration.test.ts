@@ -72,7 +72,13 @@ beforeAll(async () => {
         step('answer', {
           permission: 'rfi:respond',
           outcomes: ['approved'],
-          sla: { due: { unit: 'working_days', amount: 7 }, reminders: [], escalation: [] },
+          clarification: { max: 1 },
+          sla: {
+            due: { unit: 'working_days', amount: 7 },
+            reminders: [],
+            escalation: [],
+            pauseOn: ['request_clarification'],
+          },
         }),
         step('accept', {
           permission: 'rfi:close',
@@ -187,6 +193,16 @@ const codeOf = (promise: Promise<unknown>): Promise<string> =>
   promise.then(
     () => 'no error',
     (error: unknown) => (error as { code?: string }).code ?? String(error),
+  );
+
+const question = (snapshot: WorkflowSnapshot): Promise<WorkflowSnapshot> =>
+  inScope(harness, addressee, (tx) =>
+    harness.engine.requestClarification(tx, {
+      actor: addressee,
+      instanceId: snapshot.state.id,
+      stepId: stepByKey(snapshot.state, 'answer').id,
+      comment: 'Which drawing?',
+    }),
   );
 
 // Named as whole literals: scripts/ci_changes.py lists the documents that tests read.
@@ -313,16 +329,29 @@ const RFI_TABLE: Record<string, Row> = {
     const answered = await decide(await open(RFI), 'answer', addressee);
     expect(shape(answered)).toEqual(at('open', ['accept']));
   },
-  // Engine slice 2 (ER-2). These two pin what the engine does today, so slice 2 must update them.
+  // ER-2: a question is not a decision, so the decision outcome stays refused.
   clarification: async () => {
     const issued = await open(RFI);
     expect(await codeOf(decide(issued, 'answer', addressee, 'request_clarification'))).toBe(
       'OUTCOME_NOT_ALLOWED',
     );
+    const asked = await question(issued);
+    expect(shape(asked)).toEqual(at('open', ['answer']));
+    expect(stepByKey(asked.state, 'answer').awaitingSince).not.toBeNull();
+    expect(asked.state.decisions).toEqual([]);
   },
   reply: async () => {
-    await Promise.resolve();
-    expect('reply' in harness.engine).toBe(false);
+    const asked = await question(await open(RFI));
+    const replied = await inScope(harness, rfiRaiser, (tx) =>
+      harness.engine.reply(tx, {
+        actor: rfiRaiser,
+        instanceId: asked.state.id,
+        stepId: stepByKey(asked.state, 'answer').id,
+        replyRef: randomUUID(),
+      }),
+    );
+    expect(shape(replied)).toEqual(at('open', ['answer']));
+    expect(stepByKey(replied.state, 'answer').awaitingSince).toBeNull();
   },
   accept: async () => {
     const answered = await decide(await open(RFI), 'answer', addressee);

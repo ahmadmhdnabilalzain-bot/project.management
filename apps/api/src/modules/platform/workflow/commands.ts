@@ -76,6 +76,24 @@ export interface ReassignCommand {
   readonly neutral?: boolean | undefined;
 }
 
+export interface ClarificationRequestCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly stepId: string;
+  readonly expectedStepRowVersion?: number | undefined;
+  /** The question. Held with the step; the audit chain carries its hash. */
+  readonly comment: string;
+}
+
+export interface ClarificationReplyCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly stepId: string;
+  readonly expectedStepRowVersion?: number | undefined;
+  /** The module's record of the answer, which the module has checked the actor may see. */
+  readonly replyRef: string;
+}
+
 export interface InstanceCommand {
   readonly actor: ActorContext;
   readonly instanceId: string;

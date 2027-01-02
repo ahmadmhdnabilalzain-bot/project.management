@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { DeviationDetail } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Person } from './support/seats.js';
+import { dubaiDateOf } from '../src/platform/calendar/civil-date.js';
 import { ORIGIN } from './support/auth-session-harness.js';
 import {
   AMOUNT,
@@ -17,6 +18,7 @@ import {
   contractId,
   nameOf,
   run,
+  seatColleague,
   useVariationWorld,
   WALLED,
   who,
@@ -284,5 +286,37 @@ describe('a contract whose only consultant is a PMC', () => {
     const priced = await price(id);
     expect(priced.statusCode, priced.body).toBe(200);
     await expectChains(id, 1);
+  });
+});
+
+describe('a delegate who raised the finding', () => {
+  it('does not decide it in the name of the one who may', async () => {
+    const decider = await seatColleague(who.certifier, 'lead_consultant_design_manager');
+    const raised = await call(who.designManager, 'POST', DEVIATIONS, {
+      body: {
+        contractId,
+        sourceKind: 'technical_query',
+        titleEn: 'Answer that changes the waterproofing',
+        lang: 'en',
+        category: 'method',
+        severity: 'minor',
+      },
+    });
+    expect(raised.statusCode, raised.body).toBe(201);
+    const { id } = raised.json<DeviationDetail>();
+    const day = dubaiDateOf(new Date());
+    const handed = await call(decider, 'POST', `${BASE}/workflow/delegations`, {
+      body: { delegateUserId: who.designManager.userId, startsOn: day, endsOn: day },
+    });
+    expect(handed.statusCode, handed.body).toBe(201);
+    const started = await start(who.resident, id);
+    expect(started.statusCode, started.body).toBe(200);
+
+    const own = await decide(who.designManager, id, 'approved', (await read(decider, id)).openStep);
+    expect(own.statusCode, own.body).toBe(403);
+    expect((await read(who.manager, id)).status).toBe('under_assessment');
+    // The one who may still decides.
+    const answer = await decide(decider, id, 'rejected');
+    expect(answer.statusCode, answer.body).toBe(200);
   });
 });

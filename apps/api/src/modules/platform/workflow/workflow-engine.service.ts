@@ -8,7 +8,9 @@ import {
   decideStep,
   type EngineDeps,
   fireTimer as fireTimerTransition,
+  answerClarification,
   reassignStep,
+  requestClarification,
   recallWorkflow,
   resubmitWorkflow,
   startWorkflow,
@@ -16,10 +18,20 @@ import {
   withdrawBySystem,
   withdrawReturned,
 } from './domain/index.js';
-import type { DeemedWithheldReason } from './domain/state.js';
+import { actingForOf } from './domain/delegation.js';
+import { flattenSteps } from './domain/definition.js';
+import { barredFrom } from './domain/rules.js';
+import type { DeemedWithheldReason, StepState, WorkflowState } from './domain/state.js';
+import type { StepDefinition } from './domain/definition.js';
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import type { ActorContext } from './ports.js';
+import { dubaiDateOf } from '../../../platform/calendar/index.js';
+import { DelegationRepository } from './persistence/delegation-repository.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
 import type {
   DecideCommand,
+  ClarificationReplyCommand,
+  ClarificationRequestCommand,
   InstanceCommand,
   ReassignCommand,
   ResubmitCommand,
@@ -51,6 +63,8 @@ import {
 
 export type {
   DecideCommand,
+  ClarificationReplyCommand,
+  ClarificationRequestCommand,
   InstanceCommand,
   ReassignCommand,
   ResubmitCommand,
@@ -82,15 +96,16 @@ export type {
 export class WorkflowEngineService {
   private readonly finisher: TransitionFinisher;
   private readonly clock: Clock;
+  private readonly delegations = new DelegationRepository();
   private readonly newId: () => string;
 
   constructor(private readonly options: WorkflowEngineOptions) {
+    this.clock = options.clock ?? systemClock;
     this.finisher = new TransitionFinisher(
       new EffectApplier(options.outbox, options.workItems),
       options.audit,
       options.logger,
     );
-    this.clock = options.clock ?? systemClock;
     this.newId = options.newId ?? randomUUID;
   }
 
@@ -191,6 +206,13 @@ export class WorkflowEngineService {
       {
         stepId: command.stepId,
         actorId: command.actor.userId,
+        actingForId: await this.actingFor(
+          tx,
+          state,
+          state.steps.find((step) => step.id === command.stepId),
+          command.actor,
+          command.outcome,
+        ),
         actorOrganisationId: command.actor.organisationId,
         outcome: command.outcome,
         comment,
@@ -200,15 +222,103 @@ export class WorkflowEngineService {
     );
   }
 
+  /**
+   * Whose step this person takes as their delegate today, or null when they are a candidate
+   * themselves or nobody's delegate. The person acted for is judged as of now, by the rule that
+   * hands steps out: whoever may no longer decide lends nobody their step (ADR-0014 Q-3, R-7).
+   * With an outcome, they must be able to record that one. A step of an earlier cycle carries the
+   * template version it ran on, and is judged by it.
+   */
+  async actingFor(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    step:
+      (Pick<StepState, 'key' | 'candidates'> & { readonly templateVersion?: number }) | undefined,
+    actor: Pick<ActorContext, 'userId' | 'organisationId'>,
+    outcome?: WorkflowDecisionOutcome,
+  ): Promise<string | null> {
+    const candidateIds = (step?.candidates ?? [])
+      .filter((candidate) => candidate.organisationId === actor.organisationId)
+      .map((candidate) => candidate.userId);
+    if (candidateIds.length === 0 || candidateIds.includes(actor.userId)) {
+      return null;
+    }
+    const today = dubaiDateOf(this.clock.now());
+    const { delegations, options } = this;
+    const links = await delegations.inForce(tx, actor.organisationId, today, state.templateKey);
+    if (links.length === 0) {
+      return null;
+    }
+    const { definition } = await options.templates.load(
+      tx,
+      state.templateKey,
+      step?.templateVersion ?? state.templateVersion,
+    );
+    const entry = flattenSteps(definition).find((found) => found.step.key === step?.key);
+    if (entry === undefined) {
+      return null;
+    }
+    const isBarred = barredFrom(state, entry);
+    // Cheap first: most people are nobody's delegate, and the eligibility read is not free.
+    if (actingForOf(links, candidateIds, actor.userId, isBarred) === null) {
+      return null;
+    }
+    const narrowed = outcome === undefined ? entry.step : onlyOutcome(entry.step, outcome);
+    const eligible = await options.resolver.resolve(tx, narrowed, {
+      recordType: state.recordType,
+      instanceId: state.id,
+      projectId: state.projectId,
+      cycle: state.cycle,
+      factsPublic: state.factsPublic,
+    });
+    const stillAllowed = new Set(eligible.map((candidate) => candidate.userId));
+    return actingForOf(
+      links,
+      candidateIds.filter((id) => stillAllowed.has(id)),
+      actor.userId,
+      isBarred,
+    );
+  }
+
+  /** Whether maker-checker keeps this person off the step, in whoever's name they would act. */
+  async isBarred(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    stepKey: string,
+    userId: string,
+  ): Promise<boolean> {
+    const { definition } = await this.options.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    const entry = flattenSteps(definition).find((found) => found.step.key === stepKey);
+    return entry === undefined || barredFrom(state, entry)(userId);
+  }
+
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
     const comment = this.checkedComment(command.comment);
-    return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>
-      decideStep(
+    let detail: AuditDetail | undefined;
+    const run = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
+      const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
+      const actingForId = await this.actingFor(
+        tx,
+        loaded.state,
+        step,
+        command.actor,
+        command.outcome,
+      );
+      detail =
+        actingForId === null
+          ? undefined
+          : { before: {}, after: { stepId: command.stepId, actingFor: actingForId } };
+      return decideStep(
         loaded.state,
         template.definition,
         {
           stepId: command.stepId,
           actorId: command.actor.userId,
+          actingForId,
           actorOrganisationId: command.actor.organisationId,
           outcome: command.outcome,
           signatureEventId: command.signatureEventId,
@@ -216,7 +326,74 @@ export class WorkflowEngineService {
           comment,
         },
         deps,
-      ),
+      );
+    };
+    return this.mutate(tx, command, 'workflow.decide', run, 'pinned', () => detail);
+  }
+
+  /**
+   * An assignee asks the submitter something (ADR-0014 D3). Not a decision. The module calls this
+   * from its own route, which has authorised the assignee as for a decision.
+   */
+  async requestClarification(
+    tx: TenantTransaction,
+    command: ClarificationRequestCommand,
+  ): Promise<WorkflowSnapshot> {
+    const question = this.checkedText('comment', command.comment);
+    let actingForId: string | null = null;
+    const ask = async (loaded: LoadedInstance, template: StoredTemplate, deps: EngineDeps) => {
+      const step = loaded.state.steps.find((candidate) => candidate.id === command.stepId);
+      actingForId = await this.actingFor(tx, loaded.state, step, command.actor);
+      return requestClarification(
+        loaded.state,
+        template.definition,
+        {
+          stepId: command.stepId,
+          actorId: command.actor.userId,
+          actingForId,
+          actorOrganisationId: command.actor.organisationId,
+          expectedStepRowVersion: command.expectedStepRowVersion,
+          comment: question.text,
+        },
+        deps,
+      );
+    };
+    return this.mutate(tx, command, 'workflow.clarification_requested', ask, 'pinned', () => ({
+      before: {},
+      after: {
+        stepId: command.stepId,
+        questionSha256: question.sha256,
+        ...(actingForId === null ? {} : { actingFor: actingForId }),
+      },
+    }));
+  }
+
+  /** The module calls this when the submitter answers: the same step and cycle go on. */
+  async reply(
+    tx: TenantTransaction,
+    command: ClarificationReplyCommand,
+  ): Promise<WorkflowSnapshot> {
+    return this.mutate(
+      tx,
+      command,
+      'workflow.clarification_answered',
+      (loaded, template, deps) =>
+        Promise.resolve(
+          answerClarification(
+            loaded.state,
+            {
+              stepId: command.stepId,
+              actorId: command.actor.userId,
+              actorOrganisationId: command.actor.organisationId,
+              expectedStepRowVersion: command.expectedStepRowVersion,
+              replyRef: command.replyRef,
+            },
+            template.definition,
+            deps,
+          ),
+        ),
+      'pinned',
+      () => ({ before: {}, after: { stepId: command.stepId, replyRef: command.replyRef } }),
     );
   }
 
@@ -548,4 +725,13 @@ export class WorkflowEngineService {
     }
     return ref;
   }
+}
+
+/** The step as if it offered one outcome, to ask who may record that one. */
+function onlyOutcome(step: StepDefinition, outcome: WorkflowDecisionOutcome): StepDefinition {
+  const outcomes = step.outcomes.filter(
+    (entry) => (typeof entry === 'string' ? entry : entry.outcome) === outcome,
+  );
+  // An outcome the step never offers is refused by name further on, not as a missing step.
+  return outcomes.length === 0 ? step : { ...step, outcomes };
 }

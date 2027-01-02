@@ -2,6 +2,7 @@ export * from './domain/index.js';
 export { InstanceBusyError, InstanceRepository } from './persistence/instance-repository.js';
 export { TemplateRepository, type StoredTemplate } from './persistence/template-repository.js';
 export { WorkItemGateway } from './persistence/work-item-gateway.js';
+export { StepStandIns } from './persistence/step-stand-ins.js';
 export { conWorkItem, workItem } from './persistence/schema/work-item-tables.js';
 export {
   openWorkItems,
@@ -17,6 +18,8 @@ export type * from './ports.js';
 export {
   WorkflowEngineService,
   type DecideCommand,
+  type ClarificationReplyCommand,
+  type ClarificationRequestCommand,
   type InstanceCommand,
   type ResubmitCommand,
   type SubmitCommand,
@@ -33,5 +36,12 @@ export {
   type BusinessCalendarSource,
 } from './tenant-business-calendar.js';
 export { WorkflowModule } from './workflow.module.js';
-export { WorkflowRegistry, type WorkflowRegistration } from './workflow-registry.js';
+export {
+  WorkflowRegistry,
+  type TemplateContract,
+  type WorkflowRegistration,
+} from './workflow-registry.js';
+export { ProjectTemplates, type ProjectTemplateCommand } from './project-templates.js';
 export { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
+export { DelegatedWork, type WaitingStep } from './delegated-work.js';
+export { DelegationRepository } from './persistence/delegation-repository.js';

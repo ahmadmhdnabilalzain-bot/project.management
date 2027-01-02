@@ -395,6 +395,61 @@ describe('deciding a step', () => {
   });
 });
 
+describe('a repeat by somebody who decided for a colleague', () => {
+  it('is let through by the template version of the step, even once a newer one drops it', async () => {
+    const key = 'wf.delegated.versions';
+    const publish = (stepKey: string) =>
+      publishTemplate(
+        harness,
+        key,
+        definition(serial(step(stepKey, { permission: 'wir:inspect', outcomes: ['rejected'] }))),
+      );
+    await publish('review');
+    const day = harness.clock.now().toISOString().slice(0, 10);
+    await postgres.adminPool.query(
+      `insert into workflow_delegation
+         (tenant_id, owner_org_id, delegator_user_id, delegate_user_id, starts_on, ends_on,
+          template_key, project_id)
+       values ($1, $2, $3, $4, $5::date - 1, $5::date + 1, $6, $7)`,
+      [
+        IDS.tenantA,
+        IDS.orgConsultant,
+        IDS.userReviewer,
+        IDS.userReviewer2,
+        day,
+        key,
+        IDS.projectA1,
+      ],
+    );
+    const delegate = { ...principalWith('resident_engineer'), userId: IDS.userReviewer2 };
+    const open = await openStep(key);
+    const request = { principal: delegate, actor: actor.reviewer2, outcome: 'rejected' } as const;
+    await approve(open.id, { ...request, comment: 'As noted.', rowVersion: open.rowVersion });
+    const instanceId = await inScope(harness, actor.reviewer2, (tx) =>
+      new InstanceRepository().findInstanceIdByStep(tx, IDS.projectA1, open.id),
+    );
+    if (instanceId === null) {
+      throw new Error('no instance');
+    }
+    await publish('approve');
+    await inScope(harness, actor.author, (tx) =>
+      harness.engine.resubmit(tx, { actor: actor.author, instanceId, factsPublic: {} }),
+    );
+
+    await expect(
+      inScope(harness, actor.reviewer2, (tx) =>
+        service.assertMayDecide(tx, {
+          ...request,
+          projectId: IDS.projectA1,
+          stepId: open.id,
+          comment: 'As noted.',
+          expectedStepRowVersion: open.rowVersion,
+        }),
+      ),
+    ).resolves.toMatchObject({ instanceId });
+  });
+});
+
 describe('the stage gate on a decision', () => {
   it('records a decision in a stage that allows the record family', async () => {
     const open = await openStep();

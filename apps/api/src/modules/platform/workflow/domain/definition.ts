@@ -57,6 +57,11 @@ const slaSchema = z.strictObject({
     .default([]),
   /** Where the step allows a system `deemed_accepted`, how long after the due moment it happens. */
   deemedAfter: durationSchema.optional(),
+  /**
+   * What stops the clock until the submitter answers (ADR-0014 D3). Only a question keeps the
+   * step open, so no outcome that ends the cycle can be named here.
+   */
+  pauseOn: z.array(z.literal('request_clarification')).max(1).optional(),
 });
 export type SlaDefinition = z.infer<typeof slaSchema>;
 
@@ -71,6 +76,8 @@ export const stepSchema = z.strictObject({
   constraints: z.strictObject({ actorNot: z.array(z.string().max(60)).max(8) }).optional(),
   distinctActors: z.boolean().default(true),
   sla: slaSchema.optional(),
+  /** An assignee may put a question to the submitter, `max` times in a cycle. */
+  clarification: z.strictObject({ max: z.number().int().min(1).max(5).default(1) }).optional(),
   signatureRequired: z.boolean().default(false),
   /** The weakest sign-in that may sign this step. Without it a signature needs `pm-mfa`. */
   signatureMinAcr: z.enum(['pm-password', 'pm-mfa']).optional(),
@@ -158,6 +165,15 @@ export function isUsableActorRef(
   const key = ACTOR_NOT_STEP.exec(ref)?.[1];
   return flat.some((other) => other.step.key === key && other.stageIndex < constrained.stageIndex);
 }
+
+/**
+ * Whether somebody could record at least one outcome the step offers. Asked of a step narrowed to
+ * one outcome, it is whether they could record that one (the ceiling of what they may lend).
+ */
+export const recordsAnOutcome = (
+  step: StepDefinition,
+  may: (permission: string) => boolean,
+): boolean => [...stepOutcomePermissions(step).values()].some(may);
 
 /** The outcomes a step allows, with the permission each needs (the step's own when an outcome names none). */
 export function stepOutcomePermissions(step: StepDefinition): ReadonlyMap<string, string> {

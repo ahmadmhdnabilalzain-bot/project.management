@@ -8,9 +8,11 @@ import { inArray } from 'drizzle-orm';
 import type { Database } from '../../../../platform/database/database.js';
 import { organisations, users } from '../../../../platform/database/schema/index.js';
 import {
+  type DelegatedWork,
   openRecordSteps,
   openWorkItems,
   type OpenRecordStep,
+  type OpenWorkItem,
   type WorkItemPosition,
 } from '../../workflow/index.js';
 import { firstVisible } from './first-visible.js';
@@ -68,6 +70,7 @@ export interface MyWorkDependencies extends Omit<PresentDependencies, 'types'> {
   readonly database: Pick<Database, 'withTenant' | 'withScope'>;
   readonly clock: { readonly now: () => Date };
   readonly workSources: readonly WorkSource[];
+  readonly delegated: Pick<DelegatedWork, 'delegatorsOf' | 'mayTake'>;
 }
 
 /** The steps that have a kind of their own; any other step is just a step. */
@@ -81,6 +84,12 @@ const asStep = <T extends { readonly stepKey: string }>({ stepKey, ...step }: T)
   ...step,
   kind: KIND_OF_STEP.get(stepKey) ?? ('step' as const),
 });
+
+/** A step of the reader's list: theirs to take, or a colleague's whom they stand in for. */
+const asCandidate = (
+  { instanceId: _instance, stepId: _step, ownerUserId: _owner, ...item }: OpenWorkItem,
+  actionable: boolean,
+): WorkCandidate => ({ ...asStep(item), actionable });
 
 /** A step's row of the ball in court: its companies once each, and who is assigned. */
 const asHeld = ({ holders, ...step }: OpenRecordStep): HeldCandidate => ({
@@ -274,9 +283,17 @@ export class MyWork {
     const found: WorkCandidate[] = [];
     for (const seat of await this.seats(viewer, filters.project)) {
       await this.deps.database.withScope(seat.scope, async (tx) => {
+        const actor = { userId: viewer.userId, organisationId: viewer.organisationId };
+        const delegatorIds = await this.deps.delegated.delegatorsOf(tx, actor);
         const query = { recordTypes, after, dueBy, limit };
-        const steps = await openWorkItems(tx, { ...query, userId: viewer.userId });
-        found.push(...steps.map((step) => ({ ...asStep(step), actionable: true })));
+        const items = await openWorkItems(tx, { ...query, userId: viewer.userId, delegatorIds });
+        for (const item of items) {
+          // A colleague's item stays in the page when refused, so that paging never stops short.
+          const mine =
+            item.ownerUserId === viewer.userId ||
+            (await this.deps.delegated.mayTake(tx, item, actor, seat.principal));
+          found.push(asCandidate(item, mine));
+        }
         for (const source of sources) {
           found.push(...(await source.waiting(tx, seat, { after, dueBy, limit })));
         }

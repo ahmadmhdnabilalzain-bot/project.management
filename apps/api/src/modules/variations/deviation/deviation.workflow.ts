@@ -89,6 +89,7 @@ export class DeviationWorkflow implements WorkflowModulePort, AssigneeResolver {
         roles,
       },
       review.need,
+      step,
     );
     return holding.filter((candidate) => candidate.userId !== row.createdBy);
   }
@@ -102,6 +103,16 @@ export class DeviationWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (context.cause.kind !== 'person') throw variationForbidden();
     const status = DEVIATION_REVIEW[context.step.key]?.status;
     if (status !== undefined) await this.follow(tx, context.record, { status });
+  }
+
+  /**
+   * The candidates leave out who raised the finding; a delegate never goes through that list, so
+   * the decision is checked as well.
+   */
+  async onStepDecided(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    if (context.cause.kind !== 'person') throw variationForbidden();
+    const row = await this.current(tx, context.record.id);
+    if (context.cause.userId === row.createdBy) throw variationForbidden();
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

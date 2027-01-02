@@ -8,7 +8,7 @@ import {
   type WorkflowState,
   draft,
 } from './state.js';
-import { cancelTimers } from './timers.js';
+import { cancelTimers, closeQuestion } from './timers.js';
 
 /**
  * A deemed outcome that comes due more than this long ago is not granted: a tick that was down or
@@ -103,6 +103,8 @@ export async function fireTimer(
       step.decidedBy = null;
       step.decidedAt = deps.now;
       step.rowVersion += 1;
+      // A timer that was due before a question was asked may still decide: the question ends too.
+      closeQuestion(step, stepEntry.step, deps);
       cancelTimers(state, step.id);
       const decisionId = deps.newId();
       state.decisions.push({
@@ -111,6 +113,7 @@ export async function fireTimer(
         stepKey: step.key,
         cycle: state.cycle,
         actorId: null,
+        actingForId: null,
         actorOrganisationId: null,
         outcome: 'deemed_accepted',
         signatureEventId: null,

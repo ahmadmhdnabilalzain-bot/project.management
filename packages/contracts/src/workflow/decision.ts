@@ -6,6 +6,7 @@ import {
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
+import { createWorkflowDelegationRoute, revokeWorkflowDelegationRoute } from './delegation.js';
 import { visibleTextSchema } from '../visible-text.js';
 import { decisionSignatureSchema } from '../signatures/decision-signature.js';
 
@@ -133,6 +134,8 @@ export const reassignWorkflowStepRoute = {
 } as const satisfies RouteContract;
 
 export const WORKFLOW_ROUTES: readonly RouteContract[] = [
+  createWorkflowDelegationRoute,
+  revokeWorkflowDelegationRoute,
   decideWorkflowStepRoute,
   reassignWorkflowStepRoute,
 ];

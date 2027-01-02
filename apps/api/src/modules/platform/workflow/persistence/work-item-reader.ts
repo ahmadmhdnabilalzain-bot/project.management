@@ -14,10 +14,15 @@ export interface OpenWorkItem extends WorkItemPosition {
   readonly recordType: string;
   readonly recordId: string;
   readonly createdAt: string;
+  readonly instanceId: string;
+  readonly stepId: string;
+  readonly ownerUserId: string;
 }
 
 export interface OpenWorkItemQuery {
   readonly userId: string;
+  /** Colleagues whose items this person may be shown as their delegate; the caller judges each. */
+  readonly delegatorIds?: readonly string[] | undefined;
   readonly recordTypes: readonly string[];
   readonly after?: WorkItemPosition | undefined;
   /** Only items due at or before this instant, which drops those without a due date. */
@@ -43,8 +48,9 @@ const within = (query: Omit<OpenWorkItemQuery, 'userId'>) => sql`
   ${query.after === undefined ? sql`` : afterPosition(query.after)}`;
 
 /**
- * A person's open items on the project the transaction is bound to. Row security keeps them to the
- * organisation and, for commercial ones, to the parties of the contract; the person is named here.
+ * A person's open items, and their delegators', on the project the transaction is bound to. Row
+ * security keeps them to the organisation and, for commercial ones, to the parties of the
+ * contract; the person is named here.
  * It says only that a step waits: whether the record may still be opened is for its owner to say.
  */
 export async function openWorkItems(
@@ -52,11 +58,20 @@ export async function openWorkItems(
   query: OpenWorkItemQuery,
 ): Promise<readonly OpenWorkItem[]> {
   if (query.recordTypes.length === 0) return [];
+  const owners = [query.userId, ...(query.delegatorIds ?? [])];
+  // One line per step: the person's own item, else the same delegator's on every page.
   const result = await tx.execute<OpenWorkItem & Record<string, unknown>>(sql`
-    select ${COLUMNS}
-      from work_item_all
-     where owner_user_id = ${query.userId}::uuid and status = 'open'
-       and record_type in ${query.recordTypes} ${within(query)}
+    with waiting as (
+      select distinct on (step_id) *
+        from work_item_all
+       where owner_user_id in ${owners} and status = 'open'
+         and record_type in ${query.recordTypes}
+       order by step_id, (owner_user_id <> ${query.userId}::uuid), id
+    )
+    select ${COLUMNS}, instance_id as "instanceId", step_id as "stepId",
+           owner_user_id as "ownerUserId"
+      from waiting
+     where true ${within(query)}
      order by due_at asc nulls last, id asc
      limit ${query.limit}`);
   return result.rows;

@@ -19,8 +19,15 @@ import { TemplateRepository } from './persistence/template-repository.js';
 import type { AssigneeResolver, ModuleRegistry, SignatureVerifier } from './ports.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
 import { StepDecisionService } from './step-decision.service.js';
+import { DelegationCommands } from './delegation.commands.js';
+import { DelegationController } from './delegation.controller.js';
+import { DelegationService } from './delegation.service.js';
+import { DelegationRepository } from './persistence/delegation-repository.js';
+import { Database } from '../../../platform/database/database.js';
+import { systemClock } from '../../../platform/events/clock.js';
 import { StepReassignCommands } from './step-reassign.commands.js';
 import { StepReassignService } from './step-reassign.service.js';
+import { ProjectTemplates } from './project-templates.js';
 import { WorkflowDecisionController } from './workflow-decision.controller.js';
 import { WorkflowEngineService } from './workflow-engine.service.js';
 import { WorkflowRegistry } from './workflow-registry.js';
@@ -40,7 +47,7 @@ const LOG_CONTEXT = 'Workflow';
  */
 @Module({
   imports: [IdempotencyModule, SigningModule],
-  controllers: [WorkflowDecisionController],
+  controllers: [WorkflowDecisionController, DelegationController],
   providers: [
     // A factory, so that each application has its own registry: it is sealed at its start.
     { provide: WORKFLOW_RECORD_TYPES, useValue: WORKFLOW_ENGINE_RECORD_TYPES },
@@ -49,6 +56,16 @@ const LOG_CONTEXT = 'Workflow';
       inject: [WORKFLOW_RECORD_TYPES, MODULE_SWITCHES],
       useFactory: (recordTypes: readonly string[], switches: ModuleSwitches) =>
         new WorkflowRegistry(recordTypes, (type) => switches.isRecordTypeEnabled(type)),
+    },
+    {
+      provide: ProjectTemplates,
+      inject: [WorkflowRegistry, AuditWriter, getLoggerToken(LOG_CONTEXT)],
+      useFactory: (
+        registry: WorkflowRegistry,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): ProjectTemplates =>
+        new ProjectTemplates({ registry, templates: new TemplateRepository(), audit, logger }),
     },
     { provide: WORKFLOW_MODULE_REGISTRY, useExisting: WorkflowRegistry },
     { provide: WORKFLOW_ASSIGNEE_RESOLVER, useExisting: WorkflowRegistry },
@@ -126,6 +143,33 @@ const LOG_CONTEXT = 'Workflow';
         new StepDecisionCommands({ decisions, engine, signing, idempotency, logger }),
     },
     {
+      provide: DelegationCommands,
+      inject: [
+        IdempotencyService,
+        Database,
+        AuditWriter,
+        getLoggerToken(LOG_CONTEXT),
+        WorkflowRegistry,
+      ],
+      useFactory: (
+        idempotency: IdempotencyService,
+        database: Database,
+        audit: AuditWriter,
+        logger: PinoLogger,
+        registry: WorkflowRegistry,
+      ): DelegationCommands => {
+        const delegations = new DelegationService({
+          delegations: new DelegationRepository(),
+          registry,
+          templates: new TemplateRepository(),
+          audit,
+          logger,
+          clock: systemClock,
+        });
+        return new DelegationCommands(delegations, idempotency, database);
+      },
+    },
+    {
       provide: StepReassignCommands,
       inject: [
         WorkflowEngineService,
@@ -159,7 +203,7 @@ const LOG_CONTEXT = 'Workflow';
     },
   ],
   // A record module registers on the first and submits through the second; signing asks the third.
-  exports: [WorkflowRegistry, WorkflowEngineService, StepDecisionService],
+  exports: [WorkflowRegistry, WorkflowEngineService, StepDecisionService, ProjectTemplates],
 })
 export class WorkflowModule implements OnApplicationBootstrap {
   constructor(

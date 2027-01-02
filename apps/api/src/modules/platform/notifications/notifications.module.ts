@@ -6,6 +6,13 @@ import { NotificationFeed } from './feed/notification-feed.js';
 import { NotificationController } from './http/notification.controller.js';
 import { MyWorkController } from './my-work/my-work.controller.js';
 import { MyWork } from './my-work/my-work.service.js';
+import {
+  DelegatedWork,
+  DelegationRepository,
+  WorkflowEngineService,
+  WorkflowModule,
+} from '../workflow/index.js';
+import { StepDecisionService } from '../workflow/step-decision.service.js';
 import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.js';
 
 /**
@@ -13,21 +20,39 @@ import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.j
  * `modules/notification-sources.ts`, which the planner uses too.
  */
 @Module({
+  imports: [WorkflowModule],
   controllers: [NotificationController, MyWorkController],
   // The dashboard's sources of My Work and ball in court read through these.
   exports: [MyWork, NotificationFeed],
   providers: [
     {
       provide: MyWork,
-      inject: [Database, PinoLogger, NOTIFICATION_SOURCES],
+      inject: [
+        Database,
+        PinoLogger,
+        NOTIFICATION_SOURCES,
+        WorkflowEngineService,
+        StepDecisionService,
+      ],
       useFactory: (
         database: Database,
         logger: PinoLogger,
         { switches, describers, workSources }: NotificationSources,
+        engine: WorkflowEngineService,
+        decisions: StepDecisionService,
       ): MyWork => {
         logger.setContext(MyWork.name);
         const clock = systemClock;
-        return new MyWork({ database, switches, describers, workSources, logger, clock });
+        const delegated = new DelegatedWork(engine, decisions, new DelegationRepository(), clock);
+        return new MyWork({
+          database,
+          switches,
+          describers,
+          workSources,
+          delegated,
+          logger,
+          clock,
+        });
       },
     },
     {

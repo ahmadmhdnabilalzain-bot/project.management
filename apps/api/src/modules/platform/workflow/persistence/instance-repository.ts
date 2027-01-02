@@ -170,6 +170,10 @@ export class InstanceRepository {
       select step_key, actor_id::text
         from ${sql.identifier(family.decision)}
        where instance_id = ${ref.id} and actor_id is not null
+      union
+      select step_key, acting_for_user_id::text
+        from ${sql.identifier(family.decision)}
+       where instance_id = ${ref.id} and acting_for_user_id is not null
       order by step_key, actor_id
     `);
     return result.rows.map((row) => ({
@@ -380,6 +384,9 @@ export class InstanceRepository {
             reminders_fired: step.remindersFired,
             breach_level: step.breachLevel,
             deemed_withheld_at: step.deemedWithheldAt,
+            awaiting_since: step.awaitingSince,
+            remaining_business_ms: step.remainingBusinessMs,
+            clarifications: jsonb(step.clarifications),
             row_version: step.rowVersion,
             updated_at: at,
           },

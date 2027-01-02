@@ -178,6 +178,8 @@ const WITH_SCOPE_CALLERS = [
   // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
   'modules/tendering/invitations/invitation.controller.ts',
   'modules/tendering/package/package.controller.ts',
+  // Ending a delegation: binds the session's scope unchanged; the id is the only input.
+  'modules/platform/workflow/delegation.commands.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has

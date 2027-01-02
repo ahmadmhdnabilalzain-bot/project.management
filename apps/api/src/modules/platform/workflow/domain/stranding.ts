@@ -22,10 +22,18 @@ const stillNeeded = (run: Run, stageIndex: number): number =>
     .length;
 
 /**
- * Whether this actor deciding this step would cost the stage a step it still needs. Once a
- * decision is recorded the author can no longer recall, so it is refused before it is made.
+ * The people one decision takes out of the other steps: who decides, and who they decide for.
+ * `violatedRule` bars both, and with the second every other delegate of theirs.
  */
-export function strandsSibling(run: Run, step: StepState, actorId: string): boolean {
+export const takenByDecision = (actorId: string, actingForId: string | null): readonly string[] =>
+  actingForId === null ? [actorId] : [actorId, actingForId];
+
+/**
+ * Whether these people being taken by a decision on this step would cost the stage a step it still
+ * needs. Once a decision is recorded the author can no longer recall, so it is refused before it is
+ * made.
+ */
+export function strandsSibling(run: Run, step: StepState, taken: readonly string[]): boolean {
   if (entryFor(run, step.key).group === null) {
     return false;
   }
@@ -35,7 +43,7 @@ export function strandsSibling(run: Run, step: StepState, actorId: string): bool
   }
   const siblings = openSiblings(run, step);
   return (
-    coverable(run.state, siblings, actorId).size <
+    coverable(run.state, siblings, taken).size <
     Math.min(needed, coverable(run.state, siblings).size)
   );
 }
@@ -68,16 +76,24 @@ export function addsNothing(run: Run, step: StepState): boolean {
   );
 }
 
-/** After a decision: the open steps of the stage whose work item its actor must no longer hold. */
-export function announceNarrowedSiblings(run: Run, stageIndex: number, actorId: string): void {
+/** After a decision: the open steps of the stage whose work item these people must no longer hold. */
+export function announceNarrowedSiblings(
+  run: Run,
+  stageIndex: number,
+  taken: readonly string[],
+): void {
   for (const step of run.state.steps) {
-    const narrowed =
+    const isNarrowed =
       step.stageIndex === stageIndex &&
       step.status === 'open' &&
-      entryFor(run, step.key).step.distinctActors &&
-      step.candidates.some((candidate) => candidate.userId === actorId);
-    if (narrowed) {
-      run.effects.push({ type: 'assignees_changed', stepId: step.id, userId: actorId });
+      // A step with a question waiting is the submitter's to answer: their item stays.
+      step.awaitingSince === null &&
+      entryFor(run, step.key).step.distinctActors;
+    if (!isNarrowed) continue;
+    for (const userId of taken) {
+      if (step.candidates.some((candidate) => candidate.userId === userId)) {
+        run.effects.push({ type: 'assignees_changed', stepId: step.id, userId });
+      }
     }
   }
 }

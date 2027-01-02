@@ -67,6 +67,16 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 - `submit` takes an optional `submitter` for when the person acting is not the one the instance is
   for (a reassignment keeps the raiser as submitter).
 
+## A project's own template
+
+`ProjectTemplates.publishProjectTemplate` (ADR-0014 ER-5) stores a version for the bound project
+(`scope_project_id`). Version numbers run across the tenant's and every project's versions, so a key
+and a number always name one definition. The next submission in that project runs its own latest
+version; other projects keep the tenant's. A module lists in its registration the templates a
+project may change and the step keys it reads by name (`templates.requiredSteps`). A definition
+without one is `TEMPLATE_INVALID` at publish, and one published before this rule answers the same
+when a record is sent.
+
 ## Rules worth knowing before you call the service
 
 - **Template version**: `submit` and `resubmit` always run on the current published version.
@@ -265,3 +275,35 @@ PM_LOCAL_PG_SOCKET=/tmp PM_LOCAL_PG_PORT=54329 \
 
 It rebuilds the database `pm_workflow_test` and the roles from every script in `infra/docker/postgres/init/`.
 In CI the same tests run on the Testcontainers harness.
+
+## A question to the submitter
+
+A step whose template has `clarification` lets an assignee ask the submitting organisation
+something without deciding (ADR-0014 D3). The module calls `requestClarification` from its own
+route, after the same authorisation as a decision, and `reply` when the submitter answers. The
+step stays open in the same cycle and its work item moves to the submitter. Where
+`sla.pauseOn` names `request_clarification`, the clock stops: timers wait as `paused` and go on
+with the business time that was left. The questions and answers are kept on the step,
+append-only in the database. An assignee may decide without waiting.
+
+## Delegation
+
+A person hands their steps to a colleague of the same company, with an end date (ADR-0014 D2):
+`POST /v1/projects/{projectId}/workflow/delegations` and
+`DELETE /v1/projects/{projectId}/workflow/delegations/{id}`.
+
+- Only one's own steps, and only to an active member of the project from the same company.
+- Both people are judged when the delegate acts (Q-3, R-7). The delegate needs their own
+  permission on the record. The person acted for must still be someone the module's resolver would
+  hand the step to: role, outcome, discipline and place. A role change ends what they lend.
+- A chain is followed for at most three hops (`domain/delegation.ts`).
+- `workflow_delegation` is PRV. Another company's transaction, such as a submission that opens a
+  reviewer's step, reads only the delegations in force through `workflow_delegations_in_force`.
+- No work item is copied. My Work reads the delegators' items when it is asked
+  (`delegated-work.ts`), so a start date, an end date and a revocation need no job and nothing can
+  outlive a delegation or count as a second holder of a step. The delegate gets no notice when a
+  step opens for their colleague.
+
+Troubleshooting: "the delegate cannot decide" is answered by the audit rows `workflow.delegated`
+and `workflow.delegation_revoked` on the project, then by the dates (days in the UAE), the template
+key, the delegate's own role, and whether the person acted for may still decide that record.

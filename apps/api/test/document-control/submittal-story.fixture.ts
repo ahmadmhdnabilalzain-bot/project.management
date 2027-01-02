@@ -30,7 +30,9 @@ const PEOPLE = {
   developer: { org: IDS.client, role: 'developer_representative' },
   stranger: { org: OTHER_CONTRACTOR, role: 'project_manager' },
 } as const;
-export type Person = keyof typeof PEOPLE;
+/** People who join after a submission, so that no open step names them: see `joinLater`. */
+export type Latecomer = 'deputy' | 'secondDeputy';
+export type Person = keyof typeof PEOPLE | Latecomer;
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
 export const COMMENT = 'Add the slip resistance test report and resubmit.';
@@ -45,8 +47,7 @@ export const run = (text: string, values: unknown[]) =>
   fixture.postgres.adminPool.query(text, values);
 export const userOf = (who: Person): string => users.get(who) ?? '';
 
-async function seat(name: Person): Promise<void> {
-  const { org, role } = PEOPLE[name];
+async function seat(name: Person, org: string, role: string): Promise<void> {
   const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
   users.set(name, userId);
   await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
@@ -118,13 +119,21 @@ export async function startStoryWith(
     }),
   );
   app = await startAuthApp({}, undefined, fixture.database, [], override);
-  for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
+  for (const name of Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]) {
+    await join(name, PEOPLE[name].org, PEOPLE[name].role);
   }
 }
+
+async function join(name: Person, org: string, role: string): Promise<void> {
+  await seat(name, org, role);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
+}
+
+/** Seats and signs in a colleague once records are already waiting. */
+export const joinLater = (who: Latecomer, role: string): Promise<void> =>
+  join(who, IDS.consultant, role);
 
 export async function stopStory(): Promise<void> {
   await closeAuthApps();
@@ -158,6 +167,15 @@ export function call(
     undefined,
     options.body,
   );
+}
+
+/** The records that wait on this person's My Work, as their own session is answered. */
+export async function waitingFor(who: Person): Promise<string[]> {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  const response = await browser.request('GET', '/api/v1/me/work-items', {});
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<{ data: { record: { id: string } }[] }>().data.map((item) => item.record.id);
 }
 
 export async function read(who: Person, id: string): Promise<SubmittalDetail> {
