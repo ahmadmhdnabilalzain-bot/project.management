@@ -200,6 +200,8 @@ export const plantCertificates = pgTable(
     decidedBy: uuid('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     rejectionReason: text('rejection_reason'),
+    /** The files the confirmer looked at: what "verified" stands on. */
+    verifiedFileIds: uuid('verified_file_ids').array(),
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [

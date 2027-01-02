@@ -69,6 +69,7 @@ CREATE TABLE "plant_certificates" (
 	"decided_by" uuid,
 	"decided_at" timestamp with time zone,
 	"rejection_reason" text,
+	"verified_file_ids" uuid[],
 	"row_version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "plant_certificates_scope_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "plant_certificates_ref_uq" UNIQUE("tenant_id","project_id","ref"),
@@ -128,4 +129,4 @@ ALTER TABLE "plant_certificates" FORCE ROW LEVEL SECURITY;--> statement-breakpoi
 -- recorded; of a machine, its owner, category, ownership and certificate requirement never change.
 GRANT SELECT, INSERT ON "plant_asset_moves", "plant_assets", "plant_certificates" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("make_model", "serial_no", "plate_no", "year_of_manufacture", "capacity_value", "capacity_unit", "user_org_id", "location_node_id", "on_site_from", "expected_release_on", "demobilised_on", "updated_by", "updated_at") ON "plant_assets" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("status", "decided_by", "decided_at", "rejection_reason") ON "plant_certificates" TO "pm_app";
+GRANT UPDATE ("status", "decided_by", "decided_at", "rejection_reason", "verified_file_ids") ON "plant_certificates" TO "pm_app";

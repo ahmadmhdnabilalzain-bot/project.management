@@ -21,6 +21,8 @@ import {
   updatePlantAssetSchema,
   type UpdatePlantAsset,
   verifyPlantCertificateRoute,
+  verifyPlantCertificateSchema,
+  type VerifyPlantCertificate,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthorisedInService } from '../../platform/authz/index.js';
@@ -154,10 +156,12 @@ export class PlantController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
     @Param('certificateId', idPipe) certificateId: string,
+    @Body(new ZodValidationPipe(verifyPlantCertificateSchema)) body: VerifyPlantCertificate,
   ): Promise<PlantAssetDetail> {
     const expected = parseIfMatch(request.headers['if-match']);
+    const decision = { outcome: 'verified', attachmentIds: body.attachmentIds } as const;
     return this.within(request, projectId, (tx, caller) =>
-      this.certificates.decide(tx, caller, certificateId, { outcome: 'verified' }, expected),
+      this.certificates.decide(tx, caller, certificateId, decision, expected),
     );
   }
 

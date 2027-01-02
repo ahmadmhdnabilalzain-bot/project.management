@@ -18,6 +18,7 @@ export const PLANT_REASON_MAX = 500;
 const CAPACITY_MAX = 1_000_000;
 const YEAR_MIN = 1950;
 const YEAR_MAX = 2100;
+const PLANT_FILES_MAX = 20;
 
 const text = typedLine(PLANT_TEXT_MAX);
 
@@ -168,6 +169,12 @@ export const createPlantCertificateSchema = z
     path: ['validTo'],
   });
 export type CreatePlantCertificate = z.infer<typeof createPlantCertificateSchema>;
+
+/** The files the confirmer looked at: the certificate must hold exactly these when confirmed. */
+export const verifyPlantCertificateSchema = z.strictObject({
+  attachmentIds: z.array(z.uuid()).min(1).max(PLANT_FILES_MAX),
+});
+export type VerifyPlantCertificate = z.infer<typeof verifyPlantCertificateSchema>;
 
 export const rejectPlantCertificateSchema = z.strictObject({
   reason: typedLine(PLANT_REASON_MAX),

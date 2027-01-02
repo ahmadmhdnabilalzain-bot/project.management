@@ -3,6 +3,7 @@
  * demobilise a machine, and who is refused. Real application, sessions, tables and row-level
  * security; only the identity provider is a stand-in.
  */
+import { randomUUID } from 'node:crypto';
 import type { PlantAssetDetail, PlantAssetList } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -36,12 +37,20 @@ async function waiting(serial: string) {
   const certificate = detail.certificates[0];
   expect(certificate).toBeDefined();
   const certificateId = certificate?.id ?? '';
-  await file(certificateId, who.manager);
-  return { asset: detail, certificateId, version: certificate?.rowVersion ?? 0 };
+  const fileId = await file(certificateId, who.manager);
+  return { asset: detail, certificateId, fileId, version: certificate?.rowVersion ?? 0 };
 }
 
-const verify = (person = who.resident, certificateId: string, version: number) =>
-  call(person, 'POST', `${CERTIFICATES}/${certificateId}/verification`, { version });
+const verify = (
+  person = who.resident,
+  certificateId: string,
+  version: number,
+  attachmentIds: readonly string[] = [randomUUID()],
+) =>
+  call(person, 'POST', `${CERTIFICATES}/${certificateId}/verification`, {
+    version,
+    body: { attachmentIds },
+  });
 
 describe('registering', () => {
   it('numbers a machine and starts it without a certificate', async () => {
@@ -146,32 +155,63 @@ describe('certificates', () => {
     expect(detail.certification).toBe('unverified');
     const early = await verify(who.resident, id, version);
     expect(early.json<{ code: string }>().code).toBe('PLANT_CERTIFICATE_FILE_REQUIRED');
-    await file(id, who.manager, 'quarantined');
-    const dirty = await verify(who.resident, id, version);
+    const stuck = await file(id, who.manager, 'quarantined');
+    const dirty = await verify(who.resident, id, version, [stuck]);
     expect(dirty.json<{ code: string }>().code).toBe('PLANT_CERTIFICATE_FILE_REQUIRED');
-    await file(id, who.manager);
+    await run(`update attachments set status = 'rejected' where id = $1`, [stuck]);
+    const seen = await file(id, who.manager);
 
-    expect((await verify(who.manager, id, version)).statusCode).toBe(403);
-    expect((await verify(who.resident, id, version + 5)).statusCode).toBe(409);
+    expect((await verify(who.manager, id, version, [seen])).statusCode).toBe(403);
+    expect((await verify(who.site, id, version, [seen])).statusCode).toBe(403);
+    expect((await verify(who.stranger, id, version, [seen])).statusCode).toBe(404);
+    expect((await verify(who.resident, id, version + 5, [seen])).statusCode).toBe(409);
     // No role holds both permissions today. Should one ever, the recorder still may not confirm.
     const recordedBy = (userId: string) =>
       run(`update plant_certificates set recorded_by = $2 where id = $1`, [id, userId]);
     await recordedBy(who.resident.userId);
     // Each change to the row raises its version.
-    const own = await verify(who.resident, id, version + 1);
+    const own = await verify(who.resident, id, version + 1, [seen]);
     await recordedBy(who.manager.userId);
     expect(own.json<{ code: string }>().code).toBe('SEGREGATION_OF_DUTIES');
-    expect((await verify(who.site, id, version)).statusCode).toBe(403);
-    expect((await verify(who.stranger, id, version)).statusCode).toBe(404);
 
-    const confirmed = await verify(who.resident, id, version + 2);
+    const confirmed = await verify(who.resident, id, version + 2, [seen]);
     expect(confirmed.statusCode, confirmed.body).toBe(200);
     expect(confirmed.json<PlantAssetDetail>()).toMatchObject({
       certification: 'certified',
       certificates: [{ state: 'verified', mayDecide: false, mayAttach: false }],
     });
-    const again = await verify(who.resident, id, version + 3);
+    const again = await verify(who.resident, id, version + 3, [seen]);
     expect(again.json<{ code: string }>().code).toBe('PLANT_CERTIFICATE_DECIDED');
+  });
+
+  it('is confirmed only for exactly the files the confirmer saw', async () => {
+    const { certificateId, version, fileId } = await waiting('TC-15');
+    const other = await waiting('TC-16');
+    const changed = async (attachmentIds: string[]) => {
+      const response = await verify(who.resident, certificateId, version, attachmentIds);
+      expect(response.json<{ code: string }>().code, response.body).toBe(
+        'PLANT_CERTIFICATE_FILES_CHANGED',
+      );
+    };
+
+    await changed([other.fileId]);
+    await changed([fileId, other.fileId]);
+    // A file added after the confirmer looked, whether or not its check has finished.
+    const added = await file(certificateId, who.manager, 'quarantined');
+    await changed([fileId]);
+    await run(`update attachments set status = 'clean' where id = $1`, [added]);
+    await changed([fileId]);
+    expect((await verify(who.resident, certificateId, version, [added, fileId])).statusCode).toBe(
+      200,
+    );
+
+    // A file that arrives afterwards is told apart: it is not among those confirmed.
+    const { rows } = await run(`select verified_file_ids from plant_certificates where id = $1`, [
+      certificateId,
+    ]);
+    expect((rows[0] as { verified_file_ids: string[] }).verified_file_ids.sort()).toEqual(
+      [added, fileId].sort(),
+    );
   });
 
   it('is refused with a reason, and then certifies nothing', async () => {
@@ -203,14 +243,14 @@ describe('certificates', () => {
 
 describe('putting a machine to work', () => {
   it('needs a confirmed certificate, then keeps where it has been', async () => {
-    const { certificateId, version, asset } = await waiting('TC-12');
+    const { certificateId, version, asset, fileId } = await waiting('TC-12');
     const url = `${ASSETS}/${asset.id}/moves`;
 
     await refused(422, 'PLANT_CERTIFICATE_REQUIRED', who.manager, 'POST', url, {
       version: asset.rowVersion,
       body: { locationId: place },
     });
-    expect((await verify(who.resident, certificateId, version)).statusCode).toBe(200);
+    expect((await verify(who.resident, certificateId, version, [fileId])).statusCode).toBe(200);
     await refused(403, 'FORBIDDEN', who.rival, 'POST', url, {
       version: asset.rowVersion,
       body: { locationId: place },
@@ -260,8 +300,8 @@ describe('putting a machine to work', () => {
   });
 
   it('leaves a line in the audit log for each step', async () => {
-    const { certificateId, version, asset } = await waiting('TC-14');
-    await verify(who.resident, certificateId, version);
+    const { certificateId, version, asset, fileId } = await waiting('TC-14');
+    await verify(who.resident, certificateId, version, [fileId]);
 
     const { rows } = await run(
       `select action from audit_event where record_id = any($1::uuid[]) order by action`,

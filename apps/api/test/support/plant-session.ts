@@ -110,7 +110,11 @@ export const examination = (serialNoOnCertificate: string, certificateNo: string
 });
 
 /** A file of a certificate, as the upload and the scanner would leave it. */
-export async function file(certificateId: string, person: Person, status = 'clean') {
+export async function file(
+  certificateId: string,
+  person: Person,
+  status = 'clean',
+): Promise<string> {
   const id = randomUUID();
   await run(
     `insert into attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
@@ -127,6 +131,7 @@ export async function file(certificateId: string, person: Person, status = 'clea
       `t/${TENANT}/${PROJECT}/stored/${id}`,
     ],
   );
+  return id;
 }
 
 async function company(person: Person, partyType: string, role: string, name: string) {

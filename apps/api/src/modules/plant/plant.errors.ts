@@ -42,6 +42,11 @@ export const certificateFileRequired = () =>
     PLANT_PROBLEM_CODES.plantCertificateFileRequired,
     'Attach the certificate and wait for it to pass its check before confirming it.',
   );
+export const certificateFilesChanged = () =>
+  rule(
+    PLANT_PROBLEM_CODES.plantCertificateFilesChanged,
+    'The files of this certificate have changed. Look at them again before confirming.',
+  );
 export const serialDuplicate = () =>
   rule(
     PLANT_PROBLEM_CODES.plantSerialDuplicate,

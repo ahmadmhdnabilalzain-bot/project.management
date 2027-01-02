@@ -22,6 +22,7 @@ import {
   certificateDecided,
   certificateExpired,
   certificateFileRequired,
+  certificateFilesChanged,
   demobilised,
   ownRecording,
   plantForbidden,
@@ -35,6 +36,8 @@ import type { StoredAsset, StoredCertificate } from './plant.repository.js';
 
 export const PLANT_CERTIFICATE_SERIES = 'PCERT';
 
+const NEVER_SHOWN: readonly string[] = ['infected', 'rejected', 'deleted'];
+
 export interface PlantCertificateDependencies {
   readonly access: Pick<PlantAccess, 'require'>;
   readonly reader: Pick<PlantReader, 'context' | 'detail'>;
@@ -44,7 +47,8 @@ export interface PlantCertificateDependencies {
 }
 
 export type CertificateDecision =
-  { readonly outcome: 'verified' } | { readonly outcome: 'rejected'; readonly reason: string };
+  | { readonly outcome: 'verified'; readonly attachmentIds: readonly string[] }
+  | { readonly outcome: 'rejected'; readonly reason: string };
 
 export class PlantCertificateService {
   constructor(private readonly deps: PlantCertificateDependencies) {}
@@ -112,7 +116,10 @@ export class PlantCertificateService {
     }
     if (certificate.status !== 'pending_verification') throw certificateDecided();
     if (certificate.recordedBy === caller.principal.userId) throw ownRecording();
-    if (decision.outcome === 'verified') await this.assertConfirmable(tx, asset, certificate);
+    const seen =
+      decision.outcome === 'verified'
+        ? await this.assertConfirmable(tx, asset, certificate, decision.attachmentIds)
+        : undefined;
     const now = this.deps.clock.now();
     await tx
       .update(plantCertificates)
@@ -121,27 +128,37 @@ export class PlantCertificateService {
         decidedBy: caller.principal.userId,
         decidedAt: now,
         rejectionReason: decision.outcome === 'rejected' ? decision.reason : null,
+        verifiedFileIds: seen === undefined ? null : [...seen],
       })
       .where(eq(plantCertificates.id, certificate.id));
     if (decision.outcome === 'verified') await this.replaceOlder(tx, certificate);
     await this.note(tx, caller, `plant_certificate.${decision.outcome}`, certificate.id, {
       assetId: asset.id,
+      ...(seen === undefined ? {} : { attachmentIds: seen }),
     });
     return this.deps.reader.detail(tx, caller, asset.id);
   }
 
+  /** The files confirmed, or the reason the certificate cannot be confirmed. */
   private async assertConfirmable(
     tx: TenantTransaction,
     asset: StoredAsset,
     certificate: StoredCertificate,
-  ): Promise<void> {
+    named: readonly string[],
+  ): Promise<readonly string[]> {
     // The machine may have changed since the certificate was recorded.
     if (asset.certRequired && certificate.serialNoOnCertificate !== asset.serialNo) {
       throw serialMismatch();
     }
     if (certificate.validTo < dubaiDateOf(this.deps.clock.now())) throw certificateExpired();
     const files = await findSharedRecordFiles(tx, PLANT_CERTIFICATE_RECORD_TYPE, certificate.id);
-    if (!files.some((file) => file.status === 'clean')) throw certificateFileRequired();
+    // A refused or removed file is never shown; any other is part of what is confirmed.
+    const present = files.filter((file) => !NEVER_SHOWN.includes(file.status));
+    if (!present.some((file) => file.status === 'clean')) throw certificateFileRequired();
+    const seen = new Set(named);
+    const exact = present.length === seen.size && present.every((file) => seen.has(file.id));
+    if (!exact || present.some((file) => file.status !== 'clean')) throw certificateFilesChanged();
+    return present.map((file) => file.id);
   }
 
   /**

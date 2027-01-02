@@ -33,6 +33,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PLANT_PROBLEM_CODES.plantCertificateExpired]: 'Certificate Ran Out',
   [PLANT_PROBLEM_CODES.plantCertificateDecided]: 'Certificate Already Decided',
   [PLANT_PROBLEM_CODES.plantCertificateFileRequired]: 'Certificate File Needed',
+  [PLANT_PROBLEM_CODES.plantCertificateFilesChanged]: 'Files Have Changed',
   [PLANT_PROBLEM_CODES.plantSerialDuplicate]: 'Machine Already Registered',
   [PLANT_PROBLEM_CODES.plantDemobilised]: 'Machine Has Left The Site',
   [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
