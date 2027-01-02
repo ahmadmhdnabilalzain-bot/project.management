@@ -8,16 +8,22 @@ export function MessageItem({
   message,
   isOwn,
   startsTurn,
-  canChange,
+  company,
+  withDate = false,
+  canChange = false,
   onEdit,
   onRemove,
 }: {
-  readonly message: ChatMessage;
+  readonly message: Pick<ChatMessage, 'id' | 'body' | 'createdAt' | 'editedAt' | 'senderName'>;
   readonly isOwn: boolean;
   readonly startsTurn: boolean;
-  readonly canChange: boolean;
-  readonly onEdit: () => void;
-  readonly onRemove: () => void;
+  /** Whom the writer wrote for, where a thread has several companies. */
+  readonly company?: string;
+  /** A record's thread runs over weeks: a time alone would not place a message. */
+  readonly withDate?: boolean;
+  readonly canChange?: boolean;
+  readonly onEdit?: () => void;
+  readonly onRemove?: () => void;
 }) {
   const { t } = useTranslation('chat');
   const format = useFormatters();
@@ -29,10 +35,16 @@ export function MessageItem({
       {startsTurn && !isOwn && (
         <span className="mt-2 text-sm font-semibold">
           <bdi>{message.senderName}</bdi>
+          {company !== undefined && (
+            <span className="font-normal text-text-muted">
+              {' '}
+              · <bdi>{company}</bdi>
+            </span>
+          )}
         </span>
       )}
       <div className={`flex w-full items-center gap-1 ${isOwn ? 'justify-end' : 'justify-start'}`}>
-        {canChange && (
+        {canChange && onEdit !== undefined && onRemove !== undefined && (
           <ActionMenu
             label={t('messageActions', { time: format.time(new Date(message.createdAt)) })}
             align="start"
@@ -57,7 +69,10 @@ export function MessageItem({
           <p className="text-end text-xs text-text-muted">
             {isOwn && <span className="sr-only">{t('you')} </span>}
             {message.editedAt !== null && message.body !== null && <span>{t('edited')} · </span>}
-            <time dateTime={message.createdAt}>{format.time(new Date(message.createdAt))}</time>
+            <time dateTime={message.createdAt}>
+              {withDate && `${format.date(new Date(message.createdAt))} · `}
+              {format.time(new Date(message.createdAt))}
+            </time>
           </p>
         </div>
       </div>

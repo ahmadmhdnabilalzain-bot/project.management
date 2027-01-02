@@ -24,8 +24,8 @@ import { Problem } from './problem';
 import { useMarkRead } from './queries';
 import { threadRows } from './thread-model';
 import { useThread, type Outgoing } from './thread-queries';
-import { useOutbox } from './use-outbox';
 import { ThreadRowItem } from './thread-row-item';
+import { useOutbox } from './use-outbox';
 
 /** This close to the end, the reader is following the conversation and stays at the end. */
 const FOLLOWING_PX = 80;

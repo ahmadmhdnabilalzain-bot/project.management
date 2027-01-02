@@ -6,10 +6,10 @@ import { DEFAULT_TIME_ZONE } from '../../i18n/format';
 const TURN_MS = 5 * 60_000;
 
 /** The newer state of each message, in the order they were written. */
-export function mergeMessages(
-  held: readonly ChatMessage[],
-  incoming: readonly ChatMessage[],
-): ChatMessage[] {
+export function mergeMessages<M extends Pick<ChatMessage, 'id' | 'seq' | 'changeNo'>>(
+  held: readonly M[],
+  incoming: readonly M[],
+): M[] {
   const byId = new Map(held.map((message) => [message.id, message]));
   for (const message of incoming) {
     const known = byId.get(message.id);
@@ -19,7 +19,7 @@ export function mergeMessages(
 }
 
 /** The change number to ask on from. */
-export const syncedTo = (messages: readonly ChatMessage[]): number =>
+export const syncedTo = (messages: readonly Pick<ChatMessage, 'changeNo'>[]): number =>
   messages.reduce((last, message) => Math.max(last, message.changeNo), 0);
 
 export type ThreadRow =

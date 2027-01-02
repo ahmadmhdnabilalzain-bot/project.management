@@ -53,6 +53,13 @@
   "makeAdmin": "Make administrator",
   "removeMember": "Remove from channel",
   "leave": "Leave channel",
+  "discussion": "Discussion",
+  "thread": {
+    "shared": "Everyone",
+    "internal": "Your company only",
+    "sharedHint": "Everyone who can see this record reads this. Amounts are not accepted.",
+    "internalHint": "Only your company reads this."
+  },
   "amountRefused": "Amounts cannot be written here: a contractor and the client side or a consultant would read them. Put the price on the payment claim or the variation of the contract.",
   "unavailable": "This conversation is not available to you.",
   "messageActions": "Message actions, {{time}}",

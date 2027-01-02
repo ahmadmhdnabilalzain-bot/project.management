@@ -15,6 +15,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { RecordDiscussionPanel } from '../chat/record-discussion-panel';
 import { ActionDialog } from './action-dialog';
 import { FilesCard } from './files-card';
 import { History } from './history';
@@ -71,9 +72,18 @@ export function RecordPage() {
           <Details projectId={projectId} blocker={blocker} directory={known} />
           <FilesCard projectId={projectId} blocker={blocker} directory={known} />
         </div>
-        <Card title={t('record.history')}>
-          <History blocker={blocker} directory={known} />
-        </Card>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title={t('record.history')}>
+            <History blocker={blocker} directory={known} />
+          </Card>
+          <RecordDiscussionPanel
+            scope={user}
+            userId={user.userId}
+            projectId={projectId}
+            recordType="blocker"
+            recordId={blocker.id}
+          />
+        </div>
       </div>
     </>
   );

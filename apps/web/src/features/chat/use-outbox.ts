@@ -1,13 +1,14 @@
-/** What the writer of one conversation has not yet got to the server, and the sending of it. */
+/** What the writer of one thread has not yet got to the server, and the sending of it. */
 import { useKept } from './kept';
 import type { Outgoing } from './thread-queries';
 
 export function useOutbox(
   userId: string | null,
-  conversationId: string,
+  /** A conversation, or one thread of a record. */
+  threadKey: string,
   post: (message: Outgoing) => Promise<unknown>,
 ) {
-  const [{ draft, pending }, keep] = useKept(userId, conversationId);
+  const [{ draft, pending }, keep] = useKept(userId, threadKey);
 
   const discard = (clientMsgId: string) => {
     keep((held) => ({
