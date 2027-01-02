@@ -44,6 +44,10 @@ export interface EvidenceFile {
   readonly addedAt: Date;
 }
 
+/**
+ * A kind of line added after reports could be locked is hashed only where a report holds some, so
+ * that the hash of a report locked before then stays what it was.
+ */
 const held = (name: string, rows: readonly Value[]): Record<string, Value> =>
   rows.length === 0 ? {} : { [name]: [...rows] };
 
@@ -69,8 +73,6 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
       .sort((a, b) => (a.ownerOrgId < b.ownerOrgId ? -1 : 1))
       .map((section) => content(without.has(section.id) ? withoutWords(section) : section)),
     workLines: sent(workLines).map((line) => content(line)),
-    // A family added after the first release is hashed only when a report holds some of it, so that
-    // the hash of a report locked before then stays what it was.
     // A machine's `status` is what was seen on site, not a workflow state.
     ...held(
       'equipmentLines',
