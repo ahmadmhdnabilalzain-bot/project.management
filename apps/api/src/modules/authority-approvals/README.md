@@ -1,4 +1,4 @@
-# Authority approvals (slices AA-1 and M12-2a)
+# Authority approvals (slices AA-1, M12-2a and M12-3a)
 
 Derives a project's authority requirements (approvals, NOCs, permits, certificates) from the rule pack
 and stores them in `authority_requirements` (class WSH). The register over them keeps the project's facts,
@@ -68,6 +68,24 @@ and after) and one for the run (`project`).
 - **Fee receipts are not attached here.** An attachment on a requirement is readable by every party
   that sees the register, and receipts carry amounts. They wait for a private attachment kind.
 
+## Inspection visits
+
+- The main contractor requests a visit and becomes its **visit host**. Only the host schedules,
+  records the result, adds files (until the result is in) and requests the next attempt.
+- Comments of the authority become actions. The company an action is for, or the host, marks it
+  done. A resident engineer or the project director confirms it or sends it back, never anyone who
+  once marked it done, also after it was sent back (`done_user_ids`; `04.authority_action` on the
+  engine and `inspections/inspection.access.ts`).
+- The next attempt follows the latest visit that was **judged** (`reinspectionSource`): an attempt
+  that was cancelled or not held does not end the chain.
+- A pass counts only once its report is clean. A report the scan refused allows another visit.
+- Where the item needs acceptance, a pass waits until a second person accepts the report (the same
+  `accept` route and button as for a document). Whoever recorded the result or uploaded the report
+  cannot.
+- Recording a result ends a pending request to waive the item.
+- The list is paged, newest first (`limit`, `cursor`); its filters apply before the page is cut.
+- No due date on the engine's steps yet: the action's `dueOn` says what is late.
+
 ## Run and test
 
 ```bash
@@ -105,7 +123,7 @@ pnpm --filter @pm/api test:integration   # needs Docker (Testcontainers)
 
 ## Not here yet
 
-Inspection results as evidence, fines and visit windows, revision requests, approved-sets checks, the
+Fines and visit windows, revision requests, approved-sets checks, the
 tenant's own requirements, marking not applicable with `noc:close`, due notifications, the stage-gate
 status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
 published, participants joining or leaving).

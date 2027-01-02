@@ -14,6 +14,7 @@ import {
   isResponsibleParty,
   may,
   mayAcceptFile,
+  mayAcceptReport,
   mayAnswer,
   mayFile,
 } from './authority.access.js';
@@ -33,6 +34,11 @@ import type {
   AuthorityRegisterRepository,
   RequirementRow,
 } from './authority-register.repository.js';
+import {
+  acceptReports,
+  type AwaitingReport,
+  visitEvidence,
+} from '../inspections/inspection-evidence.js';
 import { countsAsMet } from '../domain/requirement-state.js';
 
 export interface RegisterDependencies {
@@ -137,6 +143,11 @@ export class AuthorityRegisterService {
     const row = await this.held(tx, caller, change.id);
     this.assertMayAccept(caller);
     assertRowVersionMatches(change.expectedRowVersion, row.rowVersion);
+    const reports = (await visitEvidence(tx, caller.projectId)).get(row.id)?.awaiting ?? [];
+    if (row.decision === 'open' && row.needsAcceptance && reports.length > 0) {
+      await this.acceptVisits(tx, caller, row, reports);
+      return;
+    }
     const held = (await repository.documents(tx, caller.projectId, row.id)).find(
       (one) => one.document.status === 'current',
     );
@@ -157,6 +168,22 @@ export class AuthorityRegisterService {
     await this.record(tx, caller.principal.userId, 'authority_requirement.accepted', row.id, {
       documentId: current.id,
     });
+  }
+
+  private async acceptVisits(
+    tx: TenantTransaction,
+    caller: Caller,
+    row: RequirementRow,
+    reports: readonly AwaitingReport[],
+  ): Promise<void> {
+    const visitIds = reports
+      .filter((report) => mayAcceptReport(caller, report))
+      .map((report) => report.visitId);
+    if (visitIds.length === 0) throw forbidden();
+    const { userId } = caller.principal;
+    await acceptReports(tx, visitIds, userId, this.deps.clock.now());
+    await this.deps.repository.update(tx, row.id, {}, userId);
+    await this.record(tx, userId, 'authority_requirement.accepted', row.id, { visitIds });
   }
 
   assertMayUpload(caller: Caller, row?: RequirementRow): void {

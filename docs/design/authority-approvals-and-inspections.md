@@ -689,7 +689,7 @@ stateDiagram-v2
 | Add an attendee | Visit host | `authority_inspection:edit` | |
 | Raise a comment action | Visit host | `authority_inspection:record_result` | Part of recording the result, or added later while the chain is open |
 | Mark an action done | The action's owner | `authority_inspection:action_done` **(request)** | A2 on `assigned_org`, the action's owner organisation |
-| Close an action | Visit host | `authority_inspection:close_action` **(request)** | A different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54) |
+| Close an action | Resident engineer or project director | `authority_inspection:close_action` | A different user from the one who marked it done (`403 FORBIDDEN`, spec 01 R-54) |
 | Request a re-inspection | Visit host | `authority_inspection:create` | Only when the original result is `failed`, `passed_with_comments` or `violation_recorded` (`422 REINSPECTION_NOT_ALLOWED`). Creates a new row with `original_inspection_id`, `chain_root_id` and `attempt_no + 1` |
 | Record a penalty | Visit host | `authority_inspection:record_result` | Needs a result recorded. The notice file is required |
 | Record a fine amount | The main contractor, or a penalised organisation with a login | `authority_inspection:record_result` and a grant | GRT. Section 2.6.4 |
@@ -707,6 +707,19 @@ stateDiagram-v2
 | `not_held` | Nothing else changes. The requirement state is unchanged |
 
 A `failed` or `violation_recorded` chain stays `failed` until a later visit in the same chain is `passed` (or `passed_with_comments` with every action closed).
+
+**Ruled in review (M12-3a):**
+
+- The next attempt follows the latest visit that was judged. A later attempt that was cancelled or not held does not end the chain.
+- A pass counts only when its report is clean; until then the item is `in_progress`. A report the scan refused allows a further attempt.
+- Recording a result ends a pending waiver request.
+- Where the item needs acceptance, a pass leaves it `awaiting_acceptance`. One person never records the result and accepts it.
+- Whoever once marked a comment done never confirms it, also after it was sent back.
+- The latest event counts for a waiver: a visit that failed or recorded a violation ends a waiver
+  granted before it, and the item is open again.
+- A chain whose host left the project is not left stuck. The only active main contractor takes it
+  over; with more than one, a senior seat of the client side or of the host company names it. Every
+  visit of the chain and the old company's open comments move, and open work is asked for again.
 
 ### 3.3 Soil investigation
 
@@ -736,7 +749,7 @@ This module registers two record types at boot with `registerRecordType` and nev
 | Template key | One instance is | Steps | Cycle means |
 | --- | --- | --- | --- |
 | `02.authority_waiver` | One waiver request on a requirement | `approve`: `noc:approve`, assignee rule `role_in_participant` with the contract role `employer`, outcomes `approved`, `rejected`. Constraint `actor_not: ["instance.submitter"]`. SLA 3 working days, escalation to the PMC. The reason travels in the record, not in the facts | 1 |
-| `04.authority_action` | One comment action | `fix` (assignee the action's owner, `authority_inspection:action_done`), then `confirm` (the visit host, `authority_inspection:close_action`, `actor_not: ["step:fix.actor"]`). SLA from `due_on`. Breach escalates to the visit host's project manager, then to the consultant resident engineer | Round n: a rejected `confirm` returns the action to `fix` |
+| `04.authority_action` | One comment action | `fix` (assignee the action's owner, `authority_inspection:action_done`), then `confirm` (a holder of `authority_inspection:close_action`: the consultant's resident engineer or the developer's project director, never the contractor, `actor_not: ["step:fix.actor"]`). No SLA and no escalation yet: the engine takes no due date per record, so the action's `due_on` says what is late | Round n: a rejected `confirm` returns the action to `fix` |
 
 Facts handed to the engine are identifiers and small enumerations only (ADR-0014 D1): `requirementId`, `severity`, `stage`, `gate`, `authorityKind`. No free text, no personal data, no amount.
 

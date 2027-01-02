@@ -2,6 +2,7 @@
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   authorityDocuments,
+  authorityInspections,
   authorityRequirements,
 } from '../../../platform/database/schema/index.js';
 import { eq } from 'drizzle-orm';
@@ -20,6 +21,14 @@ export class DocumentEvidenceProbe extends RequirementEvidenceProbe {
         eq(authorityRequirements.id, authorityDocuments.requirementId),
       )
       .where(eq(authorityDocuments.projectId, projectId));
-    return new Set(rows.map((row) => row.key));
+    const visited = await tx
+      .selectDistinct({ key: authorityRequirements.requirementKey })
+      .from(authorityInspections)
+      .innerJoin(
+        authorityRequirements,
+        eq(authorityRequirements.id, authorityInspections.requirementId),
+      )
+      .where(eq(authorityInspections.projectId, projectId));
+    return new Set([...rows, ...visited].map((row) => row.key));
   }
 }
