@@ -3,7 +3,6 @@ import {
   getHandoverMeterRoute,
   getHandoverSettingsRoute,
   type HandoverMeter,
-  type HandoverAttestation,
   type HandoverAttestationList,
   type HandoverSettings,
   listHandoverAttestationsRoute,
@@ -22,9 +21,10 @@ import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { HandoverAttestationService } from './handover-attestation.service.js';
+import { HandoverCommands } from './handover.commands.js';
 import { HandoverMeterService } from './handover-meter.service.js';
 import { HandoverSettingsService } from './handover-settings.service.js';
-import { handoverRequest, idPipe } from './handover.request.js';
+import { handoverRequest, idPipe, send } from './handover.request.js';
 
 const versioned = (reply: FastifyReply, settings: HandoverSettings): HandoverSettings => {
   // The defaults have no version to name.
@@ -39,6 +39,7 @@ export class HandoverController {
     @Inject(HandoverMeterService) private readonly meters: HandoverMeterService,
     @Inject(HandoverSettingsService) private readonly settings: HandoverSettingsService,
     @Inject(HandoverAttestationService) private readonly attestations: HandoverAttestationService,
+    @Inject(HandoverCommands) private readonly commands: HandoverCommands,
     @Inject(Database) private readonly database: Database,
   ) {}
 
@@ -97,11 +98,12 @@ export class HandoverController {
   @AuthorisedInService()
   async record(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Body(new ZodValidationPipe(recordHandoverAttestationSchema)) body: RecordHandoverAttestation,
-  ): Promise<HandoverAttestation> {
-    const { caller, scope } = handoverRequest(request, projectId);
-    return this.database.withScope(scope, (tx) => this.attestations.record(tx, caller, body));
+  ): Promise<unknown> {
+    const command = { ...handoverRequest(request, projectId), headers: request.headers };
+    return send(reply, await this.commands.recordAttestation(command, body));
   }
 
   @Route(revokeHandoverAttestationRoute)
@@ -109,12 +111,11 @@ export class HandoverController {
   @AuthorisedInService()
   async revoke(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('attestationId', idPipe) attestationId: string,
-  ): Promise<HandoverAttestation> {
-    const { caller, scope } = handoverRequest(request, projectId);
-    return this.database.withScope(scope, (tx) =>
-      this.attestations.revoke(tx, caller, attestationId),
-    );
+  ): Promise<unknown> {
+    const command = { ...handoverRequest(request, projectId), headers: request.headers };
+    return send(reply, await this.commands.revokeAttestation(command, attestationId));
   }
 }

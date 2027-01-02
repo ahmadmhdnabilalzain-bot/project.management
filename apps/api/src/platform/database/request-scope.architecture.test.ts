@@ -16,7 +16,9 @@ const WITH_SCOPE_CALLERS = [
   // Notifications: each reader's own seat decides what of an item they are told.
   'modules/handover/closeout-item.notify-describe.ts',
   'modules/handover/closeout.attachments.ts',
+  'modules/handover/handover.commands.ts',
   'modules/handover/handover.controller.ts',
+  'modules/handover/handover.idempotency.ts',
   // Provisioning of the hosted demo: refuses any other installation, and binds the demo project and
   // its employer, both read from the participant rows, never anything from a request.
   'demo-host/seed-records.ts',

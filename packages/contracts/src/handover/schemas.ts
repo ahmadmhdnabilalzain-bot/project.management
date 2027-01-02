@@ -1,5 +1,6 @@
 /** Wire shapes of the handover package. Nothing here carries an amount (L-049). */
 import { z } from 'zod';
+import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { typedLine } from '../typed-line.js';
 import {
   CLOSEOUT_ACTIONS,
@@ -14,7 +15,8 @@ import {
   HANDOVER_ATTESTATION_KINDS,
 } from './values.js';
 
-export const CLOSEOUT_LIST_MAX = 500;
+export const CLOSEOUT_PAGE_MAX = 200;
+const CLOSEOUT_PAGE_DEFAULT = 50;
 export const CLOSEOUT_TITLE_MAX = 200;
 export const CLOSEOUT_NOTE_MAX = 500;
 export const CLOSEOUT_ROUND_FILES_MAX = 50;
@@ -73,11 +75,19 @@ export const closeoutItemSchema = z.strictObject({
 });
 export type CloseoutItem = z.infer<typeof closeoutItemSchema>;
 
+export const listCloseoutItemsQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(CLOSEOUT_PAGE_MAX).default(CLOSEOUT_PAGE_DEFAULT),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
+});
+export type ListCloseoutItemsQuery = z.infer<typeof listCloseoutItemsQuerySchema>;
+
 export const closeoutItemListSchema = z.strictObject({
-  items: z.array(closeoutItemSchema),
-  truncated: z.boolean(),
-  /** Whether the caller may add an item or fill the list from the standard one. */
+  data: z.array(closeoutItemSchema),
+  page: z.strictObject({ limit: z.int(), nextCursor: z.string().nullable() }),
+  /** Whether the caller may add an item, in one of its disciplines at least. */
   mayCreate: z.boolean(),
+  /** Whether the caller may fill the list from the standard one. */
+  mayGenerate: z.boolean(),
 });
 export type CloseoutItemList = z.infer<typeof closeoutItemListSchema>;
 

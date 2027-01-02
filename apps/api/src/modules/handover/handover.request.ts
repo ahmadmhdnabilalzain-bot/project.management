@@ -5,7 +5,7 @@ import { getRequestPrincipal, getRequestScope } from '../../platform/authz/index
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import type { HandoverCaller } from './handover.access.js';
-import type { HandoverCommandResult } from './handover.commands.js';
+import type { HandoverCommandResult } from './handover.idempotency.js';
 import { handoverNotFound } from './handover.errors.js';
 
 export const idPipe = new ZodValidationPipe(z.uuid());

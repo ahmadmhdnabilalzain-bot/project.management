@@ -58,6 +58,13 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   side and the consultants only. Another contractor sees the outcome and no comment.
 - A reviewer that left the project is shown as not appointed.
 
+- Nobody chosen means the lead consultant, else the supervision consultant, by an appointment
+  that stands. A stand-in is one of those two, or the MEP consultant for a services item.
+- A route on one item reads it before the idempotency key, so a person limited to a discipline
+  is judged on that item's discipline, also at a replay.
+- The contractor's side does not change an item's reviewer, due date or discipline once set.
+- The package list is read by keyset on the reference (`limit`, `cursor`).
+
 ## When something is refused
 
 Every refusal carries a code (`HANDOVER_PROBLEM_CODES` in `@pm/contracts`). Every change has an

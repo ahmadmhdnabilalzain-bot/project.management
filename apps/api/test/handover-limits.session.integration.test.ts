@@ -106,7 +106,7 @@ describe('a person limited to a discipline or a place', () => {
     const file = await cleanFile(theirs.id, who.contractor);
 
     for (const person of [people.mepEngineer, people.blockEngineer, people.mepLead]) {
-      expect((await list(person)).items.map((item) => item.id)).toEqual(
+      expect((await list(person)).data.map((item) => item.id)).toEqual(
         expect.arrayContaining([ours.id, theirs.id]),
       );
       await read(person, theirs.id);
