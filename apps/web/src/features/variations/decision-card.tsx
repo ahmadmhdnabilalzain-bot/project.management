@@ -38,6 +38,8 @@ export function DecisionCard({
       </Card>
     );
   }
+  // A consultant reads no price, so only the owner rejects a priced variation (L-086).
+  const outcomes = OUTCOMES.filter(([outcome]) => outcome !== 'rejected' || !variation.hasCost);
   const send = (outcome: (typeof OUTCOMES)[number][0]) => {
     const text = comment.trim();
     // Sending back and rejecting say why.
@@ -63,7 +65,7 @@ export function DecisionCard({
           }}
         />
         <div className="flex flex-wrap gap-2">
-          {OUTCOMES.map(([outcome, variant, label]) => (
+          {outcomes.map(([outcome, variant, label]) => (
             <Button
               key={outcome}
               variant={variant}

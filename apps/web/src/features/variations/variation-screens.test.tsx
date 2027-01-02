@@ -149,6 +149,19 @@ describe('one variation', () => {
     });
   });
 
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'offers_the_consultant_rejection_only_without_a_price_(priced: %s)',
+    async (hasCost, count) => {
+      await open(RECORD, { records: [variation({ hasCost, openStep: STEP })], price: 403 });
+
+      await screen.findByRole('button', { name: 'Send back' });
+      expect(screen.queryAllByRole('button', { name: 'Reject' })).toHaveLength(count);
+    },
+  );
+
   it('offers_the_owner_no_decision_until_a_variation_can_be_signed', async () => {
     await open(RECORD, { records: [variation({ status: 'awaiting_owner', openStep: STEP })] });
 
