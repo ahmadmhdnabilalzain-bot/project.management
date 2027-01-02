@@ -83,6 +83,7 @@ export class ProgressReportService {
         view.tree,
         scopes,
         dataDate,
+        today,
       );
       const milestones = await this.deps.milestones.sealedAt(tx, projectId, dataDate);
       return sealedSnapshot({
