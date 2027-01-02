@@ -53,11 +53,10 @@ describe('filling in a form', () => {
     const offered = formChoiceListSchema.parse((await get(filler, '/form-choices')).json());
     expect(offered.items.map((item) => item.key)).toContain(FORM);
     expect(offered.items.every((item) => item.needsSignature)).toBe(true);
-    for (const other of [consultant, client]) {
-      const response = await get(other, '/form-choices');
-      if (response.statusCode === 200) expect(response.json()).toEqual({ items: [] });
-      else expect([403, 404]).toContain(response.statusCode);
-    }
+    // The consultant is offered the form written for it and none of the contractor's.
+    const theirs = formChoiceListSchema.parse((await get(consultant, '/form-choices')).json());
+    expect(theirs.items.map((item) => item.key)).toEqual(['consultant.site_inspection']);
+    expect((await get(client, '/form-choices')).statusCode).toBe(403);
   });
 
   it('keeps_a_half_filled_draft_and_takes_the_rest_later', async () => {
