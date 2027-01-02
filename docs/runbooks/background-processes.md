@@ -459,6 +459,42 @@ If a private key may have been exposed, do steps 1 to 3 at once, then step 5
 without waiting. Events signed with the old key then fail with
 `INVALID_ENVELOPE_SIGNATURE` and need a security review before any requeue.
 
+## Rotate the seal key of signatures
+
+This is not the event signing key above. Each installation has its own seal key in the key store,
+which seals every signature a person puts on a record
+([design](../design/digital-signatures-basic.md), section 5.3). The first signature makes it.
+
+**Nothing rotates it by itself.** The design's default is every twelve months, so run the command
+below on a schedule, for example once a month. It does nothing while the key is young.
+
+Run it in a shell of the API image with the API's own variables. `<tenantId>` is the one in the log
+line of the first administrator's invitation ([first administrator](first-administrator.md)).
+
+```sh
+node dist/modules/signatures/cli/rotate-seal-key.js <tenantId>           # rotate if 12 months old
+node dist/modules/signatures/cli/rotate-seal-key.js <tenantId> --now     # rotate at once
+```
+
+Exit code 0 is done, and the log names the key in use (`kid`), or says that no rotation was due;
+2 is not done. The old key becomes `retired`: it never signs again, and what it sealed still checks
+out. No restart is needed, and the audit log records `signature_key.retired` and
+`signature_key.created`.
+
+To prove it, open a record signed before the rotation, sign another one, and see that both show as
+valid.
+
+**If a key may have been exposed,** treat it as a security event and mark it, with the earliest
+time it may have been exposed, written with its zone:
+
+```sh
+node dist/modules/signatures/cli/rotate-seal-key.js <tenantId> --compromised <kid> 2027-01-02T08:00:00+04:00
+```
+
+A signature that claims a time after that no longer checks out. Nobody can sign until a new key
+exists; if the command could not make one, run it again without a flag. The time can later be moved earlier, never
+later.
+
 ## Requests wait for a database connection
 
 Alert when `db.client.connection.pending_requests` stays above 0 for some minutes. Either the pool
