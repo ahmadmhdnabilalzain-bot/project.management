@@ -3,6 +3,12 @@ import {
   createDecisionFileRoute,
   createDecisionOptionRoute,
   createDecisionRoute,
+  getDecisionRoute,
+  removeDecisionOptionRoute,
+  submitDecisionRoute,
+  updateDecisionOptionRoute,
+  updateDecisionRoute,
+  type DecisionDetail,
   listAttachmentsRoute,
   listDecisionsRoute,
   returnDecisionRoute,
@@ -11,7 +17,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { assert, describe, expect, it } from 'vitest';
-import { TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { decision, fakeDecisions, type FakeDecisions } from '../../test/fake-decisions';
 import { attachment } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
@@ -94,7 +100,7 @@ describe('the log of client decisions', () => {
 });
 
 describe('one decision', () => {
-  it('lets_the_client_choose_an_option', async () => {
+  it('says_that_an_answer_needs_a_signature_and_sends_none', async () => {
     const { sent } = await open(
       RECORD,
       { records: [decision({ actions: ['answer', 'return'] })] },
@@ -103,18 +109,19 @@ describe('one decision', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Decide' }));
     const dialog = screen.getByRole('dialog', { name: 'Your decision' });
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Record the decision' }));
-    expect(sent(answerDecisionRoute)).toEqual([]);
+    expect(dialog).toHaveTextContent('Signing is not ready yet');
     await userEvent.click(within(dialog).getByLabelText('Grey granite'));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Record the decision' }));
+    const record = within(dialog).getByRole('button', { name: 'Record the decision' });
+    expect(record).toBeDisabled();
+    await userEvent.click(record);
+    expect(sent(answerDecisionRoute)).toEqual([]);
+  });
 
-    await waitFor(() => {
-      expect(sent(answerDecisionRoute)).toHaveLength(1);
-    });
-    expect(sent(answerDecisionRoute)[0]).toMatchObject({
-      ifMatch: 3,
-      body: { selectedOptionId: decision().options[1]?.id },
-    });
+  it('does_not_call_an_unsigned_answer_decided', async () => {
+    await open(RECORD, { records: [decision({ status: 'decided' })] }, CLIENT);
+
+    expect(await screen.findByText('Answered, waiting for the signature')).toBeInTheDocument();
+    expect(screen.queryByText('Decided')).not.toBeInTheDocument();
   });
 
   it('does_not_send_back_without_saying_why', async () => {
@@ -229,5 +236,132 @@ describe('one decision', () => {
     await open(RECORD, { records: [] });
 
     expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
+  });
+
+  it('says_not_found_for_what_the_person_may_not_read', async () => {
+    await open(RECORD, { refuseReading: refusal(403, 'FORBIDDEN', 'getDecision') });
+
+    expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
+  });
+
+  it('asks_before_an_option_is_removed', async () => {
+    const { sent } = await open(RECORD, {
+      records: [decision({ status: 'draft', actions: ['edit'] })],
+    });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove option Grey granite' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Remove option' });
+    expect(dialog).toHaveTextContent('Grey granite');
+    expect(sent(removeDecisionOptionRoute)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => {
+      expect(sent(removeDecisionOptionRoute)).toHaveLength(1);
+    });
+  });
+});
+
+/** Another person saves while a dialog is open: the server's record moves to version 4. */
+describe('a change made while a form is open', () => {
+  const draft = (changes: Partial<DecisionDetail> = {}) =>
+    decision({ status: 'draft', actions: ['edit', 'submit'], ...changes });
+  const theirs = () => draft({ rowVersion: 4, description: 'Rewritten by a colleague.' });
+
+  /** A failure that leaves the change open: the page reads the record again. */
+  const unanswered = () => refusal(500, 'INTERNAL', 'save');
+  const overtaken = () => refusal(412, 'STALE_VERSION', 'save');
+
+  async function openDialog(button: string, title: string, server: FakeDecisions) {
+    const { sent } = await open(RECORD, server);
+    await userEvent.click(await screen.findByRole('button', { name: button }));
+    return { sent, dialog: screen.getByRole('dialog', { name: title }) };
+  }
+
+  it('sends_a_command_on_the_version_the_person_was_asked_about', async () => {
+    const server: FakeDecisions = { records: [draft()] };
+    const { sent, dialog } = await openDialog('Send to the client', 'Send the decision', server);
+    server.records = [theirs()];
+    server.refuseChanges = unanswered();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+    await waitFor(() => {
+      expect(sent(getDecisionRoute).length).toBeGreaterThan(1);
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(sent(submitDecisionRoute).map((call) => call?.ifMatch)).toEqual([3, 3]);
+    });
+  });
+
+  it('stops_a_command_that_can_no_longer_work', async () => {
+    const server: FakeDecisions = { records: [draft()], refuseChanges: overtaken() };
+    const { dialog } = await openDialog('Send to the client', 'Send the decision', server);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Send' })).toBeDisabled();
+    });
+  });
+
+  it('keeps_what_was_typed_and_takes_the_new_version_of_a_draft', async () => {
+    const server: FakeDecisions = { records: [draft()] };
+    const { sent, dialog } = await openDialog('Edit', 'Edit', server);
+    const title = within(dialog).getByLabelText(/^Title in English/);
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Lobby stone');
+    server.records = [theirs()];
+    server.refuseChanges = overtaken();
+
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(save).toBeDisabled();
+    });
+    expect(title).toHaveValue('Lobby stone');
+    delete server.refuseChanges;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use the latest version' }));
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(sent(updateDecisionRoute)).toHaveLength(2);
+    });
+    expect(sent(updateDecisionRoute)[1]).toMatchObject({
+      ifMatch: 4,
+      body: { titleEn: 'Lobby stone', description: 'Rewritten by a colleague.' },
+    });
+  });
+
+  it('keeps_what_was_typed_and_takes_the_new_version_of_an_option', async () => {
+    const server: FakeDecisions = { records: [draft()] };
+    const { sent, dialog } = await openDialog('Edit option Grey granite', 'Edit option', server);
+    const name = within(dialog).getByLabelText(/^Option in English/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Black basalt');
+    server.records = [theirs()];
+    server.refuseChanges = unanswered();
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+
+    // Unanswered: the next try still sends the version the form started from.
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(sent(getDecisionRoute).length).toBeGreaterThan(1);
+    });
+    server.refuseChanges = overtaken();
+    await userEvent.click(save);
+    await waitFor(() => {
+      expect(save).toBeDisabled();
+    });
+    delete server.refuseChanges;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use the latest version' }));
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      expect(sent(updateDecisionOptionRoute).map((call) => call?.ifMatch)).toEqual([3, 3, 4]);
+    });
+    expect(sent(updateDecisionOptionRoute)[2]?.body).toMatchObject({ labelEn: 'Black basalt' });
   });
 });

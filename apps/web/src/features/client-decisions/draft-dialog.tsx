@@ -14,10 +14,12 @@ import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextArea, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
-import { CommandError } from '../submittals/command-error';
+import { CommandError, isOvertaken } from '../submittals/command-error';
 import { CheckBox } from './check-box';
 import { languageOf } from './decision-text';
 import { useDecisionParties, useSaveDecision } from './queries';
+import { SaveError } from './save-error';
+import { useFormBase } from './use-form-base';
 
 const valuesOf = (decision: DecisionDetail | undefined) => ({
   titleEn: decision?.titleEn ?? '',
@@ -88,9 +90,7 @@ export function DraftDialog({
   const form = useId();
   const parties = useDecisionParties(user, projectId);
   const save = useSaveDecision(user, projectId);
-  // The version this form started from: a change made meanwhile is refused, not overwritten.
-  const [base] = useState(decision);
-  const [values, setValues] = useState(() => valuesOf(decision));
+  const { base, values, setValues, takeLatest } = useFormBase(decision, valuesOf);
   const [missing, setMissing] = useState<readonly Required[]>([]);
   const set = (field: keyof Values) => (event: { target: { value: string } }) => {
     setValues({ ...values, [field]: event.target.value });
@@ -127,14 +127,27 @@ export function DraftDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('cancel')}
           </Button>
-          <Button type="submit" form={form} isLoading={save.isPending}>
+          <Button
+            type="submit"
+            form={form}
+            isLoading={save.isPending}
+            disabled={save.error !== null && isOvertaken(save.error)}
+          >
             {t('save')}
           </Button>
         </>
       }
     >
       <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-3">
-        {save.error && <CommandError error={save.error} />}
+        {save.error && (
+          <SaveError
+            error={save.error}
+            onTakeLatest={() => {
+              takeLatest();
+              save.reset();
+            }}
+          />
+        )}
         {parties.error && <CommandError error={parties.error} />}
         <TextField
           label={t('field.titleEn')}

@@ -101,13 +101,17 @@ export interface FakeDecisions {
   files?: readonly AttachmentResponse[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
+  /** Makes reading one decision fail. */
+  refuseReading?: Error;
 }
 
 export function fakeDecisions(server: FakeDecisions = {}) {
-  const records = server.records ?? [decision()];
+  // Read at each call, so that a test can change what the server holds.
+  const recordsNow = () => server.records ?? [decision()];
   const call = vi.fn((route: RouteContract, options: CallOptions = {}) => {
     const params = (options.params ?? {}) as { decisionId?: string };
     const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
+    const records = recordsNow();
     const one = records.find((record) => record.id === params.decisionId) ?? records[0];
     switch (route.operationId) {
       case listDecisionsRoute.operationId: {
@@ -117,6 +121,7 @@ export function fakeDecisions(server: FakeDecisions = {}) {
         return answer(200, { data, page: { limit: 50, nextCursor: null } });
       }
       case getDecisionRoute.operationId:
+        if (server.refuseReading) return Promise.reject(server.refuseReading);
         return one === undefined
           ? Promise.reject(refusal(404, 'NOT_FOUND', route.operationId))
           : answer(200, one);
