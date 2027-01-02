@@ -1,10 +1,19 @@
-import { CONSTRAINTS_NOT_KEPT_HEADER, type RouteContract } from '@pm/contracts';
+import { CONSTRAINTS_NOT_KEPT_HEADER, NOT_KEPT_HEADER, type RouteContract } from '@pm/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useApiClient } from '../../api/api-client-context';
 
 /** The activity codes of the header: percent-encoded, comma-separated. */
 const codesIn = (header: string | null): string[] =>
   header === null ? [] : header.split(',').map(decodeURIComponent);
+
+/** `CODE=count,...` as the screen writes it. */
+const countsIn = (header: string | null): string[] =>
+  header === null
+    ? []
+    : header.split(',').map((entry) => {
+        const [code, count] = entry.split('=');
+        return `${code ?? ''} (${count ?? ''})`;
+      });
 
 /** Saves the file a route answers with, under the given name. */
 export function useDownload(projectId: string) {
@@ -29,7 +38,10 @@ export function useDownload(projectId: string) {
       setTimeout(() => {
         URL.revokeObjectURL(url);
       }, 0);
-      return { notKept: codesIn(headers.get(CONSTRAINTS_NOT_KEPT_HEADER)) };
+      return {
+        notKept: codesIn(headers.get(CONSTRAINTS_NOT_KEPT_HEADER)),
+        alsoNotKept: countsIn(headers.get(NOT_KEPT_HEADER)),
+      };
     },
   });
 }

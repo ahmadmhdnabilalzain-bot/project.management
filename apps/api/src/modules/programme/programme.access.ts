@@ -21,5 +21,7 @@ export async function assertNotAnotherContractor(
 ): Promise<void> {
   if (caller.orgId === ownerOrgId) return;
   const contractors = await participants.mainContractors(tx, projectId);
-  if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
+  if (contractors.includes(caller.orgId)) {
+    throw new ProgrammeError('ofAnotherContractor', 'Another main contractor keeps it.');
+  }
 }

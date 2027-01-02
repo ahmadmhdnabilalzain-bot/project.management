@@ -22,6 +22,19 @@ const READ = new Map(
   }).map(([table, fields]) => [table, new Set(fields.split(' '))]),
 );
 
+/** Counted before the text is split, so that a file of empty lines costs nothing. */
+export function assertLines(text: string): void {
+  // Each break once: in "a\r\nb\rc" it matches "\r\n" and "\r", and nothing of the letters.
+  const breaks = /\r\n|\n|\r/g;
+  let count = 0;
+  while (breaks.exec(text) !== null) {
+    count += 1;
+    if (count > FILE_LIMITS.lines) {
+      throw new ScheduleFileError('FILE_TOO_LARGE', 'The file has too many lines.');
+    }
+  }
+}
+
 /** Counted before a line is split, so that a line of tabs costs nothing. */
 function assertWidth(line: string): void {
   let tabs = 0;
@@ -37,6 +50,7 @@ export function readTables(text: string, report: Report): XerTables {
   if (!text.startsWith('ERMHDR\t')) {
     throw new ScheduleFileError('FILE_NOT_RECOGNISED', 'The file is not an XER export.');
   }
+  assertLines(text);
   const tables = new Map<string, XerRow[]>();
   let name = '';
   let rows: XerRow[] | undefined;

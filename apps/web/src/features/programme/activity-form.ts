@@ -118,6 +118,14 @@ export function errorsOf(values: Values): Partial<Record<keyof Values, FieldErro
   return errors;
 }
 
+/** The rows that name an activity and give no whole number of days for the lag, by position. */
+export const badLagsOf = (predecessors: readonly Predecessor[]): ReadonlySet<number> =>
+  new Set(
+    predecessors.flatMap((entry, index) =>
+      entry.predecessorId !== '' && !whole(entry.lagDays) ? [index] : [],
+    ),
+  );
+
 const orNull = (text: string) => (text.trim() === '' ? null : text.trim());
 
 function activityOf(
@@ -159,7 +167,7 @@ export function changeOf(
       predecessorId: entry.predecessorId,
       successorId: id,
       type: entry.type,
-      lagDays: whole(entry.lagDays) ? Number(entry.lagDays) : 0,
+      lagDays: Number(entry.lagDays),
     }));
   const kept = new Set(wanted.map(keyOf));
   const removed = programme.links

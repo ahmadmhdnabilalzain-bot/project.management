@@ -23,7 +23,7 @@ export function readTree(text: string): XmlElement {
   });
   parser.on('opentag', (tag) => {
     count += 1;
-    if (count > FILE_LIMITS.rows * 10 || open.length > FILE_LIMITS.depth) {
+    if (count > FILE_LIMITS.elements || open.length > FILE_LIMITS.depth) {
       throw new ScheduleFileError('FILE_TOO_LARGE', 'The file is too large or too deeply nested.');
     }
     const element: XmlElement = { name: tag.name, children: [], text: '' };
