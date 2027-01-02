@@ -15,4 +15,8 @@ export class SignableRecords {
   find(recordType: string): SignableRecordPort | undefined {
     return this.ports.get(recordType);
   }
+
+  all(): readonly SignableRecordPort[] {
+    return [...this.ports.values()];
+  }
 }

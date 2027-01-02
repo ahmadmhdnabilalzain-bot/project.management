@@ -9,7 +9,7 @@ import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
-import { useDrawing, useDrawingFile } from './drawing-queries';
+import { useDrawing, useDrawingFile, useRefusedFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
@@ -69,6 +69,9 @@ function Drawing({
   const revision = shownRevision(drawing, search.rev);
   const user = useSignedInUser();
   const { conversion, confirm, refetch } = useConversion(user, projectId, drawing.id, revision?.id);
+  const refused = useRefusedFile(user, projectId, drawing, revision);
+  // A refused upload with no checked file under it: nothing here can be shown or handed out.
+  const lacksFile = refused !== undefined && refused.fileLeft !== 'ready';
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
   const pins = usePins({
@@ -126,7 +129,7 @@ function Drawing({
             )}
           </p>
         }
-        {...(revision === undefined
+        {...(revision === undefined || lacksFile
           ? {}
           : {
               actions: (
@@ -182,7 +185,7 @@ function Drawing({
         <div
           className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
         >
-          {revision && !isUnmade ? (
+          {revision && !isUnmade && !lacksFile ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.
               key={`${revision.id}:${revision.container}`}
@@ -194,7 +197,11 @@ function Drawing({
           ) : (
             // One message, with who to ask, where the sheet would be.
             <Statement>
-              {isUnmade ? t('conversion.noSheet') : (closedMessage ?? t('viewer.nothing'))}
+              {isUnmade
+                ? t('conversion.noSheet')
+                : lacksFile
+                  ? t(refused.fileLeft === 'none' ? 'refused.noFile' : 'refused.waiting')
+                  : (closedMessage ?? t('viewer.nothing'))}
             </Statement>
           )}
         </div>
