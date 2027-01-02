@@ -7,6 +7,7 @@
     python3 scripts/story/run.py demo-up    # the same, set up as the hosted demo is
     python3 scripts/story/run.py demo-test  # demo-up, then walk its one-click entry
     python3 scripts/story/run.py set-up-test  # start empty, then walk the set-up of an installation
+    python3 scripts/story/run.py acceptance-test  # every person signs in; no amount not theirs
 
 Every run of `up` starts from an empty database. Passwords and keys are made afresh each time,
 kept in .story/env (ignored by git) and never printed. Synthetic data only.
@@ -245,7 +246,7 @@ def first_administrator_link() -> str:
     return links[0]
 
 
-def test(demo: bool = False, set_up: bool = False) -> int:
+def test(demo: bool = False, set_up: bool = False, acceptance: bool = False) -> int:
     up(demo, seeded=not set_up)
     started = time.monotonic()
     wanted = ("DEMO_ACCESS_KEY",) if demo else ("STORY_USER_PASSWORD",)
@@ -254,6 +255,8 @@ def test(demo: bool = False, set_up: bool = False) -> int:
     if set_up:
         environment["STORY_FIRST_LINK"] = first_administrator_link()
         config = "story/playwright.set-up.config.ts"
+    if acceptance:
+        config = "story/playwright.acceptance.config.ts"
     playwright = subprocess.Popen(
         ["pnpm", "--filter", "@pm/web", "exec", "playwright", "test", "-c", config,
          "--trace", "off"],
@@ -299,6 +302,7 @@ def main(argv: list[str]) -> int:
         "demo-up": lambda: up(demo=True),
         "demo-test": lambda: test(demo=True),
         "set-up-test": lambda: test(set_up=True),
+        "acceptance-test": lambda: test(acceptance=True),
     }
     if len(argv) != 1 or argv[0] not in commands:
         print(__doc__, file=sys.stderr)

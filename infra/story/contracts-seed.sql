@@ -16,7 +16,11 @@ INSERT INTO organisations (id, tenant_id, legal_name_en, legal_name_ar, party_ty
   ('30000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001',
    'Glasswing Facades', 'جلاس وينج للواجهات', '{domestic_subcontractor}'),
   ('30000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001',
-   'Quillon Climate', 'كويلون للتكييف', '{domestic_subcontractor}');
+   'Quillon Climate', 'كويلون للتكييف', '{domestic_subcontractor}'),
+  ('30000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001',
+   'Meridian Project Managers', 'ميريديان لإدارة المشاريع', '{pmc}'),
+  ('30000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001',
+   'Bright Cost Consultants', 'برايت لاستشارات التكاليف', '{cost_consultant}');
 
 INSERT INTO participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
 SELECT tenant_id, '20000000-0000-4000-8000-000000000002', id, party_types[1], 'active',
@@ -40,7 +44,11 @@ INSERT INTO story_person VALUES
   ('70000000-0000-4000-8000-000000000013', 'Lina Farouk',
    '30000000-0000-4000-8000-000000000001', 'project_manager'),
   ('70000000-0000-4000-8000-000000000014', 'Karim Zayed',
-   '30000000-0000-4000-8000-000000000004', 'project_manager');
+   '30000000-0000-4000-8000-000000000004', 'project_manager'),
+  ('70000000-0000-4000-8000-000000000015', 'Nadia Rahman',
+   '30000000-0000-4000-8000-000000000007', 'developer_finance'),
+  ('70000000-0000-4000-8000-000000000016', 'Tariq Mansour',
+   '30000000-0000-4000-8000-000000000008', 'developer_finance');
 
 INSERT INTO identity (identity_id, issuer, subject)
 SELECT subject::uuid, 'https://127.0.0.1:8443/realms/pm-story', subject FROM story_person;

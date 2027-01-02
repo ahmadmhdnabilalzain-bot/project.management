@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { CONTRACTS, NAMES, SEES, type Name, type Party } from './contract-money';
 
 // The contract register against the real product: each party signs in, and nobody is sent the money
 // of a contract its company is not a contracting party to, or that its role may not read. The
@@ -10,28 +11,6 @@ const REGISTER = `/projects/${PROJECT}/contracts`;
 const API = `/api/v1/projects/${PROJECT}/contracts`;
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const SHOTS = process.env['SCREENSHOT_DIR'];
-
-type Party = 'client' | 'consultant' | 'main' | 'second';
-
-/** Amounts in whole dirhams that nothing else in the product could produce. */
-const CONTRACTS = {
-  main: { title: 'Main works', sum: 84_111_111 },
-  services: { title: 'Building services', sum: 36_222_222 },
-  lead: { title: 'Lead consultancy', sum: 4_333_333 },
-  facade: { title: 'Facade subcontract', sum: 5_444_444 },
-  climate: { title: 'Climate subcontract', sum: 2_555_555 },
-} as const;
-type Name = keyof typeof CONTRACTS;
-const NAMES = Object.keys(CONTRACTS) as Name[];
-
-/** Who is sent which amount (RULINGS §14, L-062): both contracting parties, with the right. */
-const SEES: Readonly<Record<Party, readonly Name[]>> = {
-  client: ['main', 'services', 'lead'],
-  // The consultancy is the consultant's own, and still no consultant role reads an amount in R1.
-  consultant: [],
-  main: ['main', 'facade'],
-  second: ['services', 'climate'],
-};
 
 const written = (dirhams: number) => dirhams.toLocaleString('en-US');
 
