@@ -303,6 +303,7 @@ All dates are Asia/Dubai calendar dates (R-32). The zone has had no daylight sav
 5. After a report is certified, a claim dated on or before that data date needs `is_correction` and a reason. It is listed in the next report under "corrections to a prior period" (`PROGRESS_PERIOD_CLOSED` otherwise).
 6. Weather days use the DSR `report_date`, not the UTC date of the upload (R-32).
 7. A frozen report's tree and curve follow one rule: work claimed up to `d`, as certified when the report is sealed. A certification decided after `d` counts, and the report says so in a note.
+8. Its milestones are judged on `d` too: status, certificate, and the forecast from linked activities (work claimed and plan on `d`). A forecast typed by hand keeps no history and is sealed as stated when frozen.
 
 ### 3.7 Weekly baseline timeline and the handover marker (L-045)
 

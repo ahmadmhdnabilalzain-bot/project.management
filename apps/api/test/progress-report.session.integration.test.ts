@@ -75,9 +75,13 @@ async function read(id: string, who: Who = 'developer'): Promise<ProgressReportD
 const nodeOf = (report: ProgressReportDetail, id: string) =>
   report.snapshot.nodes.find((node) => node.wbsNodeId === id);
 
-async function claim(asOfDate: string, manualBp: number): Promise<void> {
+async function claim(
+  asOfDate: string,
+  manualBp: number,
+  wbsNodeId: string = NODES.a1,
+): Promise<void> {
   const claimed = await post('planner', 'progress/entries', {
-    wbsNodeId: NODES.a1,
+    wbsNodeId,
     asOfDate,
     manualBp,
     correctionReason: 'Measured again on site',
@@ -353,6 +357,57 @@ describe('who freezes and who reads', () => {
     const response = await get('developer', `progress-reports/${randomUUID()}`);
 
     expect(response.statusCode, response.body).toBe(404);
+  });
+});
+
+describe('what a report frozen for a past date holds', () => {
+  // The activity runs from 60 days ago to 60 days ahead, and nothing was done on it until today.
+  it('forecasts a milestone from the work and the plan of the data date', async () => {
+    const created = await post('planner', 'milestones', {
+      kind: 'contractual',
+      code: 'M2',
+      nameEn: 'Roof',
+      plannedDate: addDays(today, 60),
+      activityIds: [NODES.a2],
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    await claim(today, 10_000, NODES.a2);
+
+    const response = await freeze('planner', {
+      periodStart: addDays(today, -45),
+      dataDate: addDays(today, -30),
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const [report] = frozenReportsSchema.parse(response.json()).data;
+    const detail = await read(report?.id ?? '');
+    const roof = detail.snapshot.sections.milestones.find((item) => item.code === 'M2');
+    // A quarter of the time had passed with nothing done: about a month late. Today's claim would
+    // say on time, and today's plan with the old claim two months late.
+    expect(roof?.forecastDate?.localeCompare(addDays(today, 70))).toBeGreaterThan(0);
+    expect(roof?.forecastDate?.localeCompare(addDays(today, 105))).toBeLessThan(0);
+  });
+
+  it('marks a snapshot with the transaction that wrote it, whatever the writer says', async () => {
+    const scope = { tenantId: TENANT, projectId: PROJECT };
+    const rollback = new Error('Read only for the test.');
+    let own: unknown;
+
+    await expect(
+      world.database.withScope(scope, async (tx) => {
+        const written = await tx.execute(`
+          insert into progress_snapshot
+            (tenant_id, project_id, data_date, cutoff_at, snapshot_hash, weight_set_version,
+             created_by, created_txid)
+          select tenant_id, project_id, data_date, cutoff_at, snapshot_hash, weight_set_version,
+                 created_by, 1
+            from progress_snapshot limit 1
+          returning created_txid = txid_current() as own`);
+        own = written.rows;
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(own).toEqual([{ own: true }]);
   });
 });
 

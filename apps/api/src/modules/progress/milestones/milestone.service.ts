@@ -57,6 +57,17 @@ export class MilestoneService {
     };
   }
 
+  /**
+   * The milestones as a report frozen for `dataDate` seals them: forecasts from the work claimed
+   * and the plan on that day. A manual forecast keeps no history, so it is what is stated now.
+   */
+  async sealedAt(tx: TenantTransaction, projectId: string, dataDate: string): Promise<Milestone[]> {
+    const { reads } = this.deps.evaluator;
+    const facts = await loadProjectFacts(tx, reads, projectId, dataDate, 'asOfDay');
+    const stored = await this.deps.milestones.list(tx, projectId);
+    return stored.map((row) => toMilestone(row, facts, dataDate));
+  }
+
   async create(
     tx: TenantTransaction,
     caller: ProgressCaller,
