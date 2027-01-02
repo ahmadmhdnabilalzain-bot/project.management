@@ -134,6 +134,23 @@ async function colleague(): Promise<Person> {
   return people.colleague(PROJECT, admin.person);
 }
 
+/** The database, whose nth transaction cannot be opened. */
+function failingOn(nth: number): Database {
+  let opened = 0;
+  return new Proxy(database, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name);
+      if (typeof value !== 'function') return value;
+      const method = value.bind(target) as (...args: unknown[]) => unknown;
+      if (name !== 'withTenant' && name !== 'withScope') return method;
+      return (...args: unknown[]) =>
+        (opened += 1) === nth
+          ? Promise.reject(new Error('no connection could be had'))
+          : method(...args);
+    },
+  });
+}
+
 /** Runs the worker's consumer over the event of one reset, as the relay would deliver it. */
 async function deliver(
   resetId: string,
@@ -142,6 +159,8 @@ async function deliver(
   attempt = 1,
   /** A part of our own side that fails. */
   broken: Partial<Pick<SecondFactorResetDependencies, 'admin' | 'audit'>> = {},
+  /** Which of the runner's own transactions cannot be opened: 2 prepares, 3 records. */
+  unopened?: number,
 ): Promise<void> {
   const holder = deferredFactorAdmin();
   if (answer !== undefined) {
@@ -170,7 +189,7 @@ async function deliver(
   });
   await runConsumerDelivery(
     {
-      database,
+      database: unopened === undefined ? database : failingOn(unopened),
       keys: keys.verifyOnly(),
       clock: { now: () => new Date() },
       logger: recordingLogger(),
@@ -567,6 +586,21 @@ describe('the worker', () => {
       reset: { status: 'failed', failureCode: 'RESET_INTERNAL_ERROR', removalStarted: true },
     });
     expect(await toldAbout(resetId)).toHaveLength(1);
+  });
+
+  it.each([
+    ['to read what to do', 2],
+    ['to record the success', 3],
+  ])('ends as failed when the last try gets no transaction %s', async (_stage, nth) => {
+    const { url, resetId } = await requested(await colleague());
+    const removed: FactorAdmin['resetSecondFactor'] = (_subject, _signal, beforeRemoving) =>
+      beforeRemoving();
+
+    await expect(deliver(resetId, removed, undefined, LAST, {}, nth)).rejects.toThrow();
+
+    expect((await look(admin, url)).json()).toMatchObject({
+      reset: { status: 'failed', failureCode: 'RESET_INTERNAL_ERROR' },
+    });
   });
 
   it('audits a reset that failed after a removal was started, and tells the person', async () => {

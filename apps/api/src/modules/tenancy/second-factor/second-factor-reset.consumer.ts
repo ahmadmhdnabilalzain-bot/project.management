@@ -10,7 +10,7 @@ import {
 } from '../../../platform/events/consumers/leased-job-store.js';
 import {
   defineOutsideEffectConsumer,
-  type PrepareContext,
+  type JobContext,
   type OutsideEffectConsumerDefinition,
 } from '../../../platform/events/consumers/outside-effect.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -36,29 +36,12 @@ export interface SecondFactorResetDependencies {
 }
 
 interface Input {
-  /** Which delivery this is, of as many as it gets. */
-  readonly attempt: number;
   readonly admin: FactorAdmin | null;
   readonly subject: string | null;
   readonly noteRemovalStarted: () => Promise<void>;
 }
 
-const permanent = (code: string, cause?: unknown) =>
-  new EffectFailure(code, { retryable: false, ...(cause === undefined ? {} : { cause }) });
-/**
- * Every stage of a delivery runs in this. No delivery follows the last one, so whatever fails
- * then, the provider or our own side, ends the reset as failed: a row left waiting refuses every
- * new request for the person.
- */
-async function settlingOnLast<T>(attempt: number, stage: () => Promise<T>): Promise<T> {
-  try {
-    return await stage();
-  } catch (error) {
-    if (attempt < MAX_DELIVERY_ATTEMPTS) throw error;
-    // The provider's failures are `EffectFailure`s, and keep their code.
-    throw permanent(error instanceof EffectFailure ? error.code : 'RESET_INTERNAL_ERROR', error);
-  }
-}
+const permanent = (code: string) => new EffectFailure(code, { retryable: false });
 
 async function reset(
   { admin, subject, noteRemovalStarted }: Input,
@@ -135,7 +118,7 @@ export function secondFactorResetConsumer(
 ): OutsideEffectConsumerDefinition {
   const repository = new SecondFactorResetRepository();
 
-  const load = async ({ tx, event, jobId: resetId, attempt }: PrepareContext): Promise<Input> => {
+  const prepare = async ({ tx, event, jobId: resetId }: JobContext): Promise<Input> => {
     const row = await repository.find(tx, resetId);
     const admin = deps.admin.current();
     const subject =
@@ -146,7 +129,7 @@ export function secondFactorResetConsumer(
       deps.database.withTenant(event.envelope.tenantId, (own) =>
         repository.markRemovalStarted(own, resetId),
       );
-    return { attempt, admin, subject, noteRemovalStarted };
+    return { admin, subject, noteRemovalStarted };
   };
 
   const recordDone = async (tx: TenantTransaction, resetId: string): Promise<void> => {
@@ -164,7 +147,7 @@ export function secondFactorResetConsumer(
     await announceRemoval(deps, tx, resetId);
   };
 
-  return defineOutsideEffectConsumer<Input, { readonly attempt: number }>({
+  return defineOutsideEffectConsumer<Input, null>({
     name: SECOND_FACTOR_RESET_CONSUMER,
     module: 'tenancy',
     subscribes: [secondFactorResetRequestedV1.type],
@@ -176,12 +159,13 @@ export function secondFactorResetConsumer(
     timeoutMs: TIMEOUT_MS,
     leaseMs: LEASE_MS,
     jobId: resetIdOf,
-    prepare: (context) => settlingOnLast(context.attempt, () => load(context)),
-    effect: ({ input, signal }) =>
-      settlingOnLast(input.attempt, async () => {
-        await reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS);
-        return { attempt: input.attempt };
-      }),
-    record: ({ tx, jobId, result }) => settlingOnLast(result.attempt, () => recordDone(tx, jobId)),
+    // A row left waiting would refuse every new request for the person.
+    onLastAttempt: { failAs: 'RESET_INTERNAL_ERROR' },
+    prepare,
+    effect: async ({ input, signal }) => {
+      await reset(input, signal, deps.providerDeadlineMs ?? PROVIDER_DEADLINE_MS);
+      return null;
+    },
+    record: ({ tx, jobId }) => recordDone(tx, jobId),
   });
 }

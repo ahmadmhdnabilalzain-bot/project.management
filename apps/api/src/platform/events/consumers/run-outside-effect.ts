@@ -4,6 +4,7 @@ import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import type { EventLogger } from '../observability/ports.js';
 import {
   classifyEffectFailure,
+  type EffectVerdict,
   DeliveryDeferred,
   EffectDeliveryError,
   EffectFailure,
@@ -117,9 +118,9 @@ async function runClaimed(
   delivery: OutsideEffectDelivery,
   lease: JobLease,
 ): Promise<EffectOutcome> {
-  const { event, attempt, transaction, emitIn } = delivery;
+  const { event, transaction, emitIn } = delivery;
   const { jobId } = lease;
-  const input = await transaction((tx) => consumer.prepare({ tx, event, jobId, attempt }));
+  const input = await transaction((tx) => consumer.prepare({ tx, event, jobId }));
   const effectId = `${consumer.name}:${jobId}`;
   const result = await withTimeout(consumer.timeoutMs, (signal) =>
     consumer.effect({ input, effectId, signal }),
@@ -141,7 +142,8 @@ async function runClaimed(
 /**
  * Records a failure on the job, then throws it for the queue to retry or dead-letter. Only a
  * permanent failure ends the job: a transient one leaves it `queued` even on the last attempt,
- * so that requeueing the dead letter after an outage resumes it.
+ * so that requeueing the dead letter after an outage resumes it. A consumer with `onLastAttempt`
+ * asks for the opposite.
  */
 async function settleFailure(
   consumer: OutsideEffectConsumerDefinition,
@@ -149,7 +151,7 @@ async function settleFailure(
   lease: JobLease,
   error: unknown,
 ): Promise<'duplicate'> {
-  const verdict = classifyEffectFailure(error);
+  const verdict = verdictOf(consumer, delivery, error);
   const end: JobEnd = {
     status: verdict.retryable ? 'queued' : 'failed',
     code: verdict.code,
@@ -167,6 +169,17 @@ async function settleFailure(
     return 'duplicate';
   }
   throw EffectDeliveryError.of(verdict, error);
+}
+
+function verdictOf(
+  { onLastAttempt, maxAttempts }: OutsideEffectConsumerDefinition,
+  { attempt }: OutsideEffectDelivery,
+  error: unknown,
+): EffectVerdict {
+  const verdict = classifyEffectFailure(error);
+  if (onLastAttempt === undefined || !verdict.retryable || attempt < maxAttempts) return verdict;
+  const code = error instanceof EffectFailure ? verdict.code : onLastAttempt.failAs;
+  return { ...verdict, code, retryable: false };
 }
 
 /** Races the effect against its timeout, so one that ignores the signal cannot hold the worker. */
