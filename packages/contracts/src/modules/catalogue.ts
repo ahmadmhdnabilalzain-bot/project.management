@@ -135,7 +135,7 @@ export const PRODUCT_MODULES = {
       { module: 'document-control', because: 'it reviews the files of a submittal revision' },
     ],
     resources: ['ai_document', 'ai_hint', 'code_basis'],
-    recordTypes: ['ai_hint', 'ai_hint_run'],
+    recordTypes: ['ai_hint', 'ai_hint_run', 'ai_hint_check'],
   },
   'module-switches': core('Tells the web which modules are off.'),
   notifications: {

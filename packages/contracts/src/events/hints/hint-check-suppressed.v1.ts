@@ -8,5 +8,5 @@ import { defineEventContract } from '../contract.js';
 export const aiHintCheckSuppressedV1 = defineEventContract({
   type: 'ai_hint_check.suppressed.v1',
   aggregateType: 'ai_hint_check',
-  payload: z.strictObject({ check_id: z.string().meta({ sensitivity: 'S0' }) }),
+  payload: z.strictObject({ check_id: z.string().max(16).meta({ sensitivity: 'S0' }) }),
 });
