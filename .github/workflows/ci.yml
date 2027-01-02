@@ -1,8 +1,13 @@
 name: CI
 
 # NOTE: tool versions below must match the variables at the top of Makefile.
+# What runs when (scripts/tests/test_ci_drafts.py holds these rules):
+#   a draft                 draft-checks: the four cheap required checks, on one machine
+#   ready, and every push   every job, as `changes` allows
+#   main                    every job that fits a push, and the SBOM
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -15,22 +20,34 @@ env:
   # the Makefile. The sha256 of the Linux-64bit tarball is copied from the release's checksums file.
   TRIVY_VERSION: 0.77.0
   TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+  # The pins of the cheap checks, here because `draft-checks` runs all of them.
+  MARKDOWNLINT_CLI2_VERSION: 0.24.2
+  GITLEAKS_VERSION: 8.30.1
+  # sha256 of the linux_x64 tarball, copied from the release's checksums
+  # file and pinned here so a tampered release asset cannot pass.
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  ZIZMOR_VERSION: 1.33.1
 
 # Pull requests: one run per branch, and a newer push cancels the older run.
 # Everything else: one group per commit. A shared group would not be enough even
 # without cancel-in-progress, because GitHub replaces a PENDING run in a group.
+# A draft has its own group: a push and "ready for review" right after it arrive in either
+# order, and the late draft run must not cancel the full one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides which job groups a pull request needs, so docs-only PRs skip the
-  # code jobs (CI capacity is limited). The dependent jobs below FAIL CLOSED:
-  # if this job does not succeed they run anyway. GitHub reports a job skipped
-  # by `if` as success for a required check, so a broken classifier must make
-  # jobs run, never skip them. Job ids stay unchanged so required checks report.
+  # Decides which job groups a pull request needs, so docs-only PRs skip the code work (CI
+  # capacity is limited). Everything here FAILS CLOSED: if this job does not succeed, the work
+  # runs. GitHub counts a skipped job as a passed required check, and does not evaluate the name
+  # of a job it skips. So the four code checks always start on a ready pull request, and pass
+  # their steps by where there is no code; the other jobs are skipped as a whole.
   changes:
     name: changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -50,95 +67,112 @@ jobs:
 
   # Job IDs are stable on purpose: they become required status checks.
   markdown-lint:
-    name: markdown-lint
+    name: ${{ github.event.pull_request.draft && 'markdown-lint (not run on a draft)' || 'markdown-lint' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      MARKDOWNLINT_CLI2_VERSION: 0.24.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Node/npm are preinstalled on ubuntu-latest; config is .markdownlint-cli2.jsonc.
-      - name: Lint markdown
+      - &markdown-lint-1
+        name: Lint markdown
         run: npx --yes "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}"
 
   governance:
-    name: governance
+    name: ${{ github.event.pull_request.draft && 'governance (not run on a draft)' || 'governance' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - &governance-1
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       # Same order as `make governance`. The dev dependencies come first: some
       # tests skip when PyYAML or jsonschema is missing, and a skipped test in CI
       # that runs locally is a gap.
-      - name: Install Python dev dependencies (hash-pinned)
+      - &governance-2
+        name: Install Python dev dependencies (hash-pinned)
         run: python3 -m pip install --require-hashes -r requirements-dev.txt
-      - name: Unit tests
+      - &governance-3
+        name: Unit tests
         run: python3 scripts/run_script_tests.py
-      - name: Check handover/ledger docs
+      - &governance-4
+        name: Check handover/ledger docs
         run: python3 scripts/check_governance.py
-      - name: Check permission catalogue
+      - &governance-5
+        name: Check permission catalogue
         run: python3 scripts/check_permission_catalogue.py
-      - name: Check generated permission catalogue is in sync
+      - &governance-6
+        name: Check generated permission catalogue is in sync
         run: python3 scripts/gen_permission_catalogue.py --check
-      - name: Check traceability matrix is in sync
+      - &governance-7
+        name: Check traceability matrix is in sync
         run: python3 scripts/sync_traceability.py --check
-      - name: Check Postgres pins agree
+      - &governance-8
+        name: Check Postgres pins agree
         run: python3 scripts/check_postgres_pin.py
-      - name: Check image pins agree
+      - &governance-9
+        name: Check image pins agree
         run: python3 scripts/check_image_pins.py
-      - name: Blueprint validator unit tests
+      - &governance-10
+        name: Blueprint validator unit tests
         run: python3 -m unittest discover -s infra/render -p 'test_*.py' -v
-      - name: Validate render.yaml against the vendored Blueprint schema
+      - &governance-11
+        name: Validate render.yaml against the vendored Blueprint schema
         run: python3 infra/render/validate-blueprint.py
-      - name: Check the synthetic demo dataset
+      - &governance-12
+        name: Check the synthetic demo dataset
         run: python3 scripts/check_demo_seed.py
       # The one-lane rule compares the branch with main, so main must be fetched. A tree
       # diff needs no merge base, so a shallow fetch is enough. A private copy (L-059)
       # needs a token for it: the helper hands git the job's read-only token only when
       # the server asks, and nothing is written to disk. On a push to main there is no
       # branch to compare, and the rule is that drafts/ is empty.
-      - name: Fetch main for the migration draft check
+      - &governance-13
+        name: Fetch main for the migration draft check
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
+          # A depth only where the checkout has one already: on the full clone of
+          # `draft-checks` it would cut main's history, and the secret scan would read far more.
+          depth=()
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then depth=(--depth=1); fi
           # The single quotes are intended: the helper's own shell expands GH_TOKEN, so the
           # token never appears in git's arguments.
           # shellcheck disable=SC2016
           git -c credential.helper= \
             -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f' \
-            fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-      - name: Check migration drafts (names and one lane per branch)
+            fetch --no-tags "${depth[@]}" origin main:refs/remotes/origin/main
+      - &governance-14
+        name: Check migration drafts (names and one lane per branch)
         if: github.event_name == 'pull_request'
         run: python3 scripts/check_migration_drafts.py
-      - name: Check migration drafts are empty on main
+      - &governance-15
+        name: Check migration drafts are empty on main
         if: github.event_name == 'push'
         run: python3 scripts/check_migration_drafts.py --require-empty
 
   secret-scan:
-    name: secret-scan
+    name: ${{ github.event.pull_request.draft && 'secret-scan (not run on a draft)' || 'secret-scan' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      GITLEAKS_VERSION: 8.30.1
-      # sha256 of the linux_x64 tarball, copied from the release's checksums
-      # file and pinned here so a tampered release asset cannot pass.
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the scan needs the full history of main, and the PR's base..head range
           persist-credentials: false
       # Binary download instead of gitleaks-action (avoids its licensing rules).
-      - name: Fetch gitleaks
+      - &secret-scan-1
+        name: Fetch gitleaks
         id: fetch-gitleaks
         uses: ./.github/actions/fetch-tool
         with:
@@ -146,7 +180,8 @@ jobs:
           version: ${{ env.GITLEAKS_VERSION }}
           url: ${{ format('https://github.com/gitleaks/gitleaks/releases/download/v{0}/gitleaks_{0}_linux_x64.tar.gz', env.GITLEAKS_VERSION) }}
           sha256: ${{ env.GITLEAKS_SHA256 }}
-      - name: Install gitleaks
+      - &secret-scan-2
+        name: Install gitleaks
         env:
           ARCHIVE: ${{ steps.fetch-gitleaks.outputs.path }}
         run: |
@@ -164,7 +199,8 @@ jobs:
       #     commitA..commitB".
       # So: a pull request scans only its own commits (base..head), a push to
       # main scans main's full history only (HEAD, never other branches).
-      - name: Scan commits in scope
+      - &secret-scan-3
+        name: Scan commits in scope
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -182,18 +218,16 @@ jobs:
           "${RUNNER_TEMP}/gitleaks/gitleaks" git --redact --no-banner --verbose --log-opts="${log_opts}" .
 
   workflow-lint:
-    name: workflow-lint
+    name: ${{ github.event.pull_request.draft && 'workflow-lint (not run on a draft)' || 'workflow-lint' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      ACTIONLINT_VERSION: 1.7.12
-      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-      ZIZMOR_VERSION: 1.33.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch actionlint
+      - &workflow-lint-1
+        name: Fetch actionlint
         id: fetch-actionlint
         uses: ./.github/actions/fetch-tool
         with:
@@ -201,28 +235,71 @@ jobs:
           version: ${{ env.ACTIONLINT_VERSION }}
           url: ${{ format('https://github.com/rhysd/actionlint/releases/download/v{0}/actionlint_{0}_linux_amd64.tar.gz', env.ACTIONLINT_VERSION) }}
           sha256: ${{ env.ACTIONLINT_SHA256 }}
-      - name: Install actionlint
+      - &workflow-lint-2
+        name: Install actionlint
         env:
           ARCHIVE: ${{ steps.fetch-actionlint.outputs.path }}
         run: |
           set -euo pipefail
           mkdir "${RUNNER_TEMP}/actionlint"
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/actionlint" actionlint
-      - name: actionlint
+      - &workflow-lint-3
+        name: actionlint
         run: '"${RUNNER_TEMP}/actionlint/actionlint" -color'
       # Token is only used for zizmor's online audits (impostor commits,
       # known-vulnerable actions); contents: read is sufficient.
-      - name: zizmor
+      - &workflow-lint-4
+        name: zizmor
         env:
           GH_TOKEN: ${{ github.token }}
         run: pipx run "zizmor==${ZIZMOR_VERSION}" --strict-collection .github/workflows/ .github/actions/
       # Here because `main` requires this job: a change that opens the demo must not merge.
-      - name: Check the demo's private link
+      - &workflow-lint-5
+        name: Check the demo's private link
         if: ${{ !cancelled() }}
         env:
           # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
           CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
         run: python3 scripts/ci/check_demo_gate.py
+
+  # A draft gets the four cheap required checks on one machine: the steps of those jobs, by
+  # reference. The first failure ends it; the four jobs show each result once the pull request
+  # is ready. Every other job waits for that, and a job skipped on a draft does not take the
+  # name of a required check, because GitHub counts a skipped one as passed.
+  draft-checks:
+    name: draft-checks
+    if: github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads the commits of the pull request
+          persist-credentials: false
+      - *markdown-lint-1
+      - *governance-1
+      - *governance-2
+      - *governance-3
+      - *governance-4
+      - *governance-5
+      - *governance-6
+      - *governance-7
+      - *governance-8
+      - *governance-9
+      - *governance-10
+      - *governance-11
+      - *governance-12
+      - *governance-13
+      - *governance-14
+      - *governance-15
+      - *secret-scan-1
+      - *secret-scan-2
+      - *secret-scan-3
+      - *workflow-lint-1
+      - *workflow-lint-2
+      - *workflow-lint-3
+      - *workflow-lint-4
+      - *workflow-lint-5
 
   # Helm chart for client production (ADR-0012). Not a required check yet: the
   # owner adds it to the ruleset once it is stable. Runs on pushes to main and
@@ -232,7 +309,7 @@ jobs:
     name: helm-check
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said no chart input changed.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.helm != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.helm != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -298,53 +375,63 @@ jobs:
   # if pnpm-lock.yaml is stale). Turborepo orders the tasks, so packages are
   # built before the apps that import them.
   lint:
-    name: lint
+    name: ${{ github.event.pull_request.draft && 'lint (not run on a draft)' || 'lint' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: ESLint and Prettier
+        if: env.SKIP != 'true'
         run: pnpm lint
 
   typecheck:
-    name: typecheck
+    name: ${{ github.event.pull_request.draft && 'typecheck (not run on a draft)' || 'typecheck' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: Type-check
+        if: env.SKIP != 'true'
         run: pnpm typecheck
 
   # The whole suite, in parts that run at the same time. `test` below is the one required check.
@@ -354,7 +441,7 @@ jobs:
     name: test (${{ matrix.part }})
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -363,9 +450,11 @@ jobs:
       matrix:
         include:
           - { part: packages and web, command: "pnpm turbo run test --filter=!@pm/api" }
-          - { part: api 1 of 3, command: "pnpm --filter @pm/api run test --shard=1/3" }
-          - { part: api 2 of 3, command: "pnpm --filter @pm/api run test --shard=2/3" }
-          - { part: api 3 of 3, command: "pnpm --filter @pm/api run test --shard=3/3" }
+          - { part: api 1 of 5, command: "pnpm --filter @pm/api run test --shard=1/5" }
+          - { part: api 2 of 5, command: "pnpm --filter @pm/api run test --shard=2/5" }
+          - { part: api 3 of 5, command: "pnpm --filter @pm/api run test --shard=3/5" }
+          - { part: api 4 of 5, command: "pnpm --filter @pm/api run test --shard=4/5" }
+          - { part: api 5 of 5, command: "pnpm --filter @pm/api run test --shard=5/5" }
     env:
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
@@ -417,15 +506,17 @@ jobs:
         run: ${{ matrix.command }}
 
   test:
-    name: test
+    name: ${{ github.event.pull_request.draft && 'test (not run on a draft)' || 'test' }}
     needs: [changes, test-parts]
-    # Same condition as the parts, so a change without code skips both. Any part that did not
-    # succeed, a cancelled or skipped one included, fails this check.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
     steps:
+      # Any part that did not succeed, a cancelled or skipped one included, fails this check.
       - name: Every part passed
+        if: env.SKIP != 'true'
         env:
           RESULT: ${{ needs.test-parts.result }}
         run: |
@@ -433,28 +524,33 @@ jobs:
           test "${RESULT}" = success
 
   build:
-    name: build
+    name: ${{ github.event.pull_request.draft && 'build (not run on a draft)' || 'build' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: Build
+        if: env.SKIP != 'true'
         run: pnpm build
 
   # Supply-chain and image security (threat model T-34, decision D-15). These
@@ -463,7 +559,7 @@ jobs:
     name: dependency-audit
     needs: changes
     # Fail closed: run unless `changes` succeeded AND said deps and code are both 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.deps != 'false' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.deps != 'false' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -485,7 +581,7 @@ jobs:
     name: dependency-review
     # Compares the PR's dependency changes against the base branch, so it only
     # makes sense on pull requests.
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -504,6 +600,9 @@ jobs:
             AGPL-1.0-only, AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later,
             GPL-1.0-only, GPL-1.0-or-later, GPL-2.0-only, GPL-2.0-or-later,
             GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
+          # jszip (through exceljs, for XLSX) is offered under "MIT OR GPL-3.0-or-later" and we take it
+          # under MIT. The action refuses an OR expression as soon as one side is on the list.
+          allow-dependencies-licenses: pkg:npm/jszip
 
   # The images we ship (apps/*, infra/render/*), built once from a clean checkout and
   # then started the way a deployment starts them. Fails closed like the code jobs.
@@ -512,7 +611,7 @@ jobs:
   images:
     name: images
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
