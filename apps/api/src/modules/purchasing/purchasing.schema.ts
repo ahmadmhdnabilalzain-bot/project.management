@@ -121,6 +121,8 @@ export const purchaseSuppliers = pgTable(
     taxNumber: text('tax_number'),
     status: text('status').notNull().default('proposed'),
     /** Everyone who ever wrote its details, kept by the database: none of them approves it. */
+    /** Set by the database when a suspension begins: that person never lifts it. */
+    suspendedBy: uuid('suspended_by'),
     authoredBy: uuid('authored_by')
       .array()
       .notNull()

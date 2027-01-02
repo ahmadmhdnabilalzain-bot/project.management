@@ -57,7 +57,7 @@ export class SupplierService {
     at: { readonly id: string; readonly expected: number },
     status: SupplierStatus,
   ): Promise<Supplier> {
-    const done = status === 'suspended' ? 'suspended' : 'approved';
+    const done = status === 'suspended' || status === 'ended' ? status : 'approved';
     return this.write(tx, buyer, { ...at, changes: { status }, done });
   }
 
