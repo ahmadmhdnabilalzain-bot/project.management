@@ -190,6 +190,47 @@ describe('issued minutes', () => {
   });
 });
 
+describe('the approval of issued minutes', () => {
+  const STEP = { stepId: '0e4d1c6a-6f0b-4b8e-9a39-6f3b1c2d9a10', rowVersion: 2 };
+
+  it('says that they are not approved yet, and offers nothing to whoever may not decide', async () => {
+    await open(ONE_ISSUED);
+
+    expect(await screen.findByText('Not approved yet.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve the minutes' })).toBeNull();
+  });
+
+  it('is decided on the open step, at the version that was read', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(ONE_ISSUED, { byId: issuedMinutes({ openStep: STEP }) });
+
+    await user.click(await screen.findByRole('button', { name: 'Approve the minutes' }));
+
+    await waitFor(() => {
+      expect(sent('decideWorkflowStep')).toHaveLength(1);
+    });
+    expect(sent('decideWorkflowStep')[0]).toMatchObject({
+      params: { stepId: STEP.stepId },
+      ifMatch: 2,
+      body: { outcome: 'approved' },
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('shows who approved and when', async () => {
+    await open(ONE_ISSUED, {
+      byId: issuedMinutes({
+        status: 'approved',
+        approval: { approvedAt: '2027-01-06T08:00:00.000Z', approvedByName: 'Rami Haddad' },
+      }),
+    });
+
+    expect(await screen.findByText('Rami Haddad')).toBeVisible();
+    expect(screen.getByText(/6 Jan 2027/)).toBeVisible();
+    expect(screen.queryByText('Not approved yet.')).toBeNull();
+  });
+});
+
 describe('an action', () => {
   it('is reported done with words, and not without them', async () => {
     const user = userEvent.setup();

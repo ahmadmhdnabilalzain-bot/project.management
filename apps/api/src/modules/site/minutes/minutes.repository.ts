@@ -107,6 +107,42 @@ export class MinutesRepository {
     return row;
   }
 
+  /** One issued version by id; `lock` holds it until the transaction ends. */
+  async find(
+    tx: TenantTransaction,
+    id: string,
+    { lock = false }: { readonly lock?: boolean } = {},
+  ): Promise<MinutesRow | undefined> {
+    const query = tx.select().from(meetingMinutes).where(eq(meetingMinutes.id, id));
+    const [row] = await (lock ? query.for('update') : query);
+    return row;
+  }
+
+  async attachApproval(tx: TenantTransaction, id: string, instanceId: string): Promise<void> {
+    await tx
+      .update(meetingMinutes)
+      .set({ workflowInstanceId: instanceId })
+      .where(eq(meetingMinutes.id, id));
+  }
+
+  /** False when the version is approved already. */
+  async approve(
+    tx: TenantTransaction,
+    id: string,
+    approval: {
+      readonly approvedAt: Date;
+      readonly approvedBy: string;
+      readonly approvedByName: string;
+    },
+  ): Promise<boolean> {
+    const rows = await tx
+      .update(meetingMinutes)
+      .set({ ...approval, status: 'approved' })
+      .where(and(eq(meetingMinutes.id, id), eq(meetingMinutes.status, 'issued_for_comment')))
+      .returning({ id: meetingMinutes.id });
+    return rows.length > 0;
+  }
+
   async items(tx: TenantTransaction, minutesId: string): Promise<readonly MinuteItemRow[]> {
     return tx
       .select()

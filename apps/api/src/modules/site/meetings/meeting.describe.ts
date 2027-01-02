@@ -33,7 +33,7 @@ export function siteTime(at: Date, locale: NotificationLocale): string {
   return `${shown} (${zone})`;
 }
 
-type Present = (
+export type PresentMeetingRecord = (
   tx: TenantTransaction,
   projectId: string,
   id: string,
@@ -55,7 +55,7 @@ const titleOf = (
   return first ?? second ?? series.code;
 };
 
-const presentMeeting: Present = async (tx, projectId, id, locale) => {
+const presentMeeting: PresentMeetingRecord = async (tx, projectId, id, locale) => {
   const meeting = await repository.meeting(tx, projectId, id);
   if (meeting === undefined) return undefined;
   const series = await repository.series(tx, meeting.seriesId);
@@ -73,7 +73,7 @@ const presentMeeting: Present = async (tx, projectId, id, locale) => {
   };
 };
 
-const presentSeries: Present = async (tx, projectId, id, locale) => {
+const presentSeries: PresentMeetingRecord = async (tx, projectId, id, locale) => {
   const series = await repository.series(tx, id);
   if (series?.projectId !== projectId) return undefined;
   const next = await repository.nextMeeting(tx, id);
@@ -93,10 +93,11 @@ const presentSeries: Present = async (tx, projectId, id, locale) => {
   };
 };
 
-function describeWith(
+/** Describes a record of the meetings family to a reader who may view meetings. */
+export function describeWith(
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
-  present: Present,
+  present: PresentMeetingRecord,
 ): DescribeRecords {
   const seatOf = seatReader(logger);
 

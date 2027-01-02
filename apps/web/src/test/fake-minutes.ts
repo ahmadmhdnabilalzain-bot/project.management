@@ -60,6 +60,8 @@ export function issuedMinutes(changes: Partial<IssuedMinutesResponse> = {}): Iss
     versionNo: 1,
     status: 'issued_for_comment',
     issuedAt: '2027-01-05T10:00:00.000Z',
+    approval: null,
+    openStep: null,
     attendees: [
       {
         organisationId: CONTRACTOR_ID,
@@ -170,6 +172,7 @@ export function fakeMinutes({
       case 'startMinutes':
       case 'issueMinutes':
       case 'giveMinutesCopy':
+      case 'decideWorkflowStep':
       case 'reportActionDone':
       case 'acceptAction':
       case 'sendActionBack':

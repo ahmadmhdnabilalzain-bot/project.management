@@ -1,4 +1,5 @@
 import {
+  decideWorkflowStepRoute,
   getLatestMinutesRoute,
   getMeetingMinutesRoute,
   getMinutesRoute,
@@ -145,6 +146,27 @@ export function useGiveCopy(scope: ProjectScope, projectId: string) {
         params: { projectId, minutesId },
         body: { organisationId },
         idempotencyKey: keyFor(['copy', minutesId, organisationId]),
+      });
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: allMeetingsKey(scope, projectId) }),
+  });
+}
+
+/** The approval step, decided through the approval engine like any other. */
+export function useApproveMinutes(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (step: {
+      readonly stepId: string;
+      readonly rowVersion: number;
+    }): Promise<void> => {
+      await client.call(decideWorkflowStepRoute, {
+        params: { projectId, stepId: step.stepId },
+        body: { outcome: 'approved' },
+        ifMatch: step.rowVersion,
+        idempotencyKey: keyFor(['approve', step.stepId, step.rowVersion]),
       });
     },
     onSettled: () => queries.invalidateQueries({ queryKey: allMeetingsKey(scope, projectId) }),

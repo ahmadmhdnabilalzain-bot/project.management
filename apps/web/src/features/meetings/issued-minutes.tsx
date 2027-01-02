@@ -5,6 +5,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { ActionRow } from './action-row';
 import { CommandError } from './command-error';
 import { textOf } from './item-text';
+import { MinutesApproval } from './minutes-approval';
 import { useLanguage } from '../../i18n/use-language';
 import { useCompanyName } from './meeting-text';
 import { useGiveCopy } from './minutes-queries';
@@ -26,6 +27,7 @@ export function IssuedMinutes({
 
   return (
     <div className="flex flex-col gap-4">
+      <MinutesApproval projectId={projectId} minutes={minutes} />
       {minutes.withoutCopy.length > 0 && (
         <Card title={t('minutes.withoutCopy')}>
           <ul>

@@ -28,6 +28,7 @@ import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
+import type { MinutesApproval } from './approval/minutes-approval.js';
 import { MinutesIssue } from './minutes.issue.js';
 import { companiesOf, mayTakeCopy } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
@@ -45,6 +46,7 @@ export interface MinutesDependencies {
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly actions: Pick<ActionsRepository, 'carried'>;
   readonly now: () => Date;
+  readonly approval: Pick<MinutesApproval, 'start' | 'openStepOf'>;
 }
 
 export interface MinutesTarget {
@@ -52,6 +54,9 @@ export interface MinutesTarget {
   readonly projectId: string;
   readonly meetingId: string;
 }
+
+/** An issue also needs the caller's seat: the engine records who sent the minutes for approval. */
+export type IssueTarget = MinutesTarget & { readonly participantId: string };
 
 interface Writable {
   readonly meeting: MeetingRow;
@@ -180,12 +185,8 @@ export class MinutesService {
    * One transaction: the version and its attendance are frozen, each action gets its number, and
    * every item is given to the companies that read it.
    */
-  async issue(
-    tx: TenantTransaction,
-    target: MinutesTarget,
-    expectedVersion: number,
-  ): Promise<void> {
-    const { principal } = target;
+  async issue(tx: TenantTransaction, target: IssueTarget, expectedVersion: number): Promise<void> {
+    const { principal, participantId } = target;
     const { meeting, series } = await this.assertMayChange(tx, target);
     const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
     // Read after the lock: a second issue waited for the first and now sees it.
@@ -198,7 +199,9 @@ export class MinutesService {
       );
     }
 
-    await this.issuer.publish(tx, principal, meeting, series, draft.items);
+    const id = await this.issuer.publish(tx, principal, meeting, series, draft.items);
+    const actor = { userId: principal.userId, organisationId: principal.orgId, participantId };
+    await this.deps.approval.start(tx, actor, { id, tenantId: meeting.tenantId });
   }
 
   /** Only the company that runs the series, while it may write, on minutes it issued. */
@@ -267,10 +270,12 @@ export class MinutesService {
   ): Promise<IssuedMinutesResponse> {
     const runsSeries = await this.runsSeriesOf(tx, projectId, row, principal.orgId);
     const mayGive = runsSeries && mayIssueMinutes(principal, projectId);
+    const openStep = await this.deps.approval.openStepOf(tx, row, principal);
     return presentMinutes(this.deps.minutes, tx, row, {
       today: await this.today(tx, projectId),
       runsSeries,
       mayGive,
+      openStep,
     });
   }
 

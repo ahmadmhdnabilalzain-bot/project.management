@@ -11,6 +11,8 @@ export interface MinutesReader {
   readonly runsSeries: boolean;
   /** The reader may give a missing copy, once its company is active again. */
   readonly mayGive: boolean;
+  /** The approval step the reader may decide now. */
+  readonly openStep: IssuedMinutesResponse['openStep'];
 }
 
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
@@ -18,7 +20,7 @@ export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
-  { today, runsSeries, mayGive }: MinutesReader,
+  { today, runsSeries, mayGive, openStep }: MinutesReader,
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -50,8 +52,13 @@ export async function presentMinutes(
     titleEn: row.titleEn,
     titleAr: row.titleAr,
     versionNo: row.versionNo,
-    status: 'issued_for_comment',
+    status: row.status as IssuedMinutesResponse['status'],
     issuedAt: row.issuedAt.toISOString(),
+    approval:
+      row.approvedAt === null || row.approvedByName === null
+        ? null
+        : { approvedAt: row.approvedAt.toISOString(), approvedByName: row.approvedByName },
+    openStep,
     attendees: attendees.map((attendee) => ({
       organisationId: attendee.organisationId,
       organisationName: companyOf(names, attendee.organisationId),

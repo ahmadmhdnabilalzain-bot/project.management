@@ -1,11 +1,7 @@
 /** Gives a tenant the product's approval chain at first use, so a submit never fails for set-up. */
 import { sql } from 'drizzle-orm';
-import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import {
-  TemplateRepository,
-  WORKFLOW_RULES,
-  WorkflowRuleError,
-} from '../platform/workflow/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { TemplateRepository, WORKFLOW_RULES, WorkflowRuleError } from './index.js';
 
 const templates = new TemplateRepository();
 
