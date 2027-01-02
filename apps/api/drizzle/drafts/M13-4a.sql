@@ -40,6 +40,7 @@ CREATE TABLE "eot_claims" (
 	CONSTRAINT "eot_claims_neutral_named" CHECK (("eot_claims"."cause_party" = 'neutral') = ("eot_claims"."neutral_cause" is not null)),
 	CONSTRAINT "eot_claims_days_valid" CHECK ("eot_claims"."days_claimed" between 1 and 3650 and "eot_claims"."days_determined" between 0 and 3650 and "eot_claims"."days_accepted" between 0 and 3650),
 	CONSTRAINT "eot_claims_served_to_valid" CHECK ("eot_claims"."notice_served_to" in ('employer', 'engineer', 'both')),
+	CONSTRAINT "eot_claims_clause_named" CHECK ("eot_claims"."notice_served_on" is null or coalesce(btrim("eot_claims"."notice_clause_ref"), '') <> ''),
 	CONSTRAINT "eot_claims_served_to_named" CHECK ("eot_claims"."notice_served_on" is null or "eot_claims"."notice_served_to" is not null),
 	CONSTRAINT "eot_claims_shared_unless_draft" CHECK ("eot_claims"."status" in ('draft', 'withdrawn') or "eot_claims"."shared_at" is not null),
 	CONSTRAINT "eot_claims_row_version_positive" CHECK ("eot_claims"."row_version" >= 1)
