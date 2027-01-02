@@ -2,6 +2,7 @@ import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common'
 import { PROBLEM_CONTENT_TYPE } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ServiceBusyError } from '../concurrency/index.js';
 import { mapExceptionToProblem } from './map-exception.js';
 
 /**
@@ -28,6 +29,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       `Request failed: ${problem.code}`,
     );
 
+    if (exception instanceof ServiceBusyError) {
+      void reply.header('retry-after', String(exception.retryAfterSeconds));
+    }
     void reply.status(problem.status).header('content-type', PROBLEM_CONTENT_TYPE).send(problem);
   }
 }
