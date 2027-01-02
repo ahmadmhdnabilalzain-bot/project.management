@@ -15,8 +15,9 @@ import { testConfig } from './support/attachments-fixtures.js';
 
 /**
  * The booted application, with one more record type declared than any module registers:
- * `submittal` is registered by document control, `wir` and `ncr` by quality, `variation` by
- * variations, `client_decision` by client decisions, `rfi` (a document control type) by nobody yet.
+ * `submittal` is registered by document control, `wir` and `ncr` by quality, `variation` and
+ * `deviation` by variations, `authority_requirement` by authority approvals, `client_decision` by
+ * client decisions, and `rfi` (a document control type) by nobody yet.
  */
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -31,7 +32,16 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(Database)
     .useValue(new InMemoryAttendanceRepository().database())
     .overrideProvider(WORKFLOW_RECORD_TYPES)
-    .useValue(['submittal', 'variation', 'wir', 'ncr', 'client_decision', 'rfi'])
+    .useValue([
+      'submittal',
+      'variation',
+      'deviation',
+      'wir',
+      'ncr',
+      'client_decision',
+      'authority_requirement',
+      'rfi',
+    ])
     .compile();
   const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());
