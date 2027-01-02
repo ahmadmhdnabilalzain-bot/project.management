@@ -890,18 +890,27 @@ describe('the names for the screens', () => {
     await run(`delete from location_nodes where code like 'Z%'`);
   });
 
-  it('still names a company that has left, and marks it as not to be offered', async () => {
-    const stateOf = async () =>
-      (await choices(liaison)).companies.find((one) => one.id === rival.organisationId)?.isActive;
+  it('names one that took part and left a record, and never one that was only invited', async () => {
+    const found = async () =>
+      (await choices(liaison)).companies.find((one) => one.id === rival.organisationId);
     const seat = (status: string) =>
       run(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
         status,
         PROJECT,
         rival.organisationId,
       ]);
-    expect(await stateOf()).toBe(true);
+    expect(await found()).toMatchObject({ isActive: true });
+    await seat('invited');
+    expect(await found()).toBeUndefined();
+    await seat('suspended');
+    expect(await found()).toMatchObject({ isActive: false });
+    // Withdrawn before it was answered, or gone without leaving anything behind.
     await seat('removed');
-    expect(await stateOf()).toBe(false);
+    expect(await found()).toBeUndefined();
+    await seat('active');
+    await ok(send(rival, '/authority-inspections', REQUEST), 201);
+    await seat('removed');
+    expect(await found()).toMatchObject({ isActive: false });
     await seat('active');
   });
 
