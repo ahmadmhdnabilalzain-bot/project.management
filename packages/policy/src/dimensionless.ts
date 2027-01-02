@@ -110,6 +110,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['milestone:view', 'milestone:edit', 'milestone:certify'],
     reason: 'A milestone is a dated point of the whole project, across every trade and area.',
   },
+  progress_report: {
+    permissions: ['progress_report:view', 'progress_report:submit'],
+    reason: 'A progress report is the sealed record of the whole project, across trades and areas.',
+  },
   closeout_item: {
     permissions: ['closeout:view', 'attachment:view'],
     reason: 'Every party reads the whole handover package, whatever trade or place it works in.',
