@@ -122,16 +122,29 @@ export class Drawings {
       `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}`,
       drawingDetailSchema,
     );
-    if (drawing.currentRevision?.id === kept.revisionId) {
+    // Withdrawn: there is no current sheet to hold.
+    if (drawing.currentRevision === null) {
+      await this.remove(kept.drawingId);
+      return;
+    }
+    // A newer published revision that this company was not given.
+    if (drawing.publishedRevisionWithheld) {
+      await this.save({ ...kept, superseded: true });
+      return;
+    }
+    if (drawing.currentRevision.id === kept.revisionId) {
+      // The right to hold a copy can be taken away while the sheet stays the same.
+      await api.call(
+        `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}/revisions/${kept.revisionId}/file?disposition=attachment`,
+        drawingFileSchema,
+      );
       await this.save({ ...kept, checkedAt: this.deps.now(), superseded: false });
       return;
     }
     // Marked first: if the new sheet does not arrive, the old one never looks current.
     await this.save({ ...kept, superseded: true });
-    if (drawing.currentRevision !== null) {
-      const fresh = await this.keep(api, kept.projectId, kept.drawingId);
-      await this.save({ ...fresh, openedAt: kept.openedAt });
-    }
+    const fresh = await this.keep(api, kept.projectId, kept.drawingId);
+    await this.save({ ...fresh, openedAt: kept.openedAt });
   }
 
   private async save(kept: KeptDrawing): Promise<void> {

@@ -1,0 +1,42 @@
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import { Api } from '../core/api';
+import { Drawings } from '../core/drawings';
+import type { Installation } from '../core/installation';
+import { Outbox } from '../core/outbox';
+import type { Fetch, Store } from '../core/ports';
+import { Session } from '../core/session';
+import { codec, toBase64 } from '../platform/codec';
+import { openStore, secrets } from '../platform/store';
+
+export const appVersion = (): string => Constants.expoConfig?.version ?? '0.0.0';
+
+export const appFetch: Fetch = (url, init) => fetch(url, init);
+
+export interface Services {
+  readonly installation: Installation;
+  readonly store: Store;
+  readonly session: Session;
+  readonly api: Api;
+  readonly outbox: Outbox;
+  readonly drawings: Drawings;
+}
+
+export async function createServices(installation: Installation): Promise<Services> {
+  // One database per installation (L-059).
+  const digest = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    installation.origin,
+  );
+  const store = await openStore(`site-${digest.slice(0, 16)}`);
+  const now = Date.now;
+  const session = new Session({ installation, secrets, fetch: appFetch, now });
+  return {
+    installation,
+    store,
+    session,
+    api: new Api({ installation, session, fetch: appFetch }),
+    outbox: new Outbox({ store, now, fetch: appFetch, codec }),
+    drawings: new Drawings({ store, now, fetch: appFetch, base64: toBase64 }),
+  };
+}

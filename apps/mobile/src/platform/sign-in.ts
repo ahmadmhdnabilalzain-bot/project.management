@@ -1,0 +1,35 @@
+import * as AuthSession from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
+import type { Installation } from '../core/installation';
+
+/** Closes the window the sign-in page returned to; only a browser needs it. */
+export function finishSignInWindow(): void {
+  WebBrowser.maybeCompleteAuthSession();
+}
+
+/** Registered in the realm, letter for letter. */
+const redirectUri = (): string =>
+  Platform.OS === 'web' ? `${window.location.origin}/callback` : 'com.mubinflow.projects:/callback';
+
+/**
+ * Authorization code with PKCE in the system browser (RFC 8252). The app never sees the password.
+ * `null` when the person closed the page or the provider said no.
+ */
+export async function askForCode(
+  installation: Installation,
+): Promise<{ code: string; codeVerifier: string; redirectUri: string } | null> {
+  const uri = redirectUri();
+  const request = new AuthSession.AuthRequest({
+    clientId: installation.clientId,
+    redirectUri: uri,
+    scopes: ['openid', 'offline_access'],
+    usePKCE: true,
+  });
+  const result = await request.promptAsync({
+    authorizationEndpoint: `${installation.issuer}/protocol/openid-connect/auth`,
+  });
+  const code = result.type === 'success' ? result.params['code'] : undefined;
+  if (code === undefined || request.codeVerifier === undefined) return null;
+  return { code, codeVerifier: request.codeVerifier, redirectUri: uri };
+}

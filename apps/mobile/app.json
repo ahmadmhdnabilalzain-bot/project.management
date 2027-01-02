@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "MubinFlow Projects",
+    "slug": "mubinflow-projects",
+    "version": "0.1.0",
+    "scheme": "com.mubinflow.projects",
+    "userInterfaceStyle": "automatic",
+    "orientation": "portrait",
+    "ios": { "bundleIdentifier": "com.mubinflow.projects", "supportsTablet": true },
+    "android": { "package": "com.mubinflow.projects", "allowBackup": false },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "expo-secure-store",
+      ["expo-image-picker", { "locationPermission": false }]
+    ]
+  }
+}

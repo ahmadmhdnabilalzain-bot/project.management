@@ -60,6 +60,26 @@ describe('the sign-in of an installation', () => {
     expect(await session.isSignedIn()).toBe(false);
   });
 
+  it('stays signed out when a refresh answers after the sign-out', async () => {
+    const secrets = new MemoryStore();
+    await secrets.write('refresh-token', 'r0');
+    let answer: (response: Response) => void = () => undefined;
+    const session = new Session({
+      installation: INSTALLATION,
+      secrets,
+      fetch: () => new Promise((resolve) => (answer = resolve)),
+      now: () => 0,
+    });
+    const pending = session.accessToken();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    await session.end();
+    answer(tokens());
+
+    await expect(pending).rejects.toBeInstanceOf(SignedOutError);
+    expect(await secrets.keys('')).toEqual([]);
+  });
+
   it.each([
     ['there is no signal', null],
     ['the provider fails', json({}, 503)],

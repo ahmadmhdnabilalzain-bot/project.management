@@ -37,6 +37,7 @@ interface Server {
   current: [string, string];
   drawing?: Response | null;
   file?: Response | null;
+  link?: Response;
 }
 
 async function setUp() {
@@ -46,6 +47,7 @@ async function setUp() {
       return json({ access_token: 'a', refresh_token: 'r', expires_in: 300 });
     }
     if (call.url.includes('/file?')) {
+      if (server.link !== undefined) return server.link;
       return json({
         url: `https://files.example.test/${server.current[1]}`,
         expiresAt: '2027-01-02T00:05:00.000Z',
@@ -115,6 +117,33 @@ describe('a drawing kept on the phone', () => {
     await drawings.refresh(api);
 
     expect(await store.keys('')).toEqual([]);
+  });
+
+  it('is removed when the right to hold a copy is taken away', async () => {
+    const { server, drawings, api, store } = await setUp();
+    server.link = json({ code: 'FORBIDDEN' }, 403);
+
+    await drawings.refresh(api);
+
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('is removed when the sheet is withdrawn', async () => {
+    const { server, drawings, api, store } = await setUp();
+    server.drawing = json({ ...detail(OLD, 'C01'), currentRevision: null });
+
+    await drawings.refresh(api);
+
+    expect(await store.keys('')).toEqual([]);
+  });
+
+  it('is marked superseded when a newer revision is withheld from the company', async () => {
+    const { server, drawings, api } = await setUp();
+    server.drawing = json({ ...detail(OLD, 'C01'), publishedRevisionWithheld: true });
+
+    await drawings.refresh(api);
+
+    expect(await drawings.list()).toMatchObject([{ superseded: true }]);
   });
 
   it('keeps its last check time when there is no signal', async () => {

@@ -33,6 +33,8 @@ export class OfflineError extends Error {
 export class Session {
   private access: { token: string; until: number } | null = null;
   private refreshing: Promise<string> | null = null;
+  /** Raised by `end`, so that an answer still on its way cannot sign the person in again. */
+  private ended = 0;
 
   constructor(
     private readonly deps: {
@@ -75,6 +77,7 @@ export class Session {
 
   private async ask(form: Record<string, string>): Promise<string> {
     const { installation, fetch, secrets, now } = this.deps;
+    const asOf = this.ended;
     let response: Response;
     try {
       response = await fetch(`${installation.issuer}/protocol/openid-connect/token`, {
@@ -91,13 +94,19 @@ export class Session {
       response.status === 400 &&
       (body as { error?: unknown } | null)?.error === 'invalid_grant'
     ) {
-      await this.end();
+      if (asOf === this.ended) await this.end();
       throw new SignedOutError();
     }
     const parsed = tokenSchema.safeParse(body);
+    if (asOf !== this.ended) throw new SignedOutError();
     // Anything else may pass: the refresh token is kept.
     if (!response.ok || !parsed.success) throw new OfflineError();
     await secrets.write(REFRESH_KEY, parsed.data.refresh_token);
+    // Signed out while the keystore was writing.
+    if ((asOf as number) !== this.ended) {
+      await secrets.remove(REFRESH_KEY);
+      throw new SignedOutError();
+    }
     this.access = {
       token: parsed.data.access_token,
       until: now() + parsed.data.expires_in * 1000,
@@ -107,6 +116,7 @@ export class Session {
 
   /** Forgets the tokens. Unsent work is not touched: it waits for the same person. */
   async end(): Promise<void> {
+    this.ended += 1;
     this.access = null;
     await this.deps.secrets.remove(REFRESH_KEY);
   }
