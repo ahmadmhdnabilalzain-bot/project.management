@@ -197,6 +197,31 @@ export class InstanceRepository {
       : { step: toStep(row), templateVersion: Number(row['template_version']) };
   }
 
+  /** Every step of every cycle of the instance, each with the template its cycle ran on. */
+  async listSteps(
+    tx: TenantTransaction,
+    ref: InstanceRef,
+  ): Promise<
+    readonly {
+      readonly step: StepState;
+      readonly templateKey: string;
+      readonly templateVersion: number;
+    }[]
+  > {
+    const family = TABLE_FAMILIES[ref.key.recordClass];
+    const result = await tx.execute<Row>(sql`
+      select step.*, instance.template_key
+        from ${sql.identifier(family.step)} as step
+        join ${sql.identifier(family.instance)} as instance on instance.id = step.instance_id
+       where step.instance_id = ${ref.id}
+    `);
+    return result.rows.map((row) => ({
+      step: toStep(row),
+      templateKey: String(row['template_key']),
+      templateVersion: Number(row['template_version']),
+    }));
+  }
+
   /** Adds to the step's own history. The row is already locked through its instance. */
   async appendReassignment(
     tx: TenantTransaction,

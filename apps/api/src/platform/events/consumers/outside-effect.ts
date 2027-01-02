@@ -76,6 +76,12 @@ export interface OutsideEffectSpec<TInput, TResult>
   readonly leaseMs: number;
   /** The job ends as failed when its lease has run out this many times. */
   readonly maxExpiredLeases?: number;
+  /**
+   * For a job that must not be left waiting once the queue gives up: whatever fails on the last
+   * attempt ends it as failed, under the failure's own code or else `failAs`. Without it a
+   * transient failure leaves the job `queued`, for a replay of the dead letter.
+   */
+  readonly onLastAttempt?: { readonly failAs: string };
 }
 
 export interface OutsideEffectConsumerDefinition
@@ -85,6 +91,7 @@ export interface OutsideEffectConsumerDefinition
   readonly timeoutMs: number;
   readonly leaseMs: number;
   readonly maxExpiredLeases: number;
+  readonly onLastAttempt?: { readonly failAs: string };
   readonly needsSecondConnection: false;
 }
 
