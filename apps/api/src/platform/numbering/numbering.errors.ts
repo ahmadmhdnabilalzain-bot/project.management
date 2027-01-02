@@ -8,6 +8,7 @@ import { DomainError } from '../errors/domain-error.js';
 export const NUMBERING_ERROR_REASONS = {
   invalidInput: 'INVALID_INPUT',
   projectNotFound: 'PROJECT_NOT_FOUND',
+  contractNotFound: 'CONTRACT_NOT_FOUND',
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   storageInvariant: 'STORAGE_INVARIANT',
   scopeMismatch: 'SCOPE_MISMATCH',
@@ -46,6 +47,11 @@ export const NUMBERING_REASON_PROBLEMS: Readonly<
     status: HTTP_BAD_REQUEST,
   },
   [NUMBERING_ERROR_REASONS.projectNotFound]: {
+    code: PROBLEM_CODES.notFound,
+    status: HTTP_NOT_FOUND,
+  },
+  // Also the answer to a company that is not a contracting party of it.
+  [NUMBERING_ERROR_REASONS.contractNotFound]: {
     code: PROBLEM_CODES.notFound,
     status: HTTP_NOT_FOUND,
   },

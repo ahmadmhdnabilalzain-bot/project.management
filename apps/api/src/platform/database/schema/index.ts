@@ -74,6 +74,7 @@ export { identity, identityRole } from './identity.js';
 export { siteProjectSettings, siteWeatherEntries, weatherObservations } from './site-weather.js';
 export * from './site-meetings.js';
 export * from './site-minutes.js';
+export { contractNumberCounter } from './contract-number-counter.js';
 export { recordNumberCounter } from './record-number-counter.js';
 export { recordNumberIssue } from './record-number-issue.js';
 export { recordNumberingScheme } from './record-numbering-scheme.js';

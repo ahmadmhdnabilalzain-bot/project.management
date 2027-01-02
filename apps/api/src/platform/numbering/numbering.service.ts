@@ -14,6 +14,7 @@ import {
 } from './number-pattern.js';
 import { readNumberingPlan } from './numbering-plan.js';
 import {
+  type AllocateContractNumberInput,
   type AllocateNumberInput,
   allocateNumberInputSchema,
   type RecordNumber,
@@ -63,32 +64,10 @@ export class NumberingService {
   ) {}
 
   async allocateNumber(tx: TenantTransaction, input: AllocateNumberInput): Promise<RecordNumber> {
-    const parsed = allocateNumberInputSchema.safeParse(input);
-    if (!parsed.success) {
-      throw new NumberingError(
-        NUMBERING_ERROR_REASONS.invalidInput,
-        'The record series or the project id is not valid.',
-        { cause: parsed.error },
-      );
-    }
-    const { projectId, series } = parsed.data;
-    const values: TokenValues = parsed.data.values ?? {};
-
-    // Shares the series lock in the same statement; the plan is read by a LATER statement, so it
-    // sees whatever committed while this one waited.
-    const scope = await tx.execute<{ project_id: string | null }>(
-      sql`select nullif(current_setting('app.project_id', true), '') as project_id,
-        pm_numbering_share_lock(${projectId}, ${series})`,
-    );
-    const boundProject = scope.rows[0]?.project_id ?? null;
-    if (boundProject?.toLowerCase() !== projectId.toLowerCase()) {
-      throw new NumberingError(
-        NUMBERING_ERROR_REASONS.scopeMismatch,
-        'The transaction is not scoped to the project being numbered. Open it with withScope for that project.',
-      );
-    }
-
-    const plan = await readNumberingPlan(tx, projectId, series, { at: this.clock?.() });
+    const parsed = parse(input);
+    const { projectId, series } = parsed;
+    const values: TokenValues = parsed.values ?? {};
+    const plan = await this.lockedPlan(tx, projectId, series);
     const scopeKey = scopeKeyOf(plan.sequenceScope, values);
     const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
     // Checked before the counter is touched, so nothing is consumed on failure.
@@ -104,16 +83,7 @@ export class NumberingService {
             updated_at = now()
       returning next_value - 1 as value
     `);
-    const value = Number(result.rows[0]?.value);
-    if (!Number.isSafeInteger(value) || value < 1) {
-      // The database CHECKs make this unreachable. If it ever fires, the data is corrupt:
-      // fail the caller's transaction rather than hand out a malformed number.
-      throw new NumberingError(
-        NUMBERING_ERROR_REASONS.storageInvariant,
-        'The record number could not be formed.',
-        { cause: new Error(`allocation row out of range: value=${String(result.rows[0]?.value)}`) },
-      );
-    }
+    const value = allocated(result.rows[0]);
     const formatted = format(plan.parts, { ...formatValues, sequence: value });
     await registerNumber(tx, { projectId, series, formatted, value, version: plan.version });
 
@@ -121,7 +91,95 @@ export class NumberingService {
     this.logger.debug({ series, projectId, value }, 'Record number allocated');
     return { value, formatted };
   }
+
+  /**
+   * The next number of one contract's own series, for a record only its money side reads. The
+   * counter is class CON, so this number says nothing to anyone else, and it stays out of the
+   * project's register of references, which everyone on the project reads: the record's own
+   * unique index on (contract, reference) refuses a duplicate. Same rules as `allocateNumber`
+   * otherwise: the caller's transaction, no gap, and the project's pattern. A caller who is not a
+   * contracting party is told the contract is not there, whether or not a number was ever taken.
+   */
+  async allocateContractNumber(
+    tx: TenantTransaction,
+    input: AllocateContractNumberInput,
+  ): Promise<RecordNumber> {
+    const { contractId, ...rest } = input;
+    const { projectId, series, values } = parse(rest);
+    const plan = await this.lockedPlan(tx, projectId, series);
+    const formatValues = { ...values, projectCode: plan.projectCode, year: plan.year };
+    format(plan.parts, { ...formatValues, sequence: 1 });
+
+    // The contract is selected only for a contracting party: for anyone else nothing is inserted,
+    // so the answer is the same with a counter and without one.
+    const result = await tx.execute<AllocationRow>(sql`
+      insert into contract_number_counter (tenant_id, project_id, contract_id, series, next_value)
+      select c.tenant_id, c.project_id, c.id, ${series}, 2 from contract c
+      where c.id = ${contractId} and c.project_id = ${projectId} and exists (
+        select 1 from contract_party p
+        where p.tenant_id = c.tenant_id and p.contract_id = c.id
+          and p.participant_id = nullif(current_setting('app.participant_id', true), '')::uuid
+          and p.role in ('employer', 'contractor'))
+      on conflict (tenant_id, contract_id, series) do update
+        set next_value = contract_number_counter.next_value + 1,
+            row_version = contract_number_counter.row_version + 1,
+            updated_at = now()
+      returning next_value - 1 as value
+    `);
+    if (result.rows.length === 0) throw contractNotFound();
+    const value = allocated(result.rows[0]);
+    this.logger.debug({ series, projectId, value }, 'Contract record number allocated');
+    return { value, formatted: format(plan.parts, { ...formatValues, sequence: value }) };
+  }
+
+  /**
+   * The project's pattern for the series, read under the series lock the transaction now shares.
+   * Refuses a transaction that is not scoped to the project, before any counter is touched.
+   */
+  private async lockedPlan(tx: TenantTransaction, projectId: string, series: string) {
+    // Shares the series lock in the same statement; the plan is read by a LATER statement, so it
+    // sees whatever committed while this one waited.
+    const scope = await tx.execute<{ project_id: string | null }>(
+      sql`select nullif(current_setting('app.project_id', true), '') as project_id,
+        pm_numbering_share_lock(${projectId}, ${series})`,
+    );
+    const boundProject = scope.rows[0]?.project_id ?? null;
+    if (boundProject?.toLowerCase() !== projectId.toLowerCase()) {
+      throw new NumberingError(
+        NUMBERING_ERROR_REASONS.scopeMismatch,
+        'The transaction is not scoped to the project being numbered. Open it with withScope for that project.',
+      );
+    }
+    return readNumberingPlan(tx, projectId, series, { at: this.clock?.() });
+  }
 }
+
+function parse(input: AllocateNumberInput) {
+  const parsed = allocateNumberInputSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new NumberingError(
+      NUMBERING_ERROR_REASONS.invalidInput,
+      'The record series or the project id is not valid.',
+      { cause: parsed.error },
+    );
+  }
+  return parsed.data;
+}
+
+function allocated(row: AllocationRow | undefined): number {
+  const value = Number(row?.value);
+  if (Number.isSafeInteger(value) && value >= 1) return value;
+  // The database CHECKs make this unreachable. If it ever fires, the data is corrupt:
+  // fail the caller's transaction rather than hand out a malformed number.
+  throw new NumberingError(
+    NUMBERING_ERROR_REASONS.storageInvariant,
+    'The record number could not be formed.',
+    { cause: new Error(`allocation row out of range: value=${String(row?.value)}`) },
+  );
+}
+
+const contractNotFound = (): NumberingError =>
+  new NumberingError(NUMBERING_ERROR_REASONS.contractNotFound, 'There is no such contract.');
 
 const valueMissing = (tokens: readonly ValueToken[] = []): NumberingError => {
   const named = tokens.map((token) => `{${token}}`).join(' ');

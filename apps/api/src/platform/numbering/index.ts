@@ -12,6 +12,7 @@ export {
 export { NumberingModule } from './numbering.module.js';
 export { NumberingService } from './numbering.service.js';
 export {
+  type AllocateContractNumberInput,
   type AllocateNumberInput,
   encodeRecordNumber,
   formatRecordNumber,
