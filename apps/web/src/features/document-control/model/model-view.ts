@@ -31,8 +31,8 @@ export interface ModelView {
   look(from: Viewpoint): void;
   /** Steps closer (above 1) or further away (below 1). */
   zoom(factor: number): void;
-  /** The elements of the parts on the screen. */
-  elements(): readonly PickedElement[];
+  /** The elements of these parts, of those that have arrived. */
+  elements(parts: ReadonlySet<number>): readonly PickedElement[];
   /** The element under a point of the canvas, in its own pixels. */
   pick(x: number, y: number): PickedElement | undefined;
   resize(width: number, height: number): void;
@@ -67,6 +67,9 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   let frame = 0;
   let isDisposed = false;
   let isTurned = false;
+  // A button may be pressed before there is anything to frame.
+  let isFramed = false;
+  let chosen: Viewpoint = 'corner';
 
   const draw = () => {
     frame ||= requestAnimationFrame(() => {
@@ -93,6 +96,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     camera.updateProjectionMatrix();
     controls.target.copy(centre);
     controls.update();
+    isFramed = true;
     draw();
   };
 
@@ -121,7 +125,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
       elements.set(gltf.scene, gltf.scene.userData['elements']);
       scene.add(gltf.scene);
       everything.expandByObject(gltf.scene);
-      if (!isTurned) look('corner');
+      if (!isTurned || !isFramed) look(chosen);
       draw();
     },
     show(shown) {
@@ -134,6 +138,7 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     },
     look(from) {
       isTurned = true;
+      chosen = from;
       look(from);
     },
     zoom(factor) {
@@ -142,10 +147,10 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
       controls.update();
       draw();
     },
-    elements() {
-      return [...parts.values()]
-        .filter((part) => part.visible)
-        .flatMap((part) => {
+    elements(wanted) {
+      return [...parts]
+        .filter(([index]) => wanted.has(index))
+        .flatMap(([, part]) => {
           const rows = elements.get(part);
           return Array.isArray(rows) ? rows.map((_, index) => elementAt(rows, index)) : [];
         })

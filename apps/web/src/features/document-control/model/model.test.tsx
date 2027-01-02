@@ -150,6 +150,34 @@ describe('the page of a model', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('lists the elements of the storeys that are shown, all of them in turns', async () => {
+    const wall = (index: number) => ({
+      globalId: `id-${String(index)}`,
+      ifcClass: 'IfcWall',
+      name: `Wall ${String(index)}.`,
+      tag: null,
+    });
+    const onRoof = { ...wall(0), globalId: 'roof', name: 'Roof slab' };
+    const below = Array.from({ length: 60 }, (_, index) => wall(index + 1));
+    view.elements.mockImplementation((...[parts]: unknown[]) =>
+      (parts as ReadonlySet<number>).has(1) ? [onRoof, ...below] : below,
+    );
+    await open(ready());
+    await waitFor(() => {
+      expect(view.add).toHaveBeenCalledTimes(2);
+    });
+    await userEvent.click(screen.getByText('List of elements'));
+    expect(screen.queryByRole('button', { name: /Wall 60\./ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByRole('button', { name: /Wall 60\./ })).toBeInTheDocument();
+    await userEvent.click(await storey('Roof'));
+
+    expect(screen.queryByRole('button', { name: /Roof slab/ })).not.toBeInTheDocument();
+    await userEvent.click(await storey('Roof'));
+    expect(screen.getByRole('button', { name: /Roof slab/ })).toBeInTheDocument();
+  });
+
   it('does not offer to prepare again to a person who may not add drawings', async () => {
     await open(
       { status: 'failed', failureCode: 'TIME_LIMIT', manifest: null, mayPrepareAgain: true },

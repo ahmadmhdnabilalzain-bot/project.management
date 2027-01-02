@@ -67,6 +67,17 @@ describe('the drawing of a model', () => {
     view.dispose();
   });
 
+  it('still frames the first part when a button was pressed before it arrived', async () => {
+    const view = createModelView(document.createElement('canvas'));
+    view.look('top');
+    view.zoom(2);
+
+    await view.add(0, bytes(50));
+
+    expect(distance()).toBeGreaterThan(50);
+    view.dispose();
+  });
+
   it('frees a part that is hidden, and lists only what is shown', async () => {
     const view = createModelView(document.createElement('canvas'));
     await view.add(0, bytes(1));
@@ -75,7 +86,7 @@ describe('the drawing of a model', () => {
     view.show(new Set([1]));
 
     expect(geometry.disposed).toHaveBeenCalledTimes(1);
-    expect(view.elements().map((element) => element.globalId)).toEqual(['id-2']);
+    expect(view.elements(new Set([1])).map((element) => element.globalId)).toEqual(['id-2']);
     view.dispose();
   });
 });

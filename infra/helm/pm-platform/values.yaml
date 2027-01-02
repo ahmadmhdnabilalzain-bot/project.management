@@ -456,8 +456,8 @@ worker:
       cpu: "1"
       # One file is read into memory, and its copy made in a child of up to 768 MiB. Set 2Gi where
       # DXF drawings are converted (DRAWING_CONVERSION_ENABLED): that child takes up to 1 GiB.
-      # Set 2Gi too where IFC models are converted (MODEL_CONVERSION_ENABLED): that child may
-      # take up to 1,280 MiB, and the worker itself needs its share beside it.
+      # Set 3Gi where IFC models are converted (MODEL_CONVERSION_ENABLED): that child may take up
+      # to 1,280 MiB, beside a PDF copy and the worker itself. 4Gi where DXF is converted too.
       memory: 1280Mi
   topologySpreadConstraints:
     - maxSkew: 1

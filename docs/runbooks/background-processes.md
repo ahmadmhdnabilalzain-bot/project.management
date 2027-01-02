@@ -277,8 +277,9 @@ The worker makes it (consumer `documents.model-conversion`,
 - Set `MODEL_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
   `application/x-step` uploads; the worker converts a drawing revision's model after it passes the
   virus scan. The image always holds the converter.
-- Give the worker 2 GiB (Helm: `worker.resources.limits.memory: 2Gi`). The converter may use
-  1,280 MiB, which is the worker's whole default limit.
+- Give the worker 3 GiB (Helm: `worker.resources.limits.memory: 3Gi`), 4 GiB where DXF drawings
+  are converted too. The converter may use 1,280 MiB, which is the worker's whole default limit,
+  and other jobs run beside it.
 - Switching it off again: a file uploaded but not yet scanned and converted gets no model and stays
   "being prepared". Upload it as a new revision once the switch is on.
 - One file at a time per worker, in a confined process of its own: ten minutes, 120,000 elements,

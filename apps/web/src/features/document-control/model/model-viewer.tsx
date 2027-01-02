@@ -39,12 +39,15 @@ export function ModelViewer({
   const [picked, setPicked] = useState<PickedElement>();
   const pressed = useRef<{ x: number; y: number }>(undefined);
 
+  const shown = useMemo(() => {
+    const visible = storeys.filter((storey) => !hidden.has(storeyKey(storey)));
+    return new Set(visible.flatMap((storey) => storey.parts));
+  }, [storeys, hidden]);
   useEffect(() => {
-    const shown = storeys.filter((storey) => !hidden.has(storeyKey(storey)));
-    view?.show(new Set(shown.flatMap((storey) => storey.parts)));
-  }, [view, storeys, hidden, loaded]);
-
-  const onScreen = useCallback(() => view?.elements() ?? [], [view]);
+    view?.show(shown);
+  }, [view, shown, loaded]);
+  // From what is to be shown, not from what the picture shows: that changes a moment later.
+  const onScreen = useCallback(() => view?.elements(shown) ?? [], [view, shown]);
 
   if (state === 'unsupported') return <p role="alert">{t('model.unsupported')}</p>;
 
@@ -133,11 +136,7 @@ export function ModelViewer({
             );
           })}
         </fieldset>
-        <ElementList
-          elements={onScreen}
-          version={`${String(loaded)}:${[...hidden].join()}`}
-          onPick={setPicked}
-        />
+        <ElementList elements={onScreen} version={loaded} onPick={setPicked} />
       </div>
     </div>
   );

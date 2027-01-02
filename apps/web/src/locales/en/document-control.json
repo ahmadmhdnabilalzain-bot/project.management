@@ -1028,6 +1028,7 @@
     "elementList": "List of elements",
     "search": "Search by name, tag or class",
     "found": "Showing {{shown}} of {{total}}",
-    "lookupFailed": "Whether this file is a 3D model could not be read."
+    "lookupFailed": "Whether this file is a 3D model could not be read.",
+    "showMore": "Show more"
   }
 }

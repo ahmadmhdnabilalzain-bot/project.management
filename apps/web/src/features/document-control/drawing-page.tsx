@@ -79,7 +79,9 @@ function Drawing({
   const isUnmade = conversion !== null && conversion.status !== 'ready';
   const modelOf = { projectId, drawingId: drawing.id, revisionId: revision?.id ?? '' };
   const lookup = useModel(user, modelOf);
-  const { model, isPending: isModelUnknown, isError: isModelLookupFailed } = lookup;
+  const { model, isPending: isModelUnknown, isError } = lookup;
+  // An answer already had stands when a later look fails.
+  const isModelLookupFailed = isError && model === undefined;
   // A model is not a sheet: it is not drawn, printed or pinned on here.
   const isModel = Boolean(model);
   const pins = usePins({

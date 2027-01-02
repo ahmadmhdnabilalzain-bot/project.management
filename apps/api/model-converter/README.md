@@ -43,5 +43,7 @@ Measured on one cloud machine with generated box columns (peak memory of the con
 
 Without the limits the last file reached 2,995 MB. The worker itself held 255 MiB at rest, and an
 upload it reads is at most 100 MiB by default: together with the converter, about 1,055 MiB. That
-is under the limit for these files, but the converter may take all 1,280 MiB before it is
-refused, and the pod would end first: set 2 GiB wherever models are converted. Real models are not measured.
+is under the limit for these files. At their caps, though, the converter (1,280 MiB) and a PDF's
+canonical copy (768 MiB) can run at the same moment beside the worker (255 MiB) and an upload
+(100 MiB), about 2,400 MiB: set 3 GiB wherever models are converted, and 4 GiB where DXF drawings
+(1 GiB) are converted too. Real models are not measured.

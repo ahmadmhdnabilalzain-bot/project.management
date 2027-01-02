@@ -74,5 +74,12 @@ describe('the list of elements', () => {
     );
 
     expect([listed.length, total]).toEqual([50, 60]);
+    expect(
+      matching(
+        Array.from({ length: 60 }, (_, i) => wall(i)),
+        '',
+        100,
+      ).listed,
+    ).toHaveLength(60);
   });
 });

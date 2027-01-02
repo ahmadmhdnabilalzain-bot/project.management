@@ -68,12 +68,14 @@ export function fitDistance(radius: number, verticalDegrees: number, aspect: num
   return radius / Math.sin(Math.min(vertical, horizontal));
 }
 
-const MATCHES_LISTED = 50;
+/** How many matches are listed at once; more are asked for. */
+export const MATCHES_LISTED = 50;
 
-/** The elements whose class, name or tag holds what was typed; a long list is cut. */
+/** The elements whose class, name or tag holds what was typed, up to the limit. */
 export function matching(
   elements: readonly PickedElement[],
   typed: string,
+  limit = MATCHES_LISTED,
 ): { readonly listed: readonly PickedElement[]; readonly total: number } {
   const wanted = typed.trim().toLocaleLowerCase();
   const found = elements.filter((element) =>
@@ -81,5 +83,5 @@ export function matching(
       value?.toLocaleLowerCase().includes(wanted),
     ),
   );
-  return { listed: found.slice(0, MATCHES_LISTED), total: found.length };
+  return { listed: found.slice(0, limit), total: found.length };
 }
