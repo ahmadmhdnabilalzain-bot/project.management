@@ -21,11 +21,8 @@ import { useSignedInUser } from '../auth/session-context';
 import { AppointDialog } from './appoint-dialog';
 import { useParticipantName } from './company-name';
 import { useAppointment, useCompanies, useParticipations, useRegisteredProjects } from './queries';
-<<<<<<< HEAD
 import { StageSection } from '../project-stage/stage-section';
-=======
 import { NotFoundPage } from '../../routes/not-found-page';
->>>>>>> claude/p4-import-screens
 
 const STATUS = {
   invited: { label: 'project.statusInvited', tone: 'warning' },
