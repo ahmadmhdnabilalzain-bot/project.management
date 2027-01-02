@@ -69,13 +69,13 @@ not these records.
 | --- | --- | --- | --- |
 | `labour.hours.normal_daily` | 8 h | UR-1, Art. 17(1) | needs professional review |
 | `labour.hours.ramadan_reduction` | 2 h a day; dates per year | UR-2 | needs professional review |
-| `labour.overtime.day_multiplier` | 1.25 | UR-3, Art. 19 | needs professional review |
-| `labour.overtime.night_multiplier` | 1.50 | UR-3 | needs professional review |
+| `labour.overtime.day_premium_bp` | 25% over the basic hour | UR-3, Art. 19 | needs professional review |
+| `labour.overtime.night_premium_bp` | 50% over the basic hour | UR-3 | needs professional review |
 | `labour.overtime.night_window` | 22:00 to 04:00 | UR-3 | needs professional review |
 | `labour.overtime.max_daily` | 2 h | UR-3 | needs professional review |
-| `labour.overtime.max_three_weeks` | 144 h of all work | UR-3 | needs professional review |
-| `labour.restday.premium` | 0.50 of the basic day | UR-4, Art. 19(4) | needs professional review |
-| `labour.holiday.premium` | 0.50 of the basic day | UR-5, Art. 28(2) | needs professional review |
+| `labour.hours.max_per_three_weeks` | 144 h of all work | UR-3 | needs professional review |
+| `labour.restday.premium_bp` | 0.50 of the basic day | UR-4, Art. 19(4) | needs professional review |
+| `labour.holiday.premium_bp` | 0.50 of the basic day | UR-5, Art. 28(2) | needs professional review |
 
 - The day's normal hours come from the person's contract, never above the pack's figure; in the
   Ramadan dates of the year they are reduced. The dates are data, entered when announced. Without
@@ -93,7 +93,7 @@ not these records.
 ## 5. Money
 
 - Amounts are integer **fils**. A line is computed as one fraction and rounded once, half up.
-- Hourly basic: `basic ÷ 30 ÷ normal daily hours` (`labour.pay.month_days = 30`, Art. 67; the
+- Hourly basic: `basic ÷ 30 ÷ normal daily hours` (`labour.calendar.days_per_month = 30`, Art. 67; the
   use of this divisor is itself to be confirmed).
 - Overtime: `minutes × hourly basic × multiplier`.
 - Rest day or holiday worked and not swapped for a day off: `day wage + premium × basic ÷ 30`.
@@ -107,10 +107,10 @@ not these records.
 
 | Figure (pack key) | Value | Source | State |
 | --- | --- | --- | --- |
-| `labour.leave.annual_days` | 30 per year | UR-6, Art. 29 | needs professional review |
-| `labour.leave.monthly_accrual_days` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
-| `labour.sick.tiers` | 15 days full, then 30 half, then 45 unpaid | UR-7, Art. 31 | needs professional review |
-| `labour.maternity.tiers` | 45 days full, then 15 half | UR-8, Art. 30 | needs professional review |
+| `labour.leave.annual.days_per_year` | 30 per year | UR-6, Art. 29 | needs professional review |
+| `labour.leave.annual.days_per_month_partial`, `partial_after_months` | 2, for more than 6 and less than 12 months | UR-6 | needs professional review |
+| `labour.leave.sick.pay_tiers` | 15 days full, then 30 half, then 45 unpaid | UR-7, Art. 31 | needs professional review |
+| `labour.leave.maternity.pay_tiers` | 45 days full, then 15 half | UR-8, Art. 30 | needs professional review |
 
 - `leave_record`: type, from, to, approval by a second person, medical report for sickness
   (an attachment, S4). Accrual is computed, never stored as a balance that can drift.
@@ -124,10 +124,10 @@ not these records.
 | Figure (pack key) | Value | Source | State |
 | --- | --- | --- | --- |
 | `labour.eosb.min_service_years` | 1 | UR-9, Art. 51 | needs professional review |
-| `labour.eosb.tier1_days` / `tier1_years` | 21 days for each of the first 5 years | UR-9 | needs professional review |
-| `labour.eosb.tier2_days` | 30 days for each later year | UR-9 | needs professional review |
-| `labour.eosb.cap_months` | 24 months of basic | UR-9, Art. 51(6) | needs professional review |
-| `labour.eosb.year_days` | 365 | Art. 67 | needs professional review |
+| `labour.eosb.days_per_year_first_five` / `first_tier_years` | 21 days for each of the first 5 years | UR-9 | needs professional review |
+| `labour.eosb.days_per_year_after_five` | 30 days for each later year | UR-9 | needs professional review |
+| `labour.eosb.cap_wage_years` | 2 years of basic (24 months) | UR-9, Art. 51(6) | needs professional review |
+| `labour.calendar.days_per_year` | 365 | Art. 67 | needs professional review |
 
 `service days` are calendar days minus unpaid absence; `years = service days ÷ 365`; the base is
 the last basic wage; parts of a year count in proportion. The statement shows every step.
@@ -143,11 +143,11 @@ period's wage, and all **need professional review**:
 
 | Pack key | Limit |
 | --- | --- |
-| `labour.deduction.overpayment_max` | 20% |
-| `labour.deduction.violation_max` | 5% |
-| `labour.deduction.judgment_max` | 25% (alimony may exceed) |
-| `labour.deduction.damage_max_days` | 5 days' wage a month |
-| `labour.deduction.total_max` | 50% |
+| `labour.deduction.overpayment_recovery_max_bp` | 20% |
+| `labour.deduction.penalty_max_bp` | 5% |
+| `labour.deduction.judgment_debt_max_bp` | 25% (alimony may exceed) |
+| `labour.deduction.damage_max_days_per_month` | 5 days' wage a month |
+| `labour.deduction.total_max_bp` | 50% |
 
 A line over a limit is **blocked and named**, never cut without a word.
 
@@ -227,7 +227,7 @@ amount column.
 | # | Slice | Where | Size |
 | --- | --- | --- | --- |
 | 1 | Day records, allocation and the calculations, pure and tested | `packages/payroll` | M |
-| 2 | The federal labour pack, unverified | `packages/rules` | S |
+| 2 | The federal labour pack, unverified, and the figures read from it with their pins | `packages/rules`, `packages/payroll` | S |
 | 3 | Pay profiles, identity, settings; permissions and walls | `apps/api` module `payroll` | L |
 | 4 | Day records from attendance, corrections, allocation | API and web | L |
 | 5 | Leave and deductions | API and web | L |
@@ -235,15 +235,17 @@ amount column.
 | 7 | Salary file and acknowledgements | API | M |
 | 8 | Late-wage monitor and gratuity statements | API and web | M |
 
-`packages/payroll` takes the rule values as an input, reads no clock, no database and no rules
-registry, and returns each amount with the steps that made it. The API resolves the pack
+The keys are those of [rule-pack-sources.md](../research/rule-pack-sources.md) §8.3.
+`packages/payroll` takes the rule values as an input (`payRulesFrom` reads them through a lookup
+the caller supplies), reads no clock, no database and no rules registry, and returns each amount with the steps that made it. The API resolves the pack
 (ADR-0006) and stores its pin with every run. A production registry refuses an unverified pack,
 so no installation can run real pay before the review is recorded.
 
 ## 14. Open questions
 
 For a professional: everything marked above; spec 06 Q-L2, Q-L3, Q-L4; the divisor of the hourly
-wage; leap days in gratuity; the salary file layout (Q-L1).
+wage; the overall cap on deductions (the research pass did not re-check it); which day's pack a
+month uses when a figure changes inside it; leap days in gratuity; the salary file layout (Q-L1).
 
 For the owner: spec 06 Q-B3 asks whether the platform **replaces** a client's payroll system or
 only prepares labour hours and the salary file from another one. The slices above assume it
