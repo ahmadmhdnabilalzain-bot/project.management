@@ -9,7 +9,7 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import { reportDimensions } from './report.access.js';
-import { isOpen } from './report-section.base.js';
+import { isOpen, isOpenSection } from './report-section.base.js';
 import { DSR_SECTION_RECORD_TYPE } from './report-section.service.js';
 import type { ReportRepository } from './report.repository.js';
 
@@ -42,13 +42,20 @@ export function reportSectionAttachments(
       return (
         found !== undefined &&
         found.section.ownerOrgId === scope.partyOrgId &&
-        isOpen(found.section.status) &&
+        isOpenSection(found.section.status) &&
         isOpen(found.report.status)
       );
     },
     resolve: async (scope, sectionId) => {
       const found = await read(scope, sectionId);
       if (found === undefined) return undefined;
+      // The files of a section the report goes without stay with their company.
+      if (
+        found.section.status === 'not_reporting' &&
+        found.section.ownerOrgId !== scope.partyOrgId
+      ) {
+        return undefined;
+      }
       return {
         tenantId: scope.tenantId,
         projectId: scope.projectId,

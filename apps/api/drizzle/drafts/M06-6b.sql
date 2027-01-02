@@ -45,6 +45,12 @@ BEGIN
   ) THEN
     PERFORM public.dsr_refuse('the section is of another report');
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.dsr_sections s
+     WHERE s.id = NEW.section_id AND s.status = 'not_reporting'
+  ) THEN
+    PERFORM public.dsr_refuse('the report went without this section');
+  END IF;
   RETURN NEW;
 END
 $$;

@@ -398,6 +398,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'ReportController.addLine',
   'ReportController.amend',
   'ReportController.ensure',
+  'ReportController.markNotReporting',
   'ReportController.openSection',
   'ReportController.putWeather',
   'ReportController.removeEquipmentLine',
