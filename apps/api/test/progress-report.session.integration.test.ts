@@ -143,10 +143,14 @@ describe('freezing a period (AC-16)', () => {
     snapshot.mockRestore();
     await expect(
       world.database.withScopeSnapshot({ tenantId: TENANT, projectId: PROJECT }, async (tx) => {
-        const { rows } = await tx.execute('show transaction_isolation');
-        return rows;
+        const level = await tx.execute('show transaction_isolation');
+        const access = await tx.execute('show transaction_read_only');
+        return [...level.rows, ...access.rows];
       }),
-    ).resolves.toEqual([{ transaction_isolation: 'repeatable read' }]);
+    ).resolves.toEqual([
+      { transaction_isolation: 'repeatable read' },
+      { transaction_read_only: 'on' },
+    ]);
   });
 
   it('seals one snapshot and one report per profile, and a replay adds nothing', async () => {

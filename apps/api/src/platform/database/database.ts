@@ -59,14 +59,14 @@ export class Database implements OnApplicationShutdown {
     return withScope(this.client, scope, fn, { statementTimeoutMs: this.statementTimeoutMs });
   }
 
-  /** `withScope` in which every statement reads the same state of the database. */
+  /** `withScope` in which every statement reads the same state, and nothing can be written. */
   withScopeSnapshot<T>(
     scope: RequestScope,
     fn: (transaction: TenantTransaction) => Promise<T>,
   ): Promise<T> {
     return withScope(this.client, scope, fn, {
       statementTimeoutMs: this.statementTimeoutMs,
-      repeatableRead: true,
+      readOnlySnapshot: true,
     });
   }
 
