@@ -47,7 +47,7 @@ export function LimitChoice({
         </label>
       ))}
       {ticked !== undefined && (
-        <div className="max-h-40 overflow-y-auto ps-6">
+        <div className="ps-6">
           {options.map((option) => (
             <label
               key={option.value}

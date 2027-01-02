@@ -122,6 +122,8 @@ export interface FakeSetup {
   readonly invitations?: readonly OpenInvitation[];
   /** An operation that is never answered. */
   readonly holds?: string;
+  /** What one call, a read or a change, fails with; nothing to let it through. */
+  readonly failing?: (operationId: string) => Error | undefined;
   /** What a change fails with. */
   readonly refusal?: Error;
   /** What every read of the set-up fails with. */
@@ -134,6 +136,8 @@ export function fakeSetup(server: FakeSetup = {}) {
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     if (route.operationId === server.holds) return new Promise(() => undefined);
+    const failure = server.failing?.(route.operationId);
+    if (failure) return Promise.reject(failure);
     if (server.readRefusal && route.method === 'get') return Promise.reject(server.readRefusal);
     switch (route.operationId) {
       case 'listCompanies':

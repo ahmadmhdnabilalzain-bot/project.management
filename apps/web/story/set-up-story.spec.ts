@@ -109,6 +109,8 @@ async function appoint(page: Page, company: string) {
 }
 
 /** The page as a person on a phone and on a desk sees it, with nothing cut off or unreadable. */
+const PHONE = { width: PHONE_WIDTH, height: HEIGHT };
+
 async function looksRight(page: Page, name: string) {
   for (const width of [PHONE_WIDTH, DESK_WIDTH]) {
     await page.setViewportSize({ width, height: HEIGHT });
@@ -203,6 +205,22 @@ test("the contractor's administrator invites and seats an engineer", async ({ br
 
   await contractor.goto(projectPath);
   await contractor.getByRole('link', { name: BUILDER }).click();
+  await test.step('a list that does not load is said, and asked for again', async () => {
+    await contractor.setViewportSize(PHONE);
+    const members = /\/companies\/[^/]+\/members/;
+    await contractor.route(members, (route) => route.abort());
+    await contractor.reload();
+    const add = contractor.getByRole('button', { name: 'Add a person' });
+    const again = contractor.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible({ timeout: 20_000 });
+    await expect(add).toBeDisabled();
+    await looksRight(contractor, 'members-failed');
+    await contractor.setViewportSize(PHONE);
+    await contractor.unroute(members);
+    await again.click();
+    await expect(add).toBeEnabled();
+  });
+
   await contractor.getByRole('button', { name: 'Add a person' }).click();
   const dialog = dialogOf(contractor);
   await dialog
@@ -210,6 +228,18 @@ test("the contractor's administrator invites and seats an engineer", async ({ br
     .first()
     .selectOption({ label: 'Omar Haddad' });
   await dialog.getByRole('checkbox', { name: 'Site engineer' }).check();
+  // Every discipline is in sight on a phone: the dialog is the only thing that scrolls.
+  await dialog.getByRole('radio', { name: 'Only these disciplines' }).check();
+  expect(
+    await dialog.evaluate(
+      (box) =>
+        [...box.querySelectorAll('fieldset div')].filter(
+          (one) =>
+            one.scrollHeight > one.clientHeight && getComputedStyle(one).overflowY !== 'visible',
+        ).length,
+    ),
+  ).toBe(0);
+  await looksRight(contractor, 'seat-limits');
   for (const all of ['All disciplines', 'All places']) {
     const choice = dialog.getByRole('radio', { name: all });
     if (await choice.isVisible()) await choice.check();

@@ -67,6 +67,9 @@ export function ProjectsPage() {
           )
         }
       />
+      {can('project:create') && companies.error && companies.data === undefined && (
+        <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />
+      )}
       {projects.error && projects.data === undefined ? (
         <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />
       ) : (
