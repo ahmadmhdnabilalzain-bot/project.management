@@ -2,6 +2,7 @@
 export const HSE_PROBLEM_CODES = {
   ptwLeadTimeNotMet: 'PTW_LEAD_TIME_NOT_MET',
   ptwNotEditable: 'PTW_NOT_EDITABLE',
+  ptwPlaceHasReadings: 'PTW_PLACE_HAS_READINGS',
   ptwPrerequisiteUnmet: 'PTW_PREREQUISITE_UNMET',
   ptwTeamInductionInvalid: 'PTW_TEAM_INDUCTION_INVALID',
   ptwConflictAckRequired: 'PTW_CONFLICT_ACK_REQUIRED',

@@ -54,7 +54,9 @@ export class PermitRenewal {
 
   /** By a person who neither asked for the period nor holds the permit. */
   async approve(tx: TenantTransaction, change: Change, input: RenewPermit): Promise<void> {
-    const { permit, now, status } = await ownPermit(this.deps, tx, change, 'ptw:renew');
+    const { permit, now, status } = await ownPermit(this.deps, tx, change, 'ptw:renew', {
+      underPlaceLock: true,
+    });
     const validTo = new Date(input.validTo);
     await this.periodAllowed(tx, permit, { validTo, now, status });
     const { userId } = change.caller.principal;
@@ -66,8 +68,6 @@ export class PermitRenewal {
     }
     if (userId === requestedBy) throw permitForbidden();
     await this.deps.evaluation.require(tx, { ...permit, validTo }, 'renew', now);
-    // Read under the place lock that the checks took: an overlap accepted before it is void.
-    const renewedAt = this.deps.clock.now();
     await this.deps.repository.addRenewal(tx, {
       tenantId: permit.tenantId,
       projectId: permit.projectId,
@@ -77,7 +77,8 @@ export class PermitRenewal {
       validTo,
       requestedBy,
       renewedBy: userId,
-      renewedAt,
+      // Under the place lock: an overlap accepted before this moment is void.
+      renewedAt: now,
     });
     await this.deps.transitions.move(tx, permit, {
       to: 'active',

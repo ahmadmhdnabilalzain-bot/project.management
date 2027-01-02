@@ -18,7 +18,7 @@ const permit = {
 
 const workflow = (found: object | null = permit) =>
   new PermitWorkflow({
-    repository: { find: () => Promise.resolve(found) },
+    repository: { find: () => Promise.resolve(found), lockPlaces: () => Promise.resolve() },
     clock: { now: () => NOW },
   } as unknown as WorkflowDependencies);
 

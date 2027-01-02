@@ -26,6 +26,10 @@ export const notEditable = rule(
   HSE_PROBLEM_CODES.ptwNotEditable,
   'The permit cannot be changed in this state.',
 );
+export const placeHasReadings = rule(
+  HSE_PROBLEM_CODES.ptwPlaceHasReadings,
+  'Readings were recorded for this place. Ask for a new permit for another place.',
+);
 export const prerequisiteUnmet = rule(
   HSE_PROBLEM_CODES.ptwPrerequisiteUnmet,
   'The permit does not meet what its type requires.',

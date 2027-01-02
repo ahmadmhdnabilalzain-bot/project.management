@@ -120,6 +120,16 @@ describe('what each party is refused', () => {
     expect((await read(rival)).map((one) => one.own)).toEqual([false, false]);
   });
 
+  it('moves a permit only while nothing has been read for its place', async () => {
+    const id = await asked();
+    const move = async () => act(holder, id, '', { locationNodeId: await newPlace() }, 'PATCH');
+    await ok(move());
+    await ok(act(holder, id, '/readings', { kind: 'hot_work_area_cleared' }));
+    await refused(move(), 422, 'PTW_PLACE_HAS_READINGS');
+    // What does not move it is still open.
+    await ok(act(holder, id, '', { description: 'Welding of the lower rail.' }, 'PATCH'));
+  });
+
   it('takes no team member from another company and no price in words', async () => {
     const id = await asked();
     await refused(
