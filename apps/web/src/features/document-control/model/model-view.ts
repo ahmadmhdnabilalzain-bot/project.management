@@ -21,7 +21,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { elementAt, fitDistance, type PickedElement } from './model-parts';
 
-export type Viewpoint = 'corner' | 'top' | 'front';
+export type Viewpoint = 'corner' | 'top' | 'front' | 'side';
 
 export interface ModelView {
   add(part: number, bytes: ArrayBuffer): Promise<void>;
@@ -44,6 +44,7 @@ const DIRECTIONS: Record<Viewpoint, readonly [number, number, number]> = {
   // A hair off the axis: straight down leaves the camera without a defined "up".
   top: [0, 1, 0.001],
   front: [0, 0, 1],
+  side: [1, 0, 0],
 };
 const FIELD_OF_VIEW = 45;
 const MAX_PIXEL_RATIO = 2;
@@ -60,6 +61,8 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   scene.add(new HemisphereLight(0xffffff, 0x606060, 1.4), sun);
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100_000);
   const controls = new OrbitControls(camera, canvas);
+  // Arrows move the model and Shift with them turns it, for whoever uses no pointer.
+  controls.listenToKeyEvents(canvas);
   const loader = new GLTFLoader();
   const parts = new Map<number, Object3D>();
   const elements = new Map<Object3D, unknown>();
@@ -82,12 +85,21 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
   controls.addEventListener('start', () => {
     isTurned = true;
   });
+  // The keys do not announce themselves that way.
+  canvas.addEventListener('keydown', ({ code }) => {
+    if (code.startsWith('Arrow')) isTurned = true;
+  });
+
+  // How far away the whole model just fits a picture of this shape.
+  const fitting = (aspect: number) => {
+    const radius = everything.getSize(new Vector3()).length() / 2 || 1;
+    return fitDistance(radius, FIELD_OF_VIEW, aspect);
+  };
 
   const look = (from: Viewpoint) => {
     if (everything.isEmpty()) return;
     const centre = everything.getCenter(new Vector3());
-    const radius = everything.getSize(new Vector3()).length() / 2 || 1;
-    const distance = fitDistance(radius, FIELD_OF_VIEW, camera.aspect);
+    const distance = fitting(camera.aspect);
     camera.position.copy(
       new Vector3(...DIRECTIONS[from]).normalize().multiplyScalar(distance).add(centre),
     );
@@ -169,6 +181,12 @@ export function createModelView(canvas: HTMLCanvasElement): ModelView {
     resize(width, height) {
       if (width === 0 || height === 0) return;
       renderer.setSize(width, height, false);
+      // Keeps in the picture what was in it: the reader's angle and zoom, scaled to the new shape.
+      if (isFramed) {
+        const scale = fitting(width / height) / fitting(camera.aspect);
+        camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target);
+        controls.update();
+      }
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       draw();

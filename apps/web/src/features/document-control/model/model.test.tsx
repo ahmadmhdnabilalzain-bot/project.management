@@ -137,6 +137,9 @@ describe('the page of a model', () => {
       expect(view.add).toHaveBeenCalledTimes(2);
     });
 
+    await userEvent.click(screen.getByRole('button', { name: 'From the side' }));
+    expect(view.look).toHaveBeenLastCalledWith('side');
+    expect(screen.getByLabelText(/arrow keys move it/)).toHaveAttribute('tabindex', '0');
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     expect(view.zoom).toHaveBeenLastCalledWith(1.25);
     await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }));

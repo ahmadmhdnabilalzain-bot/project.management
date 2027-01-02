@@ -133,7 +133,7 @@ The triangle budget is an estimate. It has **not** been measured on a tablet.
 
 | Action | Touch | Mouse | Slice |
 | --- | --- | --- | --- |
-| Turn, move, zoom | one finger, two fingers, pinch | drag, right drag, wheel | V1 |
+| Turn, move, zoom | one finger, two fingers, pinch | drag, right drag, wheel; Shift and arrows, arrows, buttons | V1 |
 | Show and hide storeys | list | list | V1 |
 | Pick an element, read class, name, tag, storey | tap | click | V1 |
 | Section: a cut at a height or along one of the three axes, moved by a slider | slider | slider | V2 |

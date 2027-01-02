@@ -9,7 +9,7 @@ import type { Viewpoint } from './model-view';
 import { useModelPart, type RevisionOfDrawing } from './use-model';
 import { useModelView } from './use-model-view';
 
-const VIEWPOINTS: readonly Viewpoint[] = ['corner', 'top', 'front'];
+const VIEWPOINTS: readonly Viewpoint[] = ['corner', 'top', 'front', 'side'];
 /** A press that moves further than this is turning the model, not picking from it. */
 const PICK_SLACK_PX = 6;
 /** What one press of a zoom button is worth. */
@@ -79,6 +79,9 @@ export function ModelViewer({
           key={attempt}
           ref={canvas}
           aria-label={t('model.canvas')}
+          // Focusable for the arrow keys.
+          role="application"
+          tabIndex={0}
           // The page does not scroll under a finger that turns the model.
           className="block h-[60vh] w-full touch-none rounded-card border border-border bg-surface"
           onPointerDown={(event) => {

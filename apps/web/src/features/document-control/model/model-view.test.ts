@@ -2,7 +2,10 @@ import type * as Three from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModelView } from './model-view';
 
-const made = vi.hoisted(() => ({ cameras: [] as { position: { length(): number } }[] }));
+interface Eye {
+  position: { x: number; y: number; z: number; length(): number };
+}
+const made = vi.hoisted(() => ({ cameras: [] as Eye[] }));
 // jsdom has no graphics card: the renderer is replaced, and the camera it is given is kept.
 vi.mock('three', async (actual) => ({
   ...(await actual<typeof Three>()),
@@ -11,7 +14,7 @@ vi.mock('three', async (actual) => ({
     setSize = vi.fn();
     dispose = vi.fn();
     forceContextLoss = vi.fn();
-    render = (_: unknown, camera: { position: { length(): number } }) => {
+    render = (_: unknown, camera: Eye) => {
       made.cameras.push(camera);
     };
   },
@@ -75,6 +78,37 @@ describe('the drawing of a model', () => {
     await view.add(0, bytes(50));
 
     expect(distance()).toBeGreaterThan(50);
+    view.dispose();
+  });
+
+  it('steps back when the picture gets narrow, and returns when it is wide again', async () => {
+    const view = createModelView(document.createElement('canvas'));
+    view.resize(800, 400);
+    await view.add(0, bytes(50));
+    view.zoom(2);
+    const wide = distance();
+
+    view.resize(200, 400);
+    expect(distance()).toBeGreaterThan(wide * 1.5);
+    view.resize(800, 400);
+
+    expect(distance()).toBeCloseTo(wide);
+    view.dispose();
+  });
+
+  it('is turned with Shift and the arrow keys, and then stays where it was put', async () => {
+    const canvas = document.createElement('canvas');
+    Object.defineProperty(canvas, 'clientHeight', { value: 400 });
+    const view = createModelView(canvas);
+    await view.add(0, bytes(1));
+    const before = made.cameras.at(-1)?.position.x;
+
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft', shiftKey: true }));
+    const turned = made.cameras.at(-1)?.position.x;
+    await view.add(1, bytes(200));
+
+    expect(turned).not.toBeCloseTo(before ?? 0);
+    expect(made.cameras.at(-1)?.position.x).toBeCloseTo(turned ?? 0);
     view.dispose();
   });
 
