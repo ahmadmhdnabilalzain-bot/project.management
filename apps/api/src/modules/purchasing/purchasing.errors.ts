@@ -39,9 +39,19 @@ const PROBLEMS = {
     codes.purchaseMaterialNotApproved,
     'A line has no approved material. Name an approved submittal, or have the approver waive it.',
   ),
+  receiptNotArrived: rule(
+    codes.purchaseReceiptNotAllowed,
+    'That delivery line has not arrived, or the goods were refused.',
+  ),
+  receiptUnit: rule(
+    codes.purchaseReceiptNotAllowed,
+    'The delivery line and the order line are in different units.',
+  ),
+  receiptTwice: rule(codes.purchaseReceiptNotAllowed, 'That delivery line is already counted.'),
+  received: rule(codes.purchaseStateInvalid, 'Goods were received against this order.'),
   reference: rule(
     PROBLEM_CODES.referenceInvalid,
-    'A supplier, requisition line or material submittal is not yours.',
+    'A supplier, requisition line, material submittal or delivery line is not yours.',
   ),
 };
 
@@ -68,6 +78,8 @@ const CONSTRAINT_REASONS: Readonly<Record<string, PurchasingRefusal>> = {
   purchase_requisition_second_person: 'secondPerson',
   purchase_order_second_person: 'secondPerson',
   purchase_supplier_second_person: 'secondPerson',
+  purchase_receipt_link_once_uq: 'receiptTwice',
+  purchase_order_received: 'received',
 };
 
 export async function refusedAsPurchasingError<T>(write: () => Promise<T>): Promise<T> {

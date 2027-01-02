@@ -229,4 +229,5 @@ export {
   purchaseRequisitions,
   purchaseSuppliers,
 } from '../../../modules/purchasing/purchasing.schema.js';
+export { purchaseReceiptLinks } from '../../../modules/purchasing/receipt.schema.js';
 export * from './deliveries.js';

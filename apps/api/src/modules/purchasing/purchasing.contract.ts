@@ -1,13 +1,16 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
-import {
-  LINE_MATERIALS,
-  ORDER_MATERIALS,
-  ORDER_STATUSES,
-  REQUISITION_STATUSES,
-  SUPPLIER_STATUSES,
-} from './vocabulary.js';
 import { note, printable, quantity, unitPriceMinor } from './purchasing.fields.js';
+
+import {
+  supplierSchema,
+  requisitionSummarySchema,
+  requisitionDetailSchema,
+  orderSummarySchema,
+  orderDetailSchema,
+} from './purchasing.views.js';
+
+export * from './purchasing.views.js';
 
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
@@ -86,89 +89,14 @@ export const waiverSchema = z.strictObject({
   reason: note,
 });
 export type WaiverInput = z.infer<typeof waiverSchema>;
+export const linkReceiptSchema = z.strictObject({
+  lineNo: z.number().int().min(1).max(MAX_LINES),
+  deliveryLineId: z.uuid(),
+});
+export type LinkReceipt = z.infer<typeof linkReceiptSchema>;
+export const unlinkReceiptSchema = z.strictObject({ deliveryLineId: z.uuid() });
+export type UnlinkReceipt = z.infer<typeof unlinkReceiptSchema>;
 export const noBodySchema = z.strictObject({}).optional();
-
-const approval = {
-  createdBy: z.uuid(),
-  preparedBy: z.uuid(),
-  submittedBy: z.uuid().nullable(),
-  approvedBy: z.uuid().nullable(),
-  approvedAt: z.iso.datetime().nullable(),
-  decisionNote: z.string().nullable(),
-  /** Send it back in `If-Match` (also in the `ETag` header). */
-  rowVersion: z.number().int(),
-};
-
-export const supplierSchema = z.strictObject({
-  id: z.uuid(),
-  name: z.string(),
-  tradeLicenceNumber: z.string().nullable(),
-  licenceExpiresOn: z.iso.date().nullable(),
-  taxNumber: z.string().nullable(),
-  status: z.enum(SUPPLIER_STATUSES),
-  rowVersion: z.number().int(),
-});
-export type Supplier = z.infer<typeof supplierSchema>;
-
-export const requisitionSummarySchema = z.strictObject({
-  id: z.uuid(),
-  ref: z.string(),
-  neededBy: z.iso.date(),
-  purpose: z.string(),
-  status: z.enum(REQUISITION_STATUSES),
-  ...approval,
-});
-export type RequisitionSummary = z.infer<typeof requisitionSummarySchema>;
-export const requisitionDetailSchema = requisitionSummarySchema.extend({
-  lines: z.array(
-    z.strictObject({
-      id: z.uuid(),
-      lineNo: z.number().int(),
-      description: z.string(),
-      unit: z.string(),
-      quantity: z.string(),
-      /** What live orders of the company already take. */
-      ordered: z.string(),
-    }),
-  ),
-});
-export type RequisitionDetail = z.infer<typeof requisitionDetailSchema>;
-
-export const orderSummarySchema = z.strictObject({
-  id: z.uuid(),
-  ref: z.string(),
-  supplierId: z.uuid(),
-  currency: z.string(),
-  paymentTerms: z.string(),
-  deliveryDate: z.iso.date(),
-  deliveryPlace: z.string(),
-  supplierCondition: z.string().nullable(),
-  status: z.enum(ORDER_STATUSES),
-  issuedAt: z.iso.datetime().nullable(),
-  ...approval,
-  /** `held`: a line has no approved material and no waiver, so the order is not issued (PU-9). */
-  materialApproval: z.enum(ORDER_MATERIALS),
-});
-export type OrderSummary = z.infer<typeof orderSummarySchema>;
-export const orderDetailSchema = orderSummarySchema.extend({
-  /** In fils. Absent for a caller who does not see prices (PU-5), as are the line prices. */
-  totalMinor: z.number().int().optional(),
-  lines: z.array(
-    z.strictObject({
-      lineNo: z.number().int(),
-      requisitionLineId: z.uuid(),
-      description: z.string(),
-      unit: z.string(),
-      quantity: z.string(),
-      unitPriceMinor: z.number().int().optional(),
-      amountMinor: z.number().int().optional(),
-      submittalId: z.uuid().nullable(),
-      material: z.enum(LINE_MATERIALS),
-      waiver: z.strictObject({ by: z.uuid(), at: z.iso.datetime(), reason: z.string() }).nullable(),
-    }),
-  ),
-});
-export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
 const page = <T extends z.ZodType>(item: T) =>
   z.strictObject({
@@ -290,6 +218,20 @@ export const orderRoutes = {
     'waive-material-approval',
     'PurchaseOrder',
     'As approver, waive the material hold of one line, with a reason',
+    orderDetailSchema,
+  ),
+  linkReceipt: commandRoute(
+    ORDERS_PATH,
+    'link-receipt',
+    'PurchaseOrder',
+    'Count a delivery line as received against a line of an issued order',
+    orderDetailSchema,
+  ),
+  unlinkReceipt: commandRoute(
+    ORDERS_PATH,
+    'unlink-receipt',
+    'PurchaseOrder',
+    'Take a receipt made by mistake away again',
     orderDetailSchema,
   ),
 };

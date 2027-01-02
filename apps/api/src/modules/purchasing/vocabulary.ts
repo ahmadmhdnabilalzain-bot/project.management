@@ -16,5 +16,8 @@ export type LineMaterial = (typeof LINE_MATERIALS)[number];
 export const ORDER_MATERIALS = ['cleared', 'held'] as const;
 export type OrderMaterial = (typeof ORDER_MATERIALS)[number];
 
+export const RECEIPT_PROGRESS = ['none', 'part', 'full'] as const;
+export type ReceiptProgress = (typeof RECEIPT_PROGRESS)[number];
+
 /** One currency per order. Only dirhams in this release (PU-6). */
 export const DEFAULT_CURRENCY = 'AED';

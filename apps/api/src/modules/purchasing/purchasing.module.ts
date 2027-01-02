@@ -9,6 +9,13 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ApprovalFlow } from './approval-flow.js';
 import { MaterialHold } from './material-hold.js';
+import {
+  DeliveredLines,
+  DeliveredLinesModule,
+} from '../../platform/delivery-lines/delivery-lines.js';
+import { ReceiptController } from './receipt.controller.js';
+import { ReceiptRepository } from './receipt.repository.js';
+import { Receipts } from './receipts.js';
 import { OrderController } from './order.controller.js';
 import { OrderRepository } from './order.repository.js';
 import { OrderService } from './order.service.js';
@@ -24,11 +31,11 @@ const clock: Clock = systemClock;
 
 /**
  * Requisitions, suppliers and purchase orders, private to the buying company (design
- * `docs/design/purchasing.md`, slices P-PURCH1 and P-PURCH2). Registered in `modules/registry.ts`.
+ * `docs/design/purchasing.md`, slices P-PURCH1, 2 and 4). Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MaterialSubmittalsModule],
-  controllers: [RequisitionController, OrderController, SupplierController],
+  imports: [DeliveredLinesModule, IdempotencyModule, MaterialSubmittalsModule],
+  controllers: [RequisitionController, OrderController, SupplierController, ReceiptController],
   providers: [
     PurchasingGateway,
     {
@@ -41,12 +48,22 @@ const clock: Clock = systemClock;
       },
     },
     {
+      provide: Receipts,
+      inject: [DeliveredLines, AuditWriter],
+      useFactory: (delivered: DeliveredLines, audit: AuditWriter): Receipts => {
+        const orders = new OrderRepository();
+        const flow = new ApprovalFlow('purchase_order', orders, audit, clock);
+        return new Receipts(new ReceiptRepository(), orders, delivered, flow, clock);
+      },
+    },
+    {
       provide: OrderService,
-      inject: [NumberingService, AuditWriter, MaterialSubmittals],
+      inject: [NumberingService, AuditWriter, MaterialSubmittals, Receipts],
       useFactory: (
         numbering: NumberingService,
         audit: AuditWriter,
         materials: MaterialSubmittals,
+        receipts: Receipts,
       ): OrderService => {
         const repository = new OrderRepository();
         const flow = new ApprovalFlow('purchase_order', repository, audit, clock);
@@ -57,6 +74,7 @@ const clock: Clock = systemClock;
           numbering,
           clock,
           new MaterialHold(materials, repository, flow, clock),
+          receipts,
         );
       },
     },

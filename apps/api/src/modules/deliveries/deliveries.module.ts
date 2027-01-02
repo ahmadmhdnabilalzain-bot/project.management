@@ -11,6 +11,11 @@ import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.j
 import { NumberingService } from '../../platform/numbering/index.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import {
+  DeliveredLines,
+  DeliveredLinesModule,
+} from '../../platform/delivery-lines/delivery-lines.js';
+import { deliveredLineSource } from './delivered-lines.source.js';
 import { deliveryAttachments } from './delivery.attachments.js';
 import { DeliveryController } from './delivery.controller.js';
 import { DeliveryRepository } from './delivery.repository.js';
@@ -18,7 +23,13 @@ import { DeliveryService } from './delivery.service.js';
 
 /** The delivery log (`docs/design/deliveries-and-site-stock.md`). Registered in `registry.ts`. */
 @Module({
-  imports: [ApprovedMaterialsModule, AttachmentsModule, IdempotencyModule, MoneyGuardModule],
+  imports: [
+    ApprovedMaterialsModule,
+    AttachmentsModule,
+    DeliveredLinesModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+  ],
   controllers: [DeliveryController],
   providers: [
     { provide: DeliveryRepository, useFactory: () => new DeliveryRepository() },
@@ -54,9 +65,11 @@ export class DeliveriesModule implements OnModuleInit {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(Database) private readonly database: Database,
     @Inject(DeliveryRepository) private readonly repository: DeliveryRepository,
+    @Inject(DeliveredLines) private readonly delivered: DeliveredLines,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(deliveryAttachments(this.database, this.repository));
+    this.delivered.provide(deliveredLineSource);
   }
 }

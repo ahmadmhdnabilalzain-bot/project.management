@@ -49,7 +49,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   forecast
   fx
   green
-  grn
   heat_log
   hse_observation
   hsekpi

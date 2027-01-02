@@ -15,6 +15,7 @@ import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { SupplierRepository } from './supplier.repository.js';
 import type { SupplierStatus } from './vocabulary.js';
 import type { MaterialHold } from './material-hold.js';
+import type { Receipts } from './receipts.js';
 
 export type OrderFlow = ApprovalFlow<OrderRow, Partial<typeof purchaseOrders.$inferInsert>>;
 
@@ -41,6 +42,7 @@ export class OrderService {
     private readonly numbering: NumberingService,
     private readonly clock: Clock,
     private readonly hold: MaterialHold,
+    private readonly receipts: Receipts,
   ) {}
 
   async list(
@@ -186,6 +188,7 @@ export class OrderService {
     return toOrderDetail(row, lines, {
       priced: seesPrices(buyer),
       approvals: await this.hold.approvals(tx, buyer, lines),
+      receipts: await this.receipts.of(tx, buyer, row.id),
     });
   }
 }

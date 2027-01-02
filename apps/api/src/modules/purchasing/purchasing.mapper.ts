@@ -9,11 +9,14 @@ import type {
 import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { RequisitionRepository, RequisitionRow } from './requisition.repository.js';
 import { lineMaterial, orderMaterial } from './purchasing.rules.js';
+import { arrived, quantityText, receiptProgress } from './receipt.rules.js';
+import type { Receipts } from './receipts.js';
 import type { SupplierRow } from './supplier.repository.js';
 
 type RequisitionLines = Awaited<ReturnType<RequisitionRepository['lines']>>;
 /** The buying company's material submittals: id to approved or not. */
 export type Approvals = ReadonlyMap<string, boolean>;
+type OrderReceipts = Awaited<ReturnType<Receipts['of']>>;
 type OrderLines = Awaited<ReturnType<OrderRepository['lines']>>;
 
 const instant = (value: Date | null): string | null => value?.toISOString() ?? null;
@@ -89,19 +92,46 @@ const waiverOf = ({ waivedBy, waivedAt, waiverReason }: OrderLines[number]) =>
 export const toOrderDetail = (
   row: OrderRow,
   lines: OrderLines,
-  { priced, approvals }: { readonly priced: boolean; readonly approvals: Approvals },
-): OrderDetail => ({
-  ...toOrder(row, lines, approvals),
-  ...(priced ? { totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0) } : {}),
-  lines: lines.map((line) => ({
-    lineNo: line.lineNo,
-    requisitionLineId: line.requisitionLineId,
-    description: line.description,
-    unit: line.unit,
-    quantity: line.quantity,
-    submittalId: line.submittalId,
-    material: lineMaterial(line, approvals),
-    waiver: waiverOf(line),
-    ...(priced ? { unitPriceMinor: line.unitPriceMinor, amountMinor: line.amountMinor } : {}),
-  })),
-});
+  {
+    priced,
+    approvals,
+    receipts,
+  }: {
+    readonly priced: boolean;
+    readonly approvals: Approvals;
+    readonly receipts: OrderReceipts;
+  },
+): OrderDetail => {
+  const counted = lines.map((line) => ({
+    ...line,
+    ...arrived(
+      receipts.flatMap(({ lineNo, delivered }) =>
+        lineNo === line.lineNo && delivered !== undefined ? [delivered] : [],
+      ),
+    ),
+  }));
+  return {
+    ...toOrder(row, lines, approvals),
+    ...(priced ? { totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0) } : {}),
+    receipt: receiptProgress(counted),
+    receipts: receipts.map(({ lineNo, deliveryLineId, delivered }) => ({
+      lineNo,
+      deliveryLineId,
+      deliveryRef: delivered?.deliveryRef ?? null,
+      quantity: delivered?.receivedQty?.toFixed(3) ?? null,
+    })),
+    lines: counted.map((line) => ({
+      lineNo: line.lineNo,
+      requisitionLineId: line.requisitionLineId,
+      description: line.description,
+      unit: line.unit,
+      quantity: line.quantity,
+      submittalId: line.submittalId,
+      material: lineMaterial(line, approvals),
+      waiver: waiverOf(line),
+      receivedQuantity: quantityText(line.received),
+      acceptedQuantity: quantityText(line.accepted),
+      ...(priced ? { unitPriceMinor: line.unitPriceMinor, amountMinor: line.amountMinor } : {}),
+    })),
+  };
+};
