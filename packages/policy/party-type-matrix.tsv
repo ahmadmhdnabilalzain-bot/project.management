@@ -181,6 +181,9 @@ ptw:suspend	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 ptw:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.
 report:export	x	x	x	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 report:view	x	x	x	x	x	x	x	x	x	-	-	-	-	x	x	x	.	.	.	.	x	.
+requirement:issue	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+requirement:manage	.	.	.	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+requirement:view	x	x	-	x	x	x	x	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 responsibility:edit	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 responsibility:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	-	-	-	-	-	-
 rfi:close	.	.	.	x	x	-	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
