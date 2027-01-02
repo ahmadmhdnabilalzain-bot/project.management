@@ -146,7 +146,9 @@ export class ActionsService {
     const today = await this.today(tx, projectId);
     const own = await selfCheckOf(tx, this.deps.actions, principal, action);
     if (command === 'accept' && own.leftToAColleague) {
-      throw new ActionStateError('A colleague accepts what you reported done.');
+      throw new ActionStateError(
+        'Somebody reports it done and a colleague accepts it: not one person.',
+      );
     }
     if (!this.commandsOf(principal, projectId, action, { today, ...own }).includes(command)) {
       throw new ActionStateError(`The action is ${action.status.replace('_', ' ')}.`);
