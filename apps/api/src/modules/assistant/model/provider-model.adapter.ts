@@ -83,6 +83,15 @@ function wrapped(error: unknown, signal: AbortSignal): ModelUnavailableError {
   return new ModelUnavailableError('provider_error', undefined, detail);
 }
 
+/** The library sends a call again by itself, and says so on the request. */
+const counting =
+  (fetch: NonNullable<ClientOptions['fetch']>, onRetry: () => void) =>
+  (...[url, init]: Parameters<typeof fetch>): ReturnType<typeof fetch> => {
+    const retry = new Headers(init?.headers).get('x-stainless-retry-count');
+    if (retry !== null && retry !== '0') onRetry();
+    return fetch(url, init);
+  };
+
 export function providerModel(
   { apiKey, modelId, pricing }: ProviderSettings,
   transport: Pick<ClientOptions, 'fetch' | 'maxRetries'> = { maxRetries: 1 },
@@ -99,9 +108,13 @@ export function providerModel(
   return {
     modelId,
     pricing,
-    complete: async ({ system, messages, tools, toolChoice, maxOutputTokens, signal }) => {
+    complete: async (request) => {
+      const { system, messages, tools, toolChoice, maxOutputTokens, signal, onRetry } = request;
+      const sender = onRetry
+        ? client.withOptions({ fetch: counting(transport.fetch ?? globalThis.fetch, onRetry) })
+        : client;
       try {
-        const reply = await client.messages.create(
+        const reply = await sender.messages.create(
           {
             model: modelId,
             max_tokens: maxOutputTokens,

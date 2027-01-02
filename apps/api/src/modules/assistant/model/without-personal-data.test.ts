@@ -69,6 +69,66 @@ describe('withoutPersonalData', () => {
     expect(sent[0]?.personNames).toEqual([]);
   });
 
+  it.each([
+    ['a number joined to a Latin letter', 'Tel0501234567', '0501234567'],
+    ['a number joined to an Arabic letter', 'على٠٥٠١٢٣٤٥٦٧', '٠٥٠١٢٣٤٥٦٧'],
+    ['a number in Persian digits', 'call ۰۵۰۱۲۳۴۵۶۷', '۰۵۰۱۲۳۴۵۶۷'],
+    ['a number with underscores', 'call 050_123_4567', '4567'],
+    ['double spaces around dashes', 'call 050  -  123  -  4567', '4567'],
+    ['a mobile without its leading zero', 'call 50 123 4567', '123 4567'],
+    ['a passport number said in words', 'passport number is N1234567', 'N1234567'],
+    ['a passport number written apart', 'Passport No: N 1234567', '1234567'],
+    ['an amount after its currency', 'paid AED 4,500,000 today', '4,500,000'],
+    ['an amount in millions', 'about 2.4 million dirhams', '2.4'],
+    ['an amount in Arabic', 'المبلغ ٤٥٠٠٠٠ درهم', '٤٥٠٠٠٠'],
+    ['an amount in Arabic words of size', 'بقيمة ٤٫٥ مليون درهم', '٤٫٥'],
+    ['an amount in Persian digits', 'AED ۱۲۰۰۰', '۱۲۰۰۰'],
+    ['a dollar amount', 'costs $12,000.', '12,000'],
+    ['an amount with the currency joined', 'USD4.5m claimed', '4.5'],
+    ['a size without its currency', 'worth 4.5 million', '4.5'],
+    ['two names written together', 'ask SaraHaddad', 'Haddad'],
+    ['a name joined to its article', 'ask AlHaddad', 'Haddad'],
+    ['an Arabic name with the article', 'سلمها الخليل', 'خليل'],
+    ['an Arabic name after to-the', 'أرسل للخليل', 'خليل'],
+    ['an Arabic name after and-for', 'ولخليل', 'خليل'],
+  ])('takes %s out', async (_label, text, secretPart) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    expect(sentText(sent)).not.toContain(secretPart);
+  });
+
+  it('takes amounts out of the text of records and puts them back into the answer', async () => {
+    const content = JSON.stringify({ title: 'Variation of AED 75,000', total: 2 });
+    const { sent, port } = spy((got) => ({ text: JSON.stringify(got.messages) }));
+
+    const reply = await port.complete(
+      request('x', { messages: [{ role: 'tool', results: [{ callId: 'c1', content }] }] }),
+    );
+
+    expect(sentText(sent)).not.toContain('75,000');
+    expect(reply.text).toContain('AED 75,000');
+  });
+
+  it('answers at once with the names of five thousand people', async () => {
+    const names = Array.from({ length: 5_000 }, (_, at) => {
+      const tag = at.toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)] ?? 'q');
+      return `Given${tag} Middle${tag} Family${tag}`;
+    });
+    const { sent, port } = spy();
+    const text = `${'the slab pour was moved to another day. '.repeat(500)} ask ${names[4_999] ?? ''}`;
+    const started = performance.now();
+
+    for (let call = 0; call < 8; call += 1) {
+      await port.complete(request(text, { personNames: names }));
+    }
+
+    // The single pattern took seconds for one call; a slow machine has room to spare here.
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(sentText(sent)).not.toContain('Family');
+  });
+
   it('takes it out of record text, earlier answers and earlier tool arguments', async () => {
     const { sent, port } = spy();
 

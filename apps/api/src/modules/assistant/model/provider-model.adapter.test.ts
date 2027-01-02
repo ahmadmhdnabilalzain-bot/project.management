@@ -155,6 +155,44 @@ describe('providerModel', () => {
     expect(said).not.toMatch(/private question|test-key/);
   });
 
+  it('logs nothing of the conversation, whatever the machine asks the library to log', async () => {
+    vi.stubEnv('ANTHROPIC_LOG', 'debug');
+    const written = (['debug', 'info', 'warn', 'error', 'log'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined),
+    );
+    const { model } = wire(200, message([text('ok')], 'end_turn'));
+
+    await model.complete(REQUEST);
+
+    expect(written.flatMap((spy) => spy.mock.calls)).toEqual([]);
+    for (const spy of written) spy.mockRestore();
+  });
+
+  it('tells the turn when it sends a call a second time', async () => {
+    let attempts = 0;
+    const fetch = (): Promise<Response> => {
+      attempts += 1;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            attempts === 1
+              ? { type: 'error', error: { type: 'overloaded_error', message: 'busy' } }
+              : message([text('ok')], 'end_turn'),
+          ),
+          {
+            status: attempts === 1 ? 529 : 200,
+            headers: { 'content-type': 'application/json', 'retry-after-ms': '1' },
+          },
+        ),
+      );
+    };
+    const onRetry = vi.fn();
+
+    await providerModel(SETTINGS, { fetch, maxRetries: 1 }).complete({ ...REQUEST, onRetry });
+
+    expect([attempts, onRetry.mock.calls.length]).toEqual([2, 1]);
+  });
+
   it('says timeout when the turn gives up on it', async () => {
     const { model } = wire(200, message([text('late')], 'end_turn'));
 

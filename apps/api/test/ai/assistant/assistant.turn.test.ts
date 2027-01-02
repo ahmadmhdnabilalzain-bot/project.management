@@ -80,6 +80,54 @@ describe('one turn', () => {
     expect(budget.settle).not.toHaveBeenCalled();
   });
 
+  it('books a call that was sent twice as two', async () => {
+    const { dependencies } = deps(
+      scripted((request) => {
+        request.onRetry?.();
+        return Promise.resolve(reply());
+      }),
+    );
+
+    const result = await runTurn(dependencies, TURN, 'q');
+
+    expect(result.costMicroUsd).toBe(220);
+    expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 10 });
+  });
+
+  it('books a call that was sent twice and never answered as two', async () => {
+    const fail = (retried: boolean) =>
+      runTurn(
+        deps(
+          scripted((request) => {
+            if (retried) request.onRetry?.();
+            return Promise.reject(new ModelUnavailableError('provider_error'));
+          }),
+        ).dependencies,
+        TURN,
+        'q',
+      );
+
+    const [once, twice] = [await fail(false), await fail(true)];
+
+    expect(twice.costMicroUsd).toBe(2 * once.costMicroUsd);
+  });
+
+  it('gives a reply with tool calls back to the adapter as it came', async () => {
+    const replay = [{ type: 'thinking', signature: 'sig' }];
+    const seen: ModelRequest[] = [];
+    const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use', replay }), reply()];
+    const { dependencies } = deps(
+      scripted((request) => {
+        seen.push(request);
+        return Promise.resolve(replies.shift() ?? reply());
+      }),
+    );
+
+    await runTurn(dependencies, TURN, 'q');
+
+    expect(seen[1]?.messages[1]).toMatchObject({ role: 'assistant', replay });
+  });
+
   it('settles the cost of every call', async () => {
     const replies = [reply({ toolCalls: [toolCall], stop: 'tool_use' }), reply()];
     const { dependencies, budget } = deps(

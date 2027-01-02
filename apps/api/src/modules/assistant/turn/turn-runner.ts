@@ -135,15 +135,22 @@ class Conversation {
       personNames: this.deps.personNames,
     };
     let reply: ModelReply | undefined;
+    // A call sent again is booked as often as it was sent.
+    let sendings = 1;
+    const onRetry = (): void => {
+      sendings += 1;
+    };
     try {
-      reply = await Promise.race([this.deps.model.complete(request), aborted]);
+      reply = await Promise.race([this.deps.model.complete({ ...request, onRetry }), aborted]);
     } finally {
       // Sent and never answered: the provider may bill it all the same.
-      if (!reply) this.spent.costMicroUsd += unreportedCostOf(this.deps.model, request);
+      if (!reply) {
+        this.spent.costMicroUsd += sendings * unreportedCostOf(this.deps.model, request);
+      }
     }
     this.spent.inputTokens += reply.usage.inputTokens;
     this.spent.outputTokens += reply.usage.outputTokens;
-    this.spent.costMicroUsd += costOf(this.deps.model.pricing, reply.usage);
+    this.spent.costMicroUsd += sendings * costOf(this.deps.model.pricing, reply.usage);
     return reply;
   }
 

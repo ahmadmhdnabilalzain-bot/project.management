@@ -39,6 +39,8 @@ export interface ModelRequest {
   readonly signal: AbortSignal;
   /** Names the installation holds. An adapter to an outside model takes them out of the text. */
   readonly personNames: readonly string[];
+  /** Told by an adapter that sends the call again: the provider may bill each sending. */
+  readonly onRetry?: () => void;
 }
 
 export interface ModelUsage {
