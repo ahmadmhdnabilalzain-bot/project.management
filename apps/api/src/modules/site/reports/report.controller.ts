@@ -6,6 +6,8 @@ import {
   addDsrEquipmentLineRequestSchema,
   addDsrEquipmentLineRoute,
   addDsrWorkLineRoute,
+  dsrComplianceQuerySchema,
+  dsrComplianceRoute,
   amendDsrRequestSchema,
   amendDsrRoute,
   ensureDsrRequestSchema,
@@ -34,6 +36,8 @@ import {
   updateDsrEquipmentLineRoute,
   removeDsrEquipmentLineRoute,
   type AddDsrEvidenceRequest,
+  type DsrComplianceQuery,
+  type DsrComplianceResponse,
   type AddDsrWorkLineRequest,
   type AddDsrEquipmentLineRequest,
   type AmendDsrRequest,
@@ -58,6 +62,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { dailyReportResource } from '../site.resource.js';
 import { principalOf } from '../site-request.js';
 import { ReportAmendmentService } from './report-amendment.service.js';
+import { ReportComplianceService } from './report-compliance.service.js';
 import { ReportSectionService } from './report-section.service.js';
 import { answer, id, sectionOf } from './report.http.js';
 import { ReportSubmitService } from './report-submit.service.js';
@@ -74,6 +79,7 @@ export class ReportController {
     @Inject(ReportSectionService) private readonly sections: ReportSectionService,
     @Inject(ReportSubmitService) private readonly sending: ReportSubmitService,
     @Inject(ReportAmendmentService) private readonly amendments: ReportAmendmentService,
+    @Inject(ReportComplianceService) private readonly compliance: ReportComplianceService,
   ) {}
 
   @Route(submitDsrRoute)
@@ -104,6 +110,16 @@ export class ReportController {
       reply.header('link', nextLink(path, { from, to, limit, cursor: nextCursor }));
     }
     return { items: toSummaries(rows), nextCursor };
+  }
+
+  @Route(dsrComplianceRoute)
+  @RequirePermission('dsr:view', dailyReportResource)
+  calendar(
+    @Req() request: FastifyRequest,
+    @Param('projectId', id) projectId: string,
+    @Query(new ZodValidationPipe(dsrComplianceQuerySchema)) period: DsrComplianceQuery,
+  ): Promise<DsrComplianceResponse> {
+    return this.compliance.of(principalOf(request), projectId, period);
   }
 
   @Route(getDsrRoute)
