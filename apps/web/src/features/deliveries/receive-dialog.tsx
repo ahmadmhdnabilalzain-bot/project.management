@@ -6,6 +6,7 @@ import {
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, TextField } from '../../components/ui';
+import { quantityOf } from '../../i18n/digits';
 import { CommandError } from './command-error';
 
 /** What arrived, line by line. Nothing is filled in: the person counts. */
@@ -32,11 +33,9 @@ export function ReceiveDialog({
   const parsed = receiveDeliveryRequestSchema.safeParse({
     lines: delivery.lines.map((line) => {
       const batchNo = batches[line.id]?.trim();
-      const quantity = quantities[line.id]?.trim() ?? '';
       return {
         lineId: line.id,
-        // An empty field is not a count of zero.
-        receivedQty: quantity === '' ? Number.NaN : Number(quantity),
+        receivedQty: quantityOf(quantities[line.id] ?? ''),
         ...(batchNo ? { batchNo } : {}),
       };
     }),

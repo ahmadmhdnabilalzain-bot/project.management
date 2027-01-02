@@ -5,6 +5,7 @@ import {
   type InspectionNode,
   type StockBalance,
 } from '@pm/contracts';
+import { quantityOf } from '../../i18n/digits';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
@@ -41,8 +42,7 @@ export function MovementDialog({
   const [text, setText] = useState('');
   const [isTried, setTried] = useState(false);
 
-  // An empty field is not a count of zero.
-  const amount = quantity.trim() === '' ? Number.NaN : Number(quantity);
+  const amount = quantityOf(quantity);
   const note = text.trim();
   const parsed: { movement?: Movement; wrong: ReadonlySet<string> } = (() => {
     const result =

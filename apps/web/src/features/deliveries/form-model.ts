@@ -1,4 +1,5 @@
 import { putDeliveryRequestSchema, type Delivery, type PutDeliveryRequest } from '@pm/contracts';
+import { quantityOf } from '../../i18n/digits';
 
 /** The choice that leaves a line's link as it is, also one this person may not see. */
 export const KEEP_MATERIAL = 'keep';
@@ -70,7 +71,7 @@ export function requestOf(
     lines: values.lines.map((line) => ({
       description: line.description,
       uom: line.uom,
-      expectedQty: Number(line.expectedQty),
+      expectedQty: quantityOf(line.expectedQty),
       // A kept line is keyed by the id of the line it came from.
       ...(line.material === KEEP_MATERIAL
         ? { keepMaterialOf: line.key }

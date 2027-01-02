@@ -63,7 +63,7 @@ describe('the site stock page', () => {
     expect(dialog.getAllByText('Fill this in correctly')).toHaveLength(2);
     expect(sent(call, 'issueSiteStock')).toHaveLength(0);
 
-    await user.type(dialog.getByLabelText('Quantity (kg)'), '12.5');
+    await user.type(dialog.getByLabelText('Quantity (kg)'), '١٢٫٥');
     await user.selectOptions(dialog.getByLabelText('Work package'), PACKAGE_ID);
     await user.click(dialog.getByRole('button', { name: 'Record issue' }));
     await waitFor(() => {

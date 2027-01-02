@@ -14,6 +14,7 @@ recording company, holder and approved material.
 | ---------------------------- | -------------------------------------------------------- |
 | `delivery.access.ts`         | Who reads which deliveries, and who writes               |
 | `delivery.service.ts`        | The rules of recording, receiving and cancelling         |
+| `delivery.input.ts`          | What may be named on a delivery, and the check of it     |
 | `delivery.views.ts`          | The shapes a screen reads and the rows a request becomes |
 | `delivery.repository.ts`     | Storage, narrowed by the reader's scope                  |
 | `delivery.controller.ts`     | The routes, idempotency and versions                     |

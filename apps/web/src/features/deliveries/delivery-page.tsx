@@ -14,6 +14,7 @@ import { DisposeDialog } from './dispose-dialog';
 import { FilesCard } from './files-card';
 import { type LineAction, LineInspectionRow } from './line-inspection';
 import { LinkInspectionDialog } from './link-inspection-dialog';
+import { isRefused, NoAccess } from './no-access';
 import { STANDING_TONE, standingOf, useNames } from './names';
 import { type Command, useDelivery, useDeliveryChoices, useDeliveryCommand } from './queries';
 import { ReceiveDialog } from './receive-dialog';
@@ -26,6 +27,7 @@ export function DeliveryPage() {
   const delivery = useDelivery(user, projectId, deliveryId);
   useDocumentTitle(delivery.data?.ref ?? t('title'));
 
+  if (isRefused(delivery.error)) return <NoAccess />;
   if (delivery.error && !delivery.data) {
     return (
       <ErrorState
@@ -138,9 +140,9 @@ function Record({
             {facts.map(
               ([label, value]) =>
                 value && (
-                  <div key={label}>
+                  <div key={label} className="min-w-0">
                     <dt className="text-sm text-text-muted">{label}</dt>
-                    <dd className="break-words">
+                    <dd className="wrap-anywhere">
                       <bdi>{value}</bdi>
                     </dd>
                   </div>
