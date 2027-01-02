@@ -18,6 +18,7 @@ import type { RecordGrantService } from '../../platform/grants/record-grant.serv
 import type { BoqAccess, BoqCaller } from './boq.access.js';
 import { type BoqAudit, noteBill } from './boq.audit.js';
 import {
+  boqAmountTooLarge,
   boqContractInvalid,
   boqFull,
   boqItemNotFound,
@@ -25,6 +26,7 @@ import {
   boqKindMismatch,
   boqNotFound,
 } from './boq.errors.js';
+import { amountFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import { actionsOf, itemView, summaryOf } from './boq.views.js';
 import {
@@ -169,11 +171,17 @@ export class BoqService {
     const { revision } = await this.read(tx, caller, billId, 'boq:edit', { lock: true });
     const stored = await this.stored(tx, revision.id, itemId, expectedRowVersion);
     await this.checkItem(tx, revision.id, input, itemId);
-    await tx.update(boqItem).set(input).where(eq(boqItem.id, itemId));
     // A rate is not a sum: the price of the old kind says nothing about the new one.
     if (stored.kind !== input.kind) {
       await tx.delete(boqItemPrice).where(eq(boqItemPrice.itemId, itemId));
+    } else {
+      const [price] = await tx
+        .select({ rateMinor: boqItemPrice.rateMinor })
+        .from(boqItemPrice)
+        .where(eq(boqItemPrice.itemId, itemId));
+      if (!amountFits(input.quantity, price?.rateMinor ?? null)) throw boqAmountTooLarge();
     }
+    await tx.update(boqItem).set(input).where(eq(boqItem.id, itemId));
     await noteBill(this.deps.audit, tx, caller, 'boq.item_changed', billId, { itemId });
     return this.item(tx, revision.id, itemId);
   }

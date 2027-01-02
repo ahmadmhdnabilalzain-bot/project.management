@@ -29,6 +29,7 @@ export interface Sent {
 export type BoqSeat =
   | 'commercial'
   | 'surveyor'
+  | 'manager'
   | 'foreman'
   | 'rival'
   | 'finance'
@@ -155,6 +156,7 @@ async function seatEveryParty(run: Run): Promise<Record<BoqSeat, Person>> {
     commercial,
     finance,
     surveyor: await colleague(commercial, 'quantity_surveyor'),
+    manager: await colleague(commercial, 'project_manager'),
     foreman: await colleague(commercial, 'foreman'),
     representative: await colleague(finance, 'developer_representative'),
     rival: await company('enabling_contractor', 'commercial_manager', 'Rival'),

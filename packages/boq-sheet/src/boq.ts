@@ -39,6 +39,8 @@ export type BoqResult<T> =
 export type BoqItemKind = 'measured' | 'provisional' | 'lump_sum';
 
 export interface BoqSection {
+  /** The row of the file that names it. */
+  readonly row: number;
   /** Its place in the list, which items and sub-sections refer to. */
   readonly key: number;
   readonly parent: number | null;
@@ -119,13 +121,13 @@ class Sections {
   private open: { key: number; level: number }[] = [];
   private codedLevel = 0;
 
-  add(code: string, title: string): void {
+  add(row: number, code: string, title: string): void {
     if (code !== '') this.codedLevel = code.split('.').filter(Boolean).length;
     const wanted = code === '' ? this.codedLevel + 1 : this.codedLevel;
     const level = Math.min(wanted, MAX_SECTION_DEPTH);
     this.open = this.open.filter((section) => section.level < level);
     const key = this.found.length;
-    this.found.push({ key, parent: this.open.at(-1)?.key ?? null, code, title });
+    this.found.push({ row, key, parent: this.open.at(-1)?.key ?? null, code, title });
     this.open.push({ key, level });
   }
 
@@ -191,7 +193,7 @@ export function parseBoqQuantities(
       const title = line.descriptionEn || line.descriptionAr;
       if (title.length > MAX_DESCRIPTION) {
         faults.push({ row: line.row, column: 'description', code: 'TOO_LONG' });
-      } else if (title !== '') sections.add(line.itemNo.slice(0, MAX_ITEM_NO), title);
+      } else if (title !== '') sections.add(line.row, line.itemNo.slice(0, MAX_ITEM_NO), title);
       continue;
     }
     const problem = itemProblem(line, seen);

@@ -36,7 +36,7 @@ describe('openZip', () => {
   });
 
   it('counts the parts of one file together', () => {
-    const half = new Uint8Array(9 * 1024 * 1024);
+    const half = new Uint8Array(5 * 1024 * 1024);
     const part = openZip(zipSync({ a: half, b: half }));
     part('a');
 

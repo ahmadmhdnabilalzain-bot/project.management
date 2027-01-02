@@ -17,12 +17,13 @@ import type { Clock } from '../../platform/events/clock.js';
 import type { BoqCaller } from './boq.access.js';
 import { type BoqAudit, noteBill } from './boq.audit.js';
 import {
+  boqAmountTooLarge,
   boqImportRefused,
   boqItemNotFound,
   boqKindMismatch,
   redactedPriceError,
 } from './boq.errors.js';
-import { kindFaults, rateFits } from './boq.import.js';
+import { amountFaults, amountFits, kindFaults, rateFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
 import type { BoqService } from './boq.service.js';
 import { boqItemPrice } from './persistence/schema.js';
@@ -98,7 +99,9 @@ export class BoqPriceService {
     if (stored?.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion ?? 0, stored?.rowVersion ?? 0);
     }
-    const written = await this.write(tx, caller, bill, [{ itemId, ...amountsOf(input) }]);
+    const amounts = amountsOf(input);
+    if (!amountFits(item.quantity, amounts.rateMinor)) throw boqAmountTooLarge();
+    const written = await this.write(tx, caller, bill, [{ itemId, ...amounts }]);
     const price = written[0];
     if (price === undefined) throw new Error(`Price of item ${itemId} cannot be read back.`);
     await noteBill(this.deps.audit, tx, caller, 'boq.price_set', billId, { itemId });
@@ -124,6 +127,13 @@ export class BoqPriceService {
     });
     const wrong = matched.filter(({ rate, item }) => !rateFits(rate, item.kind as 'measured'));
     if (wrong.length > 0) throw boqImportRefused(kindFaults(wrong.map(({ rate }) => rate)));
+    const past = matched.filter(
+      ({ rate, item }) => 'rateMinor' in rate && !amountFits(item.quantity, rate.rateMinor),
+    );
+    if (past.length > 0) {
+      const rows = past.map(({ rate }) => rate.row);
+      throw boqImportRefused(amountFaults(rows, 'rate'));
+    }
     await this.write(
       tx,
       caller,

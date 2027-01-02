@@ -104,23 +104,50 @@ interface XmlEvents {
   readonly text?: (text: string) => void;
 }
 
-function walk(xml: string, on: XmlEvents): void {
+/** A workbook nests a handful of levels. */
+const MAX_XML_DEPTH = 64;
+/** Elements and attributes across the file: four for each of the cells it may hold, and room. */
+const MAX_XML_NODES = 1_500_000;
+
+/** What the XML of one file may cost to parse, whether or not any of it is a cell. */
+class XmlBudget {
+  private nodes = 0;
+
+  count(depth = 0): void {
+    this.nodes += 1;
+    if (this.nodes > MAX_XML_NODES || depth > MAX_XML_DEPTH) throw new SheetError('TOO_LARGE');
+  }
+}
+
+function walk(xml: string, budget: XmlBudget, on: XmlEvents): void {
   const parser = new SaxesParser();
-  parser.on('opentag', (tag) => on.open?.(tag.name, tag.attributes));
-  parser.on('closetag', (tag) => on.close?.(tag.name));
+  let depth = 0;
+  // Counted as it is parsed: a tag with a million attributes never opens.
+  parser.on('attribute', () => {
+    budget.count();
+  });
+  parser.on('opentag', (tag) => {
+    depth += 1;
+    budget.count(depth);
+    on.open?.(tag.name, tag.attributes);
+  });
+  parser.on('closetag', (tag) => {
+    depth -= 1;
+    on.close?.(tag.name);
+  });
   parser.on('text', (text) => on.text?.(text));
   parser.write(xml).close();
 }
 
-function firstSheet(part: Parts): string {
+function firstSheet(part: Parts, budget: XmlBudget): string {
   let id: string | undefined;
-  walk(part('xl/workbook.xml') ?? '<none/>', {
+  walk(part('xl/workbook.xml') ?? '<none/>', budget, {
     open: (name, attributes) => {
       if (name === 'sheet') id ??= attributes['r:id'];
     },
   });
   let target: string | undefined;
-  walk(part('xl/_rels/workbook.xml.rels') ?? '<none/>', {
+  walk(part('xl/_rels/workbook.xml.rels') ?? '<none/>', budget, {
     open: (name, attributes) => {
       if (name === 'Relationship' && attributes['Id'] === id) target = attributes['Target'];
     },
@@ -131,11 +158,11 @@ function firstSheet(part: Parts): string {
   return sheet;
 }
 
-function sharedStrings(xml: string): string[] {
+function sharedStrings(xml: string, budget: XmlBudget): string[] {
   const strings: string[] = [];
   let current = '';
   let isText = false;
-  walk(xml, {
+  walk(xml, budget, {
     open: (name) => {
       if (name === 'si') current = '';
       isText = name === 't';
@@ -172,7 +199,7 @@ function columnOf(reference: string): number {
   return column - 1;
 }
 
-function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
+function sheetRows(xml: string, strings: readonly string[], xmlBudget: XmlBudget): SheetRow[] {
   const rows: SheetRow[] = [];
   let line = 0;
   let cells: string[] = [];
@@ -181,7 +208,7 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
   let value = '';
   let isValue = false;
   const budget = new CellBudget();
-  walk(xml, {
+  walk(xml, xmlBudget, {
     open: (name, attributes) => {
       if (name === 'row') {
         line = Number(attributes['r'] ?? line + 1);
@@ -223,7 +250,10 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
 function readWorkbook(bytes: Uint8Array): SheetRow[] {
   try {
     const part = openZip(bytes);
-    return sheetRows(firstSheet(part), sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>'));
+    const budget = new XmlBudget();
+    const sheet = firstSheet(part, budget);
+    const strings = sharedStrings(part('xl/sharedStrings.xml') ?? '<sst/>', budget);
+    return sheetRows(sheet, strings, budget);
   } catch (cause) {
     if (cause instanceof SheetError) throw cause;
     throw new SheetError('NOT_A_WORKBOOK', undefined, { cause });

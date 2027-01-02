@@ -25,9 +25,9 @@ describe('parseBoqQuantities', () => {
       ok: true,
       value: {
         sections: [
-          { key: 0, parent: null, code: 'A', title: 'Concrete works' },
-          { key: 1, parent: 0, code: 'A.1', title: 'Substructure' },
-          { key: 2, parent: null, code: 'B', title: 'Masonry' },
+          { row: 3, key: 0, parent: null, code: 'A', title: 'Concrete works' },
+          { row: 4, key: 1, parent: 0, code: 'A.1', title: 'Substructure' },
+          { row: 7, key: 2, parent: null, code: 'B', title: 'Masonry' },
         ],
         items: [
           {

@@ -11,7 +11,8 @@ import type { BoqCaller } from './boq.access.js';
 import { type BoqAudit, noteBill } from './boq.audit.js';
 import * as repository from './boq.repository.js';
 import type { BoqService } from './boq.service.js';
-import { redactedPriceError } from './boq.errors.js';
+import { boqImportRefused, redactedPriceError } from './boq.errors.js';
+import { amountFaults, amountFits } from './boq.import.js';
 import { boqItemPrice } from './persistence/schema.js';
 
 type Identity = Pick<repository.StoredItem, 'itemNo' | 'unit' | 'kind'>;
@@ -47,6 +48,7 @@ export class BoqImportService {
       tx,
       items.map((item) => item.id),
     );
+    this.assertAmounts(items, kept, quantities);
     await repository.clearRevision(tx, revision.id);
     await repository.insertSections(
       tx,
@@ -67,6 +69,19 @@ export class BoqImportService {
     const result = { sectionCount: sectionIds.length, itemCount: items.length };
     await noteBill(this.audit, tx, caller, 'boq.imported', billId, result);
     return result;
+  }
+
+  /** A price that stays on an item must still fit the quantity the file gives it. */
+  private assertAmounts(
+    items: readonly { id: string; quantity: string }[],
+    kept: readonly (typeof boqItemPrice.$inferSelect)[],
+    { items: read }: BoqQuantities,
+  ): void {
+    const rates = new Map(kept.map((price) => [price.itemId, price.rateMinor]));
+    const past = items.flatMap((item, index) =>
+      amountFits(item.quantity, rates.get(item.id) ?? null) ? [] : [read[index]?.row ?? 0],
+    );
+    if (past.length > 0) throw boqImportRefused(amountFaults(past, 'quantity'));
   }
 
   private row(

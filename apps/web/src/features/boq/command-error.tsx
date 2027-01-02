@@ -21,6 +21,7 @@ const REFUSALS = {
   BOQ_ITEM_NO_TAKEN: 'command.itemNoTaken',
   BOQ_FULL: 'command.full',
   BOQ_KIND_MISMATCH: 'command.kindMismatch',
+  BOQ_AMOUNT_TOO_LARGE: 'command.amountTooLarge',
   BOQ_CONTRACT_INVALID: 'command.contractInvalid',
   BOQ_IMPORT_REFUSED: 'command.importRefused',
 } as const;

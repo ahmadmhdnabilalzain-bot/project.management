@@ -9,7 +9,7 @@ import { SheetError } from './errors.js';
 /** A workbook has tens of entries. */
 const MAX_ENTRIES = 1000;
 /** All parts read from one file, unpacked. */
-const MAX_UNPACKED_BYTES = 16 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 8 * 1024 * 1024;
 
 const END_RECORD = 0x06054b50;
 const DIRECTORY_RECORD = 0x02014b50;
