@@ -39,7 +39,7 @@ export class ReportAmendmentService extends ReportCommandBase {
       if (
         section.ownerOrgId !== principal.orgId ||
         (body.header !== undefined && !section.isCompilerSection) ||
-        !this.may(principal, 'dsr:edit', projectId, found, principal.orgId)
+        !this.mayAmend(principal, projectId, found, body)
       ) {
         throw new ReportForbiddenError();
       }
@@ -69,6 +69,21 @@ export class ReportAmendmentService extends ReportCommandBase {
       });
       return this.familyOf(tx, projectId, principal, reportId);
     });
+  }
+
+  /**
+   * The header is the report's own, so a role limited to its own records must have opened the
+   * report. The rest of a section is judged line by line, by who wrote each one.
+   */
+  private mayAmend(
+    principal: Principal,
+    projectId: string,
+    found: ListedReport,
+    body: AmendDsrRequest,
+  ): boolean {
+    return body.header === undefined
+      ? this.mayOnSection(principal, 'dsr:edit', projectId, found, principal.orgId)
+      : this.may(principal, 'dsr:edit', projectId, found, principal.orgId);
   }
 
   /** A line is corrected by a person who could change it: by discipline, place and authorship. */

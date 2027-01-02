@@ -142,3 +142,11 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(section('submitted'), [line])).not.toBe(hash(section('submitted')));
   });
 });
+
+describe('the hash of a report that holds no machine', () => {
+  it('is what it was before machines were recorded', () => {
+    expect(hash(section('submitted'), [line])).toBe(
+      'b8751af0aa10fc3ac1b92794ee868646c91cf24dbc7e6fb00fba86743379f334',
+    );
+  });
+});
