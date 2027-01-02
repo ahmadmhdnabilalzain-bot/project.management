@@ -22,8 +22,17 @@ import {
 
 const itemNo = typedLine(BOQ_ITEM_NO_MAX);
 const unit = typedLine(BOQ_UNIT_MAX);
+/** Controls other than a tab and a line break: the database holds no NUL, and none is seen. */
+// eslint-disable-next-line no-control-regex -- the rule is what this pattern is for.
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
 /** Several lines, and no amount: a provisional sum written into the text belongs in the price. */
-const description = moneyFreeText(z.string().trim().max(BOQ_DESCRIPTION_MAX));
+const description = moneyFreeText(
+  z
+    .string()
+    .trim()
+    .max(BOQ_DESCRIPTION_MAX)
+    .refine((value) => !CONTROL.test(value), 'must not contain control characters'),
+);
 /** A quantity as typed: at most four decimals, never negative, never a floating number. */
 const quantity = z.string().regex(/^\d{1,12}(\.\d{1,4})?$/);
 

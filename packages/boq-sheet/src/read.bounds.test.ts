@@ -69,6 +69,29 @@ describe('a workbook that costs more than it says', () => {
   });
 });
 
+describe('XML that costs more to parse than to store', () => {
+  const sheet = (data: string) => zipSync({ ...PARTS, 'xl/worksheets/sheet1.xml': sheetOf(data) });
+
+  it('is refused when it nests deeper than a workbook does', () => {
+    const bytes = sheet('<a>'.repeat(100) + '</a>'.repeat(100) + ONE_CELL);
+
+    expect(code(() => readSheet(bytes))).toBe('TOO_LARGE');
+  });
+
+  it.each([
+    ['elements', '<a/>'.repeat(1_500_001)],
+    ['attributes', `<a ${'x="" '.repeat(1)}/>`.repeat(750_001)],
+  ])('is refused when it holds more %s than a workbook does', (_, junk) => {
+    expect(code(() => readSheet(sheet(junk + ONE_CELL)))).toBe('TOO_LARGE');
+  });
+
+  it('is refused when its parts unpack past eight megabytes', () => {
+    const bytes = sheet(' '.repeat(9 * 1024 * 1024) + ONE_CELL);
+
+    expect(code(() => readSheet(bytes))).toBe('TOO_LARGE');
+  });
+});
+
 describe('cells that multiply', () => {
   const shared = (text: string, references: number) => {
     const cells = '<c t="s"><v>0</v></c>'.repeat(8);
@@ -134,9 +157,13 @@ describe('a value is handled once, at its stored length', () => {
 
   // Handled once per closing tag it would pass the bound on cells, and cost far more than that.
   it('takes the value of cells nested in cells once', () => {
-    const nested = `${'<c>'.repeat(500_000)}<v>5</v>${'</c>'.repeat(500_000)}`;
+    // As deep as a file may nest, in enough rows to pass the bound if each tag counted.
+    const nested = `${'<c>'.repeat(59)}<v>5</v>${'</c>'.repeat(59)}`;
 
-    expect(readSheet(book(`<row>${nested}</row>`))[0]?.cells).toEqual(['5']);
+    const rows = readSheet(book(`<row>${nested}</row>`.repeat(7000)));
+
+    expect(rows).toHaveLength(7000);
+    expect(rows[0]?.cells).toEqual(['5']);
   });
 
   it('gives the cells of nested rows to one row only', () => {

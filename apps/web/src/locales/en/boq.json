@@ -107,6 +107,7 @@
     "NO_ITEMS": "The file has no items.",
     "AMOUNT_IN_TEXT": "An amount of money is written in a text.",
     "TEXT_INVALID": "The text holds characters that cannot be used, or is too long.",
+    "AMOUNT_TOO_LARGE": "Quantity times rate is more than the largest amount allowed.",
     "KIND_MISMATCH": "A rate belongs to measured work and a sum to a sum item.",
     "ITEM_NO_MISSING": "The item number is missing.",
     "ITEM_NO_TWICE": "The item number is used twice.",
@@ -126,6 +127,7 @@
     "itemNoTaken": "Another item of this bill has this number.",
     "full": "This bill holds as many items as it may.",
     "kindMismatch": "A rate belongs to measured work, and a sum item has a quantity of one.",
+    "amountTooLarge": "Quantity times rate is more than the largest amount allowed.",
     "contractInvalid": "Your company is not a party to this contract.",
     "importRefused": "Nothing was loaded. The rows to correct are listed below."
   }

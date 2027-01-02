@@ -26,6 +26,13 @@ export const boqKindMismatch = () =>
 export const boqContractInvalid = () =>
   refuse(BOQ_PROBLEM_CODES.boqContractInvalid, 422, 'Your company is not a party to the contract.');
 
+export const boqAmountTooLarge = () =>
+  refuse(
+    BOQ_PROBLEM_CODES.boqAmountTooLarge,
+    422,
+    'Quantity times rate is past the largest amount the product holds.',
+  );
+
 /** Each fault names a row, a column and a code; never the value of a cell. */
 export const boqImportRefused = (fieldErrors: readonly ProblemFieldError[]) =>
   new DomainError(BOQ_PROBLEM_CODES.boqImportRefused, 422, 'The file was refused; see errors.', {
@@ -33,10 +40,13 @@ export const boqImportRefused = (fieldErrors: readonly ProblemFieldError[]) =>
   });
 
 /**
- * A failure of a price statement, without the statement: the driver's error holds its parameters,
- * the prices among them, and an error is logged.
+ * A failure of a price statement, without the statement: the driver's error and its cause hold the
+ * parameters, the prices among them, and an error is logged. A row that row security refuses is a
+ * refusal of the caller, not a failure.
  */
 export const redactedPriceError = (error: unknown): Error => {
-  const code = (error as { code?: unknown }).code;
+  const { cause = error } = error as { cause?: unknown };
+  const { code, message } = cause as { code?: unknown; message?: unknown };
+  if (code === '42501' && String(message).includes('row-level security')) return boqForbidden();
   return new Error(`A price could not be stored (${typeof code === 'string' ? code : 'unknown'}).`);
 };

@@ -8,6 +8,8 @@ export const BOQ_PROBLEM_CODES = {
   boqFull: 'BOQ_FULL',
   /** A rate on a sum, or a sum on a measured item; or a quantity other than one on a sum. */
   boqKindMismatch: 'BOQ_KIND_MISMATCH',
+  /** A quantity times a rate is past the largest amount the product holds. */
+  boqAmountTooLarge: 'BOQ_AMOUNT_TOO_LARGE',
   /** The contract is not one your company takes part in. */
   boqContractInvalid: 'BOQ_CONTRACT_INVALID',
 } as const;

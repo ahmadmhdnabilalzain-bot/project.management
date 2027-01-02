@@ -38,6 +38,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [BOQ_PROBLEM_CODES.boqItemNoTaken]: 'Item Number Taken',
   [BOQ_PROBLEM_CODES.boqFull]: 'Bill Full',
   [BOQ_PROBLEM_CODES.boqKindMismatch]: 'Price Does Not Fit The Item',
+  [BOQ_PROBLEM_CODES.boqAmountTooLarge]: 'Amount Too Large',
   [BOQ_PROBLEM_CODES.boqContractInvalid]: 'Contract Not Valid For A Bill',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
