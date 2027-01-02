@@ -11,6 +11,8 @@ import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/row-version.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../platform/events/outbox.js';
+import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { refuseAmountsTheReadersMayNotSee } from './chat.amounts.js';
 import type { ChatConversations } from './chat.conversations.js';
 import {
   chatForbidden,
@@ -38,6 +40,7 @@ export interface MessageDeps {
   readonly keys: ChatKeys;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
+  readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly clock: () => Date;
 }
 
@@ -98,6 +101,7 @@ export class ChatMessages {
     input: NewMessage,
   ): Promise<ChatMessage> {
     const conversation = await this.writable(tx, viewer, conversationId);
+    await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, conversationId, input.body);
     const now = this.deps.clock();
     await takeFromLimits(tx, viewer, sendLimits(viewer.userId, conversationId), now);
     const key = await this.deps.keys.current(tx, viewer.tenantId);
@@ -197,6 +201,7 @@ export class ChatMessages {
     }
     // Every edit is kept for good, so it counts as a message sent. A removal happens once.
     if (body !== null) {
+      await refuseAmountsTheReadersMayNotSee(tx, this.deps.moneyGuard, found.conversationId, body);
       await takeFromLimits(tx, viewer, sendLimits(viewer.userId, found.conversationId), now);
     }
     const key = await this.deps.keys.current(tx, viewer.tenantId);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_PARTY_NOT_REACHABLE,
   canStartConversation,
+  chatReadersMayBeToldAmounts,
   chatSideOf,
   type ChatParty,
 } from './chat-reach.js';
@@ -94,5 +95,21 @@ describe('canStartConversation', () => {
       allowed: false,
       code: CHAT_PARTY_NOT_REACHABLE,
     });
+  });
+});
+
+describe('whether the readers of a conversation may be told an amount (L-062)', () => {
+  it.each([
+    ['one company alone', ['main_contractor'], true],
+    ['two contractors', ['main_contractor', 'nominated_subcontractor'], true],
+    ['the client and its consultants', ['developer', 'pmc', 'lead_consultant'], true],
+    ['two consultants', ['lead_consultant', 'supervision_consultant'], true],
+    ['a contractor and the client', ['main_contractor', 'developer'], false],
+    ['a contractor and a consultant', ['supplier', 'cost_consultant'], false],
+    ['a company of an unknown type', ['main_contractor', undefined], false],
+    ['a company of a type that is not listed', ['developer', 'landlord'], false],
+    ['nobody at all', [], false],
+  ] as const)('answers for %s', (_readers, partyTypes, expected) => {
+    expect(chatReadersMayBeToldAmounts([...partyTypes])).toBe(expected);
   });
 });
