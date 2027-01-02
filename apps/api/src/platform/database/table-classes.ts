@@ -10,8 +10,8 @@ import { tableClasses as calendar } from '../calendar/calendar.table-classes.js'
 import { tableClasses as chat } from '../../modules/chat/chat.table-classes.js';
 import { tableClasses as commercialTerms } from '../../modules/commercial-terms/commercial-terms.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
-import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as subcontracts } from '../../modules/subcontracts/subcontracts.table-classes.js';
+import { tableClasses as tenancy } from '../../modules/tenancy/tenancy.table-classes.js';
 import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
@@ -107,8 +107,8 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
-  { area: 'tenancy', tableClasses: tenancy },
   { area: 'subcontracts', tableClasses: subcontracts },
+  { area: 'tenancy', tableClasses: tenancy },
   { area: 'tendering', tableClasses: tendering },
   { area: 'variations', tableClasses: variations },
   { area: 'workflow', tableClasses: workflow },
