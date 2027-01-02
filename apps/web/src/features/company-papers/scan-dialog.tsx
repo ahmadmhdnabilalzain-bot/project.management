@@ -215,7 +215,7 @@ function CheckNote({
     pending: 'pending',
     not_run: 'notRun',
     done: isPerson ? 'doneEnding' : 'done',
-  };
+  } as const;
   return (
     <div role="status" className="rounded-md border border-divider p-3 text-sm">
       {check.differs.length > 0 ? (
