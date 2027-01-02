@@ -180,5 +180,5 @@ colours; removing what is held when a person is confirmed gone (today it stays e
 sign-out or another person signs in); restarting the app by itself when the language changes (on a
 phone the new direction shows after a restart); audit entries that name the bearer path.
 
-**Not proven:** anything on a device or emulator: the keystore, SQLCipher, the camera, the photo
+**Not proven:** anything on a device or emulator: the screen lock, the keystore, SQLCipher, the camera, the photo
 re-encoding there, the system browser sign-in, the sheet viewer in its web view, right to left.
