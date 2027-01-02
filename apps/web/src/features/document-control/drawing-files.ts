@@ -44,7 +44,6 @@ export function groupFiles(files: readonly File[], accepts: Accepts): Grouped {
     if (why !== undefined) {
       refused.push({ file, why });
       continue;
-      continue;
     }
     const stem = file.name.replace(ENDING, '');
     const key =

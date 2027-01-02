@@ -4,6 +4,7 @@ import { createModelView } from './model-view';
 
 interface Eye {
   position: { x: number; y: number; z: number; length(): number };
+  quaternion: { toArray(): number[] };
   far: number;
 }
 const made = vi.hoisted(() => ({ cameras: [] as Eye[] }));
@@ -120,13 +121,19 @@ describe('the drawing of a model', () => {
     Object.defineProperty(canvas, 'clientHeight', { value: 400 });
     const view = createModelView(canvas);
     await view.add(0, bytes(1));
-    const before = made.cameras.at(-1)?.position.x;
+    const angle = () =>
+      made.cameras
+        .at(-1)
+        ?.quaternion.toArray()
+        .map((v) => v.toFixed(4));
+    const before = angle();
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft', shiftKey: true }));
+    // Which way it looks, not where it is: moving sideways would change the place alone.
+    expect(angle()).not.toEqual(before);
     const turned = made.cameras.at(-1)?.position.x;
     await view.add(1, bytes(200));
 
-    expect(turned).not.toBeCloseTo(before ?? 0);
     expect(made.cameras.at(-1)?.position.x).toBeCloseTo(turned ?? 0);
     view.dispose();
   });

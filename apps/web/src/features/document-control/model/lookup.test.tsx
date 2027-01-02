@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { unexpectedAnswer } from '../../../api/answers';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -31,6 +31,16 @@ describe('asking whether a file is a model', () => {
 
     isDown = true;
     await app.queryClient.invalidateQueries();
+    // The failure must be recorded, and the page told, which takes one more turn of the loop.
+    await waitFor(() => {
+      const statuses = app.queryClient
+        .getQueryCache()
+        .findAll()
+        .filter(({ queryKey }) => queryKey.includes('model'))
+        .map(({ state }) => state.status);
+      expect(statuses).toEqual(['error']);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(
       screen.queryByText('Whether this file is a 3D model could not be read.'),
