@@ -34,6 +34,12 @@ export const newDirectMessageLimits = (userId: string): readonly ChatLimit[] => 
   { bucket: `dm:${userId}:day`, limit: 20, windowSeconds: DAY },
 ];
 
+/** Opening channels, counted apart from direct messages: a project is set up in one sitting. */
+export const newChannelLimits = (userId: string): readonly ChatLimit[] => [
+  { bucket: `channel:${userId}:hour`, limit: 10, windowSeconds: HOUR },
+  { bucket: `channel:${userId}:day`, limit: 30, windowSeconds: DAY },
+];
+
 export async function takeFromLimits(
   tx: TenantTransaction,
   { tenantId, projectId }: ChatViewer,

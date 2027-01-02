@@ -12,6 +12,7 @@ import {
   database,
   idOf,
   open,
+  people,
   post,
   PROJECT,
   run,
@@ -130,6 +131,50 @@ describe('who can be written to', () => {
 
     expect(list.items.find((one) => one.id === id)?.readOnly).toBe(true);
     expect(answer(await open(consultant, paused))).toEqual([422, 'REFERENCE_INVALID']);
+    expect(answer(await post(consultant, id, 'still there?'))).toEqual([
+      422,
+      'CONVERSATION_READ_ONLY',
+    ]);
+  });
+});
+
+describe('the other person of a direct message', () => {
+  interface Listed {
+    items: { id: string; readOnly: boolean; counterpart: { organisationName: string } }[];
+  }
+  const listed = async (id: string) =>
+    (await call(consultant, 'GET', '/conversations'))
+      .json<Listed>()
+      .items.find((one) => one.id === id);
+
+  it('is found by the company they were written to for, not by another they also act for', async () => {
+    const twice = await signedIn('Two companies', 'main_contractor');
+    const id = await conversationOf(consultant, twice);
+    const first = (await listed(id))?.counterpart.organisationName;
+    await run(
+      `update project_members set deleted_at = now() where user_id = $1 and participant_id = $2`,
+      [twice.person.userId, twice.person.participantId],
+    );
+    await people.secondCompany(twice.person, PROJECT);
+
+    // Their seat for the second company is live; it is not the one in this conversation.
+    expect(await listed(id)).toMatchObject({
+      readOnly: true,
+      counterpart: { organisationName: first },
+    });
+  });
+
+  it('reads as read only, and takes nothing, once their role no longer writes messages', async () => {
+    const moved = await signedIn('Moved to legal', 'developer');
+    const id = await conversationOf(consultant, moved);
+    expect((await listed(id))?.readOnly).toBe(false);
+    await run(
+      `update project_member_roles set role_key = 'legal_officer' where project_member_id in
+         (select id from project_members where user_id = $1)`,
+      [moved.person.userId],
+    );
+
+    expect((await listed(id))?.readOnly).toBe(true);
     expect(answer(await post(consultant, id, 'still there?'))).toEqual([
       422,
       'CONVERSATION_READ_ONLY',

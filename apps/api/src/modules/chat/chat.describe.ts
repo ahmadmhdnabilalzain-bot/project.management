@@ -1,8 +1,8 @@
 /**
  * The content port of conversations: shown only to a member, on the seat they are a member with,
- * and only while their role chats. The other person's name, never a word of a message.
+ * and only while their role chats. A channel's name or the other person's, never a word of a message.
  */
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
 import { chatConversations, chatMembers, projects } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -14,35 +14,45 @@ import { membersAsPeople, peopleWhoReadChat } from './chat.people.js';
 
 const TYPE_LABELS = { en: 'Message', ar: 'رسالة' } as const;
 
-async function conversationsOf(
+// Row security keeps both queries to the conversations of the caller's own seat.
+async function conversationsOf(tx: TenantTransaction, projectId: string, ids: readonly string[]) {
+  return tx
+    .select({
+      id: chatConversations.id,
+      kind: chatConversations.kind,
+      title: chatConversations.title,
+      state: chatConversations.state,
+      projectName: projects.name,
+    })
+    .from(chatConversations)
+    .innerJoin(projects, eq(projects.id, chatConversations.projectId))
+    .where(
+      and(eq(chatConversations.projectId, projectId), inArray(chatConversations.id, [...ids])),
+    );
+}
+
+/** The name of the other person of each direct message. */
+async function counterparts(
   tx: TenantTransaction,
   projectId: string,
   userId: string,
   ids: readonly string[],
-) {
-  // Row security keeps this to the conversations of the caller's own seat.
-  return tx
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx
     .select({
-      id: chatConversations.id,
-      state: chatConversations.state,
-      projectName: projects.name,
-      otherUserId: chatMembers.userId,
-      otherParticipantId: chatMembers.participantId,
+      conversationId: chatMembers.conversationId,
+      userId: chatMembers.userId,
+      participantId: chatMembers.participantId,
     })
-    .from(chatConversations)
-    .innerJoin(projects, eq(projects.id, chatConversations.projectId))
-    .innerJoin(
-      chatMembers,
-      and(eq(chatMembers.conversationId, chatConversations.id), ne(chatMembers.userId, userId)),
-    )
-    .where(
-      and(
-        eq(chatConversations.projectId, projectId),
-        eq(chatConversations.kind, 'dm'),
-        inArray(chatConversations.id, [...ids]),
-        isNull(chatMembers.leftAt),
-      ),
-    );
+    .from(chatMembers)
+    .where(and(inArray(chatMembers.conversationId, [...ids]), ne(chatMembers.userId, userId)));
+  const people = await membersAsPeople(tx, projectId, rows);
+  return new Map(
+    rows.flatMap((row) => {
+      const name = people.get(row.userId)?.name;
+      return name === undefined ? [] : [[row.conversationId, name] as const];
+    }),
+  );
 }
 
 export function describeChats(
@@ -61,14 +71,11 @@ export function describeChats(
       const projectId = seat.scope.projectId ?? '';
       const readers = await peopleWhoReadChat(tx, projectId);
       if (!readers.some((person) => person.userId === userId)) return [];
-      const rows = await conversationsOf(tx, projectId, userId, ids);
-      const others = await membersAsPeople(
-        tx,
-        projectId,
-        rows.map((row) => ({ userId: row.otherUserId, participantId: row.otherParticipantId })),
-      );
+      const rows = await conversationsOf(tx, projectId, ids);
+      const direct = rows.filter((row) => row.kind === 'dm').map((row) => row.id);
+      const names = await counterparts(tx, projectId, userId, direct);
       return rows.map((row) => {
-        const name = others.get(row.otherUserId)?.name ?? TYPE_LABELS[locale];
+        const name = row.title ?? names.get(row.id) ?? TYPE_LABELS[locale];
         const shown: RecordPresentation = {
           typeLabel: TYPE_LABELS[locale],
           reference: name,
