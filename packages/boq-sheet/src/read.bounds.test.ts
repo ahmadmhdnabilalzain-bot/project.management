@@ -116,3 +116,30 @@ describe('cells that multiply', () => {
     expect(code(() => readSheet(bytes))).toBe('NOT_A_WORKBOOK');
   });
 });
+
+describe('a value is handled once, at its stored length', () => {
+  const book = (data: string) => zipSync({ ...PARTS, 'xl/worksheets/sheet1.xml': sheetOf(data) });
+
+  it('refuses a long stored number, however short it would show', () => {
+    const long = `${'0'.repeat(MAX_CELL_CHARS)}1`;
+
+    expect(code(() => readSheet(book(`<row><c><v>${long}</v></c></row>`)))).toBe('CELL_TOO_LONG');
+  });
+
+  it('refuses a long value that no cell ever closes around', () => {
+    const long = '0'.repeat(MAX_CELL_CHARS + 1);
+
+    expect(code(() => readSheet(book(`<row><v>${long}</v></row>`)))).toBe('CELL_TOO_LONG');
+  });
+
+  // Handled once per closing tag it would pass the bound on cells, and cost far more than that.
+  it('takes the value of cells nested in cells once', () => {
+    const nested = `${'<c>'.repeat(500_000)}<v>5</v>${'</c>'.repeat(500_000)}`;
+
+    expect(readSheet(book(`<row>${nested}</row>`))[0]?.cells).toEqual(['5']);
+  });
+
+  it('gives the cells of nested rows to one row only', () => {
+    expect(readSheet(book('<row><row><row><c><v>5</v></c></row></row></row>'))).toHaveLength(1);
+  });
+});

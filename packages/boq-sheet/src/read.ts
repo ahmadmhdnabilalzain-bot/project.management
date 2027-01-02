@@ -196,8 +196,11 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
       }
       isValue = name === 'v' || name === 't';
     },
+    // Bounded here, before anything converts it: a long number can show as a short one.
     text: (text) => {
-      if (isValue) value += text;
+      if (!isValue) return;
+      value += text;
+      if (value.length > MAX_CELL_CHARS) throw new SheetError('CELL_TOO_LONG', line);
     },
     close: (name) => {
       if (name === 'v' || name === 't') isValue = false;
@@ -206,7 +209,12 @@ function sheetRows(xml: string, strings: readonly string[]): SheetRow[] {
         const stored = type === 's' ? (strings[Number(value)] ?? '') : value;
         cells[column] = budget.take(type === 'n' ? shownNumber(stored) : stored, line);
       }
-      if (name === 'row') collect(rows, line, cells);
+      // A value and a row are used once, however many closing tags follow them.
+      if (name === 'c') value = '';
+      if (name === 'row') {
+        collect(rows, line, cells);
+        cells = [];
+      }
     },
   });
   return rows;
