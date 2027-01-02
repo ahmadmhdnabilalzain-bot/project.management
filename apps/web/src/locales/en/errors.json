@@ -160,6 +160,7 @@
     "DOCUMENT_DATES_INVALID": "Check the issue and expiry dates of this document.",
     "DOCUMENT_NUMBER_REQUIRED": "Enter the document number before you submit it.",
     "PERSON_OFFBOARDED": "This person has left the company.",
+    "PERSON_LAST_DAY_NOT_ALLOWED": "The last day must be today or earlier, not before the first day on record, and not more than one year back.",
     "DOCUMENT_TYPE_CODE_DUPLICATE": "A document type with this code already exists.",
     "REQUIREMENT_LOCKED": "The law requires this, so it cannot be removed or relaxed.",
     "REQUIREMENT_DUPLICATE": "This requirement already exists.",

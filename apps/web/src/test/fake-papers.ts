@@ -21,6 +21,7 @@ export const HOLDER_PERMISSIONS = [
   'worker:view',
   'worker:create',
   'worker:edit',
+  'worker:offboard',
   'person_document:view',
   'person_document:create',
   'person_document:edit',
@@ -150,9 +151,13 @@ export function fakePapers(server: FakePapers = {}) {
         return answer(
           200,
           server.personNow?.() ??
-            (sent('updatePersonRecord').length > 0 ? server.personAfterChange : undefined) ??
+            (sent('updatePersonRecord').length + sent('offboardPerson').length > 0
+              ? server.personAfterChange
+              : undefined) ??
             people.find((p) => p.id === options.params?.['personId']),
         );
+      case 'offboardPerson':
+        return answer(200, server.personAfterChange ?? people[0]);
       case 'updatePersonRecord':
         return answer(200, people[0]);
       case 'createPersonRecord':

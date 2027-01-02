@@ -5,12 +5,20 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../comp
 import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { EditJob } from './edit-job';
+import { OffboardDialog } from './offboard-dialog';
 import { PaperDialog, type PaperRequest } from './paper-dialog';
 import { PaperTable } from './paper-table';
 import { RemoveDraft } from './remove-draft';
 import { NamesError, ShowMore, Stack, useFocusWhenOpenerGone } from './parts';
 import { PEOPLE_PATH } from './paths';
-import { useCompany, usePaperChanges, usePerson, usePersonPapers, type Paper } from './queries';
+import {
+  useCompany,
+  useOffboardPerson,
+  usePaperChanges,
+  usePerson,
+  usePersonPapers,
+  type Paper,
+} from './queries';
 import { usePaperWords } from './words';
 
 export function PersonPage() {
@@ -30,9 +38,11 @@ function Person({ personId }: { readonly personId: string }) {
   const [request, setRequest] = useState<PaperRequest>();
   const [removing, setRemoving] = useState<Paper>();
   const [isEditing, setEditing] = useState(false);
+  const [isLeaving, setLeaving] = useState(false);
+  const offboard = useOffboardPerson(personId);
   const list = useFocusWhenOpenerGone(
     // Each of these can take the control that was pressed off the page.
-    request !== undefined || removing !== undefined || changes.submit.isPending,
+    request !== undefined || removing !== undefined || isLeaving || changes.submit.isPending,
     changes.submit.submittedAt,
   );
   useDocumentTitle(person.data?.fullName ?? t('people.title'));
@@ -49,8 +59,9 @@ function Person({ personId }: { readonly personId: string }) {
   }
   const record = person.data;
   const hasCompanyLeft = words.hasLeft(record.employerOrganisationId);
+  const hasLeft = record.status === 'offboarded';
   // A record of somebody who left, or whose company left, is kept as it is.
-  const isClosed = record.status === 'offboarded' || hasCompanyLeft;
+  const isClosed = hasLeft || hasCompanyLeft;
   const mayCreate = may('person_document:create') && !isClosed;
   const job = [
     words.companyName(record.employerOrganisationId),
@@ -77,6 +88,17 @@ function Person({ personId }: { readonly personId: string }) {
                 {t(record.staffRoleId === null ? 'person.complete' : 'person.change')}
               </Button>
             )}
+            {may('worker:offboard') && !isClosed && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  offboard.reset();
+                  setLeaving(true);
+                }}
+              >
+                {t('person.offboard')}
+              </Button>
+            )}
             {mayCreate && (
               <Button
                 onClick={() => {
@@ -90,6 +112,7 @@ function Person({ personId }: { readonly personId: string }) {
           </>
         }
       />
+      {hasLeft && <p className="text-sm text-text-muted">{t('person.left')}</p>}
       <NamesError />
       {hasCompanyLeft && <p className="text-sm text-text-muted">{t('person.companyLeft')}</p>}
       {/* Always here, so that focus has somewhere to go when the last row is removed. */}
@@ -147,6 +170,15 @@ function Person({ personId }: { readonly personId: string }) {
           changes={changes}
           onClose={() => {
             setRequest(undefined);
+          }}
+        />
+      )}
+      {isLeaving && (
+        <OffboardDialog
+          record={record}
+          offboard={offboard}
+          onClose={() => {
+            setLeaving(false);
           }}
         />
       )}

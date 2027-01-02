@@ -5,6 +5,7 @@ import {
   listDocumentTypesRoute,
   listStaffRolesRoute,
   personDocumentRoutes,
+  offboardPersonRoute,
   personRecordRoutes,
   type CompanyDocumentList,
   type CompanyDocumentResponse,
@@ -220,6 +221,21 @@ export function useChangePerson(personId: string) {
       params: { organisationId, personId },
       body,
       ifMatch: rowVersion,
+    }),
+  );
+}
+
+/** Records that a person left the employer. */
+export function useOffboardPerson(personId: string) {
+  const { organisationId } = useCompany();
+  const ask = useAsk();
+  const keyOf = useOperationKey();
+  return useChange(({ body, rowVersion }: { body: object; rowVersion: number }) =>
+    ask(offboardPersonRoute, 200, {
+      params: { organisationId, personId },
+      body,
+      ifMatch: rowVersion,
+      idempotencyKey: keyOf(['offboard', personId, rowVersion, body]),
     }),
   );
 }

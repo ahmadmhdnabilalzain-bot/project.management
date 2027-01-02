@@ -5,8 +5,10 @@ import { CompanyWatchController } from './company-watch.controller.js';
 import { CompanyWatchService } from './company-watch.service.js';
 import { CompanyDocumentService } from './company-document.service.js';
 import { PersonDocumentController } from './person-document.controller.js';
+import { PersonDocumentRevealService } from './person-document-reveal.js';
 import { PersonDocumentService } from './person-document.service.js';
 import { PersonRecordController } from './person-record.controller.js';
+import { PersonOffboardingService } from './person-offboarding.js';
 import { PersonRecordService } from './person-record.service.js';
 import { ComplianceCatalogueController } from './compliance-catalogue.controller.js';
 import { ComplianceSettingsController } from './compliance-settings.controller.js';
@@ -39,6 +41,8 @@ import { StaffRoleService } from './staff-role.service.js';
     StaffRoleService,
     PersonRecordService,
     PersonDocumentService,
+    PersonDocumentRevealService,
+    PersonOffboardingService,
     CompanyDocumentService,
     CompanyWatchService,
   ],

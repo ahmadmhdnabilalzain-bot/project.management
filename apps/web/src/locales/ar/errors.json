@@ -160,6 +160,7 @@
     "DOCUMENT_DATES_INVALID": "تحقق من تاريخ الإصدار وتاريخ الانتهاء لهذا المستند.",
     "DOCUMENT_NUMBER_REQUIRED": "أدخل رقم المستند قبل إرساله.",
     "PERSON_OFFBOARDED": "غادر هذا الشخص الشركة.",
+    "PERSON_LAST_DAY_NOT_ALLOWED": "يجب أن يكون آخر يوم عمل اليوم أو قبله، وليس قبل أول يوم مسجل، ولا أقدم من سنة.",
     "DOCUMENT_TYPE_CODE_DUPLICATE": "يوجد بالفعل نوع مستند بهذا الرمز.",
     "REQUIREMENT_LOCKED": "القانون يشترط هذا، فلا يمكن إزالته أو تخفيفه.",
     "REQUIREMENT_DUPLICATE": "هذا المتطلب موجود بالفعل.",
