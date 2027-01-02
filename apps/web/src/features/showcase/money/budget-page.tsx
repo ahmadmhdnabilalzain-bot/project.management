@@ -91,7 +91,9 @@ function Budget() {
           ))}
           {toPay.map((claim) => (
             <li key={claim.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-              <RecordLink to={`money/claims/${claim.id}`}>{claim.number}</RecordLink>
+              <span className="font-medium">
+                <bdi>{claim.number}</bdi>
+              </span>
               <span>{companyName(claim.contractor)}</span>
               <span className="text-sm text-text-muted">
                 {t('due')}: {format.date(claim.due)}

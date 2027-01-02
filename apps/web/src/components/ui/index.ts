@@ -9,6 +9,7 @@ export {
   type ButtonVariant,
 } from './button';
 export { Card, type CardProps } from './card';
+export { ChoiceButton } from './choice-button';
 export {
   DataTable,
   type DataTableColumn,
@@ -28,6 +29,7 @@ export {
   CalendarIcon,
   ChatIcon,
   CheckIcon,
+  ClaimIcon,
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,
@@ -41,6 +43,8 @@ export {
   MenuIcon,
   MoreIcon,
   PersonIcon,
+  ResponsibilityIcon,
+  ProgressIcon,
   PulseIcon,
   SheetIcon,
   RfiIcon,
