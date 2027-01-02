@@ -63,7 +63,7 @@ const taken = async (who: Party, id: string, path: string, body: object = {}) =>
 const myWork = async (who: Party) => {
   const answer = await read(who, '/api/v1/me/work-items?limit=100');
   expect(answer.statusCode, answer.body).toBe(200);
-  return (answer.json() as { data: { kind: string; record: { id: string } }[] }).data;
+  return answer.json<{ data: { kind: string; record: { id: string } }[] }>().data;
 };
 const kindsFor = async (who: Party, id: string) =>
   (await myWork(who)).filter((item) => item.record.id === id).map((item) => item.kind);
@@ -161,7 +161,7 @@ describe('an action of a meeting', () => {
     const notices = async (who: Party) => {
       const answer = await read(who, '/api/v1/me/notifications?limit=100');
       expect(answer.statusCode, answer.body).toBe(200);
-      const { data } = answer.json() as { data: { title: string; record: { id: string } }[] };
+      const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
       return data.filter((notice) => notice.record.id === action.id).length;
     };
     expect(await notices(contractor)).toBe(1);
@@ -195,7 +195,7 @@ describe('an action of a meeting', () => {
     const first = parsed(await read(consultant, minutesUrl(held.id)));
     expect(first.carriedActions).toEqual([]);
     const next = await read(consultant, `${BASE}/meetings?limit=200`);
-    const items = (next.json() as { items: { id: string; seriesId: string }[] }).items;
+    const items = next.json<{ items: { id: string; seriesId: string }[] }>().items;
     const following = items.find((m) => m.seriesId === held.seriesId && m.id !== held.id);
     if (!following) throw new Error('The series has no next meeting.');
 
@@ -236,7 +236,7 @@ describe('an action of a meeting', () => {
 const noticesOf = async (who: Party, id: string) => {
   const answer = await read(who, '/api/v1/me/notifications?limit=100');
   expect(answer.statusCode, answer.body).toBe(200);
-  const { data } = answer.json() as { data: { title: string; record: { id: string } }[] };
+  const { data } = answer.json<{ data: { title: string; record: { id: string } }[] }>();
   return data.filter((notice) => notice.record.id === id).map((notice) => notice.title);
 };
 
