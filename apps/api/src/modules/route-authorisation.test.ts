@@ -175,6 +175,14 @@ const BIDDER_ROUTES: Readonly<Record<string, string>> = {
     'answer_bidder_invitation() picks the session company’s open invitation; InvitationAnswerService asks for its administrator.',
   'BiddingController.decline':
     'answer_bidder_invitation() picks the session company’s open invitation; InvitationAnswerService asks for its administrator.',
+  'BidController.own':
+    'BidService asks for the administrator of the session company; pm_bidder reads its own bid only.',
+  'BidController.saveDraft':
+    'BidService asks for the administrator; seal_bid() takes the company from the session scope.',
+  'BidController.submit':
+    'BidService asks for the administrator; seal_bid() takes the company from the session scope.',
+  'BidController.withdraw':
+    'BidService asks for the administrator; withdraw_bid() takes the company from the session scope.',
 };
 
 /** Routes whose answer holds a link through which no file leaves, each with why. */
