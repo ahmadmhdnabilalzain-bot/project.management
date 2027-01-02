@@ -105,7 +105,8 @@ services:
       <<: &common
         DEPLOYMENT_PROFILE: demo
         HOST: 127.0.0.1
-        CLIENT_NAME: story
+        # A client's copy runs under its own name: the product refuses any other.
+        CLIENT_NAME: ${STORY_CLIENT_NAME:-story}
         LOG_LEVEL: info
         S3_ENDPOINT: https://127.0.0.1:9443
         S3_REGION: us-east-1
