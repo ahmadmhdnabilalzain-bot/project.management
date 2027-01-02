@@ -138,6 +138,18 @@ describe.each(HOLDERS)('a blocker held by $name', ({ role }) => {
     expect(cleared.json()).toMatchObject({ status: 'resolved' });
   });
 
+  it('does_not_let_them_name_a_clear_date_while_acknowledging', async () => {
+    const id = await raisedAgainst(holderOf(role));
+    const browser = await signedIn(holderOf(role));
+
+    const body = { expectedClearDate: '2099-02-01' };
+    const answer = await send(browser, `${BASE}/${id}/acknowledge`, body, '"1"');
+
+    expect(answer.statusCode, answer.body).toBe(403);
+    const still = await browser.request('GET', `${BASE}/${id}`);
+    expect(still.json()).toMatchObject({ acknowledgedAt: null, expectedClearDate: null });
+  });
+
   it('gives_them_no_other_step', async () => {
     const id = await raisedAgainst(holderOf(role));
     const browser = await signedIn(holderOf(role));

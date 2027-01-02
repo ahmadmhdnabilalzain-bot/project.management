@@ -5,6 +5,7 @@ import {
   listBlockersRoute,
   raiseBlockerRequestSchema,
   raiseBlockerRoute,
+  acknowledgeBlockerRoute,
   redateBlockerRoute,
   resolveBlockerRoute,
   attachmentSchema,
@@ -215,6 +216,22 @@ describe('one blocker', () => {
     expect(await screen.findByText('The change was not made')).toBeInTheDocument();
     expect(screen.getByRole('dialog').textContent).not.toContain('STAGE_GATE_CLOSED');
     expect(screen.getByRole('dialog').textContent).toMatch(/stage/i);
+  });
+
+  it('asks_no_clear_date_of_a_holder_who_may_not_set_one', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open(RECORD, {
+      records: [blocker({ actions: ['acknowledge', 'resolve'], expectedClearDate: '2099-02-01' })],
+    });
+    await user.click(await screen.findByRole('button', { name: 'We have seen this' }));
+
+    expect(within(screen.getByRole('dialog')).queryByLabelText(/date/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(sent(acknowledgeBlockerRoute)).toHaveLength(1);
+    });
+    expect(JSON.stringify(sent(acknowledgeBlockerRoute))).not.toContain('expectedClearDate');
   });
 
   it('asks_for_what_a_step_needs_before_sending', async () => {
