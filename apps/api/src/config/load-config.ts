@@ -3,12 +3,12 @@ import { registerSensitiveEnvironment } from '../platform/redaction/registered-v
 import { type AppConfig, envSchema, toAppConfig } from './app-config.js';
 import {
   type Environment,
-  fromRepository,
   installationFor,
   moduleSwitchesFor,
   readingClientFolder,
   setOr,
 } from './client-folder-config.js';
+import { fromRepository } from './repository-paths.js';
 import { type ConfigIssue, ConfigValidationError } from './config-error.js';
 
 export { type ConfigIssue, ConfigValidationError };
@@ -26,7 +26,11 @@ export function loadConfig(environment: Environment): AppConfig {
       ...config,
       ...installationFor(result.data, config.deploymentProfile, clientFolder.client?.slug),
       clientFolder,
-      moduleSwitches: moduleSwitchesFor(result.data.MODULES_DISABLED, clientFolder.disabledModules),
+      moduleSwitches: moduleSwitchesFor(
+        result.data.MODULES_DISABLED,
+        clientFolder.disabledModules,
+        result.data.MODULES_ENABLED,
+      ),
     };
   }
   const issues = result.error.issues.map((issue): ConfigIssue => {

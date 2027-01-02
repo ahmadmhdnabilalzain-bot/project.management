@@ -125,6 +125,7 @@ def make_environment() -> dict[str, str]:
     values["STORY_USER_PASSWORD"] = "story-" + secrets.token_hex(12)
     values["STORY_DATA_ROOT"] = root_key()
     values["STORY_SESSION_ROOT"] = root_key()
+    values["STORY_ATTENDANCE_KEY"] = root_key()
     values["STORY_COMMIT"] = commit
     values["STORY_EVENTS_PRIVATE"], values["STORY_EVENTS_PUBLIC"] = event_key_pair()
     values["STORY_TLS_DIR"] = str(TLS)
@@ -211,7 +212,7 @@ def up(demo: bool = False, seeded: bool = True) -> None:
         seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
         psql("\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + seed)
     elif seeded:
-        for seed_file in ("seed.sql", "contracts-seed.sql"):
+        for seed_file in ("seed.sql", "contracts-seed.sql", "attendance-seed.sql"):
             psql((ROOT / "infra/story" / seed_file).read_text(encoding="utf-8"))
     compose("up", "-d", "api", "relay", "worker", "web", "tls", *(["auth-edge"] if demo else []))
     # The demo's gate answers 404 to a request without the key, so its API is asked directly.
