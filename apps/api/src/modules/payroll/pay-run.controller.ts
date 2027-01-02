@@ -8,7 +8,17 @@ import {
   type ReturnPayRun,
   returnPayRunSchema,
 } from '@pm/contracts';
-import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
@@ -49,6 +59,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.submit)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.submit, companyPayResource)
   submit(
@@ -61,6 +72,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.approve)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.approve, companyPayResource)
   approve(
@@ -73,6 +85,7 @@ export class PayRunController {
   }
 
   @Route(payRunRoutes.return)
+  @HttpCode(200)
   @CompanyRoute()
   @RequirePermission(STEP_PERMISSIONS.return, companyPayResource)
   sendBack(
