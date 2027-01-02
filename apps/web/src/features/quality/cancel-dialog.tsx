@@ -22,9 +22,9 @@ export function CancelDialog({
       isOpen
       onClose={onClose}
       title={t('inspection.cancelTitle')}
-      footer={
+      footer={(dismiss) => (
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={dismiss}>
             {t('inspection.close')}
           </Button>
           <Button
@@ -37,7 +37,7 @@ export function CancelDialog({
             {t('inspection.cancel')}
           </Button>
         </>
-      }
+      )}
     >
       <TextArea
         label={t('inspection.cancelReason')}

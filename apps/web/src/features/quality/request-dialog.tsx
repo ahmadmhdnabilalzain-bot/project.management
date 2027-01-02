@@ -3,7 +3,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, Select, TextArea } from '../../components/ui';
 import { CommandError } from './command-error';
-import { offeredDisciplines } from './discipline-options';
+import { offeredDisciplines, placesFor } from './discipline-options';
 import { useNames } from './names';
 
 export interface RequestValues {
@@ -51,6 +51,15 @@ export function RequestDialog({
   const set = (field: keyof RequestValues) => (event: { target: { value: string } }) => {
     setValues((now) => ({ ...now, [field]: event.target.value }));
   };
+  // A place the new discipline does not take is chosen no longer.
+  const setDiscipline = (event: { target: { value: string } }) => {
+    const disciplineCode = event.target.value;
+    setValues((now) => {
+      const takes = placesFor(choices.locations, disciplineCode);
+      const stays = takes.some((place) => place.id === now.locationNodeId);
+      return { ...now, disciplineCode, locationNodeId: stays ? now.locationNodeId : '' };
+    });
+  };
   const missing = (field: keyof RequestValues) =>
     isTried && values[field].trim() === '' ? t('inspection.required') : undefined;
 
@@ -79,16 +88,16 @@ export function RequestDialog({
       isOpen
       onClose={onClose}
       title={t(initial ? 'inspection.editTitle' : 'inspection.newTitle')}
-      footer={
+      footer={(dismiss) => (
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={dismiss}>
             {t('inspection.close')}
           </Button>
           <Button type="submit" form={form} disabled={isBusy}>
             {t('inspection.saveDraft')}
           </Button>
         </>
-      }
+      )}
     >
       <form id={form} onSubmit={save} className="flex flex-col gap-3" noValidate>
         {initial === undefined && (
@@ -98,7 +107,7 @@ export function RequestDialog({
             error={missing('disciplineCode')}
             placeholder={t('inspection.choose')}
             options={disciplines}
-            onChange={set('disciplineCode')}
+            onChange={setDiscipline}
           />
         )}
         {canMove && (
@@ -116,7 +125,7 @@ export function RequestDialog({
               value={values.locationNodeId}
               error={missing('locationNodeId')}
               placeholder={t('inspection.choose')}
-              options={nodes(choices.locations)}
+              options={nodes(placesFor(choices.locations, values.disciplineCode))}
               onChange={set('locationNodeId')}
             />
           </>

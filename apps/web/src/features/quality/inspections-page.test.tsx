@@ -10,29 +10,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { CHOICES, inspection, SEEN_BY, summary } from '../../test/fake-inspections';
+import { CHOICES, inspection, SEEN_BY } from '../../test/fake-inspections';
+import { inspectionServer as server, sent } from '../../test/inspection-server';
 import { renderApp } from '../../test/render-app';
 
 const LIST = `/projects/${TEST_PROJECT.projectId}/quality`;
-
-function server(record: InspectionDetail, rows = [summary(record)], canCreate = true) {
-  const call = vi.fn((route: RouteContract, _options?: unknown) => {
-    const answers: Readonly<Record<string, unknown>> = {
-      listInspectionRequests: { items: rows, nextCursor: null },
-      getInspectionChoices: canCreate
-        ? CHOICES
-        : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
-      getInspectionRequest: record,
-    };
-    return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
-  });
-  return { client: { call } as unknown as ApiClient, call };
-}
-
-const sent = (call: ReturnType<typeof server>['call'], operation: string) =>
-  call.mock.calls
-    .filter(([route]) => route.operationId === operation)
-    .map(([, options]) => options);
 
 describe('the fake records', () => {
   it('are_what_the_contract_says', () => {
@@ -83,6 +65,40 @@ describe('the inspection requests', () => {
         body: { disciplineCode: 'MEP', noItpReason: 'Pour.', lang: 'en' },
       });
     });
+  });
+});
+
+describe('the places a new request offers', () => {
+  it('are_those_that_take_the_chosen_discipline', async () => {
+    const user = userEvent.setup();
+    const { client, call } = server(inspection({ status: 'draft' }), []);
+    const [place] = CHOICES.locations;
+    if (place === undefined) throw new Error('No place in the fake choices.');
+    const narrowed = { ...place, id: '0190c7a1-0000-7000-8000-00000000e001', code: 'W9' };
+    call.mockImplementation((route: RouteContract) =>
+      Promise.resolve({
+        status: 200,
+        data:
+          route.operationId === 'getInspectionChoices'
+            ? { ...CHOICES, locations: [place, { ...narrowed, only: ['CIVIL'] }] }
+            : { items: [], nextCursor: null },
+      }),
+    );
+    await renderApp({ path: LIST, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'New request' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const places = () => within(dialog.getByLabelText('Place')).getAllByRole('option');
+
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'CIVIL');
+    await user.selectOptions(dialog.getByLabelText('Place'), narrowed.id);
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'MEP');
+
+    // The place the new trade does not take is gone, and is no longer chosen.
+    expect(places()).toHaveLength(2);
+    expect(dialog.getByLabelText('Place')).toHaveValue('');
+    // It is cleared, not merely out of the list: taking the first trade again brings nothing back.
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'CIVIL');
+    expect(dialog.getByLabelText('Place')).toHaveValue('');
   });
 });
 

@@ -40,7 +40,10 @@ export function causeOf(blocking: ProjectMember) {
  * SHA-256 of everything a raise can send, in a fixed order, with absent fields as `null`. Stored
  * at create, so later edits of the blocker do not turn a genuine replay into a refusal.
  */
-export function raiseFingerprint(input: RaiseBlocker): string {
+export function raiseFingerprint(
+  input: RaiseBlocker,
+  keyOf: (discipline: string) => string = disciplineKey,
+): string {
   const { source } = input;
   const content = [
     input.blockedOrgId,
@@ -61,11 +64,15 @@ export function raiseFingerprint(input: RaiseBlocker): string {
     source.refType,
     source.refId,
     // Appended only when sent, so a fingerprint stored before the field existed still matches.
-    ...(input.discipline === undefined ? [] : [disciplineKey(input.discipline)]),
+    ...(input.discipline === undefined ? [] : [keyOf(input.discipline)]),
     ...(input.tradeId === undefined ? [] : [`trade:${input.tradeId}`]),
   ].map((value) => value ?? null);
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
+
+/** Records made before codes were written in upper case hold the fingerprint of the code as typed. */
+export const isSameRaise = (stored: string | null, input: RaiseBlocker): boolean =>
+  stored === raiseFingerprint(input) || stored === raiseFingerprint(input, (typed) => typed);
 
 /** The advisory lock of a source key. The order of the key's fields is part of the name. */
 export function sourceLock(projectId: string, key: SourceKey): string {

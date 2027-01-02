@@ -1,3 +1,4 @@
+import { createInspectionRequestSchema } from '@pm/contracts';
 import {
   decide,
   disciplineKey,
@@ -149,6 +150,29 @@ export function reachOf(
   };
 }
 
+/** A code the create request accepts: a limit may be typed as one that no save can name. */
+const isSendable = (code: string): boolean =>
+  createInspectionRequestSchema.shape.disciplineCode.safeParse(code).success;
+
+/**
+ * Which of the offered trades may be raised at one place, judged as the save judges it; `undefined`
+ * where the caller has no limit there. Two roles may each allow another trade at another place.
+ */
+export function disciplinesAt(
+  principal: Principal,
+  projectId: string,
+  locationPath: string,
+  offered: readonly string[],
+): string[] | undefined {
+  const raises = (disciplineCode: string): boolean =>
+    may(principal, projectId, 'wir:create', {
+      ownerOrgId: principal.orgId,
+      disciplineCode,
+      locationPath,
+    });
+  return raises(ANOTHER_DISCIPLINE) ? undefined : offered.filter(raises);
+}
+
 /**
  * What to offer someone who raises a request, each code as it will be stored. A limited caller gets
  * their own codes. Anyone else may raise any discipline: they get the codes the project's
@@ -176,6 +200,11 @@ export function raisableDisciplines(
     a.disciplines === 'all' ? [] : (a.disciplines ?? []),
   );
   const anyDiscipline = raises(ANOTHER_DISCIPLINE);
-  const codes = anyDiscipline ? projectCodes : listed.filter(raises);
-  return { disciplines: distinctDisciplines(codes.map(disciplineKey)).sort(), anyDiscipline };
+  // A limit may name a trade the appointments do not, beside another that takes any: it stays.
+  const own = listed.filter(raises);
+  const codes = anyDiscipline ? [...projectCodes, ...own] : own;
+  return {
+    disciplines: distinctDisciplines(codes.map(disciplineKey).filter(isSendable)).sort(),
+    anyDiscipline,
+  };
 }
