@@ -33,7 +33,8 @@ export function FilesDialog({
   const { t } = useTranslation('programme');
   const can = useCan();
   const download = useDownload(programme.projectId);
-  const mayImport = can(PROGRAMME_PERMISSIONS.files);
+  // An own-company view downloads the built file of its activities and brings nothing in.
+  const mayImport = can(PROGRAMME_PERMISSIONS.files) && !programme.isOwnCompanyView;
   return (
     <Dialog isOpen onClose={onClose} title={t('files.title')}>
       <div className="grid gap-6">

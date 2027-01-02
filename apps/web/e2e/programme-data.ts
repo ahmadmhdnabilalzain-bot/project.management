@@ -50,6 +50,7 @@ const [first, second, third] = ACTIVITIES;
 
 const PROGRAMME = {
   projectId: PROJECT.projectId,
+  isOwnCompanyView: false,
   rowVersion: 4,
   projectStart: '2027-01-04',
   dataDate: null,
@@ -138,6 +139,7 @@ const LOOK_AHEAD = {
     isStarted: index === 0,
     isOverdue: index === 0,
     isCritical: true,
+    isHeldByOthers: false,
     waitingOn:
       index === 1
         ? [

@@ -40,7 +40,8 @@ describe('the owner of a programme, through a real session', () => {
   it('belongs to the main contractor that started it, not to a second one', async () => {
     const second = await signedIn('secondMain');
     const before = await read(await signedIn('main'));
-    expect((await second.request('GET', BASE)).statusCode).toBe(404);
+    // It reads its own company's rows only, and none is its own.
+    expect(await read(second)).toMatchObject({ isOwnCompanyView: true, activities: [] });
     const write = await send(
       second,
       `${BASE}/changes`,

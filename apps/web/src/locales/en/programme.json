@@ -216,7 +216,8 @@
       "SF": "{{activity}} has to start before this can finish"
     },
     "blocker": "{{ref}}: {{title}}",
-    "blocked": "Blocked"
+    "blocked": "Blocked",
+    "heldByOthers": "Work of another company before it is still open."
   },
   "weeklyPlan": {
     "title": "Weekly plan",
@@ -245,5 +246,6 @@
     "note": "Note",
     "choose": "Choose",
     "commit": "Commit"
-  }
+  },
+  "ownCompanyView": "Only your company's activities are shown."
 }

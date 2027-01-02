@@ -11,15 +11,18 @@ export function assertOwner(caller: ProgrammeCaller, ownerOrgId: string): void {
   }
 }
 
-/** A consultant or the developer reads it; a main contractor that does not own it may not. */
-export async function assertNotAnotherContractor(
+/**
+ * `own`: another main contractor, which reads its own company's rows only. The database holds that
+ * (`programme_company`); this says what else to leave out: totals over rows it does not see.
+ */
+export async function reachOf(
   participants: Pick<ProgressRepository, 'mainContractors'>,
   tx: TenantTransaction,
   caller: ProgrammeCaller,
   projectId: string,
   ownerOrgId: string,
-): Promise<void> {
-  if (caller.orgId === ownerOrgId) return;
+): Promise<'whole' | 'own'> {
+  if (caller.orgId === ownerOrgId) return 'whole';
   const contractors = await participants.mainContractors(tx, projectId);
-  if (contractors.includes(caller.orgId)) assertOwner(caller, ownerOrgId);
+  return contractors.includes(caller.orgId) ? 'own' : 'whole';
 }

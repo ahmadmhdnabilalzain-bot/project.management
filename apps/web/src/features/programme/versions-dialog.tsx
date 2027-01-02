@@ -36,7 +36,9 @@ export function VersionsDialog({
   return (
     <Dialog isOpen onClose={onClose} title={t('versions.title')}>
       <div className="grid gap-6">
-        {can(PROGRAMME_PERMISSIONS.edit) && <Save projectId={programme.projectId} />}
+        {can(PROGRAMME_PERMISSIONS.edit) && !programme.isOwnCompanyView && (
+          <Save projectId={programme.projectId} />
+        )}
         {versions.error && (
           <ErrorState
             title={t('versions.loadFailed')}

@@ -195,3 +195,27 @@ describe('the programme screen', () => {
     expect(screen.getByRole('button', { name: 'إضافة نشاط' })).toBeInTheDocument();
   });
 });
+
+describe('the programme of another company', () => {
+  it('says_it_is_the_own_part_and_offers_no_change_of_the_programme', async () => {
+    const fake = fakeProgramme({
+      programme: { ...programme(), isOwnCompanyView: true, projectFinish: null },
+    });
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}/programme`,
+      permissions: ['schedule:view', 'schedule:edit', 'schedule:import', 'look_ahead:view'],
+      apiClient: fake.client,
+    });
+
+    expect(await screen.findByText("Only your company's activities are shown.")).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^(Calendars|Dates|Add activity)$/ }),
+    ).not.toBeInTheDocument();
+    // Its own activities still download as files; nothing is brought in.
+    await userEvent.click(screen.getByRole('button', { name: 'Files' }));
+    const files = within(await screen.findByRole('dialog'));
+    expect(files.getByRole('button', { name: /XER/ })).toBeVisible();
+    expect(files.queryByText(/Import/)).not.toBeInTheDocument();
+  });
+});

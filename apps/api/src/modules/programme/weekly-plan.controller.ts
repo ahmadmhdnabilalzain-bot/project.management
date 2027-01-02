@@ -21,7 +21,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { planResource } from '../progress/plan.resource.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 import { runProgrammeCommand } from './programme.commands.js';
 import { WeeklyPlanService } from './weekly-plan.service.js';
 
@@ -43,7 +43,7 @@ export class WeeklyPlanController {
     @Query(new ZodValidationPipe(weeklyPlanQuerySchema)) query: WeeklyPlanQuery,
   ): Promise<WeeklyPlan> {
     const caller = callerOf(request);
-    return this.database.withScope({ tenantId: caller.tenantId, projectId }, (tx) =>
+    return this.database.withScope(partyScope(caller, projectId), (tx) =>
       this.service.get(tx, caller, projectId, query.week),
     );
   }
@@ -95,7 +95,7 @@ export class WeeklyPlanController {
     @Param('commitmentId', idPipe) commitmentId: string,
   ): Promise<{ id: string }> {
     const caller = callerOf(request);
-    return this.database.withScope({ tenantId: caller.tenantId, projectId }, (tx) =>
+    return this.database.withScope(partyScope(caller, projectId), (tx) =>
       this.service.remove(tx, caller, projectId, commitmentId),
     );
   }

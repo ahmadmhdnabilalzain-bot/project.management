@@ -20,7 +20,7 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { planResource } from '../progress/plan.resource.js';
-import { callerOf } from './programme.caller.js';
+import { callerOf, partyScope } from './programme.caller.js';
 import { runProgrammeCommand } from './programme.commands.js';
 import { ProgrammeService } from './programme.service.js';
 
@@ -44,8 +44,7 @@ export class ProgrammeController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<ProgrammeNodes> {
-    const { tenantId } = callerOf(request);
-    return this.database.withScope({ tenantId, projectId }, async (tx) => ({
+    return this.database.withScope(partyScope(callerOf(request), projectId), async (tx) => ({
       nodes: await this.service.nodes(tx, projectId),
     }));
   }
@@ -58,9 +57,8 @@ export class ProgrammeController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<Programme> {
     const caller = callerOf(request);
-    const programme = await this.database.withScope(
-      { tenantId: caller.tenantId, projectId },
-      (tx) => this.service.get(tx, caller, projectId),
+    const programme = await this.database.withScope(partyScope(caller, projectId), (tx) =>
+      this.service.get(tx, caller, projectId),
     );
     reply.header('etag', formatRowVersionEtag(programme.rowVersion));
     return programme;

@@ -37,6 +37,7 @@ const programme = (activities: ProgrammeActivity[]): Programme => ({
   dataDate: null,
   mustFinishBy: null,
   lagCalendar: 'predecessor',
+  isOwnCompanyView: false,
   projectFinish: null,
   calendars: [],
   activities,

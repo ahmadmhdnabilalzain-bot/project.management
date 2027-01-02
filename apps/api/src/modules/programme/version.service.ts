@@ -67,8 +67,10 @@ export class ProgrammeVersionService {
     caller: ProgrammeCaller,
     projectId: string,
   ): Promise<ProgrammeVersion[]> {
-    await this.deps.programmes.assertReads(tx, caller, projectId);
-    return this.deps.versions.list(tx, projectId);
+    const reach = await this.deps.programmes.reach(tx, caller, projectId);
+    const versions = await this.deps.versions.list(tx, projectId);
+    if (reach === 'whole') return versions;
+    return versions.map((version) => ({ ...version, projectFinish: null }));
   }
 
   async compare(
@@ -82,7 +84,7 @@ export class ProgrammeVersionService {
     if (version === null) throw new ProgrammeError('notFound', 'There is no such version.');
     const saved = await this.deps.versions.activities(tx, projectId, versionId);
     return {
-      version,
+      version: programme.isOwnCompanyView ? { ...version, projectFinish: null } : version,
       projectFinish: programme.projectFinish,
       activities: compareActivities(saved, programme),
     };

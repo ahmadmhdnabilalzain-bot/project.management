@@ -36,6 +36,8 @@ export const lookAheadSchema = z.object({
       /** Predecessors that still hold it. */
       waitingOn: z.array(z.object({ ...activity, type: z.enum(LINK_TYPES) })),
       /** Open site blockers on its WBS node that the caller may see. */
+      /** Only in an own-company view: work of another company still holds it. */
+      isHeldByOthers: z.boolean(),
       blockers: z.array(
         z.object({
           id: z.uuid(),

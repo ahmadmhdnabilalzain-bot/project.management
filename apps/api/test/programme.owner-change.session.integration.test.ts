@@ -169,7 +169,10 @@ describe('a change of the owner of a programme', () => {
     );
     expect(change.statusCode, change.body).toBe(200);
     // The former owner, were it back as a main contractor, is one that does not own it.
-    expect((await (await signedIn('main')).request('GET', BASE)).statusCode).toBe(404);
+    expect(await read(await signedIn('main'))).toMatchObject({
+      isOwnCompanyView: true,
+      activities: [],
+    });
 
     // The audit keeps hashes of the values, so what is read back is the event itself.
     const audit = await fixture.adminPool.query(

@@ -41,8 +41,10 @@ export function ProgrammePage() {
   const can = useCan();
   const programme = useProgramme(user, projectId);
   const [open, setOpen] = useState<Open>();
-  const mayEdit = can(PROGRAMME_PERMISSIONS.edit);
   const data = programme.data;
+  // Another company's programme: its own activities to read, nothing of the programme to write.
+  const isOwnCompanyView = data?.isOwnCompanyView === true;
+  const mayEdit = can(PROGRAMME_PERMISSIONS.edit) && !isOwnCompanyView;
   const close = () => {
     setOpen(undefined);
   };
@@ -140,6 +142,7 @@ export function ProgrammePage() {
         />
       )}
       {programme.isPending && <Skeleton />}
+      {isOwnCompanyView && <p className="mb-3 text-sm">{t('ownCompanyView')}</p>}
       {data === null && <NotStarted projectId={projectId} mayStart={mayEdit} />}
       {data != null && (
         <Activities

@@ -122,19 +122,16 @@ describe('saved versions of the programme', () => {
     expect(response.statusCode, response.body).toBe(status);
   });
 
-  it.each(['secondMain', 'otherContractor', 'outsider'] as const)(
-    'is_not_shown_to_the_%s',
-    async (party) => {
-      const browser = await signedIn(party);
-      const answers = [
-        await browser.request('GET', VERSIONS),
-        await browser.request('GET', `${VERSIONS}/${first.id}/comparison`),
-      ];
+  it.each(['otherContractor', 'outsider'] as const)('is_not_shown_to_the_%s', async (party) => {
+    const browser = await signedIn(party);
+    const answers = [
+      await browser.request('GET', VERSIONS),
+      await browser.request('GET', `${VERSIONS}/${first.id}/comparison`),
+    ];
 
-      expect(answers.map((a) => a.statusCode)).toEqual([404, 404]);
-      expect(answers.map((a) => a.body).join('')).not.toContain('Tender programme');
-    },
-  );
+    expect(answers.map((a) => a.statusCode)).toEqual([404, 404]);
+    expect(answers.map((a) => a.body).join('')).not.toContain('Tender programme');
+  });
 
   it('answers_not_found_for_a_version_that_does_not_exist', async () => {
     const response = await (

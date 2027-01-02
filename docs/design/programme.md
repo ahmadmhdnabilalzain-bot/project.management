@@ -215,6 +215,11 @@ company only (the transaction names that company, as for class PRV). A query
 that forgets the filter then returns nothing of others. PG-PLAN has a test that
 reads the tables directly in that scope.
 
+As built: the policy admits a row to its own company, to the owner of the programme and to the
+client and consultant parties, so a transaction that names no company reads nothing. Because a
+limited reader cannot see another company's predecessors, the writer stores on each activity whether
+one still holds it (`held_by_others`); the look-ahead says no more than that.
+
 ## 6. Versions, baseline and look-ahead
 
 - **Save a version** copies the current programme. A comparison shows, per

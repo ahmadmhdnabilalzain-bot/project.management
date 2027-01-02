@@ -79,6 +79,7 @@ export function programme(changes: Partial<Programme> = {}): Programme {
   return {
     projectId: TEST_PROJECT.projectId,
     rowVersion: 4,
+    isOwnCompanyView: false,
     projectStart: '2027-01-04',
     dataDate: null,
     mustFinishBy: null,
@@ -158,6 +159,7 @@ export const LOOK_AHEAD: LookAhead = {
       isOverdue: true,
       isCritical: false,
       waitingOn: [],
+      isHeldByOthers: false,
       blockers: [],
     },
     {
@@ -170,6 +172,7 @@ export const LOOK_AHEAD: LookAhead = {
       isStarted: false,
       isOverdue: false,
       isCritical: true,
+      isHeldByOthers: false,
       waitingOn: [
         { activityId: id('0a010'), code: 'A10', nameEn: 'Excavate', nameAr: 'حفر', type: 'FS' },
       ],

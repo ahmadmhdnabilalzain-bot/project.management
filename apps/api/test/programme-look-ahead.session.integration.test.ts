@@ -118,13 +118,10 @@ describe('the look-ahead of the programme', () => {
     expect(JSON.stringify(result)).not.toContain('BLK-');
   });
 
-  it.each(['secondMain', 'otherContractor', 'outsider'] as const)(
-    'is_not_shown_to_the_%s',
-    async (party) => {
-      const response = await (await signedIn(party)).request('GET', LOOK_AHEAD);
+  it.each(['otherContractor', 'outsider'] as const)('is_not_shown_to_the_%s', async (party) => {
+    const response = await (await signedIn(party)).request('GET', LOOK_AHEAD);
 
-      expect(response.statusCode, response.body).toBe(404);
-      expect(response.body).not.toContain('BLK-');
-    },
-  );
+    expect(response.statusCode, response.body).toBe(404);
+    expect(response.body).not.toContain('BLK-');
+  });
 });

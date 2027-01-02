@@ -49,6 +49,7 @@ const programme: Programme = {
   dataDate: null,
   mustFinishBy: null,
   lagCalendar: 'predecessor',
+  isOwnCompanyView: false,
   projectFinish: '2027-01-08',
   calendars: [
     {

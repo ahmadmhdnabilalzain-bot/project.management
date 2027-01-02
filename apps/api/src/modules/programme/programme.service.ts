@@ -20,7 +20,7 @@ import { readCalendar } from '../../platform/calendar/calendar-admin.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ProgressRepository } from '../progress/progress.repository.js';
-import { assertNotAnotherContractor, assertOwner } from './programme.access.js';
+import { assertOwner, reachOf } from './programme.access.js';
 import { ProgrammeError } from './programme.errors.js';
 import type { ProgrammeRepository, ProgrammeRow } from './programme.repository.js';
 import {
@@ -62,11 +62,15 @@ export class ProgrammeService {
 
   async get(tx: TenantTransaction, caller: ProgrammeCaller, projectId: string): Promise<Programme> {
     const { ownerOrgId, ...row } = await this.require(tx, projectId, 'share');
-    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, ownerOrgId);
-    const { repository } = this.deps;
+    const { participants, repository } = this.deps;
+    const reach = await reachOf(participants, tx, caller, projectId, ownerOrgId);
+    const isOwnCompanyView = reach === 'own';
     return {
       projectId,
       ...row,
+      // Dates over the whole network: not a limited reader's.
+      ...(isOwnCompanyView ? { projectFinish: null, mustFinishBy: null } : {}),
+      isOwnCompanyView,
       calendars: await calendarsOf(this.deps, tx, projectId),
       activities: await repository.activities(tx, projectId),
       links: await repository.links(tx, projectId),
@@ -182,13 +186,18 @@ export class ProgrammeService {
   }
 
   /** Refuses whoever may not see the programme, without loading it. */
-  async assertReads(
+  /**
+   * Refused as "not found" without a programme. What of it the caller reads; `update` also holds
+   * it to the commit, for a write that a limited reader may make too.
+   */
+  async reach(
     tx: TenantTransaction,
     caller: ProgrammeCaller,
     projectId: string,
-  ): Promise<void> {
-    const row = await this.require(tx, projectId, 'share');
-    await assertNotAnotherContractor(this.deps.participants, tx, caller, projectId, row.ownerOrgId);
+    lock: 'share' | 'update' = 'share',
+  ): Promise<'whole' | 'own'> {
+    const { ownerOrgId } = await this.require(tx, projectId, lock);
+    return reachOf(this.deps.participants, tx, caller, projectId, ownerOrgId);
   }
 
   /** The owner's alone, and no change to the programme lands until the command commits. */

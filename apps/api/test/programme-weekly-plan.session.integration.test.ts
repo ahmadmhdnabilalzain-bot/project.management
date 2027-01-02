@@ -219,21 +219,18 @@ describe('the weekly plan', () => {
     expect((await plan('main')).total).toMatchObject({ committed: 3, done: 1 });
   });
 
-  it.each(['secondMain', 'otherContractor', 'outsider'] as const)(
-    'is_not_there_for_the_%s',
-    async (party) => {
-      const [first] = (await plan('main')).commitments;
-      const responses = [
-        await (await signedIn(party)).request('GET', PLAN),
-        await commit(party, ACTIVITIES[0], NEXT_WEEK),
-        await answer(party, first?.id ?? '', { isDone: true }),
-        await remove(party, first?.id ?? ''),
-      ];
+  it.each(['otherContractor', 'outsider'] as const)('is_not_there_for_the_%s', async (party) => {
+    const [first] = (await plan('main')).commitments;
+    const responses = [
+      await (await signedIn(party)).request('GET', PLAN),
+      await commit(party, ACTIVITIES[0], NEXT_WEEK),
+      await answer(party, first?.id ?? '', { isDone: true }),
+      await remove(party, first?.id ?? ''),
+    ];
 
-      for (const response of responses) {
-        expect(response.statusCode, response.body).toBe(404);
-        expect(response.body).not.toContain('steel');
-      }
-    },
-  );
+    for (const response of responses) {
+      expect(response.statusCode, response.body).toBe(404);
+      expect(response.body).not.toContain('steel');
+    }
+  });
 });
