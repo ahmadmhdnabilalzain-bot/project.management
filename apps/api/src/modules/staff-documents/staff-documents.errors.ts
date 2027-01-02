@@ -14,6 +14,13 @@ export const notFound = (): DomainError =>
 export const referenceInvalid = (field: string): DomainError =>
   rule(PROBLEM_CODES.referenceInvalid, `${field} names nothing you can use.`);
 
+/** A company that left the project keeps what is on record, and takes no change. */
+export const companyNotCurrent = (): DomainError =>
+  rule(
+    PROBLEM_CODES.referenceInvalid,
+    'This company has left the project: what is held for it can only be read.',
+  );
+
 export const typeNotApplicable = (message: string): DomainError =>
   rule(PROBLEM_CODES.documentTypeNotApplicable, message);
 
