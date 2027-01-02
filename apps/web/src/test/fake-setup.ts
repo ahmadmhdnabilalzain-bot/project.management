@@ -7,6 +7,7 @@ import type {
   Participation,
   Project,
   RouteContract,
+  StructurePreview,
   SessionResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -28,6 +29,7 @@ export const HOST_ADMINISTRATOR: SessionUser = testUser({
     'invitation:view',
     'invitation:revoke',
     'project:create',
+    'project:edit',
     'participant:view',
     'participant:invite',
     'participant:edit',
@@ -102,6 +104,22 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   ...changes,
 });
 
+export const CLEAN_PREVIEW: StructurePreview = {
+  added: 4,
+  renamed: 1,
+  companiesSet: 2,
+  leavesWithoutCompany: 0,
+  notInFile: 3,
+  faults: [],
+  faultCount: 0,
+  exampleRows: 0,
+  entries: [
+    { row: 2, kind: 'location', code: 'B1', nameEn: 'Tower A', change: 'added' },
+    { row: 3, kind: 'wbs', code: 'STR', nameEn: 'Structure', change: 'renamed' },
+    { row: 4, kind: 'wbs', code: 'STR/001', nameEn: 'Raft', change: null },
+  ],
+};
+
 export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
   projectMemberId: '0190c7a1-0000-7000-8000-0000000000f7',
   userId: member().userId,
@@ -115,6 +133,11 @@ export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
 
 export interface FakeSetup {
   readonly seats?: readonly ListedSeat[];
+  readonly preview?: StructurePreview;
+  /** What later checks of a file answer, once the first has answered `preview`. */
+  readonly laterPreview?: StructurePreview;
+  /** What an import fails with. */
+  readonly importFails?: Error;
   readonly assignable?: AssignableRoles['data'];
   readonly participations?: readonly Participation[];
   readonly companies?: readonly Company[];
@@ -131,6 +154,7 @@ export interface FakeSetup {
 const page = <T>(data: readonly T[]) => ({ data, page: { limit: 100, nextCursor: null } });
 
 export function fakeSetup(server: FakeSetup = {}) {
+  let checks = 0;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     if (route.operationId === server.holds) return new Promise(() => undefined);
@@ -146,6 +170,11 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page([PROJECT_RECORD]));
       case 'listProjectSeats':
         return ok(page(server.seats ?? []));
+      case 'previewStructureImport':
+        checks += 1;
+        return ok(
+          (checks > 1 ? server.laterPreview : undefined) ?? server.preview ?? CLEAN_PREVIEW,
+        );
       case 'listRegisterLocations':
         return ok(
           page([
@@ -175,6 +204,15 @@ export function fakeSetup(server: FakeSetup = {}) {
           membershipId: invitation().membershipId,
           expiresAt: invitation().expiresAt,
           link: 'https://example.test/invitation#one-time',
+        });
+      case 'importStructure':
+        if (server.importFails) return Promise.reject(server.importFails);
+        return ok({
+          added: 4,
+          renamed: 1,
+          companiesSet: 2,
+          leavesWithoutCompany: 0,
+          notInFile: 3,
         });
       case 'createProject':
         return ok(PROJECT_RECORD);

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
+import { StructureImportController } from './structure-import.controller.js';
 import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { CompanyController } from './company.controller.js';
 import { ProjectSetupController } from './project-setup.controller.js';
@@ -36,7 +37,12 @@ import { UserService } from './services/user.service.js';
  */
 @Module({
   imports: [IdempotencyModule, ProjectStructureModule],
-  controllers: [CompanyController, CompanyRoleController, ProjectSetupController],
+  controllers: [
+    CompanyController,
+    CompanyRoleController,
+    ProjectSetupController,
+    StructureImportController,
+  ],
   providers: [
     CompanyPeopleRepository,
     ProjectSetupRepository,

@@ -20,7 +20,7 @@ describe('readCsv', () => {
     ['a,b"c', 'A quote starts in the middle of a value.'],
     ['a,"b"c', 'Text follows a closing quote.'],
   ])('refuses %j', (text, message) => {
-    expect(() => readCsv(text)).toThrow(new CsvFault(1, message));
+    expect(() => readCsv(text)).toThrow(new CsvFault(1, message, 'badQuoting'));
   });
 });
 
@@ -81,5 +81,36 @@ describe('readStructureFile', () => {
     const rows = Array.from({ length: MAX_ROWS + 1 }, (_, at) => `N${String(at)},,N,,package,`);
 
     expect(faultsOf(file(...rows))).toEqual([`1: More than ${String(MAX_ROWS)} rows.`]);
+  });
+});
+
+describe('a CSV as Excel writes it where the decimal mark is a comma', () => {
+  it('is read with semicolons', () => {
+    const text = [HEADER.replaceAll(',', ';'), 'P1;;Plot, north;;plot;'].join('\r\n');
+
+    const { rows, faults } = readStructureFile(text);
+
+    expect(faults).toEqual([]);
+    expect(rows).toMatchObject([{ key: 'P1', nameEn: 'Plot, north' }]);
+  });
+
+  it('keeps commas as the separator when the header has them', () => {
+    expect(readStructureFile(file('P1,,Plot; north,,plot,')).rows[0]?.nameEn).toBe('Plot; north');
+  });
+});
+
+describe("the template's example rows", () => {
+  it('are left out, and counted', () => {
+    const { rows, faults, exampleRows } = readStructureFile(
+      file(
+        'EX-P,,(Example) Plot,,plot,',
+        'EX-B,EX-P,(example) Tower,,building,',
+        'P1,,Plot,,plot,',
+      ),
+    );
+
+    expect(faults).toEqual([]);
+    expect(rows.map((row) => row.code)).toEqual(['P1']);
+    expect(exampleRows).toBe(2);
   });
 });

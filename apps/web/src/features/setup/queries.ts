@@ -119,7 +119,7 @@ export function useInvitations(scope: ProjectScope, companyId: string, isAllowed
 }
 
 /** Whatever a change answers, what is shown is read again: a refusal may mean it moved on. */
-function useRefresh(scope: ProjectScope) {
+export function useRefresh(scope: ProjectScope) {
   const queries = useQueryClient();
   return () => queries.invalidateQueries({ queryKey: setupKey(scope) });
 }

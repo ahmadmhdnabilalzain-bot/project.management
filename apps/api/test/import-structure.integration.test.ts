@@ -556,3 +556,23 @@ describe('the list of locations', () => {
     expect([403, 404]).toContain(asStranger.statusCode);
   });
 });
+
+describe('a file larger than one set of writes', () => {
+  it('writes every row and gives every activity its company', async () => {
+    const many = Array.from({ length: 1101 }, (_, n) => `ZS${String(n)}`);
+    const file = [
+      'code,parent_code,name_en,node_type,responsible_org',
+      'ZSP,,Sets,package,',
+      ...many.map((code) => `${code},ZSP,Work ${code},activity,Example Contracting`),
+    ].join('\n');
+
+    const report = await run(file);
+
+    expect(report).toMatchObject({ added: 1102, companiesSet: 1101 });
+    const [stored] = await rows(
+      `select count(*)::int as n from wbs_progress_config c
+         join wbs_nodes w on w.id = c.wbs_node_id where w.code like 'ZS%'`,
+    );
+    expect(stored?.['n']).toBe(1101);
+  }, 60_000);
+});
