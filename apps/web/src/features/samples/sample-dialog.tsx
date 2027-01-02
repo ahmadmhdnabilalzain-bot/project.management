@@ -30,8 +30,9 @@ export function SampleDialog({
   const form = useId();
   const choices = useSampleChoices(user, projectId);
   const save = useSaveSample(user, projectId, submittalId);
-  // A change made meanwhile is refused, never written over.
-  const [base] = useState(rowVersion);
+  // The version the values were read at, so a change made meanwhile is refused, never written over.
+  // A sample that does not exist yet starts from the record on the page.
+  const [base] = useState(saved?.rowVersion ?? rowVersion);
   const [values, setValues] = useState(() => valuesOf(saved?.sample));
   const [errors, setErrors] = useState<SampleErrors>({});
 
@@ -69,6 +70,7 @@ export function SampleDialog({
             values={values}
             errors={errors}
             choices={choices.data}
+            savedPlaces={saved?.names.usageLocations ?? []}
             onChange={(change) => {
               setValues((typed) => ({ ...typed, ...change }));
             }}

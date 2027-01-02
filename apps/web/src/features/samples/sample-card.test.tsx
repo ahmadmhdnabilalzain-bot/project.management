@@ -160,6 +160,41 @@ describe('the sample on a submittal', () => {
     ]);
   });
 
+  it('shows_a_ticked_place_that_is_gone_and_lets_it_be_removed', async () => {
+    const gone = { ...CHOICES, locations: [] };
+    const sent = await open({ records: [DRAFT], sample: SAMPLE, sampleChoices: gone });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit sample details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit sample details' });
+    const place = await within(dialog).findByRole('checkbox', {
+      name: 'Tower A (no longer available)',
+    });
+    expect(place).toBeChecked();
+    await userEvent.click(place);
+    expect(place).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'The whole project' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(saveMaterialSampleRoute)).toMatchObject([{ body: { usageLocationNodeIds: [] } }]);
+    });
+  });
+
+  it('saves_on_the_version_of_the_sample_it_shows', async () => {
+    // The page's record is newer than the sample in the form: a save must not write over it.
+    const older = { ...SAMPLE, rowVersion: DRAFT.rowVersion - 1 };
+    const sent = await open({ records: [DRAFT], sample: older });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit sample details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit sample details' });
+    await within(dialog).findByRole('option', { name: 'Gulf Build' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(sent(saveMaterialSampleRoute)).toMatchObject([{ ifMatch: older.rowVersion }]);
+    });
+  });
+
   it('records_where_the_physical_sample_is', async () => {
     const sent = await open({ records: [DRAFT], sample: SAMPLE });
 

@@ -9,7 +9,7 @@ import { organisations } from '../../platform/database/schema/organisations.js';
 import { locationNodes } from '../../platform/database/schema/index.js';
 import { participants } from '../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { submittals } from '../document-control/index.js';
+import { submittals, workingPartiesOf } from '../document-control/index.js';
 import { sampleLogEntries, sampleRevisionDetails, sampleUsageLocations } from './sample.schema.js';
 
 /** Which revision a row belongs to, and who writes it. */
@@ -195,9 +195,7 @@ export class SampleRepository {
       .innerJoin(organisations, eq(organisations.id, participants.organisationId))
       .where(
         and(
-          eq(participants.projectId, projectId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
+          workingPartiesOf(projectId),
           or(
             eq(participants.accessMode, 'record_only'),
             eq(participants.organisationId, ownOrganisationId),
