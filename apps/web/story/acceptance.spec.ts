@@ -167,6 +167,16 @@ async function walk(page: Page, person: Person): Promise<Walk> {
   return found;
 }
 
+/** Script errors and answers of 500 or above on this page, also ones the app gets over by asking again. */
+function faultsOf(page: Page): string[] {
+  const faults: string[] = [];
+  page.on('pageerror', (error) => faults.push(`script: ${error.message}`));
+  page.on('response', (answer) => {
+    if (answer.status() >= SERVER_ERROR) faults.push(`${answer.status()} ${answer.url()}`);
+  });
+  return faults;
+}
+
 /** A page as its reader sees it: no error, no refusal, and no amount that is not theirs. */
 async function check(page: Page, person: Person, link: string): Promise<void> {
   await open(page, link);
@@ -212,6 +222,7 @@ for (const person of PEOPLE) {
   // Without this a person who is refused everything passes the walk: a refusal holds no amount.
   test(`is_answered_their_project_and_its_contracts: ${person.login}`, async ({ browser }) => {
     const page = await signIn(browser, person);
+    const faults = faultsOf(page);
     const project = await read(page, `/api/v1/projects/${person.project}`);
     expect(project.status(), 'their project').toBe(OK);
     const items = await contractsOf(page, person);
@@ -227,15 +238,12 @@ for (const person of PEOPLE) {
         await expect(page.getByText(CONTRACTS[name].sum.toLocaleString('en-US'))).toBeVisible();
       }
     }
+    expect(faults).toEqual([]);
   });
 
   test(`opens_every_page_of_their_navigation: ${person.login}`, async ({ browser }) => {
     const page = await signIn(browser, person);
-    const faults: string[] = [];
-    page.on('pageerror', (error) => faults.push(`script: ${error.message}`));
-    page.on('response', (answer) => {
-      if (answer.status() >= SERVER_ERROR) faults.push(`${answer.status()} ${answer.url()}`);
-    });
+    const faults = faultsOf(page);
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
     // The menu is whole once the project has said what this person may do, and the entries of the
     // areas have loaded.
