@@ -541,6 +541,8 @@ describe('the review queue', () => {
 
     for (const [who, path, cursor] of [
       [second.manager, 'review-queue', queue.page.nextCursor],
+      // Another person of the same company.
+      [holder.timekeeper, 'review-queue', queue.page.nextCursor],
       [holder.manager, 'events', queue.page.nextCursor],
       [holder.manager, 'review-queue', list.page.nextCursor],
       [holder.manager, 'events', `${list.page.nextCursor ?? ''}x`],
