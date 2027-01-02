@@ -1,7 +1,7 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { TenantTransaction } from '../database/tenant-transaction.js';
 import { SEARCH_LIMITS } from './limits.js';
-import { parseQueryTree, type QueryTree } from './query-tree.js';
+import { parseQueryTree, type QueryParts, queryParts, type QueryTree } from './query-tree.js';
 import { textParts } from './searchable-text.js';
 import type { SearchMatch, SearchPart, SearchRecord } from './search-source.js';
 
@@ -55,18 +55,39 @@ function holds(tree: QueryTree, parts: readonly SearchPart[]): SQL {
   )})`;
 }
 
-const treeOf = async (tx: TenantTransaction, q: string): Promise<string> => {
-  const asked = await tx.execute(sql`select querytree(${queryOf(q)}) as tree`);
-  return (asked.rows as { tree: string }[])[0]?.tree ?? '';
-};
+interface ReadQuery extends QueryParts {
+  /** What `querytree` gives: the words required, with the negations left out. */
+  readonly required: string;
+}
+
+/** The query as the database parsed it, so that no rule of its syntax is guessed here. */
+async function readQuery(tx: TenantTransaction, q: string): Promise<ReadQuery> {
+  const asked = await tx.execute(
+    sql`select querytree(${queryOf(q)}) as required, ${queryOf(q)}::text as whole`,
+  );
+  const row = (asked.rows as { required: string; whole: string }[])[0];
+  return { required: row?.required ?? '', ...queryParts(row?.whole ?? '') };
+}
 
 /** A source's prefilter and page choice, for records that hold what `tree` asks. */
-function matching(q: string, tree: QueryTree | null, byCode: boolean): SearchMatch {
+function matching(
+  q: string,
+  tree: QueryTree | null,
+  { phrases }: QueryParts,
+  byCode: boolean,
+): SearchMatch {
   const match = (reference: SQLWrapper, ...parts: SearchPart[]): SQL =>
     sql`(${tree ? holds(tree, parts) : sql`false`} or ${byCode ? codeMatch(reference, q) : sql`false`})`;
-  const wordsHeld = (column: SQLWrapper): SQL =>
-    sql`array(select unnest(tsvector_to_array(${column}))
+  const wordsHeld = (column: SQLWrapper): SQL => {
+    const words = sql`array(select unnest(tsvector_to_array(${column}))
       intersect select unnest(tsvector_to_array(${vectorOf(sql`${q}::text`)})))`;
+    // A phrase is held like one more word, so that a part with it is chosen too.
+    return phrases.length === 0
+      ? words
+      : sql`(${words} || array(select phrase
+          from jsonb_array_elements_text(${JSON.stringify(phrases)}::jsonb) as p(phrase)
+          where ${column} @@ phrase::tsquery))`;
+  };
   const answers = (column: SQLWrapper): SQL => sql`coalesce(${column} @@ ${queryOf(q)}, false)`;
   return Object.assign(match, { wordsHeld, answers });
 }
@@ -80,7 +101,8 @@ function matching(q: string, tree: QueryTree | null, byCode: boolean): SearchMat
  * load a whole project. The whole query is applied later, to the readable text alone.
  */
 export async function searchMatch(tx: TenantTransaction, q: string): Promise<SearchMatch> {
-  return matching(q, parseQueryTree(await treeOf(tx, q)), true);
+  const read = await readQuery(tx, q);
+  return matching(q, parseQueryTree(read.required), read, true);
 }
 
 /** Records that hold some of the words and not all: what to look for, and how to judge them. */
@@ -90,9 +112,6 @@ export interface PartialSearch {
   readonly query: SQL;
 }
 
-/** A `-word` or a `-"phrase"` as the person wrote it. */
-const LEFT_OUT = /(?:^|\s)-("[^"]*"?|[^\s"]+)/g;
-
 /**
  * `null` when a part of the words would not be a fair answer: one word alone, a phrase (also a
  * hyphenated number, which is read as one) or a choice with `or`, whose matches are whole already.
@@ -101,18 +120,18 @@ export async function partialSearch(
   tx: TenantTransaction,
   q: string,
 ): Promise<PartialSearch | null> {
-  const asked = await treeOf(tx, q);
-  if (asked.includes('<')) return null;
-  const tree = parseQueryTree(asked);
+  const read = await readQuery(tx, q);
+  if (read.required.includes('<')) return null;
+  const tree = parseQueryTree(read.required);
   if (tree === null || !('all' in tree)) return null;
   const words = tree.all.flatMap((part) => ('word' in part ? [part.word] : []));
   if (words.length !== tree.all.length || new Set(words).size < 2) return null;
   const any: QueryTree = { any: [...new Set(words)].map((word) => ({ word })) };
   const some = sql`${[...new Set(words)].join(' | ')}::tsquery`;
-  const left = [...q.matchAll(LEFT_OUT)].map((found) => found[1]).join(' or ');
+  const without = read.excluded.map((excluded) => sql` && !!${excluded}::tsquery`);
   return {
-    match: matching(q, any, false),
-    query: left ? sql`(${some} && !!${queryOf(left)})` : some,
+    match: matching(q, any, read, false),
+    query: sql`(${some}${sql.join(without, sql``)})`,
   };
 }
 

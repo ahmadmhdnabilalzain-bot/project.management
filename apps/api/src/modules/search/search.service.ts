@@ -112,7 +112,10 @@ async function partialsOf(
   return matchRecords(
     { ids: ids.filter((id) => !taken.has(id)), read },
     (records) => rankRecords(tx, q, records, query),
-    { cap: SEARCH_LIMITS.partialCandidatesPerKind },
+    {
+      cap: SEARCH_LIMITS.partialCandidatesPerKind,
+      bound: SEARCH_LIMITS.partialCandidatesReadPerKind,
+    },
   );
 }
 

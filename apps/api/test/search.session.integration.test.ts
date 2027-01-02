@@ -379,6 +379,14 @@ describe('records that hold only some of the words', () => {
     expect(idsOf(found, 'rfi')).toEqual([rfi]);
   });
 
+  it.each(['- parapet', '(-parapet)', '-"parapet"'])(
+    'never hold a word left out as %s',
+    async (left) => {
+      const found = await search('engineer', `travertine membrane ${left}`, '&kind=rfi');
+      expect(idsOf(found, 'rfi')).toEqual([rfi]);
+    },
+  );
+
   it('fill no more than the limit', async () => {
     const [group] = (await search('engineer', 'waterproofing parapet', '&kind=rfi&limit=1')).groups;
     expect(group?.items.map((item) => item.id)).toEqual([rfiDraft]);
@@ -671,6 +679,31 @@ describe('the words of a file', () => {
     // The sixth page is not read, so the record answers five of the words, not all six.
     expect((await snippetOfHit(words.slice(0, 5).join(' '))).partial).toBeUndefined();
     expect((await snippetOfHit(words.join(' '))).partial).toBe(true);
+  });
+
+  it('keeps the page with a phrase when earlier pages hold its words apart', async () => {
+    await pagesOfSubmittal(
+      [
+        'An axolotl here and a quokka there.',
+        'Fit one axolotl quokka at each riser.',
+        'A narwhal flange.',
+        'Isolator zr, rating 45.',
+        'Item zr-45 as fitted.',
+      ],
+      60,
+    );
+
+    for (const query of ['"axolotl quokka" narwhal', 'zr-45 narwhal']) {
+      // A hyphenated number is read as a phrase too.
+      const found = await search('engineer', query, '&kind=submittal');
+      expect(fullIdsOf(found, 'submittal'), query).toEqual([submittal]);
+    }
+  });
+
+  it('leaves out a record that holds an excluded phrase on a later page', async () => {
+    await pagesOfSubmittal(['A red pangolin.', 'An okapi.', 'The red okapi itself.'], 80);
+
+    expect(await search('engineer', 'pangolin -"red okapi"', '&kind=submittal')).toEqual(EMPTY);
   });
 
   it('gives no words of an earlier revision that the reader may not open', async () => {
