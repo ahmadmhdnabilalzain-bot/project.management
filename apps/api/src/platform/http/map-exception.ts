@@ -10,6 +10,7 @@ import {
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
+  CLIENT_DECISION_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
@@ -45,6 +46,11 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionNotOpen]: 'Decision Not Open',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionSourceKindInvalid]: 'Source Kind Invalid',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionLinkKindInvalid]: 'Link Kind Invalid',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionDueReasonRequired]: 'Due Date Reason Required',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionAttachmentRoleNotAllowed]: 'File Role Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

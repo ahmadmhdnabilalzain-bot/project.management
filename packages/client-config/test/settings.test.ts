@@ -18,12 +18,15 @@ describe('loadClientSettings', () => {
   it('reads the client name, the product name and the switched-off modules', () => {
     const dir = folder({
       'settings.json': { schemaVersion: 1, client, product: { family: 'Acme Sites' } },
-      'modules.json': { schemaVersion: 1, disabled: ['quality', 'document-control'] },
+      'modules.json': {
+        schemaVersion: 1,
+        disabled: ['quality', 'client-decisions', 'document-control'],
+      },
     });
     expect(loadClientSettings(dir)).toEqual({
       client,
       product: { family: 'Acme Sites' },
-      disabledModules: ['quality', 'document-control'],
+      disabledModules: ['quality', 'client-decisions', 'document-control'],
     });
   });
 

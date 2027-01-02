@@ -60,6 +60,11 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   pinAlreadyPlaced: 'PIN_ALREADY_PLACED',
   /** Pins are placed on the current published revision of a drawing only. */
   pinNotCurrentRevision: 'PIN_NOT_CURRENT_REVISION',
+  /** A decision takes changes only as a draft or when returned. */
+  /** A variation, a deviation or a claim is never the source of a decision. */
+  /** The kind of record cannot be linked to a decision. */
+  /** A date typed by a person says why. */
+  /** A priced file belongs to a variation, not to a decision. */
 } as const;
 
 export type DocumentControlProblemCode =

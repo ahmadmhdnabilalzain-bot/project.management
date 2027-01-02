@@ -23,7 +23,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   calendar
   camp
   cashflow_forecast
-  client_decision
   cobie
   commitment
   competency_requirement

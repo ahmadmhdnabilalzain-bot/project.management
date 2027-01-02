@@ -69,7 +69,7 @@ describe('registeredConsumers', () => {
       ).map(({ name }) => name);
 
     expect(names()).toContain('documents.canonical-copy');
-    expect(names('quality', 'document-control', 'tendering')).not.toContain(
+    expect(names('quality', 'client-decisions', 'tendering', 'document-control')).not.toContain(
       'documents.canonical-copy',
     );
   });
@@ -84,7 +84,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.issue-on-activation');
 
     expect(issuer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(issuer('quality', 'document-control', 'tendering')).toBeUndefined();
+    expect(issuer('quality', 'client-decisions', 'tendering', 'document-control')).toBeUndefined();
   });
 
   it('shares submittals with a company that joins, unless document control is off', () => {
@@ -97,7 +97,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.share-submittals-on-activation');
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
+    expect(sharer('quality', 'client-decisions', 'tendering', 'document-control')).toBeUndefined();
   });
 
   it('shares requests with a company that joins, unless document control is off', () => {
@@ -110,7 +110,7 @@ describe('registeredConsumers', () => {
       ).find(({ name }) => name === 'document-control.share-rfis-on-activation');
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
-    expect(sharer('quality', 'document-control', 'tendering')).toBeUndefined();
+    expect(sharer('quality', 'client-decisions', 'tendering', 'document-control')).toBeUndefined();
   });
 
   it('shares submitted forms with a company that joins, unless the forms are off', () => {

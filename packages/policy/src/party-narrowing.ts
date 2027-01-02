@@ -118,6 +118,8 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     ...NOC_WRITES,
     STAGE_ADMIN,
     ...TENDER_WRITES,
+    // A design sub-consultant raises no decision of the client (rule R-CD-2).
+    'client_decision:create',
   ),
   supervision_consultant: except(
     'drawing:create',

@@ -315,6 +315,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/forms/submissions/submission.service.ts',
   'modules/forms/submissions/submission.submit.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Decisions are held by record grant: these bind the principal's organisation, never one from
+  // the request; the files bind the company the attachment layer took from the principal.
+  'modules/client-decisions/decision.attachments.ts',
+  'modules/client-decisions/decision.service.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -492,6 +496,10 @@ const PARTY_BINDING_FILES = [
   'modules/forms/submissions/share-on-activation.consumer.ts',
   'modules/forms/submissions/submission.attachments.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Decisions are held by record grant: these bind the principal's organisation, never one from
+  // the request; the files bind the company the attachment layer took from the principal.
+  'modules/client-decisions/decision.attachments.ts',
+  'modules/client-decisions/decision.service.ts',
 ];
 
 /**

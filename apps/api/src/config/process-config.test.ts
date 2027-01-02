@@ -244,7 +244,10 @@ describe('the renderer of the document jobs in production', () => {
   });
 
   it('is not required when document control is off', () => {
-    const off = { ...without, MODULES_DISABLED: 'quality,document-control,tendering' };
+    const off = {
+      ...without,
+      MODULES_DISABLED: 'quality,client-decisions,document-control,tendering',
+    };
 
     expect(loadWorkerConfig(off, { withRelay: false }).renderer).toBeNull();
   });
