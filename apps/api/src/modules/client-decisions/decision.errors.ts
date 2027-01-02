@@ -67,6 +67,10 @@ export const questionAsked = rule(
   CODES.decisionQuestionAsked,
   'One question was asked since the decision was last sent.',
 );
+export const noProgrammeDate = rule(
+  CODES.decisionNoProgrammeDate,
+  'The programme has no planned start for this activity. Give a due date.',
+);
 export const noQuestion = rule(CODES.decisionNoQuestion, 'No question waits for a reply.');
 export const alreadySuperseded = rule(
   CODES.decisionAlreadySuperseded,

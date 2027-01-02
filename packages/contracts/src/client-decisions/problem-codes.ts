@@ -14,6 +14,7 @@ export const CLIENT_DECISION_PROBLEM_CODES = {
   decisionAlreadySuperseded: 'DECISION_ALREADY_SUPERSEDED',
   decisionQuestionAsked: 'DECISION_QUESTION_ASKED',
   decisionNoQuestion: 'DECISION_NO_QUESTION',
+  decisionNoProgrammeDate: 'DECISION_NO_PROGRAMME_DATE',
 } as const;
 
 export type ClientDecisionProblemCode =

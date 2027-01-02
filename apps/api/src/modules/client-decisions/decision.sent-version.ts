@@ -31,6 +31,8 @@ const SENT_FIELDS = [
   'leadTimeWorkingDays',
   'dueOn',
   'dueBasis',
+  'baselineId',
+  'activityPlannedStart',
   'dueReasonCode',
   'effectAreas',
   'criticalToHandover',

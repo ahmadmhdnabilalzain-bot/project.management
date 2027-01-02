@@ -81,6 +81,7 @@
     "DECISION_ANSWER_REQUIRED": "اختر أحد الخيارات أو اكتب الإجابة.",
     "DECISION_ALREADY_SUPERSEDED": "حلّ قرار أحدث محل هذا القرار.",
     "DECISION_QUESTION_ASKED": "طُرح سؤال من قبل منذ آخر إرسال للقرار.",
+    "DECISION_NO_PROGRAMME_DATE": "لا يتضمن البرنامج تاريخ بدء مخططاً لهذا النشاط. أدخل تاريخ الاستحقاق.",
     "DECISION_NO_QUESTION": "لا يوجد سؤال ينتظر الرد.",
     "DECISION_ATTACHMENT_ROLE_NOT_ALLOWED": "الملف الذي يتضمن أسعارًا يخص أمر التغيير وليس القرار.",
     "REVISION_IN_USE": "لهذا المخطط مراجعة قيد العمل بالفعل. أكملوها أو اسحبوها أولاً.",

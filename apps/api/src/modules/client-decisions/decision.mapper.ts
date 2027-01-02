@@ -73,6 +73,7 @@ export function toDecisionResponse(decision: Decision, viewer: DecisionViewer): 
     disciplineCode: decision.disciplineCode,
     leadTimeWorkingDays: decision.leadTimeWorkingDays,
     dueDate: decision.dueOn,
+    activityPlannedStart: decision.activityPlannedStart,
     dueBasis: decision.dueBasis as DecisionResponse['dueBasis'],
     dueReasonCode: decision.dueReasonCode as DecisionResponse['dueReasonCode'],
     effectAreas: decision.effectAreas as DecisionResponse['effectAreas'],

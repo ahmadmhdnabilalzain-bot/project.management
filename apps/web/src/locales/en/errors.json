@@ -81,6 +81,7 @@
     "DECISION_ANSWER_REQUIRED": "Choose an option, or write the answer.",
     "DECISION_ALREADY_SUPERSEDED": "A newer decision already replaces this one.",
     "DECISION_QUESTION_ASKED": "One question was already asked since the decision was last sent.",
+    "DECISION_NO_PROGRAMME_DATE": "The programme has no planned start for this activity. Give a due date.",
     "DECISION_NO_QUESTION": "No question is waiting for a reply.",
     "DECISION_ATTACHMENT_ROLE_NOT_ALLOWED": "A file with prices belongs to a variation, not to a decision.",
     "REVISION_IN_USE": "The drawing already has a revision in progress. Finish or withdraw it first.",

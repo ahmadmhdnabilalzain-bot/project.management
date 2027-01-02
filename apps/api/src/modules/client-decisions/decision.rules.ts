@@ -25,6 +25,7 @@ export interface Draft {
   readonly criticalToHandover: boolean;
   readonly slipDaysPerDayLate: number;
   readonly dueReasonCode: string | null;
+  readonly dueBasis: string;
 }
 
 /**
@@ -55,7 +56,7 @@ export function assertDraft(draft: Draft): void {
   if (!draft.criticalToHandover && draft.slipDaysPerDayLate > 0) {
     throw invalidField('Slip days apply only to a decision that is critical to handover.');
   }
-  if (draft.dueReasonCode === null) throw dueReasonRequired();
+  if (draft.dueBasis === 'manual' && draft.dueReasonCode === null) throw dueReasonRequired();
 }
 
 export const snapshot = (decision: Decision) => ({
@@ -73,13 +74,19 @@ export const keptOr = <T>(given: T | undefined, stored: T): T =>
 
 /** Only the fields the request named, under their column names. */
 export function columnsOf(input: UpdateDecisionRequest): Changes {
-  const { affectedOrganisationId, addressedOrganisationId, dueDate, sourceKind, ...same } = input;
+  // The due date is set apart, with what it rests on.
+  const {
+    affectedOrganisationId,
+    addressedOrganisationId,
+    dueDate: _,
+    sourceKind,
+    ...same
+  } = input;
   return Object.fromEntries(
     Object.entries({
       ...same,
       affectedOrgId: affectedOrganisationId,
       addressedOrgId: addressedOrganisationId,
-      dueOn: dueDate,
       sourceKind,
     }).filter(([, value]) => value !== undefined),
   );

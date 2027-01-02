@@ -40,6 +40,10 @@ their options, links and files, and their way to an answer through the approval 
 - The company asked may ask one question each time a decision is sent (`decision-question.service.ts`);
   the company that asked replies. The decision stays open, its due date stands, and deciding,
   sending back or withdrawing closes the question. The words are in the history.
+- A due date left out comes from the programme (`decision.due-date.ts`): the planned start of the
+  activity in the newest locked baseline less the lead time in working days. A typed date is `manual`
+  and needs a reason; `null` on an edit takes the programme's date again. A new baseline moves the
+  derived dates (`due-on-baseline.consumer.ts`).
 - Not built: the overdue blocker, reminders, and notices of a question or a reply.
 - The `overdue` filter asks the same question as the flag on each row; `overdue_since` is for
   the job that will raise the blocker, and nothing writes it yet.

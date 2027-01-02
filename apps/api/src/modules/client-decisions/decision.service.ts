@@ -41,6 +41,12 @@ import {
   nameableAsAffected,
   type CompanyScope,
 } from './decision.references.js';
+import {
+  type DueDate,
+  programmeDue,
+  type ProgrammeDue,
+  typedDueDate,
+} from './decision.due-date.js';
 import type { DecisionPosition, DecisionRepository } from './decision.repository.js';
 import { OWNER_SIDE } from './decision.submit-rules.js';
 import { DECISION_RECORD_TYPE } from './decision.schema.js';
@@ -104,6 +110,14 @@ export class DecisionService {
       body.affectedOrganisationId ??
       (party.partyType === 'main_contractor' ? caller.orgId : undefined);
     if (affectedOrgId === undefined) throw invalidField('Say which company the decision affects.');
+    const due =
+      body.dueDate === undefined
+        ? await programmeDue(tx, repository, await this.dependencies.calendar(tx), {
+            projectId,
+            wbsNodeId: body.wbsNodeId ?? null,
+            leadTimeWorkingDays: body.leadTimeWorkingDays ?? null,
+          })
+        : typedDueDate(body.dueDate);
     const draft: Draft = {
       titleEn: body.titleEn ?? null,
       titleAr: body.titleAr ?? null,
@@ -113,7 +127,8 @@ export class DecisionService {
       addressedOrgId: body.addressedOrganisationId,
       criticalToHandover: body.criticalToHandover ?? false,
       slipDaysPerDayLate: body.slipDaysPerDayLate ?? 0,
-      dueReasonCode: body.dueReasonCode ?? null,
+      dueReasonCode: due.dueBasis === 'manual' ? (body.dueReasonCode ?? null) : null,
+      dueBasis: due.dueBasis,
     };
     assertDraft(draft);
     if (draft.sourceRefId !== null) {
@@ -146,8 +161,7 @@ export class DecisionService {
       locationNodeId: body.locationNodeId ?? null,
       disciplineCode,
       leadTimeWorkingDays: body.leadTimeWorkingDays ?? null,
-      dueOn: body.dueDate,
-      dueBasis: 'manual',
+      ...due,
       effectAreas: body.effectAreas ?? [],
       hasCostIfLate: body.hasCostIfLate ?? false,
       lateEffectText: body.lateEffectText ?? null,
@@ -217,7 +231,8 @@ export class DecisionService {
       // A date moved since the last send is one of the changes that have not gone out.
       const sentAt = await repository.lastSentAt(tx, id);
       return updates.filter(
-        (update) => update.kind !== 'redated' || (sentAt !== null && update.at <= sentAt),
+        ({ kind, at }) =>
+          (kind !== 'redated' && kind !== 'baseline_revised') || (sentAt !== null && at <= sentAt),
       );
     });
   }
@@ -274,6 +289,8 @@ export class DecisionService {
     const { repository } = this.dependencies;
     return this.inScope(caller, projectId, async (tx) => {
       const before = await this.locked(tx, target, expectedRowVersion);
+      const due = await this.newDue(tx, projectId, before, input);
+      const dueBasis = due?.dueBasis ?? before.dueBasis;
       const draft: Draft = {
         titleEn: keptOr(input.titleEn, before.titleEn),
         titleAr: keptOr(input.titleAr, before.titleAr),
@@ -284,7 +301,9 @@ export class DecisionService {
         addressedOrgId: input.addressedOrganisationId ?? before.addressedOrgId,
         criticalToHandover: input.criticalToHandover ?? before.criticalToHandover,
         slipDaysPerDayLate: input.slipDaysPerDayLate ?? before.slipDaysPerDayLate,
-        dueReasonCode: keptOr(input.dueReasonCode, before.dueReasonCode),
+        dueReasonCode:
+          dueBasis === 'manual' ? keptOr(input.dueReasonCode, before.dueReasonCode) : null,
+        dueBasis,
       };
       assertDraft(draft);
       assertSameCompanies(before, draft);
@@ -301,7 +320,11 @@ export class DecisionService {
         ...(input.locationNodeId === undefined ? {} : { locationPath }),
       };
       if (!access.mayEdit(moved)) throw notAllowed();
-      await this.write(tx, caller, id, columnsOf(input));
+      await this.write(tx, caller, id, {
+        ...columnsOf(input),
+        ...due,
+        dueReasonCode: draft.dueReasonCode,
+      });
       const saved = await this.visible(tx, projectId, access, id);
       if (saved.dueOn !== before.dueOn) {
         await tx.insert(clientDecisionUpdates).values({
@@ -319,6 +342,28 @@ export class DecisionService {
       }
       await this.record(tx, caller, 'client_decision.edited', before, saved);
       return this.withParts(tx, saved);
+    });
+  }
+
+  /**
+   * What an edit does to the due date: a typed date is manual; `null`, or a change of the activity
+   * or the lead time of a derived date, takes it from the programme; else it stands.
+   */
+  private async newDue(
+    tx: TenantTransaction,
+    projectId: string,
+    before: Decision,
+    input: UpdateDecisionRequest,
+  ): Promise<DueDate | ProgrammeDue | undefined> {
+    if (typeof input.dueDate === 'string') return typedDueDate(input.dueDate);
+    const moved = input.wbsNodeId !== undefined || input.leadTimeWorkingDays !== undefined;
+    if (input.dueDate !== null && !(moved && before.dueBasis === 'programme_derived')) {
+      return undefined;
+    }
+    return programmeDue(tx, this.dependencies.repository, await this.dependencies.calendar(tx), {
+      projectId,
+      wbsNodeId: keptOr(input.wbsNodeId, before.wbsNodeId),
+      leadTimeWorkingDays: keptOr(input.leadTimeWorkingDays, before.leadTimeWorkingDays),
     });
   }
 

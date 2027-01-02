@@ -1,4 +1,4 @@
-import type { ListDecisionsQuery } from '@pm/contracts';
+import { DECISION_SETTING_DEFAULTS, type ListDecisionsQuery } from '@pm/contracts';
 import {
   and,
   asc,
@@ -21,6 +21,7 @@ import {
   clientDecisionLinks,
   clientDecisionOptions,
   clientDecisions,
+  clientDecisionSettings,
   clientDecisionUpdates,
   contractParty,
   grtAttachments,
@@ -130,6 +131,14 @@ export class DecisionRepository {
       and(eq(clientDecisions.projectId, projectId), eq(clientDecisions.id, id)),
     );
     return row ?? null;
+  }
+
+  async defaultLeadTime(tx: TenantTransaction, projectId: string): Promise<number> {
+    const [settings] = await tx
+      .select({ days: clientDecisionSettings.defaultLeadTimeWorkingDays })
+      .from(clientDecisionSettings)
+      .where(eq(clientDecisionSettings.projectId, projectId));
+    return settings?.days ?? DECISION_SETTING_DEFAULTS.defaultLeadTimeWorkingDays;
   }
 
   /** Those of the named decisions that this company holds. */
