@@ -90,6 +90,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'programme_activity.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'programme_activity.status': { notFreeText: 'CHECK list' },
   'programme_commitment.code': { guardedBy: 'programmeActivityInputSchema.code' },
+  // Earlier answers of the same row; only the service writes them, from the guarded `reason`.
+  'programme_commitment.earlier_answers': { guardedBy: 'commitmentResultSchema.reason' },
   'programme_commitment.name_ar': { guardedBy: 'programmeActivityInputSchema.nameAr' },
   'programme_commitment.name_en': { guardedBy: 'programmeActivityInputSchema.nameEn' },
   'programme_commitment.note': { guardedBy: 'commitActivitySchema.note' },
