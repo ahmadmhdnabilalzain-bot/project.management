@@ -164,36 +164,6 @@ export function progressOf(activities: readonly Activity[]): Progress | undefine
   return { planned: (planned / weight) * 100, actual: (actual / weight) * 100 };
 }
 
-export interface CurveDay {
-  readonly day: number;
-  readonly planned: number;
-  readonly actual: number | null;
-}
-
-function actualShare(a: Activity, at: number): number {
-  if (a.actual_start_day === null) return 0;
-  const end = a.actual_finish_day ?? 0;
-  return (a.progress_pct / 100) * elapsed(a.actual_start_day, end, at);
-}
-
-/** The S-curve, weekly from the start to the last forecast finish, always with today. */
-export function curve(activities: readonly Activity[], project: ProjectSeed): CurveDay[] {
-  const start = project.project.start_day;
-  const end = Math.max(project.project.handover_day, ...activities.map((a) => a.finish));
-  const days = new Set<number>([0, end]);
-  for (let day = 0; day >= start; day -= 7) days.add(day);
-  for (let day = 7; day < end; day += 7) days.add(day);
-  const sum = (share: (a: Activity) => number) =>
-    Math.round(activities.reduce((total, a) => total + a.share * share(a), 0) * 100) / 100;
-  return [...days]
-    .sort((a, b) => a - b)
-    .map((day) => ({
-      day,
-      planned: sum((a) => elapsed(a.planned_start_day, a.planned_finish_day, day)),
-      actual: day <= 0 ? sum((a) => actualShare(a, day)) : null,
-    }));
-}
-
 /** Columns of the floor matrix, each a group of trades. */
 export const TRADE_GROUPS = {
   structure: ['enabling', 'piling', 'concrete'],
