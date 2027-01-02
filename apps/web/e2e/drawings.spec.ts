@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DETAIL, id, ISSUED, SHOWN, ROWS, sheetPdf, SUPERSEDED_COPY } from './drawing-data';
+import {
+  answerNoModel,
+  DETAIL,
+  id,
+  ISSUED,
+  SHOWN,
+  ROWS,
+  sheetPdf,
+  SUPERSEDED_COPY,
+} from './drawing-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
 // The drawing register and one drawing, over a fake API with synthetic drawings. With
@@ -77,6 +86,7 @@ async function serveDrawings(page: Page, language: 'en' | 'ar' = 'en') {
       });
     },
   );
+  await answerNoModel(page);
 }
 
 /** Waits until the first page of the sheet has been painted on the canvas. */

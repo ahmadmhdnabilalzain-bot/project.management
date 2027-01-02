@@ -1,4 +1,4 @@
-import type { Browser } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 
 // Synthetic project data for the drawing screens: invented companies, numbers and sheets.
 
@@ -173,6 +173,16 @@ export const DETAIL = {
     revision(1, 'archived', 'Issued for construction', '11-30'),
   ],
 };
+
+/**
+ * Answers a drawing page's model lookup with "this is a sheet". Call it after a route that takes
+ * every drawing address, which would otherwise answer the lookup with a record.
+ */
+export const answerNoModel = (page: Page) =>
+  page.route(
+    (url) => /\/revisions\/[^/]+\/model$/.test(url.pathname),
+    (route) => route.fulfill({ json: { model: null } }),
+  );
 
 interface Issue {
   /** A review stamp, as the server draws one on a returned drawing. */

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { DETAIL } from './drawing-data';
+import { answerNoModel, DETAIL } from './drawing-data';
 import type { Storage } from './edge-server';
 import { fakeServer, PROJECT } from './support';
 
@@ -26,6 +26,7 @@ export async function openDrawing(
           : DETAIL,
       }),
   );
+  await answerNoModel(page);
   await page.goto(`${origin}/projects/${PROJECT.projectId}/document-control/drawings/${DETAIL.id}`);
 }
 
