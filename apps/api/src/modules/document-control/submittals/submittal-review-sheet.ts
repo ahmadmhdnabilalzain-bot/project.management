@@ -259,8 +259,9 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     };
     // The first date named stands, also on the paper of the review that answers after it.
     const again = datedAgain(prints, revision.resubmissionDueOn ?? resubmitBy);
-    const signature = signed === undefined ? {} : { signature: signed };
     const { note, stampSignature } = asSigned(paper, who.reviewerName, signed);
+    // A paper that prints another code than its reviewer signed carries no signature.
+    const signature = stampSignature === undefined ? {} : { signature: stampSignature };
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
       submittal: {
@@ -322,7 +323,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
           revision: revisionLabel,
           ...again,
           chain,
-          ...(stampSignature === undefined ? {} : { signature: stampSignature }),
+          ...signature,
         },
       },
     );

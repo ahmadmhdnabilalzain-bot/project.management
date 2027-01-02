@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTitleBlock, paperName, type Word } from '@pm/contracts/title-block';
+import { findTitleBlock, paperName, titleBlockValues, type Word } from '@pm/contracts/title-block';
 import { readDxf } from './read-dxf';
 
 const word = (text: string, x: number, y: number, more: Partial<Word> = {}): Word => ({
@@ -11,6 +11,22 @@ const word = (text: string, x: number, y: number, more: Partial<Word> = {}): Wor
 });
 
 const block = (number: string, x = 0) => [word('DWG No.', x, 10), word(number, x + 16, 10)];
+
+describe('a title that begins with the word date', () => {
+  it('is read as the title, not taken for the label of the date', () => {
+    const words = [
+      { text: 'Title', x: 700, y: 60, size: 8 },
+      { text: 'DATE PALM PLANTING PLAN', x: 760, y: 60, size: 12 },
+      { text: 'Date', x: 700, y: 20, size: 8 },
+      { text: '12/11/2026', x: 760, y: 20, size: 8 },
+    ];
+
+    expect(titleBlockValues(words, ['title', 'date'])).toEqual({
+      title: ['DATE PALM PLANTING PLAN'],
+      date: ['12/11/2026'],
+    });
+  });
+});
 
 describe('finding a title block', () => {
   it('takes the value beside a label, below it, or in one piece with it', () => {

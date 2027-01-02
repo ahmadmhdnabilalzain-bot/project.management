@@ -119,11 +119,14 @@ function DecisionPanel({
   // An approval with comments asks for the comments, the other answers for their reason.
   const asked = outcome === 'approved_with_comments' ? 'remarks' : 'reason';
   const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
+  // A proposal that has passed is the date the other review fixed, which stays.
+  const offered = submittal.proposedResubmissionOn;
+  const earliest = offered && offered < uaeDateIn(1) ? offered : uaeDateIn(1);
   const terms = isDated ? { resubmissionDueOn: sendAgainBy } : {};
   // Blank is no comment; anything else is kept in the one form the server stores.
   const written = comment.trim() === '' ? undefined : decisionCommentSchema.safeParse(comment);
   const isComplete = (): boolean => {
-    if (isDated && sendAgainBy < uaeDateIn(1)) setDateProblem('sendAgainTooSoon');
+    if (isDated && sendAgainBy < earliest) setDateProblem('sendAgainTooSoon');
     else if (isDated && sendAgainBy > uaeDateIn(RESUBMISSION_LIMIT_DAYS))
       setDateProblem('sendAgainTooFar');
     else if (written === undefined && isRequired) setProblem('needed');
@@ -237,6 +240,7 @@ function DecisionPanel({
       {isDated && (
         <ResubmissionField
           value={sendAgainBy}
+          earliest={earliest}
           problem={dateProblem}
           isDisabled={isFixing}
           onChange={(value) => {

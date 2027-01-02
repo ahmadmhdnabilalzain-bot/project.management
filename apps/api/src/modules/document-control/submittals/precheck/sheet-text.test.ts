@@ -93,3 +93,19 @@ describe('the words of the sheets of a PDF', () => {
     await expect(sheetsOf(await pdf(1), broken)).rejects.toThrow('no process');
   });
 });
+
+describe('a sheet with more text than is handed back', () => {
+  it('is not checkable, rather than missing what was cut off', async () => {
+    const cut = {
+      width: 10,
+      height: 10,
+      viewport: [1, 0, 0, -1, 0, 10],
+      items: [],
+      truncated: true,
+    };
+
+    const read = await sheetsOf(new Uint8Array(), { sheetWords: () => Promise.resolve([cut]) });
+
+    expect(read).toEqual({ sheets: [], fault: 'TOO_MUCH_TEXT' });
+  });
+});

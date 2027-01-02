@@ -23,6 +23,7 @@ import {
   stopStory,
   userOf,
 } from './submittal-story.fixture.js';
+import { backdate } from '../support/backdate.js';
 import {
   answers,
   draft,
@@ -121,14 +122,16 @@ describe('a project whose consultant has no HSE adviser', () => {
     const refused = await command('engineer', id, 'submit');
     await takeRole('resident', 'consultant_hse_adviser');
 
-    await join('hse');
-
     expect(refused.statusCode, refused.body).toBe(422);
     expect(refused.json<{ code: string }>().code).toBe('SUBMITTAL_NO_REVIEWER');
   });
 });
 
 describe('the review of a method statement', () => {
+  beforeAll(async () => {
+    await join('hse');
+  });
+
   it('opens for the consultant and the HSE adviser together, each with their own step', async () => {
     const id = await withBoth();
 
@@ -269,6 +272,31 @@ describe('the review of a method statement', () => {
     ]);
     await answers('resident', id, sentBackWith('The sequence is wrong.'));
     expect((await read('engineer', id)).resubmissionDueOn).toBe(first);
+  });
+
+  it('keeps that date also when it has passed before the second answer', async () => {
+    const id = await withBoth();
+    await answers('hse', id, sentBackWith('No fall protection.', workingDayIn(14)));
+    const passed = '2026-01-05';
+    await backdate(
+      fixture.postgres.adminPool,
+      'update submittal_revisions set resubmission_due_on = $1 where submittal_id = $2',
+      [passed, id],
+    );
+    expect((await read('resident', id)).proposedResubmissionOn).toBe(passed);
+
+    const other = await decide(
+      'resident',
+      id,
+      sentBackWith('The sequence is wrong.', workingDayIn(28)),
+      await ownStep('resident', id),
+    );
+    expect(other.json<{ errors: unknown[] }>().errors).toEqual([
+      { path: 'resubmissionDueOn', message: `ALREADY_SET:${passed}` },
+    ]);
+    await answers('resident', id, sentBackWith('The sequence is wrong.', passed));
+
+    expect((await read('engineer', id)).resubmissionDueOn).toBe(passed);
   });
 });
 

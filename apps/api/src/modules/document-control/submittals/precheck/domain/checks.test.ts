@@ -121,3 +121,23 @@ describe('file name pattern', () => {
     });
   });
 });
+
+describe('a file with one page that cannot be read', () => {
+  const scan: Sheet = { words: [], width: 10, height: 10 };
+
+  it('still fails for what a readable page lacks', () => {
+    expect(titleBlockPresent([scan, sheet('')], ALL, STRIP)).toMatchObject({
+      result: 'fail',
+      sheetRef: '2',
+    });
+    expect(revisionScheme([scan, sheet('3')], scheme, STRIP)).toMatchObject({
+      result: 'fail',
+      sheetRef: '2',
+    });
+  });
+
+  it('is not passed on the pages that can', () => {
+    expect(titleBlockPresent([sheet(), scan], ALL, STRIP).result).toBe('not_checkable');
+    expect(revisionScheme([sheet(), scan], scheme, STRIP).result).toBe('not_checkable');
+  });
+});

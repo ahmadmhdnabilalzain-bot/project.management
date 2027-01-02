@@ -10,7 +10,7 @@ import {
 import { reviewSheetsFor, reviewStepsFor, stampedFilesFor } from './domain/review-view.js';
 import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
-import { isConsultantStep } from './domain/review-chain.js';
+import { isConsultantStep, type ReviewStepKey } from './domain/review-chain.js';
 import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
@@ -19,14 +19,18 @@ export interface SubmittalViewer {
   readonly caller: Pick<SubmittalCaller, 'orgId' | 'userId'>;
   readonly access: Pick<
     SubmittalAccess,
-    'mayEdit' | 'maySubmit' | 'mayClose' | 'mayCreate' | 'mayDecide'
+    'mayEdit' | 'maySubmit' | 'mayClose' | 'mayCreate' | 'mayDecide' | 'takesStep'
   >;
 }
 
 function reviewOf(submittal: Submittal, { caller, access }: SubmittalViewer) {
   return reviewStepsFor(
     submittal.reviewSteps,
-    { ...caller, may: (permission) => access.mayDecide(submittal, permission) },
+    {
+      ...caller,
+      may: (permission) => access.mayDecide(submittal, permission),
+      takes: (stepKey) => access.takesStep(submittal.kind, stepKey as ReviewStepKey),
+    },
     submittal,
   );
 }

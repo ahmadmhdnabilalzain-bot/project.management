@@ -218,18 +218,33 @@ export async function record(tx: TenantTransaction, rows: readonly NewResult[]):
   if (rows.length > 0) await tx.insert(submittalPrecheckResults).values([...rows]);
 }
 
+/** The stored rows that may still be shown: of a submit, or of these files and checks. */
+export type RunFilter =
+  | { readonly runKind: 'submit' }
+  | { readonly attachmentIds: readonly string[]; readonly checkKeys: readonly PrecheckKey[] };
+
 /**
- * The rows of the last run. A sent revision takes no further run, so its last is that of its
- * submit.
+ * The rows of the last run among those the filter lets through. A sent revision takes no further
+ * run, so its last is that of its submit.
  */
 export async function lastRun(
   tx: TenantTransaction,
   revisionId: string,
+  filter: RunFilter,
 ): Promise<readonly (StoredResult & { filename: string })[]> {
+  const shown = and(
+    eq(submittalPrecheckResults.submittalRevisionId, revisionId),
+    ...('runKind' in filter
+      ? [eq(submittalPrecheckResults.runKind, filter.runKind)]
+      : [
+          inArray(submittalPrecheckResults.attachmentId, [...filter.attachmentIds]),
+          inArray(submittalPrecheckResults.checkKey, [...filter.checkKeys]),
+        ]),
+  );
   const [last] = await tx
     .select({ runId: submittalPrecheckResults.runId })
     .from(submittalPrecheckResults)
-    .where(eq(submittalPrecheckResults.submittalRevisionId, revisionId))
+    .where(shown)
     .orderBy(desc(submittalPrecheckResults.runAt))
     .limit(1);
   if (last === undefined) return [];
@@ -237,7 +252,7 @@ export async function lastRun(
     .select({ result: submittalPrecheckResults, filename: grtAttachments.originalFilename })
     .from(submittalPrecheckResults)
     .innerJoin(grtAttachments, eq(grtAttachments.id, submittalPrecheckResults.attachmentId))
-    .where(eq(submittalPrecheckResults.runId, last.runId))
+    .where(and(shown, eq(submittalPrecheckResults.runId, last.runId)))
     .orderBy(grtAttachments.originalFilename, submittalPrecheckResults.checkKey);
   return rows.map(({ result, filename }) => ({ ...result, filename }));
 }

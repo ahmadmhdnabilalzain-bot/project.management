@@ -14,6 +14,8 @@ export interface RawSheet {
   /** The matrix from the coordinates of the page to those of the page as it is shown. */
   readonly viewport: readonly number[];
   readonly items: readonly { readonly str: string; readonly transform: readonly number[] }[];
+  /** More pieces of text than are handed back: what is missing here may be on the sheet. */
+  readonly truncated: boolean;
 }
 
 /** No sheets for a file with more pages than `maxPages`: none of it is then spoken of. */
@@ -27,9 +29,13 @@ export async function readSheetWords(source: Uint8Array, maxPages: number): Prom
       const view = page.getViewport({ scale: 1 });
       const { items } = await page.getTextContent();
       const kept: RawSheet['items'][number][] = [];
+      let truncated = false;
       for (const item of items) {
-        if (kept.length >= MAX_SHEET_ITEMS) break;
         if (!('str' in item) || item.str.trim() === '') continue;
+        if (kept.length >= MAX_SHEET_ITEMS) {
+          truncated = true;
+          break;
+        }
         const transform = (item.transform as number[]).slice(0, 6);
         kept.push({ str: item.str.slice(0, MAX_ITEM_CHARS), transform });
       }
@@ -38,6 +44,7 @@ export async function readSheetWords(source: Uint8Array, maxPages: number): Prom
         height: view.height,
         viewport: view.transform,
         items: kept,
+        truncated,
       });
     }
     return sheets;

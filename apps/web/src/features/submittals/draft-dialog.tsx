@@ -34,6 +34,13 @@ interface DraftDialogProps {
   readonly onSaved?: (saved: SubmittalDetail) => void;
 }
 
+/** The picker whose chosen entry the server says is no longer in the project. */
+function refusedNode(error: Error): 'wbsNodeId' | 'activityNodeId' | undefined {
+  if (!(error instanceof ApiError) || error.code !== PROBLEM_CODES.referenceInvalid) return;
+  const named = error.problem?.errors?.map(({ path }) => path) ?? [];
+  return (['wbsNodeId', 'activityNodeId'] as const).find((field) => named.includes(field));
+}
+
 export function DraftDialog(props: DraftDialogProps) {
   const { t } = useTranslation('document-control');
   const form = useId();
@@ -151,16 +158,14 @@ function DraftForm({
     }
     setErrors({});
     onSaving(true);
-    // The form sends one reference, the work package. Refused, it was archived meanwhile.
-    const sentPackage = Boolean((checked.body as { wbsNodeId?: string | null }).wbsNodeId);
     const answered = {
       ...saved,
       onError: (error: Error) => {
-        const isRefusedReference =
-          error instanceof ApiError && error.code === PROBLEM_CODES.referenceInvalid;
-        if (!sentPackage || !isRefusedReference) return;
-        setValues((typed) => ({ ...typed, wbsNodeId: valuesOf(base).wbsNodeId }));
-        setErrors({ wbsNodeId: 'packageGone' });
+        const field = refusedNode(error);
+        // The list chosen from went stale: the entry was archived meanwhile.
+        if (field === undefined) return;
+        setValues((typed) => ({ ...typed, [field]: valuesOf(base)[field] }));
+        setErrors({ [field]: field === 'wbsNodeId' ? 'packageGone' : 'activityGone' });
         reloadPackages();
       },
     };

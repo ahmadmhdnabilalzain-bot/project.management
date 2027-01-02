@@ -1,4 +1,6 @@
 /** What a submit asks of the register and of the file jobs, beyond the draft's own fields. */
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
 import { DOCUMENT_CONTROL_PROBLEM_CODES } from '@pm/contracts';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { grtAttachments } from '../../../platform/database/schema/index.js';
@@ -15,6 +17,24 @@ import { CloseoutRepository } from '../closeout/closeout.repository.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
 import { isDrawingKind } from './domain/submittal-requirements.js';
 import type { Submittal } from './submittal.model.js';
+
+/**
+ * A design drawing becomes a sheet of the register when approved (design 02 §3.3), so its primary
+ * file is a PDF, or a DXF file the PDF is made of.
+ */
+export function assertSheetFormat(
+  kind: SubmittalKind,
+  named: readonly { readonly attachmentId: string; readonly role: string }[],
+  files: readonly { readonly id: string; readonly contentType: string }[],
+): void {
+  if (kind !== 'drawing') return;
+  const primary = named.find((file) => file.role === 'primary');
+  const type = files.find((file) => file.id === primary?.attachmentId)?.contentType;
+  if (primary === undefined || type === 'application/pdf' || type === DXF_CONTENT_TYPE) return;
+  throw new RequestValidationError([
+    { path: 'files.primary', message: 'A design drawing is sent as a PDF or a DXF file.' },
+  ]);
+}
 
 /** A copy of a file is not made yet. A retry may pass, because the copy is asked for. */
 export class CopyNotReadyError extends DomainError {

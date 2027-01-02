@@ -155,7 +155,9 @@ export async function startStoryWith(
       }),
     );
   }
-  const reader = await buildCompositor('submittal-story');
+  // A folder for each worker: files run side by side, and a build empties its folder first.
+  const worker = process.env['VITEST_WORKER_ID'] ?? '0';
+  const reader = await buildCompositor(`submittal-story-${worker}`);
   app = await startAuthApp({}, undefined, fixture.database, [], (builder) => {
     builder.overrideProvider(ObjectStorage).useValue(storage);
     // The same process production starts, from a build of its sources.

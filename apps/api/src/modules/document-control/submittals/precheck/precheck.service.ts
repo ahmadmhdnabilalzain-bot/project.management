@@ -13,7 +13,10 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../../platform/database/database.js';
 import type { RequestScope } from '../../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../../platform/database/tenant-transaction.js';
-import { canonicalCopyReadiness } from '../../../../platform/documents/jobs/canonical-copy-readiness.js';
+import {
+  canonicalCopyReadiness,
+  type MadeCopy,
+} from '../../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { ObjectTooLargeError, type ObjectStorage } from '../../../../platform/storage/index.js';
 import { TYPE_CODES } from '../domain/type-codes.js';
 import {
@@ -159,7 +162,8 @@ export class PrecheckService {
           ? found.revisionId
           : await repository.revisionIdOf(tx, found.id, revisionNo);
       if (revision === null) throw notFound();
-      const rows = await repository.lastRun(tx, revision);
+      const draft = revision === found.revisionId && found.state === 'draft' ? found : null;
+      const rows = await repository.lastRun(tx, revision, await this.stillSaid(tx, found, draft));
       return {
         ranAt: rows[0]?.runAt.toISOString() ?? null,
         data: rows.map((row) => ({
@@ -175,6 +179,26 @@ export class PrecheckService {
         })),
       };
     });
+  }
+
+  /**
+   * Which stored rows may still be shown. A run with no findings stores no row, so the latest run
+   * with rows may be an old one: on a draft only rows of a file still attached and a check still
+   * asked of the kind count, and on a sent revision only rows of a submit.
+   */
+  private async stillSaid(
+    tx: TenantTransaction,
+    found: Submittal,
+    draft: Submittal | null,
+  ): Promise<repository.RunFilter> {
+    if (draft === null) return { runKind: 'submit' };
+    const settings = await repository.settingsOf(tx, draft.projectId);
+    return {
+      attachmentIds: draft.files.map((file) => file.attachmentId),
+      checkKeys: settings
+        .filter((setting) => setting.enabled && setting.kinds.includes(found.kind))
+        .map((setting) => setting.checkKey),
+    };
   }
 
   settings(target: Pick<PrecheckTarget, 'caller' | 'projectId'>): Promise<PrecheckSettings> {
@@ -238,11 +262,12 @@ export class PrecheckService {
         tx,
         draft.files.map((file) => file.attachmentId),
       );
-      const readiness = await canonicalCopyReadiness(
-        tx,
-        uploads.map((file) => file.id),
-      );
-      const copies = readiness.answer === 'made' ? readiness.copies : [];
+      // One upload at a time: asked together, one that still waits would hide the copies made.
+      const copies: MadeCopy[] = [];
+      for (const file of uploads) {
+        const readiness = await canonicalCopyReadiness(tx, [file.id]);
+        if (readiness.answer === 'made') copies.push(...readiness.copies);
+      }
       const copyFiles = await repository.filesByIds(
         tx,
         copies.map((copy) => copy.copyAttachmentId),

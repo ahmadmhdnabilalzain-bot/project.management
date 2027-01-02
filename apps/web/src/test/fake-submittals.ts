@@ -21,6 +21,9 @@ import {
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
   listSubmittalWorkPackagesRoute,
+  type PrecheckReport,
+  readPrecheckRoute,
+  runPrecheckRoute,
   getStageRoute,
   type StageView,
   removeSubmittalFileRoute,
@@ -215,6 +218,8 @@ export interface FakeSubmittals {
   arePackagesSlow?: boolean;
   /** How many documents "ask again" says it asked for; 1 unless said otherwise. */
   asked?: number;
+  /** What the checks said of the files; nothing unless given. */
+  prechecks?: PrecheckReport;
 }
 
 type NamedFile = SubmittalDetail['files'][number];
@@ -235,6 +240,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     const failure = server.failOnce?.[route.operationId]?.shift();
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
+      case readPrecheckRoute.operationId:
+      case runPrecheckRoute.operationId:
+        return ok(server.prechecks ?? { ranAt: null, data: [] });
       case getStageRoute.operationId:
         return ok(
           server.stage ?? {

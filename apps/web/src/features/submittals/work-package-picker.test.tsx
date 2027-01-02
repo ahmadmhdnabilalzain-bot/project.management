@@ -91,7 +91,11 @@ describe('the work package picker', () => {
     const server: FakeSubmittals = {
       records: [draft()],
       ...offering(TOWER, ANNEX),
-      failOnce: { [operation]: [refusal(422, 'REFERENCE_INVALID', operation)] },
+      failOnce: {
+        [operation]: [
+          refusal(422, 'REFERENCE_INVALID', operation, [{ path: 'wbsNodeId', message: '' }]),
+        ],
+      },
     };
     const { picker } = await edit(server);
     await userEvent.selectOptions(picker, await option(picker, ANNEX_NAME));

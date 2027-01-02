@@ -15,7 +15,8 @@ export function usePrecheck(
   const client = useApiClient();
   const queries = useQueryClient();
   const params = { projectId, submittalId };
-  const queryKey = [...submittalsKey(scope, projectId), submittalId, 'precheck', revisionNo];
+  const everyRevision = [...submittalsKey(scope, projectId), submittalId, 'precheck'];
+  const queryKey = [...everyRevision, revisionNo];
   const report = (data: unknown, operationId: string, status: number): PrecheckReport => {
     if (typeof data !== 'object' || data === null || !('ranAt' in data)) {
       throw unexpectedAnswer(operationId, status);
@@ -38,9 +39,9 @@ export function usePrecheck(
       const { data, status } = await client.call(runPrecheckRoute, { params });
       return report(data, runPrecheckRoute.operationId, status);
     },
-    onSuccess: (answer) => {
-      queries.setQueryData(queryKey, answer);
-    },
+    // The run is of the draft as the server holds it now, which may be a later revision than the
+    // one shown: nothing is put under a number by hand.
+    onSuccess: () => queries.invalidateQueries({ queryKey: everyRevision }),
   });
   return { stored, run };
 }

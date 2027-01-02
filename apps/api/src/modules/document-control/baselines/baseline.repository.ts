@@ -67,6 +67,13 @@ export const itemsOf = (tx: TenantTransaction, setId: string): Promise<BaselineS
     .where(eq(items.setId, setId))
     .orderBy(asc(drawings.ref), asc(items.id));
 
+/** For the audit of a freeze: which bytes each item froze. Not part of any response. */
+export const itemHashes = (tx: TenantTransaction, setId: string) =>
+  tx
+    .select({ id: items.id, fileSha256: items.fileSha256 })
+    .from(items)
+    .where(eq(items.setId, setId));
+
 /** Null when this set name is taken for the kind and discipline. */
 export async function insertSet(
   tx: TenantTransaction,

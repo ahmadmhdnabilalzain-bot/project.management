@@ -48,7 +48,9 @@ const SOMETIMES = new Set(Object.values(OWN_FIELDS).flat());
 export const fieldsOf = (kind: SubmittalKind): readonly DraftField[] =>
   DRAFT_FIELDS.filter((field) => !SOMETIMES.has(field) || OWN_FIELDS[kind].includes(field));
 
-export type DraftErrors = Partial<Record<DraftField, 'titleNeeded' | 'invalid' | 'packageGone'>>;
+export type DraftErrors = Partial<
+  Record<DraftField, 'titleNeeded' | 'invalid' | 'packageGone' | 'activityGone'>
+>;
 
 type Checked<T> = { readonly body: T } | { readonly errors: DraftErrors };
 

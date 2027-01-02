@@ -65,6 +65,7 @@ const viewer = (orgId: string, mayEdit: boolean, maySubmit = false) => ({
     maySubmit: () => maySubmit,
     mayClose: () => false,
     mayCreate: () => false,
+    takesStep: () => true,
     mayDecide: () => false,
   },
 });

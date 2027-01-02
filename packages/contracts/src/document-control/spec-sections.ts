@@ -37,10 +37,11 @@ export const DEFAULT_SPEC_SECTION_LIMIT = 200;
 export const MAX_SPEC_SECTION_LIMIT = 500;
 
 /** As written, for example `09 30 13`. */
-const sectionNo = moneyFreeText(typedLine(MAX_SPEC_SECTION_NO)).refine(
-  (value) => /[^\s.]/.test(value),
-  'Give the number, not only spaces and dots.',
-);
+// Every space is written as the ordinary one: the database and the server would not otherwise
+// agree on which characters are spaces when two numbers are compared.
+const sectionNo = moneyFreeText(
+  typedLine(MAX_SPEC_SECTION_NO).transform((value) => value.replace(/\s/g, ' ')),
+).refine((value) => /[^\s.]/.test(value), 'Give the number, not only spaces and dots.');
 const fields = {
   titleEn: moneyFreeText(typedTitle(200)),
   titleAr: moneyFreeText(typedTitle(200)),

@@ -11,6 +11,7 @@ import { previousMarking } from '../../src/modules/document-control/submittals/p
 import { IDS } from '../grants/grants-fixture.js';
 import { seedWorkPackage } from '../support/work-package.js';
 import {
+  commanded,
   addFile,
   call,
   command,
@@ -207,6 +208,16 @@ describe('a dry run', () => {
 });
 
 describe('a drawing that is not a PDF', () => {
+  it('is not sent as a design drawing, which becomes a sheet of the register', async () => {
+    const id = await create({ kind: 'drawing', drawingRef: 'S-201', countryOfOrigin: undefined });
+    await addFile(id, 'primary', false, 'image/tiff');
+
+    const refused = await command('engineer', id, 'submit');
+
+    expect(refused.statusCode, refused.body).toBe(400);
+    expect(refused.json()).toMatchObject({ errors: [{ path: 'files.primary' }] });
+  });
+
   it('is said to be not checkable, and is sent', async () => {
     const id = await create({
       kind: 'shop_drawing',
@@ -387,6 +398,53 @@ describe('what the page shows', () => {
 
     expect(report.data.map((found) => found.checkKey)).not.toContain('title_block_present');
     expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+});
+
+describe('a run that finds nothing to say', () => {
+  it('does not leave the failures of an earlier run on show', async () => {
+    const id = await draftWith(await sheet(NO_REVISION));
+    await ran('engineer', id);
+    const elsewhere: PrecheckSetting = { ...titleBlock('block'), kinds: ['drawing'] };
+    expect((await save('librarian', elsewhere)).statusCode).toBe(200);
+
+    const report = await ran('engineer', id);
+    const shown = await call('engineer', 'GET', path(id));
+
+    for (const each of [report, shown.json<PrecheckReport>()]) {
+      expect(each.data.map((found) => found.checkKey)).not.toContain('title_block_present');
+    }
+    expect((await save('librarian', titleBlock('block'))).statusCode).toBe(200);
+  });
+});
+
+describe('a supporting file still being prepared', () => {
+  it('does not keep the drawing from being read', async () => {
+    const id = await draftWith(await sheet(NO_REVISION));
+    await addFile(id, 'supporting', false);
+
+    const report = await ran('engineer', id);
+
+    expect(report.data).toContainEqual(
+      expect.objectContaining({ checkKey: 'title_block_present', result: 'fail' }),
+    );
+  });
+});
+
+describe('a submit sent a second time', () => {
+  it('is answered from the first, and not checked again after a recall', async () => {
+    const id = await draftWith(await sheet(COMPLETE));
+    const key = randomUUID();
+    const first = await command('engineer', id, 'submit', { key });
+    expect(first.statusCode, first.body).toBe(200);
+    await commanded('engineer', id, 'recall');
+    const before = (await stored(id)).length;
+
+    const again = await command('engineer', id, 'submit', { key });
+
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(await stored(id)).toHaveLength(before);
   });
 });
 

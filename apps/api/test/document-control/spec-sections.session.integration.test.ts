@@ -273,6 +273,21 @@ describe('a section number written another way', () => {
   });
 });
 
+describe('a section number typed with other spaces', () => {
+  it('is kept with ordinary ones, so it is found and not added twice', async () => {
+    const body = { sectionNo: '33\u202f20\u200700', titleEn: 'Wells' };
+    const added = await call('librarian', 'POST', '/spec-sections', { body });
+    expect(added.statusCode, added.body).toBe(201);
+    expect(added.json<SpecSection>().sectionNo).toBe('33 20 00');
+
+    const twice = await call('librarian', 'POST', '/spec-sections', {
+      body: { ...body, sectionNo: '332000' },
+    });
+
+    expect(twice.json()).toMatchObject({ code: 'SPEC_SECTION_DUPLICATE' });
+  });
+});
+
 describe('the index in the database', () => {
   const add = (org: string) =>
     fixture.asParty(org, (tx) =>

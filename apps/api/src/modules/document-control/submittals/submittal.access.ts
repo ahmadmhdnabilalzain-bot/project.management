@@ -1,4 +1,5 @@
 import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import { takesStep } from './domain/review-chain.js';
 import type { SubmittalAccess, SubmittalAttributes } from './submittal.model.js';
 
 /** The policy resource of a submittal, or of one about to be created (no `id`). */
@@ -44,6 +45,12 @@ export function submittalAccess(principal: Principal, projectId: string): Submit
         ...submittalResourceOf(principal, projectId, record),
         assignedOrgId: principal.orgId,
       }),
+    takesStep: (kind, stepKey) =>
+      takesStep(
+        kind,
+        stepKey,
+        principal.assignments.map((assignment) => assignment.roleId),
+      ),
     mayEdit: (record) =>
       own(record) && allows('submittal:edit', submittalResourceOf(principal, projectId, record)),
   };

@@ -51,6 +51,7 @@ const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
 const viewer = (orgId: string, change: Partial<ReviewViewer> = {}): ReviewViewer => ({
   orgId,
   userId: REVIEWER,
+  takes: () => true,
   may: () => true,
   ...change,
 });
@@ -105,6 +106,12 @@ describe('reviewStepsFor', () => {
 
   const open = step({ status: 'open', outcome: null, codeLetter: null, decidedAt: null });
   const round = { state: 'in_review', contributorIds: [] } as const;
+
+  it('offers nothing to a candidate who no longer holds a role of the step', () => {
+    const gone = viewer(CONSULTANT, { takes: () => false });
+
+    expect(reviewStepsFor([open], gone, round)[0]?.choices).toEqual([]);
+  });
 
   it('offers the allowed outcomes to a candidate, and says which need a comment', () => {
     const [seen] = reviewStepsFor([open], viewer(CONSULTANT), round);
