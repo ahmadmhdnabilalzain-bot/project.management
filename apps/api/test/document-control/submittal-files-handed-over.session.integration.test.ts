@@ -19,6 +19,7 @@ import {
   stopStory,
   uploaded,
 } from './submittal-story.fixture.js';
+import { addTradeNode, askPdf, convert, storedDxf } from './drawing-conversion.story.js';
 
 beforeAll(async () => {
   await startStory();
@@ -127,6 +128,58 @@ describe('the files of a draft that was handed over', () => {
     expect(seen).not.toContain(copy);
     expect((await call('resident', 'GET', `/attachments/${copy}`)).statusCode).toBe(404);
     expect((await call('resident', 'GET', `/attachments/${statement}`)).statusCode).toBe(200);
+  });
+
+  it('keep the PDF made from a drawing that was set aside from the reviewer', async () => {
+    const id = await create();
+    const { revisionId } = await read('engineer', id);
+    const dxf = await storedDxf(revisionId);
+    await askPdf(revisionId, dxf);
+    await convert(dxf);
+    await handedTo(fixture.postgres.adminPool, IDS_OF.stranger, id);
+    await ownFile(id, 'datasheet');
+    await ownFile(id, 'compliance_statement');
+    const sent = await call('stranger', 'POST', `/submittals/${id}/submit`, {
+      version: await versionOf(id),
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+    await decided('strangerChecker', id, { outcome: 'approved' });
+
+    const { rows } = await run(
+      `select result_attachment_id as id from grt_conversion_jobs where attachment_id = $1`,
+      [dxf],
+    );
+    const pdf = (rows as { id: string | null }[])[0]?.id ?? '';
+    expect(pdf).not.toBe('');
+    for (const hidden of [dxf, pdf]) {
+      expect((await call('resident', 'GET', `/attachments/${hidden}`)).statusCode).toBe(404);
+    }
+  });
+
+  it('are not compared by a holder that did not upload the drawing', async () => {
+    const wbsNodeId = await addTradeNode();
+    const id = await create({ kind: 'shop_drawing', wbsNodeId, drawingRef: 'S-101' });
+    const { revisionId, rowVersion } = await read('engineer', id);
+    const dxf = await storedDxf(revisionId);
+    await askPdf(revisionId, dxf);
+    const named = await call('engineer', 'PUT', `/submittals/${id}/files/${dxf}`, {
+      body: { role: 'primary' },
+      version: rowVersion,
+    });
+    expect(named.statusCode, named.body).toBe(200);
+    await convert(dxf);
+    await handedTo(fixture.postgres.adminPool, IDS_OF.stranger, id);
+
+    const compared = await call('stranger', 'PUT', `/submittals/${id}/files/${dxf}/comparison`, {
+      version: await versionOf(id),
+    });
+
+    expect(compared.statusCode, compared.body).toBe(404);
+    const audited = await run(
+      `select 1 from audit_event where record_id = $1 and action = 'submittal.conversion_confirmed'`,
+      [id],
+    );
+    expect(audited.rows).toHaveLength(0);
   });
 
   it('of the holder itself are retired when taken off, as before', async () => {
