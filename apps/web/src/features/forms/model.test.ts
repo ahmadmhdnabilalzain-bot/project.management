@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { definitionOf, resolve, sendable } from './model';
+import { ApiError } from '../../api/errors';
+import { answerErrors, definitionOf, fieldKey, resolve, sendable } from './model';
 
 const text = (en: string) => ({ en, ar: en });
 
@@ -62,5 +63,30 @@ describe('what is sent of a draft', () => {
       kind: 'crane',
       items: [{ rowId: '0190c7a1-0000-7000-8000-00000000000a', item_kind: 'hoist' }],
     });
+  });
+});
+
+describe('a refusal of one answer in one row', () => {
+  it('is_kept_under_the_name_of_that_row_and_field', () => {
+    const rowId = '0190c7a1-0000-7000-8000-00000000000a';
+    const section = definitionOf(DOCUMENT).sections[1];
+    const field = section?.fields[0];
+    if (!section || !field) throw new Error('the test form has a repeating section');
+    const refusal = new ApiError({
+      code: 'VALIDATION_FAILED',
+      message: 'x',
+      operation: 'saveFormValues',
+      status: 422,
+      problem: {
+        errors: [
+          { path: `values.items.${rowId}.item_kind`, message: 'FIELD_REQUIRED' },
+          { path: 'reason', message: 'FIELD_REQUIRED' },
+        ],
+      } as never,
+    });
+
+    expect([...answerErrors(refusal)]).toEqual([
+      [fieldKey(section, field, { rowId }), 'FIELD_REQUIRED'],
+    ]);
   });
 });

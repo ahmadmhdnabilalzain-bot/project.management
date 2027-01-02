@@ -6,6 +6,7 @@ import {
   type FormSubmissionDetail,
   type RouteContract,
 } from '@pm/contracts';
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -266,6 +267,29 @@ describe('a file still on its way', () => {
     );
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
+    });
+  });
+});
+
+describe('a photo added without a connection', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('is_tried_at_once_and_never_holds_the_buttons', async () => {
+    const user = userEvent.setup();
+    vi.mocked(uploadRecordFile).mockRejectedValue(apiError('API_NETWORK_ERROR', 0));
+    await open({ record: withPhotos() });
+    await user.click(await screen.findByRole('radio', { name: 'No' }));
+    onlineManager.setOnline(false);
+    await user.upload(
+      screen.getByLabelText('Add photos'),
+      new File(['x'], 'walkway.png', { type: 'image/png' }),
+    );
+
+    await waitFor(() => {
+      expect(uploadRecordFile).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeEnabled();
     });
   });
 });

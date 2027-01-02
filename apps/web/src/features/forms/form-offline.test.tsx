@@ -1,5 +1,10 @@
 /** On site: no signal while saving, and answers that change while the signature is asked for. */
-import { saveFormValuesRoute, submitFormRoute, type RouteContract } from '@pm/contracts';
+import {
+  createFormSignatureChallengeRoute,
+  saveFormValuesRoute,
+  submitFormRoute,
+  type RouteContract,
+} from '@pm/contracts';
 import { onlineManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -75,5 +80,43 @@ describe('answers that change while the signature is asked for', () => {
     expect(await screen.findByText('The answers changed. Check them and sign again.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(sent(submitFormRoute)).toHaveLength(0);
+  });
+});
+
+// With the library's own 'online' mode these would wait for the signal and send themselves later.
+describe('signing without a connection', () => {
+  const NO_SIGNAL = 'No connection. Your answers are kept on this device.';
+
+  it('is_refused_at_once_when_the_signature_is_asked_for', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open({
+      intercept: (route) =>
+        route.operationId === createFormSignatureChallengeRoute.operationId
+          ? noNetwork()
+          : undefined,
+    });
+    const review = await screen.findByRole('button', { name: 'Sign and submit' });
+    onlineManager.setOnline(false);
+    await user.click(review);
+
+    const bar = screen.getByRole('region', { name: 'Save and submit' });
+    expect(await within(bar).findByText(NO_SIGNAL)).toBeTruthy();
+    expect(sent(createFormSignatureChallengeRoute)).toHaveLength(1);
+  });
+
+  it('says_at_once_that_nothing_was_signed', async () => {
+    const user = userEvent.setup();
+    const { sent } = await open({
+      intercept: (route) =>
+        route.operationId === submitFormRoute.operationId ? noNetwork() : undefined,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Sign and submit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign and submit' });
+    await user.type(within(dialog).getByRole('textbox'), 'Dev User');
+    onlineManager.setOnline(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Sign' }));
+
+    expect(await within(dialog).findByText('Nothing was signed')).toBeTruthy();
+    expect(sent(submitFormRoute)).toHaveLength(1);
   });
 });
