@@ -53,6 +53,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'weather.observed.v1': 'WSH',
   // A conversation's rows are read by its members only: ids only.
   'chat.message_posted.v1': 'MBR',
+  // A message on a record's thread, of the record's own class (blockers): ids only.
+  'chat.thread_message_posted.v1': 'WSH',
   // A variation of the register moved: an id and a status, never an amount.
   'variation.changed.v1': 'WSH',
   // Meetings are reached by record grants.

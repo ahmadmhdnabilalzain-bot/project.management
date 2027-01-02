@@ -12,6 +12,7 @@ import {
   meetingChangedV1,
   rfiChangedV1,
   chatMessagePostedV1,
+  chatThreadMessagePostedV1,
   paymentClaimReminderDueV1,
   progressAlertRunRecordedV1,
   paymentClaimSteppedV1,
@@ -53,6 +54,7 @@ describe('registeredConsumers', () => {
       paymentClaimSteppedV1.type,
       paymentClaimReminderDueV1.type,
       chatMessagePostedV1.type,
+      chatThreadMessagePostedV1.type,
       progressAlertRunRecordedV1.type,
     ]);
   });

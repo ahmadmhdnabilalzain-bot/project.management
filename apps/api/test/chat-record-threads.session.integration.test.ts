@@ -5,103 +5,32 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ORIGIN } from './support/auth-session-harness.js';
 import {
   call,
   client,
   consultant,
   contractor,
   outsider,
-  PROJECT,
   run,
   type Signed,
-  signedIn,
-  startChatSession,
-  stopChatSession,
-  TENANT,
 } from './support/chat-session.js';
 
-const LOCATION = randomUUID();
-const ELSEWHERE = randomUUID();
-/** Holds the register's permissions, and is not shown the blocker. */
-let bystander: Signed;
-let blocker: string;
+import {
+  ELSEWHERE,
+  blocker,
+  bystander,
+  engineer,
+  limitTo,
+  raised,
+  post,
+  threads,
+  type Scope,
+  startBlockerThreads,
+  stopBlockerThreads,
+} from './support/blocker-threads.js';
 
-beforeAll(async () => {
-  await startChatSession();
-  await run(`update projects set code = 'TWR' where id = $1`, [PROJECT]);
-  await run(
-    `insert into project_stage_transitions
-       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
-        evidence_id)
-     values ($1, $2, 'appointment', 'construction', 'opening', 'Work', 'contract', $3)`,
-    [TENANT, PROJECT, randomUUID()],
-  );
-  await run(
-    `insert into location_nodes
-       (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
-     values ($1, $2, $3, 'plot', 'TA', 'Tower A', '/TA', 0, $4, $4),
-            ($5, $2, $3, 'plot', 'TB', 'Tower B', '/TB', 0, $4, $4)`,
-    [LOCATION, TENANT, PROJECT, contractor.person.userId, ELSEWHERE],
-  );
-  await run(
-    `update project_member_roles set role_key = 'resident_engineer' where project_member_id in
-       (select id from project_members where user_id = $1)`,
-    [consultant.person.userId],
-  );
-  bystander = await engineer('Bystander');
-  await limitTo(bystander, [ELSEWHERE]);
-  blocker = await raised();
-});
-afterAll(stopChatSession);
-
-/**
- * A resident engineer sees the blockers of the places their role names. Naming another place
- * takes this one out of the register for them, whatever their company is.
- */
-async function limitTo({ person }: Signed, locations: 'all' | readonly string[]): Promise<void> {
-  await run(
-    `update project_member_roles set abac_conditions = $2
-      where project_member_id in (select id from project_members where user_id = $1)`,
-    [person.userId, JSON.stringify({ disciplines: ['STR'], locations })],
-  );
-}
-
-const engineer = (name: string) => signedIn(name, 'lead_consultant', PROJECT, 'resident_engineer');
-
-async function raised(): Promise<string> {
-  const created = await contractor.browser.request(
-    'POST',
-    `/api/v1/projects/${PROJECT}/blockers`,
-    { 'x-pm-csrf': '1', origin: ORIGIN, 'idempotency-key': `"${randomUUID()}"` },
-    undefined,
-    {
-      clientId: randomUUID(),
-      blockedOrgId: contractor.person.organisationId,
-      blockingOrgId: consultant.person.organisationId,
-      reasonCategory: 'preceding_work',
-      titleEn: 'Ceiling not ready',
-      locationId: LOCATION,
-      neededBy: '2099-01-01',
-      impactLevel: 'high',
-      source: { kind: 'manual' },
-    },
-  );
-  expect(created.statusCode, created.body).toBe(201);
-  return created.json<{ blockerId: string }>().blockerId;
-}
-
-type Scope = 'shared' | 'internal';
-const threads = (id: string) => `/records/blocker/${id}/threads`;
-
-const post = (who: Signed, id: string, scope: Scope, body: string, key: string = randomUUID()) =>
-  call(
-    who,
-    'POST',
-    `${threads(id)}/${scope}/messages`,
-    { body, clientMsgId: randomUUID() },
-    { 'idempotency-key': `"${key}"` },
-  );
+beforeAll(startBlockerThreads);
+afterAll(stopBlockerThreads);
 
 const messages = (who: Signed, id: string, scope: Scope, query = '') =>
   call(who, 'GET', `${threads(id)}/${scope}/messages${query}`);

@@ -162,6 +162,20 @@ export class BlockerRepository extends BlockerProjectReads {
   }
 
   /** The visible blockers among `ids`. */
+  /** The person who raised a blocker and their company. Row security decides what is found. */
+  async raiser(
+    tx: TenantTransaction,
+    blockerId: string,
+  ): Promise<{ userId: string; organisationId: string } | undefined> {
+    const [row] = await tx
+      .select({ userId: blockers.createdBy, organisationId: blockers.ownerOrgId })
+      .from(blockers)
+      .where(eq(blockers.id, blockerId));
+    // A row no person made (an import) has nobody to tell.
+    if (row === undefined || row.userId === null) return undefined;
+    return { userId: row.userId, organisationId: row.organisationId };
+  }
+
   async findVisible(
     tx: TenantTransaction,
     projectId: string,

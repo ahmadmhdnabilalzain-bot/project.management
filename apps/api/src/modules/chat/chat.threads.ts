@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  chatThreadMessagePostedV1,
   CHAT_THREAD_SCOPES,
   CHAT_UNREAD_CAP,
   type ChatRecordType,
@@ -16,6 +17,7 @@ import {
   type ListMessagesQuery,
 } from '@pm/contracts';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
+import type { Outbox } from '../../platform/events/outbox.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { chatNotFound } from './chat.errors.js';
@@ -43,6 +45,7 @@ export interface ThreadDeps {
   readonly keys: ChatKeys;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
   readonly clock: () => Date;
 }
 
@@ -157,6 +160,21 @@ export class ChatThreads {
       macKeyId: key.id,
     });
     await markThreadRead(tx, viewer, of.tables, thread.id, thread.nextSeq);
+    await this.deps.outbox.emit(tx, chatThreadMessagePostedV1, {
+      aggregateId: messageId,
+      aggregateVersion: 1,
+      projectId: viewer.projectId,
+      actor: { type: 'user', id: viewer.userId },
+      payload: {
+        recordType: ref.recordType,
+        recordId: ref.recordId,
+        scope: ref.scope,
+        messageId,
+        seq: thread.nextSeq,
+        senderUserId: viewer.userId,
+        senderParticipantId: viewer.participantId,
+      },
+    });
     if (created) {
       await this.deps.audit.record(tx, {
         actorType: 'user',
