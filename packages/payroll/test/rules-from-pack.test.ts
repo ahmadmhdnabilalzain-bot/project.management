@@ -68,6 +68,23 @@ describe('the rules read from the federal pack', () => {
   });
 });
 
+describe('whether the figures are verified', () => {
+  it('is false for the released pack', () => {
+    expect(payRulesFrom(lookup).verified).toBe(false);
+  });
+
+  it('is true only when every entry read is verified', () => {
+    const checked: RuleLookup = (key) => ({ ...lookup(key), verified: true });
+    const oneUnchecked: RuleLookup = (key) => ({
+      ...lookup(key),
+      verified: key !== 'labour.holiday.premium_bp',
+    });
+
+    expect(payRulesFrom(checked).verified).toBe(true);
+    expect(payRulesFrom(oneUnchecked).verified).toBe(false);
+  });
+});
+
 describe('golden vectors of federal-labour 0.1.0', () => {
   const rules = payRulesFrom(lookup);
 

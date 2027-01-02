@@ -83,6 +83,8 @@ export type PayWarning =
 export interface PayLine {
   /** Pins of the rule packs the figures came from. */
   readonly rulePacks: readonly RulePackPin[];
+  /** Shown wherever the figures are: false while any rule behind them is unchecked. */
+  readonly rulesVerified: boolean;
   readonly status: 'ready' | 'blocked';
   readonly blockers: readonly PayBlocker[];
   readonly warnings: readonly PayWarning[];
@@ -323,6 +325,7 @@ export function computePayLine(input: PayLineInput, rules: PayRules): PayLine {
 
   return {
     rulePacks: rules.rulePacks,
+    rulesVerified: rules.verified,
     status: blockers.length === 0 ? 'ready' : 'blocked',
     blockers,
     warnings: [...totals.warnings, ...limits],

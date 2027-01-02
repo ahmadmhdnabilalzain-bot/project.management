@@ -13,6 +13,8 @@ export interface RulePackPin {
 export interface PayRules {
   /** The packs these figures were read from. */
   readonly rulePacks: readonly RulePackPin[];
+  /** False while any figure comes from a source no professional has checked. */
+  readonly verified: boolean;
   /** Normal daily minutes; a contract may set fewer, never more. */
   readonly normalDailyMinutes: number;
   readonly ramadanReductionMinutes: number;

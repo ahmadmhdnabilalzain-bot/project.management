@@ -2,6 +2,7 @@ import type { PayRules } from '../src/index.js';
 
 /** The candidate federal figures of spec 06 §7. Unverified: for tests only. */
 export const RULES: PayRules = {
+  verified: false,
   rulePacks: [{ pack_id: 'test', version: '0.0.1', content_hash: 'sha256:test' }],
   normalDailyMinutes: 480,
   ramadanReductionMinutes: 120,

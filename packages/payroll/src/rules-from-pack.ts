@@ -11,6 +11,8 @@ import type { LeaveTier, PayRules, RulePackPin } from './rules.js';
 export interface LookedUpRule {
   readonly value: { readonly type: string } & Readonly<Record<string, unknown>>;
   readonly pack: RulePackPin;
+  /** Whether a professional has checked the source of this entry. */
+  readonly verified: boolean;
 }
 
 /** Must throw for a key it does not have: there is no default for a statutory figure. */
@@ -22,10 +24,12 @@ const MONTHS_PER_YEAR = 12;
 /** Reads typed entries and remembers which packs they came from. */
 function reader(lookup: RuleLookup) {
   const packs = new Map<string, RulePackPin>();
+  let verified = true;
   const entry = (key: string, type: string): Readonly<Record<string, unknown>> => {
     const found = lookup(key);
     if (found.value.type !== type) throw new PayrollError(key, `must be of type ${type}`);
     packs.set(found.pack.content_hash, found.pack);
+    verified &&= found.verified;
     return found.value;
   };
   const whole = (value: unknown, field: string): number => {
@@ -41,6 +45,7 @@ function reader(lookup: RuleLookup) {
     wholeParameter: (key: string, name: string) => whole(record(key)[name], `${key}.${name}`),
     packs: (): RulePackPin[] =>
       [...packs.values()].sort((a, b) => a.content_hash.localeCompare(b.content_hash)),
+    verified: () => verified,
   };
 }
 
@@ -123,5 +128,5 @@ export function payRulesFrom(lookup: RuleLookup): PayRules {
     monthDays: read.number('labour.calendar.days_per_month'),
   };
   // Read last, so that every entry above is counted.
-  return { ...figures, rulePacks: read.packs() };
+  return { ...figures, rulePacks: read.packs(), verified: read.verified() };
 }

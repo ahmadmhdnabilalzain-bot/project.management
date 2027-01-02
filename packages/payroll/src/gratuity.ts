@@ -15,6 +15,8 @@ export interface GratuityInput {
 export interface Gratuity {
   /** Pins of the rule packs the figures came from. */
   readonly rulePacks: readonly RulePackPin[];
+  /** Shown wherever the figures are: false while any rule behind them is unchecked. */
+  readonly rulesVerified: boolean;
   readonly serviceDays: number;
   /** Days of service that earn at the first and at the later rate. */
   readonly tier1ServiceDays: number;
@@ -49,6 +51,7 @@ export function gratuity(input: GratuityInput, rules: PayRules): Gratuity {
   const cap = capMonths * input.lastBasicFils;
   return {
     rulePacks: rules.rulePacks,
+    rulesVerified: rules.verified,
     serviceDays,
     tier1ServiceDays,
     tier2ServiceDays,
