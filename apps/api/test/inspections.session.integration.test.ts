@@ -7,6 +7,8 @@ import {
   inspectionChoicesSchema,
   inspectionDetailSchema,
   type InspectionDetail,
+  type InspectionList,
+  type WidgetData,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -39,10 +41,16 @@ let place: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
-async function as(person: Person): Promise<Browser> {
+/** One session a person: signing in again for every call meets the sign-in rate limit. */
+const sessions = new Map<string, Promise<Browser>>();
+
+function as(person: Person): Promise<Browser> {
+  const known = sessions.get(person.subject);
+  if (known !== undefined) return known;
   const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return browser;
+  const session = browser.signIn(person.subject).then(() => browser);
+  sessions.set(person.subject, session);
+  return session;
 }
 
 async function company(partyType: string, role: string, orgType = partyType): Promise<Person> {
@@ -788,5 +796,127 @@ describe('a work inspection, from draft to result', () => {
       inspector.userId,
     ]);
     await ok(act(inspector, id, `${path}/accept`), 403);
+  });
+});
+
+describe('the inspections widget (W07)', () => {
+  /** The card's figures as the register's own list gives them to the same person. */
+  async function asRegister(person: Person) {
+    const browser = await as(person);
+    const statuses: string[] = [];
+    let cursor = '';
+    do {
+      const page = await browser.request('GET', `${BASE}/inspection-requests?limit=100${cursor}`);
+      expect(page.statusCode, page.body).toBe(200);
+      const { items, nextCursor } = page.json<InspectionList>();
+      statuses.push(...items.map((one) => one.status));
+      cursor = nextCursor === null ? '' : `&cursor=${encodeURIComponent(nextCursor)}`;
+    } while (cursor !== '');
+    const count = (...wanted: string[]) => statuses.filter((one) => wanted.includes(one)).length;
+    return {
+      value: count('submitted', 'scheduled'),
+      figures: [
+        { key: 'toBook', value: count('submitted') },
+        { key: 'booked', value: count('scheduled') },
+        { key: 'sentBack', value: count('returned') },
+        { key: 'approved', value: count('approved', 'approved_with_comments') },
+        { key: 'rejected', value: count('rejected') },
+      ],
+    };
+  }
+
+  async function card(person: Person) {
+    const answer = await (await as(person)).request('GET', `${BASE}/widgets/W07/data`);
+    expect(answer.statusCode, answer.body).toBe(200);
+    const data = answer.json<WidgetData>();
+    expect(data).toMatchObject({ widgetId: 'W07', widgetVersion: 2, status: 'ready' });
+    return data.status === 'ready' ? data.data : undefined;
+  }
+
+  // One of each stage the card names, whatever the tests above left behind.
+  beforeAll(async () => {
+    const waiting = await draft();
+    await ok(act(engineer, waiting, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, waiting, '/submit', SLOT));
+    await scheduled();
+    await ok(decide(await scheduled(), 'rejected', 'The cover is short.'));
+    await ok(decide(await scheduled(), 'revise_and_resubmit', 'Drawings missing.'));
+    // At another place: its open action would hold back the next request at this one.
+    const id = await draft({ locationNodeId: await node('location_nodes', 'building', 'W07') });
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    await ok(act(inspector, id, '/slots', { action: 'accept' }));
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    const actions = [{ text: 'Seal the joint.', lang: 'en', dueOn: '2099-02-01' }];
+    await ok(act(inspector, id, '/comment-actions', { actions }, 'PUT'));
+    await ok(decide(id, 'approved_with_comments', 'See the action.'));
+  });
+
+  it.each([
+    ['the contractor that raises', () => engineer],
+    ['the consultant that inspects', () => inspector],
+    ['the client', () => developer],
+    ['another contractor', () => rival],
+  ])('counts for %s what its register lists', async (_label, who) => {
+    expect(await card(who())).toEqual(await asRegister(who()));
+  });
+
+  it('has something to count, and nothing for another contractor', async () => {
+    expect((await asRegister(engineer)).value).toBeGreaterThan(0);
+    expect(await card(rival)).toMatchObject({ value: 0 });
+    expect(await card(developer)).not.toMatchObject({ value: 0 });
+  });
+
+  it('counts for the client a redraft as it was last sent', async () => {
+    const id = await scheduled();
+    await ok(decide(id, 'rejected', 'The cover is short.'));
+    const before = await card(developer);
+    await ok(act(engineer, id, '/attempts'), 200);
+
+    expect(await card(developer)).toEqual(before);
+    expect(await card(developer)).toEqual(await asRegister(developer));
+    expect(await card(engineer)).toEqual(await asRegister(engineer));
+  });
+
+  it('counts for a seat limited to a discipline only what that seat lists', async () => {
+    await scheduled();
+    const whole = await card(inspector);
+    const limit = (disciplines: string) =>
+      run(
+        `update project_member_roles set abac_conditions =
+           jsonb_build_object('disciplines', ${disciplines}, 'locations', 'all')
+          where project_member_id in (select id from project_members where user_id = $1)`,
+        [inspector.userId],
+      );
+    await limit(`array['MEP']`);
+    try {
+      expect(await card(inspector)).toEqual(await asRegister(inspector));
+      expect(await card(inspector)).not.toEqual(whole);
+    } finally {
+      await limit(`to_jsonb('all'::text)`);
+    }
+  });
+
+  it('is not offered to a seat that may view material inspections only', async () => {
+    const storekeeper = await company('main_contractor', 'storekeeper');
+    const browser = await as(storekeeper);
+
+    expect((await browser.request('GET', `${BASE}/inspection-requests`)).statusCode).toBe(404);
+    const board = await browser.request('GET', `${BASE}/dashboards/default`);
+    expect(board.statusCode, board.body).toBe(200);
+    const offered = board.json<{ widgets: { id: string }[] }>().widgets.map((one) => one.id);
+    expect(offered).not.toContain('W07');
+    expect((await browser.request('GET', `${BASE}/widgets/W07/data`)).statusCode).toBe(404);
+  });
+
+  it('is not there for a company that is not on the project', async () => {
+    const elsewhere = randomUUID();
+    await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Other', 'OTH')`, [
+      elsewhere,
+      TENANT,
+    ]);
+    const outsider = await seatsOn(run, TENANT).seat(elsewhere);
+    const browser = await as(outsider);
+    expect((await browser.request('GET', `${BASE}/widgets/W07/data`)).statusCode).toBe(404);
   });
 });

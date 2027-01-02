@@ -9,5 +9,6 @@ export {
   type InspectionVisibility,
   visibleInspections,
 } from './inspection-visibility.js';
+export { inspectionsWidget } from './inspections/inspection.stats.js';
 export { QualityModule } from './quality.module.js';
 export { QUALITY_SERIES, QualityNumbering, type QualityRecordType } from './quality.numbering.js';

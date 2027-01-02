@@ -53,7 +53,7 @@ landing page is that list minus every widget the caller may not open (`widget-ac
 party type without a template gets an empty page. Stored view preferences (hide, reorder,
 filters) are not built: they need the per-person row security that RULINGS §8 asks for.
 
-## Register widgets (W05, W06, W27) and the approval queue (W32)
+## Register widgets (W05, W06, W07, W27) and the approval queue (W32)
 
 Each is counted live, by the module that owns the records, in the caller's own request scope, and
 narrowed by the same view rule as that register's list. The design's class R (a stored count) is not
@@ -83,3 +83,9 @@ widget with the register's route for a limited seat.
 
 To add or check a source that reads tables, go through `scopedWidget` (`scoped-widget.ts`): it is
 the one place that binds the request scope for widgets.
+
+## Inspection requests (W07)
+
+Counted with the inspection register's own filter and shown status, so the client reads a redrafted
+request as it was last sent. Material inspections are not built, and a seat that holds only
+`mir:view` is not offered the widget.

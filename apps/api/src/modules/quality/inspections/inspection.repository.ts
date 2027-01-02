@@ -167,6 +167,19 @@ export class InspectionRepository {
     }));
   }
 
+  /** The status of every request the caller's list would show, for the figures of it. */
+  async shownStatuses(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+  ): Promise<string[]> {
+    const rows = await tx
+      .select({ status: sql<string>`${shownStatus(reach)}` })
+      .from(inspectionRequests)
+      .where(and(eq(inspectionRequests.projectId, projectId), withinReach(reach)));
+    return rows.map((row) => row.status);
+  }
+
   private requests(tx: TenantTransaction) {
     return tx
       .select({

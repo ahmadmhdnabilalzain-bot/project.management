@@ -1,5 +1,6 @@
 import {
   drawingStatusWidgetSchema,
+  inspectionStatusWidgetSchema,
   rfiStatusWidgetSchema,
   submittalStatusWidgetSchema,
   type DashboardWidget,
@@ -17,7 +18,7 @@ import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
 type Words = ParseKeys<'dashboard'>;
 
-/** What differs between the three registers. */
+/** What differs between the registers. */
 const REGISTERS = {
   W05: {
     schema: rfiStatusWidgetSchema,
@@ -30,6 +31,12 @@ const REGISTERS = {
     register: 'document-control/submittals',
     headline: 'register.inReview',
     empty: 'register.noSubmittals',
+  },
+  W07: {
+    schema: inspectionStatusWidgetSchema,
+    register: 'quality',
+    headline: 'register.awaitingInspection',
+    empty: 'register.noInspections',
   },
   W27: {
     schema: drawingStatusWidgetSchema,
@@ -47,6 +54,9 @@ const FIGURES: Readonly<Record<string, Words>> = {
   clarification: 'register.clarification',
   answered: 'register.answered',
   overdue: 'register.overdue',
+  toBook: 'register.toBook',
+  booked: 'register.booked',
+  rejected: 'register.rejected',
   sentBack: 'register.sentBack',
   approved: 'register.approved',
   reviewLate: 'register.reviewLate',

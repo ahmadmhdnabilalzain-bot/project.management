@@ -12,7 +12,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { Clock } from '../../../platform/events/clock.js';
 import type { WidgetProvider } from '../../dashboards/widget-provider.js';
 import { scopedWidget } from '../../dashboards/scoped-widget.js';
-import { figuresOf } from '../register-figures.js';
+import { figuresOf } from '../../dashboards/register-figures.js';
 import { submittalAccess } from './submittal.access.js';
 import { stateSeen } from './submittal.repository.js';
 

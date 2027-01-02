@@ -92,6 +92,11 @@
     "noRfis": "No open requests",
     "noSubmittals": "No submittals yet",
     "noDrawings": "No drawings yet",
+    "awaitingInspection": "Awaiting inspection",
+    "toBook": "Waiting for a time",
+    "booked": "Booked",
+    "rejected": "Rejected",
+    "noInspections": "No inspection requests yet",
     "openRegister": "Open the register",
     "openOf": "Open the register: {{title}}"
   },

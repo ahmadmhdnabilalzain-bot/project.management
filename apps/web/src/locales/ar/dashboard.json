@@ -92,6 +92,11 @@
     "noRfis": "لا توجد طلبات مفتوحة",
     "noSubmittals": "لا توجد مستندات مقدمة بعد",
     "noDrawings": "لا توجد مخططات بعد",
+    "awaitingInspection": "بانتظار الفحص",
+    "toBook": "بانتظار تحديد موعد",
+    "booked": "تم تحديد الموعد",
+    "rejected": "مرفوضة",
+    "noInspections": "لا توجد طلبات فحص بعد",
     "openRegister": "فتح السجل",
     "openOf": "فتح السجل: {{title}}"
   },
