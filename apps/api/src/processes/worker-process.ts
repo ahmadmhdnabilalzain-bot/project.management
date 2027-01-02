@@ -6,6 +6,7 @@ import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
 import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
+import { createPageRecognizer, recognitionProblem } from '../platform/documents/ocr/index.js';
 import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
@@ -144,6 +145,12 @@ export async function startWorkerProcess(
         fontDirectory: fileURLToPath(FONT_DIRECTORY),
       }),
     );
+  }
+  if (config.tesseractPath !== null) {
+    // Enabled and not there is a broken installation: the worker does not start without saying so.
+    const problem = await recognitionProblem(config.tesseractPath);
+    if (problem !== null) throw new Error(problem);
+    documents?.bindRecognizer(createPageRecognizer({ tesseractPath: config.tesseractPath }));
   }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));

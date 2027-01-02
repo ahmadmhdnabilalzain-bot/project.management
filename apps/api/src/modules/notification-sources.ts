@@ -6,6 +6,8 @@ import { Database } from '../platform/database/database.js';
 import type { ConsumerDefinition } from '../platform/events/consumers/define-consumer.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
+import { authorityRemovedFromGateNotification } from './authority-approvals/register/authority.notifications.js';
+import { describeAuthorityRequirements } from './authority-approvals/register/authority.describe.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
 import {
   blockerChangeNotifications,
@@ -28,10 +30,13 @@ import { returnedSubmittals } from './document-control/submittals/returned-work.
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeNcrs } from './quality/ncr/ncr.describe.js';
+import { describeDeviations } from './variations/deviation/deviation.describe.js';
 import { describeVariations } from './variations/variation.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
+import { describeProgressAlerts } from './progress/alerts/alert.describe-record.js';
+import { progressAlertNotifications } from './progress/alerts/alert.notifications.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationMailConsumer } from './platform/notifications/mail/mail.consumer.js';
 import {
@@ -72,6 +77,7 @@ export function notificationSources(
       workflowRecordReturned,
       workflowRecordClosed,
       workflowRecordWithdrawn,
+      authorityRemovedFromGateNotification(logger),
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
@@ -81,6 +87,7 @@ export function notificationSources(
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
+      ...progressAlertNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
       [
@@ -91,18 +98,22 @@ export function notificationSources(
           'meeting_series',
           'organisation',
           'payment_claim',
+          'progress_alert',
           'rfi',
           ...onEngine,
         ]),
       ],
       [
+        ['authority_requirement', describeAuthorityRequirements(database, logger)],
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
         ['ncr', describeNcrs(database, logger)],
+        ['deviation', describeDeviations(database, logger)],
         ['variation', describeVariations(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
+        ['progress_alert', describeProgressAlerts(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
