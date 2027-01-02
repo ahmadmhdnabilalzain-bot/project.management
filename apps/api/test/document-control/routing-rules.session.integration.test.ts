@@ -17,7 +17,7 @@ import {
   startStory,
   stopStory,
 } from './submittal-story.fixture.js';
-import { draft, seedActivity } from './submittal-hse.fixture.js';
+import { answers, draft, seedActivity } from './submittal-hse.fixture.js';
 
 const MEP = 'c7c7c7c7-c7c7-4c7c-8c7c-c7c7c7c7c7c7';
 const PATH = '/review-routing-rules';
@@ -143,5 +143,43 @@ describe('a submittal of a discipline with a rule', () => {
     await save('librarian', 'PLU', null);
 
     expect(await reviewingCompany(await atTheConsultant('PLU'))).toBe('Consultant');
+  });
+});
+
+describe('a routed discipline with a safety review', () => {
+  it.each([
+    ['the safety reviewer first', 'hse', 'mepResident'],
+    ['the routed consultant first', 'mepResident', 'hse'],
+  ] as const)('is decided with %s, and prints both sheets', async (_, first, second) => {
+    await save('librarian', 'ARC', MEP);
+    const id = await draft({ disciplineCode: 'ARC' });
+    await commanded('engineer', id, 'submit');
+    await decided('checker', id, { outcome: 'approved' });
+
+    await answers(first, id, { outcome: 'approved' });
+    await answers(second, id, { outcome: 'approved' });
+
+    const record = await read('engineer', id);
+    expect(record.state).toBe('approved');
+    // Each paper still speaks for its own reviewer's company, whoever's decision released the pair.
+    const reviewers = record.reviewSteps.filter((step) => step.stepKey !== 'contractorCheck');
+    expect(new Set(reviewers.map((step) => step.organisationId)).size).toBe(2);
+    const { rows } = await run(
+      `select j.cause_step_id as step, j.requested_org_id as asked,
+              s.content -> 'data' -> 'review' ->> 'organisation' as printed
+         from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+         join submittal_revisions r on r.id = j.record_id
+        where r.submittal_id = $1 and j.template = 'review-sheet'`,
+      [id],
+    );
+    expect(rows.map((row) => [row['step'], row['printed']]).sort()).toEqual(
+      reviewers.map((step) => [step.stepId, step.organisationName]).sort(),
+    );
+    const releasing = reviewers.find((step) => step.organisationId === rows[0]?.['asked']);
+    expect(releasing, 'both are asked for by one of the two').toBeDefined();
+    expect(new Set(rows.map((row) => row['asked'])).size).toBe(1);
+    expect(record.reviewSheets).toHaveLength(2);
+    await save('librarian', 'ARC', null);
   });
 });
