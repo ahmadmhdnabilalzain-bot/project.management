@@ -1,4 +1,5 @@
 export * from './boq.js';
+export * from './build-up.js';
 export type { BoqColumn, ColumnMapping } from './columns.js';
 export * from './decimal.js';
 export { SheetError, type SheetReadCode } from './errors.js';

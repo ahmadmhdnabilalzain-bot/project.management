@@ -14,6 +14,8 @@ import { BoqPriceService } from './boq-price.service.js';
 import { BoqAccess } from './boq.access.js';
 import { BoqController } from './boq.controller.js';
 import { BoqService } from './boq.service.js';
+import { BoqRateController } from './rates/rates.controller.js';
+import { BoqRateService } from './rates/rates.service.js';
 import { BoqMeasureController } from './measure/measure.controller.js';
 import { BoqMeasureService } from './measure/measure.service.js';
 import { BoqMeasuredService } from './measure/measured.service.js';
@@ -32,7 +34,7 @@ import {
 /** The bill of quantities (`docs/design/bill-of-quantities.md`, slice BOQ-1). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [BoqController, BoqCommentController, BoqMeasureController],
+  controllers: [BoqController, BoqCommentController, BoqMeasureController, BoqRateController],
   providers: [
     {
       provide: BoqAccess,
@@ -95,6 +97,12 @@ import {
       inject: [BoqService, AuditWriter],
       useFactory: (bills: BoqService, audit: AuditWriter) =>
         new BoqPriceService({ bills, audit, clock: systemClock }),
+    },
+    {
+      provide: BoqRateService,
+      inject: [BoqService, BoqPriceService, AuditWriter],
+      useFactory: (bills: BoqService, prices: BoqPriceService, audit: AuditWriter) =>
+        new BoqRateService({ bills, prices, audit, clock: systemClock }),
     },
     {
       provide: BoqSubmitService,

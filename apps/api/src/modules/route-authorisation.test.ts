@@ -167,6 +167,9 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'BoqMeasureController.sheet':
     'BoqMeasureService.sheet: boq:view and drawing:view; only the company’s own rows.',
   'BoqMeasureController.update': 'BoqMeasureService.update: boq:edit and drawing:view.',
+  'BoqRateController.put': 'BoqRateService.put: boq:edit_price; the owner’s draft only.',
+  'BoqRateController.read': 'BoqRateService.read: boq:view_price; the company that owns the bill.',
+  'BoqRateController.use': 'BoqRateService.use: boq:edit_price; the owner’s draft only.',
   'BoqController.addItem':
     'BoqService.addItem: boq:edit; row security gives only the company’s own bills.',
   'BoqController.compare': 'BoqService.compare: boq:view; no price is compared.',

@@ -41,6 +41,7 @@ import {
   boqRevision,
   BOQ_RECORD_TYPE,
 } from './persistence/schema.js';
+import { removeBuildUp } from './rates/rates.repository.js';
 
 export interface BoqDependencies {
   readonly access: Pick<BoqAccess, 'require' | 'may'>;
@@ -229,6 +230,7 @@ export class BoqService {
     // A rate is not a sum: the price of the old kind says nothing about the new one.
     if (stored.kind !== input.kind) {
       await tx.delete(boqItemPrice).where(eq(boqItemPrice.itemId, itemId));
+      await removeBuildUp(tx, itemId);
     } else {
       const [price] = await tx
         .select({ rateMinor: boqItemPrice.rateMinor })

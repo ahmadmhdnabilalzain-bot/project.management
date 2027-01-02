@@ -10,6 +10,7 @@ import { boqForbidden, boqRevisionNotReturned } from '../boq.errors.js';
 import * as bills from '../boq.repository.js';
 import type { BoqService } from '../boq.service.js';
 import * as review from './boq-review.repository.js';
+import { copyBuildUps } from '../rates/rates.repository.js';
 
 export class BoqRevisionService {
   constructor(
@@ -59,6 +60,7 @@ export class BoqRevisionService {
       })),
     );
     await review.copyPrices(tx, itemId);
+    await copyBuildUps(tx, itemId);
     await noteBill(this.audit, tx, caller, 'boq.revision_opened', billId, {
       revisionId: scope.revisionId,
     });

@@ -82,6 +82,7 @@ const WITH_SCOPE_CALLERS = [
   // read from the participant rows, never anything from a request.
   'modules/boq/demo-seed.ts',
   'modules/boq/measure/measure.controller.ts',
+  'modules/boq/rates/rates.controller.ts',
   'modules/boq/review/boq-comment.controller.ts',
   'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
