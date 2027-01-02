@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { EotClaimDetail, EotClaimList } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import type { Person } from './support/seats.js';
 import {
   BASE,
@@ -160,16 +161,32 @@ describe('a change', () => {
 describe('the notice', () => {
   it('shows the claim to every party and is not taken back', async () => {
     const { id } = await claim();
-    const unsaid = await patch(id, { noticeServedOn: '2026-12-20' });
-    expect(unsaid.json(), unsaid.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    for (const incomplete of [
+      { noticeServedOn: '2026-12-20', noticeClauseRef: '20.2.1' },
+      { noticeServedOn: '2026-12-20', noticeServedTo: 'both' },
+      { ...NOTICE, noticeServedOn: '2999-01-01' },
+    ]) {
+      const unsaid = await patch(id, incomplete);
+      expect(unsaid.json(), unsaid.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
 
     const served = await patch(id, NOTICE);
     expect(served.statusCode, served.body).toBe(200);
     expect(served.json()).toMatchObject({ status: 'notice_served', ...NOTICE });
-    for (const person of others()) expect((await read(person, id)).actions).toEqual([]);
+    // The rival contractor's role may edit claims of its own company, and no other.
+    for (const person of [...others(), who.rival, who.resident, who.finance]) {
+      expect((await read(person, id)).actions, nameOf(person)).toEqual([]);
+    }
 
     const corrected = await patch(id, { noticeServedOn: '2026-12-21' });
     expect(corrected.statusCode, corrected.body).toBe(200);
+    const trail = await run(
+      `select before_hash from audit_event
+        where record_id = $1 and action = 'eot_claim.notice_recorded' order by seq`,
+      [id],
+    );
+    expect(trail.rows).toHaveLength(2);
+    expect(trail.rows[1]).toEqual({ before_hash: hashState({ noticeServedOn: '2026-12-20' }) });
     const removed = await patch(id, { noticeServedOn: null, noticeServedTo: null });
     expect(removed.json(), removed.body).toMatchObject({ code: 'EOT_NOTICE_KEPT' });
   });

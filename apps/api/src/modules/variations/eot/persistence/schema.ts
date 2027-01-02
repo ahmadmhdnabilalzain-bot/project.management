@@ -95,6 +95,10 @@ export const eotClaim = pgTable(
     ),
     check('eot_claims_served_to_valid', inList(table.noticeServedTo, EARLY_WARNING_RECIPIENTS)),
     check(
+      'eot_claims_clause_named',
+      sql`${table.noticeServedOn} is null or coalesce(btrim(${table.noticeClauseRef}), '') <> ''`,
+    ),
+    check(
       'eot_claims_served_to_named',
       sql`${table.noticeServedOn} is null or ${table.noticeServedTo} is not null`,
     ),

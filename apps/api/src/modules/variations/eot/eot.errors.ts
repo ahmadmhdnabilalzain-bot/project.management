@@ -33,7 +33,13 @@ export const noticeKept = () =>
     'A served notice can be corrected, not removed.',
   );
 export const noticeIncomplete = () =>
-  refuse(PROBLEM_CODES.validationFailed, 422, 'Say on whom the notice was served.');
+  refuse(
+    PROBLEM_CODES.validationFailed,
+    422,
+    'Say on whom the notice was served and under which clause.',
+  );
+export const noticeInFuture = () =>
+  refuse(PROBLEM_CODES.validationFailed, 422, 'The notice date cannot be after today.');
 export const neutralCauseMismatch = () =>
   refuse(
     PROBLEM_CODES.validationFailed,
