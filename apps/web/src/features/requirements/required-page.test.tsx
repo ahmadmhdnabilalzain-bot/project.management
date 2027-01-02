@@ -65,10 +65,26 @@ describe('the list of what must be submitted', () => {
 });
 
 describe('the lines of a book', () => {
+  it('keeps section and clause in their own order inside an Arabic sentence', async () => {
+    await open(BOOK);
+
+    // Without an isolate, `09 30 13` is read as `13 30 09` on a right to left screen.
+    const where = await screen.findByText(/clause \u20661\.2 B\u2069/);
+    expect(where).toHaveTextContent(/Section \u2066\d\d \d\d \d\d\u2069/);
+  });
+
+  it('says under the title that the title carries no amount', async () => {
+    await open(BOOK);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept clause 1.2 B' }));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('A title never carries an amount');
+  });
+
   it('asks for what the book does not say, and sends what the person chose', async () => {
     const { sent } = await open(BOOK);
     await userEvent.click(await screen.findByRole('button', { name: 'Accept clause 1.2 B' }));
-    const dialog = screen.getByRole('dialog', { name: 'Accept clause 1.2 B' });
+    const dialog = screen.getByRole('dialog', { name: /^Accept clause \u20661\.2 B\u2069$/ });
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Accept' }));
     expect(sent(acceptRequiredSubmittalRoute)).toEqual([]);

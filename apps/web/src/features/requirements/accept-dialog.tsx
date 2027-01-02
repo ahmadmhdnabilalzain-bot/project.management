@@ -10,6 +10,7 @@ import { Button, Dialog, Select, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
 import { CommandError } from '../submittals/command-error';
+import { ltr } from './ltr';
 import { useAcceptLine } from './queries';
 
 const TITLE_LENGTH = 200;
@@ -58,7 +59,7 @@ export function AcceptDialog({
   return (
     <Dialog
       isOpen
-      title={t('required.acceptTitle', { clause: line.clause })}
+      title={t('required.acceptTitle', { clause: ltr(line.clause) })}
       onClose={onClose}
       footer={
         <>
@@ -81,7 +82,7 @@ export function AcceptDialog({
           required
           dir="auto"
           maxLength={TITLE_LENGTH}
-          hint={t('rfi.noMoney')}
+          hint={t('required.noMoney')}
           value={titleEn}
           error={missing(titleEn)}
           onChange={(event) => {

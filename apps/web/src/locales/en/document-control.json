@@ -1041,6 +1041,7 @@
     "titleAr": "Title in Arabic",
     "kind": "Kind",
     "needed": "Needed.",
+    "noMoney": "A title never carries an amount of money.",
     "section": "Section and clause",
     "what": "To be submitted",
     "actions": "Actions",

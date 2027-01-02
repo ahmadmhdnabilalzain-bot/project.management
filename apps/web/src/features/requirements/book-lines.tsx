@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge, Button, EmptyState, ErrorState, Heading, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { AcceptDialog } from './accept-dialog';
+import { ltr } from './ltr';
 import { useBookReading } from './queries';
 
 /** The lines the file of one record proposes, each accepted on its own. */
@@ -50,8 +51,8 @@ export function BookLines({
               <div className="min-w-0 flex-1 basis-64">
                 <p className="text-sm text-text-muted">
                   {t('required.where', {
-                    section: line.sectionNo,
-                    clause: line.clause,
+                    section: ltr(line.sectionNo),
+                    clause: ltr(line.clause),
                     page: line.pageNo,
                   })}
                   {' · '}
