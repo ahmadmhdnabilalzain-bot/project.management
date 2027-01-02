@@ -100,6 +100,8 @@ const WITH_SCOPE_CALLERS = [
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
+  // The demo documents of people: binds the holder it derived from the participant rows.
+  'modules/staff-documents/demo-person-seed.ts',
   'modules/staff-documents/company-document.service.ts',
   // Reads across one company's papers, in that company's scope from the company guard.
   'modules/staff-documents/company-watch.service.ts',
@@ -413,6 +415,8 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // The demo documents of people: the holder of each, derived from its participant rows.
+  'modules/staff-documents/demo-person-seed.ts',
   // Invitations: see the reason in the list of scoped transactions above.
   'modules/tenancy/services/user.service.ts',
   // Removing a member: see the reason in the list of scoped transactions above.
