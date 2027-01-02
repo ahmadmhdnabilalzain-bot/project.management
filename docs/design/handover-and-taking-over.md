@@ -507,14 +507,14 @@ The `RecordStateHandler` runs inside the engine's transaction. It writes the rou
 
 ### 4.5 Issuing the package to recipients
 
-The package issue delivers what is accepted. It is a command by the main contractor, after the package component of the scope is complete (no required item unaccepted, `PACKAGE_NOT_COMPLETE` otherwise), and it can be repeated for a corrected item.
+The package issue delivers what is accepted. It is a command by a main contractor for **its own package**: the items its company provides. It needs no required item of those open and at least one accepted (`PACKAGE_NOT_COMPLETE` otherwise), and it can be repeated for a corrected item. With two main contractors on a project, each issues its own package, whatever the state of the other's. A new issue supersedes only an earlier issue of the same company; the database refuses any other. The caller names no item, so none can ask for another company's. The employer reads every issue, each with the company that sent it.
 
 1. The caller names the recipient participants: the employer, optionally the PMC, and any record-only participant such as the `fm_operator`. A recipient that is not a participant of the project is `422 REFERENCE_INVALID`.
-2. The use case builds the list of the latest **accepted** round of every item of the scope and computes the manifest hash.
+2. The use case builds the list of the latest **accepted** round of every item of the scope that the caller's company provides, and computes the manifest hash.
 3. It calls the document-control port `Transmittals.issueForRecord` (section 6.2) with purpose `for_record`, the list of document versions and the recipients, in the same transaction. Document control owns the recipient entitlement check (`TRANSMITTAL_RECIPIENT_NOT_ENTITLED`), the external link for a recipient that never logs in (token hashed, expiry, passcode and download limits as in design 02 section 2.8), and the receipt timestamps.
 4. It inserts `handover_package_issues` and its items and writes the audit event and `package.issued.v1`.
 
-Record-only recipients, the FM operator included, receive **an external link and nothing else**. They have no login, no dashboard and no feature (L-042, PARTIES). The link lifetime is document control's default of 14 days with a hard maximum of 90, which may be too short for an operator who collects the pack later, and Q-7 asks about it. A new issue supersedes the old one, and the old external links are revoked by document control when the transmittal is superseded.
+Record-only recipients, the FM operator included, receive **an external link and nothing else**. They have no login, no dashboard and no feature (L-042, PARTIES). The link lifetime is document control's default of 14 days with a hard maximum of 90, which may be too short for an operator who collects the pack later, and Q-7 asks about it. A new issue supersedes the same company's old one, and the old external links are revoked by document control when the transmittal is superseded.
 
 ## 5. The taking-over certificate
 

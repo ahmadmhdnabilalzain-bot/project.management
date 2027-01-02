@@ -18,6 +18,7 @@ CREATE TABLE "handover_package_issues" (
 	"issued_org_id" uuid NOT NULL,
 	"issued_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "handover_package_issue_scope_uq" UNIQUE("tenant_id","project_id","id"),
+	CONSTRAINT "handover_package_issue_company_uq" UNIQUE("tenant_id","project_id","id","issued_org_id"),
 	CONSTRAINT "handover_package_issue_seq_uq" UNIQUE("tenant_id","project_id","seq"),
 	CONSTRAINT "handover_package_issue_ref_uq" UNIQUE("tenant_id","project_id","ref"),
 	CONSTRAINT "handover_package_issue_item_count" CHECK ("handover_package_issues"."item_count" >= 1),
@@ -37,7 +38,7 @@ CREATE TABLE "handover_package_issue_items" (
 ALTER TABLE "handover_package_issues" ADD CONSTRAINT "handover_package_issues_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_package_issues" ADD CONSTRAINT "handover_package_issue_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_package_issues" ADD CONSTRAINT "handover_package_issue_company_fk" FOREIGN KEY ("tenant_id","issued_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "handover_package_issues" ADD CONSTRAINT "handover_package_issue_supersedes_fk" FOREIGN KEY ("tenant_id","project_id","supersedes_issue_id") REFERENCES "public"."handover_package_issues"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "handover_package_issues" ADD CONSTRAINT "handover_package_issue_supersedes_fk" FOREIGN KEY ("tenant_id","project_id","supersedes_issue_id","issued_org_id") REFERENCES "public"."handover_package_issues"("tenant_id","project_id","id","issued_org_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_package_issue_items" ADD CONSTRAINT "handover_package_issue_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_package_issue_items" ADD CONSTRAINT "handover_package_issue_item_issue_fk" FOREIGN KEY ("tenant_id","project_id","issue_id") REFERENCES "public"."handover_package_issues"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "handover_package_issue_items" ADD CONSTRAINT "handover_package_issue_item_item_fk" FOREIGN KEY ("tenant_id","project_id","item_id") REFERENCES "public"."closeout_item"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

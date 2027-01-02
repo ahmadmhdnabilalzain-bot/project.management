@@ -68,8 +68,10 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
 
 ## Issuing the package
 
-- Only the main contractor issues, once every required item is accepted or waived and at least
-  one is accepted, by a person who may submit close-out and create and send a transmittal.
+- A main contractor issues **its own package**: the items its company provides, once the required
+  ones are accepted or waived and at least one is accepted, by a person who may submit close-out and
+  create and send a transmittal. With two main contractors, each issues its own. The caller names no
+  item. Items that a company which is not a main contractor provides are in no package.
 - It goes to the employer, and optionally its project manager, who sign in. Nobody else is
   addressed: a company without a login has no way to receive it, and external links are not built.
 - The files are those of each accepted item's accepted round, sent `for_record` by one transmittal
@@ -78,8 +80,9 @@ The product ends at handover (L-042, L-049): there is no defects period, final a
   company that was given it (`TRANSMITTAL_RECIPIENT_NOT_ENTITLED` refuses the whole issue).
   A close-out file is listed and printed with its item's reference, title and round; a drawing
   with the register's own number, title and revision.
-- A person limited to some disciplines does not issue: the package is the whole project's.
-- An issue is never changed (database trigger); the next one supersedes it. It keeps each file's
+- A person limited to some disciplines does not issue: the package is the company's whole one.
+- An issue is never changed (database trigger); the same company's next one supersedes it, and a
+  foreign key refuses any other. The list names the company of each. It keeps each file's
   round, version and SHA-256, and the SHA-256 over the sorted lines `item ref:round:file hash`.
 - A file confirmed before hashes were kept for shared files cannot be sent (`REFERENCE_INVALID`):
   reopen its item and submit it again.

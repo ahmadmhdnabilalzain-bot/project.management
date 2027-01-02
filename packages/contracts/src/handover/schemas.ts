@@ -304,7 +304,7 @@ export const issueHandoverPackageSchema = z.strictObject({
 });
 export type IssueHandoverPackage = z.infer<typeof issueHandoverPackageSchema>;
 
-/** One issue of the package. It is never changed; a later one supersedes it. */
+/** One company's issue of its package. It is never changed; its next one supersedes it. */
 export const handoverPackageIssueSchema = z.strictObject({
   id: z.uuid(),
   ref: z.string(),
@@ -315,6 +315,9 @@ export const handoverPackageIssueSchema = z.strictObject({
   manifestSha256: z.string(),
   supersedesIssueId: z.uuid().nullable(),
   issuedByOrgId: z.uuid(),
+  /** Blank once the company is no longer on the project. */
+  issuedByName: z.string(),
+  issuedByNameAr: z.string().nullable(),
   issuedAt: z.iso.datetime(),
 });
 export type HandoverPackageIssue = z.infer<typeof handoverPackageIssueSchema>;

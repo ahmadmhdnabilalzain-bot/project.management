@@ -1,6 +1,7 @@
 /**
- * Issuing the package by transmittal (design 4.5): the main contractor sends the accepted files of
- * a complete package to the employer. What was sent is kept, and a later issue supersedes it.
+ * Issuing the package by transmittal (design 4.5): a main contractor sends the accepted files of
+ * the items its own company provides to the employer, once they are all closed. What was sent is
+ * kept, and a later issue of the same company supersedes it. Another company's is never touched.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -10,7 +11,7 @@ import {
   MAX_PACKAGE_ISSUE_FILES,
   MAX_PACKAGE_ISSUES_LISTED,
 } from '@pm/contracts';
-import { asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
@@ -64,16 +65,24 @@ function manifestOf(files: readonly PackageFile[], sent: readonly SentFile[]): s
   return createHash('sha256').update(lines.sort().join('\n')).digest('hex');
 }
 
-const issueOf = (row: typeof handoverPackageIssue.$inferSelect): HandoverPackageIssue => ({
-  id: row.id,
-  ref: row.ref,
-  transmittalId: row.transmittalId,
-  itemCount: row.itemCount,
-  manifestSha256: row.manifestSha256,
-  supersedesIssueId: row.supersedesIssueId,
-  issuedByOrgId: row.issuedOrgId,
-  issuedAt: row.issuedAt.toISOString(),
-});
+const issueOf = (
+  row: typeof handoverPackageIssue.$inferSelect,
+  companies: ProjectCompanies,
+): HandoverPackageIssue => {
+  const { name, nameAr } = companies.named(row.issuedOrgId);
+  return {
+    id: row.id,
+    ref: row.ref,
+    transmittalId: row.transmittalId,
+    itemCount: row.itemCount,
+    manifestSha256: row.manifestSha256,
+    supersedesIssueId: row.supersedesIssueId,
+    issuedByOrgId: row.issuedOrgId,
+    issuedByName: name,
+    issuedByNameAr: nameAr,
+    issuedAt: row.issuedAt.toISOString(),
+  };
+};
 
 export class HandoverPackageIssueService {
   constructor(private readonly deps: HandoverPackageIssueDependencies) {}
@@ -85,7 +94,8 @@ export class HandoverPackageIssueService {
       .from(handoverPackageIssue)
       .orderBy(desc(handoverPackageIssue.seq))
       .limit(MAX_PACKAGE_ISSUES_LISTED);
-    return { data: rows.map(issueOf) };
+    const companies = await ProjectCompanies.of(tx, caller.projectId);
+    return { data: rows.map((row) => issueOf(row, companies)) };
   }
 
   async issue(
@@ -102,7 +112,7 @@ export class HandoverPackageIssueService {
       projectId: caller.projectId,
       series: PACKAGE_ISSUE_SERIES,
     });
-    const files = await this.packageFiles(tx);
+    const files = await this.packageFiles(tx, caller.principal.orgId);
     const sent = await this.deps.transmittals.issueForRecord(tx, {
       tenantId: caller.principal.tenantId,
       projectId: caller.projectId,
@@ -115,12 +125,12 @@ export class HandoverPackageIssueService {
       files: files.map((file) => file.send),
     });
     const { transmittalId } = sent;
-    return this.keep(tx, caller, { ref, transmittalId, files, sent: sent.files });
+    return this.keep(tx, caller, companies, { ref, transmittalId, files, sent: sent.files });
   }
 
   /**
-   * The main contractor, with a person who may submit close-out and send a transmittal. The
-   * package is the whole project's, so no discipline is named and a person limited to some is
+   * A main contractor, with a person who may submit close-out and send a transmittal. The
+   * package is the company's whole one, so no discipline is named and a person limited to some is
    * refused.
    */
   private async requireIssuer(
@@ -138,13 +148,15 @@ export class HandoverPackageIssueService {
     if (!companies.mayIssue(caller.principal.orgId)) throw handoverForbidden();
   }
 
-  /** The files of the accepted round of every accepted item of a complete package. */
-  private async packageFiles(tx: TenantTransaction): Promise<PackageFile[]> {
+  /** The files of the accepted round of every accepted item the company provides. */
+  private async packageFiles(tx: TenantTransaction, providerOrgId: string): Promise<PackageFile[]> {
     // Locked, so that no item is reopened while it is being sent.
     const items = await tx
       .select()
       .from(closeoutItem)
-      .where(ne(closeoutItem.status, 'not_applicable'))
+      .where(
+        and(eq(closeoutItem.ownerOrgId, providerOrgId), ne(closeoutItem.status, 'not_applicable')),
+      )
       .orderBy(asc(closeoutItem.ref))
       .for('update');
     const open = items.filter((i) => i.required && !['accepted', 'waived'].includes(i.status));
@@ -195,6 +207,7 @@ export class HandoverPackageIssueService {
   private async keep(
     tx: TenantTransaction,
     caller: HandoverCaller,
+    companies: ProjectCompanies,
     issued: {
       ref: string;
       transmittalId: string;
@@ -204,20 +217,24 @@ export class HandoverPackageIssueService {
   ): Promise<HandoverPackageIssue> {
     const { ref, transmittalId, files, sent } = issued;
     const scope = { tenantId: caller.principal.tenantId, projectId: caller.projectId };
-    const [previous] = await tx
-      .select({ id: handoverPackageIssue.id, seq: handoverPackageIssue.seq })
-      .from(handoverPackageIssue)
-      .orderBy(desc(handoverPackageIssue.seq))
-      .limit(1);
+    const latest = (ofCompany?: string) =>
+      tx
+        .select({ id: handoverPackageIssue.id, seq: handoverPackageIssue.seq })
+        .from(handoverPackageIssue)
+        .where(ofCompany ? eq(handoverPackageIssue.issuedOrgId, ofCompany) : undefined)
+        .orderBy(desc(handoverPackageIssue.seq))
+        .limit(1);
+    const [last] = await latest();
+    const [superseded] = await latest(caller.principal.orgId);
     const row = {
       ...scope,
       id: randomUUID(),
       ref,
-      seq: (previous?.seq ?? 0) + 1,
+      seq: (last?.seq ?? 0) + 1,
       transmittalId,
       itemCount: new Set(files.map((file) => file.itemId)).size,
       manifestSha256: manifestOf(files, sent),
-      supersedesIssueId: previous?.id ?? null,
+      supersedesIssueId: superseded?.id ?? null,
       issuedBy: caller.principal.userId,
       issuedOrgId: caller.principal.orgId,
       issuedAt: this.deps.clock.now(),
@@ -241,6 +258,6 @@ export class HandoverPackageIssueService {
       itemCount: row.itemCount,
       manifestSha256: row.manifestSha256,
     });
-    return issueOf(row);
+    return issueOf(row, companies);
   }
 }

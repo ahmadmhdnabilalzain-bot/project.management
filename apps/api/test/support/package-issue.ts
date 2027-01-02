@@ -29,15 +29,15 @@ export const participantOfSubcontractor = async (): Promise<string> => {
   return rows[0]?.id ?? '';
 };
 
-export const create = (titleEn: string, body: object = {}) =>
-  ok<CloseoutItemDetail>(CREATED, who.contractor, 'POST', ITEMS, {
+export const create = (titleEn: string, body: object = {}, provider = who.contractor) =>
+  ok<CloseoutItemDetail>(CREATED, provider, 'POST', ITEMS, {
     body: {
       category: 'om_manual',
       titleEn,
       titleAr: null,
       systemLabel: null,
       disciplineCode: null,
-      providerOrgId: who.contractor.organisationId,
+      providerOrgId: provider.organisationId,
       namedOrgId: null,
       reviewerOrgId: null,
       dueOn: null,
@@ -46,10 +46,10 @@ export const create = (titleEn: string, body: object = {}) =>
   });
 
 /** Submits the item with one stored file, which the consultant then accepts. */
-export async function accept(itemId: string): Promise<string> {
-  const fileId = await cleanFile(itemId, who.contractor);
+export async function accept(itemId: string, provider = who.contractor): Promise<string> {
+  const fileId = await cleanFile(itemId, provider);
   await run(`update attachments set sha256 = $2 where id = $1`, [fileId, digest(fileId)]);
-  await ok(CREATED, who.contractor, 'POST', `${ITEMS}/${itemId}/rounds`, {
+  await ok(CREATED, provider, 'POST', `${ITEMS}/${itemId}/rounds`, {
     body: { priceFreeDeclared: true, drawingRevisionIds: [], attachmentIds: [fileId] },
   });
   const { review } = await read(who.lead, itemId);
