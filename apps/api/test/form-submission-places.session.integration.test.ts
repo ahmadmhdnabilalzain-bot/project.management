@@ -104,8 +104,8 @@ describe('searching the places of an open form', () => {
 
   it('is_for_the_company_that_fills_it_in_while_it_is_open', async () => {
     const open = await draft(answers());
-    // A consultant fills in no forms here: refused before any form is looked up.
-    expect((await asked(consultant, open.id)).statusCode).toBe(403);
+    // A consultant fills in forms of its own: another company's draft does not exist for it.
+    expect((await asked(consultant, open.id)).statusCode).toBe(404);
     expect((await asked(rival, open.id)).statusCode).toBe(404);
     const done = await submit(open.id);
     expect((await asked(filler, done.id)).statusCode).toBe(422);
