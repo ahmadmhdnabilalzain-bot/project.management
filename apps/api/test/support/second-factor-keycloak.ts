@@ -4,6 +4,7 @@
  */
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 
@@ -133,6 +134,39 @@ function providerBrowser(): ProviderBrowser {
   };
 }
 
+/** The host as the provider's container reaches it. */
+const HOST_NAME = 'host.docker.internal';
+
+/** Stands where the API stands for back-channel logout: keeps whose sessions it was told to end. */
+async function logoutListener() {
+  const subjects: string[] = [];
+  const server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => {
+      const token = new URLSearchParams(Buffer.concat(chunks).toString()).get('logout_token');
+      const [, payload = ''] = (token ?? '').split('.');
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString() || '{}') as {
+        readonly sub?: string;
+      };
+      if (claims.sub !== undefined) subjects.push(claims.sub);
+      response.end();
+    });
+  });
+  // Every interface: the provider calls from its container's own network.
+  await new Promise<void>((listening) => server.listen(0, '0.0.0.0', listening));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('No port to listen on');
+  return {
+    url: `http://${HOST_NAME}:${String(address.port)}/api/auth/backchannel-logout`,
+    subjects,
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
 export interface RealmUser {
   readonly id: string;
   readonly username: string;
@@ -143,13 +177,15 @@ export async function startClientRealm() {
   const webKey = randomBytes(CLIENT_KEY_BYTES).toString('base64url');
   const adminKey = randomBytes(CLIENT_KEY_BYTES).toString('base64url');
   const bootstrap = randomBytes(PASSWORD_BYTES).toString('base64url');
+  const logouts = await logoutListener();
   const container: StartedTestContainer = await new GenericContainer(devStackKeycloak())
     .withCommand(['start-dev', '--import-realm'])
+    .withExtraHosts([{ host: HOST_NAME, ipAddress: 'host-gateway' }])
     .withEnvironment({
       KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
       KC_BOOTSTRAP_ADMIN_PASSWORD: bootstrap,
       PM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
-      PM_BACKCHANNEL_LOGOUT_URL: `${PUBLIC_ORIGIN}/api/auth/backchannel-logout`,
+      PM_BACKCHANNEL_LOGOUT_URL: logouts.url,
       PM_OIDC_CLIENT_SECRET: webKey,
       PM_IDENTITY_ADMIN_SECRET: adminKey,
     })
@@ -220,7 +256,12 @@ export async function startClientRealm() {
       const response = await admin('GET', `/users/${userId}/credentials`);
       return ((await response.json()) as { type: string }[]).map(({ type }) => type).sort();
     },
-    stop: () => container.stop(),
+    /** The people the provider has told the application to sign out, by subject. */
+    loggedOut: (): readonly string[] => logouts.subjects,
+    async stop() {
+      await container.stop();
+      logouts.close();
+    },
   };
 }
 

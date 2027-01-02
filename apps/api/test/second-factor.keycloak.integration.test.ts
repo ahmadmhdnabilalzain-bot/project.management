@@ -6,7 +6,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
 import { HttpStatus } from '@nestjs/common';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { KeycloakOidcClient } from '../src/modules/auth-session/adapters/keycloak-oidc-client.js';
 import { keycloakFactorAdmin } from '../src/modules/tenancy/second-factor/keycloak-factor-admin.js';
 import {
@@ -49,6 +49,9 @@ beforeAll(async () => {
     clockLeewaySeconds: LEEWAY_SECONDS,
   });
 }, START_MS);
+
+/** The provider tells the application after it has answered. */
+const WAIT = { timeout: 15_000 };
 
 afterAll(async () => {
   await realm?.stop();
@@ -252,6 +255,8 @@ describe('a lost factor', () => {
     await admin().resetSecondFactor(user.id, AbortSignal.timeout(CALL_MS));
 
     expect(await provider().credentialTypes(user.id)).toEqual(['password']);
+    // The application is told to end the person's session (ADR-0011 D6).
+    await vi.waitFor(() => { expect(provider().loggedOut()).toContain(user.id); }, WAIT);
     // The session that was open is gone: the same browser is asked to sign in.
     const login = await visit(browser);
     expect(login.page.code).toBeNull();
