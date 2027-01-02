@@ -26,7 +26,7 @@ professional review** until a named professional has signed it (§7).
 | AC-1 | One set of books per company (organisation) of an installation. A company with one tax registration number has one set. |
 | AC-2 | Every accounting table is class **PRV**, owned by the company, with the restrictive `prv_owner_org` policy. No grant rows are ever written for them, and no other company reads them: not the client, not the consultant, not the host. |
 | AC-3 | The books belong to the company, not to a project. A line may name a project and a cost code; that gives nobody on the project access. |
-| AC-4 | Only finance roles of the company hold the permissions (§8). The host's administrator holds none for a guest company, and none for the host's own books either (RULINGS: administrator roles never open money). |
+| AC-4 | Only finance roles held in the company have the permissions (§8). The host's administrator holds none for a guest company, and none for the host's own books either (RULINGS: administrator roles never open money). |
 | AC-5 | No amount, account name, supplier or customer leaves the module: events carry ids, the audit log holds a keyed hash of a posted entry, logs and search carry nothing, the assistant has no reader. |
 | AC-6 | Whoever runs the database server can read everything in it. The existing sentence in the offer to a hosting client covers the books too (RULINGS §13). |
 
@@ -124,20 +124,28 @@ First entries, from [rule-pack-sources](../research/rule-pack-sources.md):
 
 ## 8. Permissions
 
-| Permission | Allows | Roles |
-| --- | --- | --- |
-| `ledger:read` | Books, statements, lists | finance manager, developer finance, project accountant, tax officer |
-| `ledger:prepare` | Drafts, customers, suppliers, bank matching | finance manager, developer finance, project accountant |
-| `ledger:post` | Post and reverse | finance manager, developer finance |
-| `ledger:close` | Close a month and a year | finance manager, developer finance |
-| `ledger:reopen` | Reopen the last closed month | finance manager |
-| `ledger:setup` | Chart, mappings, financial year | finance manager, developer finance |
-| `ledger:export` | Files | finance manager, developer finance, tax officer |
+The permission catalogue (spec 01 §3.3) already names the accounting actions. They are used as
+they are. `journal:view` is the one new action, so that a person can read without preparing.
 
-They are money permissions: given by another administrator of the same company, never to oneself
-and never by the host for a guest company (RULINGS, who sets up a project). The roles and party
-types are checked against the catalogue in the slice that adds the permissions. A company whose
-party type has no finance role in the catalogue cannot keep books until it has one.
+| Permission | Allows | Company roles | Change to spec 01 |
+| --- | --- | --- | --- |
+| `journal:view` | Books, statements, lists | finance manager, developer finance, project accountant, tax officer | New action |
+| `journal:review` | Drafts, customers, suppliers, bank matching | finance manager, developer finance, project accountant | Add to finance manager |
+| `journal:approve` | Post and reverse | finance manager, developer finance | None |
+| `period:close` | Close a month and a year | finance manager, developer finance, project accountant | None |
+| `period:reopen` | Reopen the last closed month | finance manager | None |
+| `erp:configure` | Chart, mappings, financial year | finance manager, developer finance | None |
+| `journal:export` | Files | finance manager, developer finance, project accountant, tax officer | Add to tax officer |
+
+**Finance roles in a company.** Books belong to a company and their routes name no project, so a
+caller holds company roles only (RULINGS §15). The list of company roles is closed and holds no
+finance role today: a finance seat on a project opens nothing of the books. A2a adds
+`finance_manager`, `developer_finance`, `project_accountant` and `tax_officer` to it, with a
+database constraint and the screen that appoints them. They are money roles: the company's own
+administrator gives them, never to oneself, and the host gives none in a guest company
+(RULINGS §32). Held in a company, such a role still adds nothing on a record of a project. Its
+other permissions reach the company's own records, which A2a lists and tests one by one before
+the role is added. A company whose party type fits none of the four cannot keep books yet.
 
 ## 9. Export
 
@@ -152,14 +160,15 @@ later slices. No claim is made to meet an audit-file format of the tax authority
 | Slice | Content | Needs |
 | --- | --- | --- |
 | A1 | Ledger package `@pm/ledger`: chart, entry, posting, reversal, periods, year end, statements. Pure, no database | This design |
-| A2 | Books: tables (PRV), chart, drafts, posting, periods, permissions, API; isolation tests for every other party | A1 |
-| A3 | Customers, suppliers, allocation, aged lists | A2 |
-| A4 | Feeds: claims first, then purchasing and payroll as they merge | A2, A3 |
-| A5 | Bank statements and reconciliation | A2 |
-| A6 | Rule pack `uae-company-tax`, VAT worksheet | A2 |
+| A2a | Permissions of §8 and the finance roles held in a company, with their appointment | This design |
+| A2b | Books: tables (PRV), chart, drafts, posting, periods, API; isolation tests for every other party | A1, A2a |
+| A3 | Customers, suppliers, allocation, aged lists | A2b |
+| A4 | Feeds: claims first, then purchasing and payroll as they merge | A2b, A3 |
+| A5 | Bank statements and reconciliation | A2b |
+| A6 | Rule pack `uae-company-tax`, VAT worksheet | A2b |
 | A7 | Corporate tax schedule | A6 |
-| A8 | Exports | A2 |
-| A9 | Screens, English and Arabic | A2 onwards |
+| A8 | Exports | A2b |
+| A9 | Screens, English and Arabic | A2b onwards |
 
 ## 11. Needs professional review before a client keeps its books here
 
@@ -174,5 +183,5 @@ later slices. No claim is made to meet an audit-file format of the tax authority
 
 | Id | Question | Recommendation |
 | --- | --- | --- |
-| AQ-1 | The client pays the contractor but does not see the claim amount in the product (L-062). May the client's finance type the payable in its own books, as here? | Yes: it is the client's own invoice and own payment, seen by nobody else. |
-| AQ-2 | Does one company ever hold two tax registrations (two branches with their own numbers)? | Not in the first release: one set of books per company. |
+| AQ-1 | Answered 2027-01-02: yes. The product never fills in, suggests, compares or hints at the contractor's claim amount there. The client pays the contractor but does not see the claim amount in the product (L-062). May the client's finance type the payable in its own books, as here? | Yes: it is the client's own invoice and own payment, seen by nobody else. |
+| AQ-2 | Answered 2027-01-02: one registration per company in the first release. Does one company ever hold two tax registrations (two branches with their own numbers)? | Not in the first release: one set of books per company. |
