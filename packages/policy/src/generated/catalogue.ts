@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   'project:view',
   'project:create',
   'project:edit',
+  'project:edit_site_settings',
   'project:archive',
   'project:admin',
   'participant:view',

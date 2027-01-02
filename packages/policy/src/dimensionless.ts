@@ -39,7 +39,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
   },
   site_settings: {
     // `project:view` decides whether a refused change answers 403 or 404.
-    permissions: ['dsr:view', 'project:view', 'project:edit'],
+    permissions: ['dsr:view', 'project:view', 'project:edit_site_settings'],
     reason: 'One set of reporting times applies to the whole project.',
   },
   drawing_register: {
