@@ -24,7 +24,11 @@ const MEMBERSHIP_TABLES = ['public.contract_party', 'public.contract_party_autho
  * other party read it. Each is PRV, private to one company (RULINGS §14: the amount of a payment
  * claim is the raising contractor's alone). The exception holds only while the table is PRV.
  */
-const MONEY_PRIVATE_TO_ONE_COMPANY = new Set(['public.payment_claim_amount']);
+const MONEY_PRIVATE_TO_ONE_COMPANY = new Set([
+  'public.payment_claim_amount',
+  // A fee a company paid an authority: its own alone (authority design AA-8).
+  'public.authority_charges',
+]);
 /**
  * Money that parties other than those of a contract read by a record grant: the amount of an
  * authority's fine (L-061). The exception holds only while the table is GRT.

@@ -431,7 +431,14 @@ A penalty is the authority's act after a visit: a violation notice, a fine, a su
 - "The client side" of an amount is the `developer` party type. The PMC and the cost consultant are not granted it, in line with who reads a price elsewhere.
 - The notice states the amount. It is its own attachable record type, `authority_penalty_notice`, filed on the visit, and only the parties of the amount read it. This replaces the attachment role `authority_notice` on a WSH record. The column is `notice_attachment_id`.
 - The visit host changes where a penalty stands, with a reason (`POST /authority-penalties/{id}/status`). A rescinded penalty does not change again.
-- The charges of `authority_charges` are M12-4a and are not built.
+- The charges of `authority_charges` were built next, with M12-4a: see below.
+
+**Charges as built (M12-4a, first part).**
+
+- One charge per company, visit and kind, typed with `PUT …/charges/{kind}`; typing it again
+  corrects it. A receipt number is used once by a company.
+- A company that paid nothing reads an empty list, not `404`: the payer needs the same answer before
+  it types its first fee. Nobody learns of another company's fee either way.
 
 **What a penalty does beside recording itself.**
 

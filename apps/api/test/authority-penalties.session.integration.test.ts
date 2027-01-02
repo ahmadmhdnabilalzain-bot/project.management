@@ -4,6 +4,8 @@
  * and its amount answers only the client, the host and the penalised company.
  */
 import {
+  authorityChargeListSchema,
+  type AuthorityChargeList,
   authorityPenaltyAmountSchema,
   authorityPenaltyListSchema,
   type AuthorityPenalty,
@@ -663,5 +665,84 @@ describe('a company that becomes active after the amount was typed', () => {
 
     await activate(enabling);
     expect(await status(amountOf(client, penalty.id))).toBe(200);
+  });
+});
+
+describe('the fees a company paid for a visit', () => {
+  const url = (visitId: string) => `/authority-inspections/${visitId}/charges`;
+  const put = (person: Person, visitId: string, body: object, kind = 'inspection_fee') =>
+    send(person, 'PUT', `${url(visitId)}/${kind}`, body);
+  const fee = (overrides: object = {}) => ({ amountMinor: AMOUNT, currency: 'AED', ...overrides });
+
+  async function listed(person: Person, visitId: string): Promise<AuthorityChargeList> {
+    const got = await send(person, 'GET', url(visitId));
+    expect(got.statusCode, got.body).toBe(200);
+    return authorityChargeListSchema.parse(JSON.parse(got.body));
+  }
+
+  it('is typed and read by the company that paid, and by nobody else', async () => {
+    const visitId = await decidedVisit();
+    expect(await status(put(liaison, visitId, fee({ receiptNo: 'R-1' })))).toBe(200);
+
+    expect((await listed(manager, visitId)).items).toMatchObject([
+      { kind: 'inspection_fee', amountMinor: AMOUNT, receiptNo: 'R-1', reimbursable: false },
+    ]);
+    // Another company with the same permission learns nothing, and keeps its own beside it.
+    for (const other of [rival, client, consultant]) {
+      const got = await listed(other, visitId);
+      expect(got.items, nameOf(other)).toEqual([]);
+    }
+    expect(await status(put(rival, visitId, fee({ amountMinor: 100, receiptNo: 'R-1' })))).toBe(
+      200,
+    );
+    expect((await listed(rival, visitId)).items).toHaveLength(1);
+    expect((await listed(liaison, visitId)).items[0]?.amountMinor).toBe(AMOUNT);
+  });
+
+  it('is corrected by typing it again', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    await ok(put(manager, visitId, fee({ amountMinor: 500, reimbursable: true })));
+    expect((await listed(liaison, visitId)).items).toMatchObject([
+      { amountMinor: 500, reimbursable: true },
+    ]);
+  });
+
+  it('says who may type one, and refuses everybody else', async () => {
+    const visitId = await decidedVisit();
+    expect((await listed(liaison, visitId)).mayRecord).toBe(true);
+    // Reads fees but does not edit the register.
+    expect((await listed(client, visitId)).mayRecord).toBe(false);
+    expect(await status(put(client, visitId, fee()))).toBe(403);
+    expect(await status(put(consultant, visitId, fee()))).toBe(403);
+    // No `noc:view_fee` at all: the fees are not there for them.
+    const engineer = await seatsOn(run, TENANT).colleague(PROJECT, liaison, 'site_engineer');
+    await seatAs(engineer, 'site_engineer');
+    expect(await status(send(engineer, 'GET', url(visitId)))).toBe(404);
+    expect(await status(put(engineer, visitId, fee()))).toBe(404);
+  });
+
+  it('refuses a visit that is not there, a date to come and a receipt used before', async () => {
+    const visitId = await decidedVisit();
+    expect(await status(put(liaison, randomUUID(), fee()))).toBe(404);
+    expect(await status(send(liaison, 'GET', url(randomUUID())))).toBe(404);
+    expect(await status(put(stranger, visitId, fee()))).toBe(404);
+    expect(await status(put(liaison, visitId, fee(), 'fine'))).toBe(400);
+    expect(await status(put(liaison, visitId, fee({ paidOn: '2099-01-01' })))).toBe(400);
+    await ok(put(liaison, visitId, fee({ receiptNo: 'R-TWICE' })));
+    const again = await put(liaison, visitId, fee({ receiptNo: 'R-TWICE' }), 'late_request_fee');
+    expect(again.statusCode, again.body).toBe(422);
+  });
+
+  it('keeps the amount out of the audit log', async () => {
+    const visitId = await decidedVisit();
+    await ok(put(liaison, visitId, fee()));
+    const { rows } = await run(
+      `select row_to_json(a)::text as line from audit_event a where record_id = $1`,
+      [visitId],
+    );
+    const lines = (rows as { line: string }[]).map((row) => row.line).join('\n');
+    expect(lines).toContain('authority_charge.recorded');
+    expect(lines).not.toContain(String(AMOUNT));
   });
 });

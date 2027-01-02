@@ -135,6 +135,18 @@ tenant's own requirements, marking not applicable with `noc:close`, due notifica
 status table and its event, the real Dubai and Sharjah packs, and the other triggers (rule pack
 published, participants joining or leaving).
 
+## Fees paid to the authority
+
+| File                           | Job                                                                   |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `charges/charges.schema.ts`    | `authority_charges` (PRV): the paying company alone reads its rows.   |
+| `charges/charge.service.ts`    | List the caller's own fees of a visit; type or correct one, by kind.  |
+| `charges/charge.controller.ts` | `GET …/charges` and `PUT …/charges/{kind}`, with `noc:view_fee`.      |
+
+- One fee per company, visit and kind (inspection, re-inspection, late request). Typing it again
+  corrects it. A receipt number is used once by a company.
+- Writing also needs `noc:edit`. Every other company gets an empty list, never a hint.
+
 ## Fines and other penalties (L-061)
 
 | File                                 | Job                                                                                        |

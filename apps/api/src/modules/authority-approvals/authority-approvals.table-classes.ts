@@ -6,6 +6,7 @@ import type { TableClass } from '../../platform/database/table-classes.js';
  * spreads it into the one `TABLE_CLASSES` map.
  */
 export const tableClasses: Readonly<Record<string, TableClass>> = {
+  authority_charges: 'PRV',
   authority_documents: 'WSH',
   authority_inspection_actions: 'WSH',
   authority_inspection_attendees: 'WSH',
