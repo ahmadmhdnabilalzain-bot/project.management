@@ -3,6 +3,7 @@
  * application and the real planner. For tests of what people are told and what waits for them.
  */
 import { randomUUID } from 'node:crypto';
+import type { Type } from '@nestjs/common';
 import type { SubmittalDetail } from '@pm/contracts';
 import { expect } from 'vitest';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
@@ -39,8 +40,15 @@ export const PEOPLE = {
   // Seated on request with `join`: a project manager could also take the contractor's check.
   manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
+  designManager: {
+    org: IDS.consultant,
+    role: 'lead_consultant_design_manager',
+    disciplines: 'all',
+  },
   successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
+  rivalManager: { org: SECOND_CONTRACTOR, role: 'project_manager', disciplines: 'all' },
+  director: { org: IDS.client, role: 'project_director', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
   designer: { org: DESIGNER, role: 'resident_engineer', disciplines: 'all' },
@@ -58,6 +66,9 @@ export const users = new Map<Person, string>();
 export const browsers = new Map<Person, Browser>();
 const keys = new InMemoryEventKeys();
 const delivered = new Set<string>();
+
+/** The running application, for a test that must reach one of its parts. */
+export const application = () => app.app;
 
 export const run = <T extends object>(text: string, values: unknown[] = []) =>
   fixture.postgres.adminPool.query<T>(text, values);
@@ -121,7 +132,10 @@ async function addSecondContractor(): Promise<void> {
 /** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
 const JOIN_LATER: ReadonlySet<Person> = new Set([
   'manager',
+  'rivalManager',
   'controller',
+  'designManager',
+  'director',
   'successor',
   'supervisor',
   'designer',
@@ -197,7 +211,7 @@ export async function stopWorld(): Promise<void> {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   options: { body?: object; version?: number } = {},
 ) {
@@ -349,3 +363,6 @@ export async function sendNextRevision(id: string): Promise<void> {
   expect(started.statusCode, started.body).toBe(201);
   await completeAndSend(id, started.json<SubmittalDetail>().revisionId);
 }
+
+/** A provider of the running application, for a test that has to put its own in place. */
+export const provided = <T>(token: Type<T>): T => app.app.get(token);

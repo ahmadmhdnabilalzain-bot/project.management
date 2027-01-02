@@ -122,7 +122,7 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
           kind: 'payment',
           number: undefined,
           title: row.period,
-          target: page('money/claims'),
+          target: undefined,
         }
       );
     }

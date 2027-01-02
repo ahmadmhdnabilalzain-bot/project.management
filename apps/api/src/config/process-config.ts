@@ -179,6 +179,9 @@ const workerShape = {
   DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   /** The interpreter that has `cad-converter/requirements.txt` installed. */
   DRAWING_CONVERTER_PYTHON: z.string().startsWith('/').default('/opt/pm-cad/bin/python'),
+  /** Scanned pages of uploaded files are read for search, on this server, in Arabic and English. */
+  DOCUMENT_OCR_ENABLED: z.enum(['true', 'false']).default('false'),
+  TESSERACT_PATH: z.string().startsWith('/').default('/usr/bin/tesseract'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** The API's scanner settings: the worker scans again what waits. */
   ...scannerEnvShape,
@@ -345,6 +348,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly maxUploadBytes: number;
   /** The interpreter of the drawing converter; `null` while drawings are not converted. */
   readonly drawingConverterPython: string | null;
+  /** The program that reads scanned pages; `null` while scans are not read. */
+  readonly tesseractPath: string | null;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
@@ -391,7 +396,7 @@ function toProcess(
     deploymentProfile: profile,
     logLevel: env.LOG_LEVEL,
     telemetry: toTelemetryConfig(env, profile),
-    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED),
+    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED, env.MODULES_ENABLED),
     host: env.HOST,
     healthPort,
     valkeyUrl: env.VALKEY_URL,
@@ -499,6 +504,7 @@ export function loadWorkerConfig(
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     drawingConverterPython:
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
+    tesseractPath: env.DOCUMENT_OCR_ENABLED === 'true' ? env.TESSERACT_PATH : null,
     workflowTimers: toWorkflowTimers(env),
     contactSealing: toContactSealing(env),
     mail: mailProblem === null ? toMailServer(env) : null,
