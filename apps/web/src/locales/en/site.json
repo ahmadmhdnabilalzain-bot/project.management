@@ -85,6 +85,7 @@
     "edit": "Change the settings",
     "save": "Save changes",
     "cancel": "Cancel",
+    "severalContractors": "This project has more than one main contractor, so the client or the host company changes these settings.",
     "failed": "The settings were not saved",
     "forbiddenReporters": "Only the client side or the main contractor sets who reports.",
     "changed": "Someone else saved these settings. What you changed is kept. Check it, then save again.",
