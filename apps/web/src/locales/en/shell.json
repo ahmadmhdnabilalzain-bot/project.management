@@ -30,7 +30,8 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "setUp": "Set-up"
+    "setUp": "Set-up",
+    "permits": "Permits"
   },
   "projects": {
     "none": "No project selected",
@@ -65,7 +66,8 @@
     "siteWeather": "The weather of each day, and the days that reached your limits.",
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
-    "orgChart": "Companies, seats and who holds them."
+    "orgChart": "Companies, seats and who holds them.",
+    "permits": "Permits to work, and stopping unsafe work."
   },
   "partyType": {
     "developer": "Developer",

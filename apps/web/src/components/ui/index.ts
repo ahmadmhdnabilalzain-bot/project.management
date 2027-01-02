@@ -29,6 +29,7 @@ export {
   ChevronDownIcon,
   ChevronIcon,
   ClipboardCheckIcon,
+  HardHatIcon,
   CloseIcon,
   ContractIcon,
   ExpandIcon,

@@ -62,6 +62,14 @@ export function ClipboardCheckIcon({ className = small }: IconProps) {
   );
 }
 
+export function HardHatIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M3 17h18v2H3zM5 17v-2a7 7 0 0 1 14 0v2M10 8.3V5h4v3.3" />
+    </Svg>
+  );
+}
+
 /** A drawing sheet with its title block. */
 export function SheetIcon({ className = small }: IconProps) {
   return (
