@@ -38,6 +38,7 @@ import { allows, VariationDecisions } from './variation.decisions.js';
 import { VariationReads } from './variation.reads.js';
 import { VariationRecords } from './variation.records.js';
 import { VariationService } from './variation.service.js';
+import { deviationSigningSource } from './deviation/deviation.signing.js';
 import { variationSigningSource } from './variation.signing.js';
 
 /** Variations of a main contract (design `docs/design/variations-and-deviations.md`). */
@@ -190,5 +191,6 @@ export class VariationsModule implements OnModuleInit {
     this.workflows.register(variationRegistration(this.variations));
     this.workflows.register(deviationRegistration(this.deviations));
     this.signable.register(engineRecordSigning(variationSigningSource(this.prices)));
+    this.signable.register(engineRecordSigning(deviationSigningSource()));
   }
 }
