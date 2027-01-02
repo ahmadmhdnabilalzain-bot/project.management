@@ -24,7 +24,7 @@ import {
   rfiEntries,
   rfis,
 } from '../../../platform/database/schema/index.js';
-import { RFI_ANSWER_RECORD_TYPE } from './rfi.schema.js';
+import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   exactInstant,
@@ -33,6 +33,8 @@ import {
 import type { Rfi, RfiEntry } from './rfi.model.js';
 
 export interface RfiCriteria {
+  /** Only these records. */
+  readonly ids?: readonly string[] | undefined;
   readonly states?: readonly RfiState[] | undefined;
   /** Open requests due before this day. */
   readonly overdueOn?: string | undefined;
@@ -80,6 +82,15 @@ const toRfi = ({ row, ...joined }: Selected): RfiListRow => ({ ...(row as Rfi), 
 
 /** Reads and writes of the two tables. Row security decides what each company gets back. */
 export class RfiRepository {
+  /** The companies that hold `originator` on a request now (every company of a project reads it). */
+  async authorsOf(tx: TenantTransaction, rfiId: string): Promise<string[]> {
+    const { rows } = await tx.execute<{ org_id: string }>(
+      sql`select org_id from record_party_grant
+        where record_type = ${RFI_RECORD_TYPE} and record_id = ${rfiId} and grant_role = 'originator'`,
+    );
+    return rows.map((row) => row.org_id);
+  }
+
   private rows(tx: TenantTransaction) {
     return tx
       .select(selection)
@@ -104,7 +115,7 @@ export class RfiRepository {
   async page(
     tx: TenantTransaction,
     projectId: string,
-    { states, overdueOn, waitingOn, after, limit }: RfiCriteria,
+    { ids, states, overdueOn, waitingOn, after, limit }: RfiCriteria,
   ): Promise<readonly RfiListRow[]> {
     const older: SQL | undefined =
       after === undefined
@@ -117,6 +128,7 @@ export class RfiRepository {
       .where(
         and(
           eq(rfis.projectId, projectId),
+          ids && inArray(rfis.id, [...ids]),
           states && inArray(rfis.state, [...states]),
           overdueOn === undefined
             ? undefined

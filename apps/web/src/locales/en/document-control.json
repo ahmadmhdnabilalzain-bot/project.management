@@ -241,6 +241,12 @@
     "waiting": "Waiting for us",
     "all": "All",
     "new": "New submittal",
+    "closed": {
+      "body": "Submittals open when the project is awarded. The client’s representative, or the lead consultant that hosts the project, moves the stage.",
+      "appointment": "The project is at appointment.",
+      "design": "The project is at the design stage.",
+      "tender": "The project is at the tender stage."
+    },
     "tableCaption": "Submittal register",
     "emptyTitle": "No submittals yet",
     "emptyBody": "Materials and shop drawings appear here once your company holds them.",
@@ -344,6 +350,7 @@
       "invalid": "This value is not accepted."
     },
     "files": {
+      "saveCad": "Download the CAD file",
       "role": "What the file is",
       "chooseRole": "Choose what this file is",
       "roleNeeded": "Choose what the file is.",
@@ -392,8 +399,12 @@
       "copy": {
         "pending": "Being prepared for review",
         "ready": "Ready",
-        "refused": "Cannot be prepared for review"
-      }
+        "refused": "Cannot be prepared for review",
+        "compare": "To be compared"
+      },
+      "compare": "Open the PDF and compare it with your drawing. It cannot be sent before that.",
+      "dwg": "This is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+      "useNumber": "Use as drawing number"
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -889,8 +900,8 @@
       "useSheet": "Use number and revision"
     },
     "chooseFiles": "Choose files",
-    "hint": "PDF, one file for each drawing. Several drawings at once.",
-    "hintDxf": "PDF or DXF. Files with the same name belong to one drawing. A DXF is converted to PDF.",
+    "hint": "PDF, one file for each drawing. Choose several, or drop them here.",
+    "hintDxf": "PDF or DXF, chosen or dropped here. Files with the same name belong to one drawing. A DXF is converted to PDF.",
     "wrongType": "is not a PDF or DXF drawing.",
     "dxfOff": "cannot be converted on this installation. Upload the PDF.",
     "drawingTitle": "Title",
@@ -907,8 +918,15 @@
     "drawings_other": "{{count}} drawings",
     "send_one": "Upload {{count}} drawing",
     "send_other": "Upload {{count}} drawings",
+    "dwg": "is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+    "doneDxf": "Uploaded. The PDF is being made. Open the drawing to compare the two before you send it.",
     "sheetNumber": "Number on the sheet",
     "sheetRevision": "Revision on the sheet"
+  },
+  "refused": {
+    "upload": "Upload another file",
+    "noFile": "This revision has no file yet.",
+    "waiting": "The file of this revision has not passed the virus check yet."
   },
   "revise": {
     "next": "New revision",
@@ -937,5 +955,39 @@
     "first": "Everyone on the project will see it.",
     "confirm": "Publish",
     "failed": "The revision was not published"
+  },
+  "pins": {
+    "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
+    "saved": "The pin was saved.",
+    "removed": "The pin was removed.",
+    "title": "Pins",
+    "add": "Add a pin",
+    "blocker": "Blocker",
+    "choose": "Choose a blocker",
+    "place": "Choose its place",
+    "cancel": "Cancel",
+    "save": "Save the pin",
+    "move": "Move",
+    "confirmPlace": "The place is right",
+    "remove": "Remove",
+    "removeTitle": "Remove this pin?",
+    "removeBody": "The blocker stays. Only its place on this drawing is taken off.",
+    "removeConfirm": "Remove the pin",
+    "openBlocker": "Open the blocker",
+    "deselect": "Close",
+    "markerName": "Pin on {{ref}}: {{title}}",
+    "needsReview": "Check the place",
+    "closed": "Closed",
+    "empty": "No open pins on this drawing.",
+    "emptyAll": "No pins on this drawing.",
+    "showClosed": "Show closed ones too",
+    "placing": "Tap the sheet where {{ref}} is, or move with the arrow keys and press Enter.",
+    "page": "Page {{page}}",
+    "saveFailed": "The pin was not saved",
+    "loadFailed": "The pins could not be loaded",
+    "nothingToPin": "There is no open blocker of your company left to pin here.",
+    "blockersFailed": "The blockers could not be loaded",
+    "cut": "There are more pins than this list shows.",
+    "selected": "Chosen pin"
   }
 }

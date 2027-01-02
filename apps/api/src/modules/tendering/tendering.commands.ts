@@ -1,5 +1,6 @@
 import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
@@ -22,64 +23,96 @@ export interface TenderCommandRequest {
   readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>;
 }
 
-export interface TenderCommandResult {
+export interface TenderCommandResult<Body> {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
-  readonly body: TenderResponse;
+  readonly body: Body;
 }
 
 export function toTenderResponse(tender: Tender): TenderResponse {
   // `parse` strips anything the response schema does not name.
   return tenderSchema.parse({
     ...tender,
+    issuedAt: tender.issuedAt?.toISOString() ?? null,
+    clarificationDeadline: tender.clarificationDeadline?.toISOString() ?? null,
+    bidDeadline: tender.bidDeadline?.toISOString() ?? null,
     createdAt: tender.createdAt.toISOString(),
     updatedAt: tender.updatedAt.toISOString(),
   });
 }
 
-/** The idempotent shell of the keyed write (conventions section 4). */
+/**
+ * The idempotent shell of a keyed `POST` (conventions section 4). `authorise` is asked again before
+ * a stored answer is replayed.
+ */
+export async function keyedPost<Body>(
+  idempotency: Pick<IdempotencyService, 'execute'>,
+  { caller, scope, headers }: TenderCommandRequest,
+  request: {
+    routeTemplate: string;
+    pathParams: Record<string, string>;
+    body: unknown;
+    status: 200 | 201;
+  },
+  work: (tx: TenantTransaction) => Promise<{ body: Body; etag?: string }>,
+  authorise: (tx: TenantTransaction) => Promise<unknown>,
+): Promise<TenderCommandResult<Body>> {
+  const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
+  if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+  const { status, ...fingerprinted } = request;
+  const { response, replayed } = await idempotency.execute(
+    {
+      tenantId: caller.principal.tenantId,
+      userId: caller.principal.userId,
+      key,
+      scope,
+      fingerprint: fingerprintRequest({ method: 'POST', ...fingerprinted }),
+    },
+    async (tx) => {
+      const { body, etag } = await work(tx);
+      return {
+        status,
+        headers: { 'content-type': 'application/json', ...(etag === undefined ? {} : { etag }) },
+        body,
+      };
+    },
+    async (tx) => {
+      await authorise(tx);
+    },
+  );
+  return {
+    status: response.status,
+    headers: replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
+    body: response.body as Body,
+  };
+}
+
+/** The keyed writes of tender headers. */
 export class TenderCommands {
   constructor(
     private readonly service: TenderService,
     private readonly idempotency: Pick<IdempotencyService, 'execute'>,
   ) {}
 
-  async create(
-    { caller, scope, headers }: TenderCommandRequest,
+  create(
+    request: TenderCommandRequest,
     body: CreateTenderRequest,
-  ): Promise<TenderCommandResult> {
-    const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
-    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
-    const { response, replayed } = await this.idempotency.execute(
+  ): Promise<TenderCommandResult<TenderResponse>> {
+    const { caller } = request;
+    return keyedPost(
+      this.idempotency,
+      request,
       {
-        tenantId: caller.principal.tenantId,
-        userId: caller.principal.userId,
-        key,
-        scope,
-        fingerprint: fingerprintRequest({
-          method: 'POST',
-          routeTemplate: createTenderRoute.path,
-          pathParams: { projectId: caller.projectId },
-          body,
-        }),
+        routeTemplate: createTenderRoute.path,
+        pathParams: { projectId: caller.projectId },
+        body,
+        status: 201,
       },
       async (tx) => {
         const tender = await this.service.create(tx, caller, body);
-        return {
-          status: 201,
-          headers: {
-            'content-type': 'application/json',
-            etag: formatRowVersionEtag(tender.rowVersion),
-          },
-          body: toTenderResponse(tender),
-        };
+        return { body: toTenderResponse(tender), etag: formatRowVersionEtag(tender.rowVersion) };
       },
-      (tx) => this.service.assertMayCreate(tx, caller),
+      (tx) => this.service.assertMayCreate(tx, caller, body.kind),
     );
-    return {
-      status: response.status,
-      headers: replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
-      body: response.body as TenderResponse,
-    };
   }
 }

@@ -1,4 +1,5 @@
 import { hasNoDimensions } from './dimensionless.js';
+import { disciplineKey } from './discipline.js';
 import { SEPARATION_OF_DUTIES_PERMISSIONS, type Permission } from './generated/catalogue.js';
 import {
   type DecideInput,
@@ -26,6 +27,7 @@ import {
   split,
   stageOf,
   visibilityPermission,
+  asSeen,
   isAllowedWhileSuspended,
 } from './decision-rules.js';
 import type { RoleDefinition } from './types.js';
@@ -52,6 +54,11 @@ const EDIT_ACTIONS = new Set(['edit', 'delete']);
  */
 const OWNER_ONLY_RESOURCES: ReadonlySet<string> = new Set(['taxinvoice']);
 
+const holdsDiscipline = (limits: readonly string[], discipline: string): boolean => {
+  const wanted = disciplineKey(discipline);
+  return limits.some((limit) => disciplineKey(limit) === wanted);
+};
+
 /**
  * The conditions that decide whether an assignment applies to this record at
  * all: scope, party role, organisation (A2), discipline (A3), location (A4) and
@@ -76,7 +83,7 @@ function applicabilityFailure(
   // Roles without the condition keep the list as an optional narrowing.
   const disciplines = assignment.disciplines ?? [];
   if (disciplines !== 'all' && !wholeSite && (disciplines.length > 0 || role.abac.includes('A3'))) {
-    if (resource.discipline === undefined || !disciplines.includes(resource.discipline)) {
+    if (resource.discipline === undefined || !holdsDiscipline(disciplines, resource.discipline)) {
       return ReasonCode.DisciplineMismatch;
     }
   }
@@ -220,9 +227,10 @@ function canSee(
 ): boolean {
   const viewPermission = visibilityPermission(permission);
   if (viewPermission === undefined) return true;
-  if (explicitlyDenied(principal, viewPermission, resource)) return false;
+  const seen = asSeen(permission, resource);
+  if (explicitlyDenied(principal, viewPermission, seen)) return false;
   return principal.assignments.some(
-    (a) => evaluate(principal, a, viewPermission, resource, provisionalParty, true) === null,
+    (a) => evaluate(principal, a, viewPermission, seen, provisionalParty, true) === null,
   );
 }
 
