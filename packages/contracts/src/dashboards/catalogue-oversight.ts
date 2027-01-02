@@ -1,5 +1,9 @@
 import { widget } from './catalogue-builder.js';
-import { blockersWidgetSchema, meetingsWidgetSchema } from './oversight-widgets.js';
+import {
+  blockersWidgetSchema,
+  latestMinutesWidgetSchema,
+  meetingsWidgetSchema,
+} from './oversight-widgets.js';
 import { drawingStatusWidgetSchema } from './register-widgets.js';
 import { alertsWidgetSchema, handoverWidgetSchema } from './progress-widgets.js';
 import type { WidgetDefinition } from './widget-definition.js';
@@ -230,6 +234,7 @@ export const OVERSIGHT_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['minutes:view'] },
     { module: 'meetings', port: 'LatestMinutes' },
     { en: 'Latest weekly minutes', ar: 'أحدث محضر أسبوعي' },
+    { version: 2, schema: latestMinutesWidgetSchema },
   ),
   widget(
     'W44',

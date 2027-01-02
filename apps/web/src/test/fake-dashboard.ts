@@ -5,6 +5,7 @@ import {
   type BlockersWidget,
   type ClaimStatusWidget,
   type DashboardWidget,
+  type LatestMinutesWidget,
   type MeetingsWidget,
   type RegisterWidget,
   type RouteContract,
@@ -66,6 +67,7 @@ export interface FakeDashboard {
       | MeetingsWidget
       | BlockersWidget
       | ClaimStatusWidget
+      | LatestMinutesWidget
     >
   >;
   /** By operation id, or by widget id for one widget's data. */

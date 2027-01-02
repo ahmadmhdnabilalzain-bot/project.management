@@ -78,10 +78,49 @@ const claims: ClaimStatusWidget = {
   hasMore: false,
 };
 
-const TITLES = { W22: 'Meetings and actions', W35: 'Blocking issues', W14: 'Payment claim status' };
+const latest = {
+  minutes: {
+    meetingId: id(6),
+    reference: 'MOM-WP-007',
+    titleEn: 'Weekly progress',
+    titleAr: 'اجتماع التقدم الأسبوعي',
+    heldOn: '2027-01-03',
+    versionNo: 2,
+    status: 'issued_for_comment' as const,
+    decisions: 3,
+    // A copy the reader holds of a meeting it was not invited to.
+    link: null,
+  },
+  actions: [
+    {
+      actionId: id(7),
+      reference: 'MT1-ACT-0015',
+      textEn: 'Issue the drawings',
+      textAr: null,
+      companyName: 'Keystone',
+      companyNameAr: null,
+      dueOn: '2099-01-09',
+      overdue: false,
+      link: null,
+    },
+  ],
+  hasMoreActions: false,
+};
+
+const TITLES = {
+  W22: 'Meetings and actions',
+  W35: 'Blocking issues',
+  W14: 'Payment claim status',
+  W43: 'Latest weekly minutes',
+};
 
 const open = (
-  lists: Parameters<typeof fakeDashboard>[1] = { W22: meetings, W35: blockers, W14: claims },
+  lists: Parameters<typeof fakeDashboard>[1] = {
+    W22: meetings,
+    W35: blockers,
+    W14: claims,
+    W43: latest,
+  },
   language: 'en' | 'ar' = 'en',
 ) =>
   renderApp({
@@ -117,6 +156,27 @@ describe('the meetings card', () => {
   });
 });
 
+describe('the latest minutes card', () => {
+  it('says which meeting, how many decisions and who is to act, and links nothing closed', async () => {
+    await open();
+
+    const card = await region(TITLES.W43);
+    expect(await card.findByText('Weekly progress')).toBeVisible();
+    expect(card.getByText(/MOM-WP-007/)).toBeVisible();
+    expect(card.getByText(/version 2 · 3 decisions/)).toBeVisible();
+    expect(card.getByText('Issue the drawings')).toBeVisible();
+    expect(card.queryByRole('link', { name: 'Weekly progress' })).not.toBeInTheDocument();
+    expect(card.queryByRole('link', { name: 'Issue the drawings' })).not.toBeInTheDocument();
+  });
+
+  it('says that nothing was issued', async () => {
+    await open({ W43: { minutes: null, actions: [], hasMoreActions: false } });
+
+    const card = await region(TITLES.W43);
+    expect(await card.findByText('No issued minutes yet')).toBeVisible();
+  });
+});
+
 describe('the blocking issues card', () => {
   it('says who holds up whom and that it is late', async () => {
     await open();
@@ -148,7 +208,7 @@ describe('the claim status card', () => {
   });
 });
 
-describe('the three cards', () => {
+describe('the short lists', () => {
   it('each say that there is nothing', async () => {
     await open({
       W22: { meetings: [], actions: [], hasMoreMeetings: false, hasMoreActions: false },

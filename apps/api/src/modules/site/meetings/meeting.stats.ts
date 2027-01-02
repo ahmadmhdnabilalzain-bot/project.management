@@ -12,12 +12,12 @@ import {
   meetingAttendees,
   meetings,
   meetingSeries,
-  organisations,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import { scopedWidget } from '../../dashboards/scoped-widget.js';
 import type { WidgetProvider } from '../../dashboards/widget-provider.js';
+import { actionOf, actionRows } from './action-rows.js';
 
 /** Still to be held, or being held. */
 const COMING = ['scheduled', 'agenda_issued', 'in_progress'];
@@ -58,20 +58,7 @@ const coming = (tx: TenantTransaction, { projectId, userId, orgId, today }: Read
     .limit(ONE_MORE);
 
 const unfinished = (tx: TenantTransaction, { projectId }: Reader) =>
-  tx
-    .select({
-      actionId: meetingActions.id,
-      meetingId: meetingActions.meetingId,
-      reference: meetingActions.ref,
-      textEn: meetingActions.textEn,
-      textAr: meetingActions.textAr,
-      companyName: organisations.legalNameEn,
-      companyNameAr: organisations.legalNameAr,
-      dueOn: meetingActions.dueOn,
-      status: meetingActions.status,
-    })
-    .from(meetingActions)
-    .innerJoin(organisations, eq(organisations.id, meetingActions.assigneeOrgId))
+  actionRows(tx)
     // A company may be granted an action and not its meeting: the client, who was not invited.
     .innerJoin(meetings, eq(meetings.id, meetingActions.meetingId))
     .where(and(eq(meetingActions.projectId, projectId), ne(meetingActions.status, 'accepted')))
@@ -80,7 +67,7 @@ const unfinished = (tx: TenantTransaction, { projectId }: Reader) =>
 
 async function read(tx: TenantTransaction, reader: Reader): Promise<MeetingsWidget> {
   const meetingRows = await coming(tx, reader);
-  const actionRows = await unfinished(tx, reader);
+  const openActions = await unfinished(tx, reader);
   const linkTo = (meetingId: string) => `/projects/${reader.projectId}/meetings/${meetingId}`;
   return {
     meetings: meetingRows.slice(0, OVERSIGHT_WIDGET_ROWS).map((row) => ({
@@ -88,14 +75,11 @@ async function read(tx: TenantTransaction, reader: Reader): Promise<MeetingsWidg
       scheduledAt: row.scheduledAt.toISOString(),
       link: linkTo(row.meetingId),
     })),
-    actions: actionRows.slice(0, OVERSIGHT_WIDGET_ROWS).map(({ meetingId, status, ...row }) => ({
-      ...row,
-      // Reported done is the checking company's turn, not a late action.
-      overdue: status !== 'reported_done' && row.dueOn < reader.today,
-      link: linkTo(meetingId),
-    })),
+    actions: openActions
+      .slice(0, OVERSIGHT_WIDGET_ROWS)
+      .map((row) => actionOf(row, reader.today, linkTo(row.meetingId))),
     hasMoreMeetings: meetingRows.length > OVERSIGHT_WIDGET_ROWS,
-    hasMoreActions: actionRows.length > OVERSIGHT_WIDGET_ROWS,
+    hasMoreActions: openActions.length > OVERSIGHT_WIDGET_ROWS,
   };
 }
 
