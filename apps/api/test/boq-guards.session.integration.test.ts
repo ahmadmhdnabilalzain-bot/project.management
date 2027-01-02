@@ -41,6 +41,7 @@ describe('another company that holds a grant on the bill', () => {
   it('reads no price of it and writes none', async () => {
     const { id, bill, item, price } = await pricedBill();
     const rival = boq.who.rival;
+    const added = await boq.addItem(boq.who.commercial, id, { ...ITEM_INPUT, itemNo: 'A2' });
     await boq.run(
       `insert into record_party_grant
          (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
@@ -48,13 +49,16 @@ describe('another company that holds a grant on the bill', () => {
          from record_party_grant where record_id = $1`,
       [id, rival.organisationId],
     );
+    // A draft is its owner's alone, so the revision is marked as sent, past the rules of sending.
+    await boq.run(`begin; set local session_replication_role = replica;
+      update boq_revision set status = 'submitted', private_to_org_id = null
+       where bill_id = '${id}'; commit`);
     await boq.ok(rival, 'GET', bill);
 
     const read = await boq.call(rival, 'GET', `${bill}/prices`);
     expect(read.json<BoqPriceList>()).toMatchObject({ prices: [], totalMinor: '0' });
     const body = { currency: 'AED', rateMinor: 1 };
     expect((await boq.call(rival, 'PUT', price, { body })).statusCode).toBe(403);
-    const added = await boq.addItem(boq.who.commercial, id, { ...ITEM_INPUT, itemNo: 'A2' });
     const other = price.replace(item.id, added.id);
     expect((await boq.call(rival, 'PUT', other, { body })).statusCode).toBe(403);
     const imported = await boq.call(rival, 'POST', `${bill}/prices/import`, {
