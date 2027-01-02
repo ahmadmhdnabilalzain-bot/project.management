@@ -30,6 +30,7 @@ import {
 } from './note-queries';
 
 export interface Notes {
+  readonly revisionId: string;
   readonly host: MarkHost;
   /** The file the notes lie on; undefined until known, or where there is none. */
   readonly fileId: string | undefined;
@@ -170,6 +171,7 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
   }, [revision.revisionId, forgetShare, forgetRemove]);
 
   const notes: Notes = {
+    revisionId: revision.revisionId,
     host,
     fileId,
     data,

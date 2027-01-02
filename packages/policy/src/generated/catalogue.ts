@@ -1083,6 +1083,7 @@ export const PARTY_CEILINGS = {
     'tender_package:view',
     'tender_package:create',
     'tender_package:edit',
+    'tender_package:issue',
     'lift_plan:view',
     'weather_rule:view',
     'weather_hold:view',

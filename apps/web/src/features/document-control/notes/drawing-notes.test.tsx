@@ -401,4 +401,47 @@ describe('notes on a drawing', () => {
       'false',
     );
   }, 20_000);
+
+  /** As the browser's own back and forward do: nothing on the page is pressed. */
+  const show = async (router: Awaited<ReturnType<typeof open>>['router'], rev?: string) => {
+    act(() => {
+      router.history.push(rev ? `${path}?rev=${rev}` : path);
+    });
+    await tools();
+    // The toolbar comes before the sheet is drawn, and words are shown on the sheet.
+    await screen.findByTestId('mark-surface', {}, { timeout: 5000 });
+  };
+
+  it('keeps typed words with the revision they were typed on', async () => {
+    const { user, router } = await open();
+    await tools();
+    sheet().focus();
+    await user.keyboard('t{Enter}');
+    await user.keyboard('Core drill at grid C4');
+    expect(screen.getByDisplayValue('Core drill at grid C4')).toBeVisible();
+
+    await show(router, SUPERSEDED.id);
+    expect(screen.queryByDisplayValue('Core drill at grid C4')).not.toBeInTheDocument();
+
+    await show(router);
+    expect(await screen.findByDisplayValue('Core drill at grid C4')).toBeVisible();
+  }, 20_000);
+
+  it('asks no question about one revision’s layer over another', async () => {
+    const { user, router, sent } = await open({ notes: [noteLayer({ state: 'draft' })] });
+    // The other revision has been read before, so nothing is taken off while it loads.
+    await show(router, SUPERSEDED.id);
+    await show(router);
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Delete the private notes of Alder Consultants',
+      }),
+    );
+    expect(screen.getByRole('dialog')).toBeVisible();
+
+    await show(router, SUPERSEDED.id);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent(deleteDrawingNoteRoute.operationId)).toHaveLength(0);
+  }, 20_000);
 });

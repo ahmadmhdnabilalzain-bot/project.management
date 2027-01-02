@@ -259,6 +259,13 @@ describe('pins on a drawing', () => {
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
   });
 
+  it('offers_no_new_pin_where_the_role_does_not_reach_the_drawing', async () => {
+    await open({ mayAdd: false, pins: [pin({ mayChange: false })] });
+
+    expect(await marker()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a pin' })).not.toBeInTheDocument();
+  });
+
   it('takes_no_new_pin_on_a_revision_that_was_replaced', async () => {
     const { user } = await open(
       { pins: [pin({ revisionId: SUPERSEDED.id })] },
