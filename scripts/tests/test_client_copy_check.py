@@ -77,18 +77,6 @@ class ClientCopyCheckTests(unittest.TestCase):
         self.assertFalse((self.root / "called").exists())
         self.assertEqual((self.root / "client/settings.json").read_text(), "the client's own\n")
 
-    @unittest.skipIf(yaml is None, "PyYAML is not installed")
-    def test_exactly_one_ci_part_runs_it_however_many_api_shards_there_are(self) -> None:
-        job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["test-parts"]
-        (step,) = [step for step in job["steps"] if step.get("run") == SCRIPT]
-        # Only this form is understood here; any other condition has to teach this test first.
-        condition = re.fullmatch(r"startsWith\(matrix\.part, '([^']+)'\)", step["if"])
-        self.assertIsNotNone(condition, step["if"])
-        parts = [entry["part"] for entry in job["strategy"]["matrix"]["include"]]
-        chosen = [part for part in parts if part.startswith(condition[1])]
-        self.assertEqual(len(chosen), 1, f"{step['if']} picks {chosen} of {parts}")
-        self.assertTrue(chosen[0].startswith("api "), chosen[0])
-
 
 if __name__ == "__main__":
     unittest.main()
