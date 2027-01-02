@@ -9,7 +9,8 @@
     "otherTrades": "مهن أخرى",
     "byHand": "إدخال يدوي",
     "since": "منذ {{time}}",
-    "arrived": "وصل {{time}}"
+    "arrived": "وصل {{time}}",
+    "noExitSince": "لم يُسجَّل خروج منذ {{time}}"
   },
   "headcount": {
     "title": "أعداد العاملين",

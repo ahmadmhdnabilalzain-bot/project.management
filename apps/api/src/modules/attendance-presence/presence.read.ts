@@ -16,9 +16,11 @@ import {
   dayWindow,
   type DayWindow,
   gateIsSilent,
+  hasNoExitRecorded,
   lateArrivals,
   DAY_RULES,
   LOOKBACK_MILLISECONDS,
+  MUSTER_LOOKBACK_MILLISECONDS,
   musterOf,
 } from './day-rules.js';
 import { z } from 'zod';
@@ -127,7 +129,18 @@ export class PresenceReads {
     const active = await this.inScope(reader, projectId, (tx) =>
       activeGates(tx, projectId, reader.orgId),
     );
-    const { readAll, now, ...lists } = await this.lists(reader, projectId);
+    const { readAll, now, ...found } = await this.lists(reader, projectId, 'kept');
+    const marked = <Entry extends { readonly since: string }>(entries: readonly Entry[]) =>
+      entries.map((entry) => ({
+        ...entry,
+        noExitRecorded: hasNoExitRecorded(new Date(entry.since), now),
+      }));
+    const lists = {
+      at: found.at,
+      accountedFor: marked(found.accountedFor),
+      lowAssurance: marked(found.lowAssurance),
+      unconfirmed: marked(found.unconfirmed),
+    };
     const gates = active
       .filter((gate) => gate.run)
       .map(({ deviceId, name, lastReceivedAt }) => ({
@@ -143,13 +156,26 @@ export class PresenceReads {
     return { ...lists, gates, otherSilentGates, complete };
   }
 
-  /** Who is inside now; `readAll` is false when there were more swipes than one answer reads. */
-  private async lists(reader: PresenceReader, projectId: string) {
+  /**
+   * Who is inside now; `readAll` is false when there were more swipes than one answer reads.
+   * `shift` looks one shift back. `kept` also reads the days before it, under a limit of their own,
+   * so that old swipes never push today's out: the emergency list drops nobody at the shift's end.
+   */
+  private async lists(reader: PresenceReader, projectId: string, span: 'shift' | 'kept' = 'shift') {
     const now = this.deps.clock.now();
-    const { swipes, complete } = await this.inScope(reader, projectId, (tx) =>
-      this.swipes(tx, reader, projectId, new Date(now.getTime() - LOOKBACK_MILLISECONDS)),
-    );
-    const lists = musterOf(swipes, now);
+    const shiftStart = new Date(now.getTime() - LOOKBACK_MILLISECONDS);
+    const lookback = span === 'kept' ? MUSTER_LOOKBACK_MILLISECONDS : LOOKBACK_MILLISECONDS;
+    const { swipes, complete } = await this.inScope(reader, projectId, async (tx) => {
+      const recent = await this.swipes(tx, reader, projectId, shiftStart);
+      if (span === 'shift') return recent;
+      const from = new Date(now.getTime() - lookback);
+      const older = await this.swipes(tx, reader, projectId, from, shiftStart);
+      return {
+        swipes: [...recent.swipes, ...older.swipes],
+        complete: recent.complete && older.complete,
+      };
+    });
+    const lists = musterOf(swipes, now, lookback);
     return {
       now,
       at: now.toISOString(),

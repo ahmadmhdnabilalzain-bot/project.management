@@ -6,7 +6,8 @@ import { EARLIEST_ATTENDANCE_YEAR, UNVERIFIED_REASONS } from './constants.js';
 /**
  * Who is on site, late or absent, as the caller's own company may see it (design
  * `docs/design/06-site-attendance.md` section 9). A name is given only for a worker the company
- * holds; another company's worker recorded at its gate has `person: null`.
+ * holds; another company's worker recorded at its gate has `person: null`. `deviceName` is the gate
+ * of that swipe, also another company's: the holder of a worker needs it in an emergency.
  */
 
 export const PRESENCE_PATH = '/v1/projects/{projectId}/attendance/presence';
@@ -50,6 +51,12 @@ const presentSchema = z.strictObject({
 });
 export type Present = z.infer<typeof presentSchema>;
 
+const musterEntrySchema = presentSchema.extend({
+  /** The arrival is older than the longest shift and no exit followed: check before searching. */
+  noExitRecorded: z.boolean(),
+});
+export type MusterEntry = z.infer<typeof musterEntrySchema>;
+
 /** `complete` false: there were more swipes than one answer reads, so people may be missing. */
 const complete = z.boolean();
 
@@ -64,11 +71,11 @@ export type Presence = z.infer<typeof presenceSchema>;
 export const musterSchema = z.strictObject({
   at: z.iso.datetime(),
   /** Recognised by the device. The only list that is counted. */
-  accountedFor: z.array(presentSchema),
+  accountedFor: z.array(musterEntrySchema),
   /** A card, an unattended code or a hand entry. */
-  lowAssurance: z.array(presentSchema),
+  lowAssurance: z.array(musterEntrySchema),
   /** Possibly on site: an arrival nobody has confirmed. */
-  unconfirmed: z.array(presentSchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
+  unconfirmed: z.array(musterEntrySchema.extend({ reason: z.enum(UNVERIFIED_REASONS).nullable() })),
   /** The active gates the caller's company runs, with when a new swipe last came from each. */
   gates: z.array(
     z.strictObject({

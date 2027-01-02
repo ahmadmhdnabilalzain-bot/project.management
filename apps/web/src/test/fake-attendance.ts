@@ -174,9 +174,9 @@ export function fakeAttendance(server: FakeAttendance = {}): {
     },
     [musterRoute.operationId]: server.muster ?? {
       at: '2026-03-02T05:20:00.000Z',
-      accountedFor: [present()],
+      accountedFor: [{ ...present(), noExitRecorded: false }],
       lowAssurance: [],
-      unconfirmed: [{ ...stranger, reason: 'SEQ_GAP' }],
+      unconfirmed: [{ ...stranger, reason: 'SEQ_GAP', noExitRecorded: false }],
       gates: [gate()],
       otherSilentGates: 0,
       complete: true,

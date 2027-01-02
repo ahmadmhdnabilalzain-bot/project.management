@@ -464,7 +464,7 @@ SELECT DISTINCT ON (worker_id) worker_id, direction, device_time, device_id, ass
 
 ### 9.2 Muster list
 
-`GET /attendance/muster`. The muster has three lists, all for the lookback of 9.1:
+`GET /attendance/muster`. The muster has three lists. Unlike 9.1 it does not drop a person when the shift ends: an arrival with no later exit stays for 7 days, marked "no exit recorded since" (leader's decision, 2027-01-01). A limit is needed because the list is built from the swipes; keeping people without one needs a stored open-presence record. The holder of a worker reads the name of the gate where that worker swiped, also another company's gate:
 
 1. **Accounted for:** on-site workers whose last event has `assurance` in (`device_verified`, `attended_qr`). Only this list is counted.
 2. **Present, low assurance, not counted:** workers whose last event is `unattended_qr` or `vendor_asserted`, because a card or a QR proves possession, not identity (D3, R-56).

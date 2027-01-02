@@ -9,7 +9,10 @@ export function usePresentRows(names: Names) {
   const { t } = useTranslation('attendance');
   const format = useFormatters();
   return (
-    people: readonly (Present & { readonly reason?: UnverifiedReason | null })[],
+    people: readonly (Present & {
+      readonly reason?: UnverifiedReason | null;
+      readonly noExitRecorded?: boolean;
+    })[],
   ): PersonRow[] =>
     people.map((person) => ({
       key: person.eventId,
@@ -18,7 +21,9 @@ export function usePresentRows(names: Names) {
       details: [
         names.company(person.employerOrganisationId),
         person.deviceName ?? t('names.byHand'),
-        t('names.since', { time: format.time(new Date(person.since)) }),
+        person.noExitRecorded
+          ? t('names.noExitSince', { time: format.dateTime(new Date(person.since)) })
+          : t('names.since', { time: format.time(new Date(person.since)) }),
         ...(person.reason ? [t(`unverified.${person.reason}`)] : []),
       ],
     }));

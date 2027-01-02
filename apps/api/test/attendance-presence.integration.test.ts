@@ -118,6 +118,25 @@ describe('the muster', () => {
     const seen = await readsAt(dubai('12', '08:00')).muster(as(CONSULTANT), PROJECT_A1);
 
     expect(workersOn(seen.accountedFor)).toEqual([WORKERS.consultant]);
+    // The gate is the main contractor's; its holder still reads which gate it was.
+    expect(seen.accountedFor[0]).toMatchObject({ deviceName: 'Gate turnstile' });
+    expect(seen.gates).toEqual([]);
+  });
+
+  it('keeps whoever never swiped out past the shift, marked, for seven days', async () => {
+    const entryAt = async (day: string, time: string) =>
+      (await readsAt(dubai(day, time)).muster(as(MAIN), PROJECT_A1)).accountedFor.find(
+        (entry) => entry.workerReference === WORKERS.main,
+      );
+
+    // In since 07:30 on the 12th: 16 hours end at 23:30.
+    expect(await entryAt('12', '23:29')).toMatchObject({ noExitRecorded: false });
+    expect(await entryAt('12', '23:31')).toMatchObject({ noExitRecorded: true });
+    expect(await entryAt('19', '07:29')).toMatchObject({ noExitRecorded: true });
+    expect(await entryAt('19', '07:31')).toBeUndefined();
+    // The live list keeps the shift's rule.
+    const live = await readsAt(dubai('13', '07:00')).presence(as(MAIN), PROJECT_A1, { limit: 50 });
+    expect(live.data).toEqual([]);
   });
 
   it('counts as the gate owner’s own only the people it holds', async () => {
@@ -130,12 +149,6 @@ describe('the muster', () => {
       onSiteNow: 3,
       presentToday: 2,
     });
-  });
-
-  it('drops an arrival after the longest shift', async () => {
-    const muster = await readsAt(dubai('12', '14:01')).muster(as(MAIN), PROJECT_A1);
-
-    expect(workersOn(muster.accountedFor)).not.toContain(WORKERS.specialist);
   });
 
   it('says when it could not read every swipe', async () => {
@@ -250,6 +263,9 @@ describe('entries typed by hand', () => {
   const decide = (eventId: string, body: CosignRequest) =>
     inScope((tx) => entries().cosignIn(tx, principal(SECOND_USER), PROJECT_A1, eventId, body));
   const musterAt = (time: Date) => readsAt(time).muster(as(MAIN), PROJECT_A1);
+  /** Of this shift: earlier tests leave people with no exit, who stay on the list, marked. */
+  const ofThisShift = <Entry extends { readonly noExitRecorded: boolean }>(list: Entry[]) =>
+    list.filter((entry) => !entry.noExitRecorded);
 
   it('show a waiting arrival as possibly on site, count a confirmed one, drop a refused one', async () => {
     const at = dubai('18', '08:00');
@@ -267,10 +283,14 @@ describe('entries typed by hand', () => {
 
     const muster = await musterAt(dubai('18', '09:00'));
 
-    expect(muster.unconfirmed.map((each) => each.eventId)).toEqual([waiting.id]);
-    expect(muster.unconfirmed[0]).toMatchObject({ reason: 'MANUAL_PENDING_COSIGN' });
-    expect(muster.lowAssurance.map((each) => each.eventId)).toEqual([confirmed.id]);
-    expect(muster.accountedFor).toEqual([]);
+    const unconfirmed = ofThisShift(muster.unconfirmed);
+    expect(unconfirmed.map((each) => each.eventId)).toEqual([waiting.id]);
+    expect(unconfirmed[0]).toMatchObject({ reason: 'MANUAL_PENDING_COSIGN' });
+    expect(ofThisShift(muster.lowAssurance).map((each) => each.eventId)).toEqual([confirmed.id]);
+    expect(ofThisShift(muster.accountedFor)).toEqual([]);
+    // The main contractor's worker never left on the 12th: today's arrival replaces that entry.
+    const everywhere = [...muster.accountedFor, ...muster.lowAssurance, ...muster.unconfirmed];
+    expect(workersOn(everywhere).filter((worker) => worker === WORKERS.main)).toHaveLength(1);
   });
 
   it('stop counting the event a confirmed correction replaces', async () => {
@@ -279,7 +299,7 @@ describe('entries typed by hand', () => {
       swipe(1, WORKERS.main, { deviceTime: dubai('20', '07:00').toISOString() }),
     ]);
     const before = await musterAt(dubai('20', '09:00'));
-    const original = [...before.lowAssurance, ...before.accountedFor][0];
+    const [original] = ofThisShift([...before.lowAssurance, ...before.accountedFor]);
     const correction = await type({
       workerId: WORKERS.main,
       occurredAt: dubai('20', '08:00').toISOString(),
@@ -291,7 +311,9 @@ describe('entries typed by hand', () => {
 
     const after = await musterAt(dubai('20', '09:00'));
 
-    expect([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]).toEqual([]);
+    expect(
+      ofThisShift([...after.accountedFor, ...after.lowAssurance, ...after.unconfirmed]),
+    ).toEqual([]);
   });
 });
 

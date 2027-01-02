@@ -13,6 +13,11 @@ export const DAY_RULES = {
   lateGraceMinutes: 15,
   absentAfterMinutes: 2 * 60,
   maxShiftHours: 16,
+  /**
+   * How long the emergency list keeps somebody whose exit was never recorded. Past a shift they are
+   * marked; they never drop off because the shift ended.
+   */
+  musterKeepDays: 7,
   /** How far ahead of the server a verified swipe may be dated: the ingest's skew limit. */
   clockAheadMinutes: 5,
   /** A gate heard from longer ago than this is silent: the muster may miss people (design 06). */
@@ -21,6 +26,12 @@ export const DAY_RULES = {
 
 const MINUTE = 60_000;
 export const LOOKBACK_MILLISECONDS = DAY_RULES.maxShiftHours * 60 * MINUTE;
+export const MUSTER_LOOKBACK_MILLISECONDS = DAY_RULES.musterKeepDays * 24 * 60 * MINUTE;
+
+/** True when the arrival is older than the longest shift: an exit should have been recorded. */
+export function hasNoExitRecorded(arrival: Date, now: Date): boolean {
+  return now.getTime() - arrival.getTime() > LOOKBACK_MILLISECONDS;
+}
 
 export interface SwipeFact {
   readonly eventId: string;
@@ -103,8 +114,9 @@ const KNOWS_WHO: ReadonlySet<Assurance | null> = new Set(['device_verified', 'at
 export function musterOf<Swipe extends SwipeFact>(
   swipes: readonly Swipe[],
   now: Date,
+  lookback: number = LOOKBACK_MILLISECONDS,
 ): Muster<Swipe> {
-  const earliest = now.getTime() - LOOKBACK_MILLISECONDS;
+  const earliest = now.getTime() - lookback;
   const latest = now.getTime() + DAY_RULES.clockAheadMinutes * MINUTE;
   const recent = swipes.filter(
     (swipe) =>
@@ -116,15 +128,17 @@ export function musterOf<Swipe extends SwipeFact>(
   const muster: Muster<Swipe> = { accountedFor: [], lowAssurance: [], unconfirmed: [] };
   for (const own of byPerson(recent).values()) {
     const last = lastVerified(own);
-    if (last?.direction === 'in') {
-      (KNOWS_WHO.has(last.assurance) ? muster.accountedFor : muster.lowAssurance).push(last);
-      continue;
-    }
     // A waiting departure never takes anyone off an evacuation list, so only arrivals are looked at.
     const waiting = own.findLast(
       (swipe) => swipe.state === 'unverified' && swipe.direction === 'in',
     );
-    if (waiting !== undefined && (last === undefined || inOrder(last, waiting) < 0)) {
+    const isNewerArrival =
+      waiting !== undefined && (last === undefined || inOrder(last, waiting) < 0);
+    // A kept arrival with no exit says less than a waiting one that came after its shift.
+    const isOutdated = last !== undefined && isNewerArrival && hasNoExitRecorded(last.time, now);
+    if (last?.direction === 'in' && !isOutdated) {
+      (KNOWS_WHO.has(last.assurance) ? muster.accountedFor : muster.lowAssurance).push(last);
+    } else if (isNewerArrival) {
       muster.unconfirmed.push(waiting);
     }
   }

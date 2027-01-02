@@ -166,6 +166,24 @@ describe('the emergency list', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('keeps_and_marks_whoever_has_no_exit_recorded', async () => {
+    await open(`${TODAY}/muster`, {
+      muster: {
+        at: '2026-03-04T05:20:00.000Z',
+        accountedFor: [{ ...present(), noExitRecorded: true }],
+        lowAssurance: [],
+        unconfirmed: [],
+        gates: [gate()],
+        otherSilentGates: 0,
+        complete: true,
+      },
+    });
+
+    const list = await screen.findByRole('list', { name: 'Accounted for' });
+    expect(list).toHaveTextContent(/No exit recorded since 2 Mar(ch)? 2026, 7:00/);
+    expect(list).toHaveTextContent('Synthetic Person One');
+  });
+
   it('names_each_gate_that_is_silent_and_when_it_was_last_heard', async () => {
     await open(`${TODAY}/muster`, {
       muster: {
@@ -252,7 +270,7 @@ describe('why an arrival is not counted', () => {
           at: '2026-03-02T05:20:00.000Z',
           accountedFor: [],
           lowAssurance: [],
-          unconfirmed: [{ ...present(), reason: 'CLOCK_SKEW' }],
+          unconfirmed: [{ ...present(), reason: 'CLOCK_SKEW', noExitRecorded: false }],
           gates: [gate()],
           otherSilentGates: 0,
           complete: true,

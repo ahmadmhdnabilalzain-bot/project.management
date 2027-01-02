@@ -9,7 +9,8 @@
     "otherTrades": "Other trades",
     "byHand": "Entered by hand",
     "since": "Since {{time}}",
-    "arrived": "Arrived {{time}}"
+    "arrived": "Arrived {{time}}",
+    "noExitSince": "No exit recorded since {{time}}"
   },
   "headcount": {
     "title": "Headcount",
