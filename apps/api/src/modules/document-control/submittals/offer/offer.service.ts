@@ -83,7 +83,12 @@ async function comparisonOf(
   now: Date,
 ): Promise<SubmittalComparison> {
   const current = await offerOfRevision(tx, found.revisionId);
-  if (current === null) return NOTHING_OFFERED;
+  if (current === null) {
+    // Said aloud, so that an empty comparison is not read as one without findings.
+    return found.kind === 'mas'
+      ? { ...NOTHING_OFFERED, warnings: [{ kind: 'nothing_offered' }] }
+      : NOTHING_OFFERED;
+  }
   const { systemId, requirementRevisionId } = current.stored;
   const requirements = await requirementsOf(
     tx,

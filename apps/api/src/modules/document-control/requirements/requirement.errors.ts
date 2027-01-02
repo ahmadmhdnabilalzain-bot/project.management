@@ -1,5 +1,6 @@
 import { DOCUMENT_CONTROL_PROBLEM_CODES, PROBLEM_CODES } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 
 export const requirementNotFound = () =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'These requirements do not exist.');
@@ -37,4 +38,16 @@ export const unknownAcceptedEqual = () =>
     422,
     'This is not an accepted equal of these requirements.',
     { fieldErrors: [{ path: 'acceptedEqualId', message: 'Not accepted for this system.' }] },
+  );
+
+/** A load covers many systems: a fault of a whole list says which one has it. */
+export const refusedSystem = (
+  systemCode: string,
+  issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[],
+) =>
+  new RequestValidationError(
+    issues.map(({ path, message }) => ({
+      path: `${path[0] === 'makers' ? 'makersCsv' : 'clausesCsv'}.system.${systemCode}`,
+      message: `System ${systemCode}: ${message}`,
+    })),
   );

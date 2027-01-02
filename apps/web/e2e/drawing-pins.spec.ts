@@ -1,4 +1,4 @@
-import type { BlockerResponse, CreatePin, Pin, PlacePin } from '@pm/contracts';
+import type { BlockerResponse, CreatePin, Pin, PlacePin, SheetPinPage } from '@pm/contracts';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { DETAIL, ISSUED, id, sheetPdf } from './drawing-data';
 import {
@@ -79,7 +79,11 @@ const made = (place: CreatePin | PlacePin, rowVersion: number): Pin => ({
   rowVersion,
 });
 
-const listed = <T>(data: readonly T[]) => ({ data, page: { limit: 200, nextCursor: null } });
+const listed = (data: Pin[]): SheetPinPage => ({
+  data,
+  page: { limit: 200, nextCursor: null },
+  mayAdd: true,
+});
 
 async function serve(page: Page) {
   const saved: Pin[] = [];

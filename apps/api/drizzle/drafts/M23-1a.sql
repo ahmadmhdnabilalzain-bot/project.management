@@ -100,6 +100,7 @@ CREATE TABLE "requirement_revisions" (
 	"issued_by" uuid NOT NULL,
 	"issued_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"content_sha256" text NOT NULL,
+	"draft_version" integer NOT NULL,
 	CONSTRAINT "requirement_revisions_no_uq" UNIQUE("tenant_id","system_id","revision_no"),
 	CONSTRAINT "requirement_revisions_scope_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "requirement_revisions_basis_valid" CHECK ("requirement_revisions"."basis" in ('initial', 'addendum', 'variation', 'accepted_equal', 'correction')),
