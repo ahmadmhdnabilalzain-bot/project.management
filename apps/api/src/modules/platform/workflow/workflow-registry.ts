@@ -18,6 +18,11 @@ export interface WorkflowRegistration {
   readonly module: WorkflowModulePort;
   /** Who may act on a step of this record type. */
   readonly resolver: AssigneeResolver;
+  /**
+   * Every template key the module runs. A key is known before its template exists, because a
+   * module publishes a chain when it first needs it.
+   */
+  readonly templateKeys: readonly string[];
   /** The templates a project may publish its own version of. */
   readonly templates?: readonly TemplateContract[];
 }
@@ -51,6 +56,13 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
       throw new WorkflowUsageError(`"${recordType}" was registered twice.`);
     }
     this.registrations.set(recordType, registration);
+  }
+
+  /** True for a key a registered module runs. */
+  runs(templateKey: string): boolean {
+    return [...this.registrations.values()].some((registration) =>
+      registration.templateKeys.includes(templateKey),
+    );
   }
 
   /** What the module that runs this key asks of it; undefined for a key nobody registered. */

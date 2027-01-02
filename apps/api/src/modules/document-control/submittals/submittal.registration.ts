@@ -16,6 +16,7 @@ export function submittalRegistration(workflow: SubmittalWorkflow): WorkflowRegi
     recordType: SUBMITTAL_RECORD_TYPE,
     module: workflow,
     resolver: workflow,
+    templateKeys: [SUBMITTAL_TEMPLATE_KEY],
     // The module reads these steps by name: a project's chain may not leave one out.
     templates: [{ templateKey: SUBMITTAL_TEMPLATE_KEY, requiredSteps: Object.keys(REVIEW_STEPS) }],
   };

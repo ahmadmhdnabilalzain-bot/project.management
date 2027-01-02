@@ -9,6 +9,7 @@ import { WorkflowRegistry } from './workflow-registry.js';
 
 const registration = (recordType: string, userId = 'u1') => ({
   recordType,
+  templateKeys: [`test.${recordType}`],
   module: createStub<WorkflowModulePort>({}),
   resolver: createStub<AssigneeResolver>({
     resolve: () => Promise.resolve([{ userId, organisationId: 'org-a' }]),
@@ -36,6 +37,14 @@ describe('the workflow registry', () => {
     await expect(registry.resolve(tx, step('review'), context('ncr'))).resolves.toMatchObject([
       { userId: 'inspector' },
     ]);
+  });
+
+  it('knows the keys of the registered modules, and no other', () => {
+    const registry = new WorkflowRegistry(['submittal'], () => true);
+    registry.register(registration('submittal'));
+
+    expect(registry.runs('test.submittal')).toBe(true);
+    expect(registry.runs('test.ncr')).toBe(false);
   });
 
   it('refuses a record type registered twice', () => {
