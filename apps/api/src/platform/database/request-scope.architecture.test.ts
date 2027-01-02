@@ -239,6 +239,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/payment-claims/readers-on-activation.consumer.ts',
   // The demo claims: the companies of the demo contracts, never anything from a request.
   'modules/payment-claims/demo-seed.ts',
+  // Shares the files of sent inspections with a consultant that became active: one scope per active
+  // company of the project the signed event names, each only for the requests that company raised.
+  'modules/quality/inspections/readers-on-activation.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -391,6 +394,8 @@ const PARTY_BINDING_FILES = [
   'modules/payment-claims/payment-claim.reminder.job.ts',
   'modules/payment-claims/readers-on-activation.consumer.ts',
   'modules/payment-claims/demo-seed.ts',
+  // Acts as each company that raised an inspection: only it may pass that request's files on.
+  'modules/quality/inspections/readers-on-activation.consumer.ts',
 ];
 
 /**
