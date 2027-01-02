@@ -238,6 +238,7 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
           status,
           target,
           context.actorUserId,
+          null,
         );
       } else {
         await expect(result).rejects.toMatchObject({

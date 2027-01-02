@@ -189,6 +189,7 @@ export class ParticipantService {
     context: ActorContext,
     id: string,
     action: ParticipantTransition,
+    reason?: string,
   ): Promise<Participant> {
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const current = await this.participants.findById(tx, id);
@@ -211,7 +212,14 @@ export class ParticipantService {
         actorUserId: context.actorUserId,
       });
     }
-    const row = await this.participants.transition(tx, id, current.status, to, context.actorUserId);
+    const row = await this.participants.transition(
+      tx,
+      id,
+      current.status,
+      to,
+      context.actorUserId,
+      reason ?? null,
+    );
     if (row === undefined) {
       return refuse();
     }

@@ -5,6 +5,8 @@
 import {
   companyAdministratorInvitedV1,
   companyInvitationRenewedV1,
+  participantReinstatedV1,
+  participantSuspendedV1,
   projectSeatRemovedByHostV1,
 } from '@pm/contracts';
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
@@ -133,6 +135,49 @@ export const companyInvitationRenewedNotification = defineNotificationType({
     params: {},
   }),
 });
+
+/** The host suspended the company on a project, or took it back. The reason is on the project. */
+const standingNotification = (
+  typeKey: string,
+  contract: typeof participantSuspendedV1 | typeof participantReinstatedV1,
+  en: string,
+  ar: string,
+) =>
+  defineNotificationType({
+    typeKey,
+    class: 'outcome',
+    urgency: 'normal',
+    eventName: contract.type,
+    params: {},
+    messages: { en: { title: en }, ar: { title: ar } },
+    reason: 'company_administrator',
+    recipients: async ({ tx, event }) => {
+      const { organisation_id: organisationId } = contract.payload.parse(event.payload);
+      const actor = event.envelope.actor.id;
+      const found = await administrators(tx, organisationId, {
+        not: actor === null ? [] : [actor],
+      });
+      return found.map(({ userId }) => ({ userId, organisationId }));
+    },
+    content: (event) => ({
+      record: { type: 'organisation', id: contract.payload.parse(event.payload).organisation_id },
+      params: {},
+    }),
+  });
+
+export const companySuspendedNotification = standingNotification(
+  'tenancy.company_suspended',
+  participantSuspendedV1,
+  'The host suspended your company on a project',
+  'أوقفت الجهة المضيفة شركتكم في أحد المشاريع',
+);
+
+export const companyReinstatedNotification = standingNotification(
+  'tenancy.company_reinstated',
+  participantReinstatedV1,
+  'The host reinstated your company on a project',
+  'أعادت الجهة المضيفة تفعيل شركتكم في أحد المشاريع',
+);
 
 /** A company is shown to its own administrators only. */
 export function describeCompanies(database: ScopedDatabase): DescribeRecords {

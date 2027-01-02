@@ -99,6 +99,19 @@ export class ParticipantRepository {
     return row === undefined ? undefined : toParticipant(row);
   }
 
+  /**
+   * Every appointment of the project, locked in one order. What may be done to one of them can
+   * depend on the others, so two such decisions wait for each other.
+   */
+  async lockProject(tx: TenantTransaction, projectId: string) {
+    return tx
+      .select()
+      .from(participants)
+      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)))
+      .orderBy(asc(participants.id))
+      .for('update');
+  }
+
   async listByProject(tx: TenantTransaction, projectId: string): Promise<Participant[]> {
     const rows = await tx
       .select()
@@ -115,11 +128,13 @@ export class ParticipantRepository {
     from: ParticipantStatus,
     to: ParticipantStatus,
     actorUserId: string | null,
+    reason: string | null = null,
   ): Promise<Participant | undefined> {
     const [row] = await tx
       .update(participants)
       .set({
         status: to,
+        statusReason: reason,
         updatedBy: actorUserId,
         updatedAt: sql`now()`,
         version: sql`${participants.version} + 1`,
