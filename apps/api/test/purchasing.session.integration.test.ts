@@ -301,6 +301,9 @@ describe('from a requisition to an issued order', () => {
       201,
     );
     expect(order.supplierNote).toBe(note);
+    // A storekeeper sees the order and may not see suppliers.
+    const seen = await ok<OrderDetail>(call(who.keeper, 'GET', `${ORDERS}/${order.id}`));
+    expect(seen.supplierNote).toBeNull();
 
     // A note is an approval: absent keeps it, and the database lets no author change it.
     expect((await approve(party)).approvalNote).toBe(note);
