@@ -28,6 +28,10 @@ export interface AuditChainFields {
   readonly appVersion: string | null;
   readonly beforeHash: string | null;
   readonly afterHash: string | null;
+  /** The only company that may read the row while it is private (audit-private-rows.md). */
+  readonly privateOrgId?: string | null;
+  /** What later opens a private row to every reader of the audit. */
+  readonly releaseKey?: string | null;
 }
 
 /**
@@ -53,6 +57,9 @@ export function hashedEventBody(fields: AuditChainFields): Record<string, unknow
     app_version: fields.appVersion,
     before_hash: fields.beforeHash,
     after_hash: fields.afterHash,
+    // Only when set: rows without an owner hash exactly as they did before these existed.
+    ...(fields.privateOrgId ? { private_org_id: fields.privateOrgId } : {}),
+    ...(fields.releaseKey ? { release_key: fields.releaseKey } : {}),
   };
 }
 

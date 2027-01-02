@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
+import { lendAuditSchema } from './support/lend-audit-schema.js';
 import { databaseUpTo, type PartlyMigrated } from './support/migrate-up-to.js';
 import { migrationUnit } from './support/migration-stepping.js';
 import { createHarness, IDS, joinContract, seedWorld } from './support/workflow-harness.js';
@@ -93,6 +94,7 @@ beforeAll(async () => {
   // Two tenants in one database, as on a shared demo.
   await upgrade.admin.query('update installation set multiple_tenants_allowed = true');
   await seedWorld(postgres);
+  const returnAuditSchema = await lendAuditSchema(upgrade.owner);
   const harness = createHarness(postgres);
   await publishSlaTemplate(harness);
   await instanceWithTimer(postgres, harness, 'wsh', randomUUID());
@@ -118,6 +120,7 @@ beforeAll(async () => {
   await upgrade.admin.query(
     `update workflow_instance set status = 'closed', close_outcome = 'approved' where tenant_id = '${IDS.tenantA}'`,
   );
+  await returnAuditSchema();
 });
 
 afterAll(async () => {

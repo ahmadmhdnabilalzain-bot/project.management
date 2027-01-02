@@ -10,8 +10,13 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  pgRole,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
+import { currentPartyOrgId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
+
+const pmApp = pgRole('pm_app').existing();
 
 /** Length of a SHA-256 digest in hex. */
 export const HASH_HEX_LENGTH = 64;
@@ -69,6 +74,9 @@ export const auditEvents = pgTable(
     appVersion: text('app_version'),
     beforeHash: char('before_hash', { length: HASH_HEX_LENGTH }),
     afterHash: char('after_hash', { length: HASH_HEX_LENGTH }),
+    /** The only company that reads the row until `release_key` is released (audit-private-rows.md). */
+    privateOrgId: uuid('private_org_id'),
+    releaseKey: uuid('release_key'),
   },
   (table) => [
     uniqueIndex('audit_event_tenant_seq_uq').on(table.tenantId, table.seq),
@@ -115,6 +123,18 @@ export const auditEvents = pgTable(
       'audit_event_app_version_format',
       sql`${table.appVersion} is null or ${table.appVersion} ~ '^[A-Za-z0-9._+-]{1,64}$'`,
     ),
+    check(
+      'audit_event_release_needs_owner',
+      sql`${table.releaseKey} is null or ${table.privateOrgId} is not null`,
+    ),
+    // Restrictive and for the application alone: the daily verification reads every row.
+    pgPolicy('private_rows', {
+      as: 'restrictive',
+      for: 'select',
+      to: pmApp,
+      // One CASE: no owner, the owner, else released. Policies hold no OR (RULINGS R9).
+      using: sql`case when ${table.privateOrgId} is null then true when ${table.privateOrgId} = ${currentPartyOrgId} then true else exists (select 1 from audit_release r where r.tenant_id = ${table.tenantId} and r.release_key = ${table.releaseKey}) end`,
+    }),
     pgPolicy('tenant_isolation_select', {
       for: 'select',
       using: sql`${table.tenantId} = ${currentTenantId}`,
@@ -122,6 +142,26 @@ export const auditEvents = pgTable(
     pgPolicy('tenant_isolation_insert', {
       for: 'insert',
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Release keys of private audit rows: once a key is here, its rows read like any other. Append
+ * only; the application reads it and never writes it.
+ */
+export const auditReleases = pgTable(
+  'audit_release',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    releaseKey: uuid('release_key').notNull(),
+    releasedAt: timestamp('released_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tenantId, table.releaseKey] }),
+    pgPolicy('tenant_isolation_select', {
+      for: 'select',
+      using: sql`${table.tenantId} = ${currentTenantId}`,
     }),
   ],
 ).enableRLS();

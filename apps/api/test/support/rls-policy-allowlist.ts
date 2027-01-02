@@ -12,6 +12,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'L-059: the NOLOGIN owner of the installation functions counts every tenant, which no tenant predicate can do. Its functions return no id and no name. Mutation-tested in installation.integration.test.ts.',
   },
+  'public.audit_event.private_rows': {
+    roles: ['pm_app'],
+    command: 'SELECT',
+    reason:
+      'docs/design/audit-private-rows.md: a RESTRICTIVE policy that ANDs with tenant_isolation_select; a row with an owner is read only by that company until its release key is released. Mutation-tested in tendering-audit-secrecy.integration.test.ts.',
+  },
   'public.person_data_key.prv_owner_org': {
     roles: ['pm_app'],
     command: 'ALL',
