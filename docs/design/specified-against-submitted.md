@@ -243,3 +243,30 @@ Synthetic, on the demo tower: requirements for fire alarm and voice evacuation, 
 | D-7 | No bounce mailbox now. It comes with the production mail provider |
 
 Still to be requested of their owners: `redateStep` in ADR-0014 (engine request E-1) and the catalogue strings of section 6.1.
+
+## 11. The submittals a specification book asks for (M23-9, U-113)
+
+A reader proposes, line by line, what a book asks to be submitted. A person accepts each line. Nothing is sent to any model or outside service.
+
+### 11.1 Source
+
+The book is a file the caller can already open on a **drawing** of the register or on a **submittal**, and whose words have been read (`grt_document_pages`). There is no new upload. The request names the drawing or submittal, and the server picks the files exactly as search does for that person: the register permission and the shown file for a drawing, the viewable revisions for a submittal, and row security underneath. A record the person may not open answers `404`.
+
+### 11.2 Reading
+
+A pure function over the extracted text, which has no line breaks. It reads books laid out in sections and numbered articles in English:
+
+- `SECTION 09 30 13` (or five digits) starts a section;
+- an article whose heading in capitals ends in `SUBMITTALS` (`1.3 ACTION SUBMITTALS`) holds the items;
+- items are taken in order `A.`, `B.`, `C.`, so a stray initial inside a sentence splits nothing;
+- the article ends at the next numbered heading, `PART n`, `END OF SECTION` or the next section.
+
+The kind is proposed only where the item's first words say it (samples, shop drawings, product data, method statement, risk assessment). Otherwise it is empty and the person chooses. Scanned pages are read by OCR like any file; a book in Arabic or in another layout gives no lines, and the screen says so rather than guess. A reading gives at most 500 lines and says when it stopped.
+
+### 11.3 Accept and withdraw
+
+Proposals are not stored. Accepting a line sends its key; the server reads the book again and refuses a key it does not find, so clause and page are never the client's word. The person may correct the title and must give the kind and the discipline; the discipline must be one their role reaches.
+
+`required_submittals` (class WSH, written by consultants only): section number and index section, clause, kind, title, discipline, source record and file, page, line key, state `accepted` or `withdrawn`. One accepted row per line key in a project, so the same line of a later issue of the book is not accepted twice. The excerpt is shown while proposing and is **not** stored: it stays behind the file's own permissions. Accepting publishes the title to the project, and the title passes the money guard. A row is withdrawn, never deleted.
+
+Reading and accepting need `requirement:manage`; the list needs `requirement:view`. The submission schedule (M23-5a) takes its lines from this list.
