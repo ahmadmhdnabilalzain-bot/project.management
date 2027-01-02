@@ -143,6 +143,8 @@ export const proCaseDetailSchema = proCaseSchema.extend({
     z.object({
       kind: z.string(),
       toStatus: z.enum(PRO_CASE_STATUSES).nullable(),
+      /** The type of the paper the line is about, where it is about one. */
+      paper: z.object({ nameEn: z.string(), nameAr: z.string() }).nullable(),
       actorUserId: z.uuid(),
       actorName: z.string(),
       note: z.string().nullable(),

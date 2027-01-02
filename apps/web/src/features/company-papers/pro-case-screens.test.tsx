@@ -208,6 +208,22 @@ describe('a case, for HR', () => {
     expect(button('Cancel the case')).not.toBeInTheDocument();
   });
 
+  it('names_in_the_history_the_paper_a_line_is_about', async () => {
+    const line = proCase().timeline[0];
+    if (line === undefined) throw new Error('The fake case has no history.');
+    const removed = {
+      ...line,
+      kind: 'paper_removed',
+      note: 'Wrong paper',
+      paper: { nameEn: 'Residence visa', nameAr: 'تأشيرة الإقامة' },
+    };
+    await open(CASE, HR_CASE_PERMISSIONS, { found: proCase({ timeline: [removed] }) });
+
+    const history = await screen.findByRole('list', { name: 'History' });
+
+    expect(history).toHaveTextContent('Residence visa');
+  });
+
   it('reads_in_Arabic_without_a_serious_accessibility_fault', async () => {
     await open(CASE, HR_CASE_PERMISSIONS, {}, 'ar');
 

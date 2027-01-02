@@ -19,6 +19,7 @@ import { inList, tenantIdColumn } from '../../../platform/database/schema/common
 import { currentPartyOrgId } from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
+import { documentTypes } from '../staff-documents.schema.js';
 
 /**
  * The PRO cases of a company (staff documents design section 2.7). Class PRV with no project line:
@@ -158,6 +159,8 @@ export const proCaseEvents = pgTable(
     actorUserId: uuid('actor_user_id').notNull(),
     toStatus: text('to_status'),
     note: text('note'),
+    /** The type of the paper a line is about, where it is about one: a name, never the paper. */
+    documentTypeId: uuid('document_type_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -171,6 +174,11 @@ export const proCaseEvents = pgTable(
       name: 'pro_case_event_case_fk',
       columns: [table.tenantId, table.ownerOrgId, table.caseId],
       foreignColumns: [proCases.tenantId, proCases.ownerOrgId, proCases.id],
+    }),
+    foreignKey({
+      name: 'pro_case_event_type_fk',
+      columns: [table.tenantId, table.documentTypeId],
+      foreignColumns: [documentTypes.tenantId, documentTypes.id],
     }),
     check(
       'pro_case_event_note_length',

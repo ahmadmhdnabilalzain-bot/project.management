@@ -14,7 +14,7 @@ export const complianceProCaseChangedV1 = defineEventContract({
     owner_org_id: z.uuid().meta({ sensitivity: 'S0' }),
     case_id: z.uuid().meta({ sensitivity: 'S0' }),
     change: z
-      .enum(['assigned', 'blocked', 'completed', 'renewal_ready'])
+      .enum(['assigned', 'blocked', 'completed', 'renewal_ready', 'paper_removed'])
       .meta({ sensitivity: 'S0' }),
   }),
 });
