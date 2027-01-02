@@ -28,11 +28,20 @@ export interface PackPin {
 }
 
 /** One entry of the rule pack in force for the project's jurisdiction, parsed and validated. */
+export interface RuleSourceRef {
+  readonly title: string;
+  readonly url: string;
+  /** A person checked the source. Anything else is shown as not verified, never as a fact. */
+  readonly verified: boolean;
+}
+
 export interface RuleRequirement {
   /** The slug of `authority.requirement.<slug>`. It is the row's `requirement_key`. */
   readonly slug: string;
   readonly entry: RequirementEntry;
   readonly pin: PackPin;
+  /** The source the rule cites, copied to the row with the title. */
+  readonly source: RuleSourceRef;
 }
 
 /** The part of an existing row the plan needs. */
@@ -53,6 +62,9 @@ export interface ExistingRequirement {
   readonly obtainedByOrgId: string | null;
   /** Set when a person assigned the obtainer: the generator never overwrites that choice. */
   readonly obtainedByReason: string | null;
+  /** The copy of the rule's source and list, which follow the rule in force. */
+  readonly source: RuleSourceRef | null;
+  readonly obtainedByAllowed: readonly ObtainerPartyType[];
 }
 
 export interface NewRequirement {
@@ -74,9 +86,12 @@ export interface NewRequirement {
   readonly appliesWhen: readonly Predicate[];
   readonly applicability: Applicability;
   readonly obtainedByPartyType: ObtainerPartyType;
+  /** Who else the rule lets obtain it: a person reassigns only within these. */
+  readonly obtainedByAllowed: readonly ObtainerPartyType[];
   /** The one organisation of the default party type, or `null` when none or several (the host picks). */
   readonly obtainedByOrgId: string | null;
   readonly pin: PackPin;
+  readonly source: RuleSourceRef;
 }
 
 export type RequirementChange =
@@ -87,6 +102,16 @@ export type RequirementChange =
   | { readonly kind: 'flag_withdrawn'; readonly requirementKey: string; readonly on: string }
   /** The entry is back in the pack: a generator withdrawal or flag is cleared. */
   | { readonly kind: 'reinstate'; readonly requirementKey: string }
+  /**
+   * The rule now cites another source, or lets other companies obtain the item. No person decides
+   * these, so the copy follows on every row: a source that is no longer verified must not show so.
+   */
+  | {
+      readonly kind: 'recopy';
+      readonly requirementKey: string;
+      readonly source: RuleSourceRef;
+      readonly obtainedByAllowed: readonly ObtainerPartyType[];
+    }
   /** The attributes or participants changed. Only the columns that differ are present. */
   | {
       readonly kind: 'update';
@@ -146,8 +171,10 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
     appliesWhen: entry.appliesWhen,
     applicability: deriveApplicability(entry, input.attributes),
     obtainedByPartyType: entry.obtainedBy.default,
+    obtainedByAllowed: entry.obtainedBy.allowed,
     obtainedByOrgId: resolveObtainer(entry.obtainedBy.default, input.organisationsByPartyType),
     pin: rule.pin,
+    source: rule.source,
   };
 }
 
@@ -189,6 +216,21 @@ function recompute(
     : { kind: 'update', requirementKey: current.requirementKey, ...changed };
 }
 
+function recopy(current: ExistingRequirement, rule: RuleRequirement): RequirementChange | null {
+  const { source } = rule;
+  const allowed = rule.entry.obtainedBy.allowed;
+  const held = current.source;
+  const same =
+    held !== null &&
+    held.title === source.title &&
+    held.url === source.url &&
+    held.verified === source.verified &&
+    [...current.obtainedByAllowed].sort().join() === [...allowed].sort().join();
+  return same
+    ? null
+    : { kind: 'recopy', requirementKey: rule.slug, source, obtainedByAllowed: allowed };
+}
+
 const compareRules = (a: RuleRequirement, b: RuleRequirement): number =>
   STAGE_ORDER[a.entry.stage] - STAGE_ORDER[b.entry.stage] || a.slug.localeCompare(b.slug);
 
@@ -218,6 +260,8 @@ export function deriveRequirementChanges(input: DeriveInput): readonly Requireme
       if (current.decision === 'withdrawn' || current.ruleWithdrawnOn !== null) {
         changes.push({ kind: 'reinstate', requirementKey: rule.slug });
       }
+      const copied = recopy(current, rule);
+      if (copied !== null) changes.push(copied);
       const update = recompute(current, input, rule.entry);
       if (update !== null) changes.push(update);
     }
