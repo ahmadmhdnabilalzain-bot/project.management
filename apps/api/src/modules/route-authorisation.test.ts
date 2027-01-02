@@ -79,6 +79,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ExportService.own: the job of the person who asked, 404 for anyone else.',
   'ExportController.download':
     "ExportService.download: the person's own job, then the list's right again, then an audit line.",
+  'AuthorityController.saveProfile':
+    'AuthorityProfileService.save: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.refresh':
+    'AuthorityProfileService.refresh: a host-company seat that may approve or accept; 403 without noc:view.',
+  'AuthorityController.patch':
+    "AuthorityRegisterService.patch: the host's administrator sets the obtainer; the host or the obtaining company (noc:edit) answers applicability; 403 without noc:view.",
+  'AuthorityController.requestWaiver':
+    "AuthorityWaiverService.request: the host's administrator or the obtaining company (noc:edit); 403 without noc:view.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
