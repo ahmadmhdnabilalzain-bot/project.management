@@ -21,6 +21,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { contract } from '../../contracts/persistence/schema.js';
@@ -53,6 +54,7 @@ export const boqBill = pgTable(
   (table) => [
     unique('boq_bill_scope_uq').on(table.tenantId, table.projectId, table.id),
     unique('boq_bill_owner_uq').on(table.tenantId, table.projectId, table.id, table.ownerOrgId),
+    unique('boq_bill_contract_uq').on(table.tenantId, table.projectId, table.id, table.contractId),
     index('boq_bill_list_idx').on(table.tenantId, table.projectId, table.createdAt),
     foreignKey({
       name: 'boq_bill_project_fk',
@@ -102,6 +104,9 @@ export const boqRevision = pgTable(
   (table) => [
     unique('boq_revision_no_uq').on(table.tenantId, table.billId, table.revisionNo),
     unique('boq_revision_scope_uq').on(table.tenantId, table.projectId, table.billId, table.id),
+    uniqueIndex('boq_revision_one_draft_uq')
+      .on(table.tenantId, table.billId)
+      .where(sql`${table.status} = 'draft'`),
     ofBill('boq_revision_bill_fk', table),
     check('boq_revision_no_positive', sql`${table.revisionNo} >= 1`),
     check('boq_revision_status_valid', inList(table.status, BOQ_REVISION_STATUSES)),
