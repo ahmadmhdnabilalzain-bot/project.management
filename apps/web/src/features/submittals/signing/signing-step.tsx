@@ -27,7 +27,7 @@ const INTENTS = {
 
 export interface SigningStepProps {
   readonly projectId: string;
-  readonly submittal: Pick<SubmittalDetail, 'id' | 'rowVersion'>;
+  readonly submittal: Pick<SubmittalDetail, 'id' | 'kind' | 'rowVersion'>;
   readonly step: SubmittalReviewStep;
   readonly outcome: SubmittalOutcome;
   /** The words of an outcome, for the one the server fixed. */
@@ -169,6 +169,7 @@ export function SigningStep(props: SigningStepProps) {
       {shown && fixed && (
         <SigningDialog
           shown={shown}
+          kind={submittal.kind}
           outcomeLabel={props.labelOf(fixed)}
           mark={mark}
           markError={isMarkMissing ? t('submittals.sign.markNeeded') : undefined}

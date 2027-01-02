@@ -126,6 +126,19 @@ describe('signing a decision', () => {
     }
   });
 
+  it('calls_the_main_file_of_a_method_statement_by_that_name', async () => {
+    const first = RETURNED.files[0];
+    if (!first) throw new Error('the challenge has no file');
+    await open({
+      records: [{ ...TO_SIGN, kind: 'method_statement' }],
+      signing: { ...RETURNED, files: [{ ...first, role: 'primary' }] },
+    });
+    await prepareReturn();
+    const dialog = await signingDialog();
+    expect(dialog).toHaveTextContent('Main document');
+    expect(dialog).not.toHaveTextContent('Drawing');
+  });
+
   it('sends_the_decision_and_the_signature_in_one_request', async () => {
     const { sent } = await open({ signing: RETURNED });
     await prepareReturn();
