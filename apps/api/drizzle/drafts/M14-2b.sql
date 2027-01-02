@@ -12,7 +12,7 @@ AS $$
     SELECT 1 FROM public.tenders t
      WHERE t.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
        AND t.project_id = nullif(current_setting('app.project_id', true), '')::uuid
-       AND t.id = p_tender_id AND t.status = 'issued' AND t.kind <> 'subcontract');
+       AND t.id = p_tender_id AND t.status IN ('issued', 'closed') AND t.kind <> 'subcontract');
 $$;
 --> statement-breakpoint
 CREATE POLICY "bidder_scope" ON "tenders" AS PERMISSIVE FOR SELECT TO "pm_bidder" USING ("tenders"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "tenders"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid and exists (select 1 from tender_invitations i where i.tenant_id = "tenders"."tenant_id" and i.tender_id = "tenders"."id"));
@@ -63,7 +63,7 @@ AS $$
    WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
      AND i.bidder_org_id = nullif(current_setting('app.party_org_id', true), '')::uuid
      AND i.status IN ('invited', 'acknowledged')
-     AND t.status = 'issued' AND t.kind <> 'subcontract'
+     AND t.status IN ('issued', 'closed') AND t.kind <> 'subcontract'
    ORDER BY t.bid_deadline, t.id
    LIMIT 200;
 $$;

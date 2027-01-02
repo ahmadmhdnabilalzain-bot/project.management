@@ -242,6 +242,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "Tender design 4.5: withdraws the caller company's own submitted bid before the deadline, chosen by the transaction alone.",
   },
   {
+    signature: 'public.close_due_tender(uuid)',
+    owner: 'pm_seal',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "Tender design 4.6: closes one tender of the transaction's tenant and project once the database clock has passed its deadline, and lapses what was not answered; before that it does nothing.",
+  },
+  {
     signature: 'public.answer_bidder_invitation(text)',
     owner: 'pm_tender_party',
     // As `tender_open_to_bidders`: pm_app reaches it only by switching to pm_bidder.

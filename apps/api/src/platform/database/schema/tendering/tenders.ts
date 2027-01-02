@@ -28,7 +28,7 @@ import { bidderReadsTender } from './bidder-policies.js';
 /** The kinds the owner tenders (L-045, L-049). The employer is the developer. */
 export const OWNER_TENDER_KINDS = ['main_contract', 'mep_contract'] as const;
 export const TENDER_KINDS = [...OWNER_TENDER_KINDS, 'subcontract'] as const;
-export const TENDER_STATUSES = ['draft', 'issued'] as const;
+export const TENDER_STATUSES = ['draft', 'issued', 'closed'] as const;
 export const ENVELOPE_MODES = ['single', 'two_envelope'] as const;
 export const EVALUATION_METHODS = ['lowest_compliant', 'weighted'] as const;
 export const CONTRACT_FORMS = ['fidic_red', 'fidic_yellow', 'fidic_silver_epc', 'bespoke'] as const;
@@ -184,7 +184,14 @@ export const tenders = pgTable(
       for: 'update',
       to: pmSeal,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.id} = nullif(current_setting('app.tender_id', true), '')::uuid`,
-      withCheck: sql`false`,
+      // The one change they may make: `close_due_tender()` closing it.
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.status} = 'closed'`,
+    }),
+    // The closing job lists the tenders whose time has come, across projects, ids only.
+    pgPolicy('tender_due_for_tick', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} = 'issued' and ${table.bidDeadline} <= now()`,
     }),
     // The definer functions of the bidder's routes; they choose the rows they answer with.
     pgPolicy('definer_read', {
