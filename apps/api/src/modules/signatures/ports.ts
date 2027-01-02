@@ -1,7 +1,8 @@
-import type { WorkflowDecisionOutcome } from '@pm/contracts';
-import type { Permission } from '@pm/policy';
+import type { SignatureFileRelation, WorkflowDecisionOutcome } from '@pm/contracts';
+import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { Attachment, IntentCode } from '@pm/signature-core';
 import {
+  type AcrLevel,
   type SessionAuthentication,
   type StepUpCheck,
   StepUpRequiredError,
@@ -57,6 +58,49 @@ export interface StoredFiles {
   readonly currentDocumentVersionIds: readonly string[];
 }
 
+/** What one caller may read of a record's signatures. */
+export interface SignatureReading {
+  /** The human reference printed on the record. */
+  readonly reference: string;
+  /** What `signature:verify` is decided on. */
+  readonly resource: ResourceContext;
+  /**
+   * The steps whose result this caller may read, each with the sign-in level its template asks.
+   * A signature of any other step is not there for them: it would give the result away.
+   */
+  readonly steps: ReadonlyMap<string, AcrLevel>;
+}
+
+/** A file of a signed step that is not among the bytes that were signed. */
+export interface FileOfStep {
+  readonly recordId: string;
+  readonly stepId: string;
+  readonly relation: Exclude<SignatureFileRelation, 'signed'>;
+  /**
+   * For a file that reached the signer as a copy: the entry the sealed statement must list, so that
+   * a file that was on the record but not among what was signed is tied to no signature.
+   */
+  readonly signedAs?: { readonly documentVersionId: string; readonly sha256: string };
+}
+
+/** How a record's signatures are read after they were made. */
+export interface SignatureReadingPort {
+  /** Undefined when the record is hidden from the caller. */
+  read(
+    tx: TenantTransaction,
+    request: {
+      readonly principal: Principal;
+      readonly projectId: string;
+      readonly recordId: string;
+    },
+  ): Promise<SignatureReading | undefined>;
+  /** The steps of this project that hold a file of these bytes which was not itself signed. */
+  filesWithHash(
+    tx: TenantTransaction,
+    request: { readonly projectId: string; readonly sha256: string },
+  ): Promise<readonly FileOfStep[]>;
+}
+
 /** What the signer is about to decide on a step, which is part of what they sign. */
 export interface DecisionToSign {
   /** Null for a signature outside a step decision. */
@@ -100,6 +144,8 @@ export interface SignableRecordPort {
     tx: TenantTransaction,
     request: { readonly recordId: string; readonly stepId: string },
   ): Promise<StoredFiles | undefined>;
+  /** Without it, no signature of this record type can be checked through the routes. */
+  readonly reading?: SignatureReadingPort;
 }
 
 /** The sign-in behind a signature, as `StepUpCheck` gives it. Its `eventId` is the evidence. */
