@@ -63,7 +63,14 @@ export class BlockerLifecycleService {
     input: StepInput,
   ): Promise<Blocker> {
     const rule = STEP_RULES[step];
-    const { blocker, visibility } = await this.authorised(tx, viewer, step, input.blockerId);
+    const { blocker, visibility, mayTake } = await this.authorised(
+      tx,
+      viewer,
+      step,
+      input.blockerId,
+    );
+    // A date named with another step sets the date, and needs the right to set it.
+    if (input.expectedClearDate !== undefined && !mayTake('redate')) throw blockerForbidden();
     assertRowVersionMatches(input.expectedRowVersion, blocker.rowVersion);
     if (!stateAllows(step, blocker)) {
       throw rule.needsOpen ? notOpen(step) : stateConflict(step);
@@ -117,7 +124,12 @@ export class BlockerLifecycleService {
     viewer: BlockerViewer,
     step: BlockerStep,
     blockerId: string,
-  ): Promise<{ readonly blocker: Blocker; readonly visibility: BlockerVisibility }> {
+  ): Promise<{
+    readonly blocker: Blocker;
+    readonly visibility: BlockerVisibility;
+    /** Whether another step on this blocker is also this caller's. */
+    readonly mayTake: (other: BlockerStep) => boolean;
+  }> {
     const { repository } = this.deps;
     const { standing, visibility } = await this.access.authorise(tx, viewer);
     const blocker = await repository.lockVisible(tx, viewer.projectId, visibility, blockerId);
@@ -126,8 +138,10 @@ export class BlockerLifecycleService {
       blocker.locationId === null
         ? null
         : await repository.placePath(tx, viewer.projectId, blocker.locationId);
-    if (!isTheirs(step, blocker, viewer, standing, locationPath)) throw blockerForbidden();
-    return { blocker, visibility };
+    const mayTake = (other: BlockerStep): boolean =>
+      isTheirs(other, blocker, viewer, standing, locationPath);
+    if (!mayTake(step)) throw blockerForbidden();
+    return { blocker, visibility, mayTake };
   }
 
   private check(step: BlockerStep, { note, reason, expectedClearDate }: StepInput): void {

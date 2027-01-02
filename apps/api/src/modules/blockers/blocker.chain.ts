@@ -16,13 +16,14 @@ const SIDE_ROLE = 'project_manager';
 
 export const DEFAULT_BLOCKER_CHAIN = {
   // Raise it with every change below, or no tenant that holds the chain gets the change.
-  revision: 1,
+  revision: 2,
   stages: [
     {
       step: {
         key: CLEAR_STEP,
         label: { en: 'Clearing', ar: 'الإزالة' },
-        permission: 'blocker:edit',
+        // What the route of a clear asks for, so that every company that holds one can clear it.
+        permission: 'blocker:acknowledge',
         outcomes: ['approved', 'rejected'],
         // Who exactly is the resolver's answer; the engine's role is only its label.
         assigneeRule: { kind: 'role', role: SIDE_ROLE },

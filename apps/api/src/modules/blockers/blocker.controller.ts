@@ -71,6 +71,7 @@ import {
   assignResource,
   choicesResource,
   closeResource,
+  acknowledgeResource,
   editResource,
   raiseResource,
   readResource,
@@ -187,7 +188,7 @@ export class BlockerController {
   }
 
   @Route(acknowledgeBlockerRoute)
-  @RequirePermission('blocker:edit', editResource)
+  @RequirePermission('blocker:acknowledge', acknowledgeResource)
   acknowledge(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -199,7 +200,7 @@ export class BlockerController {
   }
 
   @Route(resolveBlockerRoute)
-  @RequirePermission('blocker:edit', editResource)
+  @RequirePermission('blocker:acknowledge', acknowledgeResource)
   resolve(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

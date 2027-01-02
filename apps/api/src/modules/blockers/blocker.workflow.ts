@@ -106,7 +106,7 @@ export class BlockerWorkflow implements WorkflowModulePort, AssigneeResolver {
       tenantId,
       projectId,
       organisationId,
-      permission: step.key === CLEAR_STEP ? 'blocker:edit' : 'blocker:close',
+      permission: step.key === CLEAR_STEP ? 'blocker:acknowledge' : 'blocker:close',
       placement: {
         locationPath: await this.locationPathOf(tx, projectId, blocker),
         discipline: blocker.discipline,

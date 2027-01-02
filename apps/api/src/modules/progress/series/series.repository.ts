@@ -1,5 +1,5 @@
 import type { ClaimRecord, DecisionRecord, WeekValue } from '@pm/progress';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import {
   progressEntry,
@@ -39,6 +39,48 @@ const stored = (row: typeof progressSeriesLeaf.$inferSelect): StoredLeafSeries =
   computedAt: row.computedAt,
 });
 
+interface ClaimRow extends ClaimRecord {
+  readonly wbsNodeId: string;
+  readonly at: Date;
+}
+
+interface DecisionRow {
+  readonly wbsNodeId: string;
+  readonly asOfDate: string;
+  readonly entrySeq: number;
+  readonly ppm: number | null;
+  readonly at: Date;
+}
+
+/** Groups the rows by leaf. `decisions` come in the order they were taken. */
+function ledgersOf(
+  claims: readonly ClaimRow[],
+  decisions: readonly DecisionRow[],
+): Map<string, LeafLedger> {
+  const ledgers = new Map<
+    string,
+    { claims: ClaimRecord[]; decisions: DecisionRecord[]; newestAt: Date | null }
+  >();
+  const ledgerOf = (wbsNodeId: string, at: Date) => {
+    const ledger = ledgers.get(wbsNodeId) ?? { claims: [], decisions: [], newestAt: null };
+    if (ledger.newestAt === null || at > ledger.newestAt) ledger.newestAt = at;
+    ledgers.set(wbsNodeId, ledger);
+    return ledger;
+  };
+  for (const { wbsNodeId, at, ...claim } of claims) ledgerOf(wbsNodeId, at).claims.push(claim);
+  for (const { wbsNodeId, at, ppm, ...claim } of decisions) {
+    const ledger = ledgerOf(wbsNodeId, at);
+    ledger.decisions.push({
+      ...claim,
+      // Not null by the filter of the query.
+      ppm: ppm ?? 0,
+      decidedOn: dubaiDateOf(at),
+      decidedOrder: ledger.decisions.length,
+    });
+  }
+  return ledgers;
+}
+
 /** All SQL of the S-curve read model. Every method runs inside the caller's project scope. */
 export class SeriesRepository {
   /**
@@ -52,17 +94,35 @@ export class SeriesRepository {
   }
 
   async ledger(tx: TenantTransaction, { projectId, wbsNodeId }: LeafKey): Promise<LeafLedger> {
+    const ledgers = await this.ledgers(tx, projectId, [wbsNodeId]);
+    return ledgers.get(wbsNodeId) ?? { claims: [], decisions: [], newestAt: null };
+  }
+
+  /** The ledgers of many leaves in two queries. A leaf with nothing recorded is absent. */
+  async ledgers(
+    tx: TenantTransaction,
+    projectId: string,
+    wbsNodeIds: readonly string[],
+  ): Promise<Map<string, LeafLedger>> {
+    if (wbsNodeIds.length === 0) return new Map();
     const claims = await tx
       .select({
+        wbsNodeId: progressEntry.wbsNodeId,
         asOfDate: progressEntry.asOfDate,
         entrySeq: progressEntry.entrySeq,
         ppm: progressEntry.claimedPpm,
         at: progressEntry.recordedAt,
       })
       .from(progressEntry)
-      .where(and(eq(progressEntry.projectId, projectId), eq(progressEntry.wbsNodeId, wbsNodeId)));
+      .where(
+        and(
+          eq(progressEntry.projectId, projectId),
+          inArray(progressEntry.wbsNodeId, [...wbsNodeIds]),
+        ),
+      );
     const decisions = await tx
       .select({
+        wbsNodeId: progressVerification.wbsNodeId,
         asOfDate: progressEntry.asOfDate,
         entrySeq: progressEntry.entrySeq,
         ppm: progressVerification.verifiedPpm,
@@ -79,23 +139,12 @@ export class SeriesRepository {
       .where(
         and(
           eq(progressVerification.projectId, projectId),
-          eq(progressVerification.wbsNodeId, wbsNodeId),
+          inArray(progressVerification.wbsNodeId, [...wbsNodeIds]),
           isNotNull(progressVerification.verifiedPpm),
         ),
       )
       .orderBy(asc(progressVerification.verifiedAt), asc(progressVerification.id));
-    const newest = Math.max(0, ...[...claims, ...decisions].map((row) => row.at.getTime()));
-    return {
-      claims,
-      decisions: decisions.map(({ at, ppm, ...claim }, decidedOrder) => ({
-        ...claim,
-        // Not null by the filter above.
-        ppm: ppm ?? 0,
-        decidedOn: dubaiDateOf(at),
-        decidedOrder,
-      })),
-      newestAt: newest === 0 ? null : new Date(newest),
-    };
+    return ledgersOf(claims, decisions);
   }
 
   async leaf(tx: TenantTransaction, { wbsNodeId }: LeafKey): Promise<StoredLeafSeries | null> {

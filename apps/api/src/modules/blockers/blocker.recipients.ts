@@ -69,7 +69,7 @@ async function blockerOf({ tx, event }: Delivery, blockerId: string): Promise<Bl
 /** A record-only party has no people, so the organisation that acts for it is told. */
 const blockingAudience = (blocker: Blocker): Audience => ({
   organisationIds: [blocker.proxyOrgId ?? blocker.blockingOrgId],
-  permission: 'blocker:edit',
+  permission: 'blocker:acknowledge',
 });
 
 const waitingAudience = (blocker: Blocker): Audience => ({
