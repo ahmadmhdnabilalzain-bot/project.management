@@ -179,6 +179,19 @@ describe.each(HOLDERS)('a blocker held by $name', ({ role, also }) => {
 });
 
 describe('a company that does not hold the blocker', () => {
+  it('refuses_the_project_director_of_a_developer_as_well', async () => {
+    // Held by the consultant. The director's right reaches the company's own blockers only.
+    const id = await raisedAgainst(holderOf('lead_consultant_design_manager'));
+    const browser = await signedIn(holderOf('project_director'));
+
+    for (const step of ['acknowledge', 'resolve']) {
+      const answer = await send(browser, `${BASE}/${id}/${step}`, {}, '"1"');
+      expect(answer.statusCode, `${step}: ${answer.body}`).toBe(403);
+    }
+    const still = await (await signedIn(raiser)).request('GET', `${BASE}/${id}`);
+    expect(still.json()).toMatchObject({ status: 'open', acknowledgedAt: null });
+  });
+
   it('cannot_acknowledge_or_clear_it', async () => {
     const id = await raisedAgainst(holderOf('developer_representative'));
     const browser = await signedIn(third);

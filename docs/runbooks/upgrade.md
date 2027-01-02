@@ -33,9 +33,13 @@ Migrations run from the **new** API image, as `pm_migrator`, over a direct (not 
 node migrate.mjs
 ```
 
+In the production profile `node migrate.mjs` refuses a URL without `sslmode=verify-full`. Only for
+a database server inside the same private cluster, set `DATABASE_ALLOW_PLAINTEXT=true` instead.
+
 From a source checkout of the new release, with `DATABASE_MIGRATION_URL` set:
-`pnpm --filter @pm/api db:migrate`. A release ships no separate command for the migrations of a
-client copy yet.
+`pnpm --filter @pm/api db:migrate`. That command runs `drizzle-kit migrate` and has none of the
+script's checks: not the TLS rule, not the refusal of a pooled URL and not the check of the role. A release
+ships no separate command for the migrations of a client copy yet.
 
 With the Helm chart, the migration is a `pre-upgrade` hook of `helm upgrade`, which then rolls out
 the new images. Steps 4 and 5 are one command there, so run the role script **before**

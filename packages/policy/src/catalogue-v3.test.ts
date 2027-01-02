@@ -34,6 +34,15 @@ describe('catalogue v3 (permission requests from the R1 designs)', () => {
     expect(PERMISSIONS).toContain(permission);
   });
 
+  it('lets only the four deciding roles take a signature back', () => {
+    expect(holdersOf('signature:revoke').sort()).toEqual([
+      'developer_representative',
+      'lead_consultant_design_manager',
+      'project_manager',
+      'resident_engineer',
+    ]);
+  });
+
   it('puts the four read permissions of the dashboards request in the baseline', () => {
     for (const permission of [
       'org_chart:view',

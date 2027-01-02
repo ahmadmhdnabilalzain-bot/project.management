@@ -2625,7 +2625,6 @@ export const ROLE_GRANTS: Grants = {
       'rulepack:view',
       'search:query',
       'signature:create',
-      'signature:revoke',
       'signature:verify',
       'site_certified_item:view',
       'soil_investigation:view',
