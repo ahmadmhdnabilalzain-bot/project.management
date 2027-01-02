@@ -13,6 +13,7 @@ import {
   contractor,
   drafted,
   fixtureRun,
+  holding,
   issue,
   meeting,
   note,
@@ -110,9 +111,9 @@ describe('a comment on issued minutes', () => {
     }
     // The client side was given the minutes and not the contractor's comment.
     expect(await seenBy(client, id)).toMatchObject({ canResolve: false, comments: [] });
-    expect(
-      await asCompany(client, 'select id from meeting_minute_comments'),
-    ).not.toContainEqual({ id: made.id });
+    expect(await asCompany(client, 'select id from meeting_minute_comments')).not.toContainEqual({
+      id: made.id,
+    });
   });
 
   it('is_refused_to_the_chair_company_and_to_a_company_that_was_not_given_the_minutes', async () => {
@@ -196,12 +197,50 @@ describe('the answer to a comment', () => {
       ),
     ).toEqual([]);
     await expect(
-      asCompany(consultant, `update meeting_minute_comments set body = 'Else' where id = '${made.id}'`),
+      asCompany(
+        consultant,
+        `update meeting_minute_comments set body = 'Else' where id = '${made.id}'`,
+      ),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
   });
 });
 
 describe('approval and open comments', () => {
+  it('cannot_be_reopened_in_the_database_once_the_minutes_are_approved', async () => {
+    const { id } = await issuedBy('CDBA');
+    expect((await approve(id)).statusCode).toBe(200);
+    await expect(
+      asCompany(
+        contractor,
+        `insert into meeting_minute_comments (id, tenant_id, project_id, owner_org_id, minutes_id,
+           chair_org_id, body, lang, by_user_id, by_name)
+         select gen_random_uuid(), tenant_id, project_id,
+           nullif(current_setting('app.party_org_id', true), '')::uuid, id, owner_org_id,
+           'Late', 'en', issued_by, 'x' from meeting_minutes where id = '${id}'`,
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  it('lock_the_same_thing_however_the_id_in_the_address_is_written', async () => {
+    const { id } = await issuedBy('CLCK');
+    // The approval locks the id as the database writes it: in small letters.
+    // Handed out of `holding` in an object: awaiting it inside would wait for our own lock.
+    const { answer } = await holding(
+      'select pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [id],
+      async (waiters) => {
+        const answer = comment(contractor, id.toUpperCase());
+        const early = await Promise.race([
+          waiters(1).then(() => 'waited' as const),
+          answer.then(() => 'went through' as const),
+        ]);
+        expect(early).toBe('waited');
+        return { answer };
+      },
+    );
+    expect((await answer).statusCode).toBe(201);
+  });
+
   it('is_refused_while_a_comment_is_open_and_given_once_it_is_answered', async () => {
     const { id } = await issuedBy('CAPR');
     const made = await commented(contractor, id);

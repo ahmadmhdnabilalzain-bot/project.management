@@ -9,9 +9,12 @@ export class CommentsRepository {
   /**
    * Held by a comment being made and by the approval, until commit: the approval therefore sees
    * every comment, and none is added to approved minutes. Take it before any row of the minutes.
+   * The key is the id as the database writes it: a caller may write it in capital letters.
    */
   async lockMinutes(tx: TenantTransaction, minutesId: string): Promise<void> {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${minutesId}, 0))`);
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${minutesId}::uuid::text, 0))`,
+    );
   }
 
   async list(tx: TenantTransaction, minutesId: string): Promise<CommentRow[]> {

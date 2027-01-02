@@ -432,7 +432,7 @@ export const meetingMinuteComments = pgTable(
       as: 'restrictive',
       for: 'insert',
       to: 'pm_app',
-      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and exists (select 1 from ${meetingMinutes} where ${meetingMinutes.id} = ${table.minutesId})`,
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and exists (select 1 from ${meetingMinutes} where ${meetingMinutes.id} = ${table.minutesId} and ${meetingMinutes.status} = 'issued_for_comment')`,
     }),
     pgPolicy('meeting_minute_comments_chair_updater', {
       as: 'restrictive',

@@ -59,7 +59,7 @@ CREATE POLICY "grt_writer_update" ON "meeting_minute_comments" AS RESTRICTIVE FO
 --> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "meeting_minute_comments" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
-CREATE POLICY "meeting_minute_comments_writer_inserter" ON "meeting_minute_comments" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_minute_comments"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from "meeting_minutes" where "meeting_minutes"."id" = "meeting_minute_comments"."minutes_id"));
+CREATE POLICY "meeting_minute_comments_writer_inserter" ON "meeting_minute_comments" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_minute_comments"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from "meeting_minutes" where "meeting_minutes"."id" = "meeting_minute_comments"."minutes_id" and "meeting_minutes"."status" = 'issued_for_comment'));
 --> statement-breakpoint
 CREATE POLICY "meeting_minute_comments_chair_updater" ON "meeting_minute_comments" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_comments"."chair_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint

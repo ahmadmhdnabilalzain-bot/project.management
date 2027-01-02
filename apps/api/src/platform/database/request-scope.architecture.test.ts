@@ -231,6 +231,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.service.ts',
   // The minutes as their export reads them: the seat's scope as the exports module built it.
   'modules/site/minutes/minutes.export.ts',
+  'modules/site/minutes/comments/comments.service.ts',
   'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
@@ -405,6 +406,7 @@ const PARTY_BINDING_FILES = [
   // from the request.
   'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
+  'modules/site/minutes/comments/comments.service.ts',
   'modules/site/minutes/minutes.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
