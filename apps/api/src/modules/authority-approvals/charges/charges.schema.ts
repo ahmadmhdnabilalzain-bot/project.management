@@ -11,6 +11,7 @@ import {
   check,
   date,
   foreignKey,
+  integer,
   pgPolicy,
   pgTable,
   text,
@@ -49,6 +50,7 @@ export const authorityCharges = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid('updated_by').notNull(),
+    rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
     // Every unique index starts with the tenant and the owner (ADR-0005 Amendment 2, section 7).

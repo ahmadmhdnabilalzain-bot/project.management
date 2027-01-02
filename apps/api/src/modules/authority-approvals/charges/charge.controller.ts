@@ -8,14 +8,15 @@ import {
   listAuthorityChargesRoute,
   recordAuthorityChargeRoute,
 } from '@pm/contracts';
-import { Body, Controller, HttpCode, Inject, Param, Req } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   getRequestPrincipal,
   getRequestScope,
   RequirePermission,
 } from '../../../platform/authz/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrency/row-version.js';
 import { Database } from '../../../platform/database/database.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
@@ -46,17 +47,25 @@ export class AuthorityChargeController {
   @Route(recordAuthorityChargeRoute)
   @RequirePermission('noc:view_fee', registerRoute)
   @HttpCode(200)
-  record(
+  async record(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('inspectionId', idPipe) inspectionId: string,
     @Param('chargeKind', kindPipe) kind: AuthorityChargeKind,
     @Body(new ZodValidationPipe(authorityChargeInputSchema)) body: AuthorityChargeInput,
   ): Promise<AuthorityCharge> {
     const { caller, scope } = this.callerOf(request, projectId);
-    return this.database.withScope(scope, (tx) =>
-      this.charges.record(tx, caller, { inspectionId, kind }, body),
+    const header = request.headers['if-match'];
+    const write = {
+      input: body,
+      ...(header === undefined ? {} : { expectedRowVersion: parseIfMatch(header) }),
+    };
+    const charge = await this.database.withScope(scope, (tx) =>
+      this.charges.record(tx, caller, { inspectionId, kind }, write),
     );
+    reply.header('etag', formatRowVersionEtag(charge.rowVersion));
+    return charge;
   }
 
   private callerOf(request: FastifyRequest, projectId: string) {

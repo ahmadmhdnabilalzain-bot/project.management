@@ -699,8 +699,13 @@ describe('a company that becomes active after the amount was typed', () => {
 
 describe('the fees a company paid for a visit', () => {
   const url = (visitId: string) => `/authority-inspections/${visitId}/charges`;
-  const put = (person: Person, visitId: string, body: object, kind = 'inspection_fee') =>
-    send(person, 'PUT', `${url(visitId)}/${kind}`, body);
+  const put = (
+    person: Person,
+    visitId: string,
+    body: object,
+    kind = 'inspection_fee',
+    version?: number,
+  ) => send(person, 'PUT', `${url(visitId)}/${kind}`, body, version);
   const fee = (overrides: object = {}) => ({ amountMinor: AMOUNT, currency: 'AED', ...overrides });
 
   async function listed(person: Person, visitId: string): Promise<AuthorityChargeList> {
@@ -731,9 +736,28 @@ describe('the fees a company paid for a visit', () => {
   it('is corrected by typing it again', async () => {
     const visitId = await decidedVisit();
     await ok(put(liaison, visitId, fee()));
-    await ok(put(manager, visitId, fee({ amountMinor: 500, reimbursable: true })));
+    await ok(
+      put(manager, visitId, fee({ amountMinor: 500, reimbursable: true }), 'inspection_fee', 1),
+    );
     expect((await listed(liaison, visitId)).items).toMatchObject([
       { amountMinor: 500, reimbursable: true },
+    ]);
+  });
+
+  it('is not overwritten by a colleague who has not seen it', async () => {
+    const visitId = await decidedVisit();
+    expect(await code(put(liaison, visitId, fee(), 'inspection_fee', 1))).toEqual([
+      409,
+      'STALE_VERSION',
+    ]);
+    await ok(put(liaison, visitId, fee()));
+    expect(await status(put(manager, visitId, fee({ amountMinor: 500 })))).toBe(428);
+    await ok(put(manager, visitId, fee({ amountMinor: 500 }), 'inspection_fee', 1));
+    expect(
+      await code(put(liaison, visitId, fee({ amountMinor: 900 }), 'inspection_fee', 1)),
+    ).toEqual([409, 'STALE_VERSION']);
+    expect((await listed(liaison, visitId)).items).toMatchObject([
+      { amountMinor: 500, rowVersion: 2 },
     ]);
   });
 
@@ -804,7 +828,7 @@ describe('the fees a company paid for a visit', () => {
     // The log stores a hash only, so what it is handed is what has to be clean.
     const record = vi.spyOn(AuditWriter.prototype, 'record');
     await ok(put(liaison, visitId, fee()));
-    await ok(put(liaison, visitId, fee({ amountMinor: AMOUNT + 1 })));
+    await ok(put(liaison, visitId, fee({ amountMinor: AMOUNT + 1 }), 'inspection_fee', 1));
     const handed = record.mock.calls
       .map(([, entry]) => entry)
       .filter((e) => e.recordId === visitId);

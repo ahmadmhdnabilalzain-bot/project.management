@@ -1,6 +1,7 @@
 /**
  * The fees a company paid for a visit (design §2.6.4, §3.2): it reads and types its own, with
  * `noc:view_fee`, and typing also needs `noc:edit`. The amount stays out of the audit log.
+ * Correcting a fee needs the version that was read; typing the first one has none to give.
  */
 import type {
   AuthorityCharge,
@@ -8,6 +9,11 @@ import type {
   AuthorityChargeKind,
   AuthorityChargeList,
 } from '@pm/contracts';
+import {
+  assertRowVersionMatches,
+  PreconditionRequiredError,
+  StaleVersionError,
+} from '../../../platform/concurrency/row-version.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
@@ -39,6 +45,7 @@ const toCharge = (row: ChargeRow): AuthorityCharge => ({
   receiptNo: row.receiptNo,
   paidOn: row.paidOn,
   reimbursable: row.reimbursable,
+  rowVersion: row.rowVersion,
 });
 
 export class AuthorityChargeService {
@@ -58,32 +65,54 @@ export class AuthorityChargeService {
     tx: TenantTransaction,
     caller: Caller,
     of: { readonly inspectionId: string; readonly kind: AuthorityChargeKind },
-    input: AuthorityChargeInput,
+    write: { readonly input: AuthorityChargeInput; readonly expectedRowVersion?: number },
   ): Promise<AuthorityCharge> {
     const { charges, audit, clock } = this.deps;
     const { principal, projectId } = caller;
+    const { input, expectedRowVersion } = write;
     if (!mayRecord(caller)) throw forbidden();
     await this.assertVisit(tx, projectId, of.inspectionId);
     if (input.paidOn !== undefined && input.paidOn > dubaiDateOf(clock.now())) {
       throw inTheFuture('paidOn');
     }
+    const values = {
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      receiptNo: input.receiptNo ?? null,
+      paidOn: input.paidOn ?? null,
+      reimbursable: input.reimbursable,
+      updatedBy: principal.userId,
+    };
+    const existing = (await charges.list(tx, projectId, of.inspectionId)).find(
+      (row) => row.chargeKind === of.kind,
+    );
+    if (existing !== undefined) {
+      if (expectedRowVersion === undefined) throw new PreconditionRequiredError();
+      assertRowVersionMatches(expectedRowVersion, existing.rowVersion);
+    } else if (expectedRowVersion !== undefined) {
+      // They hold a version of a fee that is not there.
+      throw new StaleVersionError(expectedRowVersion, 0);
+    }
     try {
-      await charges.put(tx, {
-        tenantId: principal.tenantId,
-        projectId,
-        ownerOrgId: principal.orgId,
-        inspectionId: of.inspectionId,
-        chargeKind: of.kind,
-        amountMinor: input.amountMinor,
-        currency: input.currency,
-        receiptNo: input.receiptNo ?? null,
-        paidOn: input.paidOn ?? null,
-        reimbursable: input.reimbursable,
-        updatedBy: principal.userId,
-      });
+      if (existing === undefined) {
+        await charges.insert(tx, {
+          ...values,
+          tenantId: principal.tenantId,
+          projectId,
+          ownerOrgId: principal.orgId,
+          inspectionId: of.inspectionId,
+          chargeKind: of.kind,
+        });
+      } else if (!(await charges.update(tx, existing, values))) {
+        throw new StaleVersionError(existing.rowVersion, existing.rowVersion + 1);
+      }
     } catch (error) {
       if (isUniqueViolation(error, 'authority_charges_receipt_uq')) {
         throw referenceInvalid('receiptNo');
+      }
+      // A colleague typed the first one between the read and the insert.
+      if (isUniqueViolation(error, 'authority_charges_once_uq')) {
+        throw new StaleVersionError(0, 1);
       }
       throw error;
     }

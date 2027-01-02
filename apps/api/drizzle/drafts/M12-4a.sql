@@ -19,6 +19,7 @@ CREATE TABLE "authority_charges" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_by" uuid NOT NULL,
+	"row_version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "authority_charges_kind_valid" CHECK ("authority_charges"."charge_kind" in ('inspection_fee', 'reinspection_fee', 'late_request_fee')),
 	CONSTRAINT "authority_charges_amount_positive" CHECK ("authority_charges"."amount_minor" > 0),
 	CONSTRAINT "authority_charges_currency" CHECK ("authority_charges"."currency" ~ '^[A-Z]{3}$')
@@ -43,3 +44,6 @@ CREATE POLICY "prv_owner_org" ON "authority_charges" AS RESTRICTIVE FOR ALL TO "
 GRANT SELECT, INSERT ON "authority_charges" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("amount_minor", "currency", "receipt_no", "paid_on", "reimbursable", "updated_by", "updated_at") ON "authority_charges" TO "pm_app";
+--> statement-breakpoint
+CREATE TRIGGER "authority_charges_bump_row_version" BEFORE UPDATE ON "authority_charges"
+  FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();

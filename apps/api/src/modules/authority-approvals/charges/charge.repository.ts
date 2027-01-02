@@ -16,24 +16,28 @@ export class AuthorityChargeRepository {
       .orderBy(asc(t.chargeKind));
   }
 
-  /** One charge per company, visit and kind: typing it again corrects it. */
-  async put(tx: TenantTransaction, row: NewCharge): Promise<void> {
+  /** One charge per company, visit and kind: a second insert breaks `authority_charges_once_uq`. */
+  async insert(tx: TenantTransaction, row: NewCharge): Promise<void> {
+    await tx.insert(authorityCharges).values(row);
+  }
+
+  /** Corrects the version that was read; false where it has moved since. */
+  async update(
+    tx: TenantTransaction,
+    read: Pick<ChargeRow, 'projectId' | 'id' | 'rowVersion'>,
+    change: Pick<
+      NewCharge,
+      'amountMinor' | 'currency' | 'receiptNo' | 'paidOn' | 'reimbursable' | 'updatedBy'
+    >,
+  ): Promise<boolean> {
     const t = authorityCharges;
-    const { amountMinor, currency, receiptNo, paidOn, reimbursable, updatedBy } = row;
-    await tx
-      .insert(t)
-      .values(row)
-      .onConflictDoUpdate({
-        target: [t.tenantId, t.ownerOrgId, t.inspectionId, t.chargeKind],
-        set: {
-          amountMinor,
-          currency,
-          receiptNo,
-          paidOn,
-          reimbursable,
-          updatedBy,
-          updatedAt: new Date(),
-        },
-      });
+    const rows = await tx
+      .update(t)
+      .set({ ...change, updatedAt: new Date() })
+      .where(
+        and(eq(t.projectId, read.projectId), eq(t.id, read.id), eq(t.rowVersion, read.rowVersion)),
+      )
+      .returning({ id: t.id });
+    return rows.length === 1;
   }
 }

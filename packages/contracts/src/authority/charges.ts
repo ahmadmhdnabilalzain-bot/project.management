@@ -31,6 +31,8 @@ export const authorityChargeSchema = z.strictObject({
   receiptNo: z.string().nullable(),
   paidOn: z.iso.date().nullable(),
   reimbursable: z.boolean(),
+  /** To send back as `If-Match` when the fee is corrected. */
+  rowVersion: z.int(),
 });
 export type AuthorityCharge = z.infer<typeof authorityChargeSchema>;
 

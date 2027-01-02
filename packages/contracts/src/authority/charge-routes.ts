@@ -39,6 +39,8 @@ export const recordAuthorityChargeRoute = defineRoute({
     400: problem('Invalid request'),
     403: problem('Not allowed'),
     404: problem('No such visit'),
+    409: problem('Changed since it was read'),
     422: problem('The receipt number is already on another charge'),
+    428: problem('A fee is on record and `If-Match` is missing'),
   },
 });
