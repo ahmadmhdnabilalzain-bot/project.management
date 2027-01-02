@@ -112,14 +112,15 @@ export const ask = async (name: string, revisionId: string, mode = 'pre_submissi
   );
 
 /** A draft of the contractor with one scanned PDF holding a planted defect. */
-export async function draft(reviewer: string): Promise<string> {
+export async function draft(reviewer: string, fileCount = 1): Promise<string> {
   const contractor = who('contractor');
   const owner = contractor.organisationId;
-  const [submittalId, revisionId, fileId] = [randomUUID(), randomUUID(), randomUUID()];
+  const [submittalId, revisionId] = [randomUUID(), randomUUID()];
+  const fileIds = Array.from({ length: fileCount }, () => randomUUID());
   const bytes = Buffer.from(`%PDF-1.7 ${defectMarker('R1-01')}`, 'latin1');
   const prefix = `t/${TENANT}/${PROJECT}`;
-  const key = `${prefix}/stored/protected-${fileId}`;
-  storage.simulateUpload(key, bytes, 'application/pdf');
+  const keyOf = (fileId: string) => `${prefix}/stored/protected-${fileId}`;
+  for (const fileId of fileIds) storage.simulateUpload(keyOf(fileId), bytes, 'application/pdf');
   await database.withScope(
     { tenantId: TENANT, projectId: PROJECT, partyOrgId: owner },
     async (tx) => {
@@ -143,34 +144,49 @@ export async function draft(reviewer: string): Promise<string> {
           );
         }
       }
-      await tx.execute(sql`
+      for (const [index, fileId] of fileIds.entries()) {
+        await tx.execute(sql`
         insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
           uploaded_by, uploaded_org_id, original_filename, declared_content_type, size_bytes,
           storage_key)
         values (${fileId}, ${TENANT}, ${PROJECT}, 'submittal_revision', ${revisionId},
           ${contractor.userId}, ${owner}, 'a.pdf', 'application/pdf', ${bytes.length},
           ${`${prefix}/pending/protected-${fileId}`})`);
-      await tx.execute(sql`update grt_attachments set status = 'quarantined',
-        sha256 = ${createHash('sha256').update(bytes).digest('hex')}, storage_key = ${key}
+        await tx.execute(sql`update grt_attachments set status = 'quarantined',
+        sha256 = ${createHash('sha256').update(bytes).digest('hex')}, storage_key = ${keyOf(fileId)}
         where id = ${fileId}`);
-      await tx.execute(sql`update grt_attachments set status = 'clean' where id = ${fileId}`);
-      await tx.execute(sql`
+        await tx.execute(sql`update grt_attachments set status = 'clean' where id = ${fileId}`);
+        await tx.execute(sql`
         insert into submittal_files (tenant_id, project_id, submittal_revision_id, attachment_id,
           role, created_by)
-        values (${TENANT}, ${PROJECT}, ${revisionId}, ${fileId}, 'primary', ${contractor.userId})`);
+        values (${TENANT}, ${PROJECT}, ${revisionId}, ${fileId}, ${index === 0 ? 'primary' : 'datasheet'}, ${contractor.userId})`);
+      }
     },
   );
   return revisionId;
 }
 
-/** Runs one queued job as the worker would. */
-export async function deliver(runId: string, attempt = 1): Promise<void> {
+export interface Delivery {
+  readonly database: Database;
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly userId: string;
+  readonly orgId: string;
+}
+
+export const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
+
+/** Runs one queued job as the worker would, in whichever world the caller built. */
+export async function deliverIn(
+  world: Delivery,
+  runId: string,
+  attempt = 1,
+  logger: Parameters<typeof hintConsumers>[0] = silent,
+): Promise<void> {
   const documents = deferredDocumentJobs();
   documents.bind(storage, 1024 * 1024);
   const workerDatabase = deferredDatabase();
-  workerDatabase.bind(database);
-  const log = () => undefined;
-  const logger = { info: log, warn: log, error: log };
+  workerDatabase.bind(world.database);
   const switches = createModuleSwitches({ name: 'test', disabledModules: () => [] });
   const [consumer] = hintConsumers(logger, switches, workerDatabase, documents, 'commercial');
   if (!consumer) throw new Error('No consumer.');
@@ -179,8 +195,8 @@ export async function deliver(runId: string, attempt = 1): Promise<void> {
       eventId: randomUUID(),
       eventType: aiHintRunRequestedV1.type,
       consumer: consumer.name,
-      tenantId: TENANT,
-      projectId: PROJECT,
+      tenantId: world.tenantId,
+      projectId: world.projectId,
       aggregateType: 'ai_hint_run',
       aggregateId: runId,
       aggregateVersion: 1,
@@ -189,16 +205,34 @@ export async function deliver(runId: string, attempt = 1): Promise<void> {
       causationId: null,
       traceparent: null,
       tracestate: null,
-      actor: { type: 'user', id: who('contractor').userId },
+      actor: { type: 'user', id: world.userId },
       rulePackVersion: null,
-      payload: { run_id: runId, org_id: who('contractor').organisationId },
+      payload: { run_id: runId, org_id: world.orgId },
     },
     keys,
   );
-  await runConsumerDelivery({ database, keys, clock: systemClock, logger }, consumer, envelope, {
-    attempt,
-  });
+  const ports = { database: world.database, keys, clock: systemClock, logger };
+  await runConsumerDelivery(ports, consumer, envelope, { attempt });
 }
+
+/** A run of the contractor in this file's world. */
+export const deliver = (
+  runId: string,
+  attempt = 1,
+  logger?: Parameters<typeof hintConsumers>[0],
+): Promise<void> =>
+  deliverIn(
+    {
+      database,
+      tenantId: TENANT,
+      projectId: PROJECT,
+      userId: who('contractor').userId,
+      orgId: who('contractor').organisationId,
+    },
+    runId,
+    attempt,
+    logger,
+  );
 
 export async function switchOn(): Promise<void> {
   const put = async (url: string, body: object) => {

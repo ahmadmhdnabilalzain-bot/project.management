@@ -14,6 +14,7 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { AssistantBudgetExhaustedError } from '../../assistant/assistant.errors.js';
 import type { AiBudgetService } from '../../assistant/budget/budget.service.js';
+import type { HintSubjectFile } from '../../document-control/submittals/hint-subject.js';
 import { type Catalogue, runnableChecks } from '../catalogue/catalogue.js';
 import {
   HintBudgetExhaustedError,
@@ -40,6 +41,15 @@ export interface HintRunDependencies extends HintGateDependencies {
   readonly outbox: Outbox;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly logger: Pick<PinoLogger, 'info'>;
+}
+
+interface NewRun {
+  readonly id: string;
+  readonly projectId: string;
+  readonly submittalRevisionId: string;
+  readonly attachmentId: string;
+  readonly mode: HintRunMode;
+  readonly checkIds: string[];
 }
 
 type RunRow = typeof aiHintRuns.$inferSelect;
@@ -117,22 +127,31 @@ export class HintRunService {
     const takenAt = new Date();
     await takeRunAllowance(this.deps.database, caller, plan.wanted.length, takenAt);
     const made: RunRow[] = [];
-    for (const file of plan.wanted) {
+    for (const [index, file] of plan.wanted.entries()) {
       const id = randomUUID();
       const turn = { tenantId: caller.tenantId, turnId: id, userId: caller.userId };
-      await this.reserve(turn, estimateOf(this.deps.model, file.sizeBytes));
+      const run = {
+        id,
+        projectId,
+        submittalRevisionId: revisionId,
+        attachmentId: file.attachmentId,
+        mode,
+        checkIds: plan.checkIds,
+      };
+      try {
+        await this.reserve(turn, estimateOf(this.deps.model, file.sizeBytes));
+      } catch (error) {
+        if (!(error instanceof HintBudgetExhaustedError)) throw error;
+        const unqueued = plan.wanted.slice(index);
+        await returnRunAllowance(this.deps.database, caller, takenAt, unqueued.length);
+        if (made.length === 0) throw error;
+        // Some files are queued already: the answer names every file and what became of it.
+        made.push(...(await this.refuse(caller, run, unqueued)));
+        break;
+      }
       try {
         made.push(
-          await this.reader.scoped(caller, projectId, (tx) =>
-            this.insert(tx, caller, {
-              id,
-              projectId,
-              submittalRevisionId: revisionId,
-              attachmentId: file.attachmentId,
-              mode,
-              checkIds: plan.checkIds,
-            }),
-          ),
+          await this.reader.scoped(caller, projectId, (tx) => this.insert(tx, caller, run)),
         );
       } catch (error) {
         await this.deps.budget.release(turn);
@@ -176,6 +195,22 @@ export class HintRunService {
     });
   }
 
+  /** The files there was no money for, each written as a run that ended before it began. */
+  private async refuse(
+    caller: HintCaller,
+    run: NewRun,
+    files: readonly HintSubjectFile[],
+  ): Promise<RunRow[]> {
+    return this.reader.scoped(caller, run.projectId, async (tx) => {
+      const rows: RunRow[] = [];
+      for (const file of files) {
+        const refused = { ...run, id: randomUUID(), attachmentId: file.attachmentId };
+        rows.push(await this.insert(tx, caller, refused, 'budget'));
+      }
+      return rows;
+    });
+  }
+
   private async reserve(
     turn: { tenantId: string; turnId: string; userId: string },
     amount: number,
@@ -191,14 +226,8 @@ export class HintRunService {
   private async insert(
     tx: TenantTransaction,
     caller: HintCaller,
-    run: {
-      id: string;
-      projectId: string;
-      submittalRevisionId: string;
-      attachmentId: string;
-      mode: HintRunMode;
-      checkIds: string[];
-    },
+    run: NewRun,
+    refused?: 'budget',
   ): Promise<RunRow> {
     const { grants, outbox, audit, logger } = this.deps;
     const actor = { userId: caller.userId };
@@ -211,6 +240,11 @@ export class HintRunService {
       catalogueHash: this.deps.catalogue.hash,
       corpusVersion: this.deps.corpus.version,
       modelId: this.deps.model.modelId,
+      ...(refused && {
+        status: 'unavailable' as const,
+        unavailableReason: refused,
+        finishedAt: new Date(),
+      }),
     });
     await grants.grant(tx, actor, {
       recordType: HINT_RUN_RECORD_TYPE,
@@ -218,22 +252,33 @@ export class HintRunService {
       orgId: caller.orgId,
       grantRole: 'originator',
     });
-    await outbox.emit(tx, aiHintRunRequestedV1, {
-      aggregateId: run.id,
-      aggregateVersion: 1,
-      projectId: run.projectId,
-      actor: { type: 'user', id: caller.userId },
-      payload: { run_id: run.id, org_id: caller.orgId },
-    });
+    // A refused run has no work for the worker.
+    if (!refused) {
+      await outbox.emit(tx, aiHintRunRequestedV1, {
+        aggregateId: run.id,
+        aggregateVersion: 1,
+        projectId: run.projectId,
+        actor: { type: 'user', id: caller.userId },
+        payload: { run_id: run.id, org_id: caller.orgId },
+      });
+    }
     await audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
-      action: 'ai_review_hints.requested',
+      action: refused ? 'ai_review_hints.unavailable' : 'ai_review_hints.requested',
       recordType: HINT_RUN_RECORD_TYPE,
       recordId: run.id,
-      after: { mode: run.mode, attachmentId: run.attachmentId, checkIds: run.checkIds },
+      after: {
+        mode: run.mode,
+        attachmentId: run.attachmentId,
+        checkIds: run.checkIds,
+        ...(refused && { reason: refused }),
+      },
     });
-    logger.info({ projectId: run.projectId, runId: run.id, mode: run.mode }, 'Hint run queued');
+    logger.info(
+      { projectId: run.projectId, runId: run.id, mode: run.mode },
+      refused ? 'Hint run refused: no budget' : 'Hint run queued',
+    );
     const [row] = await tx.select().from(aiHintRuns).where(eq(aiHintRuns.id, run.id));
     if (row === undefined) throw new Error('The run that was just written cannot be read.');
     return row;
