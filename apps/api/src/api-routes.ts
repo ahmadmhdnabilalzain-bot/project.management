@@ -9,6 +9,8 @@ import {
   listContractPartyChoicesRoute,
   listContractsRoute,
   PAYMENT_CLAIM_ROUTES,
+  VARIATION_ROUTES,
+  DEVIATION_ROUTES,
   getHandoverSettingsRoute,
   updateHandoverSettingsRoute,
   listCloseoutItemsRoute,
@@ -31,6 +33,8 @@ import {
   ALL_ROUTES,
   healthDetailsRoute,
   INSPECTION_ROUTES,
+  NCR_COST_ROUTES,
+  NCR_ROUTES,
   getSiteSettingsRoute,
   getEditableSiteSettingsRoute,
   listWeatherRoute,
@@ -87,6 +91,7 @@ import {
   updateSubmittalRoute,
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
+  confirmSubmittalDrawingRoute,
   submitSubmittalRoute,
   askForSubmittalDocumentsAgainRoute,
   listContactsRoute,
@@ -111,6 +116,11 @@ import {
   putPointAnswersRoute,
   putPointVerdictRoute,
   deletePointVerdictRoute,
+  listDrawingNotesRoute,
+  putDrawingNoteRoute,
+  putDrawingNoteLayerRoute,
+  deleteDrawingNoteRoute,
+  shareDrawingNoteRoute,
   getDrawingRevisionFileRoute,
   printDrawingRevisionRoute,
   getDrawingConversionRoute,
@@ -191,6 +201,10 @@ import {
   getProjectFormRoute,
   listProjectFormsRoute,
 } from './modules/forms/project-form.contract.js';
+import {
+  getRegulationRoute,
+  searchRegulationsRoute,
+} from './modules/regulations/regulations.contract.js';
 
 import {
   createDrawingRoute,
@@ -234,6 +248,20 @@ import {
   getTenderRoute,
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
+import {
+  listInvitationsRoute,
+  inviteRoute,
+  withdrawInvitationRoute,
+} from './modules/tendering/invitations/invitation.contract.js';
+import { issueTenderRoute } from './modules/tendering/issue/issue.contract.js';
+import {
+  listBoqRoute,
+  listCriteriaRoute,
+  listItemsRoute,
+  replaceBoqRoute,
+  replaceCriteriaRoute,
+  replaceItemsRoute,
+} from './modules/tendering/package/package.contract.js';
 import { appointRoleRoute, removeRoleRoute } from './modules/tenancy/company-role.contract.js';
 import {
   cosignEntryRoute,
@@ -242,6 +270,13 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
+import {
+  absentRoute,
+  lateRoute,
+  manpowerRoute,
+  musterRoute,
+  presenceRoute,
+} from './modules/attendance-presence/presence.contract.js';
 import { COMPANY_PEOPLE_ROUTES } from '@pm/contracts';
 import { PROJECT_SETUP_ROUTES } from '@pm/contracts';
 import {
@@ -301,6 +336,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProjectLocationsRoute,
   listRegisterLocationsRoute,
   ...INSPECTION_ROUTES,
+  ...NCR_ROUTES,
+  ...NCR_COST_ROUTES,
   appointRoleRoute,
   removeRoleRoute,
   createDrawingRoute,
@@ -358,6 +395,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   openMeetingRoute,
   recordAttendanceRoute,
   rescheduleMeetingRoute,
+  searchRegulationsRoute,
+  getRegulationRoute,
   listNotificationsRoute,
   unreadCountRoute,
   listWorkItemsRoute,
@@ -380,6 +419,11 @@ export const API_ROUTES: readonly RouteContract[] = [
   endPersonRoute,
   listTradesRoute,
   headcountRoute,
+  presenceRoute,
+  musterRoute,
+  lateRoute,
+  absentRoute,
+  manpowerRoute,
   listEventsRoute,
   recordEntryRoute,
   cosignEntryRoute,
@@ -392,6 +436,16 @@ export const API_ROUTES: readonly RouteContract[] = [
   listTendersRoute,
   getTenderRoute,
   createTenderRoute,
+  listCriteriaRoute,
+  replaceCriteriaRoute,
+  listBoqRoute,
+  replaceBoqRoute,
+  listItemsRoute,
+  replaceItemsRoute,
+  listInvitationsRoute,
+  inviteRoute,
+  withdrawInvitationRoute,
+  issueTenderRoute,
   changeTenderRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
@@ -457,6 +511,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   updateSubmittalRoute,
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
+  confirmSubmittalDrawingRoute,
   submitSubmittalRoute,
   askForSubmittalDocumentsAgainRoute,
   listContactsRoute,
@@ -481,6 +536,11 @@ export const API_ROUTES: readonly RouteContract[] = [
   putPointAnswersRoute,
   putPointVerdictRoute,
   deletePointVerdictRoute,
+  listDrawingNotesRoute,
+  putDrawingNoteRoute,
+  putDrawingNoteLayerRoute,
+  deleteDrawingNoteRoute,
+  shareDrawingNoteRoute,
   listDefinitionsRoute,
   createDefinitionRoute,
   getDefinitionRoute,
@@ -521,4 +581,6 @@ export const API_ROUTES: readonly RouteContract[] = [
   getProjectContractDatesRoute,
   getContractDatesRoute,
   appendContractDateRoute,
+  ...VARIATION_ROUTES,
+  ...DEVIATION_ROUTES,
 ];
