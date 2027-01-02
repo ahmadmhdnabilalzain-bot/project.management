@@ -84,7 +84,7 @@ export class ReportAmendmentService extends ReportCommandBase {
     if (own.some((line) => !this.mayOnEntry(principal, projectId, found, line))) {
       throw new ReportForbiddenError();
     }
-    await this.assertMayCorrectHindrances(tx, principal, found, family, changes);
+    await this.assertMayCorrectPlaced(tx, principal, found, family, changes);
     const corrected = new Set(
       changes.filter((one) => one.target === 'work_line').map((one) => one.id),
     );
@@ -108,7 +108,8 @@ export class ReportAmendmentService extends ReportCommandBase {
     }
   }
 
-  private async assertMayCorrectHindrances(
+  /** A hindrance or a note may name a place of its own, which counts for who corrects it. */
+  private async assertMayCorrectPlaced(
     tx: TenantTransaction,
     principal: Principal,
     found: ListedReport,
@@ -116,8 +117,12 @@ export class ReportAmendmentService extends ReportCommandBase {
     changes: ReturnType<typeof amendmentChanges>,
   ): Promise<void> {
     const { projectId } = found.report;
-    const named = new Set(changes.filter((one) => one.target === 'hindrance').map((one) => one.id));
-    const own = family.hindrances.filter((one) => named.has(one.id));
+    const named = new Set(
+      changes
+        .filter((one) => one.target === 'hindrance' || one.target === 'note')
+        .map((one) => one.id),
+    );
+    const own = [...family.hindrances, ...family.notes].filter((one) => named.has(one.id));
     const places = own.flatMap((one) => (one.locationId === null ? [] : [one.locationId]));
     const paths = await this.reports.locationPaths(tx, projectId, places);
     const allowed = own.every((one) =>

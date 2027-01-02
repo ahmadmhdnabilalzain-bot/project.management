@@ -42,12 +42,15 @@ export interface EvidenceFile {
   readonly addedAt: Date;
 }
 
+const held = (name: string, rows: readonly Value[]): Record<string, Value> =>
+  rows.length === 0 ? {} : { [name]: [...rows] };
+
 /**
  * The hash of a report as it was locked: the header, the weather, every section, line and published
  * count, and what is recorded of every evidence file. A verifier gets the same value from the rows.
  */
 export function reportHash(family: ReportFamily, files: ReadonlyMap<string, EvidenceFile>): string {
-  const { report, weather, sections, workLines, equipmentLines, hindrances } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances, notes } = family;
   const { evidence, manpower } = family;
   const body = {
     report: content(report),
@@ -56,12 +59,24 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
       .sort((a, b) => (a.ownerOrgId < b.ownerOrgId ? -1 : 1))
       .map((section) => content(section)),
     workLines: byId(workLines).map((line) => content(line)),
+    // A family added after the first release is hashed only when a report holds some of it, so that
+    // the hash of a report locked before then stays what it was.
     // A machine's `status` is what was seen on site, not a workflow state.
-    equipmentLines: byId(equipmentLines).map((line) => ({
-      ...(content(line) as Record<string, Value>),
-      status: line.status,
-    })),
-    hindrances: byId(hindrances).map((one) => content(one)),
+    ...held(
+      'equipmentLines',
+      byId(equipmentLines).map((line) => ({
+        ...(content(line) as Record<string, Value>),
+        status: line.status,
+      })),
+    ),
+    ...held(
+      'hindrances',
+      byId(hindrances).map((one) => content(one)),
+    ),
+    ...held(
+      'notes',
+      byId(notes).map((one) => content(one)),
+    ),
     evidence: byId(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
       file: plain(files.get(item.attachmentId)),

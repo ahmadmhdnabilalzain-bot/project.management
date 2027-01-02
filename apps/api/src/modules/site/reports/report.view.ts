@@ -1,7 +1,17 @@
 import type { Dsr, DsrSummary } from '@pm/contracts';
-import type { DsrHindrance } from '@pm/contracts';
+import type { DsrHindrance, DsrNote } from '@pm/contracts';
 import type { ListedReport, ReportFamily, ReportRow } from './report.repository.js';
-import type { HindranceRow } from './report.repository.js';
+import type { HindranceRow, NoteRow } from './report.repository.js';
+
+const toNote = (row: NoteRow): DsrNote => ({
+  id: row.id,
+  clientId: row.clientId,
+  kind: row.kind as DsrNote['kind'],
+  text: row.text,
+  lang: row.lang as DsrNote['lang'],
+  locationId: row.locationId,
+  rowVersion: row.rowVersion,
+});
 
 const toHindrance = (row: HindranceRow): DsrHindrance => ({
   id: row.id,
@@ -51,7 +61,7 @@ export const toSummaries = (rows: readonly ListedReport[]): DsrSummary[] =>
  * that company only: once sent, the numbers that count are in `manpower`, whoever reads.
  */
 export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
-  const { report, weather, sections, workLines, equipmentLines, hindrances } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances, notes } = family;
   const { evidence, manpower, amendments } = family;
   return {
     ...toSummary(report),
@@ -130,6 +140,7 @@ export function toDsr(family: ReportFamily, viewerOrgId: string): Dsr {
           rowVersion: line.rowVersion,
         })),
       hindrances: hindrances.filter((one) => one.sectionId === section.id).map(toHindrance),
+      notes: notes.filter((one) => one.sectionId === section.id).map(toNote),
       evidence: evidence
         .filter((item) => item.sectionId === section.id)
         .map((item) => ({

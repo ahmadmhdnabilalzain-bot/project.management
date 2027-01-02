@@ -4,6 +4,7 @@ import { RequestValidationError } from '../../../platform/errors/request-validat
 import type {
   EquipmentLineRow,
   HindranceRow,
+  NoteRow,
   ReportFamily,
   SectionRow,
   WorkLineRow,
@@ -132,6 +133,14 @@ function hindranceChanges(
   return changes;
 }
 
+function noteChanges(
+  family: ReportFamily,
+  row: NoteRow,
+  { noteId: _one, ...given }: NonNullable<AmendDsrRequest['notes']>[number],
+) {
+  return differing(family, 'note', row, given);
+}
+
 /** The line of this section the amendment names. */
 function lineOf<L extends { id: string; sectionId: string }>(
   lines: readonly L[],
@@ -163,6 +172,9 @@ export function amendmentChanges(
     ),
     ...(rest.hindrances ?? []).flatMap((given) =>
       hindranceChanges(family, lineOf(family.hindrances, section, given.hindranceId), given),
+    ),
+    ...(rest.notes ?? []).flatMap((given) =>
+      noteChanges(family, lineOf(family.notes, section, given.noteId), given),
     ),
   ];
   if (changes.length === 0) refuse('body', 'nothing differs from what stands');

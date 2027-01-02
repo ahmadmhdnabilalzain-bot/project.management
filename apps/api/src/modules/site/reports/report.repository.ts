@@ -25,6 +25,7 @@ import {
   dsrWorkLines,
   dsrEquipmentLines,
   dsrHindrances,
+  dsrNotes,
   locationNodes,
   participants,
   projects,
@@ -38,6 +39,7 @@ export type SectionRow = typeof dsrSections.$inferSelect;
 export type WorkLineRow = typeof dsrWorkLines.$inferSelect;
 export type EquipmentLineRow = typeof dsrEquipmentLines.$inferSelect;
 export type HindranceRow = typeof dsrHindrances.$inferSelect;
+export type NoteRow = typeof dsrNotes.$inferSelect;
 export type EvidenceRow = typeof dsrEvidence.$inferSelect;
 export type WeatherSummaryRow = typeof dsrWeatherSummaries.$inferSelect;
 export type ManpowerRow = typeof dsrManpowerLines.$inferSelect;
@@ -58,6 +60,7 @@ export interface ReportFamily extends ListedReport {
   readonly workLines: readonly WorkLineRow[];
   readonly equipmentLines: readonly EquipmentLineRow[];
   readonly hindrances: readonly HindranceRow[];
+  readonly notes: readonly NoteRow[];
   readonly evidence: readonly EvidenceRow[];
   readonly manpower: readonly ManpowerRow[];
   readonly amendments: readonly AmendmentRow[];
@@ -263,6 +266,11 @@ export class ReportRepository {
       .from(dsrHindrances)
       .where(and(sql`${dsrHindrances.sectionId} ${ofReport}`, isNull(dsrHindrances.deletedAt)))
       .orderBy(asc(dsrHindrances.startAt), asc(dsrHindrances.id));
+    const notes = await tx
+      .select()
+      .from(dsrNotes)
+      .where(and(sql`${dsrNotes.sectionId} ${ofReport}`, isNull(dsrNotes.deletedAt)))
+      .orderBy(asc(dsrNotes.createdAt), asc(dsrNotes.id));
     const evidence = await tx
       .select()
       .from(dsrEvidence)
@@ -285,6 +293,7 @@ export class ReportRepository {
       workLines,
       equipmentLines,
       hindrances,
+      notes,
       evidence,
       manpower,
       amendments,
@@ -532,6 +541,33 @@ export class ReportRepository {
       .update(dsrHindrances)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(dsrHindrances.id, hindranceId));
+  }
+
+  async insertNote(tx: TenantTransaction, values: typeof dsrNotes.$inferInsert): Promise<void> {
+    await tx.insert(dsrNotes).values(values);
+  }
+
+  async noteByClientId(
+    tx: TenantTransaction,
+    sectionId: string,
+    clientId: string,
+  ): Promise<NoteRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(dsrNotes)
+      .where(and(eq(dsrNotes.sectionId, sectionId), eq(dsrNotes.clientId, clientId)));
+    return row;
+  }
+
+  async updateNote(
+    tx: TenantTransaction,
+    noteId: string,
+    values: Partial<typeof dsrNotes.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(dsrNotes)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dsrNotes.id, noteId));
   }
 
   /** `false`: the file was named already. */

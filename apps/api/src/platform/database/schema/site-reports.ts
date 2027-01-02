@@ -28,6 +28,7 @@ import {
   MAX_DSR_TEXT_LENGTH,
   WEATHER_EVENTS,
   DSR_EQUIPMENT_STATUSES,
+  DSR_NOTE_KINDS,
   MAX_DSR_EQUIPMENT_QUANTITY,
   PLANT_CATEGORIES,
   AUTHORITY_KINDS,
@@ -514,6 +515,63 @@ export const dsrHindrances = pgTable(
       withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
     }),
     pgPolicy('dsr_hindrances_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** What a company noted that day. A safety note is a note: it raises no incident. */
+export const dsrNotes = pgTable(
+  'dsr_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same note. */
+    clientId: uuid('client_id'),
+    kind: text('kind').notNull(),
+    text: text('text').notNull(),
+    lang: text('lang').notNull(),
+    locationId: uuid('location_id'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_notes_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_notes_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_notes'),
+    uniqueIndex('dsr_notes_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    index('dsr_notes_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check('dsr_notes_kind_valid', inList(table.kind, DSR_NOTE_KINDS)),
+    check('dsr_notes_lang_valid', inList(table.lang, ['en', 'ar'])),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_notes_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_notes_own_update', {
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',

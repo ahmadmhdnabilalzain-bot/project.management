@@ -243,3 +243,22 @@ describe('a hindrance of a report of one place, and an engineer limited to its z
     });
   });
 });
+
+describe('a note of a report of one place, and an engineer limited to its zone', () => {
+  const noted = (locationId: string | null) => ({ kind: 'general', text: 'Seen.', locationId });
+
+  it('writes one there, and neither writes nor removes one in another zone', async () => {
+    const limited = await w.join('manager', 'site_engineer', [LOCATION]);
+    const report = dsr(await open(L1));
+    const path = `dsr-sections/${report.sections[0]?.id ?? ''}/notes`;
+    const there = dsr(await manager('POST', path, noted(OTHER))).sections[0]?.notes[0];
+
+    const status = async (...request: Parameters<Caller>) => (await limited(...request)).statusCode;
+
+    expect({
+      inThePlace: await status('POST', path, noted(L1)),
+      outside: await status('POST', path, noted(OTHER)),
+      removed: await status('DELETE', `${path}/${there?.id ?? ''}`, undefined, 1),
+    }).toEqual({ inThePlace: 201, outside: 403, removed: 403 });
+  });
+});
