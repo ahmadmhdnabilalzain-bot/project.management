@@ -44,12 +44,15 @@ export class AuthorityPenaltyReads {
   ): Promise<AuthorityPenaltyAmount> {
     const row = await this.penalties.amountOf(tx, caller.projectId, penaltyId);
     if (row === null) throw requirementNotFound();
+    const penalty = await this.penalties.find(tx, caller.projectId, penaltyId);
+    if (penalty === null) throw requirementNotFound();
     return {
       penaltyId,
       amountMinor: row.amountMinor,
       currency: 'AED',
       receiptNo: row.receiptNo,
       paidOn: row.paidOn,
+      rowVersion: penalty.rowVersion,
     };
   }
 
@@ -61,6 +64,11 @@ export class AuthorityPenaltyReads {
   ): Promise<AuthorityPenalty[]> {
     const parties = await this.penalties.parties(tx, caller.projectId);
     const host = mayRecordPenalty(caller, visit);
+    const seen = await this.penalties.amountsSeen(
+      tx,
+      caller.projectId,
+      rows.map((row) => row.id),
+    );
     return rows.map((row) => ({
       id: row.id,
       ref: row.ref,
@@ -82,12 +90,15 @@ export class AuthorityPenaltyReads {
       rowVersion: row.rowVersion,
       may: {
         changeStatus: host && row.status !== 'rescinded',
-        recordAmount: mayRecordAmount(
-          caller,
-          visit,
-          row,
-          amountParties(parties, visit.hostOrgId, [row.issuedToOrgId]),
-        ),
+        // An amount on record that they are not shown is not offered for typing over.
+        recordAmount:
+          (!row.amountRecorded || seen.has(row.id)) &&
+          mayRecordAmount(
+            caller,
+            visit,
+            row,
+            amountParties(parties, visit.hostOrgId, [row.issuedToOrgId]),
+          ),
       },
     }));
   }

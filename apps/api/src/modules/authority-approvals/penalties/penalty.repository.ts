@@ -1,6 +1,6 @@
 /** Storage of penalties, their amounts and the parties of the project. */
 import { authorityInspections } from '../inspections/inspections.schema.js';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { attachments, participants } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ProjectParty } from '../domain/penalty-parties.js';
@@ -85,6 +85,21 @@ export class AuthorityPenaltyRepository {
       .from(t)
       .where(and(eq(t.projectId, projectId), eq(t.penaltyId, penaltyId)));
     return row ?? null;
+  }
+
+  /** Which of these penalties have an amount the caller's company is shown. */
+  async amountsSeen(
+    tx: TenantTransaction,
+    projectId: string,
+    penaltyIds: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    if (penaltyIds.length === 0) return new Set();
+    const t = authorityPenaltyAmounts;
+    const rows = await tx
+      .select({ penaltyId: t.penaltyId })
+      .from(t)
+      .where(and(eq(t.projectId, projectId), inArray(t.penaltyId, [...penaltyIds])));
+    return new Set(rows.map((row) => row.penaltyId));
   }
 
   /** No `RETURNING`: the row is hidden from its own writer until the grant exists. */

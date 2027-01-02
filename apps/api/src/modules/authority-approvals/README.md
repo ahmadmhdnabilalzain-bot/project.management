@@ -158,14 +158,14 @@ published, participants joining or leaving).
 
 ## Fines and other penalties (L-061)
 
-| File                                 | Job                                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `penalties/penalties.schema.ts`      | `authority_penalties` (WSH, no amount) and `authority_penalty_amounts` (GRT).              |
-| `domain/penalty-parties.ts`          | Who an amount is granted to, and who reads the notice. One rule for both.                  |
-| `penalties/penalty.service.ts`       | Record from the notice, change where it stands, type or correct the amount.                |
-| `penalties/penalty.read.ts`          | The fact for every member; the amount for whoever the database shows the row.              |
-| `penalties/penalty.attachments.ts`   | The scanned notice (`authority_penalty_notice`, filed on the visit).                       |
-| `penalties/penalty.notifications.ts` | Tells the project's readers of visits and the penalised company. No name, no amount.       |
+| File                                 | Job                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `penalties/penalties.schema.ts`      | `authority_penalties` (WSH, no amount) and `authority_penalty_amounts` (GRT).        |
+| `domain/penalty-parties.ts`          | Who an amount is granted to, and who reads the notice. One rule for both.            |
+| `penalties/penalty.service.ts`       | Record from the notice, change where it stands, type or correct the amount.          |
+| `penalties/penalty.read.ts`          | The fact for every member; the amount for whoever the database shows the row.        |
+| `penalties/penalty.attachments.ts`   | The scanned notice (`authority_penalty_notice`, filed on the visit).                 |
+| `penalties/penalty.notifications.ts` | Tells the project's readers of visits and the penalised company. No name, no amount. |
 
 - The amount goes to the client (`developer`), the visit's hosting main contractor and the penalised
   company, each only with a login. A consultant, the PMC and the cost consultant never get it, and a
@@ -177,3 +177,10 @@ published, participants joining or leaving).
   above (`penalties/amount-readers.consumer.ts`, on `participant.activated`). Only the company that
   typed an amount can pass it on: while that company is not active, nothing happens until its own
   activation.
+- The same consumer hears `authority_inspection.taken_over`: a main contractor that takes the visit
+  over is then granted the amount and the notice, as host. Until the grant arrives an amount on
+  record is not theirs to type over (`may.recordAmount` is false, the write is refused).
+- The company that typed an amount is its originator, so it cannot be removed from the project
+  before that record is handed over (the platform's rule for granted records).
+- Every write of an amount moves the penalty's version. The `PUT` takes it in `If-Match`, and the
+  amount carries it as `rowVersion`.

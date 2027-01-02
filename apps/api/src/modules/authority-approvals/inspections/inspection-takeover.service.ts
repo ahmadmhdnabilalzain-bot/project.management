@@ -3,7 +3,9 @@
  * for the next visit or close its comments, so another main contractor takes the whole chain: its
  * visits, and the comments that were the old company's.
  */
+import { authorityInspectionTakenOverV1 } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { Caller } from '../register/authority.access.js';
@@ -17,6 +19,7 @@ export interface TakeOverDependencies {
   readonly visits: AuthorityVisitRepository;
   readonly runs: Pick<ActionRuns, 'start'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly outbox: Pick<Outbox, 'emit'>;
 }
 
 export interface TakeOver {
@@ -34,7 +37,7 @@ export class AuthorityTakeOverService {
   }
 
   async takeOver(tx: TenantTransaction, caller: Caller, change: TakeOver): Promise<void> {
-    const { visits, runs, audit } = this.deps;
+    const { visits, runs, audit, outbox } = this.deps;
     const { projectId, principal } = caller;
     this.assertMayAsk(caller);
     const visit = await visits.find(tx, projectId, change.visitId, { lock: true });
@@ -76,6 +79,13 @@ export class AuthorityTakeOverService {
       recordId: visit.id,
       before: { hostOrgId: from },
       after: { hostOrgId: change.orgId, visits: moved.length, comments },
+    });
+    await outbox.emit(tx, authorityInspectionTakenOverV1, {
+      aggregateId: visit.id,
+      aggregateVersion: visit.rowVersion + 1,
+      projectId,
+      actor: { type: 'user', id: principal.userId },
+      payload: { from_org_id: from, host_org_id: change.orgId },
     });
   }
 }
