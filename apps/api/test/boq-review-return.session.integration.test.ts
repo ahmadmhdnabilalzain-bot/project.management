@@ -21,7 +21,7 @@ afterAll(() => boq.stop());
 const { draftBill, detail, decide } = reviewFlow(() => ({ boq, contractId }), RATE);
 
 describe('the reason of a return', () => {
-  const back = async (returners: readonly ('consultant' | 'finance')[]) => {
+  const back = async (returners: readonly ('consultant' | 'director')[]) => {
     const made = await draftBill();
     const { who } = boq;
     await boq.ok(who.commercial, 'POST', `${made.bill}/submissions`);
@@ -34,7 +34,7 @@ describe('the reason of a return', () => {
   const returnedFor = async (person: Person, bill: string) => (await detail(person, bill)).returned;
 
   it('of the employer is read by the bill’s company and never by the consultant', async () => {
-    const { bill } = await back(['consultant', 'finance']);
+    const { bill } = await back(['consultant', 'director']);
     const { who } = boq;
     const words = { outcome: 'revise_and_resubmit', by: 'employer' };
 
@@ -97,7 +97,7 @@ describe('the price as sent', () => {
     const { who } = boq;
     await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
     await decide(who.consultant, id, 'approved');
-    await decide(who.finance, id, 'approved');
+    await decide(who.director, id, 'approved');
 
     expect((await detail(who.commercial, bill)).actions).not.toContain('edit_price');
     expect(errorsOf(await priceAt(bill, item.id, 1)).code).toBe('BOQ_REVISION_NOT_DRAFT');

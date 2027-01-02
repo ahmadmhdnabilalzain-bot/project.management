@@ -87,13 +87,17 @@ describe('a bill that is sent', () => {
     await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
 
     expect((await decide(who.commercial, id, 'approved')).statusCode).toBeGreaterThanOrEqual(403);
-    expect((await decide(who.finance, id, 'approved')).statusCode).toBeGreaterThanOrEqual(403);
+    expect((await decide(who.director, id, 'approved')).statusCode).toBeGreaterThanOrEqual(403);
     const reviewed = await decide(who.consultant, id, 'approved');
     expect(reviewed.statusCode, reviewed.body).toBe(200);
     expect((await detail(who.commercial, bill)).status).toBe('submitted');
 
     expect((await decide(who.consultant, id, 'approved')).statusCode).toBeGreaterThanOrEqual(403);
-    const approved = await decide(who.finance, id, 'approved');
+    // The finance role reads the prices and approves nothing; the representative does neither.
+    for (const person of [who.finance, who.representative]) {
+      expect((await decide(person, id, 'approved')).statusCode).toBeGreaterThanOrEqual(403);
+    }
+    const approved = await decide(who.director, id, 'approved');
     expect(approved.statusCode, approved.body).toBe(200);
     expect((await detail(who.commercial, bill)).status).toBe('approved');
   });
@@ -134,7 +138,7 @@ describe('a bill that is sent', () => {
     await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
     expect(await openStep(id)).toMatchObject({ key: 'consultantReview' });
     expect((await decide(who.consultant, id, 'approved')).statusCode).toBe(200);
-    expect((await decide(who.finance, id, 'approved')).statusCode).toBe(200);
+    expect((await decide(who.director, id, 'approved')).statusCode).toBe(200);
     expect(await detail(who.commercial, bill)).toMatchObject({ revisionNo: 2, status: 'approved' });
   });
 });
@@ -149,7 +153,7 @@ describe('a rejected bill', () => {
     expect((await read(who.consultant)).openStep?.outcomes).toHaveLength(4);
     expect((await read(who.consultant)).actions).toEqual(['comment']);
     expect((await read(who.commercial)).openStep).toBeNull();
-    expect((await read(who.finance)).openStep).toBeNull();
+    expect((await read(who.director)).openStep).toBeNull();
 
     await decide(who.consultant, id, 'rejected');
     expect(await read(who.commercial)).toMatchObject({ status: 'returned' });
@@ -179,10 +183,10 @@ describe('the comments of a review', () => {
     expect((await raise(who.rival, bill, { ...ON_QUANTITY, ...about })).statusCode).toBe(404);
     expect((await raise(who.consultant, bill, { ...ON_PRICE, ...about })).statusCode).toBe(403);
     // A comment the consultant reads holds no amount.
-    const priced = await raise(who.finance, bill, { ...ON_PRICE, ...about, onPrice: false });
+    const priced = await raise(who.director, bill, { ...ON_PRICE, ...about, onPrice: false });
     expect(priced.statusCode).toBe(422);
     expect((await raise(who.consultant, bill, { ...ON_QUANTITY, ...about })).statusCode).toBe(201);
-    expect((await raise(who.finance, bill, { ...ON_PRICE, ...about })).statusCode).toBe(201);
+    expect((await raise(who.director, bill, { ...ON_PRICE, ...about })).statusCode).toBe(201);
 
     expect(await commentsFor(who.consultant, bill)).toMatchObject([
       { onPrice: false, itemNo: 'A1', status: 'open', actions: [] },
@@ -200,7 +204,7 @@ describe('the comments of a review', () => {
     const { id, bill } = await draftBill();
     const { who } = boq;
     await boq.ok(who.commercial, 'POST', `${bill}/submissions`);
-    const raised = await raise(who.finance, bill, { ...ON_PRICE, itemId: null });
+    const raised = await raise(who.director, bill, { ...ON_PRICE, itemId: null });
     const url = `${bill}/comments/${raised.json<BoqComment>().id}`;
 
     // The project manager answers for the bill and the representative reads it; neither sees money.
@@ -259,7 +263,7 @@ describe('the comments of a review', () => {
     expect((await answer(who.commercial, 'Measured again.', 1)).statusCode).toBe(200);
     expect((await answer(who.commercial, 'Twice.', 1)).statusCode).toBe(409);
     expect((await judge(who.commercial, true, 2)).statusCode).toBe(403);
-    expect((await judge(who.finance, true, 2)).statusCode).toBe(403);
+    expect((await judge(who.director, true, 2)).statusCode).toBe(403);
     expect((await judge(who.consultant, false, 2)).statusCode).toBe(200);
     expect((await answer(who.commercial, 'Measured a third time.', 3)).statusCode).toBe(200);
 

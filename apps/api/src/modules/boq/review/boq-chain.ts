@@ -19,7 +19,7 @@ const approve = (outcome: string) => ({ outcome, permission: 'boq:approve' }) as
 
 export const DEFAULT_BOQ_CHAIN = {
   // Raise it with every change below, or no tenant that holds the chain gets the change.
-  revision: 1,
+  revision: 2,
   stages: [
     {
       step: {
@@ -43,7 +43,7 @@ export const DEFAULT_BOQ_CHAIN = {
         permission: 'boq:approve',
         constraints: { actorNot: ['instance.submitter'] },
         outcomes: [approve('approved'), approve('revise_and_resubmit')],
-        assigneeRule: { kind: 'role', role: 'developer_finance' },
+        assigneeRule: { kind: 'role', role: 'project_director' },
       },
     },
   ],

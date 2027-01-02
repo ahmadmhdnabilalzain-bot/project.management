@@ -22,12 +22,13 @@ describe('the rates of a bill of quantities', () => {
     expect(PARTY_CEILINGS.developer).not.toContain('boq:edit_price');
   });
 
-  it('are read by the commercial roles of the contractor and the finance role of the developer', () => {
+  it('are read by the commercial roles of the contractor, and the director and finance of the developer', () => {
     expect(holding('boq:view_price').sort()).toEqual(
       [
         'commercial_manager',
         'contractor_estimator',
         'developer_finance',
+        'project_director',
         'quantity_surveyor',
       ].sort(),
     );
@@ -63,7 +64,7 @@ describe('the review of a bill of quantities', () => {
       ['commercial_manager', 'contractor_estimator', 'quantity_surveyor'].sort(),
     );
     expect(holding('boq:review')).toEqual(['consultant_quantity_surveyor']);
-    expect(holding('boq:approve')).toEqual(['developer_finance']);
+    expect(holding('boq:approve')).toEqual(['project_director']);
   });
 
   it('is approved by nobody who may not read its prices', () => {

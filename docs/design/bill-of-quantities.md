@@ -50,7 +50,9 @@ carry a price, because no price is in reach of it.
   the consultants get no grant, no step and no notice of it (L-055, L-061).
 - **Permissions.** `boq:view`, `boq:create` and `boq:edit` exist. Slice 1 adds `boq:view_price`
   and `boq:edit_price`. Both are held by the contractor's commercial roles (quantity surveyor,
-  estimator, commercial manager); the developer's finance role holds `boq:view_price`. The
+  estimator, commercial manager); the developer's project director and finance role hold
+  `boq:view_price`. The project director alone holds `boq:approve`: a priced bill is approved for
+  the employer by somebody who reads its amounts, and the finance role reads only. The
   developer's representative holds neither (RULINGS, "Contracts"). The consultant class ceiling
   holds neither, the party types `pmc` and `cost_consultant` are narrowed to hold neither, and a
   policy test says so. A role with `boq:view_price` is a money role. Rates of a build-up need

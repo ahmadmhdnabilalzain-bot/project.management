@@ -204,6 +204,16 @@ describe('a revision that was sent', () => {
           values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${BILL}, ${draft?.['id']}, 1, 'B.1',
                   'Not yet sent', 'm3', 1, 'measured', ${randomUUID()})`,
     );
+    await as(
+      who.owner,
+      sql`insert into boq_section
+             (id, tenant_id, project_id, bill_id, revision_id, sort_no, code, title)
+          values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${BILL}, ${draft?.['id']}, 9, 'Z',
+                  'Not yet sent')`,
+    );
+    const sections = sql`select code from boq_section where code = 'Z'`;
+    expect(await as(who.consultant, sections)).toEqual([]);
+    expect(await as(who.owner, sections)).toHaveLength(1);
     const items = sql`select item_no from boq_item order by item_no`;
     expect(await as(who.consultant, items)).toEqual([{ item_no: 'A.1' }]);
     expect(await as(who.owner, items)).toHaveLength(2);
