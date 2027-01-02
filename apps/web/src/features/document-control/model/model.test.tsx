@@ -30,9 +30,13 @@ const part = (storey: string, level: number, triangles = 12) => ({
   min: [0, 0, 0] as [number, number, number],
   max: [1, 1, 1] as [number, number, number],
 });
-const ready = (parts = [part('Ground', 0), part('Roof', 3)]): FakeDrawings['model'] => ({
+const ready = (
+  parts = [part('Ground', 0), part('Roof', 3)],
+  mayPrepareAgain = false,
+): FakeDrawings['model'] => ({
   status: 'ready',
   failureCode: null,
+  mayPrepareAgain,
   manifest: { version: 1, offset: [0, 0, 0], elements: 2, triangles: 24, parts },
 });
 const fetched = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1, 2]))));
@@ -154,14 +158,59 @@ describe('the page of a model', () => {
   });
 
   it.each([
-    [{ status: 'preparing', failureCode: null, manifest: null }, /being prepared/],
-    [{ status: 'failed', failureCode: 'TOO_LARGE', manifest: null }, /could not be prepared/],
+    [
+      { status: 'preparing', failureCode: null, manifest: null, mayPrepareAgain: false },
+      /being prepared/,
+    ],
+    [
+      { status: 'failed', failureCode: 'TOO_LARGE', manifest: null, mayPrepareAgain: false },
+      /could not be prepared/,
+    ],
     [null, /has no 3D model/],
   ] as const)('says what state the model is in', async (model, text) => {
     await open(model);
 
     expect(await screen.findByText(text, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(createModelView).not.toHaveBeenCalled();
+  });
+
+  it('lets the company whose file it is ask for a failed model again', async () => {
+    const drawings = await open({
+      status: 'failed',
+      failureCode: 'TIME_LIMIT',
+      manifest: null,
+      mayPrepareAgain: true,
+    });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Prepare again' }, { timeout: 5000 }),
+    );
+
+    expect(await screen.findByText(/being prepared/)).toBeInTheDocument();
+    expect(drawings.call.mock.calls.map(([route]) => route.operationId)).toContain(
+      'prepareDrawingModelAgain',
+    );
+  });
+
+  it('offers it beside a part that does not load, and to nobody else', async () => {
+    fetched.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await open(ready(undefined, true));
+
+    expect(
+      await screen.findByRole('button', { name: 'Prepare again' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no such thing to a company that only reads the model', async () => {
+    await open({
+      status: 'failed',
+      failureCode: 'TOO_LARGE',
+      manifest: null,
+      mayPrepareAgain: false,
+    });
+
+    await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: 'Prepare again' })).not.toBeInTheDocument();
   });
 
   it('is nothing to somebody the server refuses', async () => {

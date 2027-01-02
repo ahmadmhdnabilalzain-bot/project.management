@@ -8,12 +8,16 @@ import {
   type ModelConversionDependencies,
 } from '../../src/platform/documents/jobs/model-conversion.consumer.js';
 import {
+  askForModelAgain,
+  MAX_MODEL_REQUESTS,
   readModelJob,
   requestModelConversion,
 } from '../../src/platform/documents/jobs/request-model-conversion.js';
 import { ModelError, type ModelFailure } from '../../src/platform/documents/model/ifc-converter.js';
 import { SystemAttachmentRuntime } from '../../src/modules/attachments/attachment.runtime.js';
 import { sweepProtectedOrphans } from '../../src/modules/attachments/attachment.orphan-sweep.js';
+import { SweeperOrphanLookup } from '../../src/modules/attachments/sweeper/orphan-lookup.store.js';
+import type { Database } from '../../src/platform/database/database.js';
 import { systemClock } from '../../src/platform/events/clock.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
 import { signEnvelope } from '../../src/platform/events/envelope.js';
@@ -53,9 +57,11 @@ const storage = new InMemoryObjectStorage();
 const log = () => undefined;
 let convertModel: ModelConversionDependencies['convertModel'];
 let fixture: GrantsFixture;
+let sweeper: Database;
 
 beforeAll(async () => {
   fixture = await startGrantsFixture({ poolMax: 2 });
+  sweeper = fixture.postgres.createSweeperDatabase(1);
   await fixture.postgres.adminPool.query(
     `insert into users (id, tenant_id, display_name) values ($1, $2, 'Uploader')`,
     [IDS.user, IDS.tenantA],
@@ -98,7 +104,7 @@ async function requested(stored: Uint8Array = SOURCE, contentType = 'application
 }
 
 /** Delivers the job's event as the relay would, signed. */
-async function deliver(job: { jobId: string; attachmentId: string }) {
+async function deliver(job: { jobId: string; attachmentId: string }, aggregateVersion = 1) {
   const consumer = modelConversionConsumer({
     convertModel: (bytes, signal) => convertModel(bytes, signal),
     storage,
@@ -113,7 +119,7 @@ async function deliver(job: { jobId: string; attachmentId: string }) {
       projectId: IDS.projectA1,
       aggregateType: 'model_job',
       aggregateId: job.jobId,
-      aggregateVersion: 1,
+      aggregateVersion,
       occurredAt: new Date().toISOString(),
       correlationId: 'req-model',
       causationId: null,
@@ -159,36 +165,12 @@ describe('the conversion of an uploaded model', () => {
 
     const found = await state(job.attachmentId);
     expect(found).toMatchObject({ status: 'succeeded', manifest: MANIFEST });
-    const own = `t/${IDS.tenantA}/${IDS.projectA1}/stored/model-${job.jobId}-`;
+    const own = `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-model-${job.jobId}-`;
     expect(found?.partKeys).toEqual([expect.stringContaining(own), expect.stringContaining(own)]);
     for (const [index, key] of (found?.partKeys ?? []).entries()) {
       await expect(storage.readBytes(key, 100)).resolves.toEqual(PARTS[index]);
       await expect(storage.head(key)).resolves.toMatchObject({ contentType: GLB_CONTENT_TYPE });
     }
-  });
-
-  it('keeps the parts when the sweep of unused protected files passes', async () => {
-    const job = await requested();
-    await deliver(job);
-    const partKeys = (await state(job.attachmentId))?.partKeys ?? [];
-    const tomorrow = () => new Date(Date.now() + 48 * 3_600_000);
-
-    await sweepProtectedOrphans(
-      {
-        storage,
-        runtime: Object.assign(new SystemAttachmentRuntime(), { now: tomorrow }),
-        logger: { info: log, warn: log },
-        tenants: {
-          tenantExists: () => Promise.resolve(true),
-          holdsAnyTenant: () => Promise.resolve(true),
-        },
-        // No file row names a part: the sweep must not even ask.
-        protectedFiles: { statusOfKey: () => Promise.resolve(undefined) },
-      },
-      { dryRun: false },
-    );
-
-    for (const key of partKeys) await expect(storage.head(key)).resolves.toBeDefined();
   });
 
   it.each<ModelFailure>(['SOURCE_UNREADABLE', 'NOTHING_TO_DRAW', 'TOO_LARGE', 'TIME_LIMIT'])(
@@ -225,6 +207,114 @@ describe('the conversion of an uploaded model', () => {
   });
 });
 
+const prefix = (project: string = IDS.projectA1) => `t/${IDS.tenantA}/${project}/stored/`;
+
+/** The attachment sweeper's own pass, two days on, under its own database login. */
+async function sweep() {
+  const lookup = new SweeperOrphanLookup(sweeper);
+  const later = Object.assign(new SystemAttachmentRuntime(), {
+    now: () => new Date(Date.now() + 48 * 3_600_000),
+  });
+  await sweepProtectedOrphans(
+    {
+      storage,
+      runtime: later,
+      logger: { info: log, warn: log },
+      tenants: lookup,
+      protectedFiles: lookup,
+    },
+    { dryRun: false },
+  );
+}
+
+const exists = (key: string) =>
+  storage.head(key).then(
+    (found) => found !== undefined,
+    () => false,
+  );
+const converted = async () => {
+  const job = await requested();
+  await deliver(job);
+  return { job, partKeys: (await state(job.attachmentId))?.partKeys ?? [] };
+};
+
+describe('the orphan sweep and the parts of models', () => {
+  it('keeps every part a job names, and removes what no job names', async () => {
+    const { job, partKeys } = await converted();
+    // What an attempt that never recorded its parts leaves, here and seen from another project.
+    const stray = `${prefix()}protected-model-${job.jobId}-${newId()}-0`;
+    const elsewhere = partKeys[0]?.replace(prefix(), prefix(IDS.projectA2)) ?? '';
+    for (const key of [stray, elsewhere]) storage.simulateUpload(key, SOURCE, GLB_CONTENT_TYPE);
+
+    await sweep();
+
+    expect(await Promise.all(partKeys.map(exists))).toEqual([true, true]);
+    expect(await Promise.all([stray, elsewhere].map(exists))).toEqual([false, false]);
+  });
+});
+
+const askAgain = (attachmentId: string, party: string = IDS.contractor) =>
+  fixture.asParty(party, (tx) =>
+    askForModelAgain(tx, new Outbox(), {
+      projectId: IDS.projectA1,
+      attachmentId,
+      orgId: party,
+    }),
+  );
+
+describe('asking for a model again', () => {
+  it('converts a failed file again', async () => {
+    const job = await requested();
+    convertModel = () => Promise.reject(new ModelError('TIME_LIMIT'));
+    await expect(deliver(job)).rejects.toThrow();
+
+    expect(await askAgain(job.attachmentId)).toBe(true);
+
+    expect(await state(job.attachmentId)).toMatchObject({
+      status: 'queued',
+      failureCode: null,
+      requests: 2,
+    });
+    convertModel = () => Promise.resolve({ manifest: MANIFEST, parts: PARTS });
+    await deliver(job, 2);
+    expect(await state(job.attachmentId)).toMatchObject({ status: 'succeeded' });
+  });
+
+  it('makes the parts of a ready model anew, and the old ones become unused', async () => {
+    const { job, partKeys } = await converted();
+
+    expect(await askAgain(job.attachmentId)).toBe(true);
+    await deliver(job, 2);
+    const made = (await state(job.attachmentId))?.partKeys ?? [];
+    await sweep();
+
+    expect(await Promise.all(made.map(exists))).toEqual([true, true]);
+    expect(await Promise.all(partKeys.map(exists))).toEqual([false, false]);
+  });
+
+  it('does nothing while the model is being prepared, and stops after five requests', async () => {
+    const job = await requested();
+    expect(await askAgain(job.attachmentId)).toBe(false);
+
+    const fail = sql`status = 'failed', failure_code = 'TIME_LIMIT'`;
+    for (let asked = 2; asked <= MAX_MODEL_REQUESTS; asked += 1) {
+      await update(job.jobId, fail);
+      expect(await askAgain(job.attachmentId)).toBe(true);
+    }
+    await update(job.jobId, fail);
+
+    expect(await askAgain(job.attachmentId)).toBe(false);
+    expect(await state(job.attachmentId)).toMatchObject({ status: 'failed' });
+  });
+
+  it('is nothing another company can do', async () => {
+    const { job } = await converted();
+
+    expect(await askAgain(job.attachmentId, IDS.consultant)).toBe(false);
+    expect(await state(job.attachmentId)).toMatchObject({ status: 'succeeded', requests: 1 });
+  });
+});
+
 describe('the guard of a model job', () => {
   it('takes no job for a file that is not a model', async () => {
     expect(await sqlStateOf(requested(SOURCE, 'application/pdf'))).toBe('MJ001');
@@ -232,7 +322,7 @@ describe('the guard of a model job', () => {
 
   it('records only objects made for the job, one for each part', async () => {
     const job = await requested();
-    const own = `t/${IDS.tenantA}/${IDS.projectA1}/stored/model-${job.jobId}-a-`;
+    const own = `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-model-${job.jobId}-a-`;
 
     // Another file of the project, a climb out of the prefix, and too few keys.
     expect(await sqlStateOf(recorded(job.jobId, [`${own}0`, job.key]))).toBe('MJ003');
@@ -248,6 +338,9 @@ describe('the guard of a model job', () => {
     const other = sql`source_sha256 = ${'ab'.repeat(32)}`;
     expect(await sqlStateOf(update(job.jobId, other))).toBe('MJ002');
     expect(await sqlStateOf(update(job.jobId, sql`manifest = '{}'::jsonb`))).toBe('MJ002');
+    // Parts are let go only by putting the job back in the queue.
+    const dropped = sql`manifest = null, part_keys = null`;
+    expect(await sqlStateOf(update(job.jobId, dropped))).toBe('MJ002');
   });
 
   it('lets no job succeed without its parts', async () => {

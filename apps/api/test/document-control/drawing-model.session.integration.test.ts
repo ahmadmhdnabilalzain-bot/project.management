@@ -193,14 +193,45 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+const prepareAgain = (who: SignedIn, at: string) => post(who, `${at}/model/prepare-again`, {});
+
 describe('a drawing uploaded as an IFC model', () => {
+  it('is prepared again at the asking of the company whose file it is, and no other', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const file = await uploaded(author);
+    await convert(author, file);
+    await share(author, file.at, reviewer);
+    expect((await model(reviewer, file.at)).json()).toMatchObject({
+      model: { status: 'ready', mayPrepareAgain: false },
+    });
+    expect((await model(author, file.at)).json()).toMatchObject({
+      model: { mayPrepareAgain: true },
+    });
+
+    // The permission is for the company's own drawings: another company is told nothing.
+    expect((await prepareAgain(reviewer, file.at)).statusCode).toBe(404);
+    const asked = await prepareAgain(author, file.at);
+
+    expect(asked.statusCode, asked.body).toBe(200);
+    expect(asked.json()).toMatchObject({ model: { status: 'preparing' } });
+    expect((await partLink(author, file.at, 0)).statusCode).toBe(404);
+  });
+
+  it('has nothing to prepare again for a file that is not a model', async () => {
+    const author = await signedIn();
+    const file = await uploaded(author, 'application/pdf');
+
+    expect((await prepareAgain(author, file.at)).statusCode).toBe(404);
+  });
+
   it('is being prepared, then ready with its storeys and a link for each part', async () => {
     const author = await signedIn();
     const file = await uploaded(author);
 
     const before = await model(author, file.at);
     expect(before.json()).toEqual({
-      model: { status: 'preparing', failureCode: null, manifest: null },
+      model: { status: 'preparing', failureCode: null, manifest: null, mayPrepareAgain: false },
     });
     await convert(author, file);
 

@@ -91,10 +91,12 @@ export function readElements(api, model, { maxElements, maxTriangles }) {
       const shape = placedShape(api, model, mesh.geometries.get(i), offset);
       if (shape.indices.length === 0) continue;
       triangles += shape.indices.length / 3;
+      // Before the next copy is built: one element can list a shape any number of times.
+      if (triangles > maxTriangles) throw new TooLarge();
       shapes.push(shape);
     }
     if (shapes.length === 0) return;
-    if (elements.length === maxElements || triangles > maxTriangles) throw new TooLarge();
+    if (elements.length === maxElements) throw new TooLarge();
     const line = api.GetLine(model, mesh.expressID);
     elements.push({
       about: [

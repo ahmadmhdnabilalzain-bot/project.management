@@ -411,6 +411,7 @@ const PARTY_BINDING_FILES = [
   'platform/documents/jobs/canonical-copy.consumer.ts',
   // Acts as the company of its signed event, to make the PDF of a drawing that company added.
   'platform/documents/jobs/dxf-conversion.consumer.ts',
+  'platform/documents/jobs/model-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.
   'platform/documents/jobs/document-render.consumer.ts',
   // Acts as the company the job was made for, and can only put that job back in the queue, a few

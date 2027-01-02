@@ -1,5 +1,5 @@
 import type { ModelManifest } from '@pm/contracts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui';
 import { useFormatters } from '../../../i18n/use-formatters';
@@ -18,9 +18,12 @@ const storeyKey = (storey: Storey) => JSON.stringify([storey.name, storey.level]
 export function ModelViewer({
   of,
   manifest,
+  onPartFailed,
 }: {
   readonly of: RevisionOfDrawing;
   readonly manifest: ModelManifest;
+  /** Offered beside "try again": a part that stays missing may have to be made anew. */
+  readonly onPartFailed?: ReactNode;
 }) {
   const { t } = useTranslation('document-control');
   const format = useFormatters();
@@ -86,6 +89,7 @@ export function ModelViewer({
             <Button variant="secondary" size="sm" onClick={retry}>
               {t('model.tryAgain')}
             </Button>
+            {onPartFailed}
           </div>
         )}
         {total < manifest.parts.length && <p className="mt-2">{t('model.leftOut')}</p>}

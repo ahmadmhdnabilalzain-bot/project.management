@@ -55,6 +55,8 @@ export const drawingModelSchema = z.object({
       failureCode: z.string().nullable(),
       /** Present once the status is `ready`. */
       manifest: modelManifestSchema.nullable(),
+      /** Whether the caller's company may ask for the parts to be made again, now. */
+      mayPrepareAgain: z.boolean(),
     })
     .nullable(),
 });
@@ -85,4 +87,24 @@ export const getDrawingModelPartRoute = defineRoute({
   summary: 'A short-lived link to one part of a model, by its place in the manifest',
   tags,
   responses: { 200: { description: 'The link.', schema: modelPartLinkSchema }, 404: hidden },
+});
+
+export const prepareDrawingModelAgainRoute = defineRoute({
+  operationId: 'prepareDrawingModelAgain',
+  method: 'post',
+  path: `${BASE}/prepare-again`,
+  summary: 'The company that uploaded the model asks for its parts to be made again',
+  tags,
+  responses: {
+    200: {
+      description: 'The model, being prepared. Unchanged if it already was, or was asked too often.',
+      schema: drawingModelSchema,
+    },
+    403: {
+      description: 'Only the company that uploaded the model asks for this (`FORBIDDEN`).',
+      schema: problemDetailsSchema,
+      contentType: PROBLEM_CONTENT_TYPE,
+    },
+    404: hidden,
+  },
 });

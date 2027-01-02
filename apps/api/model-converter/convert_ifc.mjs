@@ -52,5 +52,7 @@ async function main() {
 
 process.exitCode = await main().catch((error) => {
   if (error instanceof TooLarge || error instanceof RangeError) return TOO_LARGE;
+  // What web-ifc's own code throws when the memory cap refuses it more.
+  if (error instanceof WebAssembly.Exception) return TOO_LARGE;
   return 1;
 });

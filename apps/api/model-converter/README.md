@@ -16,8 +16,31 @@ Any other end is a defect of ours (`FAILED`), a limit (signal) or a stop from ou
 To run one by hand, with a file that holds no client data:
 
 ```sh
-node model-converter/convert_ifc.mjs in.ifc out-folder 300000 5000000 250000
+node model-converter/convert_ifc.mjs in.ifc out-folder 120000 1500000 250000
 ```
 
 `pnpm --filter @pm/api exec vitest run src/platform/documents/model` runs it confined, as the
 worker does.
+
+## Limits and memory
+
+The limits are the defaults in `ifc-converter.ts`. The worker's default memory limit is 1,280 MiB,
+and a converter that outgrew it would take the whole worker with it. So the kernel refuses the
+converter more than 1,280 MiB of written memory (`prlimit --data`); what it was refused ends as
+`TOO_LARGE`. The address space (`--as`, 4 GiB) only bounds what is reserved, not what is used.
+
+Measured on one cloud machine with generated box columns (peak memory of the converter):
+
+| File | Result | Peak |
+| --- | --- | --- |
+| 10 columns | converted | 152 MB |
+| 50,000 columns | converted | 506 MB |
+| 100,000 columns, 53 MB of IFC, 75 MB of parts | converted | 654 MB |
+| 150,000 columns | `TOO_LARGE` | 700 MB |
+| A 1.6 MB file that lists one shape 400,000 times | `TOO_LARGE` | 549 MB |
+| An 8 MB file that lists one shape 2,000,000 times | `TOO_LARGE` | 579 MB |
+
+Without the limits the last file reached 2,995 MB. The worker itself held 255 MiB at rest, and an
+upload it reads is at most 100 MiB by default: together with the converter, about 1,055 MiB. That
+leaves no room for a second large job at the same moment; set 2 GiB where models and DXF drawings
+are both converted. Real models are not measured.

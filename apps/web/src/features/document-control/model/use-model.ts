@@ -1,9 +1,10 @@
 import {
   getDrawingModelPartRoute,
   getDrawingModelRoute,
+  prepareDrawingModelAgainRoute,
   type DrawingModelState,
 } from '@pm/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../../api/answers';
 import { useApiClient } from '../../../api/api-client-context';
@@ -17,6 +18,15 @@ export interface RevisionOfDrawing {
   readonly revisionId: string;
 }
 
+const modelKey = (scope: ProjectScope, { projectId, drawingId, revisionId }: RevisionOfDrawing) =>
+  [
+    ...projectQueryKeys.detail(scope, projectId),
+    'drawings',
+    drawingId,
+    'model',
+    revisionId,
+  ] as const;
+
 /** Whether a revision's file is a 3D model, and how far its preparation is. */
 export function useModel(
   scope: ProjectScope,
@@ -24,13 +34,7 @@ export function useModel(
 ) {
   const client = useApiClient();
   const query = useQuery({
-    queryKey: [
-      ...projectQueryKeys.detail(scope, projectId),
-      'drawings',
-      drawingId,
-      'model',
-      revisionId,
-    ],
+    queryKey: modelKey(scope, { projectId, drawingId, revisionId }),
     enabled: revisionId !== '',
     queryFn: async ({ signal }): Promise<DrawingModelState> => {
       const params = { projectId, drawingId, revisionId };
@@ -43,6 +47,25 @@ export function useModel(
   });
   const state = unlessRefused(query.data, query.error);
   return { ...query, model: state === undefined ? undefined : state.model };
+}
+
+/** Asks for the parts to be made again; the page then shows the model as being prepared. */
+export function usePrepareAgain(scope: ProjectScope, of: RevisionOfDrawing) {
+  const client = useApiClient();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<DrawingModelState> => {
+      const params = { ...of };
+      const { data, status } = await client.call(prepareDrawingModelAgainRoute, { params });
+      if (!('model' in data)) {
+        throw unexpectedAnswer(prepareDrawingModelAgainRoute.operationId, status);
+      }
+      return data;
+    },
+    onSuccess: (state) => {
+      cache.setQueryData(modelKey(scope, of), state);
+    },
+  });
 }
 
 /** Fetches one part over a link that lives a minute, so each part asks for its own. */

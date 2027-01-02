@@ -2,7 +2,7 @@
  * A small synthetic IFC4 building for tests: storeys with box columns, in millimetres. It holds a
  * property set with a rate and a person's name, which must never reach the converted model.
  */
-export const SECRET_RATE = 'RATE-AED-987654';
+export const PRICED_MARKER = 'RATE-AED-987654';
 export const PERSON_NAME = 'Confidential Person';
 
 export interface SampleStorey {
@@ -14,6 +14,8 @@ export interface SampleModel {
   readonly storeys?: readonly SampleStorey[];
   /** Columns outside any storey. */
   readonly loose?: number;
+  /** How often each column lists its one solid: a small file with a very large model. */
+  readonly copies?: number;
 }
 
 const STOREY_HEIGHT = 3000;
@@ -24,6 +26,7 @@ export function sampleIfc({
     { name: 'Roof', columns: 1 },
   ],
   loose = 0,
+  copies = 1,
 }: SampleModel = {}): Uint8Array {
   const lines: string[] = [];
   const add = (entity: string): string => {
@@ -46,7 +49,7 @@ export function sampleIfc({
   const building = add(`IFCBUILDING(${guid()},$,'Block',$,$,${place},$,$,.ELEMENT.,$,$,$)`);
   add(`IFCRELAGGREGATES(${guid()},$,$,$,${project},(${building}))`);
   const up = add('IFCDIRECTION((0.,0.,1.))');
-  const rate = add(`IFCPROPERTYSINGLEVALUE('Rate',$,IFCLABEL('${SECRET_RATE}'),$)`);
+  const rate = add(`IFCPROPERTYSINGLEVALUE('Rate',$,IFCLABEL('${PRICED_MARKER}'),$)`);
   const pset = add(`IFCPROPERTYSET(${guid()},$,'Pset_Commercial',$,(${rate}))`);
 
   let placed = 0;
@@ -56,7 +59,7 @@ export function sampleIfc({
     const local = add(`IFCLOCALPLACEMENT(${place},${frame})`);
     const profile = add(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${flat},400.,400.)`);
     const solid = add(`IFCEXTRUDEDAREASOLID(${profile},${axes},${up},3000.)`);
-    const shape = add(`IFCSHAPEREPRESENTATION(${context},'Body','SweptSolid',(${solid}))`);
+    const shape = add(`IFCSHAPEREPRESENTATION(${context},'Body','SweptSolid',(${Array<string>(copies).fill(solid).join(',')}))`);
     const definition = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${shape}))`);
     const made = add(
       `IFCCOLUMN(${guid()},$,'${name}',$,$,${local},${definition},'T-${String(placed)}',$)`,

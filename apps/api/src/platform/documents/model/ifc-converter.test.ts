@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERSON_NAME, SECRET_RATE, sampleIfc } from '../../../../test/support/sample-ifc.js';
+import { PERSON_NAME, PRICED_MARKER, sampleIfc } from '../../../../test/support/sample-ifc.js';
 import { createIfcConverter, type ModelFailure } from './ifc-converter.js';
 
 // The real converter, confined as the worker runs it.
@@ -75,12 +75,12 @@ describe('the converter of an IFC model', () => {
 
   it('carries no property set, person or header into the parts or the manifest', async () => {
     const source = sampleIfc();
-    expect(text(source)).toContain(SECRET_RATE);
+    expect(text(source)).toContain(PRICED_MARKER);
 
     const { manifest, parts } = await convert(source);
 
     const made = [JSON.stringify(manifest), ...parts.map(text)].join('\n');
-    expect(made).not.toContain(SECRET_RATE);
+    expect(made).not.toContain(PRICED_MARKER);
     expect(made).not.toContain('Pset_Commercial');
     expect(made).not.toContain(PERSON_NAME);
   });
@@ -106,6 +106,21 @@ describe('the converter of an IFC model', () => {
     await refused(sampleIfc(), 'TOO_LARGE', createIfcConverter({ maxElements: 2 }));
     await refused(sampleIfc(), 'TOO_LARGE', createIfcConverter({ maxTriangles: 30 }));
   });
+
+  it('refuses a small file that lists one shape a great many times', async () => {
+    const hostile = sampleIfc({ storeys: [{ name: 'Ground', columns: 1 }], copies: 400_000 });
+    expect(hostile.length).toBeLessThan(2 * 1024 * 1024);
+
+    await refused(hostile, 'TOO_LARGE');
+  }, 60_000);
+
+  it('refuses a model that needs more memory than the converter may write', async () => {
+    const source = sampleIfc({ storeys: [{ name: 'Ground', columns: 50_000 }] });
+
+    await expect(convert(source)).resolves.toMatchObject({ manifest: { elements: 50_000 } });
+    const small = createIfcConverter({ maxDataBytes: 900 * 1024 * 1024 });
+    await refused(source, 'TOO_LARGE', small);
+  }, 120_000);
 
   it('refuses output that is larger in all than the worker may hold', async () => {
     const { parts } = await convert(sampleIfc());

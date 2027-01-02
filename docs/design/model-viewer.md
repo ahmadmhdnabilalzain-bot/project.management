@@ -49,6 +49,8 @@ Nothing new is decided here. A model follows the drawing register
 - Every read of a manifest or a part passes the same revision check as the drawing page. A
   hidden or foreign id is `404`.
 - A part is read through a signed link that lives at most 60 seconds (ADR-0007).
+- The original IFC is linked only for the company that uploaded it: its property sets can hold
+  rates and people's names. Others see the converted parts, which hold neither.
 - A suspended company reads what it was given before; a removed company reads nothing.
 
 ### What the converted model leaves out
@@ -103,8 +105,10 @@ never appear as files of the drawing.
 | --- | --- | --- |
 | IFC file | The upload limit of the installation, 100 MB by default | 108 MB read in 188 s with 551 MB of memory |
 | Time | 10 minutes | 53 MB in 58 s, 17 MB in 8 s |
-| Elements | 300 000 | 240 000 read |
-| Triangles | 5 000 000 | 2 880 000 read |
+| Elements | 120 000 | 100 000 converted with 654 MB of memory |
+| Triangles | 1 500 000 | 1 200 000 converted |
+| Memory the converter may write | 1 280 MiB, enforced by the kernel | 150 000 elements are refused at 700 MB |
+| All parts together | 128 MiB | 100 000 elements make 75 MB |
 
 The measurements are on one cloud machine, with generated box columns, reading all geometry and
 writing nothing. Real models have curved and cut shapes and will be slower. The time grows
@@ -117,7 +121,8 @@ One conversion runs at a time.
 
 1. The page loads the manifest and shows the list of storeys at once.
 2. Parts load one at a time, lowest storey first, and appear as they arrive.
-3. Above 2 000 000 triangles the viewer loads no more by itself: the person chooses storeys.
+3. Above 2 000 000 triangles the viewer loads no more by itself: the person chooses storeys. The
+   limit of section 5 keeps a model below this; it matters once that limit is raised.
 4. Hiding a storey frees its memory.
 5. The picture is drawn only when something changes, to save the battery.
 
@@ -170,7 +175,8 @@ web build. Nothing is fetched from another host.
 
 - The job row has status, attempts and failure code. The drawing page shows "preparing",
   "ready" or "could not be prepared" with the reason in words.
-- The manifest counts elements read, elements skipped by IFC class and the seconds taken.
+- The manifest counts the elements and triangles converted, in all and for each part. Skipped
+  classes and the seconds taken are not recorded yet.
 - The log has ids, codes, sizes and times, and no file name or element name.
 
 ## 11. Slices

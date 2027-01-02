@@ -5,6 +5,7 @@ import {
   getDrawingConversionRoute,
   confirmDrawingConversionRoute,
   getDrawingModelPartRoute,
+  prepareDrawingModelAgainRoute,
   getDrawingModelRoute,
   type DrawingModelState,
   type DrawingConversionState,
@@ -137,6 +138,15 @@ export function fakeDrawings(server: FakeDrawings = {}) {
         return ok({ conversion: server.conversion ?? null });
       case getDrawingModelRoute.operationId:
         return ok({ model: server.model ?? null });
+      case prepareDrawingModelAgainRoute.operationId:
+        // As the server: the parts are let go and the model is prepared anew.
+        server.model = {
+          status: 'preparing',
+          failureCode: null,
+          manifest: null,
+          mayPrepareAgain: false,
+        };
+        return ok({ model: server.model });
       case getDrawingModelPartRoute.operationId:
         return ok({
           url: 'https://files.example/part.glb',

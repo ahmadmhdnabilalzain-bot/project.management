@@ -46,6 +46,11 @@ export interface IfcConverterOptions {
   readonly timeoutMs?: number;
   /** Address space: WebAssembly and V8 reserve far more than they use. */
   readonly maxAddressBytes?: number;
+  /**
+   * Writable private memory, enforced by the kernel. It is what keeps the converter, and with it the
+   * worker, inside the worker's memory limit; the measured figures are in the converter's README.
+   */
+  readonly maxDataBytes?: number;
   readonly maxFileBytes?: number;
   /** All parts together: they are held in memory until they are stored. */
   readonly maxTotalBytes?: number;
@@ -139,10 +144,11 @@ export function createIfcConverter({
   prlimitPath = '/usr/bin/prlimit',
   timeoutMs = 10 * 60_000,
   maxAddressBytes = 4 * 1024 * 1024 * 1024,
-  maxFileBytes = 256 * 1024 * 1024,
-  maxTotalBytes = 512 * 1024 * 1024,
-  maxElements = 300_000,
-  maxTriangles = 5_000_000,
+  maxDataBytes = 1280 * 1024 * 1024,
+  maxFileBytes = 128 * 1024 * 1024,
+  maxTotalBytes = 128 * 1024 * 1024,
+  maxElements = 120_000,
+  maxTriangles = 1_500_000,
   partTriangles = 250_000,
 }: IfcConverterOptions = {}) {
   /** The parser, which the script imports: it is read, so it must be named. */
@@ -169,6 +175,7 @@ export function createIfcConverter({
       );
       const args = [
         `--as=${String(maxAddressBytes)}`,
+        `--data=${String(maxDataBytes)}`,
         `--fsize=${String(maxFileBytes)}`,
         // Node's own threads collect memory beside the one that works.
         `--cpu=${String(Math.ceil(timeoutMs / 1000) * 2)}`,

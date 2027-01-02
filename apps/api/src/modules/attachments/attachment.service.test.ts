@@ -79,6 +79,20 @@ describe('requestUpload', () => {
     expect(attachment.declaredContentType).toBe('application/pdf');
   });
 
+  it('takes an IFC model only for a record type whose module converts models', async () => {
+    const context = setup({ env: { MODEL_CONVERSION_ENABLED: 'true' } });
+    const model = { ...REQUEST, filename: 'Tower.ifc', contentType: 'application/x-step' };
+
+    await expect(context.service.requestUpload(callerA1, model)).rejects.toThrow(
+      AttachmentContentTypeNotAllowedError,
+    );
+    context.policy.takesModelsResult = true;
+
+    await expect(context.service.requestUpload(callerA1, model)).resolves.toMatchObject({
+      attachment: { declaredContentType: 'application/x-step' },
+    });
+  });
+
   it('refuses a content type outside the allow-list', async () => {
     const context = setup();
 

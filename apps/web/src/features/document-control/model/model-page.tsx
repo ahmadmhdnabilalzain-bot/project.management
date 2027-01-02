@@ -7,7 +7,7 @@ import { useDocumentTitle } from '../../../shell/use-document-title';
 import { useProjectId } from '../../../shell/use-project-id';
 import { useSignedInUser } from '../../auth/session-context';
 import { ModelViewer } from './model-viewer';
-import { useModel } from './use-model';
+import { useModel, usePrepareAgain } from './use-model';
 
 /** The 3D model of one revision of a drawing. */
 export function ModelPage() {
@@ -15,7 +15,9 @@ export function ModelPage() {
   const { drawingId = '', revisionId = '' }: { drawingId?: string; revisionId?: string } =
     useParams({ strict: false });
   const of = { projectId, drawingId, revisionId };
-  const { model, error, refetch } = useModel(useSignedInUser(), of);
+  const user = useSignedInUser();
+  const { model, error, refetch } = useModel(user, of);
+  const again = usePrepareAgain(user, of);
   const { t } = useTranslation('document-control');
   useDocumentTitle(t('model.title'));
 
@@ -23,6 +25,19 @@ export function ModelPage() {
   if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
     return <NotFoundPage />;
   }
+
+  const prepareAgain = model?.mayPrepareAgain ? (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={again.isPending}
+      onClick={() => {
+        again.mutate();
+      }}
+    >
+      {t('model.prepareAgain')}
+    </Button>
+  ) : null;
 
   return (
     <>
@@ -42,6 +57,11 @@ export function ModelPage() {
           </Link>
         }
       />
+      {again.error && (
+        <p role="alert" className="mb-3">
+          {t('model.prepareAgainFailed')}
+        </p>
+      )}
       {error ? (
         <ErrorState title={t('model.errorTitle')} error={error} onRetry={() => void refetch()} />
       ) : model === undefined ? (
@@ -49,9 +69,17 @@ export function ModelPage() {
       ) : model === null ? (
         <p>{t('model.none')}</p>
       ) : model.status === 'ready' && model.manifest ? (
-        <ModelViewer key={revisionId} of={of} manifest={model.manifest} />
+        <ModelViewer
+          key={revisionId}
+          of={of}
+          manifest={model.manifest}
+          onPartFailed={prepareAgain}
+        />
       ) : model.status === 'failed' ? (
-        <p role="alert">{t('model.failed')}</p>
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert">{t('model.failed')}</p>
+          {prepareAgain}
+        </div>
       ) : (
         <div className="flex flex-col items-start gap-3">
           <p role="status">{t('model.preparing')}</p>

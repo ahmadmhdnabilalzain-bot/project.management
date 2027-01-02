@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   foreignKey,
+  integer,
   jsonb,
   pgPolicy,
   pgTable,
@@ -17,7 +18,7 @@ import { currentTenantId } from '../../database/schema/current-tenant.js';
 import { projects } from '../../database/schema/projects.js';
 import { leasedJobColumns } from '../../events/consumers/leased-job-store.js';
 import { APP_ROLE } from '../../grants/grant-roles.js';
-import { grtWritePolicies } from '../../grants/grt-table.js';
+import { grtDefinerPolicy, grtWritePolicies } from '../../grants/grt-table.js';
 
 /**
  * The 3D model made from an IFC file on a grant-protected record (class GRT, a satellite like
@@ -42,6 +43,8 @@ export const grtModelJobs = pgTable(
     manifest: jsonb('manifest').$type<ModelManifest>(),
     /** One storage key for each part of the manifest, in its order. */
     partKeys: jsonb('part_keys').$type<readonly string[]>(),
+    /** The first conversion and every time the company whose file it is asked again. */
+    requests: integer('requests').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => {
@@ -93,6 +96,8 @@ export const grtModelJobs = pgTable(
         withCheck: sql`${granted} and ${table.requestedOrgId} = ${currentPartyOrgId}`,
       }),
       ...grtWritePolicies(),
+      // The orphan sweep's lookup: which parts are in use.
+      grtDefinerPolicy(table),
     ];
   },
 ).enableRLS();

@@ -999,6 +999,8 @@
     "none": "This revision has no 3D model.",
     "preparing": "The model is being prepared. A large file takes some minutes.",
     "checkAgain": "Check again",
+    "prepareAgain": "Prepare again",
+    "prepareAgainFailed": "The model could not be asked for again. Try again later.",
     "failed": "The model could not be prepared. Export it again as IFC and upload it as a new revision.",
     "errorTitle": "The model could not be opened",
     "unsupported": "This browser cannot show 3D. Open the model on another device.",

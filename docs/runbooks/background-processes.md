@@ -277,13 +277,17 @@ The worker makes it (consumer `documents.model-conversion`,
 - Set `MODEL_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
   `application/x-step` uploads; the worker converts a drawing revision's model after it passes the
   virus scan. The image always holds the converter.
-- **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`).
-- One file at a time per worker, in a confined process of its own: ten minutes, 300,000 elements,
-  5,000,000 triangles. Beyond that the job fails as `TOO_LARGE` or `TIME_LIMIT`.
-- A job's state and failure code are in `grt_model_jobs`. A `failed` file is not tried again: the
-  company exports the model again and uploads it as a new revision.
-- The parts are stored as `t/{tenant}/{project}/stored/model-{job}-...`. No orphan sweep deletes
-  them.
+- The converter stays within the worker's default memory on its own. Give the worker 2 GiB (Helm:
+  `worker.resources.limits.memory: 2Gi`) where DXF drawings are converted too.
+- One file at a time per worker, in a confined process of its own: ten minutes, 120,000 elements,
+  1,500,000 triangles, 1,280 MiB of memory. Beyond that the job fails as `TOO_LARGE` or
+  `TIME_LIMIT` ([measured figures](../../apps/api/model-converter/README.md)).
+- A job's state and failure code are in `grt_model_jobs`. The company that uploaded the file may
+  choose "Prepare again" on the model's page, five conversions of one file in all. Otherwise it
+  exports the model again and uploads it as a new revision.
+- The parts are stored as `t/{tenant}/{project}/stored/protected-model-{job}-...`. The attachment
+  sweeper keeps the ones a job names and removes what a failed or repeated conversion left. After a
+  restore that lost parts, "Prepare again" makes them anew.
 - Switching it off again keeps the models already made.
 
 ## The canonical copy of an uploaded PDF

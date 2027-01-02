@@ -12,6 +12,7 @@ import {
 } from '../../events/consumers/outside-effect.js';
 import type { ObjectStorage } from '../../storage/index.js';
 import { ModelError, type ConvertedModel } from '../model/ifc-converter.js';
+import { modelPartKey } from '../model/part-key.js';
 import { readSource, sourceFailure } from './job-source.js';
 import { grtModelJobs } from './model-job.schema.js';
 
@@ -41,13 +42,6 @@ interface Made {
   readonly manifest: ModelManifest;
   readonly partKeys: readonly string[];
 }
-
-/**
- * A part's key. It lies with the project's stored files, and its shape is not that of an upload,
- * so neither orphan sweep judges it: only the job row names it.
- */
-const partKey = ({ tenantId, projectId, jobId }: Source, attempt: string, part: number) =>
-  `t/${tenantId}/${projectId}/stored/model-${jobId}-${attempt}-${String(part)}`;
 
 /** The job and the upload it names, as long as the upload is still a scanned file. */
 async function readJob(tx: TenantTransaction, jobId: string, { holdSource = false } = {}) {
@@ -81,7 +75,7 @@ async function makeParts(
   const attempt = randomUUID();
   const partKeys: string[] = [];
   for (const [index, body] of made.parts.entries()) {
-    const key = partKey(source, attempt, index);
+    const key = modelPartKey(source, attempt, index);
     await deps.storage.put({ key, contentType: GLB_CONTENT_TYPE, body, signal });
     partKeys.push(key);
   }

@@ -22,3 +22,6 @@ fa6299dc50ae12dad432e311f4332f5dea5fd1cf:apps/api/src/config/republish-config.te
 
 # PR #325: generic-api-key false positive on a made-up idempotency key in a test (commit 90136e26), generated at run time in a later commit. The squash merge never puts that commit on main.
 90136e2655d25fa708359c2c598e134946cdb14e:apps/web/src/api/client.test.ts:generic-api-key:82
+
+# PR #752: generic-api-key false positive on a made-up marker in a test fixture (commit 5be6fec), renamed in a later commit. The squash merge never puts that commit on main.
+5be6fecbb125a5708285e7e1be85038f1d9e25cb:apps/api/test/support/sample-ifc.ts:generic-api-key:5

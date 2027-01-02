@@ -1,5 +1,10 @@
-import { Controller, Inject, Param, Req } from '@nestjs/common';
-import { getDrawingModelPartRoute, getDrawingModelRoute, PROBLEM_CODES } from '@pm/contracts';
+import { Controller, HttpCode, Inject, Param, Req } from '@nestjs/common';
+import {
+  getDrawingModelPartRoute,
+  getDrawingModelRoute,
+  PROBLEM_CODES,
+  prepareDrawingModelAgainRoute,
+} from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
   getRequestPrincipal,
@@ -11,7 +16,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { idParamSchema, partParamSchema, projectIdParamSchema } from './drawing.contract.js';
 import { DrawingModelService } from './drawing-model.service.js';
-import { registerResource } from './drawing.resource.js';
+import { drawingResource, registerResource } from './drawing.resource.js';
 import type { DrawingCaller } from './drawing.service.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
@@ -43,6 +48,21 @@ export class DrawingModelController {
     @Param('revisionId', idPipe) revisionId: string,
   ) {
     return this.service.model(callerOf(request, projectId), drawingId, revisionId);
+  }
+
+  @Route(prepareDrawingModelAgainRoute)
+  @RequirePermission('drawing:create', drawingResource)
+  @HttpCode(200)
+  async prepareAgain(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    const caller = callerOf(request, projectId);
+    const state = await this.service.prepareAgain(caller, drawingId, revisionId);
+    this.logger.info({ drawingId, revisionId }, 'Model asked to be prepared again');
+    return state;
   }
 
   @Route(getDrawingModelPartRoute)

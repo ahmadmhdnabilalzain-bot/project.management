@@ -182,9 +182,9 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     },
     {
       provide: DrawingModelService,
-      inject: [DrawingService, RecordFileLinks],
-      useFactory: (drawings: DrawingService, links: RecordFileLinks) =>
-        new DrawingModelService(drawings, links),
+      inject: [DrawingService, RecordFileLinks, Outbox],
+      useFactory: (drawings: DrawingService, links: RecordFileLinks, outbox: Outbox) =>
+        new DrawingModelService(drawings, links, outbox),
     },
     { provide: CLOCK, useValue: systemClock },
     { provide: RFI_CLOCK, useExisting: CLOCK },

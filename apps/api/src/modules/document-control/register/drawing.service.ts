@@ -272,11 +272,15 @@ export class DrawingService {
     caller: DrawingCaller,
     drawingId: string,
     revisionId: string,
-    use: (tx: TenantTransaction, file: RecordFile | undefined) => Promise<T>,
+    use: (
+      tx: TenantTransaction,
+      file: RecordFile | undefined,
+      revision: { readonly ownerOrgId: string },
+    ) => Promise<T>,
   ): Promise<T> {
     return this.inProject(caller, undefined, async (tx) => {
       const revision = await this.visibleRevision(tx, drawingId, revisionId);
-      return use(tx, await this.drawingFile(tx, revision));
+      return use(tx, await this.drawingFile(tx, revision), revision);
     });
   }
 
